@@ -2,7 +2,9 @@
 
 modules/quickshell/checks/spec.nix runs this through pytest inside tests/lib/nested-niri.sh, with
 Spec's place as the account's cadence module gives it, and cadence-spec serving what a
-stand-in for cadence prints from a file here. On 18 November Spec was listed twice in Agents,
+stand-in for cadence prints from a file here. Agents lists the agents daemon's rows alone, so
+Spec and Budgets, the parts it makes itself, are found by typing in it, which is how each case
+reaches them. On 18 November Spec was listed twice in Agents,
 as its part and among Agents' own rows, and the cursor moved between the two as each read
 came; Qt's own engine holds the parts' order (tests/ranking.qml), and this holds the whole
 launcher to listing it once, the cursor staying on it as the daemon's answers change, a
@@ -42,10 +44,10 @@ SPEND = Path(os.environ["XDG_RUNTIME_DIR"]) / "spend-watch"
 SPEND_SOCKET = SPEND / "socket"
 # How long spend-watch may take to answer, or the launcher to hear a change, in seconds.
 WAITING_FOR_SPEND = 20
-# The parts of Agents a case waits for: Spec's own wait on Spec alone, so they don't fail for
+# The part of Agents a case finds: Spec's own find Spec alone, so they don't fail for
 # spend-watch's sake.
-SPEC = frozenset({"Spec"})
-BOTH = frozenset({"Spec", "Budgets"})
+SPEC = "Spec"
+BUDGETS = "Budgets"
 
 
 def serve(rows: Json) -> None:
@@ -147,14 +149,17 @@ def shell() -> Iterator[Shell]:
 
 
 @contextlib.contextmanager
-def agents_with_parts(shell: Shell, parts: frozenset[str] = BOTH) -> Iterator[None]:
-    """Open Agents once it lists these parts, and close it after, so a case fails alone."""
+def agents_finding(shell: Shell, part: str = BUDGETS) -> Iterator[None]:
+    """Open Agents and find this part by typing its name, and close it after, so a case fails alone.
+
+    With no part named, Agents is only opened and held.
+    """
     shell.as_account(shell.ipc("collection", "agents"))
     try:
         shell.launcher_ready()
-        shell.launcher_until(
-            lambda shown: shown["held"] == ["agents"] and parts <= set(shown["rows"])
-        )
+        shell.launcher_until(lambda shown: shown["held"] == ["agents"])
+        if part:
+            shell.type_in(part, selecting=part)
         yield
     finally:
         shell.close_launcher()
@@ -163,16 +168,15 @@ def agents_with_parts(shell: Shell, parts: frozenset[str] = BOTH) -> Iterator[No
 def test_agents_lists_spec_once_and_the_cursor_stays_on_it_as_its_head_changes(
     shell: Shell,
 ) -> None:
-    """Spec is one row in Agents, and stays chosen while the daemon's answer changes.
+    """Spec is one row found in Agents, and stays chosen while the daemon's answer changes.
 
     Its key listed twice moved the cursor between the two rows as each answer came. The
     daemon reads cadence at most once in five minutes, so a new answer here is its start
     again over a head rewritten, and the cursor is watched until the row says it.
     """
-    with agents_with_parts(shell, SPEC):
+    with agents_finding(shell, SPEC):
         rows = shell.showing()["rows"]
         assert rows.count("Spec") == 1, f"Spec isn't listed once: {rows}"
-        shell.down_to("Spec")
         served = served_first()
         served["head"]["said"] = "2 readings out of spec"
         serve(served)
@@ -198,8 +202,7 @@ def test_a_step_held_in_spec_takes_the_rows_a_restarted_daemon_serves(shell: She
     start again over rows rewritten; the step stays held through the gap, and its rows are
     replaced with what the daemon says once it answers again (modules/quickshell/Daemon.qml).
     """
-    with agents_with_parts(shell, SPEC):
-        shell.down_to("Spec")
+    with agents_finding(shell, SPEC):
         shell.step_in()
         shell.launcher_until(
             lambda shown: (
@@ -249,10 +252,10 @@ def test_a_step_out_of_now_makes_no_spec_while_its_head_says_the_same(shell: She
 
     Made anew each time Agents' rows were read, Spec was made in every - out of Now as home was
     held, though nothing it says had changed, where the rest of Agents' are kept (core.nix#6037).
-    Agents is opened first, so Spec is known to be served, and again after, so a Spec dropped
+    Spec is found in Agents first, so it's known to be served, and again after, so a Spec dropped
     rather than kept can't pass for one not made.
     """
-    with agents_with_parts(shell, SPEC):
+    with agents_finding(shell, SPEC):
         pass
     in_now(shell)
     before = shell.rows_made("agents")
@@ -260,7 +263,7 @@ def test_a_step_out_of_now_makes_no_spec_while_its_head_says_the_same(shell: She
         stepped_out_of_now(shell)
     finally:
         shell.close_launcher()
-    with agents_with_parts(shell, SPEC):
+    with agents_finding(shell, SPEC):
         made = shell.made_since("agents", before)
     assert "agents:spec" not in made, f"- out of Now, or Agents after, made Spec again: {made}"
 
@@ -274,7 +277,7 @@ def test_spec_says_a_head_changed_since_it_was_last_made(shell: Shell) -> None:
     of Now or on Agents' opening after; either way it's made again, under the key the step out's
     case holds absent. Budgets' twin holds a change heard while Now is held.
     """
-    with agents_with_parts(shell, SPEC):
+    with agents_finding(shell, SPEC):
         pass
     in_now(shell)
     before = shell.rows_made("agents")
@@ -287,8 +290,7 @@ def test_spec_says_a_head_changed_since_it_was_last_made(shell: Shell) -> None:
         stepped_out_of_now(shell)
     finally:
         shell.close_launcher()
-    with agents_with_parts(shell, SPEC):
-        shell.down_to("Spec")
+    with agents_finding(shell, SPEC):
         shell.launcher_until(
             lambda shown: (shown["selected"] or {}).get("side") == "3 readings out of spec"
         )
@@ -300,10 +302,10 @@ def test_a_step_out_of_now_makes_no_budgets_while_spend_serves_the_same(shell: S
     """- out of Now makes Agents' Budgets again only if AI spend's row it's made of has changed.
 
     Made anew each time Agents' rows were read, Budgets was made in every - out of Now as home
-    was held, as Spec was. Agents is opened first, so Budgets is known to be served, and again
+    was held, as Spec was. Budgets is found in Agents first, so it's known to be served, and again
     after, so a Budgets dropped rather than kept can't pass for one not made.
     """
-    with agents_with_parts(shell):
+    with agents_finding(shell):
         pass
     in_now(shell)
     before = shell.rows_made("agents")
@@ -311,7 +313,7 @@ def test_a_step_out_of_now_makes_no_budgets_while_spend_serves_the_same(shell: S
         stepped_out_of_now(shell)
     finally:
         shell.close_launcher()
-    with agents_with_parts(shell):
+    with agents_finding(shell):
         made = shell.made_since("agents", before)
     assert "agents:budgets" not in made, f"- out of Now, or Agents after, made Budgets: {made}"
 
@@ -324,7 +326,7 @@ def test_budgets_says_a_side_that_changed_while_now_was_held(shell: Shell) -> No
     pressed only once the launcher's AI spend has heard the change, so it's heard while Now is
     held, and the step out is what makes Budgets again.
     """
-    with agents_with_parts(shell):
+    with agents_finding(shell):
         pass
     in_now(shell)
     try:
@@ -335,8 +337,7 @@ def test_budgets_says_a_side_that_changed_while_now_was_held(shell: Shell) -> No
     finally:
         shell.close_launcher()
     assert "agents:budgets" in made, f"- out of Now kept Budgets through a change: {made}"
-    with agents_with_parts(shell):
-        shell.down_to("Budgets")
+    with agents_finding(shell):
         shell.launcher_until(
             lambda shown: (shown["selected"] or {}).get("side") == "$120 this month"
         )
@@ -359,9 +360,10 @@ def test_budgets_goes_while_spend_watch_isnt_answering(shell: Shell) -> None:
     shell.daemon_stopped("spend-watch", SPEND_SOCKET)
     try:
         heard_after(shell, "spend", before)
-        with agents_with_parts(shell, SPEC):
+        with agents_finding(shell, ""):
+            shell.type_in(BUDGETS)
             # A row gone while the list is shown keeps its place, drawn as gone, so nothing
-            # moves under Joel; it's gone from Agents' things either way.
+            # moves under Joel; it's gone from what Agents finds either way.
             shell.launcher_until(
                 lambda shown: all(
                     thing["gone"] for thing in shown["things"] if thing["is"] == "agents:budgets"
@@ -369,5 +371,5 @@ def test_budgets_goes_while_spend_watch_isnt_answering(shell: Shell) -> None:
             )
     finally:
         spend_daemon(shell)
-    with agents_with_parts(shell):
+    with agents_finding(shell):
         pass

@@ -8,7 +8,8 @@ use crate::contract;
 
 #[test]
 fn a_cells_page_is_made_as_the_contract_writes_it() {
-    contract::holds("cell/TIDE01", &["drawer:cell:TIDE01"]);
+    let drawers = ["drawer:cell:TIDE01", "drawer:cell:TIDE01:plan"];
+    contract::holds("cell/TIDE01", &drawers);
 }
 
 #[test]
@@ -429,13 +430,21 @@ fn a_drawer_leads_with_what_he_asked_and_its_answer_and_names_one_unread() {
     };
     let talk = [
         (json!("You Asked"), json!("is the kelp bed charted?")),
-        (json!("Its Answer"), json!("Yes, to the north mark.")),
+        (
+            json!("Its Answer"),
+            json!("Yes, to the north mark. \u{b7} {time}"),
+        ),
     ];
     let unread = drawn(&contract::inputs());
     assert_eq!(
         led(&unread),
         talk,
         "what he asked and its answer lead its facts"
+    );
+    assert_eq!(
+        (&unread["facts"][1]["as"], &unread["facts"][1]["at"]),
+        (&json!("moment"), &json!(1_797_249_120_000_i64)),
+        "and the answer says when it came, for the shell to word"
     );
     assert_eq!(
         unread["reads"], "talk-1797249000000",
@@ -477,7 +486,7 @@ fn a_talk_still_on_its_way_says_how_far_it_has_come_on_its_row_and_in_its_drawer
         led,
         [
             (&json!("You Asked"), &json!("is the kelp bed charted?")),
-            (&json!("How It Went"), &json!("reading"))
+            (&json!("How It Went"), &json!("reading \u{b7} {time}"))
         ],
         "what he asked leads its facts with how far it has come: {drawer}"
     );
@@ -490,6 +499,42 @@ fn a_talk_still_on_its_way_says_how_far_it_has_come_on_its_row_and_in_its_drawer
         row["side"][1],
         json!({"said": "reading", "keep": 3}),
         "its row says the stage ahead of how it stands, so what he said is seen to have landed"
+    );
+}
+
+#[test]
+fn what_a_cell_last_chose_is_peeked_at_from_its_plan() {
+    const DRAWN: &str = "drawer:cell:TIDE01:plan";
+    let page = contract::made("cell/TIDE01", &[DRAWN]);
+    let plan = &page["row:cell/TIDE01:plan"]["row"];
+    assert_eq!(
+        (&plan["drawer"], &plan["acts"][0]),
+        (
+            &json!(DRAWN),
+            &json!({"key": "verb:details", "step": "drawer"})
+        ),
+        "Plan's row names its drawer and is peeked at first"
+    );
+    assert_eq!(
+        page[DRAWN]["drawer"],
+        json!({"title": "Plan", "facts": [{"name": "Journey", "words": true,
+            "said": "Take the tide gauge's readings over the almanac's"}]}),
+        "which says the newest line of its quest's Journey"
+    );
+    let unsaid = contract::inputs_but(|realm| {
+        let doing = &mut realm["session"]["s-tide01"]["presence"]["doing"];
+        doing
+            .as_object_mut()
+            .expect("it says what it does")
+            .remove("chose");
+    });
+    let page = contract::made_of(&unsaid, "cell/TIDE01", &[DRAWN]);
+    let plan = &page["row:cell/TIDE01:plan"]["row"];
+    assert!(
+        !page.contains_key(DRAWN)
+            && plan.get("drawer").is_none()
+            && plan["acts"][0]["key"] == "verb:copy",
+        "a record that says no choice has no drawer to peek at: {plan}"
     );
 }
 

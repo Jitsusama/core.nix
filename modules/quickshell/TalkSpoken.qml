@@ -185,26 +185,29 @@ Item {
                         onLineLaidOut: laid => {
                             if (laid.number === 0 && by.visible)
                                 laid.width = Math.min(laid.width,
-                                    by.x - Theme.space.rung.groups - answers.x);
+                                    by.x - Theme.space.rung.groups);
                         }
-                    }
 
-                    // Who answered, at the right of its first line in the time's own
-                    // face, its right edge on the time's, as when he said it stands at
-                    // his words' right, so each side means one thing; a long name
-                    // gives way at a third of the line.
-                    Text {
-                        id: by
-                        visible: answers.visible && text !== ""
-                        x: told.width - width
-                        width: Math.min(implicitWidth, told.width / 3)
-                        anchors.baseline: answers.baseline
-                        text: told.modelData.by
-                        textFormat: Text.PlainText
-                        color: Theme.muted
-                        elide: Text.ElideRight
-                        font: side.font
-                        onXChanged: answers.forceLayout()
+                        // Who answered, at the right of its first line in the time's
+                        // own face, its right edge on the time's, as when he said it
+                        // stands at his words' right, so each side means one thing; a
+                        // long name gives way at a third of the line. It is laid in
+                        // the answer, whose first line gives way to it, so a name
+                        // wider than the time stands in that line's room and on no
+                        // line under it.
+                        Text {
+                            id: by
+                            visible: text !== ""
+                            x: told.width - width - answers.x
+                            width: Math.min(implicitWidth, told.width / 3)
+                            anchors.baseline: parent.baseline
+                            text: told.modelData.by
+                            textFormat: Text.PlainText
+                            color: Theme.muted
+                            elide: Text.ElideRight
+                            font: side.font
+                            onXChanged: answers.forceLayout()
+                        }
                     }
 
                     // What a session's question takes, under it in the answers' face, wrapped

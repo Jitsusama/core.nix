@@ -191,6 +191,9 @@ const FIGURES: [&str; 9] = [
 /// That the thermostat `mac`, which net writes as `written`, is drawn as
 /// `drawn` whole, sensors and all, with every figure's key written; and
 /// the figures it gives a value, for the record to cover between them.
+/// Each figure is held against net's own JSON rather than against eero's
+/// type read again, so a field the type names otherwise than net writes
+/// it is caught rather than read as nothing on both sides.
 fn holds_figures<'a>(mac: &str, written: &Value, drawn: &Thermostat) -> Vec<&'a str> {
     for figure in FIGURES {
         assert!(
@@ -198,12 +201,43 @@ fn holds_figures<'a>(mac: &str, written: &Value, drawn: &Thermostat) -> Vec<&'a 
             "net's golden thermostat {mac} writes no {figure}"
         );
     }
-    let read: Thermostat = serde_json::from_value(written.clone())
-        .unwrap_or_else(|error| panic!("net's thermostat {mac} doesn't read: {error}"));
+    let number = |figure: &str| written[figure].as_f64();
+    let word = |figure: &str| written[figure].as_str();
+    let drawn_figures = [
+        (
+            "temperature_c",
+            drawn.temperature_c,
+            number("temperature_c"),
+        ),
+        ("humidity", drawn.humidity, number("humidity")),
+        ("target_c", drawn.target_c, number("target_c")),
+        ("heat_below_c", drawn.heat_below_c, number("heat_below_c")),
+        ("cool_above_c", drawn.cool_above_c, number("cool_above_c")),
+    ];
+    for (figure, ours, nets) in drawn_figures {
+        assert_eq!(ours, nets, "eero draws {mac}'s {figure} otherwise than net");
+    }
     assert_eq!(
-        *drawn, read,
-        "eero draws {mac} otherwise than net writes it"
+        Some(drawn.answering),
+        written["answering"].as_bool(),
+        "eero draws whether {mac} answers otherwise than net"
     );
+    assert_eq!(
+        drawn.read_at,
+        written["read_at"].as_i64(),
+        "eero draws when {mac} was read otherwise than net"
+    );
+    assert_eq!(
+        drawn.running.as_deref(),
+        word("running"),
+        "eero draws what {mac} is doing otherwise than net"
+    );
+    assert_eq!(
+        drawn.mode.as_deref(),
+        word("mode"),
+        "eero draws {mac}'s mode otherwise than net"
+    );
+    holds_sensors(mac, written, drawn);
     let mut valued: Vec<&str> = FIGURES
         .into_iter()
         .filter(|figure| !written[*figure].is_null())
@@ -215,6 +249,36 @@ fn holds_figures<'a>(mac: &str, written: &Value, drawn: &Thermostat) -> Vec<&'a 
         valued.push("sensors");
     }
     valued
+}
+
+/// That each of the thermostat `mac`'s sensors is drawn as net writes
+/// it, by name, temperature and whether its room is occupied, in net's
+/// order, with none missing or added.
+fn holds_sensors(mac: &str, written: &Value, drawn: &Thermostat) {
+    let sensors = written["sensors"].as_array().map_or(&[][..], Vec::as_slice);
+    assert_eq!(
+        drawn.sensors.len(),
+        sensors.len(),
+        "eero draws {mac} with another count of sensors than net"
+    );
+    for (ours, nets) in drawn.sensors.iter().zip(sensors) {
+        let name = &ours.name;
+        assert_eq!(
+            Some(name.as_str()),
+            nets["name"].as_str(),
+            "eero names {mac}'s sensor otherwise than net"
+        );
+        assert_eq!(
+            ours.temperature_c,
+            nets["temperature_c"].as_f64(),
+            "eero draws {mac}'s sensor {name} otherwise than net"
+        );
+        assert_eq!(
+            ours.occupied,
+            nets["occupied"].as_bool(),
+            "eero draws whether {mac}'s sensor {name} is occupied otherwise than net"
+        );
+    }
 }
 
 #[test]

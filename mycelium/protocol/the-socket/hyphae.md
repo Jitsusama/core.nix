@@ -552,7 +552,14 @@ found by the start that began it; one this node held no presence
 of in that hold, one let go for a later session of the hold, and
 a ninth of a hold whose eight are each present or whose start
 began strict, are found by no
-start here. And a session's id is its presence's own word, which no
+start here. A session is kept on the hold it named first, and on a
+start of a hold it names later only where that start says
+`carried`, `resumes` or `reopens` of it: so a presence written
+under a session's id, naming a hold started strict, makes that
+session strict in no other hold, and a session begun again by hand
+in a hold started strict is strict while it is asked of in that
+hold and no longer once it has left it.
+And a session's id is its presence's own word, which no
 node proves: a session in a hold this book has no start of, that
 says the id of a session the book brought in or back, or keeps for
 a hold, is answered `Yes`. Where the

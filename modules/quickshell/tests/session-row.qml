@@ -256,13 +256,10 @@ QtObject {
         // The daemon and the shell in a check are built of the same words,
         // so none serves the real view an act its words lack: that its
         // served rows are made of what worded leaves at all is held as its
-        // source says it, the one line that isn't worded's own to show.
-        // The same holds its two readings of a row whose Return act was
-        // left out: Return stepping in, and its drawer's line marking none.
-        const wired = ["make: (row, key) => provider.topMade(row, key)",
-            "const row = SessionRow.worded(served, provider.topSaid, provider.topKept);",
-            "return top.actsOf(row);", "|| SessionRow.unreturned(row)))",
-            "SessionRow.unreturned(row) ? SessionRow.unmarked(lined) : lined"]
+        // source says it, the one line that isn't worded's own to show,
+        // for every place's rows.
+        const wired = [
+            "worded: (row, ready) => SessionRow.worded(row, provider.topSaid, ready.actsOf)"]
             .filter(said => !view.includes(said)).join(" | ");
         if (wired !== "")
             failures.push(`the view makes its served rows of what the shell can say: ${wired}`);
@@ -285,10 +282,12 @@ QtObject {
             "settled: () => provider.launcher?.heldAgreed?.([provider])",
             "note: CarryBack.sends(served, Words.of(\"verb:agent:carry\").said ?? {}),",
             "run: () => provider.carryHome(current(), served)", "ask: served,",
-            // A link's walk to it (Launcher.qml's carryTo) reads the
-            // rows the top level serves and makes them, no more.
-            "CarryBack.walkedTo(session.address, top.place, key => top.served(key))",
-            "spot: KeysServed.keyServed(\"verb:agent:carry\", top.servedBy)"]
+            // A link's walk to it (Launcher.qml's carryTo) reads whether
+            // its row serves the act and makes the rows to its page, no
+            // more.
+            "rows: carryServed(session) === undefined ? []",
+            ": places.cellWalk(session.address, footName(session)),",
+            "spot: `row:cell/${session.address}:act:carry` };"]
             .filter(said => !view.includes(said)).join(" | ");
         if (carried !== "")
             failures.push(`the view sends a carry home only home, once, saying it: ${carried}`);
@@ -354,44 +353,17 @@ QtObject {
             { name: "Reef", acts: [] }, null, true, true, { name: "Reef" }, null]);
         if (rows !== rowsWanted)
             failures.push(`a served row is made of the acts the shell can say: ${rows}`);
-        // Only a row whose Return act was left out has a Return that does
-        // none of its acts: the first the launcher does, so past a drawer's
-        // step where it takes none, as a session inside an orchestration is
-        // served, and not where it takes that step or does none of what's
-        // left. Its drawer's line then marks none, each act named as it
-        // was; a drawer naming no acts is as it was.
+        // Only a row whose Return act was left out says so: the first the
+        // launcher does, so past a drawer's step where it takes none, and
+        // not where it takes that step or does none of what's left.
         const peek = { key: "verb:details", step: "drawer" };
-        const returned = [[servedSoar, servedTalk], [servedTalk, servedSoar],
+        const returned = JSON.stringify([[servedSoar, servedTalk], [servedTalk, servedSoar],
             [peek, servedSoar, servedTalk], [peek, servedTalk, servedSoar], [servedSoar, peek]]
-            .map(acts => SessionRow.unreturned(SessionRow.worded({ acts }, saying, doing)))
+            .map(acts => SessionRow.worded({ acts }, saying, doing).unreturned === true)
             .concat([SessionRow.worded({ acts: [peek, servedSoar, servedTalk] }, saying,
-                row => row.acts), whole, null].map(row => SessionRow.unreturned(row)));
-        const marks = JSON.stringify([returned, SessionRow.unmarked({ title: "Reef",
-            acts: [{ name: "Talk", key: "\u21b5" }, { name: "Close", key: "" }] }),
-            SessionRow.unmarked({ title: "Reef" }), SessionRow.unmarked(null)]);
-        const marksWanted = JSON.stringify([[true, false, true, false, false, false, false, false],
-            { title: "Reef", acts: [{ name: "Talk", key: "" }, { name: "Close", key: "" }] },
-            { title: "Reef" }, null]);
-        if (marks !== marksWanted)
-            failures.push(`a row whose Return act was left out marks none: ${marks}`);
-        // A drawer's line named from all a row's acts leaves Map off with
-        // the mark it was named with, so Return's mark stays on what
-        // Return does; one with no acts named is given back as it is.
-        const keysOf = ids => ids.map(id => `verb:agent:${id}`);
-        const pause = { name: "Pause", key: "\u21b5" };
-        const close = { name: "Close", key: "" };
-        const lines = JSON.stringify([
-            SessionRow.linedOnly({ acts: [pause, close, { name: "Map", key: "" }] },
-                keysOf(["pause", "close", "map"])),
-            SessionRow.linedOnly({ acts: [{ name: "Map", key: "\u21b5" }, close] },
-                keysOf(["map", "close"])),
-            SessionRow.linedOnly({ title: "Reef" }, keysOf(["map"])),
-            SessionRow.linedOnly(null, [])
-        ]);
-        const linesWanted = JSON.stringify([{ acts: [pause, close] }, { acts: [close] },
-            { title: "Reef" }, null]);
-        if (lines !== linesWanted)
-            failures.push(`a drawer's line keeps each act's mark as Map leaves it: ${lines}`);
+                row => row.acts).unreturned === true, whole.unreturned === true]));
+        if (returned !== JSON.stringify([true, false, true, false, false, false, false]))
+            failures.push(`only a row whose Return act was left out says so: ${returned}`);
 
         // A row says how it stands and what it spent today at its right,
         // the spend kept longest, and nothing more: its address and folder
@@ -559,19 +531,6 @@ QtObject {
         const foldedWant = "Session=s-1; Last Landing=Serve rows \u00b7 core.nix#1 \u00b7 @1544";
         if (foldedNerd !== foldedWant)
             failures.push(`the fold's times: "${foldedNerd}", not "${foldedWant}"`);
-
-        // Agents' Recent is the agents daemon's (modules/agents/src/recent.rs),
-        // which lists, leaves out and notes each; when one closed, at its
-        // right: the time today, the day before it
-        // otherwise.
-        const closing = { closed: "closed", closedAt: "closed {time}",
-            closedOn: "closed {day} {time}" };
-        const ended = new Date(2026, 10, 7, 23, 41);
-        const at = [new Date(2026, 10, 7, 23, 59), new Date(2026, 10, 8, 9, 5)]
-            .map(now => SessionRow.closedAt(ended.getTime(), now, closing, () => "Sat"))
-            .concat([SessionRow.closedAt(undefined, ended, closing, () => "Sat")]).join(" | ");
-        if (at !== "closed 23:41 | closed Sat 23:41 | closed")
-            failures.push(`when each closed: "${at}"`);
 
         // The sessions whose folder the disk guard measured, to talk to
         // about it: those at work on a quest's workspace, or working in a

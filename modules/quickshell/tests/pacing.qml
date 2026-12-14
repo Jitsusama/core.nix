@@ -2723,10 +2723,7 @@ QtObject {
         check(failures, "a link's session is said by its kind and letters with reports off",
             ActsSaid.whomShown({ to: "session", address: "LISTEN" }, false),
             "session, 6 letters");
-        check(failures, "as is a network's name",
-            ActsSaid.whomShown({ to: "network", name: "core-nix" }, false),
-            "network, 8 letters");
-        check(failures, "and a name nothing has",
+        check(failures, "as is a name the launcher holds nobody by, a network's among them",
             ActsSaid.whomShown({ to: "none", said: "Harbour" }, false), "none, 7 letters");
         check(failures, "and the void by its kind alone, naming nothing",
             ActsSaid.whomShown({ to: "void" }, false), "void");

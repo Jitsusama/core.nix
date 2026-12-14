@@ -35,6 +35,12 @@
 //! an address. With `&on=<machine>`, or `&on=cloud`, it asks `newWorkOn`
 //! instead, which offers that machine as the place to start it, the name
 //! refused where it isn't one. Nothing starts until Joel's own Return there.
+//! A place of Agents opens as `qs ipc call launcher place` opens it, by
+//! what the link says after its scheme: a bare `mycelium:` is Agents
+//! itself, `mycelium:health` and `mycelium:footprint` those parts of it,
+//! `mycelium:cell/<ADDRESS>/page` that cell's page, and
+//! `mycelium:quest/<id>` and `mycelium:budget/<name>` that quest's or
+//! budget's own row, so a page can point at where a thing is read whole.
 //!
 //! Any page can write such a link, so it's trusted with a name and one word
 //! more. Only the step after a cell's address is read, and only `go` and
@@ -112,7 +118,14 @@ enum Link {
     },
     Repository(String),
     Look(String),
+    /// A place of Agents, as the launcher's `place` reads it: what follows
+    /// the scheme, already judged, or `/` for Agents itself.
+    Place(String),
 }
+
+/// What a bare link says to the launcher's `place`, which an empty word
+/// can't be: the slash its reading lets go.
+const TOP: &str = "/";
 
 impl Link {
     /// The launcher's ipc call opening what it names. New work's words and
@@ -144,6 +157,7 @@ impl Link {
             }
             Self::Repository(key) => call("code", key),
             Self::Look(id) => call("look", id),
+            Self::Place(said) => call("place", said),
         }
     }
 }
@@ -262,6 +276,7 @@ fn read(link: &str) -> Result<Link, Failure> {
             Ok(match steps.next() {
                 Some("go") => Link::GoTo(address.to_owned()),
                 Some("carry") => Link::Carry(address.to_owned()),
+                Some("page") => Link::Place(format!("cell/{address}/page")),
                 _ => Link::Cell(address.to_owned()),
             })
         }
@@ -278,8 +293,17 @@ fn read(link: &str) -> Result<Link, Failure> {
             "it names no look in letters, digits, dots, hyphens or underscores",
         )),
         "sprout" => sprouted(query_of(rest)).map_err(|why| wrong(&why)),
+        "" => Ok(Link::Place(TOP.to_owned())),
+        "health" | "footprint" if name.is_empty() => Ok(Link::Place(kind.to_owned())),
+        "quest" | "budget" if named(name) && steps.next().is_none() => {
+            Ok(Link::Place(format!("{kind}/{name}")))
+        }
+        "quest" | "budget" => Err(wrong(
+            "it names no quest or budget in letters, digits, dots, hyphens or underscores",
+        )),
         _ => Err(wrong(
-            "its kind is none of cell, network, machine, look, sprout or repository",
+            "its kind is none of cell, network, machine, look, sprout, repository, quest, \
+             budget, health or footprint",
         )),
     }
 }
@@ -661,6 +685,41 @@ mod tests {
             "mycelium:cell/DAHTNJ@-help",
             "mycelium:cell/DAHTNJ@kestrel@osprey",
             &format!("mycelium:cell/DAHTNJ@{}", "k".repeat(LONGEST + 1)),
+        ] {
+            assert!(read(link).is_err(), "{link} was followed");
+        }
+    }
+
+    #[test]
+    fn a_link_to_a_place_of_agents_says_it_to_the_launchers_place() {
+        for (link, said) in [
+            ("mycelium:", "/"),
+            ("mycelium://", "/"),
+            ("mycelium:health", "health"),
+            ("mycelium:footprint/", "footprint"),
+            ("mycelium:cell/TIDE01/page", "cell/TIDE01/page"),
+            ("mycelium:cell/TIDE01@kestrel/page#work", "cell/TIDE01/page"),
+            (
+                "mycelium:quest/QEST-20261203-TIDE01",
+                "quest/QEST-20261203-TIDE01",
+            ),
+            ("mycelium:budget/proxy?from=page", "budget/proxy"),
+        ] {
+            assert_eq!(named_by(link), Ok(Link::Place(said.to_owned())), "{link}");
+        }
+        assert_eq!(
+            Link::Place("cell/TIDE01/page".to_owned()).call(),
+            ["place", "cell/TIDE01/page"]
+        );
+        // A part with a step after it, a quest or a budget of no name, of a letter a
+        // name never holds or with more after it, and a part Agents has no page for.
+        for link in [
+            "mycelium:health/cells",
+            "mycelium:quest/",
+            "mycelium:quest/-help",
+            "mycelium:budget/pro;xy",
+            "mycelium:quest/QEST-1/plans",
+            "mycelium:spend",
         ] {
             assert!(read(link).is_err(), "{link} was followed");
         }

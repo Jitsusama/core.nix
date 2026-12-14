@@ -238,7 +238,7 @@ class Gestures {
     }
   }
 
-  /** The last press moved the view by itself, so it is half of no double press. */
+  /** The last press did work of its own, so it is half of no double press. */
   spent(): void {
     this.#presses.spent();
   }

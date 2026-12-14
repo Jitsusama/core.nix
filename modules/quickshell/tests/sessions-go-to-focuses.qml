@@ -15,6 +15,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "Expect.js" as Expect
+import "go-to-cases.js" as GoToCases
 
 ShellRoot {
     id: root
@@ -48,34 +49,16 @@ ShellRoot {
         return Sessions.running.find(session => session.address === address);
     }
 
-    function record(id, fields) {
-        return Object.assign({ key: `session:${id}`, kind: "session", heard: Date.now(), id,
-            state: "idle", standing: "running", here: true, machine: Sessions.machine,
-            at: new Date().toISOString(), window: null, held: null }, fields);
+    // The sessions the node holds, none with a window here: those pi's host
+    // runs, those on another machine and one the realm's holder keeps.
+    readonly property var sessions: {
+        const here = Sessions.machine;
+        return [GoToCases.hosted(here, "s-hosted", "HOSTED"),
+            GoToCases.away(here, "s-away", "AWAY"), GoToCases.held(here, "s-held", "HELD"),
+            GoToCases.hosted(here, "s-late", "LATE"), GoToCases.away(here, "s-moved", "MOVED"),
+            GoToCases.hosted(here, "s-first", "FIRST"),
+            GoToCases.away(here, "s-second", "SECOND")];
     }
-    // A session pi's host runs here, as the node tells of it.
-    function hosted(id, address) {
-        return record(id, {
-            attach: ["mycelium", "--realm", "harbour", "attach", "--host",
-                "harbour-background", "--session", id],
-            presence: { session: id, addresses: [address],
-                owner: { pid: 4100, startedAt: 17, bootId: "b1", startTicks: 7,
-                    session: id, host: "harbour-background" },
-                hosted: { host: "harbour-background", conversation: id } } });
-    }
-    // A session running on another machine, joined by the node's words.
-    function away(id, address) {
-        return record(id, { state: "busy", here: false, machine: "elsewhere",
-            reachable: true, attach: ["ssh", "-t", "--", "elsewhere", "mycelium", "attach", id],
-            presence: { session: id, addresses: [address] } });
-    }
-    // A session here that the realm's holder keeps, with no window.
-    function held(id, address) {
-        return record(id, { held: id, presence: { session: id, addresses: [address] } });
-    }
-    readonly property var sessions: [hosted("s-hosted", "HOSTED"), away("s-away", "AWAY"),
-        held("s-held", "HELD"), hosted("s-late", "LATE"), away("s-moved", "MOVED"),
-        hosted("s-first", "FIRST"), away("s-second", "SECOND")]
 
     // The window niri was last told to open for a spawn, by app id.
     function openedFor(spawned) {
@@ -166,26 +149,9 @@ ShellRoot {
         onTriggered: root.check()
     }
 
-    // A stand-in for the machine's node, over the daemon interface, holding
-    // the sessions with no window here.
-    SocketServer {
-        active: true
-        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/mycelium/harbour.sock`
-        handler: Socket {
-            id: asked
-            parser: SplitParser {
-                onRead: line => {
-                    const ask = JSON.parse(line);
-                    let answer = { id: ask.id, version: 1, domain: "node", state: "running" };
-                    if (ask.ask === "watch" && ask.kind === "session")
-                        answer = { id: ask.id, records: root.sessions };
-                    else if (ask.ask === "watch")
-                        answer = { id: ask.id, records: [] };
-                    asked.write(`${JSON.stringify(answer)}\n`);
-                    asked.flush();
-                }
-            }
-        }
+    // The machine's node, stood in, holding the sessions with no window here.
+    GoToNode {
+        sessions: root.sessions
     }
 
     Timer {

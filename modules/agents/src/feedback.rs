@@ -72,6 +72,10 @@ fn own_key(record: &str) -> &str {
 /// How long the node may take to send it, since Joel waits on the foot
 /// saying it went, and the node answers in milliseconds.
 const PATIENCE: Duration = Duration::from_secs(5);
+/// How many of the things he said of one landing it keeps to show, the
+/// newest: a landing's row draws them under itself, where a session's
+/// talks have a list of their own and keep more (`inboxes::KEPT`).
+const SAID_KEPT: usize = 3;
 
 /// The group a landing's feedback goes to: its quest's, by the quest id's
 /// last part, else its session's own.
@@ -251,8 +255,8 @@ pub fn kept(path: &Path) -> Vec<Value> {
 }
 
 /// What Joel said of each landing among `records` as talks, as `lines`
-/// keep them, served on the landing as `said`, the newest few as a
-/// session's talks done with are (`inboxes::KEPT`), newest first, each a talk
+/// keep them, served on the landing as `said`, the newest `SAID_KEPT`,
+/// newest first, each a talk
 /// as the launcher draws a session's (inboxes.rs): its id, when, his
 /// words, its stage as `talks` (by id) say, `sent` before a record of it
 /// comes, what it has replied and why it failed, and who heard it. On
@@ -277,7 +281,7 @@ pub fn told<S: std::hash::BuildHasher>(
             continue;
         }
         said.sort_by_key(|(line, _)| std::cmp::Reverse(line["at"].as_u64().unwrap_or(0)));
-        said.truncate(crate::inboxes::KEPT);
+        said.truncate(SAID_KEPT);
         let stages: Vec<&str> = said
             .iter()
             .map(|(_, talk)| talk.map_or("", |talk| talk.stage.as_str()))

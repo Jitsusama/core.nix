@@ -37,6 +37,7 @@ import "PiSource.js" as Pi
 import "GivingBack.js" as GivingBack
 import "Hearing.js" as Hearing
 import "Kept.js" as Kept
+import "Ostioles.js" as Ostioles
 import "Places.js" as Places
 import "Reopening.js" as Reopening
 import "Rides.js" as Rides
@@ -4825,12 +4826,34 @@ Singleton {
     // kept so one press is one stamp: stamped again here, a wake's refusal
     // opening the launcher read as another press's and opened it twice
     // (#6519's tenth round).
-    function goTo(session, pressed, byPortal) {
+    //
+    // It ends in one of four windows, the first that holds (the seam's Go
+    // To, modules/agents/contract): the cell's own where one is open on
+    // this desk, raised; else the ostiole he used last, where one is open
+    // and answers (ostioleTurned), which went as it was asked; else, where
+    // this desk holds the cell, its own window opened; and for a cell that
+    // runs on another machine a new ostiole on it (portalOn).
+    function goTo(session, pressed) {
         root.goneTo = pressed ?? { address: String(session.address ?? ""), at: Date.now() };
         visit(session.address);
         readKittyPid();
         if (session.presence?.hosted)
             raisedOwn(viewerOf(session.presence));
+        if (!windowHere(session) && ostioleTurned(session))
+            return true;
+        return openedOwn(session);
+    }
+    // Whether `session` has a window of its own on this desk for Go To to
+    // raise: its viewer's where a pi host runs it, else the one it runs in.
+    function windowHere(session) {
+        if (session.presence?.hosted)
+            return (root.listedNow(session.window) && root.drawnHere(session.window))
+                || listedNamed(viewerOf(session.presence)) !== undefined;
+        return Boolean(session.window) || Boolean(session.kitty);
+    }
+    // Go To's first and last ends: the cell's own window raised, or opened
+    // where this desk holds the cell, and a new ostiole on one elsewhere.
+    function openedOwn(session) {
         if (session.presence?.hosted
             && !(root.listedNow(session.window) && root.drawnHere(session.window))) {
             // Its viewer niri lists is raised, never a second
@@ -4862,7 +4885,7 @@ Singleton {
             return true;
         }
         if (!session.here && !session.window && !session.kitty)
-            return byPortal === true ? portalOn(session) : joinElsewhere(session);
+            return portalOn(session);
         if (session.window) {
             Niri.act({ FocusWindow: { id: session.window.id } });
         } else if (session.kitty) {
@@ -5197,11 +5220,123 @@ Singleton {
             letters.push(String.fromCharCode(Number(coded.slice(at, at + 5))));
         return PiSource.capitals(letters.join(""));
     }
-    // The void's line's Ctrl+] on a session that runs on another machine,
-    // with no window here: the portal on it, in a new window of the
-    // sessions' kitty where Go To would open its join, rather than a bare
-    // attach, since the portal is the one window on a cell he then moves
-    // on from (WCJQSG [d769b455], on Joel's "one window, one TUI"). A
+    // The ostiole a Go To on `session` is turned to, in place of a window
+    // opened for it: one already on that cell, else the one he used last
+    // (Ostioles.chosen), asked by the Ostiole's own program, `--to PID
+    // ADDRESS`, which ends 0 once the window shows the cell, 77 where it
+    // refused and 69 where none answered, as one from before it kept a
+    // door does. Shown, its window is raised; any other end opens what Go
+    // To opened before (openedOwn), told as it then is. Whether it was
+    // asked: never with no Ostiole installed, for a cell woken here, whose
+    // wake opens its own window, or while the desk lists no window an
+    // ostiole could be in, so a press there is answered at once as it was.
+    // One asked is still going until it ends, and a second press on that
+    // cell meanwhile asks nothing again.
+    property var asksOstiole: (command, then) => ostioleAsk.createObject(root,
+        { command: command, then: then })
+    Component {
+        id: ostioleAsk
+
+        Process {
+            id: asking
+
+            required property var then
+            property bool began: false
+            property bool told: false
+            // How it ended and what it printed, each null until known:
+            // Quickshell says them in either order.
+            property var code: null
+            property var said: null
+
+            function settle() {
+                if (told || code === null || said === null)
+                    return;
+                told = true;
+                then(code, said);
+                destroy();
+            }
+
+            running: true
+            onStarted: began = true
+            onRunningChanged: {
+                if (running || began)
+                    return;
+                // Never started: no end is said and no stream finishes.
+                code = -1;
+                said = "";
+                settle();
+            }
+            onExited: ended => {
+                asking.code = ended;
+                asking.settle();
+            }
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    asking.said = text;
+                    asking.settle();
+                }
+            }
+        }
+    }
+    // Each ostiole's file under the runtime folder, as «PID KITTY CELL», a
+    // line each. Only a plain file is read, through no link and never past
+    // its first line: a pipe laid under such a name is waited on by this
+    // process alone, never by the shell (HBZALA, 2026-12-11).
+    readonly property var ostiolesListed: ["sh", "-c", 'for f in "$1"/[0-9]*; do '
+        + '[ -f "$f" ] && [ ! -L "$f" ] && echo "${f##*/} $(head -c 64 "$f" | head -n 1)"; '
+        + 'done', "sh", `${Quickshell.env("XDG_RUNTIME_DIR")}/portal/open`]
+    // The desk's windows as Ostioles reads them, each with the cell the
+    // launcher opened an ostiole on in it and when it was last used.
+    function ostioleWindows() {
+        return Object.values(windowsKept).filter(window => root.listedNow(window))
+            .map(window => ({ id: window.id, pid: String(window.pid ?? ""),
+                opened: String(window.opened ?? ""), on: portalOpenedOn(window.opened),
+                order: windowsDaemon.held[window.key]?.order ?? window.order ?? 0 }));
+    }
+    // The cell an ostiole is being asked to show, "" for none.
+    property string ostioleTurning: ""
+    function ostioleTurned(session) {
+        const runs = portalRuns();
+        const address = PiSource.capitals(session.address);
+        const windows = ostioleWindows();
+        if (runs.length === 0 || address === "" || root.waking !== ""
+            || !windows.some(window => window.on !== "" || window.opened === "kitty"))
+            return false;
+        if (ostioleTurning === address)
+            return true;
+        ostioleTurning = address;
+        const raised = (one, how) => {
+            ostioleTurning = "";
+            Niri.act({ FocusWindow: { id: one.window } });
+            Report.say(`raised the ostiole ${how} ${address}, window ${one.window}`);
+        };
+        const otherwise = why => {
+            ostioleTurning = "";
+            if (why !== "")
+                console.info(`sessions: no ostiole showed ${address} for Go To: ${why}`);
+            openedOwn(session);
+        };
+        asksOstiole(ostiolesListed, (listed, text) => {
+            const one = Ostioles.chosen(Ostioles.open(text), windows, address);
+            if (one === null)
+                otherwise("");
+            else if (one.shows)
+                raised(one, "already on");
+            else
+                asksOstiole([runs[0], "--to", one.pid, address], ended => ended === 0
+                    ? raised(one, "turned to")
+                    : otherwise(`the ostiole of process ${one.pid} ended ${ended}`));
+        });
+        return true;
+    }
+
+    // A Go To on a session that runs on another machine, with no window
+    // here and no ostiole that showed it: the portal on it, in a new window
+    // of the sessions' kitty where its join opened before, rather than a
+    // bare attach, since the portal is the one window on a cell he then
+    // moves on from (WCJQSG [d769b455], on Joel's "one window, one TUI"),
+    // first from the void's line's Ctrl+] and from 2026-12-14 wherever Go
+    // To is asked, cells held here still opening their own (B3QV1X). A
     // press on one whose portal window niri still lists raises that window,
     // never a second ([13220317]); one asked for is still coming for as
     // long as a viewer's window is waited for (viewPatience), the portal
@@ -7561,7 +7696,7 @@ Singleton {
     // own window here, which goTo can't yet see. One woken on another
     // machine opens its window there, which takes Joel nowhere, so only
     // goTo's answer counts for it, and a can't-go is said rather than hidden.
-    function wakeToGo(resting, session, byPortal) {
+    function wakeToGo(resting, session) {
         const woke = Boolean(resting) && !wokenByViewing(resting);
         // This press is stamped before the wake, which a node out of reach
         // refuses at once (PiSource's steer), so that refusal is told as
@@ -7585,7 +7720,7 @@ Singleton {
         // A session woken here reopens by its wake, so what goTo can't open meanwhile is
         // nothing refused, and isn't said as a press that did nothing (waking).
         root.waking = woke && resting.here !== false ? String(session.address ?? "") : "";
-        const went = goTo(session, pressed, byPortal);
+        const went = goTo(session, pressed);
         // Gone, Joel types where it took him, so the wake's late refusal is
         // held for his next opening (SessionRow.refusalTold; #6519's F166).
         if (woke && went)

@@ -625,17 +625,23 @@ words is `said.rs`, what the line carried over the last day is
 `carried.rs`, and the game consoles off the network are `offline.rs`.
 
 A client is a game console where eero's kind says `game_console`, or
-where eero gives no kind or calls it generic and its host name starts
-`steamdeck`, SteamOS's own: a host name is the device's own choice, so
-it never outranks a kind eero knows. One eero lists as off the network
-is kept beside the devices in the record's `offline`, with `since`,
-when eero last saw it on, an empty list while there are none: it has
-no address, link or radio to draw, so the page draws no device for it.
-A device off that only joins, as a phone gone out, isn't kept, and
-one that's on is kept on alone, by its address or, for a console
-docked on a wire beside its Wi-Fi address, by its name. eero lists
-only devices seen in the last seven days (14 December, the oldest of
-24 a week back), so a visitor's console leaves within the week. A
+where eero gives no kind, calls it generic or an unknown computer, and
+its host name starts `steamdeck`, SteamOS's own: a host name is the
+device's own choice, so it never outranks a kind eero knows. One eero
+lists as off the network is kept beside the devices in the record's
+`offline`, with `since`, when eero last saw it on, an empty list while
+there are none or eero's record can't be read, so a reader checks
+eero's source before taking it as none: it has no address, link or
+radio to draw, so the page draws no device for it. A device off that
+only joins, as a phone gone out, isn't kept. One that's on is kept on
+alone, by its address; and a console docked on a wire joins by the
+dock's address while eero keeps its Wi-Fi one off, or the other way
+about, so one off is the console on of its roles and name by the other
+of a wire and Wi-Fi, which takes its address, and two off so are one,
+last on first. Two of one name both on Wi-Fi are two consoles. eero
+listed only devices seen in the last seven days when asked on 14
+December 2026 (the oldest of 24 a week back), so a visitor's console
+leaves within the week; that is eero's doing as seen, not net's. A
 record with a `game-console` role can't be read by a net from before
 the role, which says so (69) until its daemon writes the record anew.
 
@@ -654,8 +660,12 @@ the role, which says so (69) until its daemon writes the record anew.
   the roles giving way. `--json` lists them as `offline`.
 - A game console off the network asked for by name, hardware address
   or id is refused (69) as off, saying how long ago eero last saw it
-  on, since it has nothing more to show; a device on is found by its
-  hardware address too, so the same word finds it once it's back.
+  on, and from a record over five minutes old when that was read,
+  since it has nothing more to show. A device on is found by its id
+  first, then an address or hardware address, then by name, an off
+  console's id and hardware address coming before any name, so a
+  device named for one isn't taken for it; the same word finds a
+  console once it's back, by either address where it was docked.
 - `net devices NAME` (`device` too): one device in layers. What any
   device can say, its ports and radios, the links it's on, a modem's
   channels and log, a receiver's volume and what it's doing, a
