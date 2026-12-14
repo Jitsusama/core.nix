@@ -243,6 +243,53 @@ function fleetTies(at: number): Fields[] {
   return [...ties.values()];
 }
 
+/** The fleet's network of ties: its dense middle, led by its first cell, titled in a long line. */
+const MIDDLE_NETWORK = "ties.f0000";
+
+/**
+ * The fleet's one tree two cells hold, named as the node names a tree, by
+ * its repository's whole key and its branch, so with a colon and slashes
+ * an address must escape: two cells that need him and talk with no one,
+ * far apart in the open ground.
+ */
+const TREE_NETWORK = "tree.github:skiff/harbour:joel/a-heron-reads-the-tide-tables";
+
+/**
+ * The fleet's networks as the node tells them, each with more than the
+ * page is passed of one: the network of ties its middle makes, a tree two
+ * cells hold, and the machines' own, which holds no session and so says no
+ * lead.
+ */
+function fleetNetworks(machines: readonly string[]): Fields[] {
+  const cells = (from: readonly number[]): string[] => from.map(fleetAddress);
+  const middle = cells(Array.from({ length: FLEET.middle }, (_, index) => index));
+  const network = (name: string, shape: string, title: string, held: readonly string[]) => ({
+    key: `network:${name}`,
+    name,
+    shape,
+    short: name,
+    title,
+    title_by: "given",
+    cells: held,
+    machines,
+    counts: { "needs-you": 0, stuck: 0, moving: 0, quiet: held.length, dormant: 0 },
+  });
+  return [
+    {
+      ...network(MIDDLE_NETWORK, "ties", "Rig The Harbour Before The Autumn Gales Come In", middle),
+      lead: fleetAddress(0),
+      lead_by: "standing",
+      bridges: cells([1, 12]),
+    },
+    {
+      ...network(TREE_NETWORK, "tree", "harbour", cells([70, 85])),
+      lead: fleetAddress(85),
+      lead_by: "standing",
+    },
+    network("machines", "machines", "the realm's machines", machines),
+  ];
+}
+
 /**
  * The fleet as the node tells it at `at`, each kind's records under its
  * name: 131 cells, 120 of them named in 44 to 70 characters of Title Case
@@ -333,10 +380,21 @@ function fleetTold(at = AT): Readonly<Record<string, Fields[]>> {
     fed: [],
     forage: fleetForages(),
     builder: [],
+    network: fleetNetworks(machines.map((machine) => String(machine["name"]))),
   };
 }
 
 /** The fleet's machine in trouble, by name. */
 const TROUBLED = fleetMachine(GONE);
 
-export { FLEET, fleetAddress, fleetMachine, fleetName, fleetTold, HOME, TROUBLED };
+export {
+  FLEET,
+  fleetAddress,
+  fleetMachine,
+  fleetName,
+  fleetTold,
+  HOME,
+  MIDDLE_NETWORK,
+  TREE_NETWORK,
+  TROUBLED,
+};

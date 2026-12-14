@@ -393,6 +393,19 @@
   color: var(--strong);
 }
 
+/* ---- One network held (network.ts): its cells lead each list, and the
+   rest stand back, as what isn't on the way to an opened row does: their
+   words into the quiet role, which still reads, and their marks to 45%. ---- */
+
+.ol .node.back:not(.here) > :is(.line, .kid) > :is(.name, .says) {
+  color: var(--muted);
+}
+
+.ol .node.back > :is(.line, .kid) > .g,
+.ol .cells a.back {
+  opacity: 0.45;
+}
+
 /* ---- Where the reader is: the row's name in the page's colour and the
    sprig in the margin; a machine's or a builder's row leads with what it
    says, so there that wears it. Once something is open, what isn't on the

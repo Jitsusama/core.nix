@@ -18,14 +18,31 @@
 //! nothing of how far over it went between: on 13 December «no beat
 //! read the disk at or over the line» could be said of no day, since
 //! only each day's lowest reading was kept. A day has a most only
-//! where its first reading was kept with one, so a day begun under an
-//! earlier guard has none: a most of the beats since would read as the
-//! whole day's, and say a day never went over a line it did. It
-//! changes no line a disk is held to: nothing reads it but whoever
-//! asks how high a day went. A rise alone waits for the next write, or
-//! `SAVE_EVERY` from the last, so a disk that fills writes the file no
-//! more often than that, and a guard that stops takes what rose since
-//! with it.
+//! where its first reading was kept with one, and a day is begun with
+//! one only where the place has an earlier day kept of that disk and
+//! didn't turn to it at that beat. So a day begun under an earlier
+//! guard has none, nor a place's first day, nor a day begun again
+//! partway, as after a turn that let its days go, a file set aside or
+//! a place let go for another's room and watched again: a most of the
+//! beats since would read as the whole day's, and say a day never
+//! went over a line it did. It changes no line a disk is held to:
+//! nothing reads it but whoever asks how high a day went.
+//!
+//! A rise alone waits for the next write, or `SAVE_EVERY` from the
+//! last, unless it stands `FAR` over what the file holds, which is
+//! written at that beat while the last write tried landed. So a guard
+//! that stops, however it is stopped, takes less than `FAR` of a
+//! day's most with it where its writes landed, and all that rose
+//! since the last that did where they didn't, as on a disk with no
+//! room, which is asked for a most no more than each `SAVE_EVERY`. A
+//! most leaves out, too, what no beat read: a day a guard wasn't
+//! running for part of, and the beats of an earlier guard gone back
+//! to and forward from within one day, which raise no most. And two
+//! mosts say more than they read: a day begun by the guard before
+//! this rule keeps the most it was begun with until the day is let
+//! go, whatever began it, and a day kept before today under a clock
+//! that read behind stands as an earlier day does, so a place first
+//! watched so begins its first real day with one.
 //!
 //! Days are kept by the place a guard watches, with the number its
 //! disk had then. That number names a disk across boots only on Btrfs:
@@ -52,7 +69,11 @@
 use crate::state;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+
+mod keeper;
+
+pub use keeper::{Hears, Keeper, Watched};
 
 /// The file, in a guard's state folder: the machine's for any account
 /// to read.
@@ -82,11 +103,20 @@ pub const BEFORE: usize = 3;
 /// less than this.
 pub const STEP: u64 = 64 << 20;
 
-/// The longest a day's most that rose goes unwritten: what each disk
-/// was written is saved as often (`crate::written::SAVE_EVERY`), so a
-/// disk that fills has whoever watches the files a guard keeps read
-/// no more than one that is written does.
-pub const SAVE_EVERY: f64 = 600.0;
+/// The longest a day's most that rose goes unwritten: as often as
+/// what each disk was written is saved, so a disk that fills has
+/// whoever watches the files a guard keeps read no more than one that
+/// is written does.
+pub const SAVE_EVERY: f64 = crate::written::SAVE_EVERY;
+
+/// How far over the most the file holds of a day a rise is written at
+/// its beat, without waiting: what a guard that stops may take of a
+/// day's most with it. Whoever watches the files a guard keeps reads
+/// every disk again once one moved a tenth of this, so the write of a
+/// rise this far costs it one read more at most, where it lands after
+/// the look that read the move, and none on a disk that goes on
+/// filling.
+pub const FAR: u64 = 1 << 30;
 
 /// When what a reading changed is to be written, the sooner the
 /// greater.
@@ -95,11 +125,13 @@ pub enum Due {
     /// With the next write, or `SAVE_EVERY` from the last: a day's
     /// most that rose, and nothing else.
     Soon,
-    /// At this beat: a day's least, a new day or another disk.
+    /// At this beat, and at each after it until a write lands: a
+    /// day's least, a new day or another disk.
     Now,
 }
 
-/// One disk's least use, in bytes, by the day in UTC as `2026-12-09`.
+/// One disk's use in bytes, a day's least or its most, by the day in
+/// UTC as `2026-12-09`.
 pub type Days = BTreeMap<String, u64>;
 
 /// What a later guard keeps beside what this one knows, written back
@@ -110,17 +142,86 @@ pub type Rest = BTreeMap<String, serde_json::Value>;
 
 /// The days kept of a place on a disk it has since been read off.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "SetAside", into = "SetAside")]
 pub struct Earlier {
     pub disk: u64,
-    #[serde(default)]
     pub days: Days,
     /// The most it had in use on each of those days a guard that
     /// keeps a day's most read it.
-    #[serde(default, skip_serializing_if = "Days::is_empty")]
     pub most: Days,
-    #[serde(flatten)]
     pub rest: Rest,
 }
+
+/// Days set by as the file holds them: their most is read as a
+/// place's is, so one in another shape goes with the days it stands
+/// beside, to a disk's days set by and back, and reads at each end.
+#[derive(Serialize, Deserialize)]
+struct SetAside {
+    disk: u64,
+    #[serde(default)]
+    days: Days,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    most: Option<serde_json::Value>,
+    #[serde(flatten)]
+    rest: Rest,
+}
+
+impl From<SetAside> for Earlier {
+    fn from(mut file: SetAside) -> Earlier {
+        Earlier {
+            disk: file.disk,
+            days: file.days,
+            most: most_read(file.most, &mut file.rest),
+            rest: file.rest,
+        }
+    }
+}
+
+impl From<Earlier> for SetAside {
+    fn from(mut kept: Earlier) -> SetAside {
+        SetAside {
+            disk: kept.disk,
+            days: kept.days,
+            most: most_written(kept.most, &mut kept.rest),
+            rest: kept.rest,
+        }
+    }
+}
+
+/// The most a file holds of some days, where it is one this guard
+/// reads: whole numbers by the day. Anything else is kept in `rest`
+/// under its name, to be written back as it was read. A key that is
+/// no day makes it another shape too, since a new day lets go of
+/// every most without a day kept, and this guard's own would be
+/// written where a later guard's stood. A null is none kept, as no
+/// most at all is, and this guard keeps its own in its place.
+fn most_read(most: Option<serde_json::Value>, rest: &mut Rest) -> Days {
+    let Some(most) = most else {
+        return Days::new();
+    };
+    match Days::deserialize(&most) {
+        Ok(days) if days.keys().all(|day| dated(day)) => days,
+        _ => {
+            rest.insert(MOST.to_owned(), most);
+            Days::new()
+        }
+    }
+}
+
+/// What a file is to hold as the most of some days: what was kept in
+/// `rest` as read in another shape, and otherwise `most`, where it
+/// has any.
+fn most_written(most: Days, rest: &mut Rest) -> Option<serde_json::Value> {
+    if let Some(unread) = rest.remove(MOST) {
+        return Some(unread);
+    }
+    let days = most.into_iter().map(|(day, used)| (day, used.into()));
+    let days: serde_json::Map<String, serde_json::Value> = days.collect();
+    (!days.is_empty()).then_some(serde_json::Value::Object(days))
+}
+
+/// The name a place's days' most goes by in the file.
+const MOST: &str = "most";
 
 /// What is kept of one place a guard watches.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -149,14 +250,19 @@ pub struct Place {
 /// and every place's days set aside for the sake of days already set
 /// by. A value there that is no list is kept beside the place as any
 /// name this guard doesn't know is, until the place has days to set
-/// by, whose list takes its name.
+/// by, whose list takes its name. Its days' most is read so too
+/// (`most_read`): one in another shape is kept beside the place and
+/// written back as it was read, and for as long as it stands this
+/// guard keeps no most of the place, rather than write its own shape
+/// over a later guard's. It stands until a guard that reads it writes
+/// another, or the place turns to a disk that lets its days go.
 #[derive(Serialize, Deserialize)]
 struct Written {
     disk: u64,
     #[serde(default)]
     days: Days,
-    #[serde(default, skip_serializing_if = "Days::is_empty")]
-    most: Days,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    most: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     before: Option<Before>,
     #[serde(flatten)]
@@ -180,11 +286,11 @@ enum SetBy {
 }
 
 impl From<Written> for Place {
-    fn from(file: Written) -> Place {
+    fn from(mut file: Written) -> Place {
         let mut place = Place {
             disk: file.disk,
             days: file.days,
-            most: file.most,
+            most: most_read(file.most, &mut file.rest),
             rest: file.rest,
             ..Place::default()
         };
@@ -209,6 +315,7 @@ impl From<Written> for Place {
 impl From<Place> for Written {
     fn from(place: Place) -> Written {
         let mut rest = place.rest;
+        let most = most_written(place.most, &mut rest);
         let unlisted = rest.remove("before").map(Before::Unlisted);
         let unread = place.unread.into_iter().map(SetBy::Unread);
         let entries: Vec<SetBy> = unread
@@ -222,7 +329,7 @@ impl From<Place> for Written {
         Written {
             disk: place.disk,
             days: place.days,
-            most: place.most,
+            most,
             before,
             rest,
         }
@@ -247,6 +354,13 @@ pub fn named_on(linux: bool, disk: u64) -> bool {
 }
 
 impl Place {
+    /// Whether the file keeps a most of it in a shape this guard
+    /// can't read, so that it gains none of this guard's.
+    #[must_use]
+    pub fn most_unread(&self) -> bool {
+        self.rest.contains_key(MOST)
+    }
+
     /// Sets its days by as those of the disk it was on, with what a
     /// later guard kept beside them, and takes up the ones kept of
     /// `disk`, or none: the disks before past `BEFORE` go, the one left
@@ -333,10 +447,13 @@ pub fn load(state: &Path) -> Least {
 
 /// Keeps `used`, what the place `place` on `disk` had in use at `now`,
 /// where it's the day's first reading of that place or falls `STEP`
-/// under the day's least, and as the day's most where it's the day's
-/// first or rises `STEP` over the most kept of it; a day whose least
-/// stands with no most gains none, and a day let go takes its most
-/// with it. A place on another disk than its days were
+/// under the day's least, and as the day's most where it rises `STEP`
+/// over the most kept of it, or is the first of a day begun where the
+/// days before were read: the place has an earlier day kept of this
+/// disk, didn't turn to it at this beat, and has no most kept in a
+/// shape this guard can't read. A day whose least stands with no most
+/// gains none, and a day let go takes its most with it. A place on
+/// another disk than its days were
 /// kept of has them set by and goes on from those kept of this one. A
 /// new day lets go of the days past the newest `KEPT` up to it, of the
 /// days after it past as many, and of what isn't a day. Says when what
@@ -368,8 +485,14 @@ pub fn note(least: &mut Least, now: f64, place: &str, disk: u64, used: u64) -> O
             return turned.or(rose);
         }
         None => {
+            // Only a day begun where the days before it were read: one
+            // begun partway would say its most of the beats since.
+            let earlier = kept.days.range(..today.clone()).any(|(day, _)| dated(day));
+            let whole = earlier && turned.is_none() && !kept.most_unread();
             kept.days.insert(today.clone(), used);
-            kept.most.insert(today.clone(), used);
+            if whole {
+                kept.most.insert(today.clone(), used);
+            }
             kept.days.retain(|day, _| dated(day));
             let past: Vec<String> = kept.days.range(..=today.clone()).map(day_of).collect();
             for day in past.iter().rev().skip(KEPT) {
@@ -492,231 +615,4 @@ pub fn of_one_disk(
     let first = disk()?;
     let (total, free) = space()?;
     (disk()? == first).then(|| (first, total.saturating_sub(free)))
-}
-
-/// What hears each line a keeper says, where it isn't the guard's log.
-pub type Hears = Box<dyn Fn(&str) + Send>;
-
-/// A place a guard watches at a beat and, where both were read of one
-/// disk, the disk it is on and what it has in use.
-pub type Watched = (PathBuf, Option<(u64, u64)>);
-
-/// Keeps each day's least as a guard's heartbeat calls it.
-pub struct Keeper {
-    state: PathBuf,
-    /// Whether the file is for any account to read, as the machine's
-    /// is: an account's guard keeps its own to its account.
-    shared: bool,
-    /// What the last guard kept and this one has since: none until a
-    /// beat with a disk has read the file.
-    least: Option<Least>,
-    /// When what it holds and the file doesn't is to be written, or
-    /// none where the file holds it all. Due now, a write that failed
-    /// is tried again at the next beat, changed or not.
-    owed: Option<Due>,
-    /// When a write was last tried: a day's most that rose waits
-    /// `SAVE_EVERY` from then, so a disk too full to take it isn't
-    /// asked at every beat.
-    tried: Option<f64>,
-    /// What last failed, the read or the write, why, and the day it
-    /// was said: said once a day for as long as both stand.
-    failed: Option<(String, String, String)>,
-    /// The day the file first failed to read, while it does.
-    unread_since: Option<String>,
-    /// Whether it has said that more places are watched than are kept.
-    crowded: bool,
-    hears: Option<Hears>,
-}
-
-impl Keeper {
-    /// A keeper writing to the state folder `state`, going on from what
-    /// the last guard kept, for any account to read where `shared` and
-    /// for its owner alone where not. The file is read at the first
-    /// beat with a disk, so a guard that watches none touches nothing.
-    #[must_use]
-    pub fn new(state: PathBuf, shared: bool) -> Keeper {
-        Keeper {
-            state,
-            shared,
-            least: None,
-            owed: None,
-            tried: None,
-            failed: None,
-            unread_since: None,
-            crowded: false,
-            hears: None,
-        }
-    }
-
-    /// Has each line it says go to `hears` and not the guard's log.
-    pub fn heard_by(&mut self, hears: Hears) {
-        self.hears = Some(hears);
-    }
-
-    fn say(&self, line: &str) {
-        match &self.hears {
-            Some(hears) => hears(line),
-            None => say!("{line}"),
-        }
-    }
-
-    /// Says that `doing`, the read or the write, failed for `why`, once
-    /// a day for as long as it fails so: a disk that is full fails
-    /// every beat, a write that fails as the read before it did is
-    /// said as its own, and one that fails for weeks stands in each
-    /// day's log, not only in the day's the guard started on.
-    fn fails(&mut self, now: f64, doing: &str, why: String) {
-        let failed = (doing.to_owned(), why, crate::swap::day(now));
-        if self.failed.as_ref() != Some(&failed) {
-            self.say(&format!("disk-guard: {doing}: {}", failed.1));
-            self.failed = Some(failed);
-        }
-    }
-
-    /// What the last guard kept, or nothing where there is no file. One
-    /// that isn't what a guard keeps is said and set aside as `UNREAD`,
-    /// whatever was set aside before, and the days start again. One
-    /// that can't be read for another reason, as a disk's error, is
-    /// left as it is and said, and none: nothing is kept or written
-    /// until a beat can read it, since a write would take its days.
-    /// Whether such an error passes isn't the guard's to tell: one may
-    /// at the next beat, as a guard out of handles for one, so the day
-    /// it begins it is said as tried again, and only on a day after is
-    /// it said with the way out, which costs the days the file holds:
-    /// its owner moves it aside. That it fails no longer is said too,
-    /// whether the file reads or is gone.
-    fn kept(&mut self, now: f64) -> Option<Least> {
-        let file = self.state.join(FILE);
-        let error = match read(&self.state) {
-            Ok(least) => {
-                if self.unread_since.take().is_some() {
-                    let reads = format!("disk-guard: reading {} fails", file.display());
-                    self.say(&format!(
-                        "{reads} no longer, so each disk's days are kept again"
-                    ));
-                }
-                return Some(least);
-            }
-            Err(error) => error,
-        };
-        if error.kind() != std::io::ErrorKind::InvalidData {
-            let today = crate::swap::day(now);
-            let since = self.unread_since.get_or_insert_with(|| today.clone());
-            let unread = if *since == today {
-                format!(
-                    "reading {}, so no day is kept until it reads, which is tried again \
-                     at each beat",
-                    file.display()
-                )
-            } else {
-                format!(
-                    "reading {}, as since {since}, so no day is kept until it reads, or \
-                     is moved aside for the days to start again",
-                    file.display()
-                )
-            };
-            self.fails(now, &unread, error.to_string());
-            return None;
-        }
-        let aside = self.state.join(UNREAD);
-        let set_aside = match std::fs::rename(&file, &aside) {
-            Ok(()) => format!("set aside as {}", aside.display()),
-            Err(error) => format!("written over, since it can't be set aside: {error}"),
-        };
-        self.say(&format!(
-            "disk-guard: {} won't read, so each disk's days start again and it's \
-             {set_aside}: {error}",
-            file.display()
-        ));
-        Some(Least::default())
-    }
-
-    /// Keeps what each of `disks` had in use at `now`, each given as the
-    /// place watched and, where both were read, its disk and its bytes,
-    /// where it's a day's least. A place that wasn't read is watched
-    /// all the same, so it keeps its room. A place whose path isn't
-    /// text has no days kept, since the file names each by its path,
-    /// nor one past the `PLACES` a guard may watch at once, which is
-    /// said once.
-    pub fn beat(&mut self, now: f64, disks: impl IntoIterator<Item = Watched>) {
-        let disks: Vec<(String, Option<(u64, u64)>)> = disks
-            .into_iter()
-            .filter_map(|(place, read)| Some((place.to_str()?.to_owned(), read)))
-            .collect();
-        if self.least.is_none() && disks.iter().any(|(_, read)| read.is_some()) {
-            self.least = self.kept(now);
-        }
-        // Taken out for the beat, so what it says can be said beside.
-        if let Some(mut least) = self.least.take() {
-            self.keep(&mut least, now, &disks);
-            self.least = Some(least);
-        }
-    }
-
-    /// Keeps what `disks` say at `now` in `least`, and writes it where
-    /// a least, a day or a disk changed or the last such write failed,
-    /// and a most that rose with it or `SAVE_EVERY` from the last write
-    /// tried.
-    fn keep(&mut self, least: &mut Least, now: f64, disks: &[(String, Option<(u64, u64)>)]) {
-        let watched = |path: &str| disks.iter().any(|(place, _)| place == path);
-        let mut unkept = Vec::new();
-        // Whether a place with no day kept went unread: where it would
-        // have had no room, it is one past those kept, and the guard is
-        // as crowded as it was.
-        let mut unread = false;
-        for (place, read) in disks {
-            let Some((disk, used)) = read else {
-                unread |= !least.places.contains_key(place);
-                continue;
-            };
-            if room(least, now, place, &watched) {
-                self.owed = self.owed.max(note(least, now, place, *disk, *used));
-            } else {
-                unkept.push(place);
-            }
-        }
-        if let Some(place) = unkept.first().filter(|_| !self.crowded) {
-            self.say(&format!(
-                "disk-guard: more than {PLACES} places are watched at once, so no day's \
-                 least is kept of {} of them, {place} the first",
-                unkept.len()
-            ));
-        }
-        // No room: each place kept is watched still.
-        let full = least.places.keys().all(|path| watched(path));
-        self.crowded = !unkept.is_empty() || (self.crowded && unread && full);
-        // A clock set back writes too, rather than wait out the time
-        // it was set back by.
-        let waited = self
-            .tried
-            .is_none_or(|at| now - at >= SAVE_EVERY || now < at);
-        let due = match self.owed {
-            Some(Due::Now) => true,
-            Some(Due::Soon) => waited,
-            None => false,
-        };
-        if !due {
-            return;
-        }
-        self.tried = Some(now);
-        // Unflushed: this is the heartbeat's thread, and a flush on a
-        // disk that's filling waits behind whatever fills it. A least
-        // a machine that stops takes with it is read again at the next
-        // beat, for today, and a most it takes is the day's most less
-        // what rose since the last write; a file it leaves that won't
-        // read is said.
-        let file = self.state.join(FILE);
-        let written = if self.shared {
-            state::share_unflushed(&file, least)
-        } else {
-            state::save_unflushed(&file, least)
-        };
-        match written {
-            Ok(()) => {
-                self.owed = None;
-                self.failed = None;
-            }
-            Err(error) => self.fails(now, "keeping each disk's least use", error.to_string()),
-        }
-    }
 }

@@ -18,9 +18,15 @@
 # 128 pages together.
 #
 # A program's name is its own word for itself, and the kernel's memory of
-# it when the line is read, a moment after the wake: one it has forgotten
-# by then is the kernel's `<...>`, shown by its escapes as every name is,
-# \x3c...\x3e. The kernel pads a name with blanks and prints it raw, so a
+# it when the line is read, a moment after the wake. The kernel learns a
+# waker's name at a switch of tasks after the wake and keeps only so many,
+# so it may have none when this reads the line, and prints `<...>`. Such a
+# wake is said by the name a later line of its spell gives its pid, and
+# else by the pid: `by pid 4242`. That is a thread's number, which may be
+# gone when the line is read. Thirty-two such pids are said apart in a
+# spell and the rest as `other pids`. A name is shown by its escapes, so
+# none reads as either. A wake made in an interrupt is said by the task it
+# interrupted. The kernel pads a name with blanks and prints it raw, so a
 # name's own leading blanks are lost, and one holding a line break is cut
 # there: what came before the break is a line unread. The kernel keeps its
 # memory of names by watching every switch of tasks while any event is on,

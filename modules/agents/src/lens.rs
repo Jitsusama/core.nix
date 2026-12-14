@@ -425,6 +425,7 @@ mod tests {
     use crate::contract;
     use crate::holds::Wanted;
     use crate::measured::Told;
+    use crate::standing::Standing;
 
     #[test]
     fn each_lens_is_made_as_the_contract_writes_it() {
@@ -518,6 +519,35 @@ mod tests {
             said("TIDE01"),
             (json!({"said": "moving", "keep": 2}), json!("moving")),
             "and one at work says it is moving"
+        );
+    }
+
+    #[test]
+    fn a_cell_in_line_that_needs_him_or_says_no_place_keeps_its_standings_word() {
+        let first = |inputs: &crate::inputs::Inputs, place: &str| {
+            let made = contract::made_of(inputs, place, &[]);
+            made[&format!("row:{place}:cell:LAMP02")]["row"]["side"][0]["said"].clone()
+        };
+        let asks = contract::inputs_but(|realm| {
+            realm["session"]["s-lamp02"]["presence"]["wants"] = json!({"kind": "question",
+                "prompt": "which lamp?", "since": "2026-12-14T11:59:00.000Z"});
+        });
+        assert_eq!(
+            first(&asks, &crate::cells_place::lens(Standing::Needs)),
+            "needs you",
+            "one that needs him says so, though its job waits in line"
+        );
+        let unplaced = contract::inputs_but(|realm| {
+            for job in realm["job"].as_object_mut().into_iter().flatten() {
+                if job.1["owner"]["session"] == "s-lamp02" {
+                    job.1.as_object_mut().map(|job| job.remove("place"));
+                }
+            }
+        });
+        assert_eq!(
+            first(&unplaced, &crate::cells_place::lens(Standing::Moving)),
+            "moving",
+            "a waiting job that says no place gives no place in line to say"
         );
     }
 

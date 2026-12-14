@@ -501,6 +501,10 @@ async fn a_look_while_the_persons_stop_stands_asks_nothing_of_a_paced_return() {
     );
 }
 
+// Kept apart as a case of its own: what the node's log says as a
+// look takes a carry the node made itself.
+mod taken;
+
 // Kept apart as cases of their own: what whoever ordered the carry
 // is told of a return the limits paced or the person's stop held.
 mod told;

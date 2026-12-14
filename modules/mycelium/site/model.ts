@@ -16,7 +16,9 @@
 // and when, the one record of a cell taking what a receptor hears; who made
 // each cell is read off its record, else its forage (lineage.ts). A forage
 // (its `forage` kind) also says what a cell of this machine is for and the
-// plans it keeps, which an opened cell says (forage.ts).
+// plans it keeps, which an opened cell says (forage.ts). A network (its
+// `network` kind) is read only for the one an address opens the map on:
+// its name, its title, its cells and the one that leads it (network.ts).
 
 import {
   type Fields,
@@ -29,6 +31,7 @@ import {
 import { BALANCE_FRESH_MS, type Balance, balanceOf, latestReading, sharesOf } from "./balance.ts";
 import { type Forage, foragesOf } from "./forage.ts";
 import { type Made, madeOf } from "./lineage.ts";
+import { type Network, networksOf } from "./network.ts";
 import type { Builder } from "./words.ts";
 
 /**
@@ -60,8 +63,9 @@ const TIE_SEPARATOR = "~";
  * the balance service's latest reading, which a node serves only where the
  * service runs, so a page without it says none; the builders are watched
  * the same way, so a node too old to serve them names none. The ties, the
- * feedings and the forages are there only once their watch has answered,
- * since a node too old to serve one would otherwise read as one with none.
+ * feedings, the forages and the networks are there only once their watch
+ * has answered, since a node too old to serve one would otherwise read as
+ * one with none.
  */
 interface Heard {
   readonly cell: Held;
@@ -71,6 +75,7 @@ interface Heard {
   readonly tie?: Held | undefined;
   readonly fed?: Held | undefined;
   readonly forage?: Held | undefined;
+  readonly network?: Held | undefined;
 }
 
 /** A receptor feeding a cell: the receptor's address, the cell's, and when it was fed. */
@@ -109,6 +114,8 @@ interface Now {
   readonly made: readonly Made[];
   /** What each cell of this machine is for and keeps, where its forage says either. */
   readonly forages: readonly Forage[];
+  /** The realm's networks, of what an address names one by (network.ts); none until told. */
+  readonly networks?: readonly Network[] | null;
 }
 
 /**
@@ -391,6 +398,7 @@ function nowOf(heard: Heard, at: number): Now {
     forages: (forages ?? [])
       .filter((each) => each.purpose !== "" || each.documents.length > 0)
       .map(({ cell, purpose, documents }) => ({ cell, purpose, documents })),
+    networks: networksOf(heard.network),
   };
   // Every field is untyped JSON from the node, and plain keeps its shape.
   return plain(now) as Now;

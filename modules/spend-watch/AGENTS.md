@@ -255,12 +255,14 @@ feed speaks.
   such, and the notes say one. A clock
   gone back and a sample once stamped ahead can't be told apart, and
   either way the error is the size of the clock's fault; while the last
-  sample is ahead of the clock the notes say its stamp, to the second,
-  and what the clock read, to the minute, at the pass that first met
-  it so, both in UTC. That reading is kept until the sample isn't
-  ahead, and no pass's own clock is said: the collection is written
-  only when its text differs, so a note that moved with the clock
-  had it written again every pass.
+  sample is ahead of the clock the notes say its stamp and what the
+  clock read at the pass that first met it so, both to the second and
+  in UTC. That reading is kept with the sample's stamp until no sample
+  is ahead, is said only of the sample it was kept for, and no pass's
+  own clock is said: the collection is written only when its text
+  differs, so a note that moved with the clock had it written again
+  every pass. Rent then holds still from pass to pass; where hours
+  are kept its last twenty still move on as each clock hour turns.
   Machines of one name are one in `rent`, their rates summed. Rent
   joins no budget, cap, forecast or
   finding. The agents daemon reads `rent` from the collection for a

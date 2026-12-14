@@ -52,7 +52,8 @@ areas sharing one would hide one from a reader:
   machine dialled this node and its link here carries no input. A
   piece that waits at the node, the far end of a link it dialled
   having said no word that it takes one, is none of the count its
-  record ends with.
+  record ends with; one that end said it takes is counted as it
+  goes on to the link, though no command there reads it.
   `run_fed/waited.rs` holds the wait on a fed run's asker, for as
   long as it comes further and no longer than a ceiling on the
   whole, and the cases of that wait by itself.
@@ -442,7 +443,7 @@ areas sharing one would hide one from a reader:
   hold is over is answered with no presence of it, and one parked
   before this boot is ended whatever marker names it. An ask names
   256 ids at most.
-- `seated.rs`: a run a room's seat asks to its end on the room beside
+- `run_whole.rs`: a run a room's seat asks to its end on the room beside
   it, over a link whose two ends are both real. It is asked of the
   seat's own node's worker socket, carried by the end of the link the
   other room dialled, let by that room's own end, and said back whole.
@@ -899,7 +900,7 @@ areas sharing one would hide one from a reader:
   ended. The address its orchestration was claimed by, once; the one
   its orderer goes by as the carry ends, where no other session goes
   by it; and nobody an order or a presence only names.
-- `seat_stopped.rs`: a seat's own carry under the person's stop of
+- `carry_stopped.rs`: a seat's own carry under the person's stop of
   agents' starts. Refused while the stop stands, before its room
   beside is asked, and carried once the person resumes them; a stop
   made while that room was asked is seen before the seat is told.
@@ -1596,7 +1597,7 @@ areas sharing one would hide one from a reader:
   judgement, where one of this machine's saying the same in its
   presence says neither. A node asked of a session come back says
   the holds it stood in before, as its row does.
-- `unseated.rs`: the row of a session a boot ended where no presence
+- `boot_ended.rs`: the row of a session a boot ended where no presence
   of it is here. The node's first judgement makes it of the kept
   line, ended and held by nothing, saying it waits, and a judgement
   that finds it as it was tells nothing; it says it was asked while

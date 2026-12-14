@@ -24,6 +24,8 @@ interface Drawn {
   readonly web: Web;
   /** What the find holds. */
   readonly query: string;
+  /** The cells of the one network held, which lead each list, or none held. */
+  readonly own: ReadonlySet<string> | null;
 }
 
 /** A drawing that moves nothing under the reader, as a reading's is. */
@@ -118,7 +120,7 @@ class Outlining {
     if (picked === null || drawn === undefined || drawn.query.trim() !== "") {
       return null;
     }
-    const listed = foldOf(drawn.web, picked.id.slice(2))?.fold === picked.fold;
+    const listed = foldOf(drawn.web, picked.id.slice(2), drawn.own)?.fold === picked.fold;
     return listed && !this.#unfolded.has(picked.fold) ? picked : null;
   }
 
@@ -134,7 +136,7 @@ class Outlining {
     if (picked === null) {
       return null;
     }
-    const at = foldOf(drawn.web, picked.id.slice(2));
+    const at = foldOf(drawn.web, picked.id.slice(2), drawn.own);
     if (at === undefined) {
       return this.walk.path.includes(picked.id) ? { id: picked.id, fold: UNLISTED } : null;
     }
@@ -164,7 +166,8 @@ class Outlining {
    * one that is open it opens where it is listed, the rest of a long list unfolded for it.
    */
   #pick(cell: string): void {
-    const at = this.#drawn === undefined ? undefined : foldOf(this.#drawn.web, cell);
+    const drawn = this.#drawn;
+    const at = drawn === undefined ? undefined : foldOf(drawn.web, cell, drawn.own);
     if (at === undefined) {
       return;
     }
@@ -216,6 +219,7 @@ class Outlining {
       path,
       unfolded: this.#unfolded,
       query: drawn.query,
+      own: drawn.own,
       named: this.#named,
       picked: this.#picked?.id ?? null,
     });

@@ -13,64 +13,21 @@
 //! Nothing here reads anything: it folds what the node holds whenever its
 //! sessions change.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use serde_json::{Value, json};
 
+use self::attention::Attention;
 use super::glyph::{self, Choosing};
-use crate::record::{Session, State};
+use crate::record::Session;
+
+mod attention;
 
 /// The kind of a team's records.
 pub const KIND: &str = "team";
 
-/// How a session stands as its team counts it, worst first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Attention {
-    /// It waits on its person.
-    NeedsYou,
-    /// It can't go on by itself: paused, or parked by a hold.
-    Stuck,
-    /// It runs a turn.
-    Moving,
-    /// It waits for something to do.
-    Quiet,
-}
-
-impl Attention {
-    /// Each, in the order a team counts them.
-    const EACH: [Self; 4] = [Self::NeedsYou, Self::Stuck, Self::Moving, Self::Quiet];
-
-    /// How `session` stands, or nothing for one that has ended or whose
-    /// machine is out of reach, which a team doesn't count.
-    fn of(session: &Session, parked: &HashSet<String>) -> Option<Self> {
-        match session.state {
-            State::Ended | State::Unreachable => None,
-            _ if session.wants.is_some() => Some(Self::NeedsYou),
-            _ if parked.contains(&session.id) || paused(session) => Some(Self::Stuck),
-            State::Busy => Some(Self::Moving),
-            State::Idle => Some(Self::Quiet),
-        }
-    }
-
-    /// The word a record says it with.
-    const fn word(self) -> &'static str {
-        match self {
-            Self::NeedsYou => "needs-you",
-            Self::Stuck => "stuck",
-            Self::Moving => "moving",
-            Self::Quiet => "quiet",
-        }
-    }
-}
-
-/// Whether `session`'s presence says it is paused.
-fn paused(session: &Session) -> bool {
-    session
-        .presence
-        .get("paused")
-        .and_then(Value::as_bool)
-        .unwrap_or(false)
-}
+/// How each session a team counts stands, by its id.
+type Stood<'a> = HashMap<&'a str, Attention>;
 
 /// The address of the quest `quest` names, its id's last part.
 fn address_of(quest: &str) -> &str {
@@ -128,16 +85,23 @@ struct Team<'a> {
 /// last heard, in milliseconds since the epoch by `heard`, and its fields.
 /// A team is titled as its orchestrator's quest is among `quests`, by
 /// address, else as its lead's window is, and goes by the name in the
-/// swarm that quest gives it. Sessions `parked` here count as stuck.
+/// swarm that quest gives it. `parked` are the sessions parked on
+/// `here`, this machine, which a team counts as `Attention::of` says.
 pub fn teams(
     sessions: &[Session],
     quests: &BTreeMap<String, Value>,
     parked: &HashSet<String>,
+    here: &str,
     heard: impl Fn(&str) -> i64,
 ) -> Vec<(String, i64, Value)> {
+    // Judged once of each, since every count and every worst reads it.
+    let stood: Stood<'_> = sessions
+        .iter()
+        .filter_map(|session| Some((session.id.as_str(), Attention::of(session, parked, here)?)))
+        .collect();
     let living: Vec<&Session> = sessions
         .iter()
-        .filter(|session| Attention::of(session, parked).is_some())
+        .filter(|session| stood.contains_key(session.id.as_str()))
         .collect();
     let renamed = renamed(&living);
     // In upper case, as the mesh reaches an address in either: a session
@@ -194,7 +158,7 @@ pub fn teams(
             (above != id).then_some((*id, *above))
         })
         .collect();
-    let worst = rolled_up(&teams, &within, parked);
+    let worst = rolled_up(&teams, &within, &stood);
     let choosing: Vec<Choosing> = teams
         .iter()
         .map(|(id, team)| Choosing {
@@ -215,7 +179,7 @@ pub fn teams(
     teams
         .iter()
         .map(|(id, team)| {
-            let mut fields = fields(id, team, &teams, (quests, parked), (&within, &worst));
+            let mut fields = fields(id, team, &teams, (quests, &stood), (&within, &worst));
             fields["glyph"] = glyphs.get(id).copied().into();
             let last = team
                 .members
@@ -232,7 +196,7 @@ pub fn teams(
 fn rolled_up<'a>(
     teams: &BTreeMap<&'a str, Team>,
     within: &BTreeMap<&'a str, &'a str>,
-    parked: &HashSet<String>,
+    stood: &Stood<'_>,
 ) -> BTreeMap<&'a str, Attention> {
     let mut worst: BTreeMap<&str, Attention> = teams
         .iter()
@@ -240,7 +204,7 @@ fn rolled_up<'a>(
             let own = team
                 .members
                 .iter()
-                .filter_map(|member| Attention::of(member, parked))
+                .filter_map(|member| stood.get(member.id.as_str()).copied())
                 .min()?;
             Some((*id, own))
         })
@@ -267,7 +231,7 @@ fn fields(
     id: &str,
     team: &Team,
     teams: &BTreeMap<&str, Team>,
-    (quests, parked): (&BTreeMap<String, Value>, &HashSet<String>),
+    (quests, stood): (&BTreeMap<String, Value>, &Stood<'_>),
     (within, worst): (&BTreeMap<&str, &str>, &BTreeMap<&str, Attention>),
 ) -> Value {
     // A team is keyed in upper case, and its quest by the address the
@@ -290,7 +254,7 @@ fn fields(
             let count = team
                 .members
                 .iter()
-                .filter(|member| Attention::of(member, parked) == Some(*each))
+                .filter(|member| stood.get(member.id.as_str()) == Some(each))
                 .count();
             (each.word().to_owned(), count.into())
         })
@@ -379,6 +343,8 @@ mod tests {
     use super::teams;
     use crate::record::{Landing, Session, State, Want};
 
+    mod paused;
+
     /// A session `id` standing as `state`, answering to `orchestrator`, on
     /// `quest`, hearing `groups`.
     fn session(
@@ -410,7 +376,7 @@ mod tests {
             .map(|(id, title)| ((*id).to_owned(), json!({ "title": title })))
             .collect();
         let parked: HashSet<String> = parked.iter().map(|id| (*id).to_owned()).collect();
-        teams(sessions, &quests, &parked, |_| 1)
+        teams(sessions, &quests, &parked, "kestrel", |_| 1)
             .into_iter()
             .map(|(id, _, fields)| (id, fields))
             .collect()
@@ -552,7 +518,7 @@ mod tests {
         );
         assert_eq!(
             team["counts"],
-            json!({"needs-you": 0, "stuck": 0, "moving": 1, "quiet": 2}),
+            json!({"needs-you": 0, "stuck": 0, "paused": 0, "moving": 1, "quiet": 2}),
             "its lead and its two living sessions counted, the ended one not"
         );
         assert_eq!(
@@ -618,7 +584,7 @@ mod tests {
             "HARBOR".to_owned(),
             json!({"title": "Quick Wins That Move the Harbour", "swarm": "harbour"}),
         )]);
-        let teams = teams(&sessions, &quests, &HashSet::new(), |_| 1);
+        let teams = teams(&sessions, &quests, &HashSet::new(), "kestrel", |_| 1);
         let named: Vec<(&str, &Value, &Value)> = teams
             .iter()
             .map(|(id, _, fields)| (id.as_str(), &fields["title"], &fields["swarm"]))
@@ -669,7 +635,7 @@ mod tests {
         let harbour = &teams["HARBOR"];
         assert_eq!(
             harbour["counts"],
-            json!({"needs-you": 0, "stuck": 0, "moving": 2, "quiet": 0}),
+            json!({"needs-you": 0, "stuck": 0, "paused": 0, "moving": 2, "quiet": 0}),
             "only its own sessions counted"
         );
         assert_eq!(
@@ -680,7 +646,7 @@ mod tests {
     }
 
     #[test]
-    fn a_parked_or_paused_session_is_stuck() {
+    fn a_session_parked_by_a_hold_is_stuck_and_a_paused_one_paused() {
         let mut paused = session("paused", State::Idle, (Some("HARBOR"), None), &[]);
         paused.presence = json!({"paused": true}).into();
         let sessions = [
@@ -691,8 +657,8 @@ mod tests {
         let teams = worked_out(&sessions, &[], &["parked"]);
         assert_eq!(
             teams["HARBOR"]["counts"],
-            json!({"needs-you": 0, "stuck": 2, "moving": 0, "quiet": 1}),
-            "paused and parked both stuck"
+            json!({"needs-you": 0, "stuck": 1, "paused": 1, "moving": 0, "quiet": 1}),
+            "the parked one stuck, the paused one paused"
         );
         assert_eq!(teams["HARBOR"]["lead"], Value::Null, "no session leads it");
     }
@@ -738,6 +704,7 @@ mod tests {
             reference: format!("reef#{}", what.len()),
             what: what.to_owned(),
             person: None,
+            approval: None,
         };
         let mut one = session("one", State::Idle, (Some("HARBOR"), None), &[]);
         one.landings = vec![landing("2026-11-12T20:00:00Z", "Older")];

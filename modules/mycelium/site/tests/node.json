@@ -390,6 +390,61 @@
         "documents": [],
         "lineage": { "started_by": "TERN01", "started_by_from": "book", "parent": null }
       }
+    ],
+    "network": [
+      {
+        "key": "network:orchestration.skiff1",
+        "kind": "network",
+        "name": "orchestration.skiff1",
+        "shape": "orchestration",
+        "short": "skiff1",
+        "title": "Rig the Skiff for the Season",
+        "title_by": "quests",
+        "lead": "SKIFF1",
+        "lead_by": "named",
+        "cells": ["SKIFF1", "TERN01", "TERN02", "GULL01"],
+        "machines": ["kestrel", "osprey"],
+        "counts": { "needs-you": 1, "stuck": 0, "moving": 2, "quiet": 1, "dormant": 0 }
+      },
+      {
+        "key": "network:repo.harbour",
+        "kind": "network",
+        "name": "repo.harbour",
+        "shape": "repository",
+        "short": "harbour",
+        "title": "harbour",
+        "title_by": "repository",
+        "lead": "HERON1",
+        "lead_by": "standing",
+        "cells": ["SKIFF1", "TERN02", "HERON1"],
+        "machines": ["kestrel", "osprey"],
+        "counts": { "needs-you": 1, "stuck": 1, "moving": 1, "quiet": 0, "dormant": 0 }
+      },
+      {
+        "key": "network:outside.calls",
+        "kind": "network",
+        "name": "outside.calls",
+        "shape": "outside",
+        "short": "outside/calls",
+        "title": "calls",
+        "title_by": "name",
+        "cells": ["calls@kestrel"],
+        "machines": ["kestrel"],
+        "counts": { "needs-you": 0, "stuck": 0, "moving": 0, "quiet": 0, "dormant": 0 }
+      },
+      {
+        "key": "network:machines",
+        "kind": "network",
+        "name": "machines",
+        "shape": "machines",
+        "short": "machines",
+        "title": "the realm's machines",
+        "title_by": "given",
+        "cells": ["kestrel", "osprey"],
+        "machines": ["kestrel", "osprey"],
+        "builders": ["heron", "tern", "gull"],
+        "counts": { "needs-you": 1, "stuck": 1, "moving": 2, "quiet": 2, "dormant": 1 }
+      }
     ]
   }
 }

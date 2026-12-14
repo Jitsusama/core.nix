@@ -301,8 +301,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         }
         let mut wakes = tray.told.subscribe();
         // Said now, so the first line holds how things stand, though
-        // the minute's saying is yet to come.
-        self.say_kept_now().await;
+        // the minute's saying is yet to come; one for any place ended
+        // within the second stands for it, so a loop of asks is paced.
+        self.say_kept_for_one_asking().await;
         let mut seen = BTreeMap::new();
         let (mut read_to, mut line) = tray.look(&place, after, &mut seen, true);
         loop {

@@ -16,7 +16,7 @@ use super::carries_itself::{
     told_its_session,
 };
 use super::room_eases::{its_session_to_tern, shares_its_quest};
-use super::seated::QUEST;
+use super::run_whole::QUEST;
 use super::*;
 
 /// What a room beside answers an arrival weighed that it would let.

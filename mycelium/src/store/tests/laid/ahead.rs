@@ -21,12 +21,17 @@
 //!   presence is marked from that link, as it was;
 //! - a since and a seen three days ahead, with the machine's last
 //!   link kept as far ahead, keep their date, as they did;
+//! - with the machine's last link let in half a minute ahead, as
+//!   one let in past a drop marked ahead of the clock is, an
+//!   unmarked presence is marked from the sweep's own clock;
 //! - a since two hours old with a seen an hour old, as a killed run
 //!   leaves one, and a since and seen half a minute ahead, each
 //!   stand byte for byte.
 //!
 //! And a since and seen ten minutes old stand at the sweep of a stop
-//! whose run began an hour ago, which puts the ten minutes away.
+//! whose run began an hour ago, which puts the ten minutes away. At
+//! such a stop too, an unmarked presence whose machine's last link
+//! was let in half a minute ahead is marked from the sweep's clock.
 //!
 //! The judge itself, `marks_out_of_reach`, asked with no store, at
 //! a clock of 1,000,000,000 and a seen handed a second before it:
@@ -68,7 +73,7 @@
 use super::*;
 use crate::store::{
     MARK_AHEAD, UNRECORDED_KEPT, let_go_unrecorded, marks_out_of_reach, memory, out_of_reach,
-    out_of_reach_of_unclaimed,
+    out_of_reach_of_unclaimed, stop_seeing_out_of_reach,
 };
 
 const MINUTE: i64 = 60 * 1000;
@@ -294,8 +299,7 @@ fn a_mark_made_in_the_run_keeps_its_since_at_the_stops_sweep() {
     }));
 
     let at = now();
-    crate::store::stop_seeing_out_of_reach(&store, at - HOUR, at)
-        .expect("swept as a node's stop sweeps");
+    stop_seeing_out_of_reach(&store, at - HOUR, at).expect("swept as a node's stop sweeps");
 
     let said = body(&store);
     assert_eq!(said["unreachableSince"], json!(left), "its since stands");
@@ -657,9 +661,10 @@ fn known_wrong_a_true_mark_swept_under_a_clock_three_days_back_is_let_go_as_the_
 }
 
 // The since a sweep hands is the machine's last link, which the node
-// keeps in a folder of its own. A node killed with its links up
-// leaves no mark; started under a clock set back, its sweep marks
-// from that link as it reads, ahead of the clock or not.
+// keeps in a folder of its own, or the sweep's clock where that link
+// reads under a keep ahead of it. A node killed with its links up
+// leaves no mark; started under a clock that link reads a keep or
+// more ahead of, its sweep marks from that link as it reads.
 #[test]
 fn a_true_last_link_most_of_a_day_ahead_dates_the_mark_a_starts_sweep_makes() {
     let linked = now() + DAY - MINUTE;
@@ -714,6 +719,34 @@ fn a_since_past_the_day_is_dated_from_the_since_handed_where_that_is_later() {
                 json!({"unreachableSince": later, "unreachableSeen": later})
             ),
             "{laid}"
+        );
+    }
+}
+
+// A link is let in a millisecond past its machine's last drop where
+// that is under a keep ahead of the clock, and when it was let in
+// reads as when its machine was last linked. A node killed with
+// that link up, or stopped, sweeps inside the lead: dated from the
+// letting in, the mark reads ahead of the clock, and one more than
+// a look ahead holds no stub of the machine's sessions.
+#[test]
+fn a_last_link_let_in_half_a_minute_ahead_dates_the_mark_a_sweep_makes_by_its_own_clock() {
+    for stops in [false, true] {
+        let (_dir, store, _file) = laid_with(&json!({}));
+        (store.mark_admitted("skiff", now() + MINUTE / 2)).expect("its link let in ahead");
+
+        let began = now();
+        if stops {
+            stop_seeing_out_of_reach(&store, began - HOUR, began).expect("as a stop sweeps");
+        } else {
+            out_of_reach_of_unclaimed(&store, began).expect("swept as a start sweeps");
+        }
+
+        let since = marks_of(&store).0.expect("the sweep marks it out of reach");
+        assert!(
+            (began..=now()).contains(&since),
+            "a sweep begun at {began}, at a stop: {stops}, dated the mark {since}: not by \
+             its own clock, with the last link let in half a minute ahead of it"
         );
     }
 }

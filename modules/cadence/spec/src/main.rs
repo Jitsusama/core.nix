@@ -25,9 +25,12 @@
 //! cadence is stopped with all it started and the place keeps its last
 //! rows, so a Spec read that hangs, on a git lock or a niri that doesn't
 //! answer, holds Asked For back for no longer than Spec's deadline. A
-//! place whose words say an unread headline, as Asked For's do, serves it
-//! over those rows, so a read that stopped vouches for no row it served.
-//! One whose words say none, as Spec's, keeps its own headline and says
+//! place whose words say an unread headline, as both places' do, serves
+//! it over those rows, so a read that stopped vouches for no row it
+//! served, and the launcher, which draws a headline's words and mark and
+//! reads no `unread`, doesn't go on drawing the last one as read. A
+//! place whose words say none, or can't be read, keeps its own headline
+//! and says
 //! on it, as data alone, that it is unread (`unread`) and why (`why`:
 //! `failed`), and keeps on it only who it is, its words and its mark:
 //! every count it carried goes, whatever its name, so none is judged as
@@ -41,8 +44,9 @@
 //! rows are stale. Stale is by the wall's clock, so a night asleep ages
 //! the rows, and while any place waits the loop sleeps half a minute at
 //! most, since the clock it sleeps by stands still through a sleep: a
-//! headline from before one is made again, or said unread, within that
-//! of waking, and until then is answered as it was.
+//! headline from before one is looked at within that of waking, to be
+//! made again where watched, which takes its read's seconds more, or
+//! said unread, and until then is answered as it was.
 //! The places are read one after the other, Asked For first, so both watched
 //! at once see Asked For's rows before Spec's read begins; Asked For
 //! watched while a Spec read is already going waits out that read, its
@@ -283,11 +287,13 @@ fn look(watched: bool, since: Option<Duration>, fresh: Duration) -> Look {
 }
 
 /// What a headline said unread may say: who it is, its words and its
-/// mark. All else it carried goes, a count above all: left beside the
-/// word that it is unread, what forgot to ask that would take the last
-/// count as now. Naming what stays, and not what goes, takes off a
-/// count cadence comes to add without its being named here.
-const UNREAD_SAYS: [&str; 4] = ["key", "place", "said", "glyph"];
+/// mark, with the hue the mark is drawn in. All else it carried goes, a
+/// count above all: left beside the word that it is unread, what forgot
+/// to ask that would take the last count as now. Naming what stays, and
+/// not what goes, takes off a count cadence comes to add without its
+/// being named here; so a field the launcher comes to draw a headline
+/// by is named here, or one said unread is drawn without it.
+const UNREAD_SAYS: [&str; 5] = ["key", "place", "said", "glyph", "hue"];
 
 /// Says on `head`, a headline's own fields, as data alone, that it is
 /// unread and `why`, and takes off all an unread one may not say. One
@@ -369,9 +375,16 @@ fn soonest(waits: [Option<Duration>; 2]) -> Option<Duration> {
 /// place's own headline, as a failed Spec read heading Asked For unread
 /// would (review of #6875, 151).
 fn read(kept: &mut Kept, asking: &Asking, place: &Place) -> bool {
-    took(kept, made(asking, place), || {
-        unread_head(&asking.words, place.name)
-    })
+    let made = made(asking, place);
+    let stopped = made.is_none();
+    let moved = took(kept, made, || unread_head(&asking.words, place.name));
+    // Said only where it is so: a read that stopped moves what's served
+    // by nothing but heading the place unread, in its words or on the
+    // headline it kept, and moves nothing where that was said already.
+    if stopped && moved {
+        eprintln!("cadence-spec: {}'s headline is said unread", place.name);
+    }
+    moved
 }
 
 /// What cadence made of a place: its rows in the order shown, or none
@@ -390,10 +403,12 @@ struct Made {
 /// Asked For does, stops asking (round 5, F91), and one whose rows say
 /// what's late doesn't go on saying it in normal colours from a read that
 /// stopped (#6875's eighth round, 147). A place whose words say no unread
-/// headline, as Spec's don't, or whose words can't be read, keeps all it
+/// headline, as neither's do now, or whose words can't be read, keeps all it
 /// served and says on its own headline that it is unread, as data, with
 /// why. A headline cadence made that says it is unread is held to what
-/// an unread one may say, as one kept is.
+/// an unread one may say, as one kept is; one that gives no why is said
+/// as none read, the one cause cadence says unread for, since it ran
+/// and so no read failed.
 fn took(kept: &mut Kept, made: Option<Made>, unread: impl FnOnce() -> Option<Value>) -> bool {
     let Some(Made { rows, mut head }) = made else {
         return match unread() {
@@ -405,7 +420,8 @@ fn took(kept: &mut Kept, made: Option<Made>, unread: impl FnOnce() -> Option<Val
         };
     };
     if head["head"]["unread"] == true {
-        let why = head["head"]["why"].as_str().unwrap_or("failed").to_owned();
+        let why = head["head"]["why"].as_str().unwrap_or("none read");
+        let why = why.to_owned();
         unread_said(&mut head["head"], &why);
     }
     let rows = rows.unwrap_or_else(|| last_rows(kept));
@@ -414,7 +430,7 @@ fn took(kept: &mut Kept, made: Option<Made>, unread: impl FnOnce() -> Option<Val
 
 /// The headline saying a place's list is unread, in the launcher's words
 /// for it (`<place>:head`'s unread), as cadence says it; none where those
-/// words don't say one, as Spec's don't, or can't be read. It says
+/// words don't say one or can't be read. It says
 /// `unread` as data, and why, as cadence's own does, since its mark is
 /// the one a headline with something out wears.
 fn unread_head(words: &Path, place: &str) -> Option<Value> {
