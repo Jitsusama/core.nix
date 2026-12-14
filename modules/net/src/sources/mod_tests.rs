@@ -178,12 +178,13 @@ fn every_agent_net_builds_begins_unproxied() {
     assert_eq!(
         strays,
         Vec::<String>::new(),
-        "these begin an agent, name a proxy, or name ureq otherwise than each by its own path \
-         to a type at its root, an error or http, never in a group at its root: begin each \
-         agent at sources::unproxied and turn it with .into(), name each of ureq's types by its \
-         own path from the root, and bring one ureq keeps only in a module in through \
-         sources/mod.rs and OWN; where the line isn't ureq's, spell it so it holds none of \
-         BEGINNINGS, and the word ureq only in a comment on a line of its own"
+        "these begin an agent, name a proxy, read Rust from a file but a .rs one, or name ureq \
+         otherwise than each by its own path to a type at its root, an error or http, never in \
+         a group at its root: begin each agent at sources::unproxied and turn it with .into(), \
+         name each of ureq's types by its own path from the root, bring one ureq keeps only in \
+         a module in through sources/mod.rs and OWN, and keep Rust in .rs files the scan reads; \
+         where the line isn't ureq's, spell it so it holds none of BEGINNINGS, and the word ureq \
+         only in a comment on a line of its own"
     );
 }
 
@@ -192,21 +193,109 @@ fn net_names_ureq_in_its_manifest_by_its_own_name_alone() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
     let text = std::fs::read_to_string(&manifest)
         .unwrap_or_else(|error| panic!("{} can't be read: {error}", manifest.display()));
-    let named: Vec<&str> = text
+    assert_eq!(
+        unlike(&text),
+        Vec::<&str>::new(),
+        "net's manifest breaks the holds these name"
+    );
+}
+
+#[test]
+fn the_manifest_test_refuses_each_manifest_it_should_and_nothing_else() {
+    let line = "ureq = { version = \"3\", default-features = false }";
+    for (text, broken) in [
+        (line.to_owned(), vec![]),
+        (
+            format!("# ureq answers each box, as C:\\ never does\n{line}"),
+            vec![],
+        ),
+        (line.replace("\"3\"", "\"3.6\""), vec![]),
+        (
+            line.replace("ureq = {", "web = { package = \"ureq\","),
+            vec![RENAMED],
+        ),
+        (
+            line.replace("version", "package = \"other\", version"),
+            vec![RENAMED],
+        ),
+        (
+            "[dependencies.ureq]\nversion = \"3\"".to_owned(),
+            vec![RENAMED],
+        ),
+        (format!("{line}\n{line}"), vec![RENAMED]),
+        (
+            format!("{line}\n[features]\nsocks = [\"ureq/socks-proxy\"]"),
+            vec![RENAMED],
+        ),
+        (
+            line.replace(" }", ", features = [\"socks-proxy\"] }"),
+            vec![FEATURED],
+        ),
+        (
+            line.replace(", default-features = false", ""),
+            vec![FEATURED],
+        ),
+        (
+            line.replace(" }", ",\n  features = [\"_test\"] }"),
+            vec![FEATURED],
+        ),
+        (
+            line.replace("ureq = {", "web = { package = \"\\u0075req\","),
+            vec![RENAMED, ESCAPED],
+        ),
+        (String::new(), vec![RENAMED]),
+    ] {
+        assert_eq!(
+            unlike(&text),
+            broken,
+            "this manifest was read wrongly:\n{text}"
+        );
+    }
+}
+
+/// A manifest taking ureq otherwise than once, by its own name.
+const RENAMED: &str = "net's manifest should take ureq on one line, keyed by its own name and \
+                       renamed by no package, as the scan knows it by that word alone";
+
+/// A manifest taking features of ureq.
+const FEATURED: &str = "net's manifest should take ureq whole on its line, with \
+                        default-features = false and no features, as one such as socks-proxy \
+                        brings no dependency the lock test would see";
+
+/// A manifest with an escape outside its comments.
+const ESCAPED: &str = "a line of net's manifest that isn't a comment holds an escape, which \
+                       could spell ureq's name past this test";
+
+/// The holds a manifest's `text` breaks, each by its message: it takes
+/// ureq once, by that name, with no features, and spells nothing by an
+/// escape.
+fn unlike(text: &str) -> Vec<&'static str> {
+    let lines: Vec<&str> = text
         .lines()
         .map(str::trim)
-        .filter(|line| !line.starts_with('#') && line.contains(CRATE))
+        .filter(|line| !line.starts_with('#'))
         .collect();
-    let own = |line: &str| line.starts_with("ureq = ") && !line.contains("package");
-    assert!(
-        matches!(named.as_slice(), [line] if own(line)),
-        "net's manifest should take ureq once, keyed by its own name and renamed by no package, \
-         as the scan knows it by that word alone: {named:?}"
-    );
-    assert!(
-        !text.contains('\\'),
-        "net's manifest holds an escape, which could spell ureq's name past this test"
-    );
+    let named: Vec<&str> = lines
+        .iter()
+        .copied()
+        .filter(|line| line.contains(CRATE))
+        .collect();
+    let mut broken = Vec::new();
+    match named.as_slice() {
+        [line] if line.starts_with("ureq = ") && !line.contains("package") => {
+            let whole = line.ends_with('}')
+                && line.contains("default-features = false")
+                && line.matches("features").count() == 1;
+            if !whole {
+                broken.push(FEATURED);
+            }
+        }
+        _ => broken.push(RENAMED),
+    }
+    if lines.iter().any(|line| line.contains('\\')) {
+        broken.push(ESCAPED);
+    }
+    broken
 }
 
 #[test]
@@ -214,10 +303,19 @@ fn net_alone_takes_ureq_as_read_and_no_other_client() {
     let lock = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.lock");
     let text = std::fs::read_to_string(&lock)
         .unwrap_or_else(|error| panic!("{} can't be read: {error}", lock.display()));
+    let packages = packages(&text);
+    let read: Vec<&Package> = packages
+        .iter()
+        .filter(|package| {
+            package.name == CRATE
+                || package.takes.contains(&CRATE)
+                || CLIENTS.contains(&package.name)
+        })
+        .collect();
     assert_eq!(
         breaks(&text),
         Vec::<&str>::new(),
-        "net's lock breaks the holds these name"
+        "net's lock breaks the holds these name, read as {read:#?}"
     );
 }
 
@@ -228,10 +326,25 @@ fn the_lock_test_refuses_each_lock_it_should_and_nothing_else() {
     let kit = "dependencies = [\n \"ureq 2.12.1\",\n]\n";
     let older = ureq_block("2.12.1", &crates_io, "");
     let client = "[[package]]\nname = \"curl-sys\"\nversion = \"0.4.80\"\n";
+    let elsewhere = crates_io.replace(REGISTRY, "registry+https://example.invalid/index");
+    let forged = crates_io.replace(SUM, &"0".repeat(64));
+    let flat = format!(
+        "[[package]]\nname = \"net\"\nversion = \"0.1.0\"\n\
+         dependencies = [\"ureq\"]\n\n{read}"
+    );
+    let unnamed = format!("{read}[[package]]\nname=\"curl\"\nversion = \"8.0.0\"\n");
     for (text, broken) in [
         (lock("", &read), vec![]),
         (lock(kit, &format!("{read}{older}")), vec![TAKEN, MOVED]),
+        (
+            lock("dependencies = [\n \"ureq\",\n]\n", &read),
+            vec![TAKEN],
+        ),
         (lock("", &ureq_block(READ, "", "")), vec![MOVED]),
+        (lock("", &ureq_block(READ, &elsewhere, "")), vec![MOVED]),
+        (lock("", &ureq_block(READ, &forged, "")), vec![MOVED]),
+        (flat, vec![UNREAD, TAKEN]),
+        (lock("", &unnamed), vec![UNREAD]),
         (lock("", &ureq_block("3.5.3", &crates_io, "")), vec![MOVED]),
         (
             lock("", &ureq_block(READ, &crates_io, " \"rustls\",\n")),
@@ -264,33 +377,38 @@ fn ureq_block(version: &str, from: &str, more: &str) -> String {
     )
 }
 
-/// A lock read as holding no net that takes anything.
-const UNREAD: &str = "net's lock was read as holding no net taking anything: if its layout \
-                      moved, mend packages";
+/// A lock read as holding no net that takes anything, or a package
+/// with no name or version.
+const UNREAD: &str = "net's lock was read as holding no net taking anything, or a package with \
+                      no name or version, which cargo writes neither of: if its layout moved, \
+                      mend packages";
 
-/// A crate beside net taking ureq.
+/// A crate beside net taking ureq, or none.
 const TAKEN: &str = "only net may take ureq, as a crate beside it could build an agent the \
-                     scan never reads: cargo tree -i ureq says which does";
+                     scan never reads: the packages read, printed with this, say which does";
 
 /// A ureq other than the one read.
 const MOVED: &str = "ureq is not READ's release from crates.io with SUM and TAKES: where \
                      that's meant, read its constructors and root names against BEGINNINGS \
-                     and UNSAFE, then move READ, SUM and TAKES; where not, put READ's release \
-                     back with cargo update -p ureq --precise";
+                     and UNSAFE, then move READ, SUM and TAKES; where its source or features \
+                     moved, put net's manifest line back; where its release moved, cargo \
+                     update -p ureq --precise with READ's value puts it back";
 
 /// An HTTP client the list names.
 const CLIENT: &str = "net's lock holds an HTTP client CLIENTS names, which the scan knows \
-                      nothing of: cargo tree -i says who takes it; take it out, or prove its \
-                      agents take no proxy and say so here";
+                      nothing of: the packages read, printed with this, name it; take it out, \
+                      or prove its agents take no proxy and say so here";
 
 /// The holds a Cargo lock's `text` breaks, each by its message: net
 /// alone takes ureq, ureq is the one read, and no client listed is in it.
 fn breaks(text: &str) -> Vec<&'static str> {
     let packages = packages(text);
     let mut broken = Vec::new();
+    let unread = |package: &Package| package.name.is_empty() || package.version.is_empty();
     if !packages
         .iter()
         .any(|package| package.name == "net" && !package.takes.is_empty())
+        || packages.iter().any(unread)
     {
         broken.push(UNREAD);
     }
@@ -325,6 +443,7 @@ fn breaks(text: &str) -> Vec<&'static str> {
 }
 
 /// One package of a Cargo lock.
+#[derive(Debug)]
 struct Package<'lock> {
     name: &'lock str,
     version: &'lock str,
@@ -393,6 +512,10 @@ fn the_scan_finds_each_way_to_ureqs_default_and_nothing_else() {
         ("use ureq::RequestExt;", true),
         ("use ureq as web;", true),
         ("extern crate ureq;", true),
+        ("include!(\"modem.inc\");", true),
+        ("#[path = \"modem.inc\"] mod modem;", true),
+        ("#[path = \"open_tests.rs\"]", false),
+        ("const APPS: &str = include_str!(\"apps.txt\");", false),
         ("use ureq::http;", false),
         ("use ureq::http::{Request, Response};", false),
         ("let ureqs = 2;", false),
@@ -450,11 +573,13 @@ fn strays_in(file: &str, text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether `line` begins an agent or names a proxy, names the crate but
-/// by a path into it, or names from ureq anything but a type at its
-/// root, an error or `http`.
+/// Whether `line` begins an agent or names a proxy, reads Rust from a
+/// file the scan doesn't, names the crate but by a path into it, or
+/// names from ureq anything but a type at its root, an error or `http`.
 fn stray(line: &str) -> bool {
     BEGINNINGS.iter().any(|beginning| begins(line, beginning))
+        || line.contains("include!(")
+        || (line.contains("#[path") && !line.contains(".rs\"]"))
         || line
             .match_indices(CRATE)
             .any(|(at, _)| alone(line, at, CRATE) && !line[at..].starts_with(UREQ))

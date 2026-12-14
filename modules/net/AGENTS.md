@@ -148,8 +148,11 @@ each ureq agent begins at `sources::unproxied`, and a test fails on a
 line elsewhere in net, comments on a line of their own aside, that
 begins an agent, called or handed on, names a proxy, or names ureq
 otherwise than each by its own path to a type at its root, an error or
-`http`, never in a group at ureq's root. A second test holds net's
-manifest to taking ureq by its own name, with no escape in it. A third
+`http`, never in a group at ureq's root, or that reads Rust from a file
+but a `.rs` one. A second test holds net's manifest to taking ureq by
+its own name, whole on one line with `default-features = false` and no
+features, as ureq's `socks-proxy` brings no dependency the lock would
+show, and with no escape outside its comments. A third
 holds its lock to net alone taking ureq, from crates.io, as the release,
 checksum and dependencies `READ` and its neighbours name, the ones the
 scan's lists were read against, and to none of the HTTP clients it
