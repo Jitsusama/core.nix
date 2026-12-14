@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { seatOf } from "../../../extensions/mesh-workflow/tools/sprout.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
+import { TYPED_IN } from "../../support/fake-pi.ts";
 import { dir, node, useStandInNode } from "../../support/worker-node.ts";
 
 const HASH = "a".repeat(64);
@@ -25,25 +26,36 @@ const started = (more: object) =>
 		Ok: { StartedOwn: { held: "hold-7", by: "unknown", at: AT + 40, ...more } },
 	});
 
-/** A session of its own with an empty log, so no case reads another's. */
+/** A session of its own whose log holds `entries`, so no case reads another's. */
 let sessions = 0;
-const session = () => {
+const session = (entries: readonly unknown[] = []) => {
 	sessions += 1;
 	delete (globalThis as Record<symbol, unknown>)[
 		Symbol.for("pi:person-behind")
 	];
 	const id = `hands-on-${sessions}`;
 	return {
-		sessionManager: { getSessionId: () => id, getEntries: () => [] },
+		sessionManager: { getSessionId: () => id, getEntries: () => entries },
 	} as unknown as Parameters<typeof seatOf>[0];
 };
 
+/** Point a session at a node that says `more` of its start. */
+async function nodeSaying(more: object) {
+	const heard = await node(() => [started(more)]);
+	vi.stubEnv(WORKER_SOCKET_VARIABLE, join(dir, "worker.sock"));
+	// A subagent's shell names its run, and nobody is behind one.
+	vi.stubEnv("SUBAGENT_RUN_ID", "");
+	return heard;
+}
+
 /** The seat of a session whose node says `more` of its start. */
 async function seatSaid(more: object) {
-	await node(() => [started(more)]);
-	vi.stubEnv(WORKER_SOCKET_VARIABLE, join(dir, "worker.sock"));
+	await nodeSaying(more);
 	return seatOf(session());
 }
+
+/** They asked the start themselves, as a node says it. */
+const THEIRS = { asked: { by: "person", at: AT, words: HASH, from: "home" } };
 
 describe("a session asking a start", () => {
 	useStandInNode();
@@ -89,6 +101,25 @@ describe("a session asking a start", () => {
 		});
 
 		expect(seat).not.toHaveProperty("behind");
+	});
+
+	it("says nothing from a strict session whose log holds a line of theirs", async () => {
+		vi.stubEnv("PI_SANDBOX", "strict");
+		await nodeSaying(THEIRS);
+
+		const seat = await seatOf(session(TYPED_IN));
+
+		expect(seat).not.toHaveProperty("behind");
+	});
+
+	it("asks no node from a strict session, and says it sits strict", async () => {
+		vi.stubEnv("PI_SANDBOX", "strict");
+		const heard = await nodeSaying(THEIRS);
+
+		const seat = await seatOf(session());
+
+		expect(heard.connections).toHaveLength(0);
+		expect(seat).toEqual({ worker: true, strict: true });
 	});
 
 	it("says it from a session whose commands run in the fence", async () => {
