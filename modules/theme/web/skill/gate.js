@@ -130,43 +130,11 @@
     }
     return holds();
   };
-  // A page's script may still tell a key by its old number, so it's sent too.
-  const numbered = { Escape: 27, "?": 191 };
-  const press = (key, code) =>
+  const asked = { key: "?", code: "Slash", shiftKey: true };
+  const ask = () =>
     (page.activeElement ?? page.body).dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key,
-        code,
-        keyCode: numbered[key],
-        which: numbered[key],
-        shiftKey: key === "?",
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-      }),
+      new KeyboardEvent("keydown", { ...asked, bubbles: true, cancelable: true, composed: true }),
     );
-  // A browser closes a modal <dialog>, and puts away a popover it dismisses,
-  // on a real Escape by its own hand, which a made-up key never reaches. So
-  // the probe does that part once the page has `heard` the key, and only
-  // where a real Escape would. It answers with what keeps the list up, ""
-  // where nothing it can see does; a page hiding its own has done so by then.
-  const asBrowserWould = (heading, heard) => {
-    const dialog = heading.closest("dialog:modal");
-    const card = dialog === null ? heading.closest("[popover]:popover-open") : null;
-    if (!heard) {
-      const refused = "the page's own keydown refused the key, so a browser closes nothing";
-      return dialog || card ? `${refused}: hide the list there, or let the key through` : "";
-    }
-    if (dialog?.closedBy === "none") {
-      return 'its dialog is closedby="none", which no Escape closes: leave closedby out';
-    }
-    if (card?.popover === "manual") {
-      return "its popover is manual, which no Escape puts away: write popover alone";
-    }
-    dialog?.requestClose?.();
-    card?.hidePopover();
-    return "";
-  };
   const theSwitch = '[role="radiogroup"][aria-label="Theme"]';
   let keysList = keysHeading();
   let switchDrawn = page.querySelector(theSwitch) !== null;
@@ -274,13 +242,17 @@
       const quoted = words === "" ? "" : ` ${JSON.stringify([...words].slice(0, 40).join(""))}`;
       return `<${element.localName}>${quoted}${apart(element)}`;
     };
-    press("?", "Slash");
+    ask();
     if (await within(() => shown(keysHeading()))) {
       keysList = keysHeading();
       switchDrawn = switchDrawn || page.querySelector(theSwitch) !== null;
-      const kept = asBrowserWould(keysList, press("Escape", "Escape"));
+      // Escape is pressed, and the browser's part of it done, by the one
+      // rule the keys probe shares (seen.js, run before this). A list left
+      // up is said to be, since whatever is run next reads it as at rest.
+      const kept = globalThis.webSkill.escaped(keysList);
       if (!(await within(() => !shown(keysList)))) {
-        missing.push(`Escape didn't close the Keys list${kept === "" ? "" : `: ${kept}`}`);
+        const over = "so it's still over the page for every probe after this one";
+        missing.push(`Escape didn't close the Keys list, ${over}${kept === "" ? "" : `: ${kept}`}`);
       } else if (!(await within(cameBack))) {
         // A page drawn again may hand focus back a frame or two later.
         missing.push(`focus didn't come back after Escape: it's on ${where(page.activeElement)}`);
