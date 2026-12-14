@@ -400,6 +400,7 @@ screens themselves are the machine's, in Machine.
 | window | a program's rectangle on the screen | | |
 | This Window | the launcher's first row in Desktop: the window Joel is in | | |
 | wallpaper | the picture behind every window | painting | |
+| page | of a terminal, the ground its text is typed on, clear by a little so the wallpaper hints through it | | kitty's `background`, `jitsusama.theme.window.opacity` |
 | notice | what a program said, on the arrival line as it comes and after in Now's Desktop, but Slack's in Slack's row and only while Slack's daemon can't answer, and the shell's own for a to-do or pi in neither | notification | `Notifications.qml`, `org.freedesktop.Notifications` |
 | Now's Desktop | Lately's row, which reads "Desktop" on screen, for every notice but Slack's and the shell's own (a to-do's and pi's): those unread inside it and those read in its History; never home's Desktop, the place for the windows and what's made or played on them | | `Lately.js`'s `desktop` |
 | arrival line | one line at the top of the screen, where the launcher stands, showing the notice that waits on Joel as it comes, without taking the keys | | `NoticeLine.qml` |
