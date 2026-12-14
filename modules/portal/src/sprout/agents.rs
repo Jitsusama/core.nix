@@ -206,7 +206,7 @@ fn read(said: &Value, place: Option<&str>) -> Asked {
             .filter(|said| !said.is_empty())
             .map(unsprouted)
     };
-    let why = judged(&error["refused"], place).or_else(plainly);
+    let why = judged(&error["judged"], place).or_else(plainly);
     let why = why.unwrap_or_else(|| unsprouted("agents answered no start"));
     Asked::Answered(Err(why))
 }
