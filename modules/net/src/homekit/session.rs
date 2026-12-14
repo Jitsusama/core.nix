@@ -168,6 +168,7 @@ impl<S: Read + Write> Exchange for Session<S> {
             return Err(io::Error::other(Refusal {
                 path: path.to_owned(),
                 status: response.status,
+                body: response.body,
             }));
         }
         Ok(response.body)
