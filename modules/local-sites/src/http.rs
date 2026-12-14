@@ -2,10 +2,12 @@
 //! file sent (files.rs) or a feed opened (page.rs). The request's head is
 //! peeked rather than read, so a feed's handshake, which tungstenite reads
 //! itself, still finds it there. Each answer closes its connection: on
-//! loopback a new one costs nothing worth keeping one open for. A file
-//! goes with a tag of what it is served as, its real path, size, inode and
-//! times, so a browser asking again with the tag it holds is told it
-//! hasn't changed rather than sent the file once more.
+//! loopback a new one costs nothing worth keeping one open for. Each is
+//! answered on a thread of its own, and one the machine gave none is
+//! told so on the thread that took it. A file goes with a tag of what it
+//! is served as, its real path, size, inode and times, so a browser
+//! asking again with the tag it holds is told it hasn't changed rather
+//! than sent the file once more.
 
 use std::fs::{File, Metadata};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -32,6 +34,11 @@ const NOT_MODIFIED: u16 = 304;
 
 /// How long a request may take to arrive whole.
 const PATIENCE: Duration = Duration::from_secs(10);
+
+/// How long a request the machine gave no thread for may take to begin
+/// to arrive, before it is answered unread: it is waited for on the
+/// thread that takes every connection, which takes none meanwhile.
+const BRIEF: Duration = Duration::from_secs(1);
 
 /// What the server holds for every connection.
 pub struct Server {
@@ -107,6 +114,26 @@ pub fn answer(server: &Server, mut stream: TcpStream) {
     } else {
         serve_file(server, &mut stream, &head);
     }
+}
+
+/// Answers a connection the machine gave no thread for, in words, on the
+/// thread that took it, so that a server short of threads says so and
+/// goes on taking connections.
+pub fn unthreaded(mut stream: TcpStream) {
+    // What has come of its request is read first, once and for no longer
+    // than `BRIEF`, since a connection closed with its request unread is
+    // reset under the answer.
+    let mut come = vec![0; HEAD];
+    if stream.set_read_timeout(Some(BRIEF)).is_ok() {
+        let _ = stream.read(&mut come);
+    }
+    send(
+        &mut stream,
+        503,
+        "Service Unavailable",
+        "text/plain",
+        b"the sites' server has no thread to answer on\n",
+    );
 }
 
 fn open(server: &Server, stream: TcpStream, (name, feed): (&String, &Feed)) {

@@ -29,6 +29,12 @@
 //! break within ten seconds of the watch coming live is the same outage
 //! (state.rs holds both rules).
 //!
+//! A watch is followed on a thread of its own, made as its first page
+//! asks. Where the machine gives none, its pages are told `broken` in
+//! words of that, and the clock asks again every two seconds for as long
+//! as a page reads it, so the watch is followed once there is a thread
+//! for it and nothing ends meanwhile.
+//!
 //! A page is told three things, each a JSON line carrying its watch's id:
 //! the daemon's own `records`, `changed` and `gone`, trimmed to what the
 //! page asked; and `state`, `connecting`, `live` or `broken` (with
@@ -69,6 +75,10 @@ const SILENT: Duration = Duration::from_secs(5);
 /// that long to connect, and of one silent that long once connected.
 const UNTAKEN: &str = "the daemon's socket hasn't taken the connection";
 const UNANSWERED: &str = "the daemon took the connection and hasn't answered";
+
+/// What a page is told of a watch the machine gave no thread to follow
+/// its daemon on.
+const UNTHREADED: &str = "the sites' server has no thread to follow the daemon on";
 
 /// One page's watch: where its lines go, under which id, narrowed to
 /// which keys and fields.
@@ -236,13 +246,16 @@ impl Upstreams {
                 readers: BTreeMap::new(),
                 waiting: None,
             }));
-            follow(
-                Arc::clone(self),
-                (name, self.number()),
-                (declared.socket.clone(), declared.silent.unwrap_or(SILENT)),
-                asked(kind.0, kind.1),
-                Arc::clone(&followed),
-            );
+            let following = Following {
+                upstreams: Arc::clone(self),
+                name,
+                number: self.number(),
+                socket: declared.socket.clone(),
+                silent: declared.silent.unwrap_or(SILENT),
+                asked: asked(kind.0, kind.1),
+                followed: Arc::clone(&followed),
+            };
+            following.start();
             followed
         });
         let mut followed = followed.lock().unwrap_or_else(PoisonError::into_inner);
@@ -311,26 +324,77 @@ fn asked(kind: &str, declared: &Kind) -> Value {
     asked
 }
 
-/// Follows the watch `name`, whose timer on the clock is `number`, asking
-/// `asked` of the daemon at `socket`, which may keep a try waiting
-/// `silent` to connect, and as long again for its first answer, before
-/// its pages are told, until nobody reads it.
-fn follow(
+/// What following a watch takes: its `name`, its timer's `number` on the
+/// clock, what is `asked` of the daemon at `socket`, which may keep a try
+/// waiting `silent` to connect, and as long again for its first answer,
+/// before its pages are told, and the watch itself. Kept whole, so a
+/// watch the machine gave no thread can be started again.
+#[derive(Clone)]
+struct Following {
     upstreams: Arc<Upstreams>,
-    (name, number): (Named, u64),
-    (socket, silent): (PathBuf, Duration),
+    name: Named,
+    number: u64,
+    socket: PathBuf,
+    silent: Duration,
     asked: Value,
     followed: Arc<Mutex<Followed>>,
-) {
-    thread::spawn(move || {
+}
+
+impl Following {
+    /// What the watch is, in the words the clock says its timer by.
+    fn of(&self) -> String {
+        format!("the watch of {} on the feed {}", self.name.1, self.name.0)
+    }
+
+    /// Starts following the watch on a thread of its own. Where the
+    /// machine gives none, the watch's pages are told so, as of any
+    /// break, and the clock starts it again [`AGAIN`] on, unless nobody
+    /// reads it by then: no page is left on a watch nothing follows.
+    fn start(self) {
+        let follower = self.clone();
+        if thread::Builder::new()
+            .spawn(move || follower.follows())
+            .is_ok()
+        {
+            return;
+        }
+        let mut now = self.followed.lock().unwrap_or_else(PoisonError::into_inner);
+        now.broke(UNTHREADED.to_owned());
+        drop(now);
+        let clock = Arc::clone(&self.upstreams.clock);
+        let (number, of) = (self.number, self.of());
+        let mut waiting = Some(self);
+        clock.set(number, &of, AGAIN, move || {
+            let following = waiting.take()?;
+            if !following
+                .upstreams
+                .let_go(&following.name, &following.followed)
+            {
+                following.start();
+            }
+            None
+        });
+    }
+
+    /// Follows the watch until nobody reads it.
+    fn follows(self) {
+        let Self {
+            upstreams,
+            name,
+            number,
+            socket,
+            silent,
+            asked,
+            followed,
+        } = &self;
         let clock = &upstreams.clock;
-        let of = format!("the watch of {} on the feed {}", name.1, name.0);
-        let waits = |waiting| timed(clock, (number, &of), &followed, waiting, silent);
+        let of = self.of();
+        let waits = |waiting| timed(clock, (*number, &of), followed, waiting, *silent);
         for tried in 0_u64.. {
             // The client connects and asks in one step that says nothing
             // until both are done, so the try is timed from before it.
             waits((tried, Waits::ToConnect));
-            let asking = Watch::asking(&socket, &asked);
+            let asking = Watch::asking(socket, asked);
             if asking.is_ok() {
                 waits((tried, Waits::ToBeAnswered));
             }
@@ -341,7 +405,7 @@ fn follow(
                         Ok(answer) => {
                             let mut now = followed.lock().unwrap_or_else(PoisonError::into_inner);
                             if now.waiting.take().is_some() {
-                                clock.stop(number);
+                                clock.stop(*number);
                             }
                             now.held.took(&answer);
                             if let Some(live) = now.state.answered(self::now()) {
@@ -356,7 +420,7 @@ fn follow(
                         }
                         Err(why) => break why.to_string(),
                     }
-                    if upstreams.let_go(&name, &followed) {
+                    if upstreams.let_go(name, followed) {
                         return;
                     }
                 },
@@ -364,15 +428,15 @@ fn follow(
             {
                 let mut now = followed.lock().unwrap_or_else(PoisonError::into_inner);
                 now.waiting = None;
-                clock.stop(number);
+                clock.stop(*number);
                 now.broke(reason);
             }
-            if upstreams.let_go(&name, &followed) {
+            if upstreams.let_go(name, followed) {
                 return;
             }
             thread::sleep(AGAIN);
         }
-    });
+    }
 }
 
 /// Notes that a try of `followed` now waits, as `waiting` says by the
