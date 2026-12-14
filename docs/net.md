@@ -1127,17 +1127,34 @@ same way: the round ends on its other tests and says which go on behind it,
 and what such a test comes to is settled as the round's own are, a failure by
 a search and a flake by a list handed on in its place.
 
-A round's pass is said of the tests it ran, so a round that leaves tests
-behind it says its head isn't green until they pass there too. A head is green
-once its round passed, each test behind it passed there, on a first run or a
-second, and no hold stands on a test: a held test runs again only where a head
-moves what it is built from, so a round can pass at a head as broken as the
-one before. The net says a head green then, in one line, and keeps it in
-`~/.local/state/net/green.json`; `merge-net status` prints it as `green`. A
-test that fails or stalls twice behind its round is said, and that head is
-never green; nor is one whose waiting run a later round took to its own head.
-Nothing reads the file to decide anything. The `passed` that `status` prints is
-the head the next round compares with, which a round that failed sets too.
+A round's pass is said of the tests it ran, and a round runs only what its
+head moved, so a round that leaves tests behind it says its head isn't said
+green before they end there, and what a head is reaches back past its own
+round. A head is green once four things hold:
+
+- its round passed;
+- each test handed to run behind that round passed there, on a first run or a
+  second, or failed twice where main keeps it out, which the line names apart
+  from those that passed;
+- each test still running behind an earlier round, which this head's round
+  didn't run, has passed there;
+- no test is broken that this head's round didn't run: one that failed or
+  stalled twice at any head and hasn't passed at that head or a later one
+  since, or one a hold stands on. A held test runs again only where a head
+  moves what it is built from, so a round can pass at a head as broken as the
+  one before.
+
+The net says a head green then, once, in one line, and keeps it in
+`~/.local/state/net/green.json` with what it still waits on and what is
+broken; `merge-net status` prints it as `green`. A head that can't become
+green is said not to be, once, with why, and a green never moves back to an
+older head. What the net can't know it leaves unsaid: a run no builder took,
+or one a later round took to its own head, is never heard of at its head, so
+neither that head nor a later one whose round didn't run the test is said
+green, and only the newest eight heads are waited on. A file that can't be
+read is begun again from nothing, which is said. Nothing reads the file to
+decide anything. The `passed` that `status` prints is the head the next round
+compares with, which a round that failed sets too.
 
 The net's green is of the net's own round and what ran behind it. It is not
 the ref `refs/mycelium/green`, which mycelium's own checks at main move and
