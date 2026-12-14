@@ -1044,18 +1044,21 @@ nowhere here. A cadence-spec from before it served that kind refuses a watch
 that names it; its headlines alone are then watched, and each is read
 as it stands for as long as the watch is held, which the journal is
 told once. A clock set back past a reading's making leaves both
-seconds ahead, so the headline is unread; set back by less, the
-reading stands that much longer than cadence meant. A place whose
-reading the daemon has found standing no longer, which it judges
-each five seconds too while the watch is held, has no reading until
-cadence-spec serves it another that stands, so a clock that then
-comes back into the old one's span brings no old count back.
+seconds ahead, so the headline is unread until the clock reaches
+that second; set back by less, the reading stands that much longer
+than cadence meant. A place whose reading the daemon has found past
+its last second, which it judges each five seconds too while the
+watch is held, has no reading until cadence-spec serves it another
+that stands, so a clock that then comes back into the old one's
+span brings no old count back. A reading that ran out while no
+watch was held is judged by its span alone.
 
 Why the watch isn't read is said in the daemon's journal, once for
 each cause and once as it answers again: cadence not there, its
 refusal in its own words, or a cadence-spec that took the watch and
-hasn't answered it two waits on. A place whose reading stands no
-longer on a watch that is answered is said there too, once, and once
+hasn't answered it two waits on. A place cadence-spec says it has
+read whose reading ran out on a watch that is answered, or came
+with none, is said there too, once, with the two seconds, and once
 as cadence-spec reads it again. Its socket and open work's file are
 found where systemd puts them for the units that write them, the
 runtime folder's `daemons/cadence-spec.sock` and the state folder's
