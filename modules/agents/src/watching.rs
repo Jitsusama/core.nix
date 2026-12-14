@@ -266,7 +266,9 @@ impl Places {
         if !(watched.is_empty() && self.ready.is_empty() && searched.is_empty()) {
             let desk = self.asks.desk();
             let moved = inputs.knowing(now, |known| {
-                let realm = Realm::of(inputs, known, ms).at(&desk);
+                let realm = Realm::of(inputs, known, ms)
+                    .at(&desk)
+                    .named(self.asks.realm());
                 for (number, said) in searched {
                     self.asks.found(number, cells_search::answer(&realm, &said));
                 }
@@ -531,7 +533,7 @@ mod tests {
         std::fs::create_dir_all(&folder).expect("a folder for the socket");
         let (to, heard) = mpsc::channel();
         let kept = folder.join("reopen.json");
-        let (shared, asks) = crate::asks::shared(DOMAIN, Box::new(|_| None), &kept, &to);
+        let (shared, asks) = crate::asks::shared(DOMAIN, Box::new(|_| None), (&kept, None), &to);
         let mut places = follow(&shared, to, asks);
         let serving = Arc::clone(&shared);
         thread::spawn(move || {

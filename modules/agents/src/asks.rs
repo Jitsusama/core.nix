@@ -54,12 +54,18 @@ pub struct Asks {
     /// last made them.
     moved: AtomicBool,
     wake: Box<dyn Fn() + Send + Sync>,
+    /// The realm's name, which nothing but its node's socket says here.
+    realm: String,
 }
 
 impl Asks {
-    /// The asks, with the desk as `path` keeps it, `wake` waking the
-    /// loop to make what an ask moved.
-    pub fn kept(path: PathBuf, wake: impl Fn() + Send + Sync + 'static) -> Arc<Self> {
+    /// The asks of the realm `realm`, with the desk as `path` keeps it,
+    /// `wake` waking the loop to make what an ask moved.
+    pub fn kept(
+        path: PathBuf,
+        realm: String,
+        wake: impl Fn() + Send + Sync + 'static,
+    ) -> Arc<Self> {
         Arc::new(Self {
             desk: Mutex::new(Desk::read(&path)),
             path,
@@ -68,7 +74,13 @@ impl Asks {
             found: Condvar::new(),
             moved: AtomicBool::new(false),
             wake: Box::new(wake),
+            realm,
         })
+    }
+
+    /// The realm's name, "" on a machine that runs no node.
+    pub fn realm(&self) -> &str {
+        &self.realm
     }
 
     /// The desk as it stands, for a making to read.
@@ -237,15 +249,20 @@ impl Asks {
 /// What serves `domain`, its own asks answered by the places' and then
 /// by `own`, with what the places' asks keep: the desk in a file beside
 /// `kept`, and the loop that hears `to` woken as an ask of Joel's own
-/// wakes it, since each of these is his doing.
+/// wakes it, since each of these is his doing. The realm goes by the
+/// name its node's socket has at `node`, `tide.sock` being tide's.
 pub fn shared(
     domain: Domain,
     own: Own,
-    kept: &Path,
+    (kept, node): (&Path, Option<&Path>),
     to: &Sender<Heard>,
 ) -> (Arc<Shared>, Arc<Asks>) {
     let to = to.clone();
-    let asks = Asks::kept(kept.with_file_name(desk::FILE), move || {
+    let realm = node
+        .and_then(Path::file_stem)
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let asks = Asks::kept(kept.with_file_name(desk::FILE), realm, move || {
         let _ = to.send(Heard::Asked);
     });
     (Shared::new(domain, asks.answering(own)), asks)
@@ -266,7 +283,7 @@ pub(crate) mod tests {
         let path = folder.join(desk::FILE);
         let woken = Arc::new(AtomicUsize::new(0));
         let count = Arc::clone(&woken);
-        let asks = Asks::kept(path.clone(), move || {
+        let asks = Asks::kept(path.clone(), "tide".to_owned(), move || {
             count.fetch_add(1, Ordering::SeqCst);
         });
         (asks, path, woken)

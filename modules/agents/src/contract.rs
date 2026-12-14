@@ -61,12 +61,19 @@ pub fn inputs() -> Inputs {
         map: realm["map"].as_str().map(str::to_owned),
         boot: realm["boot"].as_str().unwrap_or("").to_owned(),
         restore: realm.get("restore").cloned(),
+        spend: realm.get("spend").cloned(),
         ..Inputs::default()
     };
+    inputs.landings.took(&records(&realm, "landing"));
     inputs.sessions.took(&records(&realm, "session"));
     inputs.jobs.took(&records(&realm, "job"));
     inputs.networks.took(&records(&realm, "network"));
     inputs
+}
+
+/// The contract's realm's name.
+pub fn named() -> String {
+    realm()["realm"].as_str().unwrap_or("").to_owned()
 }
 
 /// What the desk knows of the contract's realm.
@@ -93,7 +100,7 @@ fn written(place: &str, keys: &[&str]) -> BTreeMap<String, Value> {
 /// them of the contract's realm, by key.
 pub fn made(place: &str, keys: &[&str]) -> BTreeMap<String, Value> {
     let inputs = inputs();
-    let desk = desk();
+    let (desk, named) = (desk(), named());
     let now = now_ms();
     let mut watched = Watched::default();
     watched.add(place.to_owned());
@@ -101,7 +108,8 @@ pub fn made(place: &str, keys: &[&str]) -> BTreeMap<String, Value> {
         watched.add((*key).to_owned());
     }
     let moved = inputs.knowing(u128::try_from(now).unwrap_or(0), |known| {
-        Ready::default().take(&Realm::of(&inputs, known, now).at(&desk), &watched)
+        let realm = Realm::of(&inputs, known, now).at(&desk).named(&named);
+        Ready::default().take(&realm, &watched)
     });
     moved
         .changed
@@ -114,6 +122,13 @@ pub fn made(place: &str, keys: &[&str]) -> BTreeMap<String, Value> {
 /// `place` and the records `keys` name exactly as the contract writes
 /// them.
 pub fn holds(place: &str, keys: &[&str]) {
+    holds_but(place, keys, &[]);
+}
+
+/// The same, but for the records at `unbuilt`, which the contract
+/// writes as they're to be and nothing makes so yet: each keeps its
+/// place among the rows, and what it says is held once it's built.
+pub fn holds_but(place: &str, keys: &[&str], unbuilt: &[&str]) {
     let written = written(place, keys);
     let made = made(place, keys);
     assert!(
@@ -142,6 +157,7 @@ pub fn holds(place: &str, keys: &[&str]) {
         .keys()
         .chain(made.keys().filter(|key| !written.contains_key(*key)))
         .filter(|key| made.get(*key) != written.get(*key))
+        .filter(|key| !unbuilt.contains(&key.as_str()))
         .collect();
     let none = Value::Null;
     let said: Vec<String> = differing

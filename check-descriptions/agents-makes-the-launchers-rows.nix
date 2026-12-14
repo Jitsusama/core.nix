@@ -59,5 +59,8 @@
   taken and a going to are kept and wake the loop only where they change something, whom
   he spoke to is read from the daemon's own answer, a portal turning to a cell is with it
   once, and a search asked on the socket is answered from the loop's realm with each
-  found cell's row, by its name before what names it before what it works on
+  found cell's row, by its name before what names it before what it works on; and the
+  top of the mycelium is eight rows however many cells there are, made as the contract
+  writes them but for the parts nothing reads yet, which say so and keep their rows,
+  with no amount said while the screen is shared
 ''

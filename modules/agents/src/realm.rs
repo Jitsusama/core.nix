@@ -30,6 +30,9 @@ pub struct Realm<'a> {
     pub now_ms: i64,
     /// What this desk alone knows: the cells he starred and was with.
     pub desk: &'a Desk,
+    /// The realm's name, as its node's socket is named, or "" on a
+    /// machine that runs no node.
+    pub named: &'a str,
     cells: Vec<Cell<'a>>,
     /// Where each cell is in `cells`, by each address it goes by in
     /// capitals, so a network of a thousand cells finds each at once.
@@ -73,6 +76,7 @@ impl<'a> Realm<'a> {
             known,
             now_ms,
             desk: &NO_DESK,
+            named: "",
             cells,
             found,
         }
@@ -82,6 +86,12 @@ impl<'a> Realm<'a> {
     #[must_use]
     pub fn at(self, desk: &'a Desk) -> Self {
         Self { desk, ..self }
+    }
+
+    /// The same realm, going by `named`.
+    #[must_use]
+    pub fn named(self, named: &'a str) -> Self {
+        Self { named, ..self }
     }
 
     /// Every cell the node holds, ended ones too, in the order of the

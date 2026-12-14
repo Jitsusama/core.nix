@@ -695,7 +695,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         (landings.clone(), wants.clone()),
         kept,
     );
-    let (shared, asks) = asks::shared(DOMAIN, own, &args.kept, &to);
+    let (shared, asks) = asks::shared(DOMAIN, own, (&args.kept, args.node.as_deref()), &to);
     // Read before the socket listens, so a shell's first ask of which are
     // kept is answered from them, though no record is served yet.
     let keeping = Keeping::read(&args.kept.with_file_name(starts::FILE), clock::now_ms());

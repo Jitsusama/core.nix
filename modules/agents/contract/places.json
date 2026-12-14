@@ -3,70 +3,49 @@
     "key": "summary:mycelium",
     "kind": "summary",
     "summary": {
-      "said": "3 of 12 moving · $612 today",
-      "side": [
-        {
-          "said": "3 of 12 moving",
-          "keep": 1
-        },
-        {
-          "said": "$612 today",
-          "keep": 2
-        }
-      ],
-      "waits": true,
+      "drawer": {
+        "facts": [
+          {
+            "name": "Cells",
+            "said": "2 need you · 1 stuck · 1 paused · 3 moving · 3 quiet · 1 dormant · 1 out of reach"
+          },
+          {
+            "name": "AI Spend",
+            "said": "$612 today · as usual"
+          },
+          {
+            "figure": {
+              "shape": "stroke",
+              "values": [0.84],
+              "warn": true
+            },
+            "hue": "warning",
+            "name": "Week",
+            "said": "84%"
+          },
+          {
+            "name": "Landed",
+            "said": "3 today"
+          }
+        ]
+      },
       "graph": {
         "shape": "strip",
         "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05, 0.02],
         "warn": true
       },
-      "drawer": {
-        "eyebrow": "on tide · mycelium",
-        "title": "Agents",
-        "facts": [
-          {
-            "name": "Cells",
-            "said": "2 need you · 1 stuck · 3 moving · 3 quiet · 1 dormant · 1 out of reach"
-          },
-          {
-            "name": "Machines",
-            "said": "5 hold cells · 37% of 400 cores",
-            "figure": {
-              "shape": "stroke",
-              "values": [0.37],
-              "warn": false
-            }
-          },
-          {
-            "name": "AI Spend",
-            "said": "$612 today · as usual",
-            "figure": {
-              "shape": "spark",
-              "values": [0.1, 0.1, 0.2, 0.3, 0.5, 0.8, 1.0, 0.7, 0.6, 0.4],
-              "warn": false
-            }
-          },
-          {
-            "name": "Week",
-            "said": "84% of the week",
-            "hue": "warning",
-            "figure": {
-              "shape": "stroke",
-              "values": [0.84],
-              "warn": true
-            }
-          },
-          {
-            "name": "Footprint",
-            "said": "146 cores · 1.4 TB held · 31 GB a day"
-          },
-          {
-            "name": "Health",
-            "said": "Machines 1 out of reach · Cells 1 stuck · 1 more",
-            "hue": "alert"
-          }
-        ]
-      }
+      "said": "3 of 12 moving · $612 today",
+      "side": [
+        {
+          "keep": 1,
+          "said": "3 of 12 moving"
+        },
+        {
+          "keep": 2,
+          "said": "$612 today"
+        }
+      ],
+      "waits": true
     }
   },
   {
@@ -208,34 +187,6 @@
     "key": "row:mycelium:spend",
     "kind": "row",
     "row": {
-      "key": "row:mycelium:spend",
-      "place": "mycelium",
-      "kind": "part",
-      "name": "AI Spend",
-      "order": 4096,
-      "depth": 0,
-      "glyph": "cost",
-      "hue": "program",
-      "side": [
-        {
-          "said": "$612 today",
-          "keep": 3
-        },
-        {
-          "said": "as usual",
-          "keep": 1
-        },
-        {
-          "said": "week 84%",
-          "hue": "warning",
-          "keep": 2
-        }
-      ],
-      "graph": {
-        "shape": "spark",
-        "values": [0.1, 0.1, 0.2, 0.3, 0.5, 0.8, 1.0, 0.7, 0.6, 0.4],
-        "warn": false
-      },
       "acts": [
         {
           "key": "verb:more",
@@ -247,7 +198,30 @@
           "step": "drawer"
         }
       ],
-      "drawer": "drawer:mycelium:spend"
+      "depth": 0,
+      "drawer": "drawer:mycelium:spend",
+      "glyph": "cost",
+      "hue": "program",
+      "key": "row:mycelium:spend",
+      "kind": "part",
+      "name": "AI Spend",
+      "order": 4096,
+      "place": "mycelium",
+      "side": [
+        {
+          "keep": 3,
+          "said": "$612 today"
+        },
+        {
+          "keep": 1,
+          "said": "as usual"
+        },
+        {
+          "hue": "warning",
+          "keep": 2,
+          "said": "Week 84%"
+        }
+      ]
     }
   },
   {
@@ -346,24 +320,6 @@
     "key": "row:mycelium:landed",
     "kind": "row",
     "row": {
-      "key": "row:mycelium:landed",
-      "place": "mycelium",
-      "kind": "part",
-      "name": "Landed",
-      "order": 7168,
-      "depth": 0,
-      "glyph": "done",
-      "hue": "program",
-      "side": [
-        {
-          "said": "3 today"
-        }
-      ],
-      "graph": {
-        "shape": "spark",
-        "values": [0.2, 0.4, 0.0, 0.6, 0.4, 0.2, 1.0, 0.4, 0.6, 0.6],
-        "warn": false
-      },
       "acts": [
         {
           "key": "verb:more",
@@ -375,7 +331,28 @@
           "step": "drawer"
         }
       ],
-      "drawer": "drawer:mycelium:landed"
+      "depth": 0,
+      "drawer": "drawer:mycelium:landed",
+      "glyph": "done",
+      "graph": {
+        "shape": "spark",
+        "values": [
+          0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3333333333333333, 0.0, 0.0,
+          1.0, 0.3333333333333333, 0.0, 0.6666666666666666, 1.0
+        ],
+        "warn": false
+      },
+      "hue": "program",
+      "key": "row:mycelium:landed",
+      "kind": "part",
+      "name": "Landed",
+      "order": 7168,
+      "place": "mycelium",
+      "side": [
+        {
+          "said": "3 today"
+        }
+      ]
     }
   },
   {
@@ -654,16 +631,16 @@
         {
           "ask": {
             "address": "VOID01",
-            "ask": "switch"
+            "ask": "talk"
           },
-          "key": "verb:agent:switch"
+          "key": "verb:agent:talk"
         },
         {
           "ask": {
             "address": "VOID01",
-            "ask": "talk"
+            "ask": "switch"
           },
-          "key": "verb:agent:talk"
+          "key": "verb:agent:switch"
         },
         {
           "key": "verb:details",

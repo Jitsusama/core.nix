@@ -47,10 +47,14 @@ pub struct Makers {
 /// The places the daemon serves so, and the records it serves by key.
 pub const MAKERS: Makers = Makers {
     places: &[
+        (crate::mycelium::PLACE, crate::mycelium::made),
         (crate::cells_place::PLACE, crate::cells_place::made),
         (crate::lens::PLACE, crate::lens::made),
     ],
-    keyed: &[],
+    keyed: &[
+        (crate::mycelium::SUMMARY, crate::mycelium::summary),
+        (crate::mycelium::DRAWER, crate::mycelium::drawer),
+    ],
 };
 
 impl Makers {

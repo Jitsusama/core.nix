@@ -67,6 +67,7 @@
 //! - `cell_row`: a cell's row, the same in every place that shows one.
 //! - `cells_place`: the place Cells, three groups of cells then counts.
 //! - `lens`: one list of cells for a holder, twelve rows then a fold.
+//! - `mycelium`: the top of Agents, eight rows, and Home's row for it.
 //! - `cells_search`: what's typed in Cells, the cells it finds out.
 //! - `asks`: the places' own asks: a star, a going to, a search.
 //! - `contract`: the seam with the shell, as the cases hold it.
@@ -102,6 +103,7 @@ pub mod landed;
 pub mod lens;
 pub mod makings;
 pub mod mission;
+pub mod mycelium;
 pub mod network_drawer;
 pub mod networks;
 pub mod offers;

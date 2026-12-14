@@ -2,6 +2,108 @@
   "now": 1797210000000,
   "map": "https://tide.example/map",
   "boot": "boot-tonight",
+  "realm": "tide",
+  "spend": {
+    "today": "$612 today · usual",
+    "now": [
+      { "key": "today", "name": "Today", "side": "$612" },
+      { "key": "cap:week", "name": "Week", "side": "84%" },
+      { "key": "cap:month", "name": "Month", "side": "41%" }
+    ],
+    "quiet": [{ "key": "quiet:today", "name": "Today", "side": "usual" }]
+  },
+  "landing": {
+    "skif01-charts-7": {
+      "session": "s-skif01",
+      "address": "SKIF01",
+      "ref": "charts#7",
+      "at": "2026-12-14T00:20:00Z",
+      "what": "Mend the skiff's hull chart",
+      "repo": "joel/charts",
+      "url": "https://example.org/charts/7"
+    },
+    "tide01-kelp-41": {
+      "session": "s-tide01",
+      "address": "TIDE01",
+      "ref": "kelp#41",
+      "at": "2026-12-14T00:10:00Z",
+      "what": "Print the spring tides",
+      "repo": "joel/kelp",
+      "url": "https://example.org/kelp/41"
+    },
+    "lamp02-kelp-42": {
+      "session": "s-lamp02",
+      "address": "LAMP02",
+      "ref": "kelp#42",
+      "at": "2026-12-14T00:30:00Z",
+      "what": "Wire the beacon's lamp",
+      "repo": "joel/kelp",
+      "url": "https://example.org/kelp/42"
+    },
+    "tide01-kelp-40": {
+      "session": "s-tide01",
+      "address": "TIDE01",
+      "ref": "kelp#40",
+      "at": "2026-12-13T15:00:00Z",
+      "what": "Print the neap tides",
+      "repo": "joel/kelp",
+      "url": "https://example.org/kelp/40"
+    },
+    "reef02-kelp-39": {
+      "session": "s-reef02",
+      "address": "REEF02",
+      "ref": "kelp#39",
+      "at": "2026-12-13T11:00:00Z",
+      "what": "Survey the reef's east face",
+      "repo": "joel/kelp",
+      "url": "https://example.org/kelp/39"
+    },
+    "hlog01-charts-6": {
+      "session": "s-hlog01",
+      "address": "HLOG01",
+      "ref": "charts#6",
+      "at": "2026-12-11T09:00:00Z",
+      "what": "Log the harbour's week",
+      "repo": "joel/charts",
+      "url": "https://example.org/charts/6"
+    },
+    "kelp01-kelp-38": {
+      "session": "s-kelp01",
+      "address": "KELP01",
+      "ref": "kelp#38",
+      "at": "2026-12-10T09:00:00Z",
+      "what": "Count the north beds",
+      "repo": "joel/kelp",
+      "url": "https://example.org/kelp/38"
+    },
+    "kelp01-kelp-37": {
+      "session": "s-kelp01",
+      "address": "KELP01",
+      "ref": "kelp#37",
+      "at": "2026-12-10T10:00:00Z",
+      "what": "Count the south beds",
+      "repo": "joel/kelp",
+      "url": "https://example.org/kelp/37"
+    },
+    "chan01-charts-5": {
+      "session": "s-chan01",
+      "address": "CHAN01",
+      "ref": "charts#5",
+      "at": "2026-12-10T12:00:00Z",
+      "what": "Sound the channel's mouth",
+      "repo": "joel/charts",
+      "url": "https://example.org/charts/5"
+    },
+    "oldc01-charts-3": {
+      "session": "s-oldc01",
+      "address": "OLDC01",
+      "ref": "charts#3",
+      "at": "2026-12-07T09:00:00Z",
+      "what": "File the oldest charts",
+      "repo": "joel/charts",
+      "url": "https://example.org/charts/3"
+    }
+  },
   "restore": {
     "boot": "boot-last-night",
     "sessions": [

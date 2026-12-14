@@ -167,7 +167,14 @@
     {
       "id": "agents:networks",
       "in": "agents",
-      "name": "Networks"
+      "name": "Networks",
+      "glyph": "networks"
+    },
+    {
+      "id": "agents:start-new-work",
+      "in": "agents",
+      "name": "Start New Work",
+      "glyph": "agent"
     },
     {
       "id": "agents:repositories",
@@ -187,7 +194,8 @@
     {
       "id": "agents:machines",
       "in": "agents",
-      "name": "Machines"
+      "name": "Machines",
+      "glyph": "computer"
     },
     {
       "id": "agents:carried",

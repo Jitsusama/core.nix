@@ -178,7 +178,8 @@ serves from elsewhere, which the shell follows to its own: `spend`,
   one); Map; Pause or Resume; Carry Home; Stop; Close. An ended cell's
   first act is Reopen. One out of reach has no act that must reach it:
   its Return is Peek. A cell standing at the top, as The Void does, leads
-  the favourites always, so it has no Favourite to give or take.
+  the favourites always, so it has no Favourite to give or take, and its
+  Talk is served ahead of its Go To, so Return on it talks.
 - Each act is served whole: beside its `key`, the `ask` the shell sends
   back as it is (`{"ask": "pause", "address": "TIDE01"}`), or for Map
   the link it opens as `open`. Go To carries its ask too, which the shell
@@ -268,6 +269,22 @@ Eight rows of kind `part`, ids `cells`, `networks`, `machines`, `spend`,
 
 The drawer of Cells is the answer to "what was I doing": up to three cells
 that need him, each with what it asks, then the three he was with last.
+Any other part's drawer holds the facts that part gives Home's row.
+
+A part whose figures nothing reads yet says "…" and keeps its row.
+
+AI Spend is spend-watch's own figure for everything, not the cells'
+alone: today's dollars as it says them; how the day stands against a
+usual one in its word ("as usual" for its `usual`, else `quiet` or
+`ahead` as it says them, since it gives no share over or under); then
+the fullest cap by its own name and share, in warning from four fifths
+and in alert once spent. It draws no graph yet: spend-watch serves no
+sum by the hour. While the screen is shared it says no amount, here or
+on Home's row.
+
+Home's row (`summary:mycelium`) says how many are moving and today's
+dollars; its drawer has no title of its own, so it is titled by its row,
+and no eyebrow.
 
 ## Cells
 

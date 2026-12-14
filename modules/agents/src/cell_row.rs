@@ -179,7 +179,9 @@ fn act(id: &str, old: &Row, address: &str, starred: bool) -> Value {
 /// session offers as it stands; one out of reach offers nothing that
 /// must reach it, so its Return is Peek; one standing at the top leads
 /// the favourites always, so it has no star to give or take; and one
-/// ended is only read.
+/// ended is only read. One standing at the top is there to be spoken
+/// to, so its Talk comes ahead of its Go To and Return on it talks
+/// (B3QV1X's ruling, 2026-12-14).
 fn acts(cell: &Cell, old: &Row, starred: bool) -> Vec<Value> {
     let address = cell.session.address();
     let offered = |id: &str| match (cell.stands, id) {
@@ -189,9 +191,14 @@ fn acts(cell: &Cell, old: &Row, starred: bool) -> Vec<Value> {
         (Standing::Needs, "answer") | (_, "switch" | "details" | "more") => true,
         _ => old.acts.contains(&id),
     };
-    IN_ORDER
-        .into_iter()
-        .filter(|id| offered(id))
+    let mut ids: Vec<&str> = IN_ORDER.into_iter().filter(|id| offered(id)).collect();
+    let at = |id: &str| ids.iter().position(|one| *one == id);
+    if let (Some(_), Some(switch), Some(talk)) = (cell.session.at_top(), at("switch"), at("talk"))
+        && switch < talk
+    {
+        ids.swap(switch, talk);
+    }
+    ids.into_iter()
         .map(|id| act(id, old, address, starred))
         .collect()
 }
