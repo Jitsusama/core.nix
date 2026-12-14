@@ -5,7 +5,8 @@
   door the time of a mark where it is asked with one, a whole count of milliseconds of
   thirteen digits to fifteen and never asked over a shorter one, passing on what the door
   then says and exits with, and asks a
-  door that takes the telling for a wrong asking again as a press asks it, runs no door
+  door that takes the telling for a wrong asking, known by its line of that, again as a
+  press asks it, passing on any other door's end of two with its line, runs no door
   that isn't there, says the way that works and ends by the exit for what it needs not being
   there, only looks when asked whether one is there,
   refuses a wrong asking, and asks the door all the same where the mark can't be written or no
