@@ -87,11 +87,12 @@ fn a_pass_aimed_past_its_disk_s_measure_that_gave_way_is_told_by_the_measure() {
     }
 }
 
-// The status holds a disk as the step measured it, before its pass
-// ran, and a reach on a filling disk heeds a hold and may run two
-// hours: a writer can take the disk to critically full under it. Told
-// by the status alone, the pass that then gave way was said to need
-// nothing, on a disk whose saves may fail.
+// The status holds a disk as the last measure its pass made found
+// it, and a reach on a filling disk heeds a hold and may run two
+// hours: a writer can take the disk to critically full under it, and
+// the disk ease before that last measure. Told by the status alone,
+// the pass that then gave way was said to need nothing, on a disk its
+// own measure found short enough that saves may fail.
 #[test]
 fn a_pass_that_gave_way_on_a_disk_that_filled_under_it_is_told_by_its_own_measure() {
     let filled = LastPass {
@@ -110,12 +111,14 @@ fn a_pass_that_gave_way_on_a_disk_that_filled_under_it_is_told_by_its_own_measur
                 Urgency::Critical,
                 critical.as_str()
             )),
-            "a disk its pass measured critically full was told by the step's measure from \
-             before, or not sent to the desktop"
+            "a disk its pass measured critically full was told by the status's band alone, \
+             or not sent to the desktop"
         );
     }
-    // The worse of the two, whichever it is: a disk the step measured
-    // nearly full is that, though its pass found it eased to filling.
+    // The worse of the two, whichever it is: a disk the status holds
+    // as nearly full is that, though its pass's measures found it no
+    // worse than filling by the thresholds alone, as one within the
+    // margin that keeps a disk in the band it is leaving reads.
     let eased = LastPass {
         measured: Some(Band::Filling),
         ..pass(3.0, Band::NearlyFull, "stopped", 0)
@@ -131,7 +134,7 @@ fn a_pass_that_gave_way_on_a_disk_that_filled_under_it_is_told_by_its_own_measur
             )
             .as_str()
         ),
-        "a disk the step measured nearly full was told by its pass's milder measure"
+        "a disk the status holds as nearly full was told by its pass's milder measure"
     );
 }
 
@@ -492,11 +495,12 @@ fn a_newer_change_takes_a_missed_notices_place_but_for_a_writer_still_frozen() {
     );
 }
 
-// The status holds a disk as its step measured it, before the pass.
-// A reach begun on a filling disk heeds a hold, and a writer can take
-// the disk to critically full under it: the pass that then gives way
-// says what its own measure found, and is told by that, not as one
-// the hold keeps the next off with nothing needed meanwhile.
+// A step measures its disk before the pass. A reach begun on a filling
+// disk heeds a hold, and a writer can take the disk to critically full
+// under it: the pass that then gives way says what its own measure
+// found, the status holds the disk as that measure left it, and the
+// pass is told by that, not as one the hold keeps the next off with
+// nothing needed meanwhile.
 #[test]
 fn a_guard_s_reach_that_gives_way_on_a_disk_filled_under_it_is_told_by_its_own_measure() {
     let home = Home::new();
@@ -535,18 +539,20 @@ fn a_guard_s_reach_that_gives_way_on_a_disk_filled_under_it_is_told_by_its_own_m
     assert_eq!(
         (
             status["filesystems"][0]["band"].as_str(),
+            status["filesystems"][0]["free"].as_u64(),
             status["last"]["measured"].as_str(),
             status["last"]["gave_way"].as_str(),
             runs(&ran)
         ),
         (
-            Some("filling"),
+            Some("critically-full"),
+            Some(room(3).free),
             Some("critically-full"),
             Some(hold.as_str()),
             1
         ),
-        "the step didn't measure filling and its pass critically full, or it didn't give way: \
-         {status}"
+        "the status holds the disk as the step measured it before its pass, the pass \
+         measured it other than critically full, or it didn't give way: {status}"
     );
     let notice = &status["notice"];
     let ends = |key: &str, with: &str| {
@@ -562,8 +568,8 @@ fn a_guard_s_reach_that_gives_way_on_a_disk_filled_under_it_is_told_by_its_own_m
         ends("summary", " is still critically full")
             && notice["urgency"] == "critical"
             && ends("body", &next),
-        "a pass that gave way on a disk it measured critically full was told by the step's \
-         measure: {status}"
+        "a pass that gave way on a disk it measured critically full was told as other than \
+         critically full: {status}"
     );
     // The pass's measure stands until a step measures the disk again,
     // which finds it filling still.
