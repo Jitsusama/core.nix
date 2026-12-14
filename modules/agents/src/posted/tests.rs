@@ -45,7 +45,7 @@ fn folded(id: &str, kept: &[Value], landings: &[Value]) -> Vec<Value> {
 fn read(id: &str, (kept, landings): (&[Value], &[Value]), reading: &Reading) -> Rows {
     let session = json!({"standing": "running", "presence": {"session": id,
         "addresses": ["SKIFF"], "landings": landings}});
-    let kept: Vec<Value> = kept.iter().map(by_skiff).collect();
+    let kept: Vec<Value> = kept.iter().map(crate::approval::tests::kept).collect();
     let (mut records, held) = landed(kept.iter(), &[Session(&session)], reading, SOON);
     drawn(
         &mut records,
@@ -68,14 +68,6 @@ fn read(id: &str, (kept, landings): (&[Value], &[Value]), reading: &Reading) -> 
 /// The rows Landed lists, their drawers, and the keys what he read stays
 /// kept by, in order.
 type Rows = (Vec<Value>, Vec<Value>, Vec<String>);
-
-/// `one` as the node or the daemon's own file keeps it, by its session.
-fn by_skiff(one: &Value) -> Value {
-    let mut kept = one.clone();
-    kept["session"] = json!("s");
-    kept["address"] = json!("SKIFF");
-    kept
-}
 
 #[test]
 fn a_post_is_served_with_its_words_cut_then_blanked_and_none_without_a_kind_or_a_change() {
