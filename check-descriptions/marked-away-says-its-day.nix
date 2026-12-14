@@ -50,7 +50,8 @@
   time a key is heard at stood in, a key asks the door with no press once his keys have
   been back in use ten minutes after a stillness that ended since the mark was said, a
   key heard in five of the last ten minutes or more, the first of the five the oldest
-  those ten hold, the row saying it is asked and then
+  those ten hold, the door told the time of the mark they were read over, which a press
+  never tells it, the row saying it is asked and then
   that he is said back, and asks nothing while they are still, in use from before the mark,
   where a key came in only four minutes of twenty, in six minutes each nine after the last,
   in five and then one six minutes on or nine, in four of the last ten with a fifth one
@@ -62,7 +63,10 @@
   each coming back, leaves the row as it was and the press offered, and is asked no more
   by them after a press of his own then ends by a fault, one whose program
   failed or that was gone as they asked is asked again by the same coming back a minute on
-  and no sooner, the look for a door gone asked at once, and a machine that tells his keys
+  and no sooner, then two minutes after it failed again and not one, the look for a door
+  gone asked at once, one that found nobody at the keys leaves the row as it was and is
+  asked again a minute on, one that found a mark said since is asked no more by that
+  coming back, and a machine that tells his keys
   it keeps no mark is asked no more by them and offered no press; the minute's tick
   reads keys in use with no key newly come and counts the minute a second before it stood
   in, once, and none at a locked screen or with no key come, nor at a tick that finds the
