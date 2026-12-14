@@ -115,7 +115,8 @@ impl Holding {
     /// Takes a notice as it arrives, already judged. One whose id is open
     /// already is said again in place: its words, actions and hints are
     /// the new ones, and its place, its judging and whether it's read stay,
-    /// as the specification's `replaces_id` means. One held back and
+    /// as the specification's `replaces_id` means; one held and kept isn't
+    /// made to pass by it. One held back and
     /// transient is closed at once and never kept, as its sender asked it
     /// pass, and that's answered so its sender is told. Every other is kept
     /// open, the newest, resting from the start where it's held back; the
@@ -134,7 +135,11 @@ impl Holding {
             open.category = notice.category;
             open.hints = notice.hints;
             open.expire = notice.expire;
-            open.transient = notice.transient;
+            // One held from the screen and kept stays kept: said again to
+            // pass, it would drop from every list while still open, and a
+            // critical one kept after all (judged.rs) would lose its row
+            // at its sender's first update.
+            open.transient = notice.transient && (open.transient || !open.held);
             open.resident = notice.resident;
             open.picture = notice.picture;
             return None;
@@ -419,6 +424,27 @@ mod tests {
             holding.notices().len(),
             0,
             "a held passing notice isn't kept"
+        );
+    }
+
+    #[test]
+    fn one_held_and_kept_stays_kept_when_said_again_to_pass() {
+        let mut holding = Holding::default();
+        holding.arrive(Notice {
+            held: true,
+            ..notice(1, "disk failing")
+        });
+        holding.arrive(notice(2, "shown"));
+        for id in [1, 2] {
+            holding.arrive(Notice {
+                transient: true,
+                ..notice(id, "said again")
+            });
+        }
+        assert_eq!(
+            [1, 2].map(|id| holding.get(id).expect("held").transient),
+            [false, true],
+            "only the one held from the screen stays kept"
         );
     }
 

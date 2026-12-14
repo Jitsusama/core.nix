@@ -361,6 +361,11 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     let holding = holding(args, &kept).map_err(|why| {
         Failure::new(Exit::Failed, "notices couldn't read its history").because(why)
     })?;
+    // Said once, so whoever asks where the cards went finds why in the
+    // journal: a machine set so reads as healthy while none ever comes.
+    if let Some(most) = judge.most.as_deref().filter(|most| *most != "urgent") {
+        eprintln!("notices: every notice reaches {most} at the most, as the machine's levels say");
+    }
     // Written at once, so the shell's history, where it was taken, is
     // read only the once.
     if let Err(why) = store::write(&kept, &holding) {

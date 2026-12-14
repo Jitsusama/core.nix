@@ -104,10 +104,14 @@ pub struct Judge {
 impl Judge {
     /// The levels as home.nix writes them, `{ "<sender>": "<level>" }`,
     /// with the most any reaches under `*` where the machine sets one,
-    /// and the senders as senders.json says them.
+    /// and the senders as senders.json says them. A most that names no
+    /// level holds nothing back, as a sender's does: taken for the
+    /// lowest, one mistyped word would silence every notice.
     pub fn read(levels: &str, senders: &str) -> Result<Judge, serde_json::Error> {
         let mut levels: BTreeMap<String, String> = serde_json::from_str(levels)?;
-        let most = levels.remove(EVERY);
+        let most = levels
+            .remove(EVERY)
+            .filter(|level| LEVELS.contains(&level.as_str()));
         Ok(Judge {
             levels,
             most,
@@ -417,6 +421,11 @@ mod tests {
         assert_eq!(judge.levels.keys().collect::<Vec<_>>(), ["loud"]);
         let none = Judge::read(r#"{"loud": "card"}"#, "{}").expect("they read");
         assert_eq!(none.most, None);
+        let unknown = Judge::read(r#"{"*": "cuont"}"#, "{}").expect("they read");
+        assert_eq!(
+            unknown.most, None,
+            "a most naming no level held notices back"
+        );
     }
 
     #[test]

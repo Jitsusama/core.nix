@@ -697,6 +697,27 @@ mod tests {
     }
 
     #[test]
+    fn one_open_from_before_is_held_to_the_levels_given_as_it_starts() {
+        let mut before = state("held-to");
+        let id = before.notify(sent("mail", &[]), 10);
+        assert!(
+            !before.holding.get(id).expect("held").resting,
+            "with no most set it rested from the start"
+        );
+        let capped = Judge {
+            most: Some("count".into()),
+            ..Judge::default()
+        };
+        let after = State::new(before.holding, capped, before.quiet, before.pictures);
+        let kept = after.holding.get(id).expect("held");
+        assert_eq!(
+            (kept.level.as_str(), kept.resting),
+            ("count", true),
+            "one open from before stayed on the screen"
+        );
+    }
+
+    #[test]
     fn an_action_done_sends_its_token_first_then_closes_it() {
         let mut state = state("invoke");
         let id = state.notify(sent("mail", &["default", "Open"]), 10);
