@@ -82,6 +82,8 @@ export type Behind =
 			readonly from: string;
 			/** The cell that said they were behind it as it asked the start. */
 			readonly cell?: string;
+			/** Which of their own programs asked, where a node proved one. */
+			readonly surface?: string;
 	  };
 
 /**
@@ -291,9 +293,11 @@ export async function personBehind(
 	const start = state.start;
 	if (start === undefined) return undefined;
 	const cell = "cell" in start ? start.cell : undefined;
+	const surface = "surface" in start ? start.surface : undefined;
 	return {
 		by: "start",
 		from: start.from,
 		...(cell === undefined ? {} : { cell }),
+		...(surface === undefined ? {} : { surface }),
 	};
 }

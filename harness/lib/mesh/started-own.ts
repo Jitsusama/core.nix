@@ -19,6 +19,14 @@
  * can't name, an answer from a node from before it said this, and no
  * answer at all.
  *
+ * A node that proved which of the person's own programs asked says
+ * that too (`surface`, one word of small letters, as "launcher"). A
+ * start the answering node counted itself was relayed by no machine,
+ * so its `asked` names none: with a surface it is read as this
+ * machine's own word, and without one it stays nobody's. A surface
+ * said out of shape makes the ask nobody's, whatever machine is
+ * named beside it.
+ *
  * What `by` is worth: the counting node's reading of the process that
  * asked at its socket, and no more. An agent on that machine that runs
  * outside its fence and drops the marks a session carries is read as
@@ -51,6 +59,8 @@ export interface PersonAsked {
 	readonly words: string;
 	/** The machine whose node said the person asked. */
 	readonly from: string;
+	/** Which of their own programs asked, where a node proved one. */
+	readonly surface?: string;
 }
 
 /**
@@ -95,13 +105,19 @@ export function personAskedIn(answer: unknown): PersonAsked | undefined {
 	if (!isRecord(started)) return undefined;
 	const { asked } = started;
 	if (!isRecord(asked) || asked.by !== "person") return undefined;
-	const { at, words, from } = asked;
+	const { at, words, from, surface } = asked;
 	if (typeof at !== "number" || !Number.isFinite(at) || at <= 0) {
 		return undefined;
 	}
 	if (typeof words !== "string" || !HASH.test(words)) return undefined;
+	if (surface === undefined) {
+		if (typeof from !== "string" || !MACHINE.test(from)) return undefined;
+		return { at, words, from };
+	}
+	if (typeof surface !== "string" || !SURFACE.test(surface)) return undefined;
+	if (from === undefined) return { at, words, from: THIS_MACHINE, surface };
 	if (typeof from !== "string" || !MACHINE.test(from)) return undefined;
-	return { at, words, from };
+	return { at, words, from, surface };
 }
 
 /** What `from` says where the session's own node counted the start. */
@@ -146,6 +162,9 @@ function saidBehindIn(answer: unknown): SaidBehind | undefined {
 
 /** A hash as a node says one: 64 small hex letters. */
 const HASH = /^[0-9a-f]{64}$/u;
+
+/** A surface as a node says one: a word of small letters, said back to the session. */
+const SURFACE = /^[a-z]{1,32}$/u;
 
 /** A machine's name, which is said back to the session: a name's shape alone. */
 const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
