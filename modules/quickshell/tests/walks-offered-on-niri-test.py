@@ -35,6 +35,8 @@ WITHIN = 30.0
 AGAIN = 0.2
 # What parts the names of the places a catalogue entry sits in.
 STEP = " \u203a "
+# How a run refused over a launcher in use ends: the call that works.
+SHUT_FIRST = "the same run offers it once the launcher is shut"
 
 
 # The shell, started once for the file's cases.
@@ -85,7 +87,33 @@ def test_a_catalogue_run_offers_an_act_that_starts_something(shell: Shell) -> No
     assert did.get("offered") is True, f"the run didn't offer it: {did}"
     assert did.get("done") is False, f"the run said it done: {did}"
     assert str(did.get("said", "")).endswith("ready for Return"), f"the run didn't say so: {did}"
-    shell.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == SPEED_TEST)
+    shell.launcher_until(
+        lambda shown: shown["open"] and (shown["selected"] or {}).get("name") == SPEED_TEST
+    )
+    assert acted(shell) == before, f"eero was asked it: {eero_said(shell).read_text()}"
+    shell.close_launcher()
+
+
+def test_a_run_over_a_launcher_he_is_in_offers_nothing(shell: Shell) -> None:
+    """A run from outside, with the launcher open, moves nothing in it and says what works.
+
+    Offered over a launcher he was in, the act took his place and stood under a Return he
+    meant for the row he had selected (a council, 2026-12-14).
+    """
+    entry = speed_test(shell)
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    stood = (shell.showing()["selected"] or {}).get("name")
+    assert stood != SPEED_TEST, f"the launcher opened on the speed test by itself: {stood}"
+    before = acted(shell)
+    did = cast("Json", json.loads(shell.as_account(shell.ipc("run", shlex.quote(entry["id"])))))
+    assert "offered" not in did, f"the run offered it over a launcher in use: {did}"
+    assert did.get("done") is False, f"the run said it done: {did}"
+    assert str(did.get("said", "")).endswith(SHUT_FIRST), f"the run didn't say what works: {did}"
+    now = shell.showing()
+    assert now["open"], f"the launcher he was in was shut: {now['open']}"
+    selected = (now["selected"] or {}).get("name")
+    assert selected == stood, f"the run moved him from {stood} to {selected}"
     assert acted(shell) == before, f"eero was asked it: {eero_said(shell).read_text()}"
     shell.close_launcher()
 

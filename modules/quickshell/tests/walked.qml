@@ -223,6 +223,32 @@ QtObject {
         expect("one only told late isn't refused", Reached.refused([""]), "");
         expect("two refusals say the first", Reached.refused(["", "couldn't", "no answer"]),
             "couldn't");
+        // What a walk is answered of an act offered for his own Return.
+        // Return on one taking words only asks him for them, and the
+        // walk's own are not kept: said ready for Return and no more, an
+        // asker read a reply it drafted as waiting on one key (a council,
+        // 2026-12-14).
+        expect("an act offered is said ready for his Return",
+            Reached.offeredSaid("Home \u203a Speed Test", false, false),
+            "Home \u203a Speed Test, ready for Return");
+        expect("one taking words says Return asks him for them",
+            Reached.offeredSaid("Mail \u203a Reply", true, false),
+            "Mail \u203a Reply, ready for Return, which asks him for its words");
+        expect("and that the words a walk gave were not kept",
+            Reached.offeredSaid("Mail \u203a Reply", true, true),
+            "Mail \u203a Reply, ready for Return, which asks him for its words; "
+                + "the words given were not kept");
+        expect("words given to one that takes none are said not kept too",
+            Reached.offeredSaid("Home \u203a Speed Test", false, true),
+            "Home \u203a Speed Test, ready for Return; the words given were not kept");
+        // Over a launcher he is in, an act is not offered, and the walk is
+        // told the call that works, as every refusal of a walk ends.
+        const inUse = Reached.offeredInUse("Home \u203a Speed Test");
+        expect("an act not offered over a launcher in use names its act and why",
+            inUse.startsWith("Home \u203a Speed Test: the launcher is in use"), true);
+        expect("and ends, after a middle dot, by the call that works",
+            inUse.split(" \u00b7 ").slice(1),
+            ["the same run offers it once the launcher is shut"]);
         // Who hears that an act did nothing: a walk before what is up, a
         // launcher up or opening before his talk line, and shut last.
         const standing = flags => Reached.heard(Object.assign({ walking: false, late: false,
