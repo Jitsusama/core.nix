@@ -37,19 +37,13 @@ fn may_stand(unread: &Path) -> String {
 }
 
 /// Notes under `state` that `machine` may hold a stop kept here no
-/// longer, and answers what the list says of it, each run of blanks
-/// in its name closed to one.
-fn end_owed(state: &Path, machine: &str) -> String {
+/// longer, and answers what the list says of it, the machine as
+/// `named`.
+fn end_owed(state: &Path, machine: &str, named: &str) -> String {
     let carried = state.join("pineapple/carried");
     fs::create_dir_all(&carried).expect("a folder for the notes");
     let note = json!({"machines": [{"machine": machine, "realm": null, "holds": null}]});
     fs::write(carried.join("gone.json"), note.to_string()).expect("a note of a stop given");
-    let named = machine.split_whitespace().collect::<Vec<_>>().join(" ");
-    let named = if named.contains(' ') {
-        format!("'{named}'")
-    } else {
-        named
-    };
     format!(
         "{named} is still owed the end of a stop kept here no longer, which the daemon \
          gives, trying until it takes it; the daemon's notes of what it gave are under {}",
@@ -103,7 +97,7 @@ fn a_stop_that_couldnt_be_read_is_said_after_the_stops_listed() {
 #[test]
 fn a_listing_says_after_what_went_unread_what_may_stand_on_another_machine() {
     let state = scratch("unseen-elsewhere");
-    let owed = end_owed(&state, "far    off");
+    let owed = end_owed(&state, "far    it's", r"(not to the letter) 'far it'\''s'");
     let alone = listing(&state);
     let may = may_stand(&unread(&state));
     let beside = listing(&state);
@@ -116,7 +110,9 @@ fn a_listing_says_after_what_went_unread_what_may_stand_on_another_machine() {
         "a machine noted as one that may hold a stop kept here no longer is named \
          after the stops listed, none of which is that stop, on a line of its own \
          laid out as the list's other words from outside are, and after what went \
-         unread where something did"
+         unread where something did; its name, shown with its blanks closed, is \
+         marked and in quotes, a quote of its own spelled as a shell reads it, \
+         and the list's layout leaves that as it is"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -125,7 +121,7 @@ fn a_listing_says_after_what_went_unread_what_may_stand_on_another_machine() {
 fn a_listing_with_no_stop_here_says_so_of_here_alone_where_something_is_held_still() {
     let state = scratch("unseen-none-here");
     none_read(&state);
-    let owed = end_owed(&state, "far");
+    let owed = end_owed(&state, "far", "far");
     let alone = listing(&state);
     let said = pineapple(&state, &["stops", "--json"], false);
     let answer: Option<Value> = serde_json::from_slice(&said.stdout).ok();
@@ -157,7 +153,7 @@ fn a_listing_with_no_stop_here_says_so_of_here_alone_where_something_is_held_sti
 #[test]
 fn the_answer_for_a_program_notes_what_may_stand_on_another_machine_too() {
     let state = scratch("unseen-json-elsewhere");
-    let owed = end_owed(&state, "far");
+    let owed = end_owed(&state, "far", "far");
     let may = may_stand(&unread(&state));
     let said = pineapple(&state, &["stops", "--json"], false);
     let answer: Option<Value> = serde_json::from_slice(&said.stdout).ok();
@@ -267,7 +263,7 @@ fn the_answer_for_a_program_is_the_same_beside_a_record_unread_which_a_note_says
 fn a_resume_answered_for_a_program_notes_a_record_unread_beside_its_answer() {
     let state = scratch("unseen-json-resumed");
     // What the list alone says, so the note is weighed against it.
-    let _ = end_owed(&state, "far");
+    let _ = end_owed(&state, "far", "far");
     let may = may_stand(&unread(&state));
     let under_pi = agents_run_this("the resume for a program beside a record unread");
     let said = pineapple(&state, &["resume", "pr:example/shop#12", "--json"], false);
