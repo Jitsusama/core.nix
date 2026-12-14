@@ -115,5 +115,10 @@
   whether it reaches every cell; the link new
   work hands the launcher; and a made-up fleet the size and shape it says, 131 cells named in a
   long line, nine asking in a sentence, fifty machines and one in trouble, 370 pairs with a
-  dense middle of twenty and seventy cells that talk with no one, read as an outline
+  dense middle of twenty and seventy cells that talk with no one, read as an outline; and a
+  cell the node says is unreachable read as out of reach, never as waiting or parked, drawn by
+  a mark of its own whether it talks or not, its ring written to be cut by shares of its
+  length, said out of reach under its name and to a screen reader, with since when and that it
+  had parked once opened, listed in a group of its own that leads the groups, each cell counted
+  once, and the alert left to its machine's row
 ''
