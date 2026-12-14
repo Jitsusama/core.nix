@@ -46,6 +46,14 @@ class Presses {
   }
 
   /**
+   * The last press was spent on something else than the ground it fell on, as on letting
+   * go of a network held: it is half of no double press, nor is the one before it.
+   */
+  spent(): void {
+    this.#open = [false, false];
+  }
+
+  /**
    * The pointer `id` goes down at `at`: a press begins, or a second finger
    * joins the first. `open` says it fell on open ground where the view may
    * move. A pointer that is down already was never heard to lift, off the

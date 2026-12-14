@@ -332,9 +332,10 @@ The map goes closer as every map does. The wheel goes closer about the
 pointer, and a trackpad's pinch, which a browser tells as a wheel with
 Control held; two fingers on a touch screen pinch about their middle; a
 drag moves the web; a double press on open ground goes a step closer
-there. Plus, and the same key unshifted, goes a step of one and a half
-times closer about the mark the keys are on, or the ground's middle where
-that mark is out of sight; 0 shows the whole web; and minus, once nothing
+there, where neither press let go of a network. Plus, and the
+same key unshifted, goes a step of one and a half times closer about the
+mark the keys are on, or the ground's middle where that mark is out of
+sight; 0 shows the whole web; and minus, once nothing
 is open and no name is being found, steps back out a step at a press,
 going up to the sites' home only by a press of its own from the whole web.
 A step by key is to the next of the view's stops (`scale.ts`): one and a

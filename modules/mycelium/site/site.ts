@@ -415,8 +415,13 @@ hearKeys(keys, {
 map.addEventListener("click", (event) => {
   const id = markAt(event.target);
   // A press on a mark goes in to it, or back out of the one open; one on open ground shuts
-  // what is open, and with nothing open lets go of the cell the keys hold.
+  // what is open, and with nothing open lets go of the cell the keys hold, then of the
+  // network. That last fits the whole web, so its press is half of no double press, which
+  // would step closer about a place that just moved.
   if (id === undefined && open === null) {
+    if (cursor === null && network !== null) {
+      hands.spent();
+    }
     letGo();
   } else {
     openCell(id === undefined || id === open ? null : id);

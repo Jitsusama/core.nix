@@ -300,6 +300,30 @@ def test_letting_go_lets_the_cell_go_first_and_then_the_network(
     expect(foot(page), "the pairs didn't come back").not_to_contain_text(" on Rig The Harbour")
 
 
+def test_two_quick_presses_that_let_a_network_go_step_no_closer(on_the_middle: Page) -> None:
+    page = on_the_middle
+    web = page.locator("#web")
+    near = web.get_attribute("data-closer")
+    wide, x, y = page.evaluate(OPEN)
+    assert wide > 2 * THINNED, f"the map has no open ground to press twice: {wide} px"
+    # The first lets go of the keys' cell and the second of the network, which fits the
+    # whole web: no double press, which would step closer about a place that just moved.
+    page.mouse.dblclick(x, y)
+    expect(foot(page), "the second press let no network go").to_contain_text(
+        "No network held.", timeout=SOON_MS
+    )
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    expect(web, "the map never came to rest").to_have_attribute(
+        "data-state", "settled", timeout=SOON_MS
+    )
+    assert web.get_attribute("data-closer") == near, "two presses that let a network go went closer"
+    # With nothing left to let go, two presses there are a double press again.
+    page.mouse.dblclick(x, y)
+    expect(web, "a double press with nothing held went no closer").not_to_have_attribute(
+        "data-closer", near or "", timeout=SOON_MS
+    )
+
+
 def test_a_tie_off_the_network_is_painted_at_less_than_half_its_strength(
     on_the_middle: Page,
 ) -> None:
