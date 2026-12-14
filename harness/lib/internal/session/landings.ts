@@ -99,8 +99,11 @@ export interface Post {
 	readonly author?: string;
 	/** A review's verdict, where its draft gave one. */
 	readonly verdict?: "comment" | "request-changes" | "approve";
-	/** What let it go: a line of theirs, their ask of the start, or their list. */
-	readonly on: "line" | "start" | "list";
+	/**
+	 * What let it go: the change being their own, a line of theirs,
+	 * their ask of the start, or their list.
+	 */
+	readonly on: "own" | "line" | "start" | "list";
 	/** How many posts the session has made on the change, this one counted. */
 	readonly posts: number;
 }
@@ -118,7 +121,7 @@ function isPost(data: unknown): data is Post {
 			verdict === "comment" ||
 			verdict === "request-changes" ||
 			verdict === "approve") &&
-		(on === "line" || on === "start" || on === "list") &&
+		(on === "own" || on === "line" || on === "start" || on === "list") &&
 		typeof posts === "number" &&
 		Number.isInteger(posts) &&
 		posts >= 1

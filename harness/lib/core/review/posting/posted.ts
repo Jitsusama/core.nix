@@ -28,7 +28,9 @@ import { sessionAddress } from "../../../mesh/address.ts";
 
 /** What a post went on, as the record says it. */
 export type PostedOn =
-	/** The change is the person's own, or its author is on their list. */
+	/** The change is the person's own. */
+	| { readonly by: "own" }
+	/** Its author is on their list, or nothing was kept of what let it go. */
 	| { readonly by: "list" }
 	/** A line of theirs in the session's log. */
 	| { readonly by: "line" }

@@ -68,6 +68,8 @@ export type PostingHere =
 			readonly may: true;
 			/** Who wrote the change, where it was read to answer. */
 			readonly author?: string;
+			/** The change is the person's own, so no list was read for it. */
+			readonly own?: true;
 			/** Who is behind the session, where only that lets the post go. */
 			readonly behind?: Behind;
 			/** The change's page, where its host gave one. */
@@ -77,7 +79,7 @@ export type PostingHere =
 
 /** What {@link postingFor} let a post go on, as its record keeps it. */
 function postedOn(posting: PostingHere & { may: true }): PostedOn {
-	return posting.behind ?? { by: "list" };
+	return posting.behind ?? { by: posting.own ? "own" : "list" };
 }
 
 /**
