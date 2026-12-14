@@ -12,6 +12,7 @@ import { closing, pressable } from "../../local-sites/kit/steps.ts";
 import { minus } from "../../local-sites/kit/walk.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { addressed, landing, told } from "./address.ts";
+import { bare, turnNames } from "./bare.ts";
 import { type Watches, watch } from "./feeds.ts";
 import { footOf } from "./foot.ts";
 import { Finder } from "./finder.ts";
@@ -110,7 +111,7 @@ function drawWeb(settled: boolean): void {
     return;
   }
   const scene = { web, places, frame, view: glide.view, open, found: foundOf(), settled };
-  stage.draw({ ...scene, cursor: pointer.shown(cursor) });
+  stage.draw({ ...scene, cursor: pointer.shown(cursor), bare: bare() });
   map.dataset["state"] = settled ? "settled" : "gliding";
   map.dataset["marks"] = String(stage.shown.size);
   // The foot's words for the view, and the scale of its steps at the map's edge, which a
@@ -394,6 +395,11 @@ const onMap: Actions = {
   ]),
   // Escape lets go: of a name being found, then, with nothing open, of the cell the keys hold.
   Escape: () => (finder.query === "" && open === null ? letGo() : finder.letGo()),
+  // The map as its marks alone, and its names back (bare.ts); the foot says which.
+  m: () => {
+    note = turnNames();
+    draw();
+  },
 };
 /** What `key` does among `held`, and nothing where they hold none, which leaves it to the browser. */
 const keyOf = (held: Actions, key: string, pressed?: Pressed): unknown =>

@@ -33,6 +33,8 @@ interface Scene {
   readonly found: ReadonlySet<string> | null;
   /** Whether the view has come to rest: while it glides, no name or outline is drawn. */
   readonly settled: boolean;
+  /** Whether names are hidden (bare.ts): only the keys' own is said, with no line under it. */
+  readonly bare?: boolean;
 }
 
 /** A mark as it falls on screen: its middle, its radius there and at the map's own size. */
@@ -314,6 +316,9 @@ function askedOf(
   came: readonly string[] = [],
 ): Asked[] {
   const { web, frame, open, found } = scene;
+  if (scene.bare) {
+    return [];
+  }
   const named = (id: string, quiet: boolean, carried = false): Asked[] => {
     const mark = web.marks.get(id);
     const words = brief(mark?.cell?.short ?? "", SAID.rest);
@@ -349,7 +354,7 @@ function cursorAsked(scene: Scene): (Asked & { readonly sub: string }) | undefin
   }
   const says = saysBriefly(mark.cell, SUB_SAYS);
   const talks = `talks with ${plural(mark.degree, "cell")}`;
-  const sub = open === null && !frame.phone ? `${talks} · ${says}` : "";
+  const sub = open === null && !(frame.phone || scene.bare) ? `${talks} · ${says}` : "";
   return {
     id: mark.id,
     words: brief(mark.cell.short, SAID.whole),
