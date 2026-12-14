@@ -12,8 +12,8 @@
 //! as ended and no more: a look weighs no such session at all.
 
 use super::carries_itself::skiff_worker_machine;
-use super::room_eases::{as_a_machine_beside, shares_its_quest};
 use super::run_whole::QUEST;
+use super::worker_machine_eases::{as_a_machine_beside, shares_its_quest};
 use super::*;
 
 /// A presence as a link writes one it carried from `machine`: held

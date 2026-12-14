@@ -24,6 +24,18 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   doesn't know. And the bidding the node answers: what the bid said
   by the same names, its person and its instant with it, written as
   read.
+- `entries_as.jsonl`: the line a link's end writes its node for a
+  session's entries asked as a session and, after it, the line a
+  node that judges no such ask answers, each one JSON value: one
+  text for the cases that hold either, so a word moved on one side
+  reddens the other.
+- `entries_as.rs`: a session's entries asked as a session, written
+  back as read, the kept line among them; and the word by which a
+  link says it carries such an ask, read where said and written as
+  none where left out. And that such an ask naming no session, or
+  one in no id's shape, is no request; and that the ask a link's
+  end makes for the person stands, an asking session left out of
+  what is written back.
 - `folders.rs`: what a node says of the folders it keeps, as the
   socket reads its answer and writes it back.
 - `made_said.rs`: a maker's word of a machine it made and the

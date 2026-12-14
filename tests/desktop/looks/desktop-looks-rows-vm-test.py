@@ -215,8 +215,8 @@ def counts_with_its_chord_in_the_foot(desktop: Desktop, scale: str) -> None:
     desktop.close_launcher()
 
 
-# A cat's cell in the screen's pixels at each scale: whole, and 16 logical pixels across at both.
-CAT_CELL = {"1.5": 3, "2": 4}
+# One of the cat's pixels in the screen's at each scale: whole, and the margin's cat's own there.
+CAT_CELL = {"1.5": 1, "2": 2}
 
 
 def cat_drawn(desktop: Desktop, scale: str, mark: str, shot: str) -> None:

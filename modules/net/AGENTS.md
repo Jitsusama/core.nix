@@ -142,6 +142,17 @@ the machine was awake (`src/awake.rs`), since both daemons pace their
 reads on a clock a suspend stops. Either then reads as unreachable, naming
 the service to look at, and eero's devices stay as last read.
 
+Every box net and the switch's reader ask is on the home network, so
+none is asked through a proxy, whatever `HTTP_PROXY` and the like name:
+each ureq agent begins at `sources::unproxied`, and a test fails on a
+line elsewhere in net, comments aside, that begins an agent, names a
+proxy, or names from ureq anything but a type, an error or `http`. A
+proxy would answer in the box's place,
+while the checks judged the box at the address: the switch's status
+pages, and the TV's proof, its apps and an act sent to one. The
+switch's password, the TV's remote and HomeKit go over sockets net
+opens itself, which never took a proxy.
+
 - eero: the eero daemon's record, `$XDG_RUNTIME_DIR/eero/home-network.json`,
   never eero's cloud, which keeps one reader. `src/sources/eero.rs` maps
   each node and device; its whole entry stays as `detail.eero`.
@@ -435,13 +446,29 @@ act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `hea
   above, so only an id it owns to is sent. Ids `apps.txt` lists under
   one name are one app's, so the one on screen, else running, else the
   first is taken; two apps of one name otherwise are refused, naming
-  each id. One found neither running nor on screen while another of its
-  ids went unanswered exits `TryAgain`, as that one may be the app
-  running. A word not found exits `TryAgain` only while an id it may be
-  went unanswered, as on a TV just woken: an id net knows, or a name
-  `apps.txt` lists, may be only its own ids, and any other word may be
-  the TV's own name for any id unanswered, as the TV names its apps
-  itself; once every id answered, it's not found. One already on screen,
+  each id. A close of an app named by its name and found idle exits
+  `TryAgain` while the TV didn't say of another of its ids, for any
+  reason, as that one may be the app running; an open goes by the id
+  found, and an app named by its id is that id alone. A TV refusing at
+  each ask to say of one of an app's ids leaves a close of it by name
+  at `TryAgain` while it's idle by another, since net can't tell whether
+  it runs by the one refused. A word not found exits `TryAgain` only
+  while an id it may be went unsaid, as on a TV just woken. An id net
+  knows, or a name `apps.txt` lists, may be only its own ids, and waits
+  on any the TV didn't say of, for any reason, as a TV just woken may
+  refuse one; a TV without the app that refuses one of its ids at each
+  ask leaves it at `TryAgain` at each try, with no end. Only the count
+  `net devices ... apps` gives of the apps the TV didn't say either way
+  of, not falling across tries, tells it from a TV slow on that id, and
+  names neither the id nor why; a caller gives up by its own count. Any
+  other word may be the
+  TV's own name for any id, as the TV names its apps itself, so it
+  waits only on one unheard: its ask timed out, failed or was put off
+  by a 5xx, a 408, a 425 or a 429, or was left unasked; not where the
+  TV refused to say by another 4xx or gave a page no app's, as it may
+  answer so at each ask, and a typo's wait would never end. An id the
+  TV hangs on or puts off at each ask, or a TV too slow for the whole
+  list, may leave one unheard at each try. One already on screen,
   or neither running nor on screen, is said so with nothing sent. The
   act is reached within a second and given five to answer, as a TV may
   answer once an app begins to start. Its page is then read every half

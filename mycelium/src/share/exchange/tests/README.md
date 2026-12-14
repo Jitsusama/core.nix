@@ -63,6 +63,24 @@ an area, each a module of that `tests` that shares its helpers:
   reason it was refused; another README is judged anew; and it is
   asked for once this machine holds one to put it beside, or its
   ledger keeps a state of one, where it may land beside.
+- `reopened_files.rs`: the other files of a quest shared again where
+  it ended, as it is taken up or by name. A file changed there since
+  stands and crosses with no copy beside it, over a link made anew
+  too; one changed on both machines since is kept by both; one
+  changed on the other machine alone comes; one taken away there
+  comes back. What an end keeps names every other file of the record
+  at its state, and outlasts the end of a ledger that names its
+  README alone.
+- `reopened_here.rs`: a quest that ended on a machine, which stopped
+  sharing it, and is live there again while another machine names it
+  live with a README that holds no change the ended one lacks. Taken
+  up, it waits for no copy and is shared again from what its README
+  stood at as its sharing stopped, over a link made anew too; one
+  found waiting is shared again at the next look; each is said once;
+  what was kept of the README outlasts a person's stop and an end of
+  a ledger that names none; any other record set to wait is said
+  once; and a share or a carry of one that waits is refused with the
+  finding to tell.
 - `watcher_asked.rs`: what a link's looks ask of the watcher of its
   shared quests, counted by a stand-in watcher. A look puts every
   quest new to it to the watcher together, and what that costs where

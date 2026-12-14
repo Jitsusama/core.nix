@@ -2172,12 +2172,13 @@ def test_the_sessions_to_reopen_are_a_thing_to_do_in_for_you_not_a_row_of_nows(
 def test_agents_says_how_its_cells_stand_together_at_home_and_found_by_name(
     shell: Shell,
 ) -> None:
-    """Home's Agents row and the row "agents" finds say "1 of 3 moving" at the right.
+    """Home's Agents row and the row "agents" finds say "1 of 3 moving \u00b7 $214 today".
 
     At home, as everywhere a place's row stands, nothing is said after its name, and how its
-    cells stand together is said at its right, in the words the agents daemon serves for home.
+    cells stand together is said at its right, in the words the agents daemon serves for home:
+    how many are moving, then what every session together spent today, as spend-watch sums it.
     """
-    together = "1 of 3 moving"
+    together = "1 of 3 moving \u00b7 $214 today"
     shell.close_launcher()
     shell.as_account(shell.ipc("toggle"))
     shell.launcher_ready()

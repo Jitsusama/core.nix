@@ -7,6 +7,7 @@
 
 use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
+use crate::node::bidding::Biddings;
 use crate::record::bidding::{Bidding, Mode};
 use crate::wire::{Bid, Reply};
 
@@ -57,11 +58,14 @@ fn refused(skiff: &Shared<Memory>, answer: Reply) -> String {
 }
 
 /// Skiff under a new folder, everything a surface is proved by
-/// standing, its asker judged `by`; the folder is kept with it.
+/// standing, its asker judged `by`, its biddings kept in that folder's
+/// `biddings-work.json`; the folder is kept with it.
 fn proving(by: By) -> (Shared<Memory>, PathBuf, tempfile::TempDir) {
     let kept = tempfile::tempdir().expect("a temporary folder");
     let dir = fs::canonicalize(kept.path()).expect("its whole path");
-    (skiff_proving(&dir, by), dir, kept)
+    let mut skiff = skiff_proving(&dir, by);
+    skiff.biddings = Arc::new(Biddings::beside(&dir.join("carries.jsonl"), "work"));
+    (skiff, dir, kept)
 }
 
 // The press the launcher's row makes: the node writes who bids and
@@ -218,4 +222,27 @@ async fn a_bid_a_bidding_cant_hold_is_refused_naming_its_field() {
     wordless.by = String::new();
     let why = refused(&skiff, asked(&skiff, wordless).await);
     assert_eq!(why, "no bidding is kept: `by` is 1 to 64 letters");
+}
+
+// A disk that takes no write while he declines: answered as kept, the
+// decline would be lost with the node and the post stand again.
+#[tokio::test]
+async fn a_bid_the_nodes_file_cant_take_is_refused_and_the_bidding_it_held_stands() {
+    let (skiff, dir, _dir) = proving(By::Person);
+    let post = kept(asked(&skiff, bid(TIDE, "post", "launcher")).await);
+    // A folder where the file is first written beside itself: the write fails.
+    fs::create_dir(dir.join("biddings-work.json.new")).expect("a folder in its way");
+    let why = asked(&skiff, bid(TIDE, "decline", "launcher"))
+        .await
+        .expect_err("a decline the file didn't take was answered as kept");
+    assert!(
+        why.starts_with("no bidding is kept: this node's file of biddings couldn't be written (")
+            && why.ends_with("), so what it held stands; ask again once it can be"),
+        "the refusal doesn't say the file and what stands: {why}"
+    );
+    assert_eq!(
+        held(&skiff, TIDE),
+        Some(post),
+        "the node lists a decline its next start won't read"
+    );
 }

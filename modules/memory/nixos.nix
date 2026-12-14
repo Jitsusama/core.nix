@@ -189,7 +189,40 @@ in
   # a second and apps' memory fully stalled 0.75% of the time, up to 4.4%,
   # with seven missed turns of sound. Only those asked for took none of
   # the first, 9 stalls a second, and 0.04%, up to 0.54%, with none missed.
+  #
+  # Rank pages for reclaim the older way, by the active and inactive
+  # lists, not by the multi-gen LRU the kernel is built to use. On 14
+  # December 2026, on a 62 GiB laptop with hundreds of short-lived groups
+  # a day, kswapd under the multi-gen LRU gave up 112 times by 16:05 UTC:
+  # run after run that took nothing, set off by six unlike loads, with
+  # millions of idle file pages standing. Under the older ranking from
+  # 16:05 to 18:00 UTC that day it took 10.4 million pages and gave up not
+  # once, a 9 GiB fill among them, and took no page from the apps' own
+  # group, where the multi-gen LRU took 206 MiB in the twenty minutes to
+  # 16:05 and 1040 MiB in the twenty from 18:00, giving up again at 18:12.
+  # What that cost: the apps' memory stall ran at about twice the
+  # multi-gen LRU's rate that day (7.4 ms an hour against 3.9), and the
+  # waiting moved to the jobs, background and build groups, a sixth to
+  # half a second each in twenty minutes. One afternoon, loads not matched.
+  # In the replay of 12 November's freeze (tests/vm/admin/joel-first)
+  # programs reclaimed for themselves in 11 of 19 runs under it, 1 to 43
+  # times, and in none of 18 under the multi-gen LRU; neither the session
+  # nor the apps waited a frame's time on memory under either.
+  # Three programs size what they ask of a group by its `inactive_file`
+  # (jobs-sorter's reviver and giver, the call summarizer's freeing): that
+  # afternoon it counted half to four fifths of what it counts under the
+  # multi-gen LRU. So each asks for less cache: the reviver goes sooner to
+  # the jobs slice's programs for what that leaves, and the giver gives
+  # back less of what ended work left and asks that group no more for ten
+  # minutes. None is resized here. Every other figure in this file was
+  # measured under the multi-gen LRU. Written at boot, and at a switch
+  # only when NixOS runs tmpfiles again: when a rule has changed, or at
+  # the first switch since boot (read in its source, held by no test). So
+  # a trial of the other ends by `memory-lru-gen@n`, not by a switch.
+  # Taking this line out puts no running kernel back: it ranks as it was
+  # last told until it boots or `memory-lru-gen@y` is started.
   systemd.tmpfiles.rules = [
+    "w ${lruGen} - - - - n"
     "w /sys/kernel/mm/lru_gen/min_ttl_ms - - - - 0"
     "w ${hugepages} - - - - madvise"
   ];
@@ -228,14 +261,15 @@ in
   # `memory-zswap-shrinker@n` and back on with `@y`. Each unit writes its
   # instance and only a value the rules list:
   # `systemctl start memory-watermarks@100`, `memory-hugepages@madvise`,
-  # `memory-lru-gen@n`, `memory-swappiness@100`, `memory-page-cluster@3`
+  # `memory-lru-gen@y`, `memory-swappiness@100`, `memory-page-cluster@3`
   # (2^3 pages at most), `memory-compaction@40`, `memory-min-free@131072`
   # (in KiB), `memory-defrag-mode@1` or `memory-zswap-shrinker@n`. The most
   # one can do is make reclaim worse until it's put back, never reach
   # another setting. A switch that changes the sysctls writes them back,
-  # and every switch writes huge pages back; otherwise start the unit again
-  # with the value this file sets. At boot huge pages and the shrinker
-  # return to this file's choice, and the LRU to the kernel's own.
+  # and one that runs tmpfiles again writes huge pages and the LRU back
+  # (by the LRU's line above); otherwise start the unit again with the
+  # value this file sets. At boot huge pages, the
+  # LRU and the shrinker return to this file's choice.
   security.polkit.enable = true;
   security.polkit.extraConfig = builtins.readFile ./memory-tune.rules;
   systemd.services."memory-watermarks@" = tune "watermark spacing" space;

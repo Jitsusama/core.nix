@@ -4,11 +4,13 @@
  * A reporting guard approves without opening a panel and leaves what
  * the panel would have shown in the transcript; a blocking one asks as
  * the gates always have. A gate named for no guard asks, so a caller
- * from before the policy keeps its behaviour.
+ * from before the policy keeps its behaviour. Where a blocking guard
+ * has nobody to show a panel to, the order the gate reads that in is
+ * what the README and the guide teach, so it is held here.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	confirmBatch,
 	confirmWrite,
@@ -22,6 +24,11 @@ import {
 	type GuardReport,
 	setGuardReportSink,
 } from "../../../../lib/guardian/report.ts";
+import { goAway, resetAway } from "../../../../lib/internal/away/state.ts";
+import {
+	forgetNoPerson,
+	learnNoPerson,
+} from "../../../../lib/internal/session/no-person.ts";
 
 const GUARD = "review-say";
 let reports: GuardReport[];
@@ -56,7 +63,18 @@ beforeEach(() => {
 afterEach(() => {
 	setGuardReportSink(undefined);
 	restoreSessionModes({});
+	resetAway();
+	forgetNoPerson();
+	vi.unstubAllEnvs();
 });
+
+/** A session with no screen to ask on, as a subagent's. */
+const noScreen = { hasUI: false } as unknown as ExtensionContext;
+
+/** One remark, as a batch carries it. */
+const REMARK = [
+	{ label: "T1", views: [{ key: "1", label: "Reply", content: () => [] }] },
+];
 
 describe("a review gate under the policy", () => {
 	it("approves without a panel and reports what it would have shown", async () => {
@@ -107,5 +125,63 @@ describe("a review gate under the policy", () => {
 		await confirmWrite(context(), "Reply", "Thanks, fixed.");
 
 		expect(panels).toBe(1);
+	});
+});
+
+describe("a review gate whose guard blocks, with no panel to show", () => {
+	beforeEach(() => {
+		setSessionMode(GUARD, "block");
+		resetAway();
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
+		forgetNoPerson();
+	});
+
+	it("refuses an act and a remark alike where the session has no person, though it has no screen", async () => {
+		await learnNoPerson(
+			{ MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock" },
+			async () => true,
+		);
+
+		const act = await confirmWrite(noScreen, "Mark Ready", "#1", GUARD);
+		const remark = await confirmBatch(noScreen, "Post", REMARK, GUARD);
+
+		expect(act).toEqual({
+			approved: false,
+			redirect: expect.stringContaining("there is no person here"),
+		});
+		expect(remark).toMatchObject({
+			proceed: false,
+			rejected: [0],
+			redirect: expect.stringContaining("there is no person here"),
+		});
+	});
+
+	it("keeps an act and a remark alike for the person's return while they are away, though it has no screen", async () => {
+		goAway();
+
+		const act = await confirmWrite(noScreen, "Mark Ready", "#1", GUARD);
+		const remark = await confirmBatch(noScreen, "Post", REMARK, GUARD);
+
+		expect(act).toEqual({
+			approved: false,
+			redirect: expect.stringContaining("Held as #1"),
+		});
+		expect(remark).toMatchObject({
+			proceed: false,
+			rejected: [0],
+			redirect: expect.stringContaining("Held as #2"),
+		});
+	});
+
+	it("otherwise lets one act go and refuses a remark where there is no screen", async () => {
+		const act = await confirmWrite(noScreen, "Mark Ready", "#1", GUARD);
+		const remark = await confirmBatch(noScreen, "Post", REMARK, GUARD);
+
+		expect(act).toEqual({ approved: true });
+		expect(remark).toMatchObject({
+			proceed: false,
+			rejected: [0],
+			redirect: expect.stringContaining("no one is at this session"),
+		});
 	});
 });

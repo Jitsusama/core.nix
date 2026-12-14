@@ -7,6 +7,11 @@
 //! took back stood. Each stands 30 days from when it was bid, and at
 //! most 4096 stand, the one bid longest ago going first: a bidding
 //! gone is a review held for the person, never one posted.
+//!
+//! A bid the file can't take is refused and what stood stands, so what
+//! the node answers as kept is what its next start reads: a decline
+//! held in memory alone would be lost with the node, and the post it
+//! took back would stand again.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -30,15 +35,18 @@ pub const STANDS: SignedDuration = SignedDuration::from_hours(30 * 24);
 /// The most biddings kept. Past it the one bid longest ago goes.
 pub const MOST: usize = 4096;
 
+/// How a refusal names the file a node keeps its biddings in.
+const OWN_FILE: &str = "this node's file of biddings";
+
 /// The change and the person a bidding is kept by.
 type Key = (String, String);
 
 /// The biddings standing, by change and person, as kept in their file.
 pub struct Biddings {
     file: PathBuf,
-    /// Whether what is bid is written to `file`: not where what stood
-    /// there couldn't be read or moved aside, so it is left for the next
-    /// start.
+    /// Whether `file` may be written: not where what stood there
+    /// couldn't be read or moved aside, so it is left as it is and
+    /// every bid is refused.
     keeps: bool,
     held: Mutex<BTreeMap<Key, Bidding>>,
     /// Told each time what stands changes.
@@ -55,9 +63,9 @@ impl Biddings {
     /// What `file` says was bid, nothing where it doesn't exist yet. One
     /// that is no list is moved aside first, so what it held can still
     /// be seen once it is written anew; one that can't be opened, or
-    /// moved aside, is left where it is and never written, and what is
-    /// bid is then kept only while the node runs. An entry that reads as
-    /// no bidding is left out by itself, the log saying how many were.
+    /// moved aside, is left where it is and never written, and every
+    /// bid is then refused. An entry that reads as no bidding is left
+    /// out by itself, the log saying how many were.
     pub fn at(file: PathBuf) -> Self {
         let (held, keeps) = match fs::read(&file) {
             Ok(bytes) => read(&file, &bytes),
@@ -65,7 +73,7 @@ impl Biddings {
             Err(error) => {
                 said!(
                     "{} can't be read ({error}); no bidding is held from it, and it is left \
-                     as it is, so what is bid is kept only while the node runs",
+                     as it is, so no bid is kept until it is put right and the node starts again",
                     file.display()
                 );
                 (BTreeMap::new(), false)
@@ -90,20 +98,47 @@ impl Biddings {
     /// later, as one written by a clock ahead of this one may, it is
     /// stamped the instant past that one: the person bid here after
     /// this node held it, so theirs is the later wherever both are
-    /// read. None where [`MOST`] stand, each bid later.
-    pub fn bid_here(&self, mut bid: Bidding, now: Timestamp) -> Option<Bidding> {
+    /// read.
+    ///
+    /// Refused, saying why in the words a refusal ends with, where
+    /// [`MOST`] stand, each bid later, and where the file can't take
+    /// it. What stood then stands, in memory as in the file, and no
+    /// watch is told.
+    pub fn bid_here(&self, mut bid: Bidding, now: Timestamp) -> Result<Bidding, String> {
+        if !self.keeps {
+            return Err(
+                "this node couldn't read its file of biddings when it started and has left it \
+                 as it is; its log says why, and it keeps a bid once the file is put right and \
+                 it starts again"
+                    .to_owned(),
+            );
+        }
         let key = (bid.change.clone(), bid.person.clone());
         let mut held = self.lock();
         let past = held
             .get(&key)
             .and_then(|held| held.at.checked_add(SignedDuration::from_millis(1)).ok());
         bid.at = past.map_or(now, |past| past.max(now));
-        held.insert(key.clone(), bid.clone());
-        bound(&mut held, now);
-        let kept = held.contains_key(&key);
-        self.keep(&held);
+        let mut next = held.clone();
+        next.insert(key.clone(), bid.clone());
+        bound(&mut next, now);
+        if !next.contains_key(&key) {
+            return Err(format!("{MOST} stand, each bid later than this one"));
+        }
+        if let Err(error) = written(&self.file, &next) {
+            said!(
+                "{} can't be written ({error}); a bid is refused, and what stood there stands",
+                self.file.display()
+            );
+            return Err(format!(
+                "{OWN_FILE} couldn't be written ({error}), so what it held stands; ask again \
+                 once it can be"
+            ));
+        }
+        *held = next;
+        drop(held);
         self.said.send_modify(|said| *said += 1);
-        kept.then_some(bid)
+        Ok(bid)
     }
 
     /// Each bidding standing at `now` as the daemon interface holds it,
@@ -123,20 +158,6 @@ impl Biddings {
                 ))
             })
             .collect()
-    }
-
-    /// Writes `held` to the file, where it is kept there, saying so
-    /// where it can't be.
-    fn keep(&self, held: &BTreeMap<Key, Bidding>) {
-        if !self.keeps {
-            return;
-        }
-        if let Err(error) = written(&self.file, held) {
-            said!(
-                "{} can't be kept ({error}); a restart forgets what was bid since",
-                self.file.display()
-            );
-        }
     }
 
     fn lock(&self) -> MutexGuard<'_, BTreeMap<Key, Bidding>> {
@@ -219,8 +240,8 @@ fn set_aside(file: &Path, why: &str) -> bool {
         Err(error) => {
             said!(
                 "{} can't be read ({why}); no bidding is held from it, and it can't be \
-                 kept aside ({error}), so it is left as it is and what is bid is kept only \
-                 while the node runs",
+                 kept aside ({error}), so it is left as it is and no bid is kept until it \
+                 is put right and the node starts again",
                 file.display()
             );
         }
@@ -229,14 +250,40 @@ fn set_aside(file: &Path, why: &str) -> bool {
 }
 
 /// Writes `held` to `file` whole, beside it first, flushed to the disk
-/// and renamed into place, so a reader never finds it half written.
+/// and renamed into place, so a reader never finds it half written,
+/// then flushes the folder, so the rename outlasts a power loss. A
+/// write that fails leaves nothing beside the file.
+///
+/// A folder that can't be flushed refuses nothing: the file already
+/// holds the bid, so refusing it would leave the node holding other
+/// than its next start reads.
 fn written(file: &Path, held: &BTreeMap<Key, Bidding>) -> io::Result<()> {
     let beside = file.with_extension("json.new");
-    let mut new = fs::File::create(&beside)?;
+    let placed = laid(&beside, held).and_then(|()| fs::rename(&beside, file));
+    if placed.is_err() {
+        let _ = fs::remove_file(&beside);
+        return placed;
+    }
+    let folder = match file.parent() {
+        Some(folder) if !folder.as_os_str().is_empty() => folder,
+        _ => Path::new("."),
+    };
+    if let Err(error) = fs::File::open(folder).and_then(|folder| folder.sync_all()) {
+        said!(
+            "{}'s folder can't be flushed to the disk ({error}); the bid is kept, and a \
+             power loss before the disk settles may bring back what stood there",
+            file.display()
+        );
+    }
+    Ok(())
+}
+
+/// Writes `held` to `beside` whole and flushes it to the disk.
+fn laid(beside: &Path, held: &BTreeMap<Key, Bidding>) -> io::Result<()> {
+    let mut new = fs::File::create(beside)?;
     let list: Vec<&Bidding> = held.values().collect();
     io::Write::write_all(&mut new, &serde_json::to_vec(&list)?)?;
-    new.sync_all()?;
-    fs::rename(&beside, file)
+    new.sync_all()
 }
 
 #[cfg(test)]
@@ -375,7 +422,7 @@ mod tests {
             "it still stands 30 days on"
         );
         let show = kept.bid_here(bid(OARS, Mode::Show, lapsed), lapsed);
-        assert!(show.is_some(), "one bid as another lapsed is kept");
+        assert!(show.is_ok(), "one bid as another lapsed is kept");
         let changes: Vec<Value> = listed(dir.path())
             .iter()
             .map(|one| one["change"].clone())
@@ -401,7 +448,7 @@ mod tests {
         let now = first + SignedDuration::from_hours(2);
         assert_eq!(kept.records(now).len(), 4096, "a full file is held whole");
         let show = kept.bid_here(bid(OARS, Mode::Show, now), now);
-        assert!(show.is_some(), "one bid later than each kept");
+        assert!(show.is_ok(), "one bid later than each kept");
         assert_eq!(
             of(&kept, &change(0), now),
             None,
@@ -424,13 +471,99 @@ mod tests {
         let now = first - SignedDuration::from_secs(1);
         assert_eq!(
             kept.bid_here(bid(OARS, Mode::Post, now), now),
-            None,
+            Err("4096 stand, each bid later than this one".to_owned()),
             "one older than each kept"
         );
         assert_eq!(of(&kept, OARS, now), None);
         assert!(
             of(&kept, &change(0), now).is_some(),
             "it cost the oldest its place"
+        );
+    }
+
+    #[test]
+    fn a_bid_refused_while_4096_stand_tells_no_watch() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let first = at("2026-12-14T15:00:00Z");
+        let (kept, _) = full(dir.path(), first);
+        let told = kept.told();
+        let now = first - SignedDuration::from_secs(1);
+        let refused = kept.bid_here(bid(OARS, Mode::Post, now), now);
+        assert!(refused.is_err(), "one older than each kept");
+        assert!(
+            !told.has_changed().expect("it stands"),
+            "a watch was told of a bid that changed nothing"
+        );
+    }
+
+    #[test]
+    fn a_bid_the_file_cant_take_is_refused_and_the_bidding_held_stands() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let now = at("2026-12-14T15:01:00Z");
+        let post = bid(TIDE, Mode::Post, at("2026-12-14T15:00:00Z"));
+        let kept = holding(dir.path(), std::slice::from_ref(&post));
+        let told = kept.told();
+        // A folder where the file is first written beside itself: the write fails.
+        fs::create_dir(dir.path().join("biddings.json.new")).expect("a folder in its way");
+        let refused = kept
+            .bid_here(bid(TIDE, Mode::Decline, now), now)
+            .expect_err("a decline the file didn't take was answered as kept");
+        assert!(
+            refused.contains("couldn't be written") && refused.contains("what it held stands"),
+            "the refusal doesn't say the file and what stands: {refused}"
+        );
+        assert_eq!(
+            of(&kept, TIDE, now),
+            Some(post.clone()),
+            "the node holds a decline its next start won't read"
+        );
+        assert!(
+            !told.has_changed().expect("it stands"),
+            "a watch was told of a bid refused"
+        );
+        drop(kept);
+        assert_eq!(
+            of(&biddings(dir.path()), TIDE, now),
+            Some(post),
+            "the next start reads another bidding than the node held"
+        );
+    }
+
+    #[test]
+    fn a_bid_that_cant_take_the_files_place_leaves_nothing_beside_it() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let now = at("2026-12-14T15:01:00Z");
+        let post = bid(TIDE, Mode::Post, at("2026-12-14T15:00:00Z"));
+        let kept = holding(dir.path(), std::slice::from_ref(&post));
+        let file = dir.path().join("biddings.json");
+        // A folder where the file stood: what is written beside it can't take its place.
+        fs::remove_file(&file).expect("the file goes");
+        fs::create_dir(&file).expect("a folder in its place");
+        let refused = kept
+            .bid_here(bid(TIDE, Mode::Decline, now), now)
+            .expect_err("a decline that never took the file's place was answered as kept");
+        assert!(
+            refused.contains("couldn't be written"),
+            "the refusal doesn't say the file: {refused}"
+        );
+        assert_eq!(
+            of(&kept, TIDE, now),
+            Some(post),
+            "the node holds a decline its next start won't read"
+        );
+        assert!(
+            !dir.path().join("biddings.json.new").exists(),
+            "a write that failed left its file beside the one it couldn't replace"
+        );
+        fs::remove_dir(&file).expect("the folder goes");
+        let decline = kept
+            .bid_here(bid(TIDE, Mode::Decline, now), now)
+            .expect("asked again once the file can be written, the bid is refused");
+        drop(kept);
+        assert_eq!(
+            of(&biddings(dir.path()), TIDE, now),
+            Some(decline),
+            "the next start doesn't read the bid asked again"
         );
     }
 
@@ -443,7 +576,7 @@ mod tests {
         let now = at("2026-12-14T15:00:00Z");
         let kept = biddings(dir.path());
         let post = kept.bid_here(bid(TIDE, Mode::Post, now), now);
-        assert!(post.is_some(), "one bid over a torn file is kept");
+        assert!(post.is_ok(), "one bid over a torn file is kept");
         let aside: Vec<Vec<u8>> = fs::read_dir(dir.path())
             .expect("it reads")
             .map(|entry| entry.expect("an entry").path())
@@ -462,17 +595,23 @@ mod tests {
     }
 
     #[test]
-    fn a_biddings_file_that_cant_be_opened_is_left_where_it_is_and_never_written() {
+    fn a_biddings_file_that_cant_be_opened_is_left_where_it_is_and_nothing_is_bid() {
         let dir = tempfile::tempdir().expect("a folder");
         // A folder where the file belongs: the read fails, and not as a file missing.
         fs::create_dir(dir.path().join("biddings.json")).expect("a folder in its place");
         let now = at("2026-12-14T15:00:00Z");
         let kept = biddings(dir.path());
-        let post = kept.bid_here(bid(TIDE, Mode::Post, now), now);
-        assert!(post.is_some(), "one bid beside a file that can't be read");
+        let refused = kept
+            .bid_here(bid(TIDE, Mode::Post, now), now)
+            .expect_err("one bid beside a file that can't be read was answered as kept");
         assert!(
-            of(&kept, TIDE, now).is_some(),
-            "it is held while the node runs"
+            refused.contains("couldn't read its file of biddings when it started"),
+            "the refusal doesn't say the file wasn't read: {refused}"
+        );
+        assert_eq!(
+            of(&kept, TIDE, now),
+            None,
+            "the node holds a bidding no start of it would read"
         );
         assert!(
             dir.path().join("biddings.json").is_dir(),
@@ -525,7 +664,7 @@ mod tests {
             "a watch is told before anything is bid"
         );
         let post = kept.bid_here(bid(TIDE, Mode::Post, now), now);
-        assert!(post.is_some(), "it is kept");
+        assert!(post.is_ok(), "it is kept");
         assert!(
             told.has_changed().expect("it stands"),
             "a bidding kept was not told"
@@ -538,7 +677,7 @@ mod tests {
         let now = at("2026-12-14T15:00:00Z");
         let kept = biddings(dir.path());
         let post = kept.bid_here(bid(TIDE, Mode::Post, now), now);
-        assert!(post.is_some(), "it is kept");
+        assert!(post.is_ok(), "it is kept");
         let keys: Vec<String> = kept.records(now).into_keys().collect();
         assert_eq!(
             keys,
@@ -553,7 +692,7 @@ mod tests {
         let now = at("2026-12-14T15:00:00Z");
         let work = Biddings::beside(&dir.path().join("carries.json"), "work");
         let post = work.bid_here(bid(TIDE, Mode::Post, now), now);
-        assert!(post.is_some(), "it is kept");
+        assert!(post.is_ok(), "it is kept");
         assert!(
             dir.path().join("biddings-work.json").exists(),
             "work's file"

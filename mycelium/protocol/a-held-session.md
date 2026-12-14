@@ -451,8 +451,11 @@ first, once that output is read or half a second has passed, and
 then says no `unread`, whether or not the tail changed. A holder
 killed between the two leaves a file that says `unread` for good, and
 a holder from before the key never says it, so a file with no such
-key reads as whole. This build's readers say the tail of a file that
-says `unread` as they say any other's.
+key reads as whole. `mycelium holds <id>`, its `attach` and the
+node's log line say the tail of a file that says `unread` as they
+say any other's; the node's proof of a sprout tells a line only of a
+tail that is whole, and takes a file that says no key as whole only
+once it was written half a second ago or more (The Socket).
 `mycelium holds <id>` and its `attach`,
 asked after it, fail saying how it ended, when, and those lines, or
 that they aren't kept as a key was typed, so a

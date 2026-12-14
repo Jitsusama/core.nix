@@ -66,11 +66,11 @@ QtObject {
         const stops = beat("notices").begins;
         expect("and stops two cells short of the cat, standing, as the cat notices it",
             [puppyAt(stops).x, puppyAt(stops).pose, catAt(stops).pose, catAt(stops).facing],
-            [110, "puppyWalkingB", "earFlick", 1]);
+            [110, "puppyStanding", "earFlick", 1]);
         const eyes = beat("eyes");
         expect("it bows as the cat eyes it, as long as the cat thinks besides",
             [puppyAt(eyes.begins).pose, catAt(eyes.begins).pose, eyes.ends - eyes.begins],
-            ["puppyBowing", "tailSwish", 850]);
+            ["puppyPlayBowing", "tailSwish", 850]);
         const hopping = visited.filter(frame => frame.cat.beat === "hops");
         expect("the cat answers with a hop where it sits, the puppy sitting",
             [Math.min(...hopping.map(frame => frame.cat.y)),
@@ -100,8 +100,9 @@ QtObject {
     }
 
     // Its trot: in whole cells, at the pace the cat walks a way that long,
-    // a drawing for every two or three cells, in the cat's order, and none
-    // shown for less than two frames at 60 Hz.
+    // a drawing for every two or three cells, its eight in their order
+    // (Joel, 2026-12-14, of the four it walked in: "the puppy while walking
+    // looks like shit"), and none shown for less than two frames at 60 Hz.
     function trots(expect, played, both) {
         const all = both.map(frame => frame.puppy);
         const waits = played.beats[0];
@@ -112,9 +113,10 @@ QtObject {
             near.beats[0].ends - near.beats[0].begins, 31 / 24 * 1000);
         expect("in whole cells",
             all.every(puppy => puppy !== null && Number.isInteger(puppy.x)), true);
-        const order = ["puppyWalkingA", "puppyWalkingC", "puppyWalkingB", "puppyWalkingD"];
+        const order = ["A", "AOn", "B", "BOn", "C", "COn", "D", "DOn"]
+            .map(on => "puppyTrotting" + on);
         const coming = all.slice(0, Math.ceil(waits.ends));
-        // Each drawing it takes on is the next in the cat's order, after a
+        // Each drawing it takes on is the next in its trot's order, after a
         // whole stride of three cells; only the first, at the edge, may be
         // short.
         const strode = [];
@@ -124,8 +126,8 @@ QtObject {
             strode[strode.length - 1].cells.add(puppy.x);
         }
         const unordered = strode.filter((one, i) => i > 0 && order.indexOf(one.pose)
-            !== (order.indexOf(strode[i - 1].pose) + 1) % 4);
-        expect("a new drawing each three cells it covers, in the cat's order",
+            !== (order.indexOf(strode[i - 1].pose) + 1) % order.length);
+        expect("a new drawing each three cells it covers, its trot's eight in order",
             [unordered.length, strode.slice(1).every(one => one.cells.size === 3)],
             [0, true]);
         // However long its way in, the drawing it arrives in shows for a
@@ -157,13 +159,13 @@ QtObject {
                 first -= 1;
             const cellsShown = new Set(trotted.slice(first).map(puppy => puppy.x)).size;
             const stands = Puppy.frame(inward, inward.beats[1].begins).pose;
-            if (cellsShown !== inward.puppy.stride || arrives !== "puppyWalkingC"
-                || stands !== "puppyWalkingB")
+            if (cellsShown !== inward.puppy.stride || arrives !== "puppyTrottingAOn"
+                || stands !== "puppyStanding")
                 arrivals.push({ way: inward.way, cellsShown, arrives, stands });
         }
         expect("arriving in a whole stride, the one before its stand, however far it came",
             arrivals, []);
-        expect("its strides all four drawings", Array.from(new Set(coming.map(puppy =>
+        expect("its trot all eight drawings", Array.from(new Set(coming.map(puppy =>
             puppy.pose))).sort(), order.slice().sort());
         const runs = [];
         for (const [t, puppy] of all.entries()) {
@@ -205,7 +207,7 @@ QtObject {
         expect("every pose it takes is drawn",
             Array.from(posed).filter(pose => (Drawings.poses[pose] ?? []).length === 0), []);
         const drawn = facing => MarginCat.companionDrawn(MarginCat.companionLooks(
-            shown.find(puppy => puppy?.facing === facing && puppy.pose === "puppyWalkingA")),
+            shown.find(puppy => puppy?.facing === facing && puppy.pose === "puppyTrottingA")),
             Drawings.poses);
         const mirrored = drawn(-1).map(row => row.split("").reverse().join(""));
         expect("and turned the way it faces, off as it trots back",

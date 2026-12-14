@@ -480,7 +480,11 @@ areas sharing one would hide one from a reader:
   it stands, cut to its first line and a hundred and twenty
   characters; the look that finds one tells the sessions' watchers.
   None is said of one that said it ended, that parked, or whose hold
-  was ended as asked.
+  was ended as asked. What another machine's node said of its session
+  is said in that session's record here, whole, and gone with a put
+  that says none; what this node finds of the session stands over
+  it; and what this node finds is said to its store as the record
+  says it, taken back once the session runs again.
 - `stands_asked.rs`: how one session stands, answered by its id at
   the node's own socket. It runs here, is parked to be woken or is
   coming back through a turn, was carried only where its start was
@@ -561,8 +565,8 @@ areas sharing one would hide one from a reader:
   refused with whose the gift is and its call; and a word that is no
   quest's id, or a room no quest is given by, refused with no call
   and with who is told.
-- `room_eases.rs`: a room's node easing its machine. Serving no
-  quests' record, reading for itself the machine that made it and
+- `worker_machine_eases.rs`: a room's node easing its machine. Serving
+  no quests' record, reading for itself the machine that made it and
   running its sessions as another account, its look tells
   who orchestrates by its own claims and its lanes' words alone and
   says so, judges each seat in the fence its node started its hold in,
@@ -603,8 +607,8 @@ areas sharing one would hide one from a reader:
   record kept of one it carried on, holds the machine the carry
   named alone: of two rooms with room, the look carries to the
   other, whichever was named.
-- `room_given.rs`: a room's own carry held to what its own disk says
-  the room beside would refuse the seat's start for. Its carry
+- `worker_machine_given.rs`: a room's own carry held to what its own
+  disk says the room beside would refuse the seat's start for. Its carry
   refuses, and its look passes over every room for, a quest the room
   shares none of itself and a name that is no quest's id, in words
   that hold none of what the seat said; where what its maker said
@@ -1010,6 +1014,24 @@ areas sharing one would hide one from a reader:
   waiting, and facts that name its room past the most kept lend it
   nothing, and one whose room the last facts heard don't name comes
   to be listed no more.
+- `ended_early.rs`: what a sprout whose program ended before a
+  session of it was present is told of the one last line that program
+  drew. The last line alone, in quotes after a lead of the node's own,
+  after what its asker can do; a quote and what would end the line
+  in it escaped, a letter that would turn it gone, and the line cut
+  at the 200 characters a holder keeps of one; no line where a key
+  was typed in the hold, where the program was ended as asked, where
+  its file says the hold began before the node counted the start or
+  says no instant, where the start's patience is spent, or where it
+  drew nothing, and a line where it began as the start was counted;
+  under a name, after the clause that its name stays; the node's log
+  saying how and when it ended and no word the program drew; and an
+  end kept unread, or saying nothing and not yet old enough, read
+  again until it is whole, its later line told, and told as no line
+  where it stays unread. No case's thread sleeps: a later keeping is
+  the case's own act between waits on the answer, a file's age is
+  set by its time, not waited for, and the instant a hold began is
+  the node's own count of the start.
 - `sprout_named.rs`: a sprout that names its start at the node's own
   socket. One asked again under its name answered the session that
   began, and no second begun; one asked again while the first lands
@@ -1071,7 +1093,8 @@ areas sharing one would hide one from a reader:
   later; one from a surface that isn't proved, one that names its
   surface in no word, an agent's, and one whose change or word a
   bidding can't hold are each refused saying why, and nothing is
-  kept.
+  kept; and one the node's file can't take is refused, the bidding
+  it held standing.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with
@@ -1218,6 +1241,8 @@ areas sharing one would hide one from a reader:
   are answered at once beside those four reads, and a ninth is
   refused in words of its own; an ask is held to
   ids and to this machine's sessions, no machine asked on.
+  `entries_afar/as_session.rs` holds such an ask made as a session,
+  refused whole by a node that judges none.
 - `entries_asked.rs`: a session's entries asked of the machine
   that runs it. Three cases join two real nodes by a link the
   asking one dialled: that machine's reader answers, named in the

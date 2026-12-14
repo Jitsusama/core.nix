@@ -99,21 +99,36 @@ const noting = { on: false, spans: [], beside: null };
 const NOTED_MOST = 512;
 
 // The daemons' lines' share of the shell's thread while an opening is
-// felt: LINES_MOST ms of every stretch of LINES_STRETCH, all daemons'
-// together, so the thread comes back to his keys and the frame between
-// them. The launcher's felt record ticks every 16 ms and calls a tick
-// late past 17 more (Launcher.qml's feltPace), and a tick that came due
-// in one turn of the loop was seen heard only after the next, so no turn
-// may run past half a tick: two of 16 and 17 ms, the second mostly lines,
-// were the 34 ms stall of Joel's opening of 22:52:33, 10 Dec 2026.
-// A line is never cut short, so a stretch runs over by its last line,
-// and what it ran over is taken from the stretches after it: two lines
-// of 20 ms each were else heard back to back, each in a stretch begun
-// anew. Outside an opening no line waits: nothing he typed is waiting
-// then.
+// felt, all daemons' together and the opening's own work with them (the
+// fill and each slice of its waking, Launcher.qml's feltWorked): work
+// comes in runs, a run that has taken LINES_MOST ms lets no line begin,
+// and the next is heard only once the thread has rested from it as long
+// as it ran, so the thread comes back to his keys and the frame between.
+// A slice of the waking that spends its budget is such a run by itself,
+// and its rest ends about as the next frame's slice begins, so while each
+// slice does, a line not owed an answer may wait for the waking's end:
+// his keys come before fresh rows.
+// The launcher's felt record ticks every 16 ms and calls a tick late past
+// 17 more (Launcher.qml's feltPace), and a tick that came due in one turn
+// of the loop was seen heard only after the next, so no run may go past
+// half a tick: two turns of 16 and 17 ms, the second mostly lines, were
+// the 34 ms stall of Joel's opening of 22:52:33, 10 Dec 2026. Work that
+// begins within RUN_APART ms of the last's end is the same run: the loop
+// wasn't let round between them. The share was first counted by fixed
+// stretches of 16 ms and of lines alone, which let 8 ms of lines at one
+// stretch's end run into a line of 15 at the next's start, behind a
+// slice of the waking it never counted: three turns of 8, 8 and 17 ms,
+// back to back, were the 36 ms stall of his opening of 19:29:32, 14 Dec
+// 2026, usable only 116 ms from its chord. A line is never cut short, so
+// a run goes over by its last line, and is rested from for all it took.
+// A wait is said WAIT_MOST ms at a time, a tick of the felt record, and
+// asked again then, so a line held as an opening ends is heard within a
+// tick of it. Outside an opening no line waits: nothing he typed is
+// waiting then.
 const LINES_MOST = 8;
-const LINES_STRETCH = 16;
-const share = { from: -1, spent: 0 };
+const WAIT_MOST = 16;
+const RUN_APART = 1;
+const share = { ended: -1, spent: 0, free: -1 };
 
 function listening() {
     return noting.on || noting.beside !== null;
@@ -125,35 +140,50 @@ function listen(on) {
     const spans = noting.spans;
     noting.on = on === true;
     noting.spans = [];
-    share.from = -1;
+    share.ended = -1;
     share.spent = 0;
+    share.free = -1;
     return spans;
 }
 
 // How long a line read at `now`, on KeyTimes' clock, waits to be heard,
 // in whole ms: 0 where it's heard now, as every line is while no opening
-// is felt and while the stretch `now` falls in has room left; else until
-// that stretch ends, 1 at least. Each stretch ended since takes its room
-// off what was spent, and one with nothing left spent begins at the
-// first line asked of after it.
+// is felt and while the run under way has taken less than its most; else
+// until the thread has rested from that run, WAIT_MOST at a time.
 function linesWait(now) {
     if (!noting.on) {
         return 0;
     }
-    const past = share.from < 0 ? 0 : Math.floor((now - share.from) / LINES_STRETCH);
-    share.spent = share.from < 0 ? 0 : Math.max(0, share.spent - LINES_MOST * past);
-    if (share.spent === 0 && (past > 0 || share.from < 0)) {
-        share.from = now;
-    } else {
-        share.from += past * LINES_STRETCH;
-    }
-    return share.spent < LINES_MOST ? 0
-        : Math.max(1, Math.ceil(share.from + LINES_STRETCH - now));
+    return now >= share.free ? 0 : Math.min(WAIT_MOST, Math.ceil(share.free - now));
 }
 
-// A line heard took `ms` of its stretch's share.
-function linesTook(ms) {
-    share.spent += Math.max(0, ms);
+// Work that ended at `now` took `ms` of the thread: the run it joins, or
+// begins, and the rest that run is owed once it has taken its most. A
+// shorter run's rest never ends a longer's that is still owed.
+function ran(ms, now) {
+    const joins = share.ended >= 0 && now - ms - share.ended < RUN_APART;
+    share.spent = (joins ? share.spent : 0) + ms;
+    share.ended = now;
+    if (share.spent >= LINES_MOST) {
+        share.free = Math.max(share.free, now + share.spent);
+    }
+}
+
+// A line whose hearing ended at `now` took `ms` of the share.
+function linesTook(ms, now) {
+    ran(ms, now);
+}
+
+// The opening's own work ran on the thread from `from` to `now`, and
+// takes the share as a line does, so a line read behind it waits for the
+// thread to rest rather than running back to back with it. Says whether
+// it was charged, as it is only while an opening is felt.
+function workTook(from, now) {
+    if (!noting.on) {
+        return false;
+    }
+    ran(now - from, now);
+    return true;
 }
 
 // Listens beside the opening, for a drawer waiting on its frame, which
