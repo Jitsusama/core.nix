@@ -10,8 +10,11 @@
 //! never showed, and from its end: the last few hundred entries
 //! first, then the entries before them a block at a time, as whoever
 //! shows the talk asks for them. A session's own buffer draws what
-//! the model thought, and is given none of it for a session on
-//! another machine until the reader's lean entries keep it.
+//! the model thought and where a picture stood, and a lean entry
+//! keeps both since the harness of 2026-12-14: a thought's words
+//! alone, and of a picture its kind, never its bytes. A machine
+//! whose harness is from before that says neither, and nothing in
+//! its answer tells that from a turn that held none.
 //!
 //! The reader's answer says where what it said begins (`first`)
 //! and whether the log holds any entry before that (`earlier`). A
