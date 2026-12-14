@@ -343,9 +343,9 @@ fn ready(
         held["report"] = json!(standing);
     }
     // What a cut's row is a row of, so the launcher opens the thing itself.
-    for of in ["session", "machine", "repository"] {
-        if line[of].is_string() {
-            held[of] = line[of].clone();
+    for word in ["session", "machine", "repository"] {
+        if line[word].as_str().is_some_and(|name| !name.is_empty()) {
+            held[word] = line[word].clone();
         }
     }
     let mut row = json!({
