@@ -13,6 +13,9 @@ use crate::run::{BACKLOG, GRACE, bytes};
 // What a log says of runs refused for their input, by a list of
 // each case's own.
 mod said;
+// A feed its record's count has shut, and what waits behind the
+// piece that shut it.
+mod shut;
 
 /// How long a case waits on a run that says nothing.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -693,35 +696,6 @@ async fn a_record_counts_what_was_taken_before_it_and_hands_on_no_piece_or_end_a
         pieces.taken().ended(),
         4,
         "asked again, the count says the same four bytes and none of its mark"
-    );
-}
-
-// Whoever feeds a run hands on a piece only where the feed can hold
-// one, and a feed that took each piece to hand it to nobody would
-// have it send its whole input into nothing. So the first piece
-// refused the count shuts the feed: the send after it fails, which
-// is how a feeder hears that its run takes no more.
-#[tokio::test]
-async fn a_piece_refused_the_count_shuts_the_feed_so_the_send_after_it_fails() {
-    let (feeder, mut pieces) = pieces();
-    let taken = pieces.taken();
-    assert_eq!(taken.ended(), 0, "the record takes the count, at nothing");
-    let waits = feeder.send(Some(b"abcd".to_vec())).await;
-    waits.expect("the feed holds one piece until one is refused");
-    assert_eq!(
-        tokio::time::timeout(PATIENCE, pieces.recv()).await,
-        Ok(None),
-        "the piece that comes once the record has the count is handed to nobody"
-    );
-    let after = tokio::time::timeout(PATIENCE, feeder.send(Some(b"efgh".to_vec()))).await;
-    assert!(
-        matches!(after, Ok(Err(_))),
-        "wanted the send after a refused piece to fail, the feed shut: {after:?}"
-    );
-    assert_eq!(
-        tokio::time::timeout(PATIENCE, pieces.recv()).await,
-        Ok(None),
-        "and nothing more comes of a feed that is shut"
     );
 }
 
