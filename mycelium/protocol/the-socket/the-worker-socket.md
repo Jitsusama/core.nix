@@ -1904,8 +1904,8 @@ whose fence was never said or can't be read, and every hold where
 sessions run as the node's own account sprout strict, so no lane is
 looser than the one that asked for it.
 
-Where it names `on`, the lane begins on a room beside this one
-instead, as `mycelium sprout --on ROOM --in ZONE` asks there: a
+Where it names `on`, the lane begins on a machine beside this one
+instead, as `mycelium sprout --on MACHINE --in ZONE` asks there: a
 machine a link here reaches now, whose record declares it a worker
 and a way to cut a tree, and neither this machine nor the one kept
 as having made it. One of three words must tell of it besides. Its own
@@ -1919,7 +1919,7 @@ more from. The maker's record names none while it was last kept with
 a fault. Or its own node's word of which machine made it (`made_by`,
 in its record): the very machine this node reads for itself as the
 one that made this one, on the reading it says its own `made_by` by,
-so two rooms one machine made are rooms beside each other whatever
+so two machines one machine made are beside each other whatever
 that maker said of quests. Its record must then declare the same
 agent fence, opening no forge and no secret. That word is the far
 machine's own, so a machine that lies of its maker takes an agent's
@@ -1941,26 +1941,26 @@ refused
 where the record of which machine made this one can't be read; a
 machine keeping no such record, as the person's own keeps none, holds
 no machine out as that one. Such a sprout names no `folder`, since
-the asking hold's tree isn't on that room and a folder named there
+the asking hold's tree isn't on that machine and a folder named there
 could be another session's, and it names a `zone`, a path of plain
 parts within the checkout, as a `"Start"` carries one; a `zone` with
 no `on` is refused. An `on` that names this machine itself, with no
 `zone`, is taken as one that names none: the lane begins here, below
 its asker's hold, in the `folder` it names within that hold's tree
 where it names one. With a `zone` this machine is refused as any
-machine that is no room beside it, since it cuts no tree for one.
+machine that is none beside it, since it cuts no tree for one.
 That refusal, and the one of a `zone` with no `on`, each end by
 saying that the zone left out begins the lane here. It may name
 `once`, its asker's own name for
 the start, as a `"Start"` carries one and for as long: asked again
 under it by the same cell, the lane that began, landing or landed,
-is answered and the room is asked no second; the same name from
+is answered and that machine is asked no second; the same name from
 another cell is another lane. An ask again is judged as any ask is
-before its name is read, so one made while no link reaches the room
+before its name is read, so one made while no link reaches that machine
 is refused as above and joins once a link reaches it again. A lane
 that landed is answered under its name for an hour, whether or not
-it still runs, so a seat whose lane fell silent learns nothing by
-asking again under it: the lane's last words are on its room.
+it still runs, so a session whose lane fell silent learns nothing by
+asking again under it: the lane's last words are on its machine.
 A name of no bytes or past 64 is refused here and no machine is
 asked. A lane below its own hold takes a name the same way, joined
 as any start of this node's is under one.
@@ -1975,28 +1975,28 @@ long, and what asking again does where the command is ended first:
 under a name, made or given, that answers with the lane, or begins
 it where it never began, and begins no second; under none, it
 begins a second.
-The node asks that room, through the link
+The node asks that machine, through the link
 reaching it, for the start it would make here: a new `pi` told the
 words as a peer's, that may not cost and carries nothing, with the
 `zone` and no folder, and `made_by` the asking session's address.
 Its command is a sprout's own, word for word, behind the guard that
-ends it where it would begin in home, since a room keeps a fence
-looser than strict only for a session it can tell. It declares the
-agent fence, as a sprout on a room does, and is asked only from a
-hold the node itself says it started looser than strict, as above:
-from any other its lane would be strict, which no room begins in a
-tree it cuts, so it is refused here in a line and no machine is
-asked. So this is the first session a
-seat's words begin on another room, at that room's fence level. It
-is counted and booked here toward that session as an agent's start
+ends it where it would begin in home, since a worker machine keeps a
+fence looser than strict only for a session it can tell. It declares the
+agent fence, as a sprout on a worker machine does, and is asked only
+from a hold the node itself says it started looser than strict, as
+above: from any other its lane would be strict, which no worker machine
+begins in a tree it cuts, so it is refused here in a line and no machine
+is asked. So this is the first session a
+session's words begin on another machine, at that machine's fence level.
+It is counted and booked here toward that session as an agent's start
 placed on another machine is, its line naming the hold it was asked
-from as `sprouted_from`. The room asked is the judge, as of any
-start a room beside it asks ([A Link](../a-link.md#a-link)): it keeps the agent
-fence only over a link its key proved, where no person works on it
-or it keeps which machine made it, and its agent fence opens no
+from as `sprouted_from`. The machine asked is the judge, as of any
+start a machine beside it asks ([A Link](../a-link.md#a-link)): it keeps
+the agent fence only over a link its key proved, where no person works
+on it or it keeps which machine made it, and its agent fence opens no
 forge and no secret, and begins the lane there behind the cut of a
 tree of its own for the zone.
-A room that misses one of these holds the start in its strict
+A machine that misses one of these holds the start in its strict
 fence, which begins nothing at home, so the lane, naming no folder,
 is refused in a line. A machine named by its maker's word alone,
 whose node says a person works there or says neither, judges
@@ -2019,20 +2019,20 @@ the maker's record, naming follows the quests the maker told this
 machine of: a machine given only quests this one has no part in is
 not named by it, and one lent where a person works that was given
 such a quest and declares such a fence is. By a machine's own word
-of its maker naming follows no quest: every room the same machine
+of its maker naming follows no quest: every machine the same machine
 made is named for a lane, whatever quests either was given, and for
 no run ([The Worker Socket](#the-worker-socket)). Where
-that room's cut fails, the lane's
+that machine's cut fails, the lane's
 command isn't run and it ends with the cut's line its last words, as
 any start whose `strict` is set does at home for want of a folder;
 where it declares none after all, the lane
 would begin in its sessions' home, and its guard ends it there
 before `pi` starts, where that home is the `$HOME` its launcher
 gives the session, its window saying why. The asker is answered
-`Sprouted` once a session of the lane is present on that room, as
-the presences its link tells say, busy or idle and in the hold the
-room began: within two minutes of the room's answer and three more
-for its cut, so in seconds where that room's tree is warm and in
+`Sprouted` once a session of the lane is present on that machine, as
+the presences its link tells say, busy or idle and in the hold that
+machine began: within two minutes of that machine's answer and three
+more for its cut, so in seconds where that machine's tree is warm and in
 minutes where it is cold. That answer says, beside `machine` and
 `held`, the `address` that session is present as, where the
 sessions this node lists show one alone in that hold, busy or idle.
@@ -2044,8 +2044,8 @@ lane's hold alone, before the lane's own is present, is answered as
 the lane's: nothing here tells it from the lane's own, so a cell
 weighs what its first words to that address carry. A lane no
 session of which is present by
-then is ended by nothing here: this node sees that room's sessions
-only as its link tells them, so one it can't see may live. The room
+then is ended by nothing here: this node sees that machine's sessions
+only as its link tells them, so one it can't see may live. That machine
 itself, as any machine a sprout is relayed to, watches each lane a
 sprout's command began on it, whoever sprouted it, and ends one
 where no session of its hold showed there,
@@ -2109,9 +2109,9 @@ id` where a refusal or a notice of a lane idle or lost would
 repeat it.
 Nothing of a lane begun beside is
 kept in
-`starts.sprouted` and no sweep here ends it: that room knows nothing
+`starts.sprouted` and no sweep here ends it: that machine knows nothing
 of this one's holds, so it ends by itself, by the person, by the
-cell that sprouted it or by that room where no session of it ever
+cell that sprouted it or by that machine where no session of it ever
 showed, never because the hold it was asked from is gone.
 
 A connection may open with `{"EndStarted": {"held"}}`, the end of
