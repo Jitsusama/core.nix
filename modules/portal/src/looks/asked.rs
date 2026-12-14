@@ -269,6 +269,36 @@ mod tests {
     }
 
     #[test]
+    fn a_question_worded_as_a_look_is_none_though_no_look_is_said_with_it() {
+        // A node keeps the answers a want offers and never the look
+        // it stands for, so its wording is all that says it is one.
+        let picks = json!({"choices": [{"value": "yes"}, {"value": "no"}]});
+        let worded = |said: &str, asked: &str| {
+            let mut session = asking(&picks);
+            session["wants"]["said"] = json!(said);
+            session["wants"]["asked"] = json!(asked);
+            of(&session, NOW, cell()).map(|look| look.title)
+        };
+        let opens = "It is drawn.\nOpen: https://tern.example/plan";
+        assert_eq!(
+            worded("Look: The plan", opens),
+            None,
+            "a question worded as a look"
+        );
+        // Either half alone words no look.
+        assert_eq!(
+            worded("Look: The plan", "It is drawn.").as_deref(),
+            Some("Look: The plan"),
+            "one that only opens as a look's line does"
+        );
+        assert_eq!(
+            worded("Run it now?", opens).as_deref(),
+            Some("Run it now?"),
+            "one that only ends on what opens"
+        );
+    }
+
+    #[test]
     fn a_question_whose_cell_is_gone_says_so_and_is_handed_to_no_opener() {
         let ask = json!({"choices": [{"value": "yes"}]});
         let look = of(&asking(&ask), NOW, cell()).expect("it asks a question");
