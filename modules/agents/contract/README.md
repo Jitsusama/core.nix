@@ -702,8 +702,10 @@ machine's row says its own rate last, where rent lists a machine of its
 name, one out of reach or stopped too, whose disks are paid for either
 way. Idle's fold says, after how many it holds and their cores, the sum
 of the rates of those rent says still run: the most that stopping
-them could save. A rate gives way first when a row is short of room (`keep` 0),
-but for Idle's sum, which is kept longest (`keep` 2).
+them could save. Where a lent machine in the fold is one rent doesn't
+list, the sum would be short of it and is not said. A rate gives way
+first when a row is short of room (`keep` 0), but for Idle's sum,
+which is kept longest (`keep` 2).
 
 Rent is a reading of now only while its last sample (`seen`) is within
 an hour of the daemon's clock, or up to five minutes ahead of it: the
@@ -719,6 +721,12 @@ and are spend-watch's to mend: a spot machine is priced as a standard
 one; the rates are the billing account's on-demand ones; and stopping a
 machine saves cash only above what the region has committed to, and
 never its disks' part, so Idle's sum is more than a stop would save.
+Two more follow from reading a sample: a machine stopped or made since
+the last one says its old rate, or none, until the next, up to an hour
+where the sampler is late; and a running machine whose shape the table
+doesn't price is said at its disks' rate alone, which only a note in
+Machines' drawer tells. When the sampler stops, every figure goes
+within the hour and the notes go with them: nothing here says why.
 
 ## Footprint
 

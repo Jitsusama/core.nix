@@ -777,8 +777,41 @@ mod tests {
     }
 
     #[test]
+    fn notes_alone_earn_machines_its_drawer_on_the_top() {
+        let inputs = contract::inputs_but(|realm| {
+            realm["spend"]["rent"]["said"] = json!({"rate": "", "today": "", "month": ""});
+        });
+        let records = made(&inputs, &["mycelium", "drawer:mycelium:machines"]);
+        let row = &keyed(&records, "row:mycelium:machines")["row"];
+        assert_eq!(
+            row["drawer"],
+            json!("drawer:mycelium:machines"),
+            "with no figure said, what spend-watch says of its figures is still more than the row"
+        );
+        let drawer = &keyed(&records, "drawer:mycelium:machines")["drawer"];
+        assert_eq!(
+            drawer["facts"],
+            json!([{"name": "Machines", "said": "5 hold cells \u{b7} 37% of 400 cores"}]),
+            "its one fact says the row again"
+        );
+        assert_eq!(
+            drawer["nerd"].as_array().map(Vec::len),
+            Some(2),
+            "and the notes are folded under it"
+        );
+    }
+
+    #[test]
     fn rent_that_is_stale_absent_or_on_a_shared_screen_is_said_nowhere() {
-        let places = ["mycelium", "machines", "machine/heron", "footprint"];
+        let places = [
+            "mycelium",
+            "summary:mycelium",
+            "machines",
+            "machines/idle",
+            "machine/heron",
+            "drawer:machine:heron",
+            "footprint",
+        ];
         let fresh = said(&contract::inputs(), &places);
         assert!(
             fresh.contains("about $4.94 an hour"),

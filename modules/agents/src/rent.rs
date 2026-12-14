@@ -73,21 +73,25 @@ impl<'a> Rent<'a> {
     }
 
     /// One of the whole's figures in spend-watch's own words, where it
-    /// says any: `rate`, `today` or `month`.
+    /// says any: `rate`, `today` or `month`. They are another program's
+    /// words, so each is held to one line as any from outside is.
     #[must_use]
-    pub fn said(&self, figure: &str) -> Option<&'a str> {
-        let said = self.0["said"][figure].as_str()?;
-        (!said.trim().is_empty()).then_some(said)
+    pub fn said(&self, figure: &str) -> Option<String> {
+        let said = crate::drawer::one_line(self.0["said"][figure].as_str()?);
+        (!said.is_empty()).then_some(said)
     }
 
-    /// The rent of the machine the cloud lists as `name`.
+    /// The rent of the machine the cloud lists as `name`: none where
+    /// its rate or its day is no amount, as one under nothing isn't,
+    /// which would lower a sum it joined.
     #[must_use]
     pub fn machine(&self, name: &str) -> Option<Rented<'a>> {
         let listed = self.0["machines"].get(name)?;
+        let amount = |figure: &str| listed[figure].as_f64().filter(|amount| *amount >= 0.0);
         Some(Rented {
-            rate: listed["rate"].as_f64()?,
-            today: listed["today"].as_f64()?,
-            month: listed["month"].as_f64().unwrap_or(0.0),
+            rate: amount("rate")?,
+            today: amount("today")?,
+            month: amount("month").unwrap_or(0.0),
             running: listed["running"] == true,
             made_for: listed["askedBy"].as_str().unwrap_or_default(),
             since: listed["since"]
@@ -152,7 +156,9 @@ mod tests {
                     "askedBy": "TIDE01", "since": "2026-12-11T08:30:00Z"},
                 "skiff": {"rate": 0.04, "today": 0.96, "running": false, "askedBy": "",
                     "since": "three days ago"},
-                "wreck": {"rate": "dear"},
+                "wreck": {"rate": "dear", "today": 3.0},
+                "hulk": {"rate": 1.0},
+                "shoal": {"rate": -2.05, "today": 3.0},
             },
             "notes": ["Priced by a table of rates,\n  so every figure is about.", " ", 7],
         }})
@@ -194,9 +200,23 @@ mod tests {
         let rent = Rent::read(Some(&spend), NOW).expect("rent read");
         assert_eq!(
             ["rate", "today", "month", "week"].map(|figure| rent.said(figure)),
-            [Some("about $4.94 an hour"), Some("about $72"), None, None],
+            [
+                Some("about $4.94 an hour".to_owned()),
+                Some("about $72".to_owned()),
+                None,
+                None
+            ],
             "an empty figure is spend-watch saying none, never a zero to say"
         );
+        let wordy = json!({"rent": {"seen": "2026-12-14T11:48:10Z",
+            "said": {"rate": format!("about\n  $5 {}", "an hour ".repeat(60)), "today": " \n"}}});
+        let wordy = Rent::read(Some(&wordy), NOW).expect("rent read");
+        let rate = wordy.said("rate").expect("a rate said");
+        assert!(
+            rate.starts_with("about $5 an hour") && rate.chars().count() <= 201,
+            "another program's words are held to one line of a line's length: {rate}"
+        );
+        assert_eq!(wordy.said("today"), None, "and spaces alone say nothing");
         assert_eq!(
             rent.loose(),
             Some(0.8),
@@ -238,13 +258,10 @@ mod tests {
             "one stopped still pays for its disks; a making time that doesn't read is none"
         );
         assert_eq!(
-            [
-                rent.machine("wreck"),
-                rent.machine("Heron"),
-                rent.machine("harbour")
-            ],
-            [None, None, None],
-            "one whose rate is no figure, a name in other letters, one the cloud doesn't list"
+            ["wreck", "hulk", "shoal", "Heron", "harbour"].map(|name| rent.machine(name)),
+            [None, None, None, None, None],
+            "one whose rate is no figure, one with no day, one costing less than nothing, \
+             a name in other letters, one the cloud doesn't list"
         );
     }
 

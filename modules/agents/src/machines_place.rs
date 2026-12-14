@@ -167,17 +167,26 @@ pub fn place(survey: &Survey) -> Made {
 /// What Idle's fold says of its machines: how many, their processors,
 /// and what those of them that still run cost an hour where spend-watch
 /// says, which is kept longest, since it bounds what stopping them saves.
+/// A lent machine rent doesn't list leaves the sum short of it, and a
+/// sum short of a machine is not said as the whole's.
 fn idle_said(survey: &Survey, idle: &[Stood]) -> Vec<Value> {
     let spoken = survey.spoken;
     let cores: u64 = idle.iter().map(|one| survey::cores(one.machine)).sum();
-    let rented = |one: &Stood| survey.rent?.machine(survey::name_of(one.machine));
-    let running = idle.iter().filter_map(rented).filter(|rent| rent.running);
-    let rate: f64 = running.map(|rent| rent.rate).sum();
+    let rate = |one: &Stood| {
+        let rented = survey.rent?.machine(survey::name_of(one.machine));
+        match rented {
+            Some(rent) if rent.running => Some(rent.rate),
+            None if survey::lent(one.machine) => None,
+            _ => Some(0.0),
+        }
+    };
+    let rates: Option<Vec<f64>> = idle.iter().map(rate).collect();
+    let rate = rates.and_then(|rates| rent::an_hour(spoken, rates.iter().sum()));
     let mut side = vec![
         kept(spoken.count("machines", idle.len()), 1),
         kept(cores_said(spoken, cores), 0),
     ];
-    side.extend(rent::an_hour(spoken, rate).map(|rate| kept(rate, 2)));
+    side.extend(rate.map(|rate| kept(rate, 2)));
     side
 }
 
@@ -561,6 +570,42 @@ mod tests {
             said_by(&stopped, "row:machines:fold:idle"),
             json!([{"said": "1 machine", "keep": 1}, {"said": "96 cores", "keep": 0}]),
             "one the cloud says is stopped saves nothing more by stopping, so no sum is said"
+        );
+    }
+
+    #[test]
+    fn idle_sums_its_running_machines_and_says_no_sum_short_of_a_lent_one() {
+        let read = Read::new();
+        let lent = |name: &str| {
+            json!({"name": name, "state": "ready", "worker": true,
+                "cpu": {"cores": 8, "busy": 0.0}})
+        };
+        let (petrel, gannet) = (lent("petrel"), lent("gannet"));
+        let own = json!({"name": "kestrel", "state": "ready", "cpu": {"cores": 8, "busy": 0.0}});
+        let mut spend = read.spend().clone();
+        let listed = &mut spend["rent"]["machines"];
+        listed["petrel"] = json!({"rate": 1.5, "today": 9.0, "running": true});
+        listed["gannet"] = json!({"rate": 0.03, "today": 0.4, "running": false});
+        let with = |more: &[&Value]| {
+            let survey = read.survey();
+            let machines = survey.machines.iter().copied().chain(more.iter().copied());
+            let survey = Survey {
+                machines: machines.collect(),
+                rent: Rent::read(Some(&spend), fixture::NOW),
+                ..read.survey()
+            };
+            said_by(&survey, "row:machines:fold:idle")[2].clone()
+        };
+        assert_eq!(
+            with(&[&petrel, &gannet, &own]),
+            json!({"said": "about $3.55 an hour", "keep": 2}),
+            "the two that run summed; one stopped and one of his own add nothing"
+        );
+        let unlisted = lent("fulmar");
+        assert_eq!(
+            with(&[&petrel, &unlisted]),
+            Value::Null,
+            "a sum short of a lent machine rent doesn't list is not said as the whole's"
         );
     }
 
