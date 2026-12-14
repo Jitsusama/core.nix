@@ -78,9 +78,9 @@ fn went_with(ended: Option<&Ended>, code: i32) {
 }
 
 #[test]
-fn a_join_that_had_run_and_ends_under_a_lone_buffer_is_made_again_where_it_was() {
+fn a_join_that_had_run_and_fails_under_a_lone_buffer_is_made_again_where_it_was() {
     let (heard, journal, folder) = crate::journal::tests::listening("lost");
-    let mut opened = alone_on_a_gate_that_ends_with(0);
+    let mut opened = alone_on_a_gate_that_ends_with(1);
     opened.window.journal = journal;
     // The keys are the cell's, as they are while he types to it.
     opened.type_in("i");
@@ -89,8 +89,8 @@ fn a_join_that_had_run_and_ends_under_a_lone_buffer_is_made_again_where_it_was()
     let lost = journalled(&heard);
     assert!(
         lost.starts_with(
-            "MESSAGE=over GATE01 (Gate on a Room) its join ended with 0: joining it again\n"
-        ) && lost.ends_with("\nPORTAL_REJOINED=ended with 0: joining it again\n"),
+            "MESSAGE=over GATE01 (Gate on a Room) its join ended with 1: joining it again\n"
+        ) && lost.ends_with("\nPORTAL_REJOINED=ended with 1: joining it again\n"),
         "a join lost was journalled as {lost:?}"
     );
     assert_eq!(opened.asked(), [""; 0], "the node was asked at once");
@@ -110,7 +110,7 @@ fn a_join_that_had_run_and_ends_under_a_lone_buffer_is_made_again_where_it_was()
     assert_eq!(woken_at(&mut opened, early), None, "it ended once joined");
     notes(&opened, &["the join to Gate on a Room ended", AGAIN]);
     // The join made again has lasted: nothing else moved under him.
-    let lasted = ended + Duration::from_secs(11);
+    let lasted = ended + Duration::from_secs(13);
     assert_eq!(woken_at(&mut opened, lasted), None, "it ended once joined");
     notes(&opened, &["joined Gate on a Room again"]);
     let made = journalled(&heard);
@@ -210,15 +210,15 @@ fn a_join_lost_as_the_node_goes_is_waited_on_until_the_node_holds_its_cell_again
 
 #[test]
 fn a_join_lost_whose_cell_the_node_holds_no_more_ends_the_window_as_it_did() {
-    // A session that ended under a lone buffer: the node answers
+    // A join that failed under a lone buffer: the node answers
     // and lets its cell go, and the window ends within the second.
     let (heard, journal, folder) = crate::journal::tests::listening("let-go");
-    let mut opened = alone_on_a_gate_that_ends_with(0);
+    let mut opened = alone_on_a_gate_that_ends_with(2);
     opened.window.journal = journal;
     its_join_is_lost(&mut opened, "Gate on a Room");
     node_tells(&mut opened, lets_go("GATE01"));
     let soon = Instant::now() + Duration::from_secs(1);
-    went_with(woken_at(&mut opened, soon).as_ref(), 0);
+    went_with(woken_at(&mut opened, soon).as_ref(), 2);
     assert_eq!(opened.asked(), [""; 0], "a cell not held was asked for");
     let (lost, never) = (journalled(&heard), journalled(&heard));
     assert!(
