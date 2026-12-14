@@ -124,6 +124,24 @@ const FIRST: &str = "\
     eyJ0eXBlIjoiY2F1Z2h0LXVwIiwibGFzdCI6ImUxIiwiZmlyc3QiOiJlMSIsImVhcmxpZXIiOmZhbHNl\
     fQo=";
 
+/// A talk of three, as the node says the two before its newest:
+/// e1 once more, which here comes after e0, a message of the
+/// user's that reads «Open the door»; and where the reader is
+/// caught up having said e1 with one before it, and e0, the first.
+const ASKED: &str = "\
+    eyJ0eXBlIjoiZW50cnkiLCJlbnRyeSI6eyJ0eXBlIjoibWVzc2FnZSIsImlkIjoiZTEiLCJwYXJlbnRJ\
+    ZCI6ImUwIiwibWVzc2FnZSI6eyJyb2xlIjoidXNlciIsImNvbnRlbnQiOiJSdW4gdGhlIGdhdGUifX19\
+    Cg==";
+const OPENED: &str = "\
+    eyJ0eXBlIjoiZW50cnkiLCJlbnRyeSI6eyJ0eXBlIjoibWVzc2FnZSIsImlkIjoiZTAiLCJtZXNzYWdl\
+    Ijp7InJvbGUiOiJ1c2VyIiwiY29udGVudCI6Ik9wZW4gdGhlIGRvb3IifX19Cg==";
+const MIDDLE: &str = "\
+    eyJ0eXBlIjoiY2F1Z2h0LXVwIiwibGFzdCI6ImUxIiwiZmlyc3QiOiJlMSIsImVhcmxpZXIiOnRydWV9\
+    Cg==";
+const OPENING: &str = "\
+    eyJ0eXBlIjoiY2F1Z2h0LXVwIiwibGFzdCI6ImUwIiwiZmlyc3QiOiJlMCIsImVhcmxpZXIiOmZhbHNl\
+    fQo=";
+
 /// A node's answer that says `pieces` of a record and that it
 /// ended, which one whose last piece is [`HOLD`] never comes to.
 fn saying(pieces: &[&str]) -> Vec<String> {
@@ -190,12 +208,13 @@ fn a_record_read_from_its_newest_is_written_again_whole_once_the_talk_before_is_
 #[test]
 fn a_talk_before_that_a_node_goes_on_giving_none_of_is_said_so_first_until_it_is_given() {
     let folder = Folder::of("stalled");
-    // The newest entry with one before it, which the node hangs
-    // up on three asks for and then says. It hangs up on every
-    // ask to follow the record or for what it gained, too.
+    // The newest entry with two before it, which the node hangs
+    // up on three asks for and then says, one an ask. It hangs up
+    // on every ask to follow the record or for what it gained.
     let mut answers = Answers::of(&[REPLIED, NEWEST], &[], &[]);
-    let hung_up = Vec::new;
-    answers.before = vec![hung_up(), hung_up(), hung_up(), saying(&[TYPED, FIRST])];
+    let (hung_up, given) = (Vec::new, saying(&[ASKED, MIDDLE]));
+    let first = saying(&[OPENED, OPENING]);
+    answers.before = vec![hung_up(), hung_up(), hung_up(), given, first];
     let heard = journal(&folder);
     let mut running = Running::on_a_terminal(afar(&folder, answers), 139);
     running.until("It passed.");
@@ -206,8 +225,10 @@ fn a_talk_before_that_a_node_goes_on_giving_none_of_is_said_so_first_until_it_is
         owed.is_some() && owed < unread,
         "said to be read still until it wasn't: {written:?}"
     );
-    // Asked again, the node gives it, and the page is whole.
+    // Asked again, the node gives it, and the page is written
+    // once it is whole: no sooner, now the node answers.
     running.written.clear();
+    running.until("Open the door");
     running.until("Run the gate");
     running.until("It passed.");
     let whole = running.written.join("\n");
@@ -286,7 +307,9 @@ fn a_record_the_node_refused_is_asked_for_again_and_written_once_the_node_says_i
 #[test]
 fn a_page_that_stays_ends_once_its_terminal_is_gone_though_nothing_hangs_up_on_it() {
     let folder = Folder::of("refused-gone");
-    let answers = Answers::to(vec![refusing("kestrel refused the entries")]);
+    // The node refuses each ask in the same words, so nothing is
+    // written to the terminal that would say it went.
+    let answers = Answers::to(vec![refusing("kestrel refused the entries"); 8]);
     gone_under(afar(&folder, answers), "kestrel refused");
     // So it is while the node has yet to say a word of the record.
     let folder = Folder::of("asking-gone");
