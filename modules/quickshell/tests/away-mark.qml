@@ -534,8 +534,8 @@ QtObject {
         Expect.same("keys heard in fewer than five of the last ten minutes, or heard only "
             + "of another coming back or of none, say nothing of him back",
             [back(here, said, hour, keyedAgo(came, hour, [3, 2, 1, 0])),
-                back(here, said, hour, keyedAgo(came, hour, [9, 7, 5, 2, 0])),
-                back(here, said, hour, keyedAgo(came, hour, [10, 7, 5, 2, 0])),
+                back(here, said, hour, keyedAgo(came, hour, [8, 6, 4, 2, 0])),
+                back(here, said, hour, keyedAgo(came, hour, [10, 6, 4, 2, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [45, 36, 27, 18, 9, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [15, 14, 13, 12, 11, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [3, 2, 1, 0, -1])),
@@ -546,20 +546,42 @@ QtObject {
             [0, came, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         // The key that asks is itself one of the five, so five minutes of
         // his own keys and one stray touch five or six minutes after he
-        // left still took the mark off (a council, 2026-12-14). So a key
-        // must have come in one of the two minutes before the newest too,
-        // and the newest be this minute or, as a tick counts, the last.
-        Expect.same("keys in five of the last ten minutes say him back only where the "
-            + "newest is this minute or the one before and another lies in one of the "
-            + "two before it",
+        // left still took the mark off (a council, 2026-12-14). Asked for
+        // one more key in the two minutes before the newest, two touches
+        // a minute or two apart did the same, six or seven minutes after
+        // three of his own (the council on that). So the five newest
+        // minutes with a key in them must follow one another, each within
+        // two of the next, and the newest be this minute or, as a tick
+        // counts, the last. Minutes older than those five weigh nothing.
+        Expect.same("keys say him back only where the five newest minutes with a key in "
+            + "them follow one another, each within two of the next, and the newest is "
+            + "this minute or the one before",
             [back(here, said, hour, keyedAgo(came, hour, [9, 8, 7, 6, 5, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [9, 8, 7, 6, 3, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [9, 8, 7, 6, 2, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [9, 8, 7, 6, 1, 0])),
+                back(here, said, hour, keyedAgo(came, hour, [9, 8, 7, 1, 0])),
+                back(here, said, hour, keyedAgo(came, hour, [9, 7, 5, 2, 0])),
+                back(here, said, hour, keyedAgo(came, hour, [7, 6, 5, 3, 1])),
+                back(here, said, hour, keyedAgo(came, hour, [9, 4, 3, 2, 1, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [5, 4, 3, 2, 1])),
                 back(here, said, hour, keyedAgo(came, hour, [8, 7, 6, 5, 4, 1])),
                 back(here, said, hour, keyedAgo(came, hour, [6, 5, 4, 3, 2]))],
-            [0, 0, came, came, came, 0, 0]);
+            [0, 0, 0, 0, 0, 0, came, came, came, 0, 0]);
+        // A clock set back leaves the minutes kept reading nearer than
+        // they were: eight minutes of his keys, the clock set back seven,
+        // and one touch eight minutes after he left followed them as
+        // the tenth minute (a council, 2026-12-14). So the tally is
+        // dropped whole whenever the clock reads behind the last time it
+        // was read at, by a millisecond as by an hour.
+        const kept = keyedAgo(came, hour);
+        Expect.same("a tally is kept while the clock reads on from the last time it was "
+            + "read at, or the same, and is none once it reads behind it",
+            [AwayKeys.clocked(kept, hour, hour + 1), AwayKeys.clocked(kept, hour, hour),
+                AwayKeys.clocked(kept, 0, hour), AwayKeys.clocked(kept, hour, hour - 1),
+                AwayKeys.clocked(kept, hour, hour - 60 * minute),
+                AwayKeys.clocked(null, hour, hour + 1)],
+            [kept, kept, kept, null, null, null]);
         const heard = (before, still, now) => AwayKeys.heard(before, still, now);
         const first = heard(null, here, came + minute);
         const second = heard(first, here, came + 2 * minute);
