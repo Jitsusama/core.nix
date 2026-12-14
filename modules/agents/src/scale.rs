@@ -312,7 +312,9 @@ fn a_search_lists_fifty_however_many_it_finds() {
 /// (2026-12-14), a seventeenth. Held as the quickest of three asks
 /// against half of one making timed in the same case, so the bound
 /// means the same however the case is built, and a busy builder that
-/// slows an ask, or each of them several times over, fails nothing.
+/// slows an ask, or each of them several times over, fails nothing;
+/// only all three left unanswered do. It holds what a search costs
+/// and not when it is answered: its loop owes no making.
 #[test]
 fn a_search_at_five_thousand_cells_costs_a_small_share_of_a_making_of_the_rows() {
     let (measured, making) = std::sync::mpsc::channel();
