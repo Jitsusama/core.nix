@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 mod journaled;
 mod passed;
 pub use journaled::Journaled;
-pub use passed::{Beside, Passed};
+pub use passed::{Beside, Passed, Ran};
 
 /// Where a journal starts again, and keeps one earlier file.
 pub const LIMIT: u64 = 16 << 20;
@@ -362,7 +362,8 @@ impl Line {
                 vec![("path", path.as_path()), ("root", root.as_path())]
             }
             Line::Replaced { target, .. } => vec![("target", target.as_path())],
-            Line::Pass(_) | Line::Walk { .. } | Line::Survey { .. } => Vec::new(),
+            Line::Pass(passed) => vec![("disk", passed.disk.as_path())],
+            Line::Walk { .. } | Line::Survey { .. } => Vec::new(),
         }
     }
 }
