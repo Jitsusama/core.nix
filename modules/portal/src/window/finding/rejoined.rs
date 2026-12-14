@@ -50,6 +50,7 @@ use super::super::{Ended, Window, hears};
 use super::NAMED;
 use crate::cell::Joined;
 use crate::cells::{self, Cell};
+use crate::modes::Mode;
 use crate::reach::Asked;
 
 /// How long the session shown is waited for once its join has ended:
@@ -243,8 +244,8 @@ impl<Out: Write> Window<Out> {
             (format!("{name} ended"), waits)
         };
         let alone = !lost && self.other_buffer().is_none();
-        let closes = alone.then_some(CLOSES);
-        let parts = [Some(says.as_str()), Some(waits.as_str()), closes];
+        let closes = alone.then(|| self.closed_by());
+        let parts = [Some(says.as_str()), Some(waits.as_str()), closes.as_deref()];
         self.notes(&parts.into_iter().flatten().collect::<Vec<_>>());
         let how = format!("{end}: {waits}");
         self.journal.rejoined(&self.cell, &how);
@@ -258,6 +259,18 @@ impl<Out: Write> Window<Out> {
             lost,
         });
         None
+    }
+
+    /// How a lone window that waits is closed, by whose the keys
+    /// are. He quits a session by typing to it, so they are most
+    /// often the cell's as it ends, and `:q` typed then goes to a
+    /// join that is gone: the chord that takes them is named first,
+    /// the one the line names in Insert.
+    fn closed_by(&self) -> String {
+        match (&self.modes.mode, &self.leaves) {
+            (Mode::Cell, Some(leaves)) => format!("{leaves}, then {CLOSES}"),
+            _ => CLOSES.to_owned(),
+        }
     }
 
     /// Looks at the wait for the session shown, woken at `at`: says
