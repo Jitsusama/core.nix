@@ -34,6 +34,12 @@ pub fn ended_unmarked(store: &impl Store, machine: &str, at: i64) {
     }
 }
 
+/// Since when a sweep at the clock `now` marks out of reach the
+/// sessions of `machine`, whose link marked no drop.
+pub(super) fn swept_since(_store: &impl Store, _machine: &str, _now: i64) -> i64 {
+    todo!("a sweep dates no mark inside a link's lead")
+}
+
 /// Marks that the link with `machine` dropped at `at`, or when the
 /// last link with it was let in ([`Store::admitted_at`]) where that
 /// is later by less than a keep (`KEEP_EVERY`): a link let in just

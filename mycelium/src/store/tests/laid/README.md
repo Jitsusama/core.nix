@@ -48,11 +48,13 @@ of it; all but `looks.rs` share its helpers:
   alone to write, and no more or longer targets than a worker's
   session may name; and what a worker's session may say is taken.
 - `ahead.rs`: a mark out of reach no store wrote, in a presence laid
-  by hand: what a start's sweep makes anew, what it leaves as laid,
-  and what a stop's sweep keeps. Its opening note lists each case.
+  by hand: what a start's sweep makes anew and leaves as laid, and
+  what a stop's sweep keeps and makes anew. Its opening note lists
+  each case.
 - `handed.rs`: the cases `ahead.rs` has no room for: what a marking
   makes of a mark ahead of the clock by what its marker hands, or
-  hands none of. Its opening note lists each case.
+  hands none of, and the since a sweep marks from. Its opening note
+  lists each case.
 - `below.rs`: a time seen by earlier runs that reads below nothing,
   in a presence laid by hand: what each store puts away over it as
   a node stops.
