@@ -9,7 +9,7 @@
   key beside one, a "?" that opens nothing, a list holding no switch or one that won't close,
   saying of a card or a dialog what keeps it up (a key the page refused, by name or by its old
   number, a manual popover, a dialog closedby none or refusing its cancel) and of a plain list
-  nothing, an interface as a page to read, while
+  nothing, an interface as a page to read, and run before seen.js opens no list, while
   passing a keycap in the page's own words, a tool's keys the page explains, a hint an interface
   draws only on approach, a keycap on a control and a list headed for the eye and the ear apart,
   and it and the first probe end their waits in a tab given no frames, and the first probe asks

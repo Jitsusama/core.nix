@@ -25,7 +25,8 @@ through axe-core and its own console.
    answers nothing, and leaves on the page what seven of the probes below
    ask about words kept for a screen reader, and the Escape `gate.js` and
    `help.js` press on a Keys list; a probe run without it stops on
-   `forEarsOnly` or `escaped` of undefined. A script that runs a probe sends the two
+   `forEarsOnly` of undefined, and `help.js` says so before it presses
+   anything. A script that runs a probe sends the two
    as one text, `seen.js`, a semicolon, then the probe. Then run `gate.js`
    the same way. It answers with what the page lacks or gets
    wrong: the favicon, the head's names, the mark, one title,
