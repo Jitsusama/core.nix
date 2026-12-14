@@ -379,7 +379,7 @@ fn a_share_takes_the_writing_back_only_when_asked_by_name() {
 // a machine given the quest whole is never narrowed by it, and it is
 // asked beside none of the other three.
 #[test]
-fn a_share_seats_a_machine_and_says_the_gift_as_it_stands() {
+fn a_share_gives_a_machine_a_session_and_says_the_gift_as_it_stands() {
     let home = tempfile::tempdir().expect("a home");
     let home = home.path();
     recorded(home);

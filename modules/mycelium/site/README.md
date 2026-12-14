@@ -624,7 +624,11 @@ name the heaviest thing on the page; and each age far off its row. So:
   to its cell's own address, named to a screen reader as its mark on
   the map is. The strip lies over its group's line and takes no press
   but on a mark, so the line is pressed at its name and wherever no
-  mark stands. No chevron is drawn: every row of the outline opens, and
+  mark stands. Under a finger a mark takes no press either, being too
+  small for one and saying no name first: the whole line opens its
+  group. A reading that moves a picked cell to another group moves its
+  row under that group's line, where Escape and minus let it go as
+  before. No chevron is drawn: every row of the outline opens, and
   nothing else says a fold does.
 - **Opened, a group lists its cells a line each**: mark, name, the
   machine it is on, and its age. One that asks nothing is named lighter

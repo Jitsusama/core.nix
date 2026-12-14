@@ -75,7 +75,7 @@ async fn a_session_kept_for_a_parked_hold_stands_parked_by_what_its_node_kept() 
 // quiet room kept the seat closed while it slept, though a plain
 // read said parked.
 #[tokio::test]
-async fn those_watching_the_sessions_are_told_as_a_seat_is_kept_parked() {
+async fn those_watching_the_sessions_are_told_as_a_session_is_kept_parked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();

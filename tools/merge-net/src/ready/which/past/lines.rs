@@ -58,7 +58,8 @@ impl Change {
 }
 
 /// The changes from `from` to `to` in the repository at `repo`, of
-/// `only` where a file is named and of every file where none is.
+/// `only` where a file is named, or of each file under it where a
+/// folder is, and of every file where none is.
 pub fn between(
     repo: &Path,
     from: &str,

@@ -757,6 +757,7 @@ words, so Joel never wonders what he's talking to.
 | square                      | not a thing at all: text, a hairline, a bar's fill              |
 | a hairline across a surface | splits what's typed from what comes back                        |
 | cloudy, lifted by a shadow  | it floats above the windows, which stay opaque                  |
+| clear by a little           | a terminal's page, which hints at the picture behind the desktop |
 | monospace                   | typing, or the machine being precise: commands, chords, figures, programs' names |
 | the serif upright           | words to read: what a thing holds or says                       |
 | the serif italic            | the system speaking to Joel                                     |
@@ -769,7 +770,7 @@ that does. The kinds that follow from it:
 
 | Kind    | For example            | Border                    | Where                 | Type              | What sets it apart |
 | ------- | ---------------------- | ------------------------- | --------------------- | ----------------- | ------------------ |
-| window  | a program              | the accent when focused, the edge otherwise | tiled | its own | opaque |
+| window  | a program              | the accent when focused, the edge otherwise | tiled | its own | opaque, but for a terminal's page |
 | palette | the launcher           | the accent                | centred on its screen, as far from the foot as from the top, Super+S's line in the same frame; its command line over a picture or a video low, a twelfth of the screen up, so what it acts on stays in view | large, monospace  | a command line over a list |
 | prompt  | polkit, the lock screen | the accent, the alert after a wrong answer | dead centre over windows; the lock screen and the greeter low, a twelfth of the screen up, so the picture's sky stays clear | large | a scrim stops what's behind it; who asks and why, in words, then the padlock beside the dots |
 | notice  | a notification         | the edge, the alert when critical; it never takes the keys | the one that waits on the arrival line, a step inside the top of the focused screen, centred on the launcher's line as Super+S's line is; what's playing there too, for its moment | large, both | three groups, the room from frame to ink the same on every side: who first, then the message, then a signature of what sent it and when; Super+N opens the notices in the launcher, a row each |
@@ -783,6 +784,19 @@ blur never spills past a corner. Two light shadows lift it
 (`floating.shadows`), and a prompt's scrim is the deepest colour at
 `floating.scrim`. The launcher's selected row is the selection colour at
 `floating.selection`, an inset inside the border.
+
+**A terminal's page**, the ground its text is typed on, is the terminal's
+background at `window.opacity`, 0.92: clear by so little that the picture
+behind the desktop shows through as shapes, a hillside against the sky, and
+never as something to read round. Nothing blurs it, since a blur turns the
+shapes into a smudge and the hint is the shapes. Only the page clears: its
+text, its cursor and any cell a program colours are drawn whole, and so is
+every other window. A check holds text and strong text to Lc 75 through the
+page over white and over black, so they read whatever the picture is; muted
+text, made to just hold Lc 60 on the page itself, gives up one or two over
+the picture's brightest part. Where a theme has no picture behind the
+desktop the page is opaque, and on a Mac, whose terminals draw their own
+tile inside the window, it's as it was.
 
 **A mark leads a line only when the line is something to act on:** a field,
 such as the padlock beside a password or the magnifier on the command line,
@@ -3381,10 +3395,14 @@ cursor = { glyph = "\u25b8", console = ">" }
 [floating]
 opacity = "0.9"
 
+# How opaque a terminal's page is, over the picture behind the desktop.
+[window]
+opacity = "0.92"
+
 # The pictures behind the desktop and the lock screen, by their path in the
 # wallpapers input, and the shadows that lift text set on them.
 [wallpaper]
-desktop = "landscapes/glowing-city-green.png"
+desktop = "landscapes/moonlit-woods-green.png"
 lock = "landscapes/mountain-woods-green.png"
 
 # Still to come: the console's font.
@@ -4071,6 +4089,35 @@ What each studio round settled, newest first, with the reason.
   instead, and the picture shows whole. The overview's status moved above
   the overview so the workspaces no longer cover it, and the lock screen's
   time and field sit low, under its sky.
+
+- **Woods behind the desktop** (2026-12-14). Joel asked for "a wallpaper a
+  bit more foresty" than the glowing city. Omarchy's third Osaka Jade
+  picture is a street, a photograph of a forest is grey beside the theme's
+  greens, and the green woods and mountains are the lock screen's, so the
+  desktop's is drawn for it: hillsides of spruce stepping back into mist
+  under a low moon, one cabin window lit in gold, in the theme's own
+  pigments and flat as the lock screen's picture is. A script in the
+  `wallpapers` input draws it, so it can be drawn again at another size or
+  in another theme's pigments. It's darker than the city, a mean luminance
+  of 0.033 against 0.049, and holds nothing bright but the moon, which
+  matters now that a terminal lets it through. It has no stars, since a
+  scatter of points behind text is noise. The city stays in the input, one
+  line of the theme away.
+
+- **A terminal's page hints at the picture** (2026-12-14). Joel asked for
+  his terminal windows "to have the slightest amount of transparency, to
+  just vaguely hint at my wallpaper". The page is clear by 8%, and only the
+  page: kitty draws its text and cursor whole, where niri's own opacity
+  would have thinned the letters with it. Mocked over the woods from 0.86
+  to 0.96, the hint is all but gone at 0.96, a hillside 2 to 4 levels of
+  255 from the sky, and at 0.90 text over a white picture falls under Lc
+  75; at 0.92 a hillside stands 4 to 7 levels from the sky, enough to
+  notice, and text holds 76.0 over anything. Blurred, as a
+  floating surface is, the same picture read as a smudge, and the hint Joel
+  asked for is of the wallpaper, so nothing blurs it. niri no longer draws
+  a window's border as a slab behind it, which would have tinted the page
+  jade where the keys are. Every other window stays opaque: a browser's
+  page or a reader's is its content's ground, not ours to thin.
 
 - **The overview's status wears a halo** (2026-10-11). A card behind the
   status, mostly opaque, read well over the workspaces but was "the large

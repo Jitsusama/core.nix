@@ -514,7 +514,8 @@ end took the run to ask, its `reply` an `Ok`, and again as each
 piece leaves it for that end, and the node writes
 `{"feed": ask, "piece": piece}`, `piece` a `{"Piece": base64}` or
 `"End"` as at the socket, only against that word, the first too.
-So one piece at most waits in the link's process, ahead of the
+So, of a link that writes that word only as it takes a piece,
+one piece at most waits in the link's process, ahead of the
 other machine's word that it takes one; where that machine's node
 refuses the run, that piece reached the link's process and none
 crossed the link. A fed run's input so goes to whoever holds that
@@ -534,7 +535,11 @@ the first is owed is paid nothing more. One the node reads after
 that piece went is paid the next, whether or not the link had taken
 the piece: the word names no piece, so the node can't tell a word
 said twice from the next turn. One read as that piece goes is paid
-either. The node waits 180 seconds (`SILENT_AFTER`, the time a link
+either. A link's process of this build counts one piece owed
+however often it wrote the word, so the piece a second word is
+paid reaches it out of turn and it lets the run go, in words that
+say the node sent a piece before the link said it takes one.
+The node waits 180 seconds (`SILENT_AFTER`, the time a link
 may be silent) for each `fed`, the first from when it hands the link
 the run and each after from the piece it said; then it has the link
 let the run go, and the run's asker
@@ -6584,6 +6589,12 @@ and a node from before then refuses it so still; `mycelium sprout`
 says that it begins with none and asks its node for it by the word
 `none`, which such a node takes, where that word names no folder and
 no place from where it stands. A
+zone's path that no manifest lists begins as a zone does where zones
+lie under it, as `//areas/kit` holds `//areas/kit/wren`, or where a
+folder stands at it in a checkout that names zones, and exactly one
+checkout has it: in that folder where one stands, and else at its
+checkout's top, as a zone not checked out begins. A path in a checkout
+that names no zone is no place, nor is one two checkouts have. Else a
 zone's path that names no place begins in the one place that ends in
 the most of its last steps, two at least, as `//system/tools/reef`
 begins in `//areas/tools/reef` where no other place ends in
@@ -6592,8 +6603,28 @@ node for that place by its own name. Where one place ends as it does in
 its last step alone, or several end so, it is refused as
 `no_such_place` naming the first eight: in `why`, and as a list
 `nearest` beside `code` and `why`, each place by its whole name, for a
-program to offer without reading words. The list is left out where no
-place ends as the path does, and from every other refusal. A launcher
+program to offer without reading words. Where no place ends as it
+does, and of one plain name that names none, the list holds the places
+whose last step is the fewest edits from its own, each a letter
+added, dropped or changed, whatever the case of their letters: two
+edits at most, one where either has fewer than five letters, and any
+number where one holds the other and both have four letters at least;
+and of those only the ones under the steps it says before its last,
+where any is. None so listed is taken for it. `why` names no
+command: it is `no checkout
+or zone here is named NAME: the nearest is PLACE` of one; of several
+that end as it does `no checkout or zone here is named NAME, and
+several end as it does, so say which: A, B`; of several near by their
+last step `no checkout or zone here is named NAME; the nearest are A,
+B, so say which`; and `no checkout or zone here is named NAME, and
+none here is named near it` where the list is left out. One plain name
+that several places share is refused as `several_places` with the list
+too, of the places it names. The list is left out of every other
+refusal. Until 14 December 2026 a path that holds zones was refused as
+no place, the list held only places ending as a zone's path does,
+`several_places` carried none, and `why` ended on `mycelium places`,
+the call that lists every place, where no place was near and after the
+one nearest. A launcher
 that offered the places on `needs_folder` is answered it only for a
 folder named home. Anything else is an
 error saying why, as `an agent's sprout is judged on the disk as it

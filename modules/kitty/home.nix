@@ -30,6 +30,8 @@ let
     font
     space
     motion
+    wallpaper
+    window
     ;
 
   # The theme's milliseconds as kitty's seconds, slowed as every animation
@@ -277,6 +279,12 @@ in
 
     foreground ${terminal.foreground}
     background ${terminal.background}
+    # The page clears a little, so the picture behind the desktop shows
+    # through it as a hint (Joel, 2026-12-14: "the slightest amount of
+    # transparency, to just vaguely hint at my wallpaper"). Only the page
+    # does: kitty draws text, the cursor and any cell a program colours
+    # whole. With no picture there's nothing to hint at, and it stays whole.
+    background_opacity ${if wallpaper.desktop == null then "1" else window.opacity}
     selection_foreground ${terminal.selection_foreground}
     selection_background ${terminal.selection_background}
 

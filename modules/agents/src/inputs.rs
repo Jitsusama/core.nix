@@ -397,7 +397,10 @@ impl Inputs {
 
     /// The titles of what a quest waits on Joel for, as For You says them:
     /// what he can do now, then what he can't yet, each in the to-do
-    /// daemon's order, and nothing done.
+    /// daemon's order, and nothing done. Whose quest a to-do counts for is
+    /// `joels::quest_of`'s to say, as for who waits on him: one a session
+    /// on another machine said counts only where that session keeps the
+    /// quest.
     pub(crate) fn needs(&self, quest: &str) -> Vec<String> {
         let mut waiting: Vec<(bool, i64, String)> = self
             .to_dos
@@ -406,7 +409,7 @@ impl Inputs {
                 let said = |path| record.pointer(path).and_then(Value::as_str);
                 let state = said("/state")?;
                 let title = said("/item/title").filter(|title| !title.is_empty())?;
-                (state != "done" && said("/item/quest") == Some(quest)).then(|| {
+                (state != "done" && crate::joels::quest_of(record) == Some(quest)).then(|| {
                     let order = record.get("order").and_then(Value::as_i64).unwrap_or(0);
                     (state != "now", order, title.to_owned())
                 })
@@ -2301,6 +2304,31 @@ mod tests {
              "item": {"title": "Elsewhere", "quest": "QEST-B"}}
         ]}));
         assert_eq!(inputs.needs("QEST-O"), ["Now", "Later"]);
+    }
+
+    #[test]
+    fn a_quests_needs_leave_out_what_a_session_elsewhere_said_that_isnt_its_keeper() {
+        let mut inputs = inputs();
+        inputs.to_dos.took(&json!({"records": [
+            {"key": "to-do:QEST-20261107-HARBOR:a", "state": "now", "order": 1,
+             "far": true, "of": "SKIFF1/s-skiff",
+             "item": {"title": "Skiff's", "quest": "QEST-20261107-HARBOR"}},
+            {"key": "to-do:QEST-20261107-HARBOR:b", "state": "later", "order": 2,
+             "far": true, "of": "HARBOR/s-harbor",
+             "item": {"title": "Its Keeper's", "quest": "QEST-20261107-HARBOR"}},
+            {"key": "to-do:QEST-20261107-HARBOR:c", "state": "now", "order": 3,
+             "far": true, "of": "/s-nobody",
+             "item": {"title": "Nobody's", "quest": "QEST-20261107-HARBOR"}},
+            {"key": "to-do:QEST-20261107-HARBOR:d", "state": "now", "order": 4,
+             "item": {"title": "The Folder's", "quest": "QEST-20261107-HARBOR"}}
+        ]}));
+        assert_eq!(
+            inputs.needs("QEST-20261107-HARBOR"),
+            ["The Folder's", "Its Keeper's"],
+            "a quest's drawer and its Close count the folder's to-dos and those its keeper \
+             said elsewhere, and none a session elsewhere said that isn't its keeper: the \
+             quest on such a record is that session's own word"
+        );
     }
 
     #[test]

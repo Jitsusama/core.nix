@@ -147,15 +147,30 @@ pub(super) async fn entering_afar(node: &Shared<Memory>, asked: Value) -> Said {
     said
 }
 
+/// The most beats [`past_each_beat`] passes over before the bytes
+/// it reads for are whole: a minute of the node saying nothing,
+/// twice the patience one line is given.
+const BEATS_PASSED: usize = 4;
+
 /// The bytes `said` holds next, a piece at a time, until they come
 /// to `whole`'s length, each `Quiet` said among them passed over:
 /// once a case has let the clock go the node's beat runs on the
-/// machine's own again.
+/// machine's own again. A node that says beat after beat and never
+/// the bytes fails the case here, past [`BEATS_PASSED`] of them.
 async fn past_each_beat(said: &mut Said, whole: &str) -> String {
     let mut bytes = Vec::new();
+    let mut beats = 0;
     while bytes.len() < whole.len() {
         let line = next(said).await;
         if line == json!("Quiet") {
+            beats += 1;
+            assert!(
+                beats <= BEATS_PASSED,
+                "wanted {} bytes said within {BEATS_PASSED} beats: the node said {beats} \
+                 beats and {} of the bytes",
+                whole.len(),
+                bytes.len()
+            );
             continue;
         }
         let piece = line.get("Out").and_then(Value::as_str);

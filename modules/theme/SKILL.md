@@ -103,9 +103,9 @@ constrain".
   part, and a mark names an idea.
 - **Nordic.** Calm, restrained and made to be lived with. Generous air, few
   things on screen, each made with care, and a surface that recedes until
-  it's wanted. Light shadows rather than heavy ones, opaque windows, and
-  floating things cloudy enough to hint at what's beneath without showing
-  it.
+  it's wanted. Light shadows rather than heavy ones, opaque windows but
+  for a terminal's page, and floating things cloudy enough to hint at
+  what's beneath without showing it.
 - **Baja.** Warm, natural and unhurried. A palette is pigments, as Osaka
   Jade's are forest and jade, parchment and cream, gold and vermilion, never
   neon and never glowing. Edges are softened, by the theme's radius and
@@ -140,6 +140,12 @@ constrain".
 - **The picture shines.** A strong wallpaper, never dimmed. Text on it is
   lifted by offset shadows of its own letters, and text that may lie over
   windows too by a halo, never by a dark block.
+- **A terminal that hints at the picture.** "The slightest amount of
+  transparency, to just vaguely hint at my wallpaper" (2026-12-14): the
+  page clear by 8%, unblurred so the picture's shapes show, its text whole.
+- **Woods.** Asked for "a wallpaper a bit more foresty" than the glowing
+  city (2026-12-14): spruce hillsides in mist under a low moon, in the
+  theme's own pigments.
 - **Things that feel physical.** Motion carries a thing the way it would
   move.
 - **Marks one height.** A row of marks stands level, every one's ink the

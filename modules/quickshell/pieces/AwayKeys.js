@@ -1,6 +1,6 @@
 // When his keys back in use say him back over a mark that he is away
 // (MarkedAway.qml's `keyed`), worked out here, where a case reaches it
-// (tests/away-mark.qml). It stood in AwayMark.js until that file had
+// (tests/away-keys.qml). It stood in AwayMark.js until that file had
 // room for no more.
 .pragma library
 
@@ -77,24 +77,53 @@ function heard(before, still, at) {
 // lands on a kept minute or before one. Dropped so, five minutes of
 // keys that follow one another are asked for anew. A time that is
 // none drops it too, as `heard` and `back` refuse one: kept through
-// one, no clock set back after it was ever seen (a council,
-// 2026-12-14).
+// one, a clock set back across that reading went unseen (a council,
+// 2026-12-14). The piece's own clock gives no such time; a case
+// does.
 function clocked(tally, last, now) {
     return [last, now].every(Number.isFinite) && now >= last ? tally : null;
 }
 
 // What the journal is told where a tally that holds minutes is
 // dropped for a clock read behind, and "" where none is, or where
-// a time is none and so read behind nothing: the mark then stands five minutes
+// a time is none and so read behind nothing: the mark then stands
 // longer than his keys would have had it, and nothing said why, where
 // every other place his keys are held back writes a line (a council,
-// 2026-12-14). It ends on what does take the mark off.
+// 2026-12-14). Whether it is dropped is `clocked`'s own answer, so
+// the two can't move apart. It names no count of minutes: the coming
+// back's own time stays under the old reading, so his keys wait for
+// the clock to pass ten minutes after it again, an hour and more
+// where it was set back an hour, and "five more" was untrue of that
+// (a council, 2026-12-14). It ends on what does take the mark off.
 const BEHIND = "launcher: the clock reads behind where it was last read, so the minutes "
-    + "his keys were heard in count for nothing and five more are waited for: Say You're "
-    + "Back takes the mark off";
+    + "his keys were heard in count for nothing and are asked for anew, the longer the "
+    + "further it was set back: Say You're Back takes the mark off";
 function behind(tally, last, now) {
     const holds = Array.isArray(tally?.keyed) && tally.keyed.length > 0;
-    return holds && [last, now].every(Number.isFinite) && now < last ? BEHIND : "";
+    const read = [last, now].every(Number.isFinite);
+    return holds && read && clocked(tally, last, now) === null ? BEHIND : "";
+}
+
+// The coming back a tally's minutes could still say him back by, and 0
+// where there is none: the one the shell says stands (`still`), where
+// the tally is of it and it came after the mark said at `marked`. The
+// journal's line for minutes dropped is for these alone. Keys in use
+// from before the mark, a mark with no time and a tally of an older
+// coming back say nothing of him whatever the clock reads (`back`), so
+// of those the line said minutes were asked for anew where none ever
+// counted (a council, 2026-12-14).
+function counting(tally, still, marked) {
+    const since = still?.word === "here" ? still.since : 0;
+    const after = [since, marked].every(Number.isFinite) && marked > 0 && since > marked;
+    return after && tally?.since === since ? since : 0;
+}
+
+// Whether his keys, back in use since `since`, may yet ask the door
+// for that coming back: one not asked for (`asked`), or one left to
+// ask again (`again`, none while 0). One the door answered waits on
+// no minutes of theirs.
+function yet(since, asked, again) {
+    return since !== 0 && (since !== asked || again > 0);
 }
 
 // Whether the tally is hands at the keys at `now`: the five newest
