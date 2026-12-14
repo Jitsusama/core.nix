@@ -534,9 +534,10 @@ the first is owed is paid nothing more. One the node reads after
 that piece went is paid the next, whether or not the link had taken
 the piece: the word names no piece, so the node can't tell a word
 said twice from the next turn. One read as that piece goes is paid
-either. The node waits 180 seconds for each `fed`, the first from
-when it hands the link the run and each after from the piece it
-said; then it has the link let the run go, and the run's asker
+either. The node waits 180 seconds (`SILENT_AFTER`, the time a link
+may be silent) for each `fed`, the first from when it hands the link
+the run and each after from the piece it said; then it has the link
+let the run go, and the run's asker
 reads as its end that the machine's end of the link, which stood,
 said no word, for how long, and whether a piece went before, so
 whether the run may have acted on one. A run the link never
