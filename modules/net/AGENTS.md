@@ -202,18 +202,55 @@ the service to look at, and eero's devices stay as last read.
   a television, with its model, whether it's on or in standby, and the
   name it was given on its own screen, which stands for eero's unless
   Joel nicknamed it there. A TV that answers on is asked which app is
-  on its screen, by the same pages `apps` reads (below): those on screen
-  or running at the last look first, so a minute showing the same app
-  costs an ask or two, and every app net knows only when none of them
-  is on it. Its block then carries `app`, the app's id and name; none
-  while it shows an input or its home screen, while it's silent or in
-  standby, or while the last record took this machine as away. A TV heard once is remembered while the
-  daemon runs: a minute it's silent, or answers as something else, keeps
-  its name, role and model and says it isn't answering as a TV. A TV
+  on its screen, by the same pages `apps` reads (below), only where its
+  answer's `wifiMac` is the hardware address eero lists it by and it
+  was asked at an IPv4 address, so a box at its address on another
+  network, or one given its address since, is asked nothing; a cabled
+  TV that says only its Wi-Fi address isn't looked at. Those on screen
+  or running at the last look go first, so a minute showing the same
+  app costs an ask or two. The first look after it wakes and the
+  sixtieth look since ask after every app net knows, which says the
+  apps it has, as do the 1st, 2nd, 4th, 8th, 16th and 32nd looks while
+  it says it has none, so a TV that owns to its apps only once awake
+  is found within minutes and one that never does costs six sweeps an
+  hour. Each look between asks after only those not answered already,
+  so a minute on an input costs one ask an app it has, and an app
+  installed while it stays on is found within the hour. A look asks
+  four at a time and starts no ask past five seconds, its two rounds
+  of asks sharing them; once every one of a round's four has failed
+  with nothing answered, as a TV in standby answers nothing, that
+  round asks no more, so a silent TV costs a round's wait each, about
+  two seconds. A 404 says it hasn't the app, as does a whole app's
+  page (its id, name and how it stands) naming another app or a name
+  net won't say, which the TV gives again at every ask: an ask refused
+  by another status, cut short, unread, answered with what isn't a
+  whole app's page or not reached in time leaves the app among those
+  it has, asked again in the same look's second round and at the
+  next, so a sweep cut short carries on. The look
+  fails, rather than reading as an input, only where the TV said
+  nothing of any app asked after in either round. Its block then
+  carries `app`, the app's id and name; none while it shows an input or
+  its home screen, while it's silent or in standby, while the last
+  record took this machine as away, or in a minute its look failed,
+  which keeps the last look for the next and is said once a cause. A TV
+  heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
+  across restarts, written when a TV says something new or the file
+  holds an entry that isn't a TV's answer, which is said once; no file
+  is made while none is heard, one that won't read or that a later net
+  kept in another shape is left until a TV is heard, and only
+  where its answer gives eero's hardware address for it, so a stranger
+  at its address is never kept in its place (a cabled TV saying only
+  its Wi-Fi address is then not remembered while it's silent): a minute
+  it's silent, or answers as something else, keeps its name, role and
+  model and says it isn't answering as a TV. So does a minute a TV
+  answers there by another's hardware address, so a stranger can't
+  rename it even for the minute. The address is the answer's own word
+  for itself, so this stops a bystander, not a box that copies the
+  TV's address. A TV
   asleep stays on eero's list but goes silent, so silence leaves the
   source answering, with the time it last answered, across a suspend
-  too; a daemon starting while every TV sleeps names no TV source until
-  one answers. Only an answer that isn't a
+  too; a daemon starting while every TV sleeps names the source, with
+  no time read, only for a TV a daemon before it heard. Only an answer that isn't a
   TV's (another page, an error status, a redirect or a page past 64 KB),
   while no TV answers as one, makes it unreachable. A TV switched off
   leaves eero's list of devices on, so it isn't asked; it's forgotten
@@ -259,7 +296,9 @@ They run from the command rather than the daemon, since only a person or
 an agent asked to presses a key. A key goes to the TV's first IPv4
 address in the record. They answer `net.pressed/1` (`device`, `key`,
 `allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
-`running` and `on_screen`) and `net.woken/1` (`device`, `heard`) under
+`running` and `on_screen`, and `unsaid`, how many of the apps net
+knows the TV didn't say either way of) and `net.woken/1` (`device`,
+`heard`) under
 `--json`.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
@@ -293,9 +332,12 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
   `television/apps.txt`, the community's list, four at a time, each at
   most a second, following no redirect and read to 4 KiB, which takes
   about a second on the home network. A name with a control in it, or
-  past 100 characters, is no app's, since it's said on a terminal. Any
-  ask that isn't answered at all fails the list as a TV in standby,
-  offering `wake`; away from home nothing is asked. They're said with
+  past 100 characters, is no app's, since it's said on a terminal. A
+  TV that says nothing of any app within ten seconds, or fails the
+  first ask of each four with none answered, fails the list as a TV in
+  standby, offering `wake`; one that says some lists them, and
+  says how many it didn't say either way of, refused, cut short or not
+  reached in time. Away from home nothing is asked. They're said with
   the app on screen first, then those running, then the rest by name.
   An app not in the list isn't found, and opening or closing one isn't
   offered yet.
@@ -356,13 +398,42 @@ M4 (`Forgotten`) no longer knows this machine, so it's forgotten here
 too; a pairing that won't open is forgotten here anyway, and the answer
 says to disconnect it on the accessory's screen. An error said before
 M2's proof counts for nothing, since anything at the address can say
-it; M4 is in the clear, so only one on the path could forge it. Every
-other miss keeps the pairing and fails by what kept it: `forget here`,
-which forgets it here alone, is offered where the accessory couldn't be
-asked or refused to forget, asking again where its answer was lost,
-and nothing where what answered couldn't prove itself. A pairing that
-merely can't be opened now, systemd-creds not answering, is never
-deleted.
+it. M4 is in the clear, as HAP lays it out, so one on the path that
+passes M1 and M2 through could still forge it: that costs pairing anew
+with the code on the accessory's screen, and reaches nothing. Every
+other miss keeps the pairing and fails by what kept it, offering what
+could change the outcome. `forget`, asked again, is offered where the
+accessory broke off, put the ask off (HAP's busy or back-off, or HTTP
+429 or a 5xx, at verify or at remove-pairing; a three-digit status of
+600 or more is a refusal), or its answer to forgetting was lost, which the next
+ask settles; why then says in words that adding the word "here"
+forgets it here alone, for an accessory that keeps on, and names no
+command, since only the try line is drawn whole to copy. The failure
+reads the same at every ask, so a machine that follows the try line
+bounds its own retries. `forget here`, which
+forgets it here alone, is offered where the accessory couldn't be
+asked, wouldn't be asked (HAP's too many tries among them, since it
+takes none until it's reset), refused to forget (by HAP's error or an
+HTTP status), or couldn't prove itself, since one reset on its own
+screen signs with a new key; withholding it there would stop no
+impostor, which is offered it by going silent. It's offered too where
+the key net keeps won't open, which pairing anew mends. Nothing is
+offered where verify's answer is HTTP but unlike HAP, at any step, or
+a key net draws afresh failed; inside the session the answer is the
+proven accessory's, so one unlike HAP there is a refusal to forget.
+An answer that isn't HTTP, or whose status isn't three digits, reads
+as a broken connection. HAP's too many tries, another home's pairing
+and a full list of pairings, each steering Joel to clear the accessory
+on its own screen, are said as what answered at its address says at
+pair-setup and verify, since nothing may have proved itself before
+M2, and M4, which comes after the accessory's proof, travels in the
+clear; at remove-pairing, inside the session, each is the accessory's
+own word. An advert that doesn't offer pairing is said as that alone,
+since it says nothing of why. An HTTP status other than 200 is read for HAP's error in its
+body first, and said with the path it answered. A refusal at
+remove-pairing comes after the accessory proved itself, and is said
+so. A pairing that merely can't be opened now, systemd-creds not
+answering, is never deleted.
 They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
 (`device`, `accessory_forgot`, `why_not`) and `net.thermostat/1`
 (`device`, `temperature_c`,

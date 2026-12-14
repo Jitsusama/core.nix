@@ -62,6 +62,20 @@ export function automatedText(reason: string, body: string): string {
 export const START_WORDS_REASON = "this session's start left it these words";
 
 /**
+ * Words a session's start handed it, as the session says them: under
+ * the start's header where they came under none. Whatever handed them
+ * was a start, a spawn or a node, and a node hands its prose bare; a
+ * bare line in a log reads as one the person typed, and a session an
+ * agent started would be taken for one the person is behind.
+ */
+export function startsOwn<Words extends string | undefined>(
+	words: Words,
+): Words | string {
+	if (!words || isAutomatedText(words)) return words;
+	return automatedText(START_WORDS_REASON, words);
+}
+
+/**
  * The words a session's start left it, without their header, or nothing
  * when `text` isn't those. Unlike the harness's other turns, they hold
  * what the session was asked to do, so a reader that drops automated

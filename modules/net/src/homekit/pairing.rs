@@ -14,7 +14,7 @@
 //! Every step is HAP's own (its sections 5.6 and 5.7): the labels below
 //! are the salts, infos and nonces it names, byte for byte.
 
-use std::fmt::Write as _;
+use std::fmt::{self, Write as _};
 use std::io;
 
 use ring::aead::{Aad, CHACHA20_POLY1305, LessSafeKey, Nonce, UnboundKey};
@@ -86,16 +86,23 @@ pub enum Missed {
     Unreached(io::Error),
     /// The accessory answered with HAP's error `code` (its table 5-5).
     Said(u8),
+    /// The accessory answered `path` with an HTTP status other than 200
+    /// and none of HAP's errors in its body, which refuses what was asked
+    /// as plainly as one of them, or, as `passing` says, puts it off.
+    Answered { path: String, status: u16 },
     /// The accessory answered in a way HAP doesn't, as `why` says.
     Unlike(&'static str),
     /// The accessory couldn't prove it knew the code, or signed as
     /// another accessory: it isn't the one being paired.
     Forged,
     /// The accessory, having proved itself at verify's M2, refused this
-    /// machine's proof at M4: it no longer holds a pairing with it. An
-    /// error said before M2's proof is only `Said`, since anything at its
-    /// address can say it; M4 is still sent in the clear, so only one on
-    /// the path between the two could forge it.
+    /// machine's proof at M4 with HAP's error 2: it no longer holds a
+    /// pairing with it. An error said before M2's proof is only `Said`,
+    /// since anything at its address can say it. M4 is still sent in the
+    /// clear, as HAP lays it out, so one on the path between the two
+    /// that passes M1 and M2 through could still say it: the cost is
+    /// pairing anew with the code on the accessory's screen, and nothing
+    /// is reached by it.
     Forgotten,
     /// No randomness could be had for a key.
     Unrandom,
@@ -115,10 +122,66 @@ impl Missed {
     pub const MAX_TRIES: u8 = 0x05;
     pub const UNAVAILABLE: u8 = 0x06;
     pub const BUSY: u8 = 0x07;
+
+    /// Whether the accessory put the ask off rather than refusing it, so
+    /// a second ask a little later may land: HAP's busy and back-off
+    /// errors, and the HTTP statuses that say the same (429 for too many
+    /// asks of a kind, as while pairing with another, and the server's
+    /// own failings, the 5xx alone, as 500 out of resources and 503 busy
+    /// are; a 501 that never mends is told of `forget here` beside a
+    /// second ask). A status of 600 or more is no server's failing, so
+    /// it's a refusal. HAP's too many tries isn't one: an accessory that
+    /// says it takes no more tries until it's reset.
+    #[must_use]
+    pub fn passing(&self) -> bool {
+        match self {
+            Missed::Said(code) => matches!(*code, Missed::BUSY | Missed::BACKOFF),
+            Missed::Answered { status, .. } => *status == 429 || (500..600).contains(status),
+            _ => false,
+        }
+    }
+}
+
+/// An accessory's answer to `path` with an HTTP status other than 200,
+/// and the body it came with, carried in an exchange's error so a step
+/// tells it from a connection lost, and reads any HAP error in it.
+#[derive(Debug)]
+pub struct Refusal {
+    pub path: String,
+    pub status: u16,
+    pub body: Vec<u8>,
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "it answered {} with HTTP {}", self.path, self.status)
+    }
+}
+
+impl std::error::Error for Refusal {}
+
+/// What an exchange's `error` means for a step: the accessory's refusal,
+/// where it answered with an HTTP status, said by the HAP error in its
+/// body where it gave one; or else that it wasn't reached.
+fn unreached(error: io::Error) -> Missed {
+    let Some(refusal) = error
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<Refusal>())
+    else {
+        return Missed::Unreached(error);
+    };
+    match Items::read(&refusal.body).and_then(|said| said.byte(kind::ERROR)) {
+        Some(code) => Missed::Said(code),
+        None => Missed::Answered {
+            path: refusal.path.clone(),
+            status: refusal.status,
+        },
+    }
 }
 
 /// One round trip to the accessory: a TLV8 body posted to `path`, and the
-/// TLV8 body it answers with.
+/// TLV8 body it answers with; an HTTP status other than 200 is a
+/// `Refusal`.
 pub trait Exchange {
     fn post(&mut self, path: &str, body: &[u8]) -> io::Result<Vec<u8>>;
 }
@@ -131,9 +194,7 @@ fn step(
     items: &Items,
     state: u8,
 ) -> Result<Items, Missed> {
-    let body = exchange
-        .post(path, &items.bytes())
-        .map_err(Missed::Unreached)?;
+    let body = exchange.post(path, &items.bytes()).map_err(unreached)?;
     let answer = Items::read(&body).ok_or(Missed::Unlike("its answer isn't TLV8"))?;
     if let Some(code) = answer.byte(kind::ERROR) {
         return Err(Missed::Said(code));

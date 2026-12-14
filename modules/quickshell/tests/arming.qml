@@ -289,6 +289,24 @@ QtObject {
         expect("and a Return doubling a landing still does nothing more",
             Arming.returnAct(Object.assign({ gone: true, landed: true }, every)), "");
 
+        // What a click does on a row: what Return would of what no Return
+        // runs. A click ran a row that ends something at once, as Withdraw's,
+        // which took a review back unasked (a council, 2026-12-14).
+        expect("a click on a row that ends something writes its line",
+            Arming.clickAct({ ends: true }), "lined");
+        expect("one that arms is armed first, though it ends something too",
+            Arming.clickAct({ arming: true, ends: true }), "arming");
+        expect("a held one is held before either",
+            Arming.clickAct({ held: true, arming: true, ends: true }), "held");
+        expect("a gone one is only run, which does nothing",
+            Arming.clickAct({ gone: true, held: true, arming: true, ends: true }), "ran");
+        expect("and any other is run", Arming.clickAct({}), "ran");
+        // A click chose its row by pointing at it, so it's never a Return
+        // typed after a name: it gives no answer, doubles no landing, and
+        // neither steps in nor lands first, whatever the caller says of those.
+        expect("a click reads nothing of the field's Return",
+            Arming.clickAct({ asking: true, landed: true, steps: true, lands: true }), "ran");
+
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);
         console.log(`${asked - failures.length} of ${asked} passed`);

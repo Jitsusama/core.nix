@@ -40,6 +40,7 @@ import { foldersMadeFirst } from "../../../../lib/internal/fence/fence-home.ts";
 import {
 	hiddenToProbe,
 	hiddenUnread,
+	rowsRead,
 } from "../../../../lib/internal/fence/fence-preflight-checks.ts";
 import { fenceRunText } from "../../../../lib/internal/fence/fence-run.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
@@ -152,6 +153,32 @@ describe("a command a sandbox wraps, handed no reading", () => {
 		expect(wrapped()).toContain(
 			["--tmpfs", later, "--remount-ro", later].map(quoted).join(" "),
 		);
+	});
+
+	// A command whose working folder lies in a place the fence hides
+	// would start in the folder the fence emptied and find nothing of
+	// its work, with no word of why. A folder that only holds such a
+	// place is the ordinary one: the place is emptied within it.
+	it("doesn't run in a working folder that lies in a place its home's config hides, and runs in one that holds it", () => {
+		lay(ROWS);
+		const inside = join(tool, "skiff");
+		const wrapIn = (cwd: string) =>
+			wrapFor(FENCE, { cwd, env: { PATH: "/bin" } }, home)?.("true") ?? "";
+
+		const text = wrapIn(inside);
+
+		expect(text, "it ends refused").toMatch(/exit 126$/);
+		expect(text, "in words").toContain(
+			`The fence runs no command in ${inside}, which lies in ${tool}, a place it hides: the command would find that folder empty. Start the session in the folder it works on.`,
+		);
+		expect(text, "no fence is laid").not.toContain("/bin/bwrap");
+		expect(wrapIn(join(home, "work")), "a folder beside it").toContain(
+			"/bin/bwrap",
+		);
+		expect(
+			wrapIn(join(home, ".local/state")),
+			"the folder holding it",
+		).toContain("/bin/bwrap");
 	});
 
 	it("doesn't run where that config can't be read", () => {
@@ -277,25 +304,45 @@ describe("a run pi-fence lays, handed no reading", () => {
 describe("each door, handed no reading", () => {
 	// A door that read its rows and then left a layer under it to read
 	// them again by its own default would lay one fence by two readings,
-	// which a count of a reader handed in can't show.
+	// which a count of a reader handed in can't show. A file tool under
+	// the agent fence is the one door that judges path by path, and a
+	// home reached through a link is judged by two fences, so both are
+	// counted: a reading lost on the way down would be made again for
+	// each path and each fence. The second of those fences stands at the
+	// home with its links followed, so it would read the config by that
+	// spelling, and the count for the linked home takes both.
 	it("reads the home's config once for all it lays", async () => {
 		lay(ROWS);
 		const config = packageConfigPath({}, home);
+		const linked = join(base, "linked");
+		symlinkSync(home, linked);
+		const throughLink = packageConfigPath({}, linked);
 		vi.resetModules();
 		const sandbox = await import("../../../../lib/internal/sandbox/sandbox.ts");
 		const files = await import(
 			"../../../../lib/internal/sandbox/sandbox-files.ts"
 		);
 		const run = await import("../../../../lib/internal/fence/fence-run.ts");
-		const reads = () =>
+		const reads = (at: string) =>
 			vi
 				.mocked(loadPackageConfigSync)
-				.mock.calls.filter(([path]) => path === config).length;
-		const counted = (act: () => unknown): number => {
-			const before = reads();
+				.mock.calls.filter(([path]) => path === at).length;
+		const counted = (act: () => unknown, at = [config]): number => {
+			const all = () => at.reduce((sum, one) => sum + reads(one), 0);
+			const before = all();
 			act();
-			return reads() - before;
+			return all() - before;
 		};
+		const fenced = (toolName: string, input: object, as = home) =>
+			files.fileToolRefusal(
+				{ toolName, input },
+				{
+					cwd: work,
+					env: { PI_SANDBOX: "fence" },
+					home: as,
+					grants: () => ({ read: [], write: [] }),
+				},
+			);
 
 		expect({
 			wrap: counted(() =>
@@ -316,6 +363,14 @@ describe("each door, handed no reading", () => {
 					},
 				),
 			),
+			fencedSearch: counted(() => fenced("grep", { pattern: "x", path: work })),
+			fencedWrite: counted(() =>
+				fenced("write", { path: join(work, "notes.md"), content: "w" }),
+			),
+			throughLink: counted(
+				() => fenced("grep", { pattern: "x", path: work }, linked),
+				[throughLink, config],
+			),
 			run: counted(() =>
 				run.fenceRunText(
 					{ kind: "strict", folder: join(home, "work"), words: ["true"] },
@@ -327,7 +382,14 @@ describe("each door, handed no reading", () => {
 					},
 				),
 			),
-		}).toEqual({ wrap: 1, search: 1, run: 1 });
+		}).toEqual({
+			wrap: 1,
+			search: 1,
+			fencedSearch: 1,
+			fencedWrite: 1,
+			throughLink: 1,
+			run: 1,
+		});
 	});
 });
 
@@ -429,6 +491,25 @@ describe("what the pre-flight probes under a home", () => {
 			),
 			"a machine naming none probes neither",
 		).toEqual([]);
+	});
+
+	// What the check's pass says of the machine's rows: a row probed by
+	// nothing is named, so one that names the wrong place shows.
+	it("tells how many rows a machine named, their file and which hold nothing to probe", () => {
+		const machine = {
+			places: [
+				{ home: ".local/state/tideline/" },
+				{ home: ".local/state/kestrel/" },
+			],
+			from,
+		};
+
+		expect(rowsRead(machine, home)).toEqual({
+			rows: 2,
+			from,
+			nothing: [2],
+			untold: [],
+		});
 	});
 });
 

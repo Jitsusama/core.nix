@@ -8,9 +8,9 @@
 //! `detail.samsung`, apart from its ids and the addresses eero already
 //! gives.
 //!
-//! A TV heard once is remembered while the daemon runs, so a minute it
-//! doesn't answer keeps its name and role rather than handing it back to
-//! eero's name for it; a box never heard as a TV says nothing, so a phone
+//! A TV heard once is remembered, through the daemon's restarts too
+//! (`recalled`), so a minute it doesn't answer keeps its name and role
+//! rather than handing it back to eero's name for it; a box never heard as a TV says nothing, so a phone
 //! eero can't place doesn't count against the source. A TV asleep stays
 //! on eero's list but stops answering, as Joel's Q70C does in standby, so
 //! a remembered TV's silence isn't the source failing either.
@@ -72,8 +72,33 @@ const LEFT_OUT: [&str; 2] = ["id", "uri"];
 const LEFT_OUT_OF_DEVICE: [&str; 7] = ["duid", "id", "udn", "ip", "wifiMac", "developerIP", "ssid"];
 
 /// Each TV's last answer, by its hardware address, kept while the daemon
-/// runs.
+/// runs and in its state folder between runs.
 pub type Heard = BTreeMap<String, Answer>;
+
+/// The TVs a daemon before this one heard, from what it kept as `text`,
+/// so one asleep through an update keeps the name and role it had rather
+/// than waiting to wake for them. Only answers that are still a TV's,
+/// giving the hardware address they're kept under, are taken; a file
+/// that won't read is none, which the next TV heard writes anew.
+pub fn recalled(text: &str) -> Heard {
+    let mut heard: Heard = serde_json::from_str(text).unwrap_or_default();
+    heard.retain(|mac, answer| {
+        television(String::new(), answer).is_ok() && answered_by(answer, mac)
+    });
+    heard
+}
+
+/// Whether `answer` is from the TV eero lists by `mac`: a TV says its own
+/// hardware address (`wifiMac`), so a box that answers at its address
+/// while this machine is on another network, or one given its address
+/// since, isn't taken for it.
+pub fn answered_by(answer: &str, mac: &str) -> bool {
+    serde_json::from_str::<Value>(answer).is_ok_and(|said| {
+        said["device"]["wifiMac"]
+            .as_str()
+            .is_some_and(|own| own.eq_ignore_ascii_case(mac))
+    })
+}
 
 /// One Samsung box asked this minute: what it answered, and its last
 /// answer as a TV when it has given one.
@@ -207,11 +232,15 @@ fn on(eero: &Value) -> impl Iterator<Item = (&str, Option<&str>)> {
         })
 }
 
-/// What `mac` answered this minute, beside its last answer as a TV; an
-/// answer that is a TV's becomes the one remembered.
+/// What `mac` answered this minute, beside its last answer as a TV. What
+/// `mac`'s box answered, kept as the TV's last answer where it's a
+/// TV's page giving `mac` as its own hardware address, so a stranger at
+/// its address while this machine is on another network is never kept in
+/// its place, nor makes a box that isn't a TV one.
 fn remember(heard: &mut Heard, mac: String, reply: Reply) -> Asked {
     if let Reply::Page(said) = &reply
         && television(String::new(), said).is_ok()
+        && answered_by(said, &mac)
     {
         heard.insert(mac.clone(), said.clone());
     }
@@ -240,14 +269,27 @@ fn forget_unknown(heard: &mut Heard, eero: &Value) {
 /// the source, or none when no box has answered as a TV. The source is
 /// unreachable only while no TV answers as one and a TV it has heard
 /// answers as something else; a TV that's silent is asleep, so the source
-/// still answers.
+/// still answers. A TV heard as itself before that now answers with
+/// another's hardware address keeps its own name and model, said as not
+/// answering as itself, so whatever holds its address can't rename it
+/// for the minute. One never heard as itself, as a cabled TV that gives
+/// only its Wi-Fi address, is taken as it answers.
 pub fn read(asked: Vec<Asked>, now: u64) -> (Option<Source>, Vec<Found>) {
     let mut found = Vec::new();
     let mut answering = false;
     let mut odd = None;
     for one in asked {
         let (heard, answered) = match one.reply {
-            Reply::Page(answer) => (television(one.mac.clone(), &answer), true),
+            Reply::Page(answer) => {
+                let heard = television(one.mac.clone(), &answer).and_then(|tv| {
+                    if one.earlier.is_none() || answered_by(&answer, &one.mac) {
+                        Ok(tv)
+                    } else {
+                        Err("a TV answers there by another's hardware address".to_owned())
+                    }
+                });
+                (heard, true)
+            }
             Reply::Refused(why) => (Err(format!("its answer isn't a TV's: {why}")), true),
             Reply::Silent(why) => (Err(why), false),
         };

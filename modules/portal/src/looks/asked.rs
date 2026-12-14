@@ -15,6 +15,14 @@
 //! an approval, whatever it carries: a yes that lets a session act
 //! is given where it is given today.
 //!
+//! A question that points at a look is none either, where the list
+//! of looks takes it: it is listed there and answered there. A
+//! node keeps the answers a want offers and never the look it
+//! stands for, so such a want is known by its wording, and the
+//! list of looks takes one so worded only where it opens on the
+//! web or lies here (looks.rs, `pointed`). One it takes none of
+//! is still a question here, or it would be listed nowhere.
+//!
 //! It is no look and is listed among none: nothing here opens it,
 //! and what it points at is its own cell, which the first row of
 //! its list goes to.
@@ -81,13 +89,14 @@ fn choices(ask: &Value) -> Option<Vec<Choice>> {
 
 /// The question the session `session` asks him, where it is one
 /// answered from here: a want of the kind a session's own question
-/// is, carrying answers to pick from and no look, that something
-/// here names to its session. `cell` is the address and the name of
-/// that session's cell, and `now` is in seconds since 1970.
+/// is, carrying answers to pick from, that the list of looks takes
+/// none of and something here names to its session. `cell` is the
+/// address and the name of that session's cell, and `now` is in
+/// seconds since 1970.
 fn of(session: &Value, now: i64, (address, by): (String, String)) -> Option<Look> {
     let wants = &session["wants"];
     let ask = &wants["ask"];
-    if wants["kind"] != QUESTION || !ask["look"].is_null() {
+    if wants["kind"] != QUESTION || super::pointed(session).is_some() {
         return None;
     }
     let choices = choices(ask)?;
@@ -266,6 +275,68 @@ mod tests {
         let mut untitled = asking(&picks);
         untitled["wants"]["said"] = json!("  ");
         none(&untitled, "one that says nothing");
+    }
+
+    #[test]
+    fn a_question_worded_as_a_look_is_none_though_no_look_is_said_with_it() {
+        // A node keeps the answers a want offers and never the look
+        // it stands for, so its wording is all that says it is one.
+        let picks = json!({"choices": [{"value": "yes"}, {"value": "no"}]});
+        let worded = |said: &str, asked: &str| {
+            let mut session = asking(&picks);
+            session["wants"]["said"] = json!(said);
+            session["wants"]["asked"] = json!(asked);
+            of(&session, NOW, cell()).map(|look| look.title)
+        };
+        let opens = "It is drawn.\nOpen: https://tern.example/plan";
+        assert_eq!(
+            worded("Look: The plan", opens),
+            None,
+            "a question worded as a look"
+        );
+        // Either half alone words no look.
+        assert_eq!(
+            worded("Look: The plan", "It is drawn.").as_deref(),
+            Some("Look: The plan"),
+            "one that only opens as a look's line does"
+        );
+        assert_eq!(
+            worded("Run it now?", opens).as_deref(),
+            Some("Run it now?"),
+            "one that only ends on what opens"
+        );
+    }
+
+    #[test]
+    fn a_question_worded_as_a_look_is_listed_once_by_the_list_that_takes_it() {
+        let picks = json!({"choices": [{"value": "yes"}, {"value": "no"}]});
+        let listed = |asked: &str| {
+            let mut session = asking(&picks);
+            session["wants"]["said"] = json!("Look: The plan");
+            session["wants"]["asked"] = json!(asked);
+            let looks = crate::looks::among(&[session.clone()], NOW, |_| Some(cell()));
+            let asks = of(&session, NOW, cell());
+            let titled = |look: &Look| look.title.clone();
+            (
+                looks.iter().map(titled).collect(),
+                asks.map(|ask| ask.title),
+            )
+        };
+        // One the list of looks takes stands there with its answers.
+        let (looks, asks): (Vec<String>, _) = listed("Drawn.\nOpen: https://tern.example/plan");
+        assert_eq!(
+            (looks, asks),
+            (vec!["The plan".to_owned()], None),
+            "a question worded as a look on the web"
+        );
+        // One it takes none of is still a question, or it would be
+        // listed nowhere: wording alone names a look on the web.
+        let (looks, asks): (Vec<String>, _) = listed("Drawn.\nOpen: the plan on his desk");
+        assert_eq!(
+            (looks, asks.as_deref()),
+            (vec![], Some("Look: The plan")),
+            "a question worded as a look that opens nothing"
+        );
     }
 
     #[test]

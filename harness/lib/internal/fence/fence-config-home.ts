@@ -3,7 +3,7 @@
  * keeps read-only. pi reads its own settings from it, the commands a
  * push runs among them, the git pi runs outside the fence reads its
  * own there, and nix the plugins it loads: the home folder's `.config`
- * is kept read-only for that (`fence-home.ts`), but a machine whose
+ * is kept read-only for that (`fence-read-only.ts`), but a machine whose
  * `XDG_CONFIG_HOME` names another folder, whose `.config` is a link
  * out of the home folder, or whose folder in it is a link a dotfile
  * manager made, keeps them where the fence binds everything writable.

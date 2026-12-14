@@ -2,7 +2,9 @@
  * A machine's rows held against the disk each time they are read: a
  * row whose place is a link is refused, whatever the link leads to,
  * and so is one the disk spells otherwise than the row does. A link
- * laid on the way to the config while it was read is judged too. The
+ * laid on the way to the config while it was read is judged too. A
+ * row whose place holds nothing is refused nothing and told by its
+ * number, since a row naming the wrong place looks the same. The
  * rows' reading itself is fence-hidden.test.ts's.
  */
 
@@ -15,6 +17,11 @@ import {
 	type MachineAsk,
 	machineHidden,
 } from "../../../../lib/internal/fence/fence-hidden.ts";
+import {
+	foundSaid,
+	rowsFound,
+} from "../../../../lib/internal/fence/fence-hidden-rows.ts";
+import { namingRows } from "./support/hidden-words.ts";
 
 // A Mac's volume opens a name in another case, or folded otherwise, as
 // the folder it names, and its profile's rule is laid at the row's
@@ -29,21 +36,7 @@ describe("a machine's rows held against the disk's spelling", () => {
 
 	/** What the made-up machine hides, naming `rows`, on a disk told by `ask`. */
 	const hiddenBy = (rows: readonly { home: string }[], ask: MachineAsk) =>
-		machineHidden(HOME, {
-			load: (): ConfigLoadResult => ({
-				ok: true,
-				path: PATH,
-				config: { version: 1, sections: { workplace: { hidden: rows } } },
-			}),
-			links: {
-				pointsTo: () => undefined,
-				leads: (path) => path,
-				stands: () => true,
-			},
-			env: {},
-			followed: (path) => path,
-			...ask,
-		});
+		machineHidden(HOME, { ...namingRows(PATH, rows), ...ask });
 
 	const KEPT = { home: ".local/state/kestrel/" };
 
@@ -277,9 +270,9 @@ describe("a machine's rows held against the disk", () => {
 		);
 	};
 
-	/** The refusal for row `row`, a link on the disk. */
-	const linked = (row: number) =>
-		`row ${row} of the places this machine hides of its own is a link on the disk (${configOf(home)}), which a command may have laid to lead elsewhere, so the fence would hide nothing sure there and nothing fenced runs. Take the link away, or where it is meant and leads within the home folder, name the place it leads to in the row instead; a place outside the home no row hides, so move what is kept there into the home or take the row out. No fenced session can mend that row: a session outside the fence does. Sessions outside the fence run as they did.`;
+	/** The refusal for row `row`, a link on the disk at `place`. */
+	const linked = (row: number, place: string) =>
+		`row ${row} of the places this machine hides of its own is a link on the disk (${configOf(home)}), which a command may have laid to lead elsewhere, so the fence would hide nothing sure there and nothing fenced runs. Take the link away (rm -- '${place}'), or where it is meant and leads within the home folder, name the place it leads to in the row instead; a place outside the home no row hides, so move what is kept there into the home or take the row out. No fenced session can mend that row: a session outside the fence does. Sessions outside the fence run as they did.`;
 
 	const TOOL = { home: ".local/state/tideline/" };
 	const TOKEN = { home: ".local/state/shoal/token" };
@@ -322,10 +315,83 @@ describe("a machine's rows held against the disk", () => {
 		fs.symlinkSync(target(), place);
 
 		expect(machineHidden(home, { env: {} })).toEqual({
-			refused: linked(2),
+			refused: linked(2, place),
 			read: [{ home: ".local/state/kestrel/" }, row],
 		});
 	});
+
+	// The command is read by whoever is stopped and run as it stands,
+	// so a place holding a space or a quote is one word to their shell,
+	// in each of the three commands.
+	it.each([
+		[
+			"a file's",
+			".local/state/skiff's nest/",
+			(place: string) => fs.writeFileSync(place, ""),
+			(place: string) =>
+				`names a file with a closing "/" (${configOf(home)}), so the fence would hide nothing there and nothing fenced runs. Mend the row's closing stroke, or where the row is as meant, take away the file at its place, reading it first, since one that holds anything may be what the row meant to hide (rm -- ${place}). No fenced session can mend that row or its place:`,
+		],
+		[
+			"a folder's",
+			".local/state/skiff's nest",
+			(place: string) => fs.mkdirSync(place),
+			(place: string) =>
+				`names a folder without its closing "/" (${configOf(home)}), so the fence would hide nothing there and nothing fenced runs. Mend the row's closing stroke, or where the row is as meant, take away the folder at its place (rmdir -- ${place}, which takes only a folder that holds nothing; where it refuses, list the folder, which is either what the row meant, wanting its closing stroke, or a command's, to take away whole). No fenced session can mend that row or its place:`,
+		],
+		[
+			"a link's",
+			".local/state/skiff's nest/",
+			(place: string) => fs.symlinkSync(join(home, "osprey"), place),
+			(place: string) =>
+				`is a link on the disk (${configOf(home)}), which a command may have laid to lead elsewhere, so the fence would hide nothing sure there and nothing fenced runs. Take the link away (rm -- ${place}), or where it is meant and leads within the home folder, name the place it leads to in the row instead; a place outside the home no row hides, so move what is kept there into the home or take the row out. No fenced session can mend that row:`,
+		],
+	])(
+		"names the place as one word to a shell, whatever it holds, in %s command",
+		(_what, row, lay, said) => {
+			naming([{ home: row }]);
+			lay(join(home, ".local/state/skiff's nest"));
+
+			expect(machineHidden(home, { env: {} })).toEqual({
+				refused: `row 1 of the places this machine hides of its own ${said(`'${home}/.local/state/skiff'\\''s nest'`)} a session outside the fence does. Sessions outside the fence run as they did.`,
+				read: [{ home: row }],
+			});
+		},
+	);
+
+	// A command can lay a link at a folder above a row's place that
+	// isn't there yet, and the wrong kind then found at the row's place
+	// lies wherever the link leads: a command named for it would take
+	// away a file of the command's choosing, in a folder it couldn't
+	// write. The harness makes no folder through such a link, and names
+	// no command through one either.
+	it.each([
+		[
+			"the wrong kind",
+			(place: string) => fs.writeFileSync(place, ""),
+			(place: string) =>
+				`names a file with a closing "/" (${configOf(home)}), so the fence would hide nothing there and nothing fenced runs. Mend the row's closing stroke, or where the row is as meant, take away the file at ${place} by hand, looking first where it lies, since a folder above it is a link a command may have laid. No fenced session can mend that row or its place:`,
+		],
+		[
+			"a link",
+			(place: string) => fs.symlinkSync(join(home, "tern"), place),
+			(place: string) =>
+				`is a link on the disk (${configOf(home)}), which a command may have laid to lead elsewhere, so the fence would hide nothing sure there and nothing fenced runs. Take the link at ${place} away by hand, looking first where it lies, since a folder above it is a link a command may have laid; or where it is meant and leads within the home folder, name the place it leads to in the row instead; a place outside the home no row hides, so move what is kept there into the home or take the row out. No fenced session can mend that row:`,
+		],
+	])(
+		"names no command for %s past a folder that is a link",
+		(_what, lay, said) => {
+			const row = { home: ".local/state/kestrel/skiff/" };
+			naming([row]);
+			fs.mkdirSync(join(home, "osprey"));
+			fs.symlinkSync(join(home, "osprey"), join(home, ".local/state/kestrel"));
+			lay(join(home, "osprey/skiff"));
+
+			expect(machineHidden(home, { env: {} })).toEqual({
+				refused: `row 1 of the places this machine hides of its own ${said(`'${home}/.local/state/kestrel/skiff'`)} a session outside the fence does. Sessions outside the fence run as they did.`,
+				read: [row],
+			});
+		},
+	);
 
 	it("take a row whose place lies past a folder that is a link", () => {
 		fs.mkdirSync(join(home, "tern/tideline"), { recursive: true });
@@ -338,4 +404,129 @@ describe("a machine's rows held against the disk", () => {
 			from: configOf(home),
 		});
 	});
+});
+
+// A row whose place isn't there, or holds nothing, is laid as any
+// other and nothing probes it, and a folder row's place is made before
+// a fence, so a slip in a row's name stands as an empty folder and
+// reads as whole. Its number is what tells the person who wrote it.
+describe("a machine's rows whose places hold nothing", () => {
+	let home: string;
+
+	beforeEach(() => {
+		home = fs.mkdtempSync(join(tmpdir(), "fence-rows-found-"));
+		fs.mkdirSync(join(home, ".local/state/tideline/skiff"), {
+			recursive: true,
+		});
+		fs.mkdirSync(join(home, ".local/state/kestrel"));
+		fs.mkdirSync(join(home, ".local/state/shoal"));
+		fs.writeFileSync(join(home, ".local/state/shoal/token"), "t");
+		fs.writeFileSync(join(home, ".local/state/shoal/blank"), "");
+		fs.mkdirSync(join(home, ".local/state/tern/skiff"), { recursive: true });
+		fs.writeFileSync(join(home, ".local/state/tern/token"), "t");
+	});
+
+	afterEach(() => {
+		fs.chmodSync(join(home, ".local/state/tern"), 0o700);
+		fs.rmSync(home, { recursive: true, force: true });
+	});
+
+	it("are told by their numbers: a folder that holds nothing, one that isn't there, a file that isn't and one that holds nothing", () => {
+		expect(
+			rowsFound(
+				[
+					{ home: ".local/state/tideline/" },
+					{ home: ".local/state/kestrel/" },
+					{ home: ".local/state/shoal/token" },
+					{ home: ".local/state/osprey/" },
+					{ home: ".local/state/shoal/login" },
+					{ home: ".local/state/shoal/blank" },
+				],
+				home,
+			),
+		).toEqual({ nothing: [2, 4, 5, 6], untold: [] });
+	});
+
+	// A place that stands but can't be looked in is not one that holds
+	// nothing: saying so would send the person to check a row that is
+	// right. No folder may be listed, and nothing below one searched,
+	// by an account without the right, which a test run as root has.
+	it("are told apart from rows whose places couldn't be looked in", () => {
+		fs.chmodSync(join(home, ".local/state/tern"), 0);
+		const found = rowsFound(
+			[
+				{ home: ".local/state/tern/" },
+				{ home: ".local/state/kestrel/" },
+				{ home: ".local/state/tern/token" },
+				{ home: ".local/state/tern/skiff/" },
+			],
+			home,
+		);
+
+		expect(found).toEqual(
+			process.getuid?.() === 0
+				? { nothing: [2, 4], untold: [] }
+				: { nothing: [2], untold: [1, 3, 4] },
+		);
+	});
+
+	it("are none where each row's place holds something, and where no row is named", () => {
+		expect({
+			each: rowsFound(
+				[
+					{ home: ".local/state/tideline/" },
+					{ home: ".local/state/shoal/token" },
+				],
+				home,
+			),
+			unnamed: rowsFound([], home),
+		}).toEqual({
+			each: { nothing: [], untold: [] },
+			unnamed: { nothing: [], untold: [] },
+		});
+	});
+
+	it.each([
+		["nothing of a machine that names no row", 0, [], [], ""],
+		[
+			"that each found its place, where each did",
+			3,
+			[],
+			[],
+			", each naming a place that holds something",
+		],
+		[
+			"the one row whose place holds nothing, and what to check",
+			3,
+			[2],
+			[],
+			"; row 2 names a place that holds nothing yet, as a mistyped row would: check it against the disk where it should hold something",
+		],
+		[
+			"each row whose place holds nothing, and what to check",
+			3,
+			[1, 3],
+			[],
+			"; rows 1, 3 name places that hold nothing yet, as a mistyped row would: check each against the disk where it should hold something",
+		],
+		[
+			"the one row whose place couldn't be looked in, and what settles it",
+			3,
+			[],
+			[3],
+			"; row 3 names a place that couldn't be looked in, so whether it holds anything is untold: ask again from where it can be listed",
+		],
+		[
+			"both, each by its rows",
+			4,
+			[1],
+			[2, 4],
+			"; row 1 names a place that holds nothing yet, as a mistyped row would: check it against the disk where it should hold something; rows 2, 4 name places that couldn't be looked in, so whether they hold anything is untold: ask again from where they can be listed",
+		],
+	])(
+		"are said after the count of rows read: %s",
+		(_what, rows, nothing, untold, said) => {
+			expect(foundSaid(rows, { nothing, untold })).toBe(said);
+		},
+	);
 });

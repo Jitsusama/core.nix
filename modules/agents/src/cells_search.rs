@@ -15,22 +15,25 @@
 //! by how well it is found and after a cell found as well. One whose
 //! own cell the same words find, however that cell stands, is listed
 //! as that cell and not again as closed; where they find the closed
-//! one alone, as when its ended cell goes by another name, it is
-//! listed closed. Those the harness lists are matched
+//! one alone, as when its ended cell goes by another name, or find its
+//! cell past those the answer lists, it is listed closed. Those the harness lists are matched
 //! as it names them, and only the ones found are made in to records,
 //! since each record asks the disk of its folders.
 //! Nothing is kept between searches: with five thousand cells a search
 //! reads each once, and only the fifty it lists are made in to rows.
 
-use std::collections::HashSet;
+use std::cmp::Ordering;
+use std::collections::{HashMap, HashSet};
 
 use ready_rows::fuzzy::{Item, Typed};
 use serde_json::{Map, Value, json};
 
-use crate::address::capitals;
+use crate::address::{capitals, shaped};
 use crate::cells_place::PLACE;
+use crate::closed::Resume;
 use crate::realm::{Cell, Realm};
-use crate::{cell_row, mission, networks_place};
+use crate::session::Session;
+use crate::{cell_row, closed, mission, networks_place};
 
 /// How many cells an answer lists at the most.
 pub const FOUND_MOST: usize = 50;
@@ -73,18 +76,20 @@ enum Found<'a> {
     Closed(Value),
 }
 
-/// What `typed` finds of the closed orchestrators, each by its name
-/// and its title, which is as near as a cell's own name. `one` is an
+/// One thing found, with the tier it is found at and how well.
+type Hit<'a> = (usize, i32, Found<'a>);
+
+/// The better found first: the nearer tier, then the better match.
+fn best_first(one: &Hit, other: &Hit) -> Ordering {
+    one.0.cmp(&other.0).then(other.1.cmp(&one.1))
+}
+
+/// How well `typed` finds a closed orchestrator, by its name and its
+/// title, which is as near as a cell's own name. `one` is an
 /// orchestrator as the harness lists it, or as its record says it: the
-/// two name it alike. One at the own address of a cell `listed` holds
-/// is that cell's to be listed as, running, ended or out of reach: an
-/// address a cell only lists after its own is a weaker claim, and a
-/// cell the words don't find hides nothing.
-fn closed_scored(listed: &HashSet<String>, one: &Value, typed: &Typed) -> Option<i32> {
+/// two name it alike.
+fn closed_scored(one: &Value, typed: &Typed) -> Option<i32> {
     let said = |field: &str| one[field].as_str().unwrap_or("");
-    if listed.contains(&capitals(said("address"))) {
-        return None;
-    }
     let named = match (said("short"), said("title")) {
         ("", "") => said("address").to_owned(),
         (short, title) => format!("{short} {title}"),
@@ -92,29 +97,121 @@ fn closed_scored(listed: &HashSet<String>, one: &Value, typed: &Typed) -> Option
     Item::of(&named).score(typed)
 }
 
-/// The closed orchestrators `typed` finds beside the `cells` it found,
-/// each with how well.
+/// Which of the closed orchestrators `scored` (each its address in
+/// capitals and how well it is found) are listed closed beside the
+/// `cells` found, best first, where the answer lists `most`: all but
+/// one whose own cell is among those listed. Running, ended or out of
+/// reach, that cell is what it is listed as; an address a cell only
+/// lists after its own is a weaker claim, and a cell the words don't
+/// find, or find past the cut, hides nothing. A closed one kept comes
+/// ahead of the cells found less well and so can put one past the cut,
+/// whose own closed one is then kept too: worked through until none
+/// moves, which is soon, since each round only keeps more.
+fn kept(scored: &[(String, i32)], cells: &[Hit], most: usize) -> HashMap<String, i32> {
+    let own = |one: &Found| match one {
+        Found::Cell(cell) => capitals(cell.session.address()),
+        Found::Closed(_) => String::new(),
+    };
+    let mut kept: HashMap<String, i32> = HashMap::new();
+    loop {
+        // A closed one is found at the nearest tier, and follows a
+        // cell found as well.
+        let ahead = |tier: usize, score: i32| {
+            let better = |other: &&i32| tier > 0 || **other > score;
+            kept.values().filter(better).count()
+        };
+        let listed: HashSet<String> = (cells.iter().take(most).enumerate())
+            .filter(|(at, (tier, score, _))| at + ahead(*tier, *score) < most)
+            .map(|(_, (_, _, one))| own(one))
+            .collect();
+        let next: HashMap<String, i32> = (scored.iter())
+            .filter(|(address, _)| !listed.contains(address))
+            .cloned()
+            .collect();
+        if next.len() == kept.len() {
+            return next;
+        }
+        kept = next;
+    }
+}
+
+/// The addresses of the `most` of the closed orchestrators `kept` that
+/// an answer lists first: the best found, then as closed.rs orders the
+/// records it makes, the last live first (`last_live`, by quest) and
+/// then as the harness `listed` them. So the ones made in to records
+/// are the ones an answer of them all would lead with, and no more
+/// than it can list, however many are found as well as each other.
+fn nearest(
+    listed: &[Value],
+    kept: &HashMap<String, i32>,
+    last_live: impl Fn(&str) -> i64,
+    most: usize,
+) -> HashSet<String> {
+    let mut ranked: Vec<(i32, i64, usize, String)> = (listed.iter().enumerate())
+        .filter_map(|(given, one)| {
+            let address = capitals(one["address"].as_str()?);
+            let score = *kept.get(&address)?;
+            let quest = one["quest"].as_str().unwrap_or("");
+            Some((score, last_live(quest), given, address))
+        })
+        .collect();
+    ranked.sort_unstable_by(|one, other| (other.0, other.1, one.2).cmp(&(one.0, one.1, other.2)));
+    (ranked.into_iter().take(most))
+        .map(|(.., address)| address)
+        .collect()
+}
+
+/// The closed orchestrators `typed` finds that are listed closed beside
+/// the `cells` it found, best first, and how many an answer of every
+/// row would list, which is the same however many rows are asked for:
+/// those whose own cell the words don't find. Only those that can come
+/// within the `most` the answer lists are made in to records, since
+/// each record asks the disk of its folders.
 fn closed_found<'a>(
     realm: &Realm,
     typed: &Typed,
-    cells: &[(usize, i32, Found)],
-) -> Vec<(usize, i32, Found<'a>)> {
-    let listed: HashSet<String> = (cells.iter())
-        .filter_map(|(_, _, one)| match one {
-            Found::Cell(cell) => Some(capitals(cell.session.address())),
-            Found::Closed(_) => None,
+    cells: &[Hit],
+    most: usize,
+) -> (Vec<Hit<'a>>, usize) {
+    let inputs = realm.inputs;
+    let listed = (inputs.orchestrators.as_ref())
+        .and_then(|said| said["orchestrators"].as_array())
+        .map_or(&[][..], Vec::as_slice);
+    // Closed as closed.rs has it: one whose session runs or is parked
+    // is no closed one, and is counted as none.
+    let live = closed::live(inputs.sessions.records().map(|(_, one)| Session(one)));
+    let scored: Vec<(String, i32)> = (listed.iter())
+        .filter_map(|one| {
+            let address = one["address"].as_str()?;
+            let rests = shaped(address) && !live.contains(address);
+            let score = closed_scored(one, typed).filter(|_| rests)?;
+            Some((capitals(address), score))
         })
         .collect();
-    let found = |one: &Value| closed_scored(&listed, one, typed);
-    let records = realm.inputs.closed_among(|one| found(one).is_some());
-    (records.into_iter())
-        .filter_map(|record| Some((0, found(&record["closed"])?, Found::Closed(record))))
-        .collect()
+    let rested = kept(&scored, cells, usize::MAX).len();
+    let kept = kept(&scored, cells, most);
+    let last_live = |quest: &str| {
+        (inputs.quests.records())
+            .find(|(_, one)| one["id"].as_str() == Some(quest))
+            .map_or(0, |(_, one)| Resume::of(one).at)
+    };
+    let near = nearest(listed, &kept, last_live, most);
+    let wanted = |one: &Value| {
+        let address = one["address"].as_str().map(capitals);
+        address.is_some_and(|address| near.contains(&address))
+    };
+    let made = (inputs.closed_among(wanted).into_iter())
+        .filter_map(|record| {
+            let score = closed_scored(&record["closed"], typed)?;
+            Some((0, score, Found::Closed(record)))
+        })
+        .collect();
+    (made, rested)
 }
 
 /// The cells `typed` finds, each with the tier it is found at and how
 /// well.
-fn cells_found<'a>(realm: &'a Realm, typed: &Typed) -> Vec<(usize, i32, Found<'a>)> {
+fn cells_found<'a>(realm: &'a Realm, typed: &Typed) -> Vec<Hit<'a>> {
     (realm.cells().iter())
         .filter_map(|cell| {
             let (tier, score) = found_by(realm, cell)
@@ -146,15 +243,17 @@ pub fn answer(realm: &Realm, said: &Value) -> Value {
         .filter(|most| *most > 0)
         .map_or(FOUND_MOST, |most| most.min(FOUND_MOST));
     let typed = Typed::of(words);
-    let mut found: Vec<(usize, i32, Found)> = Vec::new();
+    let (mut found, mut total): (Vec<Hit>, usize) = (Vec::new(), 0);
     if !typed.is_empty() {
+        // Stable sorts, so those alike keep the one order of cells, and
+        // a closed orchestrator follows a cell found as well.
         found = cells_found(realm, &typed);
-        let closed = closed_found(realm, &typed, &found);
+        found.sort_by(best_first);
+        let (closed, rested) = closed_found(realm, &typed, &found, most);
+        total = found.len() + rested;
         found.extend(closed);
+        found.sort_by(best_first);
     }
-    // A stable sort, so those alike keep the one order of cells, and a
-    // closed orchestrator follows a cell found as well.
-    found.sort_by(|one, other| one.0.cmp(&other.0).then(other.1.cmp(&one.1)));
     let said = &realm.inputs.words;
     let rows: Vec<Value> = (found.iter().take(most))
         .map(|(_, _, one)| match one {
@@ -170,7 +269,7 @@ pub fn answer(realm: &Realm, said: &Value) -> Value {
         .filter_map(|row| Some((row["key"].as_str()?.to_owned(), row.clone())))
         .collect();
     json!({
-        "keys": keys, "rows": by_key, "found": found.len(),
+        "keys": keys, "rows": by_key, "found": total,
         "grade": if keys.is_empty() { 3 } else { 0 }, "words": words,
     })
 }
@@ -282,7 +381,7 @@ mod tests {
     }
 
     #[test]
-    fn a_closed_orchestrator_follows_a_cell_found_as_well_and_is_never_its_own_cell_twice() {
+    fn a_closed_orchestrator_is_listed_after_a_cell_found_as_well_and_not_beside_its_own() {
         // The ended cell lists the closed one's address after its own,
         // which is no claim to be it.
         let mut inputs = contract::inputs_but(|realm| {
@@ -318,9 +417,219 @@ mod tests {
                 "by words its cell doesn't go by it is still found, as closed"
             );
             assert_eq!(
+                found("beacon")["keys"],
+                json!([
+                    "row:cells:cell:LAMP02",
+                    "row:cells:closed:BEACON",
+                    "row:cells:cell:OLDC01"
+                ]),
+                "a cell found that only lists its address after its own hides no closed one"
+            );
+            assert_eq!(
                 found("noname")["keys"],
                 json!(["row:cells:closed:NONAME"]),
                 "one with no name is found by its address"
+            );
+        });
+    }
+
+    /// What `words` find of `inputs` where the answer lists `most`.
+    fn asked(inputs: &crate::inputs::Inputs, words: &str, most: u64) -> Value {
+        inputs.knowing(0, |known| {
+            let realm = Realm::of(inputs, known, contract::now_ms());
+            answer(
+                &realm,
+                &json!({"place": "cells", "words": words, "most": most}),
+            )
+        })
+    }
+
+    #[test]
+    fn a_closed_one_kept_can_put_another_cell_past_the_cut_whose_own_is_then_kept() {
+        let mut inputs = contract::inputs_but(|realm| {
+            let mut twin = realm["session"]["s-oldc01"].clone();
+            twin["presence"]["addresses"] = json!(["OLDC02"]);
+            twin["presence"]["session"] = json!("s-oldc02");
+            realm["session"]["s-oldc02"] = twin;
+        });
+        // The two ended cells, each found by its address, in the one
+        // order of cells.
+        let cells = asked(&inputs, "oldc", 3)["keys"].clone();
+        let address = |at: usize| {
+            let key = cells[at].as_str().unwrap_or("");
+            key.rsplit(':').next().unwrap_or("").to_owned()
+        };
+        let (first, second) = (address(0), address(1));
+        // Each one's closed orchestrator and one more, all found alike
+        // by a name, which is nearer than an address.
+        inputs.orchestrators = Some(json!({"orchestrators": [
+            {"quest": "QEST-FIRST", "address": first, "title": "Oldc Stores"},
+            {"quest": "QEST-ANNEXE", "address": "ANNEXE", "title": "Oldc Annexe"},
+            {"quest": "QEST-SECOND", "address": second, "title": "Oldc Garret"},
+        ]}));
+        let wide = asked(&inputs, "oldc", 3);
+        assert_eq!(
+            (&wide["keys"], &wide["found"]),
+            (
+                &json!([
+                    "row:cells:closed:ANNEXE",
+                    format!("row:cells:cell:{first}"),
+                    format!("row:cells:cell:{second}")
+                ]),
+                &json!(3)
+            ),
+            "with room for both cells each is listed as its cell"
+        );
+        let narrow = asked(&inputs, "oldc", 2);
+        assert_eq!(
+            (&narrow["keys"], &narrow["found"]),
+            (
+                &json!([
+                    format!("row:cells:closed:{first}"),
+                    "row:cells:closed:ANNEXE"
+                ]),
+                &json!(3)
+            ),
+            "the one kept puts the second cell past the cut, whose closed one puts the first \
+             past it too: each is then found closed, and as many are found as with room"
+        );
+    }
+
+    #[test]
+    fn a_closed_one_comes_ahead_of_a_cell_found_by_its_name_only_where_found_better() {
+        let mut inputs = contract::inputs();
+        // OLDC01's ended cell is named «Old Charts», so "chart" begins a
+        // word of its name; each of these says the word whole, which is
+        // found better.
+        inputs.orchestrators = Some(json!({"orchestrators": [
+            {"quest": "QEST-20261101-OLDC01", "address": "OLDC01", "title": "Chart Annex"},
+            {"quest": "QEST-CHARTR", "address": "CHARTR", "title": "Chart Room"},
+            {"quest": "QEST-CHARTL", "address": "CHARTL", "title": "Chart Loft"},
+        ]}));
+        // REEF01's cell says the word whole too and leads; a cell is
+        // listed ahead of a closed one found as well.
+        let wide = asked(&inputs, "chart", 4);
+        let narrow = asked(&inputs, "chart", 3);
+        assert_eq!(
+            (
+                &wide["keys"],
+                &narrow["keys"],
+                wide["found"] == narrow["found"]
+            ),
+            (
+                &json!([
+                    "row:cells:cell:REEF01",
+                    "row:cells:closed:CHARTR",
+                    "row:cells:closed:CHARTL",
+                    "row:cells:cell:OLDC01"
+                ]),
+                &json!([
+                    "row:cells:cell:REEF01",
+                    "row:cells:closed:OLDC01",
+                    "row:cells:closed:CHARTR"
+                ]),
+                true
+            ),
+            "the two found better come ahead of its cell, which a cut of four still lists; \
+             a cut of three puts it past, so it is listed closed, and as many are found"
+        );
+    }
+
+    #[test]
+    fn an_orchestrator_whose_session_runs_or_that_says_no_address_is_none_closed() {
+        let mut inputs = contract::inputs();
+        inputs.orchestrators = Some(json!({"orchestrators": [
+            {"quest": "QEST-ZEBRA", "address": "TIDE01", "title": "Zebra Crossing"},
+            {"quest": "QEST-STRIPE", "address": "not an address", "title": "Zebra Stripes"},
+        ]}));
+        let found = asked(&inputs, "zebra", 50);
+        assert_eq!(
+            (&found["keys"], &found["found"]),
+            (&json!([]), &json!(0)),
+            "neither is listed, and neither is counted as found"
+        );
+    }
+
+    #[test]
+    fn no_more_closed_ones_are_made_than_an_answer_lists_though_found_alike() {
+        let listed = json!([
+            {"address": "ebb001", "quest": "QEST-1"},
+            {"address": "EBB002", "quest": "QEST-2"},
+            {"address": "EBB003", "quest": "QEST-3"},
+            {"address": "EBB004", "quest": "QEST-4"},
+            {"address": "EBB005", "quest": "QEST-5"},
+        ]);
+        let listed = listed.as_array().map_or(&[][..], Vec::as_slice);
+        let kept: HashMap<String, i32> = [
+            ("EBB001", 10),
+            ("EBB002", 10),
+            ("EBB003", 10),
+            ("EBB004", 20),
+        ]
+        .into_iter()
+        .map(|(address, score)| (address.to_owned(), score))
+        .collect();
+        let last_live = |quest: &str| if quest == "QEST-3" { 9 } else { 0 };
+        let made = |most: usize| {
+            let mut made: Vec<String> = nearest(listed, &kept, last_live, most)
+                .into_iter()
+                .collect();
+            made.sort_unstable();
+            made
+        };
+        assert_eq!(
+            (made(2), made(3), made(9)),
+            (
+                vec!["EBB003".to_owned(), "EBB004".to_owned()],
+                vec![
+                    "EBB001".to_owned(),
+                    "EBB003".to_owned(),
+                    "EBB004".to_owned()
+                ],
+                vec![
+                    "EBB001".to_owned(),
+                    "EBB002".to_owned(),
+                    "EBB003".to_owned(),
+                    "EBB004".to_owned()
+                ],
+            ),
+            "the best found, then the last live, then as the harness lists them; none not kept"
+        );
+    }
+
+    #[test]
+    fn a_closed_orchestrator_whose_cell_falls_past_the_cut_is_listed_closed() {
+        let mut inputs = contract::inputs();
+        // Two closed ones whose names say an address. The words find
+        // OLDC01's ended cell by that address, which is less near than
+        // either's name, so both closed ones come ahead of it.
+        inputs.orchestrators = Some(json!({"orchestrators": [
+            {"quest": "QEST-20261101-OLDC01", "address": "OLDC01", "title": "Oldc01 Stores"},
+            {"quest": "QEST-ARCHIV", "address": "ARCHIV", "short": "Oldc01 Archive"},
+        ]}));
+        inputs.knowing(0, |known| {
+            let realm = Realm::of(&inputs, known, contract::now_ms());
+            let found = |most: u64| {
+                answer(
+                    &realm,
+                    &json!({"place": "cells", "words": "oldc01", "most": most}),
+                )
+            };
+            let within = found(2);
+            assert_eq!(
+                (&within["keys"], &within["found"]),
+                (
+                    &json!(["row:cells:closed:ARCHIV", "row:cells:cell:OLDC01"]),
+                    &json!(2)
+                ),
+                "its cell within the cut is what it is listed as"
+            );
+            let past = found(1);
+            assert_eq!(
+                (&past["keys"], &past["found"]),
+                (&json!(["row:cells:closed:OLDC01"]), &json!(2)),
+                "its cell past the cut hides nothing, so it is found closed, the first of the \
+                 two found alike as the harness lists them; as many are found as with room"
             );
         });
     }

@@ -17,6 +17,7 @@ use crate::wire::{Document, Kept};
 mod below;
 mod closed;
 mod open;
+mod pieces;
 mod readers;
 mod record;
 

@@ -4,7 +4,7 @@
 
 use crate::counting_by_night::{
     ELSEWHERE, NIGHT, also, counting, declaring, found, halves, heard_only, hearing_all, still,
-    tick, until,
+    tick, until, until_or, until_past,
 };
 use crate::daemon::{CALM, Home, walks};
 use disk_guard::daemon::{Counter, Guard, Lost, Moving};
@@ -24,6 +24,21 @@ fn lying(guard: &mut Guard, where_one_reads: bool) {
 /// guard opens one: a run's temporary folder may be a link.
 fn lock_in(home: &Home) -> std::path::PathBuf {
     home.root.canonicalize().unwrap().join("walk.lock")
+}
+
+/// A guard of `home` that counts under its lock, the mark its writers'
+/// hold goes by, laid, and how many times its count was asked for.
+fn counting_beside_a_mark(home: &Home) -> (Guard, std::path::PathBuf, Arc<AtomicUsize>) {
+    let mark = home.root.join("hold");
+    let asked = Arc::new(AtomicUsize::new(0));
+    let mut config = declaring(home);
+    config.account.reads_lock = Some(lock_in(home));
+    config.writer_holds = vec![mark.clone()];
+    let mut guard = home.guard(config);
+    counting(&mut guard, &asked, false);
+    lying(&mut guard, true);
+    fs::write(&mark, "").unwrap();
+    (guard, mark, asked)
 }
 
 /// What a pass begun at `NIGHT` says as it begins, up to what it reads.
@@ -344,6 +359,39 @@ fn a_count_holds_its_lock_while_it_reads_and_lets_it_go_as_its_pass_ends() {
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
     let asked_after = flock(&other, FlockOperation::NonBlockingLockExclusive);
     assert_eq!(asked_after, Ok(()), "its pass over, the lock is still held");
+}
+
+// A mark too old to hold keeps no count off: not at the step's look,
+// and not at the look made with the lock in hand, which took any mark
+// that stood.
+#[test]
+fn a_count_begins_under_its_lock_beside_a_mark_too_old_to_hold() {
+    let home = Home::new();
+    let (mut guard, mark, asked) = counting_beside_a_mark(&home);
+    crate::writers_marks::touched(&mark, 5 * 3600);
+    let unmet = || "a count to begin beside a mark last touched five hours ago".to_owned();
+    let begun = || asked.load(Ordering::Relaxed) > 0;
+    until_or(&mut guard, NIGHT, &begun, &unmet);
+}
+
+// The look made with the lock in hand goes by what the steps had seen
+// of a mark. One dated ahead of the clock holds from the step that
+// first saw it: looked at afresh it would be first seen at every look,
+// and no count would ever begin beside it.
+#[test]
+fn a_count_begins_beside_a_mark_its_steps_saw_stand_past_four_hours() {
+    let home = Home::new();
+    let (mut guard, mark, asked) = counting_beside_a_mark(&home);
+    crate::writers_marks::dated_ahead(&mark);
+    for step in 1..4 {
+        guard.step(&tick(NIGHT, step), &CALM).unwrap();
+        assert!(!guard.counting(), "a count began beside a mark that holds");
+    }
+    // Four hours of the guard's own time on from those steps.
+    let past = 4 * 3600 / 5 + 4;
+    let unmet = || "a count to begin beside a mark first seen four hours ago".to_owned();
+    let begun = || asked.load(Ordering::Relaxed) > 0;
+    until_past(&mut guard, NIGHT, past, &begun, &unmet);
 }
 
 // A night's job lays its mark and then asks the lock, standing down

@@ -13,6 +13,19 @@ function reached(held, ids) {
     return held.length === ids.length && held.every((step, at) => step === ids[at]);
 }
 
+// What d weighs of an act before it asks once (Operators.js's asks), for a
+// row's own Return's act: how it's put back, whether its source says it
+// costs, what it leaves, and the command the row is named by, whose
+// `costly` the key language says. A walk from outside offers what that
+// asks before and never does it (Launcher.qml's onlyHis), beside what the
+// catalogue guesses from the word a row shows (Catalogue.js's disruptive).
+// Held by the word alone, an act a daemon served under another name than
+// the vocabulary's, or a machine renamed, was done from outside with
+// every check passing (a council, 2026-12-14).
+function weighed(act, command) {
+    return [{ undo: act.undo, costly: act.costly, leaves: act.leaves ?? "", command }];
+}
+
 // Why an act walked from outside wasn't done, from what the launcher was
 // told not done while it ran (`told`, each in the daemon's or the
 // launcher's words, one told late as ""), or "" where nothing refused it.

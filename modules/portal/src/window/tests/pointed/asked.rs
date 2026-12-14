@@ -327,6 +327,10 @@ fn a_question_he_answered_is_his_again_only_as_another_or_where_telling_it_faile
     opened.returns(at + later);
     let asked = opened.asked();
     assert_eq!(asked, ["look away", "join MIRROR"], "it went in again");
+    // The keys that would pick its first answer, had Return gone
+    // in to them, tell nobody.
+    opened.type_in("j");
+    opened.returns(at + later * 2);
     let told = opened.lowered.try_iter().count();
     assert_eq!(told, 0, "a question he answered was answered twice");
     // Another question of the same session is his to answer.
@@ -379,10 +383,122 @@ fn return_goes_in_only_on_what_the_node_said_since_he_came_to_those_that_need_hi
     assert!(!titled.is_empty(), "no list of those: {:#?}", opened.rows());
     // Before the node has said anew, Return opens the cell: a
     // question it listed before he came may be asked no more.
+    // A node that answers that it has none to give says nothing
+    // anew either.
+    let unsaid = Told::Reach(Answered::Lines(None));
+    opened.window.hear(unsaid).expect("it hears");
     opened.asked();
     opened.returns(went + Duration::from_secs(2));
     let asked = opened.asked();
     assert_eq!(asked, ["look away", "join MIRROR"], "in on old lines");
+}
+
+#[test]
+fn a_question_he_answered_is_answered_still_a_second_short_of_a_minute() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    opened.window.clock = || NOW;
+    let at = answers_the_mirror(&mut opened);
+    // Its session may be that long in taking his answer, the node
+    // listing the question as he read it all the while.
+    opened.window.clock = || NOW + 59;
+    opened
+        .window
+        .hear(wants_of("s2", &asks(2)))
+        .expect("it hears");
+    opened.asked();
+    opened.returns(at + Duration::from_secs(2));
+    let asked = opened.asked();
+    assert_eq!(asked, ["look away", "join MIRROR"], "his again too soon");
+}
+
+#[test]
+fn a_question_he_answered_is_his_again_a_minute_on_where_the_node_lists_it_still() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    opened.window.clock = || NOW;
+    let at = answers_the_mirror(&mut opened);
+    // An answer the node handed on may reach no session, with no
+    // record to say so: listed still a minute on, the question
+    // is his to answer from here again.
+    opened.window.clock = || NOW + 60;
+    opened
+        .window
+        .hear(wants_of("s2", &asks(2)))
+        .expect("it hears");
+    opened.returns(at + Duration::from_secs(2));
+    let titled = opened.starting("Run it now?");
+    assert!(!titled.is_empty(), "a minute on: {:#?}", opened.rows());
+}
+
+/// How telling the session called `by` went, as the thread that
+/// tells says it: that he saw its look, or picked `picked` of it.
+fn lowered(by: &str, went: Result<&str, &str>, picked: Option<&str>) -> Told {
+    Told::Opened(Pointed::Seen(answer::Lowered {
+        by: by.to_owned(),
+        went: went.map(str::to_owned).map_err(str::to_owned),
+        picked: picked.map(str::to_owned),
+    }))
+}
+
+#[test]
+fn a_tell_that_failed_gives_back_no_question_but_the_one_it_answered() {
+    let gone = Err("the node is gone");
+    // Another session's look he only saw, the mirror's own look
+    // he only saw, and a pick of another session's: none of them
+    // is the answer to what the mirror asks.
+    let others = [
+        ("Gate on a Room", None),
+        ("The Mirror Builds", None),
+        ("Gate on a Room", Some("Yes")),
+    ];
+    for (by, picked) in others {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let at = answers_the_mirror(&mut opened);
+        let failed = lowered(by, gone, picked);
+        opened.window.hear(failed).expect("it hears");
+        opened.asked();
+        opened.returns(at + Duration::from_secs(2));
+        // Return is the way to its cell, whatever else it asks.
+        let joins = opened.asked().iter().any(|asked| asked == "join MIRROR");
+        assert!(joins, "his again, {by} untold of {picked:?}");
+    }
+}
+
+#[test]
+fn an_answer_refused_gives_back_no_question_but_the_one_it_answered() {
+    // Handed on by the node and then refused by its session:
+    // another session's pick, and that the mirror's own look was
+    // seen.
+    let others = [
+        ("Gate on a Room", Some("Yes"), "picked \"Yes\""),
+        ("The Mirror Builds", None, "saw it"),
+    ];
+    for (by, picked, did) in others {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let at = answers_the_mirror(&mut opened);
+        let handed = lowered(by, Ok("t-9"), picked);
+        opened.window.hear(handed).expect("it hears");
+        let failed = json!({"at": "2026-12-08T11:00:01Z", "why": "it is gone"});
+        let refused = json!({"key": "said:t-9", "kind": "said", "id": "t-9",
+            "address": "GATE01", "act": "answer", "at": "2026-12-08T11:00:00Z",
+            "failed": failed});
+        let heard = Told::Node(Heard::Said(json!({"changed": [refused]})));
+        opened.window.hear(heard).expect("it hears");
+        let said = format!("{by} didn't take that you {did}: it is gone");
+        notes(&opened, &[&said]);
+        opened.asked();
+        opened.returns(at + Duration::from_secs(2));
+        let asked = opened.asked();
+        let joins = ["look away", "join MIRROR"];
+        assert_eq!(asked, joins, "his again, {by} refusing");
+    }
 }
 
 #[test]

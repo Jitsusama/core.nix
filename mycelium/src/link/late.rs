@@ -41,6 +41,10 @@ pub(super) struct Late {
     /// The most frames the other end said that waited here unheard at
     /// once, since the link's last keep.
     waited: usize,
+    /// Whether a line was said of any before.
+    said: bool,
+    /// Whether what is owed was asked before: each keep asks.
+    asked: bool,
 }
 
 impl Late {
@@ -81,18 +85,109 @@ impl Late {
     /// none was. The most frames that waited here unheard is counted
     /// anew from here, whether or not a line is said: a backlog that
     /// drained before a late message came is none of that message's.
+    ///
+    /// The first line counts from no line before it, and one said
+    /// where this was never asked before, as at a link's first keep
+    /// or as a link ends before one, counts its frames from no keep:
+    /// each says so by leaving the clause out.
     pub(super) fn owed(&mut self, other: &str) -> Option<String> {
         let waited = std::mem::take(&mut self.waited);
+        let kept_before = std::mem::replace(&mut self.asked, true);
         let (most, id) = self.latest.take()?;
         let (count, soonest) = (std::mem::take(&mut self.count), self.soonest);
+        let since_said = if std::mem::replace(&mut self.said, true) {
+            ", since this was last said"
+        } else {
+            ""
+        };
+        let since_kept = if kept_before {
+            " since the last keep"
+        } else {
+            ""
+        };
         Some(format!(
-            "kept here more than a minute after their sending, since this was last said: \
+            "kept here more than a minute after their sending{since_said}: \
              {count} of the messages {other} said, the soonest {} min after and the latest \
              {} min after, {}, with as many as {waited} frames it said waiting here unheard \
-             at once since the last keep",
+             at once{since_kept}",
             soonest / 60_000,
             most / 60_000,
             quoted(&id)
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Late;
+
+    /// A clock a keep reads, in milliseconds: 8 December 2026.
+    const NOW: i64 = 1_796_700_000_000;
+
+    /// How each line of the messages kept late begins.
+    const KEPT_LATE: &str = "kept here more than a minute after their sending";
+
+    /// The id of a message sent `minutes` before [`NOW`], the `nth`.
+    fn sent(minutes: i64, nth: usize) -> String {
+        format!("{}-2AF2DH-1-{nth}", NOW - minutes * 60_000)
+    }
+
+    // No line is said before a link's first and no keep asks before
+    // its first keep, so its first line of the messages kept late
+    // names neither where it is said at that keep, or as the link
+    // ends before one.
+    #[test]
+    fn a_links_first_line_of_late_messages_names_no_line_or_keep_before_it() {
+        let mut late = Late::default();
+        late.waiting(4);
+        late.kept(&sent(5, 0), NOW);
+        let first = late.owed("kestrel").unwrap_or_default();
+        assert!(
+            first.starts_with(&format!("{KEPT_LATE}: 1 of the messages kestrel said")),
+            "nothing was said before the first line: {first:?}"
+        );
+        assert!(
+            first.ends_with("as many as 4 frames it said waiting here unheard at once"),
+            "and no keep was before it: {first:?}"
+        );
+
+        late.waiting(2);
+        late.kept(&sent(7, 1), NOW);
+        late.kept(&sent(9, 2), NOW);
+        let second = late.owed("kestrel").unwrap_or_default();
+        assert!(
+            second.starts_with(&format!(
+                "{KEPT_LATE}, since this was last said: 2 of the messages kestrel said"
+            )),
+            "a line after the first counts from it: {second:?}"
+        );
+        assert!(
+            second.ends_with(
+                "as many as 2 frames it said waiting here unheard at once since the last keep"
+            ),
+            "and its frames from the keep before: {second:?}"
+        );
+    }
+
+    // Each keep asks what is owed, whether or not any was kept late,
+    // so a first line said at a later keep has a keep before it.
+    #[test]
+    fn a_first_line_said_at_a_later_keep_counts_its_frames_from_the_keep_before() {
+        let mut late = Late::default();
+        late.waiting(7);
+        assert_eq!(late.owed("kestrel"), None, "none kept late, none said");
+        late.waiting(3);
+        late.kept(&sent(5, 0), NOW);
+        let first = late.owed("kestrel").unwrap_or_default();
+        assert!(
+            first.starts_with(&format!("{KEPT_LATE}: 1 of the messages kestrel said")),
+            "no line was said before the first: {first:?}"
+        );
+        assert!(
+            first.ends_with(
+                "as many as 3 frames it said waiting here unheard at once since the last keep"
+            ),
+            "its frames are those that waited since the keep before: {first:?}"
+        );
     }
 }

@@ -117,6 +117,7 @@
 let
   cfg = config.jitsusama.cadence;
   owners = import ./owners.nix { inherit lib; };
+  namedWork = import ./named-work.nix { inherit lib pkgs; };
   package = pkgs.callPackage ./package.nix { };
   spec = pkgs.callPackage ./spec/package.nix { };
   # The path's sampler, shellcheck run on it as it builds.
@@ -571,6 +572,7 @@ in
         '';
       };
     };
+    namedWork = namedWork.option;
     path = lib.mkOption {
       type = lib.types.listOf (lib.types.either lib.types.package lib.types.str);
       default = [ ];
@@ -913,7 +915,8 @@ in
         # The feed cadence-site samples, so the hour measures the site only
         # where it's sampled, and every hour it is, a sample come or not.
         # Named even when empty, for the same reason as the origins.
-        ++ [ "CADENCE_SITE=${if cfg.site == null then "" else cfg.site}" ];
+        ++ [ "CADENCE_SITE=${if cfg.site == null then "" else cfg.site}" ]
+        ++ [ (namedWork.environment cfg.namedWork) ];
         Slice = "background.slice";
         # The hour's ten days of journals and World's history pass through
         # this unit as file pages: at 23:10 on 19 November it peaked at

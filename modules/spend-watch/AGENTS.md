@@ -260,11 +260,23 @@ feed speaks.
   in UTC. That reading is kept with the sample's stamp until no sample
   is ahead, is said only of the sample it was kept for (by its stamp
   to the second, and only where it reads as a time that sample was
-  ahead of), and no pass's own clock is said: the collection is written only when its text
+  over five minutes ahead of), and no pass's own clock is said: the
+  collection is written only when its text
   differs, so a note that moved with the clock had it written again
   every pass. Rent then holds still from pass to pass; where hours
   are kept its last twenty still move on as each clock hour turns.
-  Machines of one name are one in `rent`, their rates summed. Rent
+  Machines of one name are one in `rent`, their rates summed. Where
+  the config rents, the daemon's pass and its hold write `rent`: hours
+  that can't be summed that pass, and a watch on hold while a newer
+  one keeps the history, say it unread. `unread: true` is the mark,
+  left out where rent is read: with it every figure is nothing known,
+  `hours` is empty, no sample is seen and `notes` says why, where
+  rent before a first sample has the same empty `seen` and null `rate`
+  over zeros that are counted. No `rent` at all is an account that
+  rents nothing, with three exceptions a reader holds itself: a watch
+  built before this mark writes none on hold, so the held row is rent
+  unread too; a pass that fails before it sums leaves the last `rent`
+  standing; and `show collection` says none. Rent
   joins no budget, cap, forecast or
   finding. The agents daemon reads `rent` from the collection for a
   machine's page. `src/rent.rs` prices a span,

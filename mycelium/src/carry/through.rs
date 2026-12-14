@@ -499,14 +499,14 @@ pub fn session_for_asked(
     // A gift to read is the person's, so the seat it becomes is too,
     // and no worker began a quest so given; one given where nothing
     // stood is the carry's, and marked so.
-    let seated = if read {
+    let gave = if read {
         shares.give_a_session(to, quest)
     } else {
         let makes = begun && !shares.began(to, quest);
         session_marked(shares, (quest, from), to, makes)
     };
     drop(held);
-    seated.map_err(|error| {
+    gave.map_err(|error| {
         format!(
             "{quest} couldn't be given to {to} as a seat, so what a session carried \
              there wrote of it wouldn't come back here, and nothing is asked of {from}; \
@@ -561,14 +561,14 @@ fn session_marked(
     } else {
         Ok(())
     };
-    let seated = begun.and_then(|()| shares.session_for_a_carry(to, quest));
-    if seated.is_err() {
+    let gave = begun.and_then(|()| shares.session_for_a_carry(to, quest));
+    if gave.is_err() {
         if makes {
             let _ = shares.began_no_more(to, quest);
         }
         let _ = shares.asked_no_more(to, quest);
     }
-    seated
+    gave
 }
 
 /// Settles what the asks of a carry of `quest` to `to`, the last of
@@ -920,18 +920,18 @@ pub enum Owed {
 #[must_use]
 pub fn session_after(shares: &Places, (quest, from): (&str, &str), to: &str, owed: Owed) -> String {
     let by_hand = format!("`mycelium unshare {quest} --from {to}`");
-    let seat = format!("{to}'s seat on {quest}, given for this carry,");
+    let named = format!("{to}'s seat on {quest}, given for this carry,");
     let theirs = || {
         if shares.given(to, quest) {
-            format!("{seat} was given anew since, so it is left")
+            format!("{named} was given anew since, so it is left")
         } else {
-            format!("{seat} stands no more, so there is none to take away")
+            format!("{named} stands no more, so there is none to take away")
         }
     };
     let said = match owed {
         _ if !shares.given_a_session_for_a_carry(to, quest) => theirs(),
         Owed::Beside => format!(
-            "{seat} is left while another carry of it there is asked, which settles it \
+            "{named} is left while another carry of it there is asked, which settles it \
              once it is answered"
         ),
         Owed::Landed => format!(
@@ -940,7 +940,7 @@ pub fn session_after(shares: &Places, (quest, from): (&str, &str), to: &str, owe
         ),
         Owed::Nowhere => match shares.take_back_a_carrys(to, quest) {
             Ok(true) => {
-                let taken = format!("{seat} is taken back, since no session started there");
+                let taken = format!("{named} is taken back, since no session started there");
                 let began = shares.carry_began(to, quest);
                 match began.then(|| shares.began_no_more(to, quest)) {
                     Some(Err(error)) => format!(
@@ -952,7 +952,7 @@ pub fn session_after(shares: &Places, (quest, from): (&str, &str), to: &str, owe
             }
             Ok(false) => theirs(),
             Err(error) => format!(
-                "{seat} couldn't be taken back though no session started there, so take \
+                "{named} couldn't be taken back though no session started there, so take \
                  it back with {by_hand}: {error}"
             ),
         },
@@ -3649,7 +3649,7 @@ mod tests {
         assert_eq!(step, "share", "at its share step: {why}");
         assert!(
             why.contains("no mark could be made that this carry goes there")
-                && why.contains("waits in the handover here"),
+                && why.contains("waits in the handover on skiff"),
             "saying what stopped it and where the session's work is: {why}"
         );
         assert_eq!(
@@ -5613,7 +5613,7 @@ mod tests {
         places.offer(harbour, &[]).expect("shared from here");
         let mark = || fs::read(places.state.join("given/osprey").join(harbour)).ok();
         let (carried, by_hand) = (b"seat for a carry\n".to_vec(), b"seat\n".to_vec());
-        let seated = || {
+        let gives = || {
             let gave = session_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[]));
             format!("{gave:?}")
         };
@@ -5621,7 +5621,7 @@ mod tests {
         // By hand: with the carry's seat marked as one given by hand
         // is, this leg fails.
         assert_eq!(
-            (seated(), mark(), places.given_a_session("osprey", harbour)),
+            (gives(), mark(), places.given_a_session("osprey", harbour)),
             ("Ok(true)".to_owned(), Some(carried.clone()), true),
             "the seat a carry gives is a seat, marked as the carry's own"
         );
@@ -5641,7 +5641,7 @@ mod tests {
         // By hand: with a share that names the room leaving the
         // carry's mark, this leg fails.
         places.take_back("osprey", harbour).expect("taken back");
-        assert_eq!((seated(), mark()), ("Ok(true)".to_owned(), Some(carried)));
+        assert_eq!((gives(), mark()), ("Ok(true)".to_owned(), Some(carried)));
         places
             .offer_to("osprey", harbour, &[])
             .expect("shared again");
@@ -5656,7 +5656,7 @@ mod tests {
         places.take_back("osprey", harbour).expect("taken back");
         places.give("osprey", harbour).expect("given to read");
         assert_eq!(
-            (seated(), mark()),
+            (gives(), mark()),
             ("Ok(false)".to_owned(), Some(by_hand)),
             "a gift to read raised to a seat is the person's, as the gift was"
         );
@@ -5706,8 +5706,8 @@ mod tests {
             said.unwrap_or_default()
         };
         let stands = || {
-            let seated = places.given_a_session("osprey", harbour);
-            (seated, places.began("osprey", harbour))
+            let has = places.given_a_session("osprey", harbour);
+            (has, places.began("osprey", harbour))
         };
         let asking = places.state.join("asking").join("osprey").join(harbour);
 
@@ -6031,7 +6031,7 @@ mod tests {
             places.offer(quest, &[]).expect("shared from here");
         };
         // The carry is asked whatever the seat comes to.
-        let seated = |of: &str| {
+        let gives = |of: &str| {
             session_for_asked(&places, (of, "tern"), &machine, &Guarded::of(&[])).expect("asked");
             places.given("osprey", of)
         };
@@ -6048,7 +6048,7 @@ mod tests {
             .join(format!("{anchor}.unshared"));
         fs::write(stopped, "").expect("a person's stop");
         assert!(
-            !seated(anchor),
+            !gives(anchor),
             "a quest a person stopped sharing here is served to no link, whatever \
              ledger of it is left, so no seat is given on it"
         );
@@ -6059,7 +6059,7 @@ mod tests {
         held.keep().expect("kept as the quest above another");
         drop(held);
         assert!(
-            !seated(beacon),
+            !gives(beacon),
             "a quest shared here only for the quests under it is withheld from every \
              worker's link, so a seat on it would bring nothing home"
         );
@@ -6069,7 +6069,7 @@ mod tests {
         fs::create_dir_all(&handover).expect("a handover");
         fs::write(handover.join("id_ed25519"), "").expect("a key");
         assert!(
-            !seated(harbour),
+            !gives(harbour),
             "a machine seated on a quest may ask this one's handover of it by name, \
              so none is seated while a file there names a secret"
         );
@@ -6079,7 +6079,7 @@ mod tests {
         fs::remove_file(handover.join("id_ed25519")).expect("taken out");
         fs::write(places.scratch.join(harbour).join("token"), "").expect("beside");
         assert!(
-            seated(harbour) && places.given_a_session("osprey", harbour),
+            gives(harbour) && places.given_a_session("osprey", harbour),
             "with the secret taken out of the handover, the next ask seats it"
         );
 
@@ -6089,7 +6089,7 @@ mod tests {
         let unread = places.scratch.join(lagoon).join("handover").join(deep);
         fs::create_dir_all(unread).expect("a handover too deep");
         assert!(
-            !seated(lagoon),
+            !gives(lagoon),
             "nor while its handover can't be told free of secrets"
         );
 

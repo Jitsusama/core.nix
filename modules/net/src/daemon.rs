@@ -2,13 +2,16 @@
 //! daemon's file, the modem's status pages and what each receiver and
 //! printer eero lists says, and writes the home network's record whole to
 //! `$XDG_RUNTIME_DIR/net/network.json`, so a view never reads half of one.
-//! It listens only on its own socket and sends nothing but reads, one at a time and
-//! each given two seconds: the modem's pages, and a receiver's description
-//! and the SOAP actions that only ask (src/sources/sony.rs), each only at
-//! the receiver's own address and never following a redirect, and a
-//! printer's four status pages (src/sources/hp.rs), and each `HomeKit`
-//! accessory paired with this machine, over the session its pairing
-//! verifies (src/homekit/heard.rs). The switch
+//! It listens only on its own socket and sends nothing but reads, each
+//! given two seconds and each source's in turn: the modem's pages, a
+//! receiver's description and the SOAP actions that only ask
+//! (src/sources/sony.rs), each only at the receiver's own address and
+//! never following a redirect, a printer's four status pages
+//! (src/sources/hp.rs), an Apple TV's and a TV's own page, the app on a
+//! TV's screen, asked four at a time, a second each and none started past
+//! five seconds (src/television/apps.rs), and each `HomeKit` accessory paired with
+//! this machine, over the session its pairing verifies
+//! (src/homekit/heard.rs). The switch
 //! it reads from its reader's report, never from the switch itself, since
 //! signing in to the switch takes a password this account never holds.
 //! Each minute's swinging figures are kept for a day in
@@ -23,7 +26,6 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
-use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
@@ -37,8 +39,8 @@ use crate::awake;
 use crate::collect::{self, Said};
 use crate::history::{self, Moment};
 use crate::homekit::heard;
-use crate::model::{self, Kept, ScreenApp};
-use crate::record::Record;
+use crate::model::{self, Kept};
+use crate::record::{self, Record};
 use crate::room;
 use crate::serve as served;
 use crate::sources::{airplay, eero, hp, modem, samsung, sony, switch};
@@ -99,7 +101,8 @@ pub fn run() -> Result<(), String> {
     let eero = runtime.join("eero/home-network.json");
     fs::create_dir_all(runtime.join("net"))
         .map_err(|error| format!("can't make net's folder: {error}"))?;
-    let day = state_folder()?.join("day.jsonl");
+    let state = state_folder()?;
+    let day = state.join("day.jsonl");
     let socket = runtime.join("daemons/net.sock");
     let shared = Shared::new(served::DOMAIN, Box::new(|_| None));
     let held = served::Served::new(Arc::clone(&shared));
@@ -120,11 +123,12 @@ pub fn run() -> Result<(), String> {
     // Said once its socket is served, so health times each restart by it.
     eprintln!("net: ready in {} ms", started.elapsed().as_millis());
     let (agent, at_home) = agents();
-    // Each TV's last answer, so a minute it's silent keeps its name.
-    let mut tvs = samsung::Heard::new();
+    // Each TV's last answer, so a minute it's silent keeps its name, kept
+    // between runs so a TV asleep through an update keeps it too.
+    let (mut tv_file, mut tvs) = KeptTvs::recalled(&state);
     // What each TV's screen showed at the last look, and the agent its
     // apps are asked through.
-    let mut screens = BTreeMap::new();
+    let mut screens = apps::Screens::default();
     let screen_agent = apps::agent();
     // Whether the last minute's record took this machine as away, when
     // whatever answers at a TV's address is a stranger's.
@@ -152,10 +156,12 @@ pub fn run() -> Result<(), String> {
         let mut televisions = samsung::ask(&mut tvs, &heard, |address| {
             read_television(&at_home, address)
         });
-        if away {
-            screens.clear();
-        } else {
-            look_at_screens(&screen_agent, &mut screens, &mut televisions);
+        tv_file.keep(&tvs);
+        let looks = screens.look(&mut televisions, away, |address, last| {
+            apps::look(&screen_agent, address, last)
+        });
+        for said in looks {
+            eprintln!("{said}");
         }
         let thermostats = heard::ask(
             &mut accessories,
@@ -317,33 +323,67 @@ fn read_printer(agent: &Agent, address: &str) -> Result<hp::Answers, String> {
     Ok(answers)
 }
 
-/// Asks each TV that answered on this minute which app is on its screen,
-/// keeping what each showed in `screens` so the next look asks after those
-/// first. A TV in standby, silent or gone is asked nothing and forgotten,
-/// so the look once it wakes starts afresh; one that broke off through a
-/// look says no app this minute.
-fn look_at_screens(
-    agent: &Agent,
-    screens: &mut BTreeMap<String, apps::Screen>,
-    televisions: &mut [samsung::Asked],
-) {
-    screens.retain(|mac, _| televisions.iter().any(|tv| &tv.mac == mac));
-    for tv in televisions {
-        let on = matches!(&tv.reply, samsung::Reply::Page(page) if samsung::on_now(page));
-        let address = tv
-            .address
+/// The TVs heard, kept in the state folder between runs, and what was
+/// last written there.
+struct KeptTvs {
+    file: Record,
+    kept: String,
+}
+
+impl KeptTvs {
+    /// The file in `state`, and the TVs a daemon before this one kept.
+    fn recalled(state: &Path) -> (KeptTvs, samsung::Heard) {
+        let file = Record::named(
+            state.join("televisions.json"),
+            "the TVs heard",
+            "a TV asleep at the next start waits to wake for its name",
+        );
+        // No file holds no TV: none heard yet. One that can't be read
+        // costs only the names of TVs asleep at this start, and is
+        // written anew, or said as failing, at the next TV heard.
+        let text = fs::read_to_string(file.file()).ok();
+        let tvs = samsung::recalled(text.as_deref().unwrap_or_default());
+        let entries = text
             .as_deref()
-            .and_then(|at| at.parse::<IpAddr>().ok());
-        let last = screens.remove(&tv.mac).unwrap_or_default();
-        let (true, Some(address)) = (on, address) else {
-            continue;
+            .and_then(|text| serde_json::from_str::<BTreeMap<String, String>>(text).ok());
+        if let Some(entries) = &entries
+            && entries.len() > tvs.len()
+        {
+            eprintln!(
+                "net: {} of the TVs kept in {} aren't a TV's answer, so they're dropped",
+                entries.len() - tvs.len(),
+                file.file().display()
+            );
+        }
+        // Where the file is net's map of TVs, it stands as it is, so one
+        // holding what recalled refused is written anew at the first keep
+        // rather than kept as it was. Otherwise, as where there's none or
+        // one a later net kept in another shape, the TVs as they'd be
+        // written, so nothing is written until a TV says something, and
+        // a step back to this net doesn't empty a later one's file.
+        let kept = match (text, entries) {
+            (Some(text), Some(_)) => text,
+            _ => serde_json::to_string(&tvs).unwrap_or_default(),
         };
-        if let Ok(screen) = apps::look(agent, address, &last) {
-            tv.app = screen.on_screen.as_ref().map(|app| ScreenApp {
-                id: app.id.clone(),
-                name: app.name.clone(),
-            });
-            screens.insert(tv.mac.clone(), screen);
+        (KeptTvs { file, kept }, tvs)
+    }
+
+    /// Keeps `tvs` where they differ from the file, so it's written when
+    /// a TV says something new or the file held what wasn't a TV's
+    /// answer, and again each minute while a write fails.
+    fn keep(&mut self, tvs: &samsung::Heard) {
+        let Ok(text) = serde_json::to_string(tvs) else {
+            return;
+        };
+        if text == self.kept {
+            return;
+        }
+        let written = record::write(self.file.file(), &text);
+        if written.is_ok() {
+            self.kept = text;
+        }
+        if let Some(said) = self.file.heard(&written) {
+            eprintln!("{said}");
         }
     }
 }
@@ -427,3 +467,7 @@ fn read_receiver(agent: &Agent, address: &str) -> Result<sony::Answers, String> 
     answers.insert("description".into(), description);
     Ok(answers)
 }
+
+#[cfg(test)]
+#[path = "daemon_tests.rs"]
+mod tests;

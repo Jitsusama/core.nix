@@ -19,6 +19,12 @@ use crate::model::HomeNetwork;
 
 pub mod told;
 
+/// How long net's record may stand unwritten, in seconds of the machine
+/// awake, before what it says of a device is no longer taken as now: net
+/// writes it each minute it's awake, so three minutes is two writes
+/// missed.
+pub const STALE_AFTER: u64 = 180;
+
 /// What net says, each device by every hardware address net knows it by,
 /// in lower case, as eero lists them.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -125,6 +131,22 @@ impl Said {
             }
         }
         Said { devices }
+    }
+
+    /// The same, with each device said as not answering: what a record
+    /// net stopped writing says, since net isn't asking them, so a TV
+    /// heard on doesn't stay on, with its app, while net is stopped.
+    #[must_use]
+    pub fn unanswering(mut self) -> Said {
+        for device in self.devices.values_mut() {
+            if let Some(television) = &mut device.television {
+                television.answering = false;
+            }
+            if let Some(thermostat) = &mut device.thermostat {
+                thermostat.answering = false;
+            }
+        }
+        self
     }
 
     /// What net says of the device eero lists at `mac`, if anything.
@@ -238,6 +260,41 @@ mod tests {
             called("02:00:00:00:00:0d").as_deref(),
             Some("thermostat 1"),
             "a device net doesn't name was renamed"
+        );
+    }
+
+    #[test]
+    fn a_record_net_stopped_writing_says_no_device_answering() {
+        let record = json!({"devices": [
+            {"name": "Den TV", "macs": ["02:00:00:00:a0:02"], "television": {
+                "power": "on", "answering": true,
+                "app": {"id": "3201907018807", "name": "Netflix"},
+            }},
+            {"name": "Hall", "macs": ["02:00:00:00:a0:03"], "thermostat": {
+                "answering": true, "read_at": 100, "temperature_c": 21.5,
+            }},
+        ]});
+        let said = Said::read(&record);
+        let answering = |said: &Said| {
+            (
+                said.of("02:00:00:00:a0:02")
+                    .and_then(|device| device.television.as_ref())
+                    .and_then(Television::showing)
+                    .map(str::to_owned),
+                said.of("02:00:00:00:a0:03")
+                    .and_then(|device| device.thermostat.as_ref())
+                    .is_some_and(|thermostat| thermostat.answering),
+            )
+        };
+        assert_eq!(
+            answering(&said),
+            (Some("Netflix".to_owned()), true),
+            "a record read whole lost what its devices said"
+        );
+        assert_eq!(
+            answering(&said.unanswering()),
+            (None, false),
+            "an old record's TV or thermostat is said to answer"
         );
     }
 

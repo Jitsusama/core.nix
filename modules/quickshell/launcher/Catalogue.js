@@ -482,11 +482,11 @@ function followed(path, here) {
 }
 
 // One entry: its id, what it is, its words and where it sits as Joel reads
-// it, what it says now, whether only Joel's Return does it, and the words
-// it asks for, for one that takes them.
-function entry(row, id, within) {
+// it, what it says now, whether only Joel's Return does it (`held`, which
+// the launcher weighs by cost too), and the words it asks for, if any.
+function entry(row, id, within, held = disruptive(row)) {
     const out = { id, kind: kindOf(row), words: row.name, in: within.join(" \u203a "),
-        disruptive: disruptive(row) };
+        disruptive: held };
     if (typeof row.side === "string" && row.side !== "") {
         out.says = row.side;
     } else if (row.form && row.count) {

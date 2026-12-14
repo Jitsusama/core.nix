@@ -10,15 +10,16 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
-use crate::address::{capitals, entries, listed, shaped};
-use crate::session::{Session, is_set};
+use crate::address::{capitals, shaped};
+use crate::session::{Session, is_set, loaded, said_id};
 
 /// Who has something Joel can do now, by every name a session's presence
 /// might give them: a quest, or a session's own address (Waiting.standing);
-/// apart from those, the addresses of the sessions on other machines that
-/// say a to-do now (`sayers`), which only a presence's own address
-/// is matched to, since a folder or a quest may bear the same letters and
-/// be another's, and the quests those sessions keep (`kept`), which only
+/// apart from those, pi's ids for the sessions on other machines that
+/// say a to-do now (`sayers`), which only the id a presence says for its
+/// session is matched to, since an address is its quest's as often as
+/// its own and every session of a quest lists it, and the quests those
+/// sessions keep (`kept`), which only
 /// the quest a presence has loaded is matched to; and the instant that
 /// is judged at, which a want riding out its machine's
 /// redial is weighed by (`Session::rides`), with the sessions elsewhere he
@@ -39,10 +40,11 @@ impl JoelCan {
         self.names.contains(name)
     }
 
-    /// Whether the session whose own address is `address` says a to-do
-    /// now on another machine.
-    pub fn said_by(&self, address: &str) -> bool {
-        self.sayers.contains(address)
+    /// Whether the session pi knows by `id` says a to-do now on another
+    /// machine. No sayer is held without an id (`said_in`), so a
+    /// presence that says none is nobody's sayer.
+    pub fn said_by(&self, id: &str) -> bool {
+        self.sayers.contains(id)
     }
 
     /// Whether a session on another machine says a to-do now on `quest`,
@@ -102,28 +104,34 @@ impl JoelCan {
     /// could name one) bears a quest and an owner in that session's own
     /// words. Counted as the folder's, a far session that named another
     /// quest made every session of that quest read as waiting on him
-    /// (0AC8C136, 2026-12-14). Such a record counts only for its
-    /// sayer, by its own address, and for its quest where the
-    /// sayer keeps it (`quest_of`); one nobody can be named for counts
-    /// for nothing, and so does one whose sayer goes by no address's
-    /// shape, a quest's name among them. The sayer is kept apart from
-    /// the names (`sayers`): among them, every session that owned a
-    /// folder or a quest of the sayer's letters read as waiting on him
-    /// too (a council, 2026-12-14). Its address is taken as said: a
-    /// presence's own address is matched to it letter for letter
-    /// (`asks_joel`), so one in small letters keeps no quest that
-    /// capitals name. The quest it keeps is kept apart as well (`kept`),
+    /// (0AC8C136, 2026-12-14). Such a record counts only for the
+    /// session that said it, by pi's id for it (`said_in`), and for its
+    /// quest where the sayer keeps it (`quest_of`); one nobody can be
+    /// named for counts for nothing, and so does one whose sayer goes
+    /// by no address's shape, a quest's name among them. The sayer is
+    /// kept apart from the names (`sayers`): among them, every session
+    /// that owned a folder or a quest of the sayer's letters read as
+    /// waiting on him too (a council, 2026-12-14). It is held by its
+    /// session's id and not by its address: the address a record goes
+    /// by is the first its presence lists, a presence lists its
+    /// quest's first and its own last, and matched by that first, a
+    /// to-do one session of a quest said counted for every session of
+    /// it (two councils, that day). The address is still taken as said
+    /// for the quest it keeps, letter for letter, so one in small
+    /// letters keeps no quest that capitals name. The quest it keeps
+    /// is kept apart as well (`kept`),
     /// and matched only to the quest a presence has loaded: a quest
     /// minted bare is spelt as its keeper's address, so among the names
     /// those letters reached every session that owned a folder so
     /// named, the same fault by another road (a later council, that
     /// day).
     ///
-    /// Both words weighed for a far record are its sayer's own, the
-    /// address it goes by and the quest it names, so a session
-    /// elsewhere that says another keeper's letters for its address
-    /// counts for that keeper's quest. Nothing here can tell: the node
-    /// takes an address from a presence as said.
+    /// Every word weighed for a far record is its sayer's own, the
+    /// address it goes by, the id it says and the quest it names, so a
+    /// session elsewhere that says another keeper's letters for its
+    /// address counts for that keeper's quest, and one that says
+    /// another session's id counts for that session. Nothing here can
+    /// tell: the node takes a presence as said.
     pub fn from_to_dos<'a>(records: impl IntoIterator<Item = &'a Value>) -> Self {
         let mut names = HashSet::new();
         let mut sayers = HashSet::new();
@@ -134,7 +142,7 @@ impl JoelCan {
             }
             let quest = quest_of(record);
             if far(record) {
-                sayers.extend(sayer(record).map(str::to_owned));
+                sayers.extend(said_in(record).map(str::to_owned));
                 kept.extend(quest.map(str::to_owned));
                 continue;
             }
@@ -178,6 +186,17 @@ fn far(record: &Value) -> bool {
 fn sayer(record: &Value) -> Option<&str> {
     let of = record.get("of").and_then(Value::as_str)?;
     of.split('/').next().filter(|sayer| shaped(sayer))
+}
+
+/// Pi's id for the session on another machine that said a to-do: what
+/// `of` holds after its first slash, where an address of an address's
+/// shape stands before it, as the to-do daemon names a sayer only where
+/// it has both (modules/to-do's acts.rs). One written with no slash,
+/// or with nothing after it, names no session.
+fn said_in(record: &Value) -> Option<&str> {
+    let of = record.get("of").and_then(Value::as_str)?;
+    let (address, id) = of.split_once('/')?;
+    (shaped(address) && !id.is_empty()).then_some(id)
 }
 
 /// The address the harness keeps a quest's file by: its id's last part,
@@ -243,9 +262,10 @@ pub fn asks_a_secret(wants: &Value) -> bool {
 /// stands only while its quest, or the session itself, has something he
 /// can do now (`joel_can`), since a presence mirrors every item it keeps,
 /// ready or not: by a name it owns or an address it goes by, or, for a
-/// to-do it says on another machine, by its own address alone (`own`),
-/// never by a name it owns, and for one the keeper of its quest says
-/// there, by the quest it has loaded alone (`loaded`). The folder's own
+/// to-do it says on another machine, by pi's id for it alone
+/// (session.rs's `said_id`), never by a name it owns or an address it
+/// lists, and for one the keeper of its quest says there, by the quest
+/// it has loaded alone (session.rs's `loaded`). The folder's own
 /// to-dos keep counting by any address listed: their names are this
 /// machine's own record, not a far session's word. A question is
 /// his whoever carries its session: the
@@ -293,44 +313,12 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
                 || names("addresses")
                     .filter(|name| shaped(name))
                     .any(|name| joel_can.contains(name))
-                || joel_can.said_by(own(presence))
+                || joel_can.said_by(said_id(presence))
                 || joel_can.kept_elsewhere(loaded(presence))
         }
         Some(SECRET_ASK) => false,
         _ => true,
     }
-}
-
-/// The address a presence goes by as its own, by the two readings a
-/// session's is made of (`Session::address`, which a case holds this
-/// to over every shape it lists): the first entry of its `addresses`
-/// where that is a list and the entry an address, or none. One it
-/// lists after is a weaker claim and may be another session's own, so
-/// a to-do that session says elsewhere counted for a session here that
-/// said nothing (a council, 2026-12-14). Read by a pointer, a record's
-/// key "0" was taken for a first entry, which no other reader of a
-/// presence takes (the next council, that day).
-fn own(presence: &Value) -> &str {
-    let session = presence
-        .get("session")
-        .and_then(Value::as_str)
-        .unwrap_or("");
-    entries(session, presence.get("addresses"))
-        .first()
-        .and_then(|entry| listed(session, entry))
-        .unwrap_or("")
-}
-
-/// The quest a presence says it has loaded, as a session's own is read
-/// (`Session::quest`, which a case holds this to): its questInfo's id,
-/// else the older `quest`, and never one of its `owns`, which also
-/// names its folder, its repositories and its groups.
-fn loaded(presence: &Value) -> &str {
-    presence
-        .pointer("/questInfo/id")
-        .and_then(Value::as_str)
-        .or_else(|| presence.get("quest")?.as_str())
-        .unwrap_or("")
 }
 
 /// The one answer a look asking nothing back offers, saying it was seen

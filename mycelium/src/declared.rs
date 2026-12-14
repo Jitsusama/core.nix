@@ -24,18 +24,23 @@ use crate::hold::start::Kit;
 use crate::offer::Costs;
 use crate::placement::Need;
 
+mod basin;
 pub mod for_a_person;
 mod keeper;
 mod kept_sealed;
 mod raw;
 mod seal;
+mod surfaces;
 mod trees;
 
+use basin::basin_or_none;
 use for_a_person::{called_or_none, costs_or_none};
 pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
 pub(crate) use seal::{sealed, trusted};
+pub use surfaces::ProvesSurfaces;
+use surfaces::proves_or_none;
 pub use trees::Trees;
 use trees::trees_or_none;
 
@@ -341,6 +346,16 @@ pub struct Declared {
         deserialize_with = "carry_takes_or_none"
     )]
     pub carry_takes: Option<String>,
+    /// What a node here proves a surface by, as a sprout says which
+    /// of the person's surfaces asks it ([`ProvesSurfaces`]); none
+    /// where it declares none, and where it says so in a shape this
+    /// build doesn't read.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "proves_or_none"
+    )]
+    pub proves_surfaces: Option<ProvesSurfaces>,
 }
 
 /// The name of the file beside a machine's configuration that says
@@ -1080,26 +1095,6 @@ where
         .collect())
 }
 
-/// The longest name a basin is read by, a DNS label's.
-const BASIN_LONGEST: usize = 63;
-
-/// A basin as declared, or none where it isn't a name as a DNS label is
-/// one, lower-case letters, digits and hyphens, at most 63 of them,
-/// starting and ending with no hyphen, which spoils only the basin, never
-/// the rest of what's declared.
-fn basin_or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<String>, D::Error> {
-    Ok(Option::<serde_json::Value>::deserialize(said)?
-        .and_then(|basin| basin.as_str().map(str::to_owned))
-        .filter(|name| {
-            (1..=BASIN_LONGEST).contains(&name.len())
-                && !name.starts_with('-')
-                && !name.ends_with('-')
-                && name
-                    .bytes()
-                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-        }))
-}
-
 /// One machine within another, as either declares it: the other machine,
 /// and the file, shared between the two, in which the host says its power
 /// and room.
@@ -1717,6 +1712,7 @@ mod tests {
     mod fells;
     mod for_a_person;
     mod on_no_pipe;
+    mod surfaces;
     use std::os::unix::fs::PermissionsExt;
 
     use super::*;

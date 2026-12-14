@@ -143,6 +143,62 @@ fn those_a_cell_started_are_listed_under_a_heading_of_their_own() {
 }
 
 #[test]
+fn who_started_a_cell_is_its_records_word_else_the_orchestrator_it_names() {
+    let by = |address: &str| {
+        let page = contract::made(&format!("cell/{address}"), &[]);
+        page[&format!("row:cell/{address}:started-by")]["row"]["side"][0]["said"].clone()
+    };
+    assert_eq!(
+        (by("TIDE01"), by("REEF02"), by("SKIF01")),
+        (json!("you"), json!("Tide Tables"), json!("\u{2026}")),
+        "the record's word; else the cell its presence says orchestrates it; else unread"
+    );
+    let inputs = contract::inputs_but(|realm| {
+        realm["session"]["s-reef02"]["started_by"] = json!("reef02");
+        realm["session"]["s-nets01"]["presence"]["orchestratedBy"] = json!("nets01");
+        for (session, started, leads) in [
+            ("s-lamp02", "joel", "TIDE01"),
+            ("s-chan01", "not an address", "TIDE01"),
+            ("s-kelp01", "", "TIDE01"),
+            ("s-hlog01", "", "Joel"),
+        ] {
+            realm["session"][session]["started_by"] = json!(started);
+            realm["session"][session]["presence"]["orchestratedBy"] = json!(leads);
+        }
+    });
+    let by = |address: &str| {
+        let page = contract::made_of(&inputs, &format!("cell/{address}"), &[]);
+        page[&format!("row:cell/{address}:started-by")]["row"]["side"][0]["said"].clone()
+    };
+    assert_eq!(
+        (by("REEF02"), by("NETS01")),
+        (json!("Tide Tables"), json!("\u{2026}")),
+        "no cell starts itself: its own address is passed over, in any case"
+    );
+    assert_eq!(
+        (by("LAMP02"), by("CHAN01"), by("KELP01"), by("HLOG01")),
+        (
+            json!("you"),
+            json!("Tide Tables"),
+            json!("Tide Tables"),
+            json!("\u{2026}")
+        ),
+        "the record's word over its orchestrator; a word of no address's shape gives way to \
+         it; and a presence, the session's own writing, can't say he started it"
+    );
+}
+
+#[test]
+fn a_pages_headline_says_what_its_cells_row_does_how_full_first() {
+    let head = contract::made("cell/KELP01", &[])["head:cell/KELP01"]["head"]["said"].clone();
+    assert_eq!(
+        head,
+        json!("84% full \u{b7} answered \u{b7} quiet"),
+        "the words its row says at its right wherever it is listed, in their order"
+    );
+}
+
+#[test]
 fn past_twelve_it_started_the_rest_fold_to_a_place_of_their_own() {
     let inputs = contract::inputs_but(|realm| {
         let like = realm["session"]["s-reef02"].clone();
@@ -348,14 +404,15 @@ fn a_drawer_leads_with_what_he_asked_and_its_answer_and_names_one_unread() {
         read.get("reads").is_none(),
         "and names nothing left to read: {read}"
     );
+    // After how full it is, which leads any row past four-fifths.
     let row = |inputs: &crate::inputs::Inputs| {
-        contract::made_of(inputs, "cells", &[])["row:cells:cell:KELP01"]["row"]["side"][0]["said"]
+        contract::made_of(inputs, "cells", &[])["row:cells:cell:KELP01"]["row"]["side"][1]["said"]
             .clone()
     };
     assert_eq!(
         (row(&contract::inputs()), row(&answer_read())),
         (json!("answered"), json!("quiet")),
-        "its row says first that it answered, until he has read it"
+        "its row says that it answered ahead of how it stands, until he has read it"
     );
 }
 
@@ -387,9 +444,9 @@ fn a_talk_still_on_its_way_says_how_far_it_has_come_on_its_row_and_in_its_drawer
     );
     let row = &contract::made_of(&inputs, "cells", &[])["row:cells:cell:KELP01"]["row"];
     assert_eq!(
-        row["side"][0],
+        row["side"][1],
         json!({"said": "reading", "keep": 3}),
-        "its row says the stage first, so what he said is seen to have landed"
+        "its row says the stage ahead of how it stands, so what he said is seen to have landed"
     );
 }
 

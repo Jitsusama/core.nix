@@ -283,7 +283,14 @@ fn phone() -> Value {
 fn a_tv_eero_no_longer_knows_is_forgotten() {
     let mut tvs = Heard::new();
     let both = Ok::<Value, String>(json!({"devices": [listing(), other()]}));
-    ask(&mut tvs, &both, |_| Reply::Page(answer()));
+    // Each TV gives its own hardware address, as a TV does.
+    ask(&mut tvs, &both, |address| {
+        Reply::Page(if address == ADDRESS {
+            answer()
+        } else {
+            answer().replace(MAC, OTHER)
+        })
+    });
     let one = Ok::<Value, String>(json!({"devices": [other()]}));
     ask(&mut tvs, &one, |_| silent());
     let kept = tvs.keys().collect::<Vec<_>>();
@@ -560,8 +567,9 @@ fn an_answer_that_isnt_json_is_never_remembered() {
 #[test]
 fn an_odd_tv_beside_one_answering_leaves_the_source_answering() {
     let mut heard = Heard::new();
-    remember(&mut heard, OTHER.into(), Reply::Page(answer()));
-    let odd = answer().replace(A_TV, "Samsung Soundbar");
+    let others = answer().replace(MAC, OTHER);
+    remember(&mut heard, OTHER.into(), Reply::Page(others.clone()));
+    let odd = others.replace(A_TV, "Samsung Soundbar");
     let (source, found) = read(
         vec![
             remember(&mut heard, OTHER.into(), Reply::Page(odd)),
@@ -589,6 +597,86 @@ fn a_tv_is_on_now_only_where_its_own_answer_says_on() {
         ("not json", "not JSON"),
     ] {
         assert!(!on_now(said), "a TV {why} is on");
+    }
+}
+
+#[test]
+fn the_tvs_a_daemon_kept_are_recalled_but_what_isnt_its_own_tvs_answer() {
+    let soundbar = answer().replace(A_TV, "Samsung Soundbar");
+    let kept = serde_json::to_string(&Heard::from([
+        (MAC.to_owned(), answer()),
+        (OTHER.to_owned(), soundbar),
+        // Kept under one box, though it says it's another.
+        ("02:00:00:00:00:93".to_owned(), answer()),
+    ]))
+    .expect("the TVs write");
+    assert_eq!(
+        recalled(&kept),
+        Heard::from([(MAC.to_owned(), answer())]),
+        "a TV kept is lost, or a soundbar's or another box's answer is taken for its TV's"
+    );
+    for broken in ["", "not json", "[1, 2]", r#"{"02:00:00:00:00:90": 7}"#] {
+        assert!(recalled(broken).is_empty(), "{broken:?} recalled a TV");
+    }
+}
+
+#[test]
+fn a_strangers_tv_at_the_tvs_address_is_never_remembered_as_it() {
+    // Away from home, another TV answers at the address eero gave the
+    // home's, saying its own hardware address.
+    let mut tvs = Heard::new();
+    let eero = Ok::<Value, String>(json!({"devices": [listing()]}));
+    let asked = ask(&mut tvs, &eero, |_| {
+        Reply::Page(answer().replace(MAC, OTHER))
+    });
+    assert!(
+        tvs.is_empty() && asked.iter().all(|one| one.earlier.is_none()),
+        "a stranger's TV was kept as the home's: {:?}",
+        tvs.keys().collect::<Vec<_>>()
+    );
+    ask(&mut tvs, &eero, |_| Reply::Page(answer()));
+    let kept = tvs.keys().collect::<Vec<_>>();
+    assert_eq!(kept, [MAC], "the TV's own answer isn't kept");
+}
+
+#[test]
+fn a_strangers_tv_at_the_tvs_address_never_renames_it_for_the_minute() {
+    let mut heard = Heard::new();
+    remember(&mut heard, MAC.into(), Reply::Page(answer()));
+    let stranger = answer().replace(MAC, OTHER).replace("Living Room", "Lobby");
+    let asked = remember(&mut heard, MAC.into(), Reply::Page(stranger));
+    let (source, found) = read(vec![asked], NOW);
+    let [tv] = found.as_slice() else {
+        panic!("the TV should be kept as one: {found:?}");
+    };
+    assert_eq!(
+        (tv.name.as_deref(), tv.television.answering, &tv.detail),
+        (Some("Living Room"), false, &None),
+        "the stranger's answer was said as the home TV's"
+    );
+    assert_eq!(
+        source.and_then(|source| source.reason),
+        Some("Living Room: a TV answers there by another's hardware address".into()),
+        "the stranger isn't said"
+    );
+}
+
+#[test]
+fn a_tv_answers_as_itself_only_by_its_own_hardware_address() {
+    // A TV says its address in capitals; eero lists it in small letters.
+    let shouting = answer().replace(MAC, "02:00:00:00:00:AB");
+    assert!(answered_by(&answer(), MAC), "the TV isn't itself");
+    assert!(
+        answered_by(&shouting, "02:00:00:00:00:ab"),
+        "its address in capitals isn't its own"
+    );
+    let unsaid = answer().replace("wifiMac", "wiredMac");
+    for (said, why) in [
+        (answer().replace(MAC, OTHER), "another's address"),
+        (unsaid, "no address"),
+        ("not json".to_owned(), "no JSON"),
+    ] {
+        assert!(!answered_by(&said, MAC), "an answer with {why} is the TV's");
     }
 }
 

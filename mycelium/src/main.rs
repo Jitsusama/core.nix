@@ -8004,7 +8004,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         given,
         ..
     } = sharing;
-    let gift = if seat { Gift::Seat } else { given.gift() };
+    let gift = if seat { Gift::Session } else { given.gift() };
     let (_, membership, shares) = open(here, realm)?;
     let Some(to) = to else {
         return writeln!(io::stdout().lock(), "{}", shares.offer(&quest, &scratch)?);
@@ -8053,8 +8053,8 @@ fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
 fn writing_stays(shares: &Places, (to, quest): (&str, &str), gift: Gift) {
     let given_a_session = shares.given_a_session(to, quest);
     match (gift, given_a_session) {
-        (Gift::Seat, true) => {}
-        (Gift::Seat, false) => tell!(
+        (Gift::Session, true) => {}
+        (Gift::Session, false) => tell!(
             "mycelium: {quest} stays given to {to} to write whole, as it was: --seat \
              narrows no writing. `mycelium share {quest} --to {to} --wait --read` takes \
              it back, and --seat after that gives the seat alone"
@@ -8123,12 +8123,12 @@ fn given_as(
                  machine from now"
             );
         }
-        Gift::Stands | Gift::Seat if writes_it(shares, to, quest) => {
+        Gift::Stands | Gift::Session if writes_it(shares, to, quest) => {
             writing_stays(shares, (to, quest), gift);
         }
         // The seat's mark is written over the attachments', a seat
         // being sent what a plain reader is.
-        Gift::Seat if shares.given_attachments(to, quest) => tell!(
+        Gift::Session if shares.given_attachments(to, quest) => tell!(
             "mycelium: {quest}'s attachments are given to {to} whole no longer, as it is \
              given a seat: those over 256 KiB stay on this machine from now"
         ),
@@ -8174,7 +8174,7 @@ fn given_as(
     shares.offer_to(to, quest, scratch)?;
     match gift {
         Gift::Write => shares.give_to_write(to, quest),
-        Gift::Seat => shares.give_a_session(to, quest),
+        Gift::Session => shares.give_a_session(to, quest),
         _ => Ok(()),
     }
 }
@@ -8614,6 +8614,7 @@ fn sprout(
         quest: asked.quest,
         unattended: asked.unattended.into(),
         once: None,
+        surface: None,
     };
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
@@ -8868,8 +8869,7 @@ fn taken_as(asked: &mut Sprout, took: Option<&str>) {
 /// with none too, and goes to the node as it was said: only that it
 /// is asked so is said here, and the repository is answered, as a
 /// place says what its checkout fetches from, for what is said where
-/// the node refuses it ([`refused_by`]). Any other sprout answers
-/// none.
+/// the node refuses it ([`refused_by`]). Any other sprout answers none.
 fn with_none(
     asked: &mut Sprout,
     judged: &mycelium::sprout::Sprouted,

@@ -1144,6 +1144,11 @@
       "place": "cells",
       "side": [
         {
+          "hue": "warning",
+          "keep": 4,
+          "said": "84% full"
+        },
+        {
           "keep": 3,
           "said": "answered"
         },
@@ -8544,6 +8549,11 @@
       "place": "lens/costliest",
       "side": [
         {
+          "hue": "warning",
+          "keep": 4,
+          "said": "84% full"
+        },
+        {
           "keep": 3,
           "said": "answered"
         },
@@ -9365,6 +9375,11 @@
       "order": 7168,
       "place": "lens/heaviest",
       "side": [
+        {
+          "hue": "warning",
+          "keep": 4,
+          "said": "84% full"
+        },
         {
           "keep": 3,
           "said": "answered"

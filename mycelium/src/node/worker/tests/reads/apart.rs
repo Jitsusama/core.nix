@@ -199,6 +199,8 @@ fn an_answer_made_as_its_hold_says_strict_is_not_sent() {
                 .is_some_and(|why| why.contains("has said since this connection opened")),
             "what was made is kept from a hold that has said strict since: {read}"
         );
+        // `far::a_strict_hold_refused_a_quest_is_told_whom_to_say_what_its_work_needs`
+        // holds these words whole, so the constant stands for them here.
         assert!(
             read["Err"]
                 .as_str()

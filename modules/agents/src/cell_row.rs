@@ -239,7 +239,8 @@ fn noted(realm: &Realm, cell: &Cell, title: &str) -> String {
     }
 }
 
-/// How a cell's row says it stands, first on its side: its standing's
+/// How a cell's row says it stands, on its side after how full it is
+/// and what it answered: its standing's
 /// word, in the standing's role where that says something is wrong. One
 /// waiting its turn in the machine's queue says its place in line where
 /// another says it is moving, as today's row of it does: how long it
@@ -260,6 +261,21 @@ fn stood(realm: &Realm, cell: &Cell) -> Value {
         stands["hue"] = json!(wrong);
     }
     stands
+}
+
+/// How full a cell's context is, for its row's side to lead with: only
+/// at or past four-fifths, where its row may wear the warning for it, since
+/// ink with no word can't be read. Said at the highest keep, so it is
+/// the last to go from a narrow row. Not of one ended, whose context
+/// is gone, nor of one out of reach, whose record is from before.
+fn full(realm: &Realm, cell: &Cell) -> Option<Value> {
+    if matches!(cell.stands, Standing::Ended | Standing::Unreachable) {
+        return None;
+    }
+    let usage = (cell.session.presence()).and_then(|presence| presence.get("usage"));
+    Some(figures::full(usage, &realm.inputs.words.agents))
+        .filter(|full| !full.is_empty())
+        .map(|full| json!({"said": full, "keep": 4, "hue": "warning"}))
 }
 
 /// The role a cell's row wears: its standing's where that says something
@@ -370,8 +386,9 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
         Form::Lasted
     };
     let lasted = since(cell, realm).map(|at| time::at(at, form));
-    // An answer he hasn't read leads, as today's row of it says first,
-    // wherever the cell is listed: it is his to read. Else how far a
+    // An answer he hasn't read comes ahead of how the cell stands, as
+    // today's row of it says, wherever the cell is listed: it is his to
+    // read. Else how far a
     // talk of his has come, so what he said is seen to have landed.
     // Only of a live cell: one ended that went by the same address
     // answered nothing.
@@ -383,7 +400,8 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
         .map(|_| words.agents.word("answered"))
         .or_else(|| waits.map(|talk| words.talk_stages.word(&talk.stage)))
         .map(|said| json!({"said": said, "keep": 3}));
-    let side: Vec<Value> = (answered.into_iter())
+    let side: Vec<Value> = (full(realm, cell).into_iter())
+        .chain(answered)
         .chain(std::iter::once(stands))
         .chain(lasted)
         .collect();
