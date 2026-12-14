@@ -108,6 +108,7 @@ mod nix_builds;
 mod nix_database;
 #[cfg(target_os = "linux")]
 mod notices;
+#[cfg(target_os = "linux")]
 mod notices_gave_way;
 #[cfg(target_os = "linux")]
 mod notices_plain;
