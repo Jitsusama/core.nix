@@ -76,11 +76,15 @@
           ? 'its dialog is closedby="none", which no Escape closes: leave closedby out'
           : "its dialog isn't modal, which no Escape closes: open it by showModal()";
       }
-      const up = (root) =>
-        [...root.querySelectorAll("*")].flatMap((element) => [
-          ...(element.matches(layers) ? [element] : []),
-          ...(element.shadowRoot === null ? [] : up(element.shadowRoot)),
-        ]);
+      const up = (root) => {
+        const found = [...root.querySelectorAll(layers)];
+        for (const element of root.querySelectorAll("*")) {
+          if (element.shadowRoot !== null) {
+            found.push(...up(element.shadowRoot));
+          }
+        }
+        return found;
+      };
       const beside = up(document).some(
         (layer) => !(passed(layer) || layer.contains(heading)),
       );
