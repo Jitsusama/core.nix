@@ -156,7 +156,14 @@ pub fn sample(proc: &Path) -> Vec<Sample> {
         .filter_map(|entry| {
             let pid: u32 = entry.file_name().to_str()?.parse().ok()?;
             let dir = entry.path();
-            let stat = fs::read_to_string(dir.join("stat")).ok()?;
+            // A process names itself in bytes of its own choosing, which
+            // `stat` says as they are: read as text, a name that is none
+            // fails the read and its writer goes unseen. Each byte that
+            // is no text is said as the mark that stands for one. A
+            // process gone since it was listed has no stat to read, and
+            // is none to sample.
+            let stat = fs::read(dir.join("stat")).ok()?;
+            let stat = String::from_utf8_lossy(&stat);
             let (open, close) = (stat.find('(')?, stat.rfind(')')?);
             let name = stat.get(open + 1..close)?.to_owned();
             // Fields from the state (the third) on; field n is at n - 3.

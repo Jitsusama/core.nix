@@ -57,6 +57,33 @@ fn the_writer_of_more_than_half_the_recent_writes_is_found() {
     );
 }
 
+// A process names itself in up to fifteen bytes of its own choosing,
+// and `stat` says them as they are. Read as text, a name that is none
+// failed the read, and the process went unseen: never the top writer,
+// never named in a notice and never frozen.
+#[test]
+fn a_writer_whose_name_isnt_text_is_sampled_all_the_same() {
+    let proc = tempfile::tempdir().unwrap();
+    process(proc.path(), 10, 1, "dd", 3 * GIB);
+    let stat = proc.path().join("10/stat");
+    let text = std::fs::read(&stat).unwrap();
+    let at = text.iter().position(|byte| *byte == b'(').unwrap();
+    let mut raw = text[..=at].to_vec();
+    raw.extend_from_slice(b"d\xffd");
+    raw.extend_from_slice(&text[at + 3..]);
+    std::fs::write(&stat, raw).unwrap();
+    let read = sample(proc.path());
+    let seen = read
+        .iter()
+        .map(|one| (one.pid, one.name.as_str(), one.written));
+    assert_eq!(
+        seen.collect::<Vec<_>>(),
+        [(10, "d\u{fffd}d", 3 * GIB)],
+        "a process whose name isn't text went unsampled, or its name's bytes that are \
+         no text weren't said as the mark that stands for one"
+    );
+}
+
 #[test]
 fn no_one_writer_of_an_even_split_is_dominant() {
     let proc = tempfile::tempdir().unwrap();

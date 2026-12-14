@@ -1193,7 +1193,10 @@ or launchd, and [`home.nix`][2] the account's.
   at a mebibyte a second or more, with a file open on that disk: it and its
   descendants move into a scope of their own, which is frozen. The
   scope is described by the writer's name, quoted, since a process
-  names itself and `systemctl status` draws what it is told. A freeze
+  names itself and `systemctl status` draws what it is told. A
+  writer is one whatever bytes it names itself in: a name that isn't
+  UTF-8 is read with U+FFFD where it isn't, where reading it as text
+  left its process unseen, never named and never frozen. A freeze
   systemd cancels is asked for again, as systemd may cancel one while a
   writer just moved in settles. A freeze given up on counts as frozen
   while systemd says the scope is freezing, as one slower than the guard
