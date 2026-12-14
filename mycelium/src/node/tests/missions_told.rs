@@ -284,7 +284,7 @@ async fn a_session_whose_presence_left_is_told_anew_when_it_comes_back_failing_t
 // file being written again: its session is let go as one whose
 // presence went, and is told of anew when its file reads.
 #[tokio::test(start_paused = true)]
-async fn a_session_whose_file_a_whole_reading_left_out_is_not_told_anew_when_it_reads_again() {
+async fn a_session_whose_file_whole_readings_left_out_is_told_anew_only_after_ten_minutes_unread() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     stands(&store, "s-reef", &two_keys());
