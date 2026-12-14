@@ -15,11 +15,32 @@ use super::super::reads::{client_of, worker_machine as machine_saying};
 use super::super::{Client, said_starting};
 use super::worker_machine;
 use crate::node::Shared;
-use crate::node::tests::{P4242, P4343, alone_with};
+use crate::node::tests::{P4242, alone_with};
 use crate::store::memory::Memory;
 
 /// How long a case waits for a line before failing, rather than for good.
 const PATIENCE: Duration = Duration::from_secs(10);
+
+/// The program [`ALONE`] holds, which no other case of the program
+/// names.
+const P4949: u32 = crate::stand_in::pid(4949).cast_unsigned();
+
+/// A hold no other case of the program keeps, so the line the log says
+/// of it once a minute is said for this file's case alone.
+const ALONE: &str = "5e115e15";
+
+/// Keeps [`ALONE`] in the held folder `dir`'s worker machine reads, as
+/// that machine keeps its own two, held by [`P4949`].
+fn kept_alone(dir: &std::path::Path) {
+    let held = dir.join("held");
+    let keeps = json!({
+        "id": ALONE, "command": ["pi"], "folder": dir, "holder": std::process::id(),
+        "pid": P4949, "parked": false, "since": "2026-11-28T06:00:00Z",
+    });
+    let record = keeps.to_string();
+    std::fs::write(held.join(format!("{ALONE}.json")), record).expect("its record is written");
+    std::fs::write(held.join(format!("{ALONE}.sock")), "").expect("its socket stands");
+}
 
 /// The ask of how this node's own machine is reached, and each move.
 fn its_machine() -> Value {
@@ -39,9 +60,11 @@ async fn a_session_in_a_hold_senses_the_node_through_the_worker_socket() {
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.path().join("worker").join("socket");
-    // A hold no other case here senses by, since the log says a line
-    // once a minute, so another case's ask would leave this one unsaid.
-    let given = worker_machine(dir.path(), Some(P4343), false);
+    // A hold of this case's own, since the log says a line once a
+    // minute for the whole program, so another case's ask by the same
+    // hold would leave this one unsaid.
+    let given = worker_machine(dir.path(), Some(P4949), false);
+    kept_alone(dir.path());
     let (stop, node) = alone_with(&store, &socket, given);
     tokio::task::spawn_blocking(move || {
         let mut place = Client::connect(&worker).patient(PATIENCE);
@@ -68,8 +91,10 @@ async fn a_session_in_a_hold_senses_the_node_through_the_worker_socket() {
     .await
     .expect("the worker's side ran");
     assert_eq!(
-        said_starting("b0b0d1ce, held here, senses"),
-        ["b0b0d1ce, held here, senses what the node reads of its own machine"],
+        said_starting(&format!("{ALONE}, held here, senses")),
+        [format!(
+            "{ALONE}, held here, senses what the node reads of its own machine"
+        )],
         "said by its hold, with no word of the ask; its node's sessions run as its own account"
     );
     drop(stop);
