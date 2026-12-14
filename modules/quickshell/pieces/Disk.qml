@@ -145,6 +145,10 @@ Piece {
                 : last.end === "exhausted" ? "nothing more is safe to take"
                 : last.end === "stalled" ? "deleting stopped freeing space"
                 : last.end === "relisting" ? "Nix's garbage is to be listed again"
+                // A pass that only gave way is no stop of the guard's own:
+                // its status names what it gave way to.
+                : typeof last.gave_way === "string"
+                    ? `its last pass gave way to ${last.gave_way}`
                 : `its last pass ${last.end}`);
         }
         if (silent)
