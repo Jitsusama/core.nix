@@ -80,8 +80,9 @@ use super::secret_asks::Group;
 use super::{Shared, entries_shape, recall, write};
 use crate::run::{BACKLOG, PIECE};
 use crate::store::Store;
-use crate::wire::{Entered, Entries, EntriesFor, Reply, Request, Response};
+use crate::wire::{Entered, Entries, EntriesAs, EntriesFor, Reply, Request, Response};
 
+mod as_session;
 mod carried;
 mod last_word;
 mod untaken;
@@ -532,7 +533,7 @@ impl<S: Store> Shared<S> {
         let Ok(turn) = Arc::clone(turns).try_acquire_owned() else {
             return Err(busy());
         };
-        let said = (self.asks.entries(&machine, asked).await)
+        let said = (self.asks.entries(&machine, asked, None).await)
             .map_err(|why| format!("that session runs on {machine}: {why}"))?;
         Ok(Begun {
             machine,
@@ -686,6 +687,9 @@ pub(super) enum Asked {
     /// The end of a link's, for the machine at the link's other end
     /// ([`hand_on_for`]).
     Afar(EntriesFor),
+    /// The end of a link's, for a session on the machine at the
+    /// link's other end ([`as_session::hand_on`]).
+    As(EntriesAs),
 }
 
 impl Asked {
@@ -694,6 +698,7 @@ impl Asked {
         match request {
             Request::Entries(asked) => Some(Self::Own(asked.clone())),
             Request::EntriesFor(asked) => Some(Self::Afar(asked.clone())),
+            Request::EntriesAs(asked) => Some(Self::As(asked.clone())),
             _ => None,
         }
     }
@@ -708,6 +713,7 @@ impl Asked {
         match self {
             Self::Own(asked) => hand_on(shared, asked, lines, writing).await,
             Self::Afar(asked) => hand_on_for(shared, asked, lines, writing).await,
+            Self::As(asked) => as_session::hand_on(shared, &asked, lines, writing).await,
         }
     }
 }

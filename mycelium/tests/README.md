@@ -250,8 +250,10 @@ reader.
   failing in the node's words, a node from before the word said so
   and a refusal that only quotes one said as the node's own, no node
   reached and one that never answers each ending as not now with the
-  call that says the word once more, and a word that is none of the
-  three refused before any ask
+  call that says the word once more, a word that is none of the
+  three refused before any ask, a place that opens with a dash said
+  after `--` and named so by that call, and a bare place that is a
+  flag of the command's own read as that flag
 - `murmurs.rs`: ten thousand cells' murmurs read within 30 MB, in time
   that grows with the cells, and read again after one more in a small
   share of it, the memory counted as `networks.rs` counts it

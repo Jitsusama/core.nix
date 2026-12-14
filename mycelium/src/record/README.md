@@ -24,8 +24,10 @@ that file grows no further:
 - `stuck.rs`: that a session is stuck, as its record says it: why,
   in one of a closed set of words, since when, whose word it is and
   what it is stuck on. A node lays it on the record of a session it
-  finds so; it is no field of a session, so neither an answer that
-  lists sessions nor a link's frames carry it.
+  finds so, and tells its store, which keeps what another machine's
+  node said of its session beside that session's presence, for the
+  record here to say. It is no field of a session, so an answer that
+  lists sessions doesn't carry it, and no frame of a link does.
 - `want.rs`: what a session waits on its person for, as its presence
   says it: the want, its id and its marks, and what its ask may be
   answered by, each word past the want's own read leniently and held

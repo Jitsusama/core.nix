@@ -57,11 +57,38 @@ fn a_call_writes_a_place_that_opens_with_an_equals_sign_between_quotes() {
     assert_eq!(
         MadeWord::Stopped.call("=tern"),
         "`mycelium made '=tern' stopped --by WORDS`",
-        "a shell would take the bare word for a command's path"
+        "a place that opens with an equals sign is written between quotes"
     );
     assert_eq!(
         MadeWord::Stopped.call("zone=a/tern"),
         "`mycelium made zone=a/tern stopped --by WORDS`",
-        "an equals sign within the place is plain"
+        "one within a place is written bare"
+    );
+}
+
+// The command reads a bare place that is a flag of its own, a
+// cluster of its short letters or two dashes as that flag, so a
+// place that opens with a dash is written after two dashes, where
+// every word is a place or a word said.
+#[test]
+fn a_call_writes_a_place_that_opens_with_a_dash_after_two_dashes() {
+    for (place, call) in [
+        ("-h", "`mycelium made --by WORDS -- -h released`"),
+        ("--", "`mycelium made --by WORDS -- -- released`"),
+        (
+            "-tern's",
+            "`mycelium made --by WORDS -- '-tern'\\''s' released`",
+        ),
+    ] {
+        assert_eq!(
+            MadeWord::Released.call(place),
+            call,
+            "{place} follows two dashes"
+        );
+    }
+    assert_eq!(
+        MadeWord::Released.call("tern-place"),
+        "`mycelium made tern-place released --by WORDS`",
+        "a dash within a place is written as any"
     );
 }

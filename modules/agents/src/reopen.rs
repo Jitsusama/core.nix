@@ -433,7 +433,7 @@ fn row_of(record: &Value, wording: &Wording, ways: &mut Ways) -> Value {
 }
 
 /// A folder said from `home`, as `~` and what's under it.
-fn from_home(folder: &str, home: &str) -> String {
+pub(crate) fn from_home(folder: &str, home: &str) -> String {
     if home.is_empty() {
         return folder.to_owned();
     }

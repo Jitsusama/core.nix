@@ -26,14 +26,17 @@ mod held_back;
 mod left;
 #[cfg(test)]
 pub mod memory;
+mod presences;
 mod reading;
 mod revived;
+pub mod stuck;
 mod tidy;
 mod waited;
 
 pub use dropped::{ended_unmarked, mark_dropped};
 pub use far::{FarEnds, NOTED_WITHIN};
 pub use left::{Ended, Leavings};
+pub use presences::Reading;
 pub use revived::{Revived, reached, taken_over, unsaid_still};
 pub use tidy::{Tidied, hourly as tidy_hourly};
 pub use waited::Waited;
@@ -41,7 +44,6 @@ pub use waited::Waited;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::Value;
 use tokio::sync::mpsc;
@@ -201,67 +203,6 @@ pub(crate) fn behind(session: &str, machine: &str, whose: &str) -> io::Error {
 #[must_use]
 pub fn waits_behind(refused: &io::Error) -> bool {
     matches!(refused.get_ref(), Some(inner) if inner.is::<Behind>())
-}
-
-/// Every presence a store held at one reading of it, shared by whoever
-/// reads the store until presence changes, so the links told of one change
-/// read it once between them ([`Store::reading`]).
-#[derive(Debug)]
-pub struct Reading {
-    /// Which reading this is, never another's in this process, so what is
-    /// worked out from it can be kept by it and shared as long as it is.
-    pub id: u64,
-    /// Every presence held, this machine's and others'.
-    pub presences: Vec<Presence>,
-    /// Whether it holds every presence there was to read. One that
-    /// came up short says nothing of the sessions it leaves out: each
-    /// may stand as it did. A reading is short where the folder, its
-    /// listing or the look at a file failed, or where a file still
-    /// there wasn't read for a cause that may pass with nothing about
-    /// it changed, such as a want of descriptors. A file gone and one
-    /// refused for what it is leave it whole, each read as no presence,
-    /// the second until its file changes. So does a file this account
-    /// may not open, and one that alone has gone unread for half a
-    /// minute: either is read as no presence, and tried again as its
-    /// file changes or at the first reading made half a minute on.
-    /// Files unread together, and one that can't be looked at, keep
-    /// readings short for as long as they stay so.
-    pub whole: bool,
-    /// Whether a presence file still there was read as none: one this
-    /// account may not open, one given up unread, or one that says no
-    /// presence, as a file cut short, of two names or too large; not
-    /// one whose body reads and says no session's facts, which another
-    /// end may write. Whole all the same, such a reading says
-    /// nothing of that file's session, so what asks whether any
-    /// session names a thing can't take none read for none there.
-    /// It is for whoever would let go, end or leave out something for
-    /// want of a session to heed, beside `whole`.
-    pub left_out: bool,
-}
-
-impl Reading {
-    /// A reading of `presences`, all there were to read, numbered apart
-    /// from every other.
-    #[must_use]
-    pub fn new(presences: Vec<Presence>) -> Self {
-        static READ: AtomicU64 = AtomicU64::new(0);
-        Self {
-            id: READ.fetch_add(1, Ordering::Relaxed),
-            presences,
-            whole: true,
-            left_out: false,
-        }
-    }
-
-    /// A reading of `presences` that came up short of what there was to
-    /// read, numbered as [`Self::new`] numbers one.
-    #[must_use]
-    pub fn short(presences: Vec<Presence>) -> Self {
-        Self {
-            whole: false,
-            ..Self::new(presences)
-        }
-    }
 }
 
 /// What changed in a store.
@@ -894,7 +835,34 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// what `machine` said, though the node's own folders leave a word
     /// that moved only its `at`, by under five minutes, out of the
     /// session's file.
-    fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()>;
+    fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()> {
+        self.put_presence_stuck(session, machine, body, None)
+    }
+
+    /// Keeps a presence as [`Self::put_presence`] does, and with it
+    /// what `machine` says the session is stuck on, whole, in memory
+    /// alone ([`stuck`]), in place of what any machine said of it
+    /// before: none where it says none, and none where the word is
+    /// past [`stuck::MOST`], which the log says. Where the presence
+    /// is refused, what was kept of the session stands. The word is
+    /// kept once the presence passes and before it is written, so no
+    /// reading holds the presence as written without it; where the
+    /// write then fails the word stands all the same, as its machine
+    /// said it, beside the presence that stood.
+    fn put_presence_stuck(
+        &self,
+        session: &str,
+        machine: &str,
+        body: &Value,
+        stuck: Option<&Value>,
+    ) -> io::Result<()>;
+
+    /// Keeps, in memory alone, what this machine's node says its own
+    /// `session` is stuck on, or that it says nothing of it, and
+    /// tells whoever watches presence only where that differs from
+    /// what it said before. A node says it while it holds its own
+    /// lock, so a store neither waits here nor asks the node anything.
+    fn say_stuck(&self, session: &str, stuck: Option<&Value>);
 
     /// Says again that a session `machine` carries still stands, so a copy
     /// no node keeps saying so can be judged gone.

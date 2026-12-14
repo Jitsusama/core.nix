@@ -20,7 +20,10 @@ use super::{Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
+mod gate;
 mod reads;
+
+use gate::Gate;
 
 /// A store in memory, shared by its clones as the folders are, with
 /// what the folders keep in memory alone for the process that opened
@@ -51,6 +54,8 @@ enum Readings {
 struct Held {
     messages: BTreeMap<String, Value>,
     presences: BTreeMap<String, Presence>,
+    /// What sessions are said to be stuck on, as the folders keep it.
+    stuck: super::stuck::Kept,
     /// The sessions the node holds a presence of, whatever is written
     /// over one since: kept for the node's leases alone, where the
     /// folders keep what it wrote of each and stand it in a reading
@@ -204,31 +209,6 @@ struct Held {
     /// folder does, until the test lets it go on, and what each read
     /// tells as it begins.
     machines_gate: Option<(Arc<Gate>, std::sync::mpsc::Sender<()>)>,
-}
-
-/// Shut while a test holds a store's reads, opened when it lets them go.
-#[derive(Default)]
-struct Gate {
-    shut: Mutex<bool>,
-    opened: Condvar,
-}
-
-impl Gate {
-    /// Tells `begun` a read begins, then waits there until the gate is
-    /// opened, if one is given: a gate taken from the store, so only the
-    /// read waits, not the store.
-    fn pass(gate: Option<(Arc<Self>, std::sync::mpsc::Sender<()>)>) {
-        if let Some((gate, begun)) = gate {
-            // A test no longer counting reads has let them go.
-            let _ = begun.send(());
-            let shut = gate.shut.lock().unwrap_or_else(PoisonError::into_inner);
-            drop(
-                gate.opened
-                    .wait_while(shut, |shut| *shut)
-                    .unwrap_or_else(PoisonError::into_inner),
-            );
-        }
-    }
 }
 
 /// A store's reads of messages held, each waiting until this is dropped.
@@ -996,7 +976,7 @@ impl Store for Memory {
         let read = |session: &String| !unread(session) && !given_up(session);
         let whole = !held.presences.keys().any(unread);
         let left_out = held.presences.keys().any(given_up);
-        let presences = held
+        let presences: Vec<Presence> = held
             .presences
             .iter()
             .filter(|(session, _)| read(session))
@@ -1011,6 +991,7 @@ impl Store for Memory {
                 presence
             })
             .collect();
+        let stuck = held.stuck.among(&presences);
         let reading = if whole {
             Reading::new(presences)
         } else {
@@ -1018,6 +999,7 @@ impl Store for Memory {
         };
         Arc::new(Reading {
             left_out,
+            stuck,
             ..reading
         })
     }
@@ -1276,7 +1258,13 @@ impl Store for Memory {
         self.held().tallies.get(machine).cloned()
     }
 
-    fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()> {
+    fn put_presence_stuck(
+        &self,
+        session: &str,
+        machine: &str,
+        body: &Value,
+        stuck: Option<&Value>,
+    ) -> io::Result<()> {
         let mut held = self.held();
         if body.get("session").and_then(Value::as_str) != Some(session) {
             return Err(io::Error::new(
@@ -1330,8 +1318,16 @@ impl Store for Memory {
                 unreachable_since: None,
             },
         );
+        held.stuck.say_far(session, machine, stuck);
         held.tell(&Change::Presence);
         Ok(())
+    }
+
+    fn say_stuck(&self, session: &str, stuck: Option<&Value>) {
+        let mut held = self.held();
+        if held.stuck.say_own(session, stuck) {
+            held.tell(&Change::Presence);
+        }
     }
 
     fn keep_presence(&self, _session: &str, _machine: &str) -> io::Result<()> {
@@ -1465,6 +1461,7 @@ impl Store for Memory {
         }
         if held.carries(session, machine) {
             if let Some(presence) = held.presences.remove(session) {
+                held.stuck.forget_far(session);
                 // The latest of each session a machine ran, as Folders
                 // keeps it.
                 held.gone.retain(|one| {

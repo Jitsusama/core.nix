@@ -194,9 +194,19 @@ ShellRoot {
             held = held.concat([{ row: row }]);
         }
 
-        // No frame is drawn here, so what waits on one runs at once.
+        // No frame is drawn here, so what waits on one runs at once, but where a case draws
+        // each frame itself (`framing`), as the one that paces a cell's acts made ahead.
+        property bool framing: false
+        readonly property var framed: []
         function afterFrame(then) {
-            then();
+            if (framing)
+                framed.push(then);
+            else
+                then();
+        }
+        function frame() {
+            for (const then of framed.splice(0))
+                then();
         }
 
         function oneJump(walk) {
@@ -403,8 +413,35 @@ ShellRoot {
         root.away = false;
         root.cellsRow = cells;
         root.waiting = "Cells' rows";
+        theLauncher.framing = true;
         theLauncher.held = [{ row: { key: "collection:agents" } }];
         theLauncher.enter(cells);
+    }
+
+    // A cell's acts are made ahead a few cells a frame, so a step into a lens of fifty makes
+    // none of their five hundred rows in the frame that follows it, and only for a place he
+    // holds. Every cell here serves Talk, made by nothing but its acts, The Void's apart.
+    function paced() {
+        const talks = () => made.filter(one => one.startsWith("verb:agent:talk ")).length;
+        const early = talks();
+        const each = [];
+        const drawn = () => {
+            theLauncher.frame();
+            each.push(talks() - early);
+        };
+        const held = theLauncher.held;
+        places.actsEachFrame = 2;
+        drawn();
+        theLauncher.held = [held[0]];
+        drawn();
+        theLauncher.held = held;
+        // Bounded, so acts that asked a frame for ever would fail here and not hang.
+        const most = 12;
+        while (theLauncher.framed.length > 0 && each.length < most)
+            drawn();
+        Expect.same("a frame makes two cells' acts, none while Cells isn't held, and the "
+            + "seven take four frames", each, [2, 2, 4, 6, 7]);
+        theLauncher.framing = false;
     }
 
     // Cells, watched once its step is held: its cells, then the counts.
@@ -415,6 +452,13 @@ ShellRoot {
         const rows = root.cellsRow.verbs();
         if (rows.length < 14)
             return;
+        if (theLauncher.framing) {
+            if (theLauncher.framed.length === 0) {
+                root.waiting = "Cells' rows, a frame asked for to make their acts in";
+                return;
+            }
+            paced();
+        }
         // A cell's acts are made ahead of the arrow that would land on its row, a turn after
         // the rows of the place held: Talk is no cell's Return here but The Void's, so Tide
         // Tables' is made by nothing but its acts.
@@ -460,6 +504,17 @@ ShellRoot {
             said(["verb:agent:answer", "verb:agent:switch"]));
         Expect.same("which landing on its row makes none of, made ahead as they were",
             theAgents.tally.rows - ahead, 0);
+        // A row is made again of the row served before as its drawer comes, which an arrow
+        // beside it asks for: its acts made again were owed in the path of that arrow's
+        // next key, which paid for them. Its row is made, and its Return with it.
+        const servedBy = Object.keys(places.cells.made)
+            .find(key => places.cells.made[key] === tide);
+        const acts = tide.operands();
+        places.cells.letGo([servedBy]);
+        const again = named(root.cellsRow.verbs(), "Tide Tables");
+        Expect.same("a row made again of the row served before keeps the acts it had",
+            [again !== tide, again.operands().every((row, at) => row === acts[at]),
+                theAgents.tally.rows - ahead], [true, true, 2]);
         Expect.same("a count steps to its lens", named(rows, "Moving").watches,
             "lens/standing/moving");
         Expect.same("the catalogue lists Cells whole and a lens only as a place",
@@ -576,6 +631,14 @@ ShellRoot {
             [survey.belongs, survey.belongs.startsWith("moving")], [survey.side, true]);
         Expect.expect("found again, it is the row it was",
             named(places.search("reef").rows, "Reef Wreck") === wreck, "another");
+        // The next letters' answer is out: the last found that hold them all stand for it,
+        // said so, which is what home gives the answer's place by (Awaited.js's stoodTakes).
+        const stood = places.search("reef w");
+        Expect.same("while more letters' answer is out, the last found that hold them stand for it",
+            [names(stood.rows), stood.stands, stood.rows[0] === wreck, places.awaits("reef w")],
+            [["Reef Wreck"], true, true, true]);
+        Expect.same("and the answer had, as it is again for the letters before, stands for none",
+            places.search("reef").stands, undefined);
         Expect.same("no watch serves its drawer, so it has none until it's drawn, which asks",
             [wreck.drawer(), wreck.drawerUnread()], [null, true]);
         theLauncher.selected = wreck;
@@ -615,6 +678,19 @@ ShellRoot {
         Expect.same("found by what he typed, its step keeps where he came from for - to go back to",
             landed?.came?.here, { typed: "reef" });
         theLauncher.left = "where it was pressed";
+        // The launcher makes a held step again only from a row the step above offers, so a
+        // page whose row had left its list, or whose door another had taken the place of,
+        // stood as last listed until he stepped out (a council, 2026-12-14).
+        const page = Object.assign({ key: "cell:OLDC01" }, places.stepping("cell/OLDC01"));
+        const above = [{ row: { key: "collection:agents" } }, { row: root.cellsRow }];
+        theLauncher.held = above.concat([{ row: page }]);
+        Expect.same("a page he holds is offered by the place he stepped to it from, which "
+            + "lists no such row and holds no door to it, and by no other place",
+            [places.rowsOf("cells").includes(page),
+                places.rowsOf("cell/TIDE01").includes(page)], [true, false]);
+        theLauncher.held = above;
+        Expect.same("and no longer once he has stepped out of it",
+            places.rowsOf("cells").includes(page), false);
         root.endedRow = named(root.cellsRow.verbs(), "Ended");
         root.waiting = "the ended's rows";
         theLauncher.held = [{ row: { key: "collection:agents" } }, { row: root.cellsRow }];
@@ -640,6 +716,18 @@ ShellRoot {
         Expect.same("an ended cell's Return reopens it, though it steps to its page",
             [rows[2].returns?.key, rows[2].watches, acts(rows[2])], [root.reopens, "cell/OLDC01",
                 [root.reopens, "verb:more", "verb:copy"]]);
+        // A daemon a release ahead of the shell serves a step to a place the shell knows
+        // none of: kept, the row stepped into nothing, said nothing, and listed its other
+        // acts no longer (a council, 2026-12-14).
+        const ready = places.watched[root.endedRow.watches];
+        const record = ready.madeOf[rows[2].key];
+        const served = ready.served(record);
+        const astray = places.made(ready, Object.assign({}, served, {
+            acts: served.acts.map(one => one.step === "rows"
+                ? Object.assign({}, one, { to: "cell/OLDC01/tides" }) : one)
+        }), `${record}:astray`);
+        Expect.same("a step to a place the shell knows none of is left off, the rest as served",
+            [astray.watches === undefined, acts(astray)], [true, [root.reopens, "verb:copy"]]);
         Expect.expect("Agents makes Reopen of the row that holds it",
             made.includes(`${root.reopens} MOOR01`) && made.includes(`${root.reopens} OLDC01`)
                 && made.includes(`${root.reopensAll} `), made.join(", "));
@@ -690,6 +778,12 @@ ShellRoot {
             places.rowsOf("networks").some(row => row === network[1])
                 && places.rowsOf("cells").some(row => row.key === "cell:TIDE01"),
             names(places.rowsOf("networks")));
+        // A tree's network is named with a colon and a slash, which a place writes apart:
+        // written raw, the page watched a place nothing serves and stood unread.
+        Expect.same("a network's name is written as one part of its place, its thing as it is",
+            [places.networkWalk("tree.kelp:jitsusama/tides")[1]]
+                .map(row => [row.key, row.watches])[0],
+            ["network:tree.kelp:jitsusama/tides", "network/tree.kelp%3Ajitsusama%2Ftides"]);
         // Whether a name is a network's is the daemon's to say, asked on the link to it.
         for (const name of ["ties.reef02", "repo.gone", "too.soon"])
             places.networkNamed(name, place => root.networksNamed.push([name, place]));
@@ -727,7 +821,26 @@ ShellRoot {
         Expect.same("Pause All Agents is Agents' own to do, never sent as served",
             [named(rows, "Pause All Agents").returns?.key, made.includes("agents:pause-all ")],
             ["agents:pause-all", true]);
-        const lifts = named(rows, "Starts").verbs();
+        // The launcher's own row for one changing makes again the rows lent and no other:
+        // every row of every place held was let go for it, each landing of a busy fleet.
+        const tide = named(places.rowsOf("cells"), "Tide Tables");
+        const gone = places.lentMoved();
+        const after = places.rowsOf("health");
+        Expect.same("a lent row moving lets go the rows lent, and no row served whole",
+            [gone > 0, named(after, "Spec") === named(rows, "Spec"),
+                named(after, "Carried") === named(rows, "Carried"),
+                named(places.rowsOf("cells"), "Tide Tables") === tide],
+            [true, false, true, true]);
+        // The launcher reads a place's rows again as they're let go, inside that call, and
+        // each read lends anew: those are let go at the next change too, where forgetting
+        // what was lent after the call lost them, and a row lent stood as first made.
+        const read = () => places.rowsOf("health");
+        places.watched.health.placingsChanged.connect(read);
+        const again = places.lentMoved();
+        places.watched.health.placingsChanged.disconnect(read);
+        Expect.same("rows read again as they're let go are let go at the next change too",
+            [again > 0, places.lentMoved() > 0], [true, true]);
+        const lifts = named(places.rowsOf("health"), "Starts").verbs();
         // Let Them Start stood on a row at the old top, a place nothing watches since the
         // places took it over, so a stop could be lifted from no row (D6X6P1, 2026-12-14).
         // Its look is left out, as by the launcher, which steps into no drawer.

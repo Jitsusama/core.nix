@@ -144,7 +144,37 @@ fn an_end_that_says_nothing_is_given_up_on_in_the_time_it_is_given() {
     assert!(began.elapsed() < PATIENCE, "a silent window held the door");
     let mut said = String::new();
     ours.read_to_string(&mut said).expect("an answer");
-    assert_eq!(said, "refused: its window didn't answer in time\n");
+    let slow = "unanswered: its window didn't answer in time\n";
+    assert_eq!(said, slow, "what a window too slow is said as");
+}
+
+#[test]
+fn a_window_too_slow_to_answer_is_no_refusal_to_the_one_who_asked() {
+    let runtime = Runtime::of("d");
+    fs::create_dir_all(runtime.0.join(FOLDER)).expect("the folder");
+    let door = UnixListener::bind(runtime.socket()).expect("a door stood in for");
+    // What a door says to one caller and then the next: that its
+    // window was too slow, and a word no caller knows yet.
+    let says = [
+        "unanswered: its window didn't answer in time\n",
+        "later: a word to come\n",
+    ];
+    let stood_in = std::thread::spawn(move || {
+        for said in says {
+            let (mut caller, _) = door.accept().expect("a caller");
+            let mut line = [0_u8; 64];
+            let _ = caller.read(&mut line).expect("its line");
+            caller.write_all(said.as_bytes()).expect("it is answered");
+        }
+    });
+    let own = std::process::id();
+    let slow = ask(&runtime.0, own, "GATE01", PATIENCE);
+    let why = "its window didn't answer in time".to_owned();
+    assert_eq!(slow, Reply::Unanswered(why), "a window too slow to answer");
+    let unknown = ask(&runtime.0, own, "GATE01", PATIENCE);
+    let unread = "it said nothing this understands".to_owned();
+    assert_eq!(unknown, Reply::Unanswered(unread), "a word no caller knows");
+    stood_in.join().expect("the door stood in to its end");
 }
 
 #[test]

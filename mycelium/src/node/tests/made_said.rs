@@ -84,6 +84,12 @@ fn starts_kept(shared: &Shared<Memory>) -> usize {
     shared.lock().makers.started.len()
 }
 
+/// The start said beside a keeper that `shared` keeps of `made`.
+fn start_kept(shared: &Shared<Memory>, made: &Made) -> Option<crate::node::made_said::StartSaid> {
+    let its = crate::node::made_said::mark(made);
+    shared.lock().makers.started.get(&its).copied()
+}
+
 /// Stands `asking` as an asking of this node's to have the provider
 /// of `made` start it again, as [`Shared::started_again`] begins
 /// one.
@@ -331,7 +337,8 @@ async fn a_makers_word_that_a_machine_started_clears_its_stop_and_has_it_dialled
 
 // A refusal ends on the call that works, letter for letter, so a
 // place a shell would split or act on is written there as one word
-// of it; one that opens with a dash the command takes as a place.
+// of it; one that opens with a dash follows two dashes, after which
+// the command takes each word as a place or a word said.
 #[tokio::test]
 async fn a_refusal_names_its_call_with_the_place_as_one_word_of_a_shell() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -346,7 +353,8 @@ async fn a_refusal_names_its_call_with_the_place_as_one_word_of_a_shell() {
             "`mycelium made 'tern'\\''s place' stopped --by WORDS`",
         ),
         ("$(tern);", "`mycelium made '$(tern);' stopped --by WORDS`"),
-        ("-tern", "`mycelium made -tern stopped --by WORDS`"),
+        ("-tern", "`mycelium made --by WORDS -- -tern stopped`"),
+        ("--help", "`mycelium made --by WORDS -- --help stopped`"),
     ] {
         let refused = maker_says(&shared, (place, "stopped", " "), "")
             .await
@@ -503,7 +511,7 @@ async fn a_release_said_where_nothing_keeps_the_make_linked_writes_the_book_and_
         again,
         Ok((
             false,
-            "tern is released already, so nothing more is kept".to_owned()
+            "the make at \"tern-place\" is released already, so nothing more is kept".to_owned()
         )),
         "a second word finds the make released, and keeps nothing more"
     );
@@ -546,6 +554,16 @@ async fn a_makers_word_is_refused_naming_the_call_where_the_book_cant_be_read_or
                 "so nothing is kept: ask again, `mycelium made tern-place stopped --by WORDS`"
             ),
         "the refusal ends on the call: {unread}"
+    );
+    let unread = maker_says(&shared, ("tern-place", "released", BY), made::PERSON)
+        .await
+        .expect_err("nor does it say a release is kept already");
+    assert!(
+        unread.starts_with("the book of machines made can't be read (")
+            && unread.ends_with(
+                "so nothing is kept: ask again, `mycelium made tern-place released --by WORDS`"
+            ),
+        "a release said of it is refused alike: {unread}"
     );
 }
 

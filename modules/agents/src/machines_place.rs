@@ -171,8 +171,10 @@ pub fn place(survey: &Survey) -> Made {
 /// What Idle's fold says of its machines: how many, their processors,
 /// and what those of them that still run cost an hour where spend-watch
 /// says, which is kept longest, since it bounds what stopping them saves.
-/// A lent machine rent doesn't list leaves the sum short of it, and a
-/// sum short of a machine is not said as the whole's.
+/// A lent machine rent doesn't list leaves the sum short of it, and so
+/// does one it lists as stopped: the node reaches every machine here,
+/// so that one has started since the last sample. A sum short of a
+/// machine is not said as the whole's.
 fn idle_said(survey: &Survey, idle: &[Stood]) -> Vec<Value> {
     let spoken = survey.spoken;
     let cores: u64 = idle.iter().map(|one| survey::cores(one.machine)).sum();
@@ -180,7 +182,7 @@ fn idle_said(survey: &Survey, idle: &[Stood]) -> Vec<Value> {
         let rented = survey.rent?.machine(survey::name_of(one.machine));
         match rented {
             Some(rent) if rent.running => Some(rent.rate),
-            None if survey::lent(one.machine) => None,
+            _ if survey::lent(one.machine) => None,
             _ => Some(0.0),
         }
     };
@@ -606,15 +608,16 @@ mod tests {
             said_by(&survey, "row:machines:fold:idle")[2].clone()
         };
         assert_eq!(
-            with(&[&petrel, &gannet, &own]),
+            with(&[&petrel, &own]),
             json!({"said": "about $3.55 an hour", "keep": 2}),
-            "the two that run summed; one stopped and one of his own add nothing"
+            "the two that run summed; one of his own adds nothing"
         );
         let unlisted = lent("fulmar");
         assert_eq!(
-            with(&[&petrel, &unlisted]),
-            Value::Null,
-            "a sum short of a lent machine rent doesn't list is not said as the whole's"
+            [with(&[&petrel, &unlisted]), with(&[&petrel, &gannet])],
+            [Value::Null, Value::Null],
+            "a sum short of a lent machine is not said as the whole's: one rent doesn't \
+             list, and one the node reaches that the last sample listed as stopped"
         );
     }
 

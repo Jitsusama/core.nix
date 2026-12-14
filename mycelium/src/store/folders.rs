@@ -45,6 +45,7 @@ use super::{Carried, Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
+mod gone;
 mod held;
 mod laid;
 mod listed;
@@ -294,6 +295,8 @@ pub struct Folders {
     waited: super::waited::Kept,
     /// Which far ends have each message a link lately spoke of.
     far: super::far::Noted,
+    /// What sessions are said to be stuck on ([`super::stuck`]).
+    stuck: super::stuck::Kept,
     /// What the keeps of what was held back from each machine share
     /// ([`super::held_back`]).
     held_keeps: super::held_back::Keeps,
@@ -773,6 +776,7 @@ impl Folders {
             own: Arc::default(),
             waited: super::waited::Kept::default(),
             far: super::far::Noted::default(),
+            stuck: super::stuck::Kept::default(),
             held_keeps: super::held_back::Keeps::default(),
             listing: Arc::default(),
             claimed: Arc::default(),
@@ -869,29 +873,6 @@ impl Folders {
             Err(rustix::io::Errno::WOULDBLOCK) => Ok(None),
             Err(error) => Err(error.into()),
         }
-    }
-
-    /// Keeps `body`, the presence of `session` that `machine` ran, among
-    /// those gone, letting go of any kept past [`GONE_KEPT`]. Written
-    /// whole: a machine ending a few hundred sessions a week keeps the
-    /// file to a few hundred presences. Written so to the folder the
-    /// claims name too ([`gone_told`]); one that can't be is said, and
-    /// in the way of nothing.
-    fn keep_gone(&self, session: &str, machine: &str, body: Value) -> io::Result<()> {
-        let file = format!("{}{GONE}", safe(machine)?);
-        let at = now();
-        let mut gone: BTreeMap<String, Gone> = read(&self.claims.join(&file)).unwrap_or_default();
-        gone.retain(|_, one| one.at > at - GONE_KEPT);
-        gone.insert(session.to_owned(), Gone { at, presence: body });
-        let body = serde_json::to_value(gone).map_err(io::Error::other)?;
-        write_whole(&self.claims, &file, &body)?;
-        if let Err(error) = gone_told(&self.claims, &file) {
-            said!(
-                "couldn't write sessions gone to the folder {GONE_TOLD} names beside the \
-                 claims as well: {error}"
-            );
-        }
-        Ok(())
     }
 
     /// When each link with `machine` kept here ended, oldest first; none
@@ -1500,7 +1481,7 @@ impl Folders {
             .collect();
         self.forget_judged(&owners);
         let own = self.own_presences().clone();
-        let presences = read
+        let presences: Vec<Presence> = read
             .iter()
             .map(|(facts, body)| {
                 let elsewhere = facts.machine.clone();
@@ -1533,6 +1514,7 @@ impl Folders {
             // whether a session names a machine.
             reading: Reading {
                 left_out,
+                stuck: self.stuck.among(&presences),
                 ..if whole {
                     Reading::new(presences)
                 } else {
@@ -2523,7 +2505,13 @@ impl Store for Folders {
         read(&self.claims.join(format!("{}.sent", safe(machine).ok()?)))
     }
 
-    fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()> {
+    fn put_presence_stuck(
+        &self,
+        session: &str,
+        machine: &str,
+        body: &Value,
+        stuck: Option<&Value>,
+    ) -> io::Result<()> {
         let file = format!("{}.json", safe(session)?);
         let said = body;
         let mut body = body.clone();
@@ -2616,6 +2604,8 @@ impl Store for Folders {
         let keeps = !self.each && !presence.closed();
         let at = body.get("at").filter(|_| keeps).cloned();
         let saying = self.saying(&file, at.map(|at| (machine.to_owned(), at)));
+        // Ahead of the write, so whoever its watch wakes reads both.
+        self.stuck.say_far(session, machine, stuck);
         if keeps
             && kept.is_some_and(|kept| ticked(&kept, &body))
             && presence.touch(&file, SystemTime::now()).is_ok()
@@ -2630,6 +2620,13 @@ impl Store for Folders {
         self.says(&file, saying, written.is_ok());
         self.wrote(&file);
         written
+    }
+
+    fn say_stuck(&self, session: &str, stuck: Option<&Value>) {
+        if self.stuck.say_own(session, stuck) {
+            self.reading.moved();
+            self.tell_presence();
+        }
     }
 
     fn mark_unreachable(
@@ -2713,6 +2710,7 @@ impl Store for Folders {
         let removed = presence.remove(&file);
         if removed.is_ok() {
             self.said().remove(&file);
+            self.stuck.forget_far(session);
         }
         self.wrote(&file);
         removed?;

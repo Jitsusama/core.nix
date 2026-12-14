@@ -15,7 +15,7 @@ use crate::config::Bands;
 use crate::decide::Fill;
 use crate::pass::End;
 use crate::units::Size;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 #[test]
@@ -301,6 +301,8 @@ fn watched_at(path: &str, band: Band, space: Option<Space>) -> Watched {
         measured_since: true,
         left: None,
         unmeasured: super::unmeasured::Failing::default(),
+        under: BTreeSet::new(),
+        lookups: super::outage::Outage::default(),
     }
 }
 

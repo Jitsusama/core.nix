@@ -54,12 +54,16 @@ fn spent(spend: Option<&Value>, session: &str) -> Option<(f64, bool)> {
 /// of. Shared, nothing is said whatever was read. A collection that
 /// isn't there read no day, and neither did the one a watch on hold
 /// writes, which parses and holds no session: none said of either
-/// would be a figure made up, where the top's AI Spend says "…".
+/// would be a figure made up, where the top's AI Spend says "…". Nor
+/// is a file with no cut by session a day read: spend-watch writes
+/// that cut always, empty too, and it is where a cell's figure is
+/// looked for, so without it no cell could have been said to spend.
 fn spend_seen(spend: Option<&Value>, sharing: bool) -> SpendSeen {
-    match spend {
+    let read = |spend: &&Value| spend["sessionsOver"].is_object() && !rent::on_hold(spend);
+    match spend.filter(read) {
         _ if sharing => SpendSeen::Hidden,
-        Some(spend) if !rent::on_hold(spend) => SpendSeen::Read,
-        _ => SpendSeen::Unread,
+        Some(_) => SpendSeen::Read,
+        None => SpendSeen::Unread,
     }
 }
 
@@ -822,6 +826,28 @@ mod tests {
     }
 
     #[test]
+    fn healths_starts_steps_in_exactly_while_the_row_that_lifts_a_stop_is_under_it() {
+        let mut inputs = contract::inputs();
+        let mut both = |stopped: Option<bool>| {
+            inputs.stood = stopped.map(|stopped| crate::starts_stopped::Stood {
+                stopped,
+                newest: Vec::new(),
+            });
+            let records = made(&inputs, &["health"]);
+            let under = |record: &Value| record["key"] == "row:health:starts:stopped";
+            let acts = keyed(&records, "row:health:starts")["row"]["acts"].clone();
+            (acts, records.iter().any(under))
+        };
+        let step = json!([{"key": "verb:more", "step": "rows"}]);
+        assert_eq!(
+            [both(Some(true)), both(Some(false)), both(None)],
+            [(step, true), (json!([]), false), (json!([]), false)],
+            "Health made from the node's one word of how starts stand: the step and the \
+             row it lands on come and go together, though two files read that word"
+        );
+    }
+
+    #[test]
     fn ai_spend_with_no_figure_says_none_only_of_a_day_spend_watch_read() {
         // Harbour is Joel's own: a lent machine's rent has a word of
         // its own to say where it is unread.
@@ -831,36 +857,47 @@ mod tests {
             PARTS.map(|key| keyed(&records, key)["row"]["side"].clone())
         };
         // The collection as spend-watch writes it with nothing spent
-        // and no machine rented, and as one on hold writes it.
-        let quiet = json!({"today": "$0", "findings": []});
-        let on_hold = json!({"findings": [{"key": "held", "name": "Watch on hold"}]});
+        // and no machine rented, as one on hold writes it, and a file
+        // that parses and holds no cut by session.
+        let quiet = json!({"today": "$0", "findings": [], "sessionsOver": {}});
+        let on_hold = json!({
+            "findings": [{"key": "held", "name": "Watch on hold"}], "sessionsOver": {},
+        });
+        let shapeless = json!({"today": "$0", "findings": []});
         let unread = json!([{"said": "\u{2026}"}]);
         let mut inputs = contract::inputs();
-        inputs.spend = Some(quiet);
+        inputs.spend = Some(quiet.clone());
         assert_eq!(
             sides(&inputs),
             [json!([{"said": "none"}]), json!([{"said": "none"}])],
             "read and saying no figure of them, they spent none"
         );
-        inputs.spend = Some(on_hold);
-        assert_eq!(
-            sides(&inputs),
-            [unread.clone(), unread.clone()],
-            "a watch on hold read no day, so none would be a figure made up"
-        );
-        inputs.spend = None;
-        assert_eq!(
-            sides(&inputs),
-            [unread.clone(), unread],
-            "nor did one whose collection isn't there"
-        );
+        let unseen = [
+            (
+                Some(on_hold),
+                "a watch on hold read no day, so none would be a figure made up",
+            ),
+            (
+                Some(shapeless),
+                "nor did a file with no cut by session, where a figure is read",
+            ),
+            (None, "nor did one whose collection isn't there"),
+        ];
+        for (spend, why) in &unseen {
+            inputs.spend.clone_from(spend);
+            assert_eq!(sides(&inputs), [unread.clone(), unread.clone()], "{why}");
+        }
         inputs.sharing = true;
-        assert_eq!(
-            sides(&inputs),
-            [json!([]), json!([])],
-            "shared, nothing is said whatever was read: unread is no amount, and still \
-             the row says as little there as it does read"
-        );
+        for (spend, _) in unseen.into_iter().chain([(Some(quiet), "")]) {
+            inputs.spend = spend;
+            assert_eq!(
+                sides(&inputs),
+                [json!([]), json!([])],
+                "shared, nothing is said whatever was read, of {:?}: none is an amount \
+                 and unread is no less a word, and the row says as little of each",
+                inputs.spend
+            );
+        }
     }
 
     /// The record `key` among `records`.
@@ -953,18 +990,29 @@ mod tests {
 
     #[test]
     fn rent_that_is_stale_absent_or_on_a_shared_screen_says_no_figure_anywhere() {
+        fn aged(realm: &mut Value) {
+            realm["spend"]["rent"]["seen"] = json!("2026-12-14T10:59:59Z");
+        }
+        // As spend-watch writes rent on hold where its config rents.
+        fn on_hold(realm: &mut Value) {
+            let rent = &mut realm["spend"]["rent"];
+            (rent["unread"], rent["hours"]) = (json!(true), json!([]));
+            rent["notes"] = json!(["spend-watch is on hold, so rent isn't read."]);
+        }
         let places = [
             "mycelium",
             "summary:mycelium",
             "machines",
             "machines/idle",
+            "machines/away",
             "machine/heron",
             "drawer:machine:heron",
             "footprint",
         ];
-        let stale = contract::inputs_but(|realm| {
-            realm["spend"]["rent"]["seen"] = json!("2026-12-14T10:59:59Z");
-        });
+        let stale = contract::inputs_but(aged);
+        let (mut shared_stale, mut shared_on_hold) =
+            (contract::inputs_but(aged), contract::inputs_but(on_hold));
+        (shared_stale.sharing, shared_on_hold.sharing) = (true, true);
         let absent = contract::inputs_but(|realm| {
             realm["spend"]
                 .as_object_mut()
@@ -1005,12 +1053,21 @@ mod tests {
                 "{why}, a lent machine's rent reads unread"
             );
         }
-        let cases = [("absent", absent), ("shared", shared)];
-        for (why, inputs) in cases {
+        // Shared, rent that is no reading of now is no word either: its
+        // unread fact and spend-watch's notes would say what is rented.
+        let cases = [
+            ("absent", absent, "an hour"),
+            ("shared", shared, "$"),
+            ("shared and stale", shared_stale, "$"),
+            ("shared and on hold", shared_on_hold, "$"),
+        ];
+        for (why, inputs, amount) in cases {
             let said = said(&inputs, &places);
             for word in [
+                amount,
                 "an hour",
                 "Rent",
+                "on hold",
                 "loose disks",
                 "Made For",
                 "drawer:mycelium:machines",
