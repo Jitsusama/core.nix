@@ -252,3 +252,32 @@ async fn another_workers_word_waits_out_an_end_said_late_and_held_again_by_a_lin
         "no line says wren's word of it was let go"
     );
 }
+
+// A session carried from tern to wren comes up on wren while
+// tern's record of it stands, so wren's word of it waits for that
+// record to go. Where tern's link is made anew around the carry,
+// its Have holds the session its minute, and wren's word waits
+// that minute out: let go inside it, the session would be held
+// through nobody, since an idle session says its presence once.
+#[tokio::test(start_paused = true)]
+async fn another_workers_word_of_a_session_a_have_left_unnamed_is_kept_as_its_hold_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let (_wren_end, _wren_reading, mut wren_writing) = home_over(skiff.clone(), true, dir.path());
+    says(&mut wren_writing, &opening("wren")).await;
+    says(&mut wren_writing, &[present("wrens")]).await;
+    until(&skiff, |store| standing(store, "wrens")).await;
+    let _tern_writing = opened_naming_none_of(&skiff, dir.path(), &["lane01"]).await;
+
+    says(&mut wren_writing, &[present("lane01")]).await;
+    passes(&skiff, &mut wren_writing, HELD, "wrens2").await;
+    until(&skiff, |store| through(store, "lane01", "wren")).await;
+    let let_go: Vec<String> = (crate::lines::said().into_iter())
+        .filter(|line| line.contains("wren spoke for lane01") && line.contains("isn't taken"))
+        .collect();
+    assert_eq!(
+        let_go,
+        Vec::<String>::new(),
+        "wren's word of it is kept, and no line says it was let go"
+    );
+}
