@@ -1600,8 +1600,17 @@ The lines are:
    `made`, whatever it says of who works there: it takes a relay
    as the person's only where it is said `made`, and starts that as
    a machine a person works on starts its link's relay, in the fence
-   it declares and no other, booked as relayed from its maker and
-   said in its log. It believes the word only of an asker that may
+   it declares, booked as relayed from its maker and said in its log.
+   In no other fence, but for one start: a sprout that maker relays
+   declaring `strict`, as that maker's node declares of an asker no
+   session there claims, begins in the agent fence, the log saying
+   so, where this machine declares that its strict fence
+   `holds_no_agent` (The Socket) and its agent fence opens no forge
+   and no secret. Held to strict it would begin nowhere. Any other
+   command is held to the fence declared, as is a sprout where the
+   agent fence opens either, and each is refused where that fence
+   holds no session of the agent's. The node
+   believes `made` only of an asker that may
    say it: where a person works, its own process or one it judges
    the person's; where none does, one it can tell speaks for a link
    (below), its sessions running as another account, and never of a
