@@ -285,7 +285,7 @@ fn return_on_a_cell_that_asks_nothing_to_pick_from_opens_it_as_it_did() {
     // cell's question is not this one's; and a node that hasn't
     // said yet is waited on by nothing.
     let worded = json!({"kind": "question", "since": "2026-12-08T11:00:00Z",
-        "said": "Which rooms?", "asked": "Which rooms?"});
+        "said": "Which machines?", "asked": "Which machines?"});
     let said = [
         Some(wants_of("s2", &worded)),
         Some(wants_of("s1", &asks(1))),
@@ -306,4 +306,24 @@ fn return_on_a_cell_that_asks_nothing_to_pick_from_opens_it_as_it_did() {
         let asked = opened.asked();
         assert_eq!(asked, ["look away", "join MIRROR"], "said {which}");
     }
+}
+
+#[test]
+fn return_on_a_cell_that_asks_opens_it_from_a_list_of_every_cell() {
+    // Only the list of those that need him has a cell's answers a
+    // level in: in the list he floats first Return on a cell is
+    // the way to that cell, whatever its session asks.
+    let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    opened.finds();
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let said = wants_of("s2", &asks(2));
+    opened.window.hear(said).expect("it hears");
+    let chosen = opened.rested_on();
+    assert!(chosen.contains("The Mirror Builds"), "on it: {chosen}");
+    opened.asked();
+    opened.returns(Instant::now() + Duration::from_secs(2));
+    let asked = opened.asked();
+    assert_eq!(asked, ["look away", "join MIRROR"], "it went in");
 }
