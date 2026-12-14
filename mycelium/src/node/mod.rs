@@ -129,6 +129,8 @@ pub mod entries_bounds {
 }
 mod bidding;
 mod entries_shape;
+mod passes;
+use passes::accept_passes;
 mod feeding;
 mod fences;
 mod formed;
@@ -609,25 +611,6 @@ fn ticking(period: Duration) -> tokio::time::Interval {
     let mut every = tokio::time::interval(period);
     every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     every
-}
-
-/// Whether a client that couldn't be taken leaves the socket able to take
-/// the next: the process or the system out of files, buffers or memory, or
-/// a client that left before it was taken. Each passes as clients end, so
-/// the node rests and carries on rather than ending every link it holds.
-fn accept_passes(error: &io::Error) -> bool {
-    use rustix::io::Errno;
-    matches!(
-        Errno::from_io_error(error),
-        Some(
-            Errno::MFILE
-                | Errno::NFILE
-                | Errno::NOBUFS
-                | Errno::NOMEM
-                | Errno::CONNABORTED
-                | Errno::INTR
-        )
-    )
 }
 
 /// Says how the read of the messages the store held at start `ended`

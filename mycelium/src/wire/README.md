@@ -35,6 +35,8 @@ What `../wire.rs` keeps apart from itself for its length:
 - `started.rs`: a program started held, as a node answers the start
   that began it.
 - `starts_act.rs`: what a node's book of starts is asked to do.
+- `stay.rs`: a mark asked laid or lifted on a machine, as a socket
+  and a link carry it.
 - `taking.rs`: the starts a carry would ask, as a node is asked
   whether it would take them.
 - `tell.rs`: a steer as a socket is asked for it, which is the
