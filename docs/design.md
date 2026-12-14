@@ -963,7 +963,13 @@ short disk. Its mark keeps its kind's hue, or it stops saying what it is, and
 its note in the foot stays plain, since the words already say it. A row's graph sits
 between its words and what it says at the right, and the graphs in a list
 stand in one column, clear of the widest of those, the name giving way to
-it before anything else does.
+it before anything else does. A side of several items beside a graph gives
+way first, though, by whole items in the order it keeps them, to a column
+of at most three tenths of the row, so a row's name reads whole and the
+items left read on in its drawer. A name too long for that keeps its graph
+beside the items that still fit, out of the column; the graph goes only
+where not one item fits beside it, and only then is the name cut (B3QV1X,
+2026-12-14, of a machine's name cut to four letters by its own figures).
 
 **The space from text to its frame is the same on every side, and on every
 surface:** the inset rung, measured to the ink, so letters start the same
@@ -1665,8 +1671,10 @@ works the same way everywhere.
   for a new need: Standing, Work, Cells, Networks, Machines, AI Spend,
   Footprint, Health, Landed, then its names to copy, then its acts. The
   whole is the eight rows Agents opens on; a cell's page leads with how
-  it stands and what it works on, and has no Cells part; a part with
-  nothing in it is left out rather than said empty. A new fact joins the
+  it stands and what it works on, and its Cells are those it talks with,
+  was started by and started; a part that applies and holds nothing says
+  "none" and keeps its place, and only one that doesn't apply to the
+  level is left out. A new fact joins the
   part it is a fact of, at every level that has it, so a figure learned
   of a cell is asked of its machine, its network and the whole in the
   same breath (Joel, 2026-12-14: "get fucking nerdy on any part of my
