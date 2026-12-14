@@ -4,8 +4,8 @@
 // channels; and what a thermostat or a TV is doing. Each is markup for
 // site.css and marks.css to ink, hidden from a screen reader since the
 // row's words say it, but for the strip, which says its channels itself,
-// and what a device is doing, which stands in its row for words. Nothing here touches the
-// page, so each case is proven in node.
+// and what a device is doing, which stands in its row for words. Nothing
+// here touches the page, so each case is proven in node.
 
 import type { Bar } from "./line.ts";
 import type { Doing, Lit, Signal } from "./outline.ts";

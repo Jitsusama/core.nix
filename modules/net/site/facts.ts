@@ -80,9 +80,10 @@ function standingFacts(
 }
 
 /**
- * What a thermostat is set to, by the way it's set: the one temperature it heats or cools
- * to, both bounds in auto, and nothing more while it's off. A bound not in force is left
- * out, since it would read as one the house is held to.
+ * A thermostat's target, by the way it's set: the one temperature it heats or cools to,
+ * both bounds in auto, and nothing more while it's off. A bound not in force is left out,
+ * since it would read as one the house is held to. Labelled target rather than set to, so
+ * the pair doesn't say to twice.
  */
 function setFact({ mode, targetC, heatBelowC, coolAboveC }: Thermostat): Fact | undefined {
   if (mode === undefined) {
@@ -90,12 +91,12 @@ function setFact({ mode, targetC, heatBelowC, coolAboveC }: Thermostat): Fact | 
   }
   const to = (c: number | undefined) => (c === undefined ? "" : ` to ${degrees(c)}`);
   if (mode === "heat" || mode === "cool") {
-    return ["set to", `${mode}${to(targetC)}`];
+    return ["target", `${mode}${to(targetC)}`];
   }
   if (mode === "auto" && heatBelowC !== undefined && coolAboveC !== undefined) {
-    return ["set to", `auto, ${degrees(heatBelowC)} to ${degrees(coolAboveC)}`];
+    return ["target", `auto, ${degrees(heatBelowC)} to ${degrees(coolAboveC)}`];
   }
-  return ["set to", escaped(mode)];
+  return ["target", escaped(mode)];
 }
 
 /** A room sensor as a fact: its room, the temperature there and whether someone is. */
@@ -107,7 +108,7 @@ function sensorFact({ name, temperatureC, occupied }: Sensor): Fact | undefined 
 
 /**
  * A thermostat's own facts, ahead of the rest of a device's: what it last read and when, once
- * it stopped answering, as its row then says no figure; what it's set to; the humidity; and
+ * it stopped answering, as its row then says no figure; its target; the humidity; and
  * each room sensor.
  */
 function thermostatFacts(thermostat: Thermostat, now: number): readonly (Fact | undefined)[] {

@@ -36,7 +36,7 @@ on it.
   temperature as its figure; a screen, aglow while on, dark with its
   standby light. One that stopped answering says so quietly, and for how
   long.
-- **A thermostat opens to what it's set to** (the one temperature in heat
+- **A thermostat opens to its target** (the one temperature in heat
   or cool, both bounds in auto), the humidity and each room's sensor,
   ahead of its address; once quiet, to what it last read and when. A TV
   opens to its power.

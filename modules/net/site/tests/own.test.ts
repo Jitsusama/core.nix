@@ -92,13 +92,13 @@ it("a thermostat's row draws its mark against its band, the mark saying its word
   assert.ok(office.includes('<span class="num">21.9\u00b0</span>'), office.slice(0, 600));
 });
 
-it("a thermostat opens to what it's set to, the humidity and each sensor, as pairs", () => {
+it("a thermostat opens to its target, the humidity and each sensor, as pairs", () => {
   const office = row(
     drawn({ path: [UPSTAIRS, idOf("device", IDS.office)] }),
     idOf("device", IDS.office),
   );
   assert.deepEqual(pairs(office).slice(0, 4), [
-    ["set to", "heat to 22.0\u00b0"],
+    ["target", "heat to 22.0\u00b0"],
     ["humidity", "47%"],
     ["Bedroom", "20.5\u00b0, empty"],
     ["Kitchen", "22.4\u00b0, someone there"],
@@ -108,13 +108,13 @@ it("a thermostat opens to what it's set to, the humidity and each sensor, as pai
     drawn({ path: [UPSTAIRS, idOf("device", IDS.office)] }, auto),
     idOf("device", IDS.office),
   );
-  assert.deepEqual(pairs(ranged)[0], ["set to", "auto, 20.0\u00b0 to 25.0\u00b0"]);
+  assert.deepEqual(pairs(ranged)[0], ["target", "auto, 20.0\u00b0 to 25.0\u00b0"]);
   const off = thermostat({ mode: "off" });
   const resting = row(
     drawn({ path: [UPSTAIRS, idOf("device", IDS.office)] }, off),
     idOf("device", IDS.office),
   );
-  assert.deepEqual(pairs(resting)[0], ["set to", "off"]);
+  assert.deepEqual(pairs(resting)[0], ["target", "off"]);
 });
 
 it("a thermostat gone quiet opens to what it last read and when, ahead of the rest", () => {
@@ -125,7 +125,7 @@ it("a thermostat gone quiet opens to what it last read and when, ahead of the re
   );
   assert.deepEqual(pairs(office).slice(0, 2), [
     ["temperature", "21.9\u00b0, read 15 minutes ago"],
-    ["set to", "heat to 22.0\u00b0"],
+    ["target", "heat to 22.0\u00b0"],
   ]);
 });
 
