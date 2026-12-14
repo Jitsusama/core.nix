@@ -1133,21 +1133,28 @@ def stands(thing: Json, side: str) -> bool:
     return reads.startswith(f"Lantern \u00b7 {side}") and reads.endswith(" \u00b7 network")
 
 
-def forgetting_is_only_offered_from_outside(desktop: Desktop) -> None:
-    """Ask Lantern's Forget It run from outside: it's offered for his Return, and Lantern stays.
+def forgetting_is_refused_from_outside(desktop: Desktop) -> None:
+    """Ask Lantern's Forget It run from outside, over the launcher he is in: Lantern stays.
 
     Forgetting a network costs its password, so d asks once before it, yet its row shows no
     verb the catalogue's guess holds, so a run from outside did it (a council, 2026-12-14).
+    It's neither done nor offered there, and the row he was on stays his: offered over a
+    launcher in use, the act took his place and stood under his Return (a later council, the
+    same day).
     """
     forget = "Forget It"
     entries = json.loads(desktop.as_account("qs ipc call launcher list"))
     found = [one for one in entries if one["words"] == forget and one["in"].endswith("Lantern")]
     assert len(found) == 1, f"the catalogue lists Lantern's {forget} {len(found)} times"
     assert found[0]["disruptive"] is True, f"the catalogue says a run does it: {found[0]}"
+    stood = (desktop.showing()["selected"] or {}).get("name")
     said = json.loads(desktop.as_account(f"qs ipc call launcher run {shlex.quote(found[0]['id'])}"))
     told = (said.get("done"), said.get("offered"))
-    assert told == (False, True), f"a run from outside wasn't only offered {forget}: {said}"
-    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == forget)
+    assert told == (False, None), f"a run from outside over his launcher wasn't refused: {said}"
+    # The run answers once the launcher has done all it does of it, so one read is enough.
+    now = desktop.showing()
+    on = (now["open"], (now["selected"] or {}).get("name"))
+    assert on == (True, stood), f"the run moved him from {stood} in his launcher: {on}"
     desktop.held_still(timedelta(seconds=2))
     desktop.machine.succeed("networkctl status wlan1 | grep -q 10.42.0.")
 
@@ -1626,7 +1633,7 @@ def test_a_wi_fi_network_is_joined_from_the_launcher_a_new_one_asking_its_passwo
     machine.succeed("networkctl status wlan1 | grep -q 10.42.0.")
     shown = desktop.showing()
     assert (shown["open"], shown["landed"]) == (True, ""), shown
-    forgetting_is_only_offered_from_outside(desktop)
+    forgetting_is_refused_from_outside(desktop)
     # Let go of, it's still joined, for the command line to disconnect it; Wi-Fi Off below
     # goes to the line too, and a fresh Return there does it.
     desktop.close_launcher()
