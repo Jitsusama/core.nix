@@ -51,8 +51,9 @@ fn cents(costs: &[Cost]) -> Vec<(&str, f64, f64)> {
 }
 
 // Half an hour between two samples: a machine running in both ran the
-// whole of it, one that stopped or started half, a disk listed in either
-// pays the whole, and another's machine in the same list isn't counted.
+// whole of it, one that stopped or started half; a disk both samples
+// list pays the whole and one only the later lists half; and another's
+// machine in the same list isn't counted.
 #[test]
 fn a_span_is_priced_by_what_ran_and_what_was_held() {
     let renting = renting();
@@ -81,10 +82,51 @@ fn a_span_is_priced_by_what_ran_and_what_was_held() {
         [
             ("rent-a", 1.0, 0.5),
             ("rent-b", 0.25, 0.0),
-            ("rent-c", 0.25, 0.1),
-            ("", 0.0, 0.5),
+            ("rent-c", 0.25, 0.05),
+            ("", 0.0, 0.25),
         ],
         "a span wasn't priced by what ran in it and what was held through it"
+    );
+}
+
+// A machine deleted between two samples, its disk left loose, ran half
+// the hour and pays for that disk once: half as the machine's, half as
+// the loose one, where each used to pay the whole.
+#[test]
+fn a_machine_gone_leaves_its_disk_paid_once() {
+    let renting = renting();
+    let before = sample(
+        "2026-10-14T14:00:00Z",
+        &[machine("rent-a", "RUNNING", "big", ("slow", 10_000.0))],
+        0.0,
+    );
+    let after = sample("2026-10-14T15:00:00Z", &[], 10_000.0);
+    assert_eq!(
+        cents(&renting.between(&before, &after, 3600.0)),
+        [("rent-a", 1.0, 0.5), ("", 0.0, 0.5)],
+        "a machine gone from the later sample didn't run half the span, or its disk paid twice"
+    );
+}
+
+// A disk whose size is below nothing, or past any the cloud rents, is a
+// line gone wrong and counts nothing, where the one took real disks'
+// rent away and the other would have filled a month's sum.
+#[test]
+fn a_disk_of_no_true_size_counts_nothing() {
+    let listed: Sample = serde_json::from_value(json!({
+        "at": "2026-10-14T14:00:00Z",
+        "unattached": [
+            {"name": "rent-x", "kind": "slow", "gb": -10_000.0},
+            {"name": "rent-y", "kind": "slow", "gb": 1.0e15},
+            {"name": "rent-z", "kind": "slow", "gb": 10_000.0},
+        ],
+    }))
+    .expect("the sample reads");
+    let loose = renting().loose(&listed);
+    assert_eq!(
+        (loose * 1000.0).round() / 1000.0,
+        1.0,
+        "a disk of no true size was counted"
     );
 }
 
