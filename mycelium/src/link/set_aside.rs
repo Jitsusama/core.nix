@@ -62,6 +62,8 @@ pub(super) struct Gathered {
     aside: SetAside,
     /// When the last line was said, by the link's clock.
     said: Option<Instant>,
+    /// Whether any line was said, at a keep or as the link ends.
+    any: bool,
 }
 
 impl Gathered {
@@ -96,8 +98,9 @@ impl Gathered {
     /// where none was. It reads no clock of the link's, so a link
     /// dropped off its runtime says it too.
     pub(super) fn left(&mut self, other: &str, past: Duration, now: i64) -> Option<String> {
-        let line = self.aside.said(other, past, now)?;
+        let line = self.aside.said(other, past, now, !self.any)?;
         self.aside = SetAside::default();
+        self.any = true;
         Some(line)
     }
 }
@@ -142,8 +145,10 @@ impl SetAside {
     }
 
     /// What the log says of these at `now`, set aside from `other`
-    /// once sent over `past` ago: nothing where none was.
-    fn said(&self, other: &str, past: Duration, now: i64) -> Option<String> {
+    /// once sent over `past` ago: nothing where none was. The link's
+    /// `first` such line counts from no line before it, and says so
+    /// by leaving that out.
+    fn said(&self, other: &str, past: Duration, now: i64, first: bool) -> Option<String> {
         if self.count == 0 {
             return None;
         }
@@ -175,11 +180,116 @@ impl SetAside {
             };
             format!("the peers they name most: {}{rest}", named.join(", "))
         };
+        let since = if first {
+            ""
+        } else {
+            " since this was last said"
+        };
         Some(format!(
-            "set aside {} of the messages held back from {other} since this was last said, \
+            "set aside {} of the messages held back from {other}{since}, \
              each sent over {} min ago: {sent}; {peers}",
             self.count,
             past.as_secs() / 60
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use tokio::time::Instant;
+
+    use super::{Gathered, SAID_EVERY};
+
+    /// A clock a keep reads, in milliseconds: 8 December 2026.
+    const NOW: i64 = 1_796_700_000_000;
+
+    /// How long after its sending a message is set aside here.
+    const PAST: Duration = Duration::from_secs(3600);
+
+    /// The id of a message sent 61 minutes before [`NOW`], the `nth`.
+    fn sent(nth: usize) -> String {
+        format!("{}-2AF2DH-1-{nth}", NOW - 61 * 60_000)
+    }
+
+    // No line is said before a link's first, so its first line of what
+    // its keeps set aside counts from none.
+    #[test]
+    fn a_links_first_line_of_what_was_set_aside_names_no_line_before_it() {
+        let at = Instant::now();
+        let mut gathered = Gathered::default();
+        gathered.add(&sent(0), None);
+        let first = gathered.owed("kestrel", PAST, NOW, at).unwrap_or_default();
+        assert!(
+            first.starts_with("set aside 1 of the messages held back from kestrel, each sent"),
+            "the first line counts from no line before it: {first:?}"
+        );
+
+        gathered.add(&sent(1), None);
+        gathered.add(&sent(2), None);
+        let second = (gathered.owed("kestrel", PAST, NOW, at + SAID_EVERY)).unwrap_or_default();
+        assert!(
+            second.starts_with(
+                "set aside 2 of the messages held back from kestrel since this was last said, \
+                 each sent"
+            ),
+            "a line after the first counts from it: {second:?}"
+        );
+
+        gathered.add(&sent(3), None);
+        let last = gathered.left("kestrel", PAST, NOW).unwrap_or_default();
+        assert!(
+            last.starts_with(
+                "set aside 1 of the messages held back from kestrel since this was last said, \
+                 each sent"
+            ),
+            "the link's end counts from the line before it: {last:?}"
+        );
+    }
+
+    // A keep with none gathered says nothing: the first line a
+    // later keep says has no line before it all the same.
+    #[test]
+    fn a_first_line_said_after_keeps_that_set_none_aside_names_no_line_before_it() {
+        let at = Instant::now();
+        let mut gathered = Gathered::default();
+        assert_eq!(
+            gathered.owed("kestrel", PAST, NOW, at),
+            None,
+            "none set aside, none said"
+        );
+        gathered.add(&sent(0), None);
+        let minute = Duration::from_secs(60);
+        let first = (gathered.owed("kestrel", PAST, NOW, at + minute)).unwrap_or_default();
+        assert!(
+            first.starts_with("set aside 1 of the messages held back from kestrel, each sent"),
+            "a keep that said nothing is no line before the first: {first:?}"
+        );
+    }
+
+    // A link that ends having said no such line says what it set
+    // aside as its first.
+    #[test]
+    fn a_link_that_ends_with_no_line_said_names_none_before_its_last() {
+        let mut gathered = Gathered::default();
+        gathered.add(&sent(0), None);
+        let last = gathered.left("kestrel", PAST, NOW).unwrap_or_default();
+        assert!(
+            last.starts_with("set aside 1 of the messages held back from kestrel, each sent"),
+            "no line was said before the link's end: {last:?}"
+        );
+
+        // Nothing sets more aside once a link has said what is left;
+        // were a line said after that one, it would count from it.
+        gathered.add(&sent(1), None);
+        let after = gathered.left("kestrel", PAST, NOW).unwrap_or_default();
+        assert!(
+            after.starts_with(
+                "set aside 1 of the messages held back from kestrel since this was last said, \
+                 each sent"
+            ),
+            "a line after the end's counts from it: {after:?}"
+        );
     }
 }
