@@ -15,6 +15,7 @@ use crate::acts::TELLS;
 use crate::link::asks::feeding::feeding;
 use crate::run::fed::{self, Feed};
 
+mod let_go;
 mod unfed;
 
 /// A run of `cat` fed `bytes` bytes, as a node says one across a
