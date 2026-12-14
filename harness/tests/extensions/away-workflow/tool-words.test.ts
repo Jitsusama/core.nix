@@ -22,7 +22,7 @@ describe("what the away tool teaches of a message saved as a draft", () => {
 	it("says in one line of its own that it is the person's to send when they like", () => {
 		expect(taught).toHaveLength(1);
 		expect(taught[0]).toMatch(
-			/^A message saved as a draft for the user to send \(a Slack draft, a mail draft or any other tool's; not a review's draft, which waits on their word to post\) is theirs to send when they like, away or not: /,
+			/^A message saved as a draft for the user to send \(a Slack draft, a mail draft or any other tool's; not a review's draft, which you publish with review_draft once you are confident in it\) is theirs to send when they like, away or not: /,
 		);
 	});
 
@@ -60,8 +60,11 @@ describe("what the away tool teaches of a message saved as a draft", () => {
 	});
 
 	// The same council: "a draft" is also a draft pull request and a
-	// review's draft, and a review's draft does wait on his word. With
-	// "any other tool's" beside it, the words leave that one out by name.
+	// review's draft, and a review's draft is no message of his to send:
+	// its session publishes it once confident (his word of 14 December,
+	// "you should never be blocked on me to post reviews you are
+	// confident in"). With "any other tool's" beside it, the words leave
+	// that one out by name.
 	it("speaks of a message, not of every draft, and leaves a review's draft out by name", () => {
 		const others = AWAY_TOOL.promptGuidelines.filter(
 			(line) => /\bdraft\b/.test(line) && !line.includes("message saved"),
@@ -69,7 +72,7 @@ describe("what the away tool teaches of a message saved as a draft", () => {
 
 		expect(others).toEqual([]);
 		expect(taught[0]).toContain(
-			"not a review's draft, which waits on their word to post",
+			"not a review's draft, which you publish with review_draft once you are confident in it",
 		);
 	});
 });
