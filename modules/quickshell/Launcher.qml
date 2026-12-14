@@ -3624,7 +3624,11 @@ Scope {
                 continue;
             const asked = Date.now();
             const madeBefore = Fuzzy.keptSoFar();
-            const said = part ?? source.gather(letters);
+            // At home one of its rows is listed, so it's told what was picked before for
+            // these letters, by which a place may make that one row alone (Provider.qml's
+            // gather): it then says how many `more` it found and lists them all as
+            // they're stepped into (`whole`).
+            const said = part ?? source.gather(letters, among ? null : picks.weights(letters));
             took[source.settings.name] = Date.now() - asked;
             if (Fuzzy.keptSoFar() > madeBefore)
                 made[source.settings.name] = Fuzzy.keptSoFar() - madeBefore;
@@ -3644,8 +3648,8 @@ Scope {
             // now, and nothing else the row held then (Held.js's own).
             // Never `given`, which says a row asks for words.
             const foundAs = {
-                side: Rank.gatheredSide(best.belongs ?? "", found.length, noun,
-                    kindOf(best) !== ""),
+                side: Rank.gatheredSide(best.belongs ?? "", found.length + (said.more ?? 0),
+                    noun, kindOf(best) !== ""),
                 chip: noun,
                 title: source.collection.title,
                 ask: source.collection.ask,
@@ -3657,7 +3661,8 @@ Scope {
                 // the same tier (Rank.js's placed).
                 tier: Rank.gatheredTier(best, letters, Fuzzy.match(best.prepared
                     ?? Fuzzy.prepare(best.name ?? ""), Fuzzy.words(letters), false).score >= 0),
-                verbs: () => found
+                verbs: () => typeof said.whole === "function"
+                    ? learnedFirst(said.whole(), letters) : found
             };
             const gathered = Object.assign({}, best, foundAs);
             // Listed while its source's answer is asked, it only stands for that answer,

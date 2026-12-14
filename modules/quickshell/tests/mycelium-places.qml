@@ -630,6 +630,21 @@ ShellRoot {
     function search() {
         if (foundMore < 1)
             return;
+        // Home lists one row of what's found, so one is made for it: the best, which the
+        // watch serves here and so is made already, or the one picked before for what's
+        // typed, as the launcher's own gathering puts it first.
+        const early = theAgents.tally.rows;
+        const home = places.search("reef", {});
+        Expect.same("at home the best found alone is listed, with how many more, no row made",
+            [names(home.rows), home.more, home.grade, theAgents.tally.rows - early],
+            [["Chart the Reef"], 2, 0, 0]);
+        const picked = places.cells.foundMadeAs(places.cells.found, "row:cells:cell:WRCK01");
+        const learned = places.search("reef", { [picked]: { weight: 1 } });
+        Expect.same("one picked before for what's typed takes its place, the one row made",
+            [names(learned.rows), learned.more, learned.rows[0].key === picked,
+                theAgents.tally.rows - early], [["Reef Wreck"], 2, true, 1]);
+        Expect.same("and a step into it lists all that was found", names(home.whole()),
+            ["Chart the Reef", "Reef Survey", "Reef Wreck"]);
         const found = places.search("reef");
         Expect.same("what the daemon found, in its order, a cell no watch serves among them",
             [names(found.rows), found.grade],
@@ -650,6 +665,9 @@ ShellRoot {
         Expect.same("while more letters' answer is out, the last found that hold them stand for it",
             [names(stood.rows), stood.stands, stood.rows[0] === wreck, places.awaits("reef w")],
             [["Reef Wreck"], true, true, true]);
+        const stoodHome = places.search("reef w", {});
+        Expect.same("at home the first of them that holds the letters stands, the rest counted",
+            [names(stoodHome.rows), stoodHome.stands, stoodHome.more], [["Reef Wreck"], true, 0]);
         const stoodIn = places.stoodIn;
         Expect.same("and the answer had, as it is again for the letters before, stands for none",
             places.search("reef").stands, undefined);

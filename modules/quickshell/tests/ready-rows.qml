@@ -993,6 +993,16 @@ QtObject {
             [Found.stamped(5000, 5000), Found.stamped(5000, undefined),
                 Found.stamped(5000, null), Found.stamped(null, 5000)],
             [false, false, false, false]);
+        // Home lists one row of a place's find, so it's told which to make: the one picked
+        // most for what's typed, by the key its row is made with, else the best found.
+        const as = key => `made:${key}`;
+        const picks = (b, c) => ({ "made:b": { weight: b }, "made:c": { weight: c } });
+        Expect.same("home's one row is the best found, the one picked most before it, the "
+            + "first of those picked alike, and none where nothing was found",
+            [Found.best(["a", "b", "c"], {}, as),
+                Found.best(["a", "b", "c"], picks(1, 2), as),
+                Found.best(["a", "b", "c"], picks(2, 2), as),
+                Found.best([], picks(2, 2), as)], ["a", "c", "b", null]);
         // A search that finds among more than its watch's rows is asked again as they
         // move, and its answer is drawn only where it found something else.
         const cell = side => ({ keys: ["c"], rows: { c: { name: "Cell", side: side } } });

@@ -244,7 +244,12 @@ Scope {
     // stood for it, so what's listed still stands for it until it's listed in the place's
     // own order (`ordering`).
     property bool stoodIn: false
-    function search(typed) {
+    // Home lists one row of what's found, the best or the one picked before for what's
+    // typed (`learned`, as the launcher gives its gathering), so only that row is made
+    // there, said with how many more were found and how to list them all (`whole`), which
+    // a step into it does. Every cell an answer found was made at each letter typed at
+    // home, fifty at the most and each with its Return (a council, 2026-12-14).
+    function search(typed, learned) {
         const ready = cells;
         const asked = Fuzzy.words(typed).join(" ");
         const answer = ready?.link ? ready.search(asked) : null;
@@ -254,21 +259,45 @@ Scope {
             stoodIn = true;
         else if (!inPlace)
             stoodIn = false;
+        const one = !!learned;
+        const whole = () => places.search(typed).rows;
         if (answer !== null) {
             foundLast.keys = answer.keys;
-            const rows = ready.foundKeyed(answer)
-                .map(one => places.foundDoor(one.row, one.key));
-            return { rows: rows, grade: answer.keys.length > 0 ? 0 : 3 };
+            const best = one ? [ready.foundBest(answer, learned)].filter(key => key !== null)
+                : undefined;
+            const rows = ready.foundKeyed(answer, best)
+                .map(found => places.foundDoor(found.row, found.key));
+            const grade = answer.keys.length > 0 ? 0 : 3;
+            return one ? { rows: rows, grade: grade, more: answer.keys.length - rows.length,
+                whole: whole } : { rows: rows, grade: grade };
         }
         const need = Fuzzy.letters(Fuzzy.words(typed));
         const holds = item => !!item && (item.mask & need) === need;
+        const standing = found => holds(found.row.prepared) || holds(found.row.also);
         const last = ready && ready.found.words !== null && asked.startsWith(ready.found.words)
-            ? ready.foundKeyed(ready.found) : [];
-        const rows = last.filter(one => holds(one.row.prepared) || holds(one.row.also))
-            .map(one => places.foundDoor(one.row, one.key));
+            ? ready.found : null;
         // These only stand for the answer asked, which home is told so the best of them
         // gives its place to the answer's (Awaited.js's stoodTakes).
-        return { rows: rows, grade: rows.length > 0 ? 0 : 3, stands: true };
+        if (last === null)
+            return { rows: [], grade: 3, stands: true };
+        if (!one) {
+            const rows = ready.foundKeyed(last).filter(standing)
+                .map(found => places.foundDoor(found.row, found.key));
+            return { rows: rows, grade: rows.length > 0 ? 0 : 3, stands: true };
+        }
+        // At home the one that stood there stands on while it holds what's typed, made as
+        // it is; past it each is made only until one holds. How many more stand with it
+        // is counted from what was served, so its right reads on as it did.
+        const order = [ready.foundBest(last, learned)].concat(last.keys)
+            .filter(key => key !== null);
+        for (const key of order) {
+            const rows = ready.foundKeyed(last, [key]).filter(standing)
+                .map(found => places.foundDoor(found.row, found.key));
+            if (rows.length > 0)
+                return { rows: rows, grade: 0, stands: true, whole: whole,
+                    more: Math.max(0, ready.foundHolding(last, need) - rows.length) };
+        }
+        return { rows: [], grade: 3, stands: true };
     }
 
     // A cell found by typing is a door: it is met outside its own place, so Tab and Ctrl+]

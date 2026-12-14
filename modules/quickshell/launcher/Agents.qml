@@ -2142,8 +2142,8 @@ Provider {
         return sessionActs(session).concat(facts, talks);
     }
 
-    function search(typed) {
-        return places.search(typed);
+    function search(typed, learned) {
+        return places.search(typed, learned);
     }
 
     // A cell is found from home by the daemon's search of Cells, which the

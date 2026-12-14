@@ -82,6 +82,23 @@ function foundRecord(found, held, key) {
     return held[key] ?? found.rows[key] ?? null;
 }
 
+// The one key of those found whose row home makes: the one picked most for what's typed
+// (`learned`, by the key a row is made with, which `madeAs` says of a found key), as
+// the launcher puts what was picked before first, else the best found; null where
+// nothing was. Home lists one row of a place's find, so only that one is made there.
+function best(keys, learned, madeAs) {
+    let first = keys[0] ?? null;
+    let most = 0;
+    for (const key of keys) {
+        const weight = learned[madeAs(key)]?.weight ?? 0;
+        if (weight > most) {
+            first = key;
+            most = weight;
+        }
+    }
+    return first;
+}
+
 // Whether a change moves what a search found among: a row placed before
 // it or after, which the daemon must be asked of again. A row served with
 // no order, one a search found that's ahead and so served whole, only

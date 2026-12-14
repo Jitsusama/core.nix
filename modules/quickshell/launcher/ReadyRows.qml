@@ -1333,10 +1333,11 @@ Scope {
         return foundKeyed(answer).map(one => one.row);
     }
     // The same rows, each with the key it was served by, which a row keyed as its thing
-    // doesn't say itself.
-    function foundKeyed(answer) {
+    // doesn't say itself; of `only` those keys where it's given, so a place that lists
+    // one of them makes one.
+    function foundKeyed(answer, only) {
         const out = [];
-        for (const key of answer.keys) {
+        for (const key of only ?? answer.keys) {
             const record = Found.foundRecord(answer, held, key);
             let row = null;
             if (record !== null && record === held[key]) {
@@ -1356,6 +1357,26 @@ Scope {
             }
         }
         return out;
+    }
+
+    // The key a found row is made with, said without making it, or "" for one not served.
+    function foundMadeAs(answer, key) {
+        const row = Ready.rowOf(Found.foundRecord(answer, held, key));
+        return row === null ? "" : KeysServed.keyMade(row, key, ready.servedBy);
+    }
+    // The one key of an answer whose row home makes (Found.best), or null with none found.
+    function foundBest(answer, learned) {
+        return Found.best(answer.keys, learned, key => foundMadeAs(answer, key));
+    }
+    // How many of an answer's rows hold every letter of `need` (Fuzzy.letters) in their
+    // name or in the words they're also found by, counted from what's served, so no row
+    // is made to say how many stand for an answer asked.
+    function foundHolding(answer, need) {
+        const holds = text => (Fuzzy.letters([String(text ?? "").toLowerCase()]) & need) === need;
+        return answer.keys.filter(key => {
+            const row = Ready.rowOf(Found.foundRecord(answer, held, key));
+            return row !== null && (holds(row.name) || holds(Ready.keywordsOf(row.keywords)));
+        }).length;
     }
 
     // The key a row names its drawer by where it's served apart, the row the watch serves or
