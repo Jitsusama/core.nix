@@ -21,7 +21,12 @@
 //!
 //! The list is read from origin's main, never from the head. A main
 //! with no list lets no such pass stand and says nothing of one, and
-//! one whose list names no path lets none stand either.
+//! one whose list names no path lets none stand either, nor one with
+//! a line that names no file main holds: a judge mistyped or since
+//! renamed would else go unread.
+//!
+//! A pass read beside a merged run (`merged.rs`) is over an older
+//! main too, and is held to the same list ([`judged_alike`]).
 
 use std::path::Path;
 
@@ -45,35 +50,117 @@ pub(super) fn listed(text: &str) -> Vec<&str> {
         .collect()
 }
 
-/// What origin's `main` has moved since `base` of the `paths` its
-/// list names, and of the list, in the repository at `repo`, in
-/// order.
-fn judges_moved(
+/// The tree that holds nothing, which git knows in every repository.
+const NOTHING: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+/// How a line of the list is asked of git: a glob from the tree's top.
+fn as_glob(path: &str) -> String {
+    format!(":(top,glob){path}")
+}
+
+/// The files under `named` that differ between `from` and `to` in the
+/// repository at `repo`, in order.
+fn differing(
     repo: &Path,
-    base: &str,
-    main: &str,
-    paths: &[&str],
+    (from, to): (&str, &str),
+    named: impl Iterator<Item = String>,
 ) -> Result<Vec<String>, String> {
-    let named = [format!(":(top){LIST}")]
+    let asked: Vec<String> = ["diff", "--name-only", "--no-renames", "-z", from, to, "--"]
         .into_iter()
-        .chain(paths.iter().map(|path| format!(":(top,glob){path}")));
-    let asked: Vec<String> = [
-        "diff",
-        "--name-only",
-        "--no-renames",
-        "-z",
-        base,
-        main,
-        "--",
-    ]
-    .into_iter()
-    .map(str::to_owned)
-    .chain(named)
-    .collect();
+        .map(str::to_owned)
+        .chain(named)
+        .collect();
     let asked: Vec<&str> = asked.iter().map(String::as_str).collect();
     let mut moved: Vec<String> = crate::gits::names(repo, &asked)?.into_iter().collect();
     moved.sort_unstable();
     Ok(moved)
+}
+
+/// The first of `paths`, the lines of main's list, that names no file
+/// origin's `main` holds in the repository at `repo`.
+fn unnamed<'a>(repo: &Path, main: &str, paths: &[&'a str]) -> Result<Option<&'a str>, String> {
+    for path in paths {
+        let held = differing(repo, (NOTHING, main), [as_glob(path)].into_iter())?;
+        if held.is_empty() {
+            return Ok(Some(path));
+        }
+    }
+    Ok(None)
+}
+
+/// What stands in the way of reading main's list, `what` it was.
+fn unread(what: &'static str) -> impl Fn(String) -> Option<String> {
+    move |why| {
+        Some(format!(
+            "git didn't say {what}: {}",
+            super::super::plainly(&why)
+        ))
+    }
+}
+
+/// The lines of the list origin's `main` keeps in the repository at
+/// `repo`: nothing where main keeps none, and why not where its list
+/// names no path.
+fn list_of(repo: &Path, main: &str) -> Result<String, Option<String>> {
+    let held = merged::kept_at(repo, main, LIST).map_err(unread(
+        "whether origin's main keeps a list of what its gate judges by",
+    ))?;
+    let Some(list) = held else {
+        return Err(None);
+    };
+    let text = crate::said_at(repo, &["cat-file", "blob", &list])
+        .map_err(unread("what origin's main's list holds"))?;
+    if listed(&text).is_empty() {
+        return Err(Some(format!("origin's main's {LIST} names no path")));
+    }
+    Ok(text)
+}
+
+/// Why a pass over `base` wasn't judged as origin's `main` would
+/// judge, by the `paths` main's list names in the repository at
+/// `repo`: main has moved one of them or the list since, or a line
+/// names no file main holds.
+fn judges_moved(repo: &Path, base: &str, main: &str, paths: &[&str]) -> Result<(), Option<String>> {
+    let named = [format!(":(top){LIST}")]
+        .into_iter()
+        .chain(paths.iter().map(|path| as_glob(path)));
+    let moved = differing(repo, (base, main), named)
+        .map_err(unread("what origin's main moved of its list"))?;
+    if let Some(such) = moved.first() {
+        return Err(Some(format!(
+            "origin's main has moved {} path(s) its gate judges by main's own copy ({LIST}) \
+             since {}, such as {}",
+            moved.len(),
+            short(base),
+            super::super::plainly(such)
+        )));
+    }
+    let unnamed =
+        unnamed(repo, main, paths).map_err(unread("which files origin's main's list names"))?;
+    match unnamed {
+        None => Ok(()),
+        Some(line) => Err(Some(format!(
+            "origin's main's {LIST} holds the line {}, which names no file origin's main \
+             holds, so a judge may go unread",
+            super::super::plainly(line)
+        ))),
+    }
+}
+
+/// Whether a pass over `base`, read beside a merged run, was judged
+/// as origin's `main` judges in the repository at `repo`: why not
+/// where main keeps no list, or has moved what it names since.
+pub(super) fn judged_alike(repo: &Path, base: &str, main: &str) -> Result<(), String> {
+    let unlisted = || {
+        format!(
+            "origin's main keeps no {LIST}, so whether it has moved what its gate judges \
+             by since {} wasn't read",
+            short(base)
+        )
+    };
+    let judged =
+        list_of(repo, main).and_then(|text| judges_moved(repo, base, main, &listed(&text)));
+    judged.map_err(|why| why.unwrap_or_else(unlisted))
 }
 
 /// How a pass over `based`, a base whose `harness` main no longer has,
@@ -86,20 +173,7 @@ pub(super) fn stands(
     main: &str,
     commit: &str,
 ) -> Result<String, Option<String>> {
-    let unread =
-        |what: &'static str| move |why: String| Some(format!("git didn't say {what}: {why}"));
-    let held = merged::kept_at(repo, main, LIST).map_err(unread(
-        "whether origin's main keeps a list of what its gate judges by",
-    ))?;
-    let Some(list) = held else {
-        return Err(None);
-    };
-    let text = crate::said_at(repo, &["cat-file", "blob", &list])
-        .map_err(unread("what origin's main's list holds"))?;
-    let paths = listed(&text);
-    if paths.is_empty() {
-        return Err(Some(format!("origin's main's {LIST} names no path")));
-    }
+    let text = list_of(repo, main)?;
     let base = based.name;
     let left = crate::git_at(repo, &["merge-base", main, commit])
         .map_err(unread("where the head left origin's main"))?;
@@ -116,17 +190,7 @@ pub(super) fn stands(
             short(base)
         )));
     }
-    let moved = judges_moved(repo, base, main, &paths)
-        .map_err(unread("what origin's main moved of its list"))?;
-    if let Some(such) = moved.first() {
-        return Err(Some(format!(
-            "origin's main has moved {} path(s) its gate judges by main's own copy ({LIST}) \
-             since {}, such as {}",
-            moved.len(),
-            short(base),
-            super::super::plainly(such)
-        )));
-    }
+    judges_moved(repo, base, main, &listed(&text))?;
     Ok(format!(
         "over {}, an older main, since which origin's main has moved nothing its gate \
          judges by main's own copy ({LIST}), every move of {JUDGED}/ since being one the \

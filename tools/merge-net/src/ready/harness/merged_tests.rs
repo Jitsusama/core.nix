@@ -27,8 +27,8 @@ fn kept(repo: &Path) -> String {
     git_in(repo, &["rev-parse", "HEAD"])
 }
 
-/// Such a repository, named for `case`, main holding the rules where
-/// `ruled`.
+/// Such a repository, named for `case`, main holding the rules, and
+/// the list of what its gate judges by, where `ruled`.
 fn two(case: &str, ruled: bool) -> Two {
     let repo = scratch(case);
     fs::create_dir_all(repo.join("harness/scripts")).unwrap();
@@ -36,6 +36,8 @@ fn two(case: &str, ruled: bool) -> Two {
     fs::write(repo.join("harness/b.ts"), "b\n").unwrap();
     if ruled {
         fs::write(repo.join("harness/scripts/merged-rules.sh"), "true\n").unwrap();
+        let list = repo.join("harness/scripts/judged-by-main.txt");
+        fs::write(list, "harness/scripts/**\n").unwrap();
     }
     fs::write(repo.join("beside.ts"), "one\ntwo\nthree\nfour\n").unwrap();
     git_in(&repo, &["add", "harness", "beside.ts"]);
@@ -413,7 +415,15 @@ fn a_head_main_moved_the_harness_under_merges_on_its_pass_and_a_merged_run_read_
     let both = ask(&[(gate::FOLDER, &pass), (FOLDER, &merged)]);
     let unpassed = ask(&[(gate::FOLDER, &merged), (FOLDER, &merged)]);
     let unheld = ask(&[(gate::FOLDER, &foreign), (FOLDER, &merged)]);
-    for folder in [&pass, &foreign, &merged] {
+    // Main moves one of its judges past the pass's base.
+    fs::write(two.repo.join("harness/scripts/merged-rules.sh"), "false\n").unwrap();
+    let later = kept(&two.repo);
+    let rerun = laid("here-later", &two.head, &two.line(&later));
+    let rejudged = gate::here(&two.repo, &two.head, &later, &files, &|word| {
+        let folder = if word == gate::FOLDER { &pass } else { &rerun };
+        (word == gate::FOLDER || word == FOLDER).then(|| OsString::from(folder))
+    });
+    for folder in [&pass, &foreign, &merged, &rerun] {
         fs::remove_dir_all(folder).unwrap();
     }
     fs::remove_dir_all(&two.repo).unwrap();
@@ -448,5 +458,10 @@ fn a_head_main_moved_the_harness_under_merges_on_its_pass_and_a_merged_run_read_
              origin's main doesn't hold"
         )),
         "a pass over a base main doesn't hold stood beside a merged run: {unheld:?}"
+    );
+    assert!(
+        rejudged.as_ref().is_err_and(|why| why
+            .contains("origin's main has moved 1 path(s) its gate judges by main's own copy")),
+        "a pass made by judges main has since moved stood beside a merged run: {rejudged:?}"
     );
 }

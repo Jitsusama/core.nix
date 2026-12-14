@@ -27,8 +27,9 @@
 //! so found though neither moved it under the folder both.
 //!
 //! It stands beside the head's own pass and never in its place: that
-//! is read from `HARNESS_GATE_OUT` as ever, over whichever base its
-//! run named. What neither weighs is the tests a change on one side
+//! is read from `HARNESS_GATE_OUT` as ever, over a base main holds,
+//! since which main moved nothing its gate judges by main's own copy
+//! (`stacked.rs`). What neither weighs is the tests a change on one side
 //! reaches through a file the other moved, which the net runs after
 //! the merge. A main that holds no such rules offers no such run, and
 //! a head is then told what it was before there was one.

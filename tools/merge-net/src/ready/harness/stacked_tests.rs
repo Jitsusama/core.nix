@@ -24,6 +24,14 @@ struct Stack {
 
 /// Such a repository, named for `case`.
 fn stack(case: &str) -> Stack {
+    stack_listing(
+        case,
+        "# What the gate judges by main's own copy.\n\n  harness/gates/**\nharness/**/biome.json\n",
+    )
+}
+
+/// Such a repository, named for `case`, whose list holds `list`.
+fn stack_listing(case: &str, list: &str) -> Stack {
     let repo = scratch(case);
     fs::write(repo.join("w"), "").unwrap();
     fs::create_dir_all(repo.join("harness/gates")).unwrap();
@@ -32,11 +40,7 @@ fn stack(case: &str) -> Stack {
     fs::write(repo.join("harness/a.ts"), "a\n").unwrap();
     fs::write(repo.join("harness/gates/gate.sh"), "true\n").unwrap();
     fs::write(repo.join("harness/lib/deep/biome.json"), "{}\n").unwrap();
-    fs::write(
-        repo.join(LIST),
-        "# What the gate judges by main's own copy.\n\n  harness/gates/**\nharness/**/biome.json\n",
-    )
-    .unwrap();
+    fs::write(repo.join(LIST), list).unwrap();
     git_in(&repo, &["add", "w", "harness"]);
     let older = commit(&repo, "a");
     git_in(&repo, &["checkout", "-q", "-b", "under"]);
@@ -124,6 +128,19 @@ fn an_early_pass_is_refused_by_its_log_its_base_or_a_judge_main_moved() {
         fs::write(repo.join("harness/lib/deep/biome.json"), "{ }\n").unwrap();
     });
     let judges = stack.asked(&stack.older, true, &regated);
+    // Asked from under the top, where a path read from there names none.
+    let under = {
+        let based = Based {
+            name: &stack.older,
+            unheld: true,
+        };
+        stands(
+            &stack.repo.join("harness/lib"),
+            &based,
+            &regated,
+            &stack.head,
+        )
+    };
     let longer = stack.moved(&|repo| {
         fs::write(repo.join(LIST), "harness/gates/**\nharness/x/**\n").unwrap();
     });
@@ -137,6 +154,10 @@ fn an_early_pass_is_refused_by_its_log_its_base_or_a_judge_main_moved() {
     fs::write(stack.repo.join("harness/a.ts"), "a stray's\n").unwrap();
     let stray = commit(&stack.repo, "e");
     let beside = stack.asked(&stray, true, &stack.main);
+    // On main's line past where the head left it, and on the head's
+    // line alone.
+    let later = stack.asked(&stack.main, true, &stack.main);
+    let ahead = stack.asked(&stack.head, true, &stack.main);
     fs::remove_dir_all(&stack.repo).unwrap();
     assert_eq!(
         unlisted,
@@ -144,19 +165,26 @@ fn an_early_pass_is_refused_by_its_log_its_base_or_a_judge_main_moved() {
         "a main with no list offered an early pass a reading, or said why not"
     );
     let older = short(&stack.older);
+    let moved_two = format!(
+        "origin's main has moved 2 path(s) its gate judges by main's own copy \
+         (harness/scripts/judged-by-main.txt) since {older}, such as \
+         harness/gates/gate.sh"
+    );
+    let not_left = |base: &str| {
+        format!(
+            "{} is no commit the head left origin's main at or before",
+            short(base)
+        )
+    };
     for (said, of) in [
+        (under, moved_two.clone()),
+        (later, not_left(&stack.main)),
+        (ahead, not_left(&stack.head)),
         (
             held,
             "its log holds no line «held against the base: nothing»".to_owned(),
         ),
-        (
-            judges,
-            format!(
-                "origin's main has moved 2 path(s) its gate judges by main's own copy \
-                 (harness/scripts/judged-by-main.txt) since {older}, such as \
-                 harness/gates/gate.sh"
-            ),
-        ),
+        (judges, moved_two),
         (
             relisted,
             format!(
@@ -169,17 +197,54 @@ fn an_early_pass_is_refused_by_its_log_its_base_or_a_judge_main_moved() {
             pathless,
             "origin's main's harness/scripts/judged-by-main.txt names no path".to_owned(),
         ),
-        (
-            beside,
-            format!(
-                "{} is no commit the head left origin's main at or before",
-                short(&stray)
-            ),
-        ),
+        (beside, not_left(&stray)),
     ] {
         assert!(
             matches!(&said, Err(Some(why)) if why.contains(&of)),
             "an early pass that should be refused as {of} was: {said:?}"
+        );
+    }
+}
+
+#[test]
+fn a_list_line_that_names_no_file_main_holds_lets_no_early_pass_stand() {
+    let stack = stack_listing("stacked-unnamed", "harness/gates/**\nharness/gate/**\n");
+    let said = stack.asked(&stack.older, true, &stack.main);
+    fs::remove_dir_all(&stack.repo).unwrap();
+    assert!(
+        matches!(&said, Err(Some(why)) if why.contains(
+            "holds the line harness/gate/**, which names no file origin's main holds"
+        )),
+        "an early pass stood over a list one line of which names nothing: {said:?}"
+    );
+}
+
+#[test]
+fn a_pass_beside_a_merged_run_is_held_to_mains_list_since_its_base() {
+    let stack = stack("stacked-alike");
+    let alike = judged_alike(&stack.repo, &stack.older, &stack.main);
+    let regated = stack.moved(&|repo| {
+        fs::write(repo.join("harness/gates/gate.sh"), "false\n").unwrap();
+    });
+    let moved = judged_alike(&stack.repo, &stack.older, &regated);
+    let none = stack.moved(&|repo| fs::remove_file(repo.join(LIST)).unwrap());
+    let unlisted = judged_alike(&stack.repo, &stack.older, &none);
+    fs::remove_dir_all(&stack.repo).unwrap();
+    assert_eq!(
+        alike,
+        Ok(()),
+        "a pass over a base since which main moved no judge was refused"
+    );
+    for (said, of) in [
+        (moved, "origin's main has moved 1 path(s) its gate judges"),
+        (
+            unlisted,
+            "origin's main keeps no harness/scripts/judged-by-main.txt",
+        ),
+    ] {
+        assert!(
+            said.as_ref().is_err_and(|why| why.contains(of)),
+            "a pass beside a merged run that should be refused as {of} was: {said:?}"
         );
     }
 }

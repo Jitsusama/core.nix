@@ -324,9 +324,12 @@ run never checked the base out, so excused no failure by it), and main has
 moved since that base none of the paths its gate judges by main's own copy.
 Main names those paths itself, a glob a line, in judged-by-main.txt among
 the harness's scripts, read from origin's main and never from the head; a
-main with no such list lets no early pass stand
+main with no such list lets no early pass stand, nor does a list with a line
+that names no file main holds
 (`tools/merge-net/src/ready/harness/stacked.rs`). So the heads of a stack
-are gated side by side and land one after another with no second gate. That
+are gated side by side and land one after another with no second gate, once
+the harness's gate writes that line and main keeps that list; until both,
+each is refused as before. That
 gate runs the head's folder
 as it stands and merges nothing, so where main has moved `harness/` since
 the head left it, or git makes of the two a `harness/` that isn't the head's
@@ -339,7 +342,8 @@ over the folder git makes of the two, its `out` named by
 it, and the run's `merged-HEAD8.log` names the head, a main whose `harness`
 is main's still, that folder, and main's copy of the rules
 (`tools/merge-net/src/ready/harness/merged.rs`). The pass beside it is then
-held only to a base that main holds. With no such run it is
+held to a base that main holds, since which main has moved none of the
+paths its list names. With no such run it is
 refused before any pass is read and told to be made again on main. What
 neither run weighs, the tests one side's change reaches through a file the
 other moved, the net runs after the merge. A head that owes both gates
