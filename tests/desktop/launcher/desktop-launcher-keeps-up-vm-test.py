@@ -48,6 +48,14 @@ REPEAT = 1 / 30
 # what the changes cost the keys is what's left between them.
 KEYS = 90
 TURNS = 4
+# What a telling may make while the stand-ins are frozen: the agents daemon reads what its
+# cells take of the machine each five seconds while a place shows it (holds.rs's PACE), and
+# says the footprint's row and the machines' anew, two rows. A bound, not a measure: three
+# places at two scales made none in a run on 14 December 2026, and the rows left out of a
+# key's count as a telling's had no bound at all, so an arrow that made a row at each drawer
+# it brought would have passed as told (a council, 2026-12-14).
+TOLD_ROWS = 2
+TOLD_EVERY = 5.0
 # What the stand-ins wrote just before they froze reached the shell up to 2.5 s after, so a
 # frozen turn's arrows were blamed for the rows it made: 40 of Agents' at 2 and 220 at 1.5 (a
 # whole run and a diagnostic one, 2026-11-09), while the node told a watch every quarter second.
@@ -207,6 +215,9 @@ class Turns:
         # And the rows they made while frozen as a telling was taken, which no key asked for
         # but an arrow can bring: the drawers of the rows beside it come as it asks for them.
         self.told_frozen: dict[str, int] = {}
+        # The frozen turns and the seconds they took, which bound what the tellings may make.
+        self.frozen_turns = 0
+        self.frozen_for = 0.0
         # The last rows a source had made as the last frozen turn ended, by key, so a count
         # that should be none says which rows they were.
         self.keys_made_last: dict[str, list[str]] = {}
@@ -372,6 +383,8 @@ class Turns:
                 self.keys_made[name] = self.keys_made.get(name, 0) + rows_of(name) - telling
                 self.told_frozen[name] = self.told_frozen.get(name, 0) + telling
                 self.keys_made_last[name] = list(after["lately"].get(name, []))
+            self.frozen_turns += 1
+            self.frozen_for += until - since
             return
         for name in self.unseen:
             self.unseen_made[name] = self.unseen_made.get(name, 0) + rows_of(name)
@@ -411,6 +424,13 @@ class Turns:
         assert not any(self.keys_made.values()), (
             f"{at}, arrows that only move made {self.keys_made} rows, the last of them "
             f"{self.keys_made_last}"
+        )
+        # One telling may be under way as a turn begins, and one more comes each TOLD_EVERY.
+        told_most = TOLD_ROWS * (self.frozen_turns + math.ceil(self.frozen_for / TOLD_EVERY))
+        assert all(rows <= told_most for rows in self.told_frozen.values()), (
+            f"{at}, {self.frozen_turns} frozen turns of {self.frozen_for:.1f} s made "
+            f"{self.told_frozen} rows as tellings were taken, past the {told_most} the "
+            f"daemon's clock could bring, the last of them {self.keys_made_last}"
         )
         # Where a row lives is looked for only on Ctrl+]'s press, which no turn makes, so none
         # is: the walk that kept it for every row was made again on most openings and after each
