@@ -40,6 +40,7 @@
   something else by now refused, one whose session goes by no address offered its put-off
   alone, each marked as said elsewhere, his done on one handed to its session through the
   node by its address and sent again by itself once refused, told no longer once a minute
-  unsent with its record saying it is owed, one said twice heard from the session that still
-  runs, and gone once unsaid
+  unsent with its record saying it is owed, sent no more once let go and those never sent
+  before those refused, kept for a session that ended until it runs again, one said twice
+  heard from the session that still runs, and gone once unsaid
 ''
