@@ -1,0 +1,357 @@
+//! One entry of a session's record as what it holds, with nothing
+//! drawn: who said it, when, and each thing said in the order it
+//! was. A page made its lines straight from pi's log, so whatever
+//! showed a session's talk had to be that page, cut to its rows and
+//! its width. The window is to hold a session as a buffer of its
+//! own drawing (Joel, 2026-12-14: "treat a session as a ostiole
+//! buffer in reality"), and reads the talk through this.
+//!
+//! An entry is named by the id pi's log gives it, the same from a
+//! log here and from a node that says another machine's, which is
+//! what a line a session is still writing is joined to it by. One
+//! entry of the model's holds its words and each tool it called,
+//! so an entry is its parts. What a tool printed and the summary a
+//! model was given are held as far as the line says them: a node
+//! says another machine's entries without what a page never
+//! showed, and those come short of it.
+
+use serde_json::Value;
+
+use crate::wrote;
+
+/// One entry of a record.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entry {
+    /// Its id in pi's log.
+    pub id: String,
+    /// The entry it follows, by its id: none for a record's first.
+    pub follows: Option<String>,
+    /// When it was written, in milliseconds since 1970 began, where
+    /// the log kept that.
+    pub at: Option<i64>,
+    /// What it holds, in the order it does: none for most, which
+    /// are the harness's own notes of a session.
+    pub parts: Vec<Part>,
+}
+
+/// One thing an entry holds.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Part {
+    /// What Joel typed: where pi put a skill's page in place of
+    /// the name he asked for it by, the line he typed.
+    Person(String),
+    /// What was said to the session that he didn't type: a peer's
+    /// message, a job's report, the harness's word.
+    Heard(String),
+    /// What the model wrote.
+    Model(String),
+    /// A tool the model called, and what it was called with.
+    Call {
+        tool: String,
+        /// The call's own id, which what the tool printed names.
+        call: String,
+        given: Value,
+    },
+    /// What a tool printed for a call.
+    Result {
+        tool: String,
+        call: String,
+        failed: bool,
+        printed: String,
+    },
+    /// A summary the model was given in place of the talk before.
+    Compacted {
+        /// How much of the talk the model held before it.
+        tokens: Option<u64>,
+        summary: String,
+    },
+}
+
+impl Entry {
+    /// The entry `line` is, as pi's log keeps one, given after the
+    /// entry `before`: none for a line that is no entry, as a log's
+    /// first is, which names its session.
+    pub fn of(line: &str, before: Option<&str>) -> Option<Self> {
+        let entry: Value = serde_json::from_str(line).ok()?;
+        let id = entry["id"]
+            .as_str()
+            .filter(|_| entry["type"] != "session")?;
+        // An entry that says nothing of what it follows follows the
+        // one before it, as every entry did before pi kept branches.
+        let follows = match entry.get("parentId") {
+            Some(follows) => follows.as_str(),
+            None => before,
+        };
+        let stamps = [&entry["message"]["timestamp"], &entry["timestamp"]];
+        Some(Self {
+            id: id.to_owned(),
+            follows: follows.map(str::to_owned),
+            at: stamps.into_iter().find_map(moment),
+            parts: held(&entry),
+        })
+    }
+}
+
+/// What an entry holds: nothing unless it is something said to the
+/// session, something its model said, what a tool printed or a
+/// summary the model was given in place of the talk.
+fn held(entry: &Value) -> Vec<Part> {
+    let message = &entry["message"];
+    let said = |part: fn(String) -> Part, text: String| {
+        let part = (!text.trim().is_empty()).then(|| part(text));
+        part.into_iter().collect()
+    };
+    match (entry["type"].as_str(), message["role"].as_str()) {
+        (Some("message"), Some("user")) => {
+            let text = text(&message["content"]);
+            if wrote::own(&text) {
+                said(Part::Person, wrote::skill_typed(&text).unwrap_or(text))
+            } else {
+                said(Part::Heard, text)
+            }
+        }
+        (Some("message"), Some("assistant")) => answered(&message["content"]),
+        (Some("message"), Some("toolResult")) => vec![Part::Result {
+            tool: word(&message["toolName"]),
+            call: word(&message["toolCallId"]),
+            failed: message["isError"] == true,
+            printed: text(&message["content"]),
+        }],
+        // What an extension said to the model is on his screen only
+        // where it says so: the rest is the model's alone to read.
+        (Some("custom_message"), _) if entry["display"] == true => {
+            said(Part::Heard, text(&entry["content"]))
+        }
+        (Some("compaction"), _) => vec![Part::Compacted {
+            tokens: entry["tokensBefore"].as_u64(),
+            summary: word(&entry["summary"]),
+        }],
+        _ => Vec::new(),
+    }
+}
+
+/// A word of the log's, or none where it keeps something else.
+fn word(kept: &Value) -> String {
+    kept.as_str().unwrap_or_default().to_owned()
+}
+
+/// The blocks of a message's content that are a part: its text,
+/// whether pi kept it bare or in blocks, and its calls. What the
+/// model thought and a picture he gave are neither.
+fn blocks(content: &Value) -> Vec<Part> {
+    fn block(block: &Value) -> Option<Part> {
+        match block["type"].as_str()? {
+            "text" => block["text"]
+                .as_str()
+                .map(|text| Part::Model(text.to_owned())),
+            "toolCall" => Some(Part::Call {
+                tool: word(&block["name"]),
+                call: word(&block["id"]),
+                given: block["arguments"].clone(),
+            }),
+            _ => None,
+        }
+    }
+    match content {
+        Value::String(text) => vec![Part::Model(text.clone())],
+        Value::Array(blocks) => blocks.iter().filter_map(block).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The text a message holds, its blocks each from a line of its own.
+fn text(content: &Value) -> String {
+    let texts = blocks(content).into_iter().filter_map(|part| match part {
+        Part::Model(text) => Some(text),
+        _ => None,
+    });
+    texts.collect::<Vec<String>>().join("\n")
+}
+
+/// A turn of the model's: what it wrote and each tool it called, in
+/// the order it did. Words that say nothing are no part.
+fn answered(content: &Value) -> Vec<Part> {
+    let says = |part: &Part| !matches!(part, Part::Model(text) if text.trim().is_empty());
+    blocks(content).into_iter().filter(says).collect()
+}
+
+/// The moment a log's stamp names, in milliseconds since 1970
+/// began: pi keeps a message's as that number, and every entry's
+/// as the day and the time of day at Greenwich, to the millisecond.
+fn moment(stamp: &Value) -> Option<i64> {
+    if let Some(millis) = stamp.as_i64() {
+        return Some(millis);
+    }
+    let (day, time) = stamp.as_str()?.strip_suffix('Z')?.split_once('T')?;
+    // No number past what its place can hold is counted with.
+    let number = |(digits, most): (&str, i64)| {
+        let number = digits.parse::<i64>().ok();
+        number.filter(|number| (0..=most).contains(number))
+    };
+    let (time, part) = time.split_once('.').unwrap_or((time, "0"));
+    let places = day.splitn(3, '-').chain(time.splitn(3, ':'));
+    let mut places = places.zip([9_999, 12, 31, 23, 59, 60]).map(number);
+    let mut place = || places.next().flatten();
+    let (year, month, day) = (place()?, place()?, place()?);
+    let (hour, minute, second) = (place()?, place()?, place()?);
+    // The days from 1970's first to the day named, by counting the
+    // years from a March, so a leap day is a year's last.
+    let year = if month <= 2 { year - 1 } else { year };
+    let of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let of_era = year.rem_euclid(400);
+    let of_era = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
+    let days = year.div_euclid(400) * 146_097 + of_era - 719_468;
+    let seconds = ((days * 24 + hour) * 60 + minute) * 60 + second;
+    let millis = number((format!("{part:0<3}").get(..3)?, 999))?;
+    Some(seconds * 1_000 + millis)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::wrote::{replied, typed};
+
+    /// The entry `line` is, given after `e0`.
+    fn entry(line: &Value) -> Entry {
+        Entry::of(&line.to_string(), Some("e0")).expect("a line that is an entry")
+    }
+
+    #[test]
+    fn an_entry_is_its_id_what_it_follows_and_each_thing_it_holds_in_order() {
+        let turn = json!({"type": "message", "id": "e2", "parentId": "e1",
+        "timestamp": "2026-12-10T21:40:26.737Z",
+        "message": {"role": "assistant", "timestamp": 1_796_938_819_568_i64, "content": [
+            {"type": "thinking", "thinking": "He wants the gate run."},
+            {"type": "text", "text": "I run it.\n\nThen I read it."},
+            {"type": "text", "text": " \n"},
+            {"type": "toolCall", "id": "c1", "name": "bash",
+                "arguments": {"command": "make gate", "timeout": 60}},
+            {"type": "toolCall", "id": "c2", "name": "read",
+                "arguments": {"path": "gate.log"}},
+        ]}});
+        let held = Entry {
+            id: "e2".to_owned(),
+            follows: Some("e1".to_owned()),
+            at: Some(1_796_938_819_568),
+            parts: vec![
+                Part::Model("I run it.\n\nThen I read it.".to_owned()),
+                Part::Call {
+                    tool: "bash".to_owned(),
+                    call: "c1".to_owned(),
+                    given: json!({"command": "make gate", "timeout": 60}),
+                },
+                Part::Call {
+                    tool: "read".to_owned(),
+                    call: "c2".to_owned(),
+                    given: json!({"path": "gate.log"}),
+                },
+            ],
+        };
+        assert_eq!(entry(&turn), held, "its words whole, and no thought");
+        let session = json!({"type": "session", "id": "s1"}).to_string();
+        assert_eq!(Entry::of(&session, None), None, "a log's first line");
+        assert_eq!(Entry::of("{\"id\": 4}", None), None, "no id of a log's");
+        assert_eq!(Entry::of("half a li", None), None, "no line of a log's");
+    }
+
+    #[test]
+    fn an_entry_follows_the_one_it_names_or_the_one_before_it_or_none() {
+        let follows = |line: Value| entry(&line).follows;
+        let mut named = typed("e3", "Run the gate");
+        assert_eq!(follows(named.clone()).as_deref(), Some("e0"), "unsaid");
+        named["parentId"] = json!("e1");
+        assert_eq!(follows(named.clone()).as_deref(), Some("e1"), "named");
+        named["parentId"] = Value::Null;
+        assert_eq!(follows(named), None, "a record's first says so");
+    }
+
+    #[test]
+    fn what_was_said_to_a_session_is_his_only_where_he_typed_it() {
+        let parts = |line: Value| entry(&line).parts;
+        let his = [Part::Person("Run the gate".to_owned())];
+        assert_eq!(parts(typed("e1", "Run the gate")), his, "what he typed");
+        let job = "[Automated message, no human input: carry on]";
+        let heard = [Part::Heard(job.to_owned())];
+        assert_eq!(parts(typed("e1", job)), heard, "said in his place");
+        let shown = |display: bool| {
+            json!({"type": "custom_message", "id": "e1", "customType": "mesh",
+                "display": display, "content": "A peer's word."})
+        };
+        let peer = [Part::Heard("A peer's word.".to_owned())];
+        assert_eq!(parts(shown(true)), peer, "what his screen shows");
+        assert_eq!(parts(shown(false)), [], "the model's alone to read");
+        assert_eq!(parts(typed("e1", " \n")), [], "nothing typed");
+        let note = json!({"type": "custom", "id": "e1", "customType": "standing"});
+        assert_eq!(parts(note), [], "a note of the harness's own");
+        assert_eq!(parts(replied("e1", "")), [], "a turn that says nothing");
+    }
+
+    #[test]
+    fn what_a_tool_printed_and_a_summary_are_held_as_far_as_the_line_says_them() {
+        let parts = |line: Value| entry(&line).parts;
+        let printed = |failed: Value, content: Value| {
+            json!({"type": "message", "id": "e1", "message": {"role": "toolResult",
+                "toolCallId": "c1", "toolName": "bash", "isError": failed,
+                "content": content}})
+        };
+        let result = |failed: bool, printed: &str| {
+            [Part::Result {
+                tool: "bash".to_owned(),
+                call: "c1".to_owned(),
+                failed,
+                printed: printed.to_owned(),
+            }]
+        };
+        let said = json!([{"type": "text", "text": "one"}, {"type": "text", "text": "two"}]);
+        assert_eq!(parts(printed(json!(true), said)), result(true, "one\ntwo"));
+        let lean = printed(Value::Null, Value::Null);
+        assert_eq!(parts(lean), result(false, ""), "one a node said short");
+        let summed = |tokens: Value, summary: Value| {
+            json!({"type": "compaction", "id": "e1", "tokensBefore": tokens,
+                "summary": summary})
+        };
+        let summary = |tokens: Option<u64>, summary: &str| {
+            [Part::Compacted {
+                tokens,
+                summary: summary.to_owned(),
+            }]
+        };
+        let whole = summed(json!(398_013), json!("## Goal"));
+        assert_eq!(parts(whole), summary(Some(398_013), "## Goal"));
+        let short = summed(Value::Null, Value::Null);
+        assert_eq!(parts(short), summary(None, ""), "one said short");
+    }
+
+    #[test]
+    fn an_entry_is_when_its_message_says_and_else_when_the_log_stamped_it() {
+        let at = |line: Value| entry(&line).at;
+        let stamped = |stamp: Value| json!({"type": "custom", "id": "e1", "timestamp": stamp});
+        let moments = [
+            ("1970-01-01T00:00:00.000Z", 0),
+            ("2026-12-10T21:40:26.737Z", 1_796_938_826_737),
+            ("2024-02-29T23:59:59.9Z", 1_709_251_199_900),
+            ("2024-03-01T00:00:00Z", 1_709_251_200_000),
+            ("1969-12-31T23:59:59.000Z", -1_000),
+        ];
+        for (stamp, millis) in moments {
+            assert_eq!(at(stamped(json!(stamp))), Some(millis), "{stamp}");
+        }
+        let odd = [
+            json!("yesterday"),
+            json!("2026-12-10T21:40"),
+            json!("2026-13-10T21:40:26.737Z"),
+            json!("99999999999999999-01-01T00:00:00Z"),
+            Value::Null,
+        ];
+        for odd in odd {
+            assert_eq!(at(stamped(odd.clone())), None, "no moment: {odd}");
+        }
+        let mut message = typed("e1", "Run the gate");
+        assert_eq!(at(message.clone()), None, "a log that kept none");
+        message["timestamp"] = json!("2026-12-10T21:40:26.737Z");
+        message["message"]["timestamp"] = json!(7);
+        assert_eq!(at(message), Some(7), "the message's own, where it has one");
+    }
+}

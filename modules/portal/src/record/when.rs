@@ -34,6 +34,7 @@ fn said(at: &Local) -> String {
 mod tests {
     use serde_json::{Value, json};
 
+    use super::super::talk::Entry;
     use super::super::{Kind, held};
     use super::*;
 
@@ -44,7 +45,8 @@ mod tests {
                 "message": {"role": "user", "content": text, "timestamp": at}})
         };
         let kinds = |entry: &Value| -> Vec<Kind> {
-            let lines = held(entry).into_iter();
+            let entry = Entry::of(&entry.to_string(), None).expect("an entry");
+            let lines = held(&entry).into_iter();
             lines.map(|(kind, _)| kind).collect()
         };
         let at = || json!(1_733_234_401_000_i64);

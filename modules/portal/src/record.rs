@@ -10,10 +10,12 @@
 //! A page is given the record one entry at a time, each as the line
 //! of JSON pi's log keeps it as (`Page::take`), so it reads the same
 //! from a log on this machine and from a node that says another
-//! machine's entries. A session whose log is here is read from it
-//! (`Log`), found and opened as the search across cells finds and
-//! opens one (wrote.rs): by the session its name ends in, as a plain
-//! file, no link followed.
+//! machine's entries. Its lines are made from what the entry holds
+//! (`talk::Entry`), which is read once for whatever shows the talk.
+//! A session whose log is here is read from it (`Log`), found and
+//! opened as the search across cells finds and opens one
+//! (wrote.rs): by the session its name ends in, as a plain file,
+//! no link followed.
 //!
 //! A record is no straight line: each entry names the one it
 //! follows, and he may go back in a talk and carry on from there.
@@ -40,7 +42,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 use terminal_kit::layout::one_line;
 
-use crate::wrote;
+use talk::Part;
 
 mod broken;
 mod far;
@@ -50,6 +52,7 @@ mod notes;
 mod reported;
 mod resumed;
 mod shown;
+pub mod talk;
 mod told;
 mod when;
 
@@ -171,33 +174,22 @@ impl Page {
     /// read as one record, the oldest given first: each holds the
     /// newest entries of the one before again.
     pub fn take(&mut self, entry: &str) -> bool {
-        let Ok(entry) = serde_json::from_str::<Value>(entry) else {
+        let Some(entry) = talk::Entry::of(entry, self.newest.as_deref()) else {
             return false;
         };
-        // A log's first line names its session, and is no entry.
-        let Some(id) = entry["id"].as_str().filter(|_| entry["type"] != "session") else {
-            return false;
-        };
-        if self.entries.contains_key(id) {
+        if self.entries.contains_key(&entry.id) {
             return false;
         }
-        // An entry that says nothing of what it follows follows the
-        // one before it, as every entry did before pi kept branches.
-        let follows = match entry.get("parentId") {
-            Some(follows) => follows.as_str().map(str::to_owned),
-            None => self.newest.clone(),
-        };
-        let carries_on = follows == self.newest;
-        let entry = Entry {
-            follows,
-            lines: held(&entry),
-        };
+        let carries_on = entry.follows == self.newest;
+        let lines = held(&entry);
+        let (id, follows) = (entry.id, entry.follows);
+        let entry = Entry { follows, lines };
         let adds = !entry.lines.is_empty();
         if carries_on {
-            self.lines.extend(entry.lines(id));
+            self.lines.extend(entry.lines(&id));
         }
-        self.entries.insert(id.to_owned(), entry);
-        self.newest = Some(id.to_owned());
+        self.entries.insert(id.clone(), entry);
+        self.newest = Some(id);
         if !carries_on {
             self.lines = self.branch();
         }
@@ -267,66 +259,29 @@ impl Page {
 
 /// The lines an entry holds: none unless it is something said to
 /// the session, something its model said, a call that failed or a
-/// summary the model was given in place of the talk.
-fn held(entry: &Value) -> Vec<(Kind, String)> {
-    let message = &entry["message"];
-    match (entry["type"].as_str(), message["role"].as_str()) {
-        (Some("message"), Some("user")) => typed(message),
-        (Some("message"), Some("assistant")) => answered(&message["content"]),
-        (Some("message"), Some("toolResult")) if message["isError"] == true => failed(message),
-        // What an extension said to the model is on his screen only
-        // where it says so: the rest is the model's alone to read.
-        (Some("custom_message"), _) if entry["display"] == true => heard(&text(&entry["content"])),
-        (Some("compaction"), _) => vec![(Kind::Compacted, compacted(entry))],
-        _ => Vec::new(),
-    }
+/// summary the model was given in place of the talk. What a tool
+/// printed for a call that passed is no line, by the megabyte.
+fn held(entry: &talk::Entry) -> Vec<(Kind, String)> {
+    let lines = |part: &Part| match part {
+        Part::Person(typed) => typed_at(typed, entry.at),
+        Part::Heard(words) => heard(words),
+        Part::Model(wrote) => said(Kind::Model, wrote),
+        Part::Call { tool, given, .. } => vec![(Kind::Tool, called(tool, given))],
+        Part::Result { failed: false, .. } => Vec::new(),
+        // A call that failed as one line: its tool's name and the
+        // start of what it printed, which is a gate's refusal or a
+        // command's first output.
+        Part::Result { tool, printed, .. } => line(Kind::Failed, &format!("{tool} {printed}")),
+        Part::Compacted { tokens, .. } => vec![(Kind::Compacted, compacted(*tokens))],
+    };
+    entry.parts.iter().flat_map(lines).collect()
 }
 
-/// One part of what a message holds, in the order it holds them.
-enum Part<'a> {
-    Text(&'a str),
-    Call(&'a Value),
-}
-
-/// The parts of a message's content that are a line of the page:
-/// its text, whether pi kept it bare or in blocks, and its calls.
-/// What the model thought and a picture he gave are neither.
-fn parts(content: &Value) -> Vec<Part<'_>> {
-    fn part(block: &Value) -> Option<Part<'_>> {
-        match block["type"].as_str()? {
-            "text" => block["text"].as_str().map(Part::Text),
-            "toolCall" => Some(Part::Call(block)),
-            _ => None,
-        }
-    }
-    match content {
-        Value::String(text) => vec![Part::Text(text)],
-        Value::Array(blocks) => blocks.iter().filter_map(part).collect(),
-        _ => Vec::new(),
-    }
-}
-
-/// The text a message holds, its parts each from a line of its own.
-fn text(content: &Value) -> String {
-    let texts = parts(content).into_iter().filter_map(|part| match part {
-        Part::Text(text) => Some(text),
-        Part::Call(_) => None,
-    });
-    texts.collect::<Vec<&str>>().join("\n")
-}
-
-/// The lines of something typed to a session: Joel's own where it
-/// is, a skill's page pi put where he asked for it by name being the
-/// line he typed, and else what was said in his place. His own are
-/// under a line of when he typed them, where the log kept that.
-fn typed(message: &Value) -> Vec<(Kind, String)> {
-    let text = text(&message["content"]);
-    if !wrote::own(&text) {
-        return heard(&text);
-    }
-    let text = wrote::skill_typed(&text).unwrap_or(text);
-    let his = said(Kind::Person, &text);
-    let at = message["timestamp"].as_i64().filter(|_| !his.is_empty());
+/// The lines of what Joel typed, under a line of when he typed
+/// it, at `at`, where the log kept that.
+fn typed_at(typed: &str, at: Option<i64>) -> Vec<(Kind, String)> {
+    let his = said(Kind::Person, typed);
+    let at = at.filter(|_| !his.is_empty());
     let at = at.and_then(when::when).map(|at| (Kind::When, at));
     at.into_iter().chain(his).collect()
 }
@@ -358,21 +313,12 @@ fn heard(words: &str) -> Vec<(Kind, String)> {
     lines.collect()
 }
 
-/// A call that failed as one line: its tool's name and the start of
-/// what it printed, which is a gate's refusal or a command's first
-/// output.
-fn failed(message: &Value) -> Vec<(Kind, String)> {
-    let name = message["toolName"].as_str().unwrap_or_default();
-    let printed = text(&message["content"]);
-    line(Kind::Failed, &format!("{name} {printed}"))
-}
-
 /// A summary given in place of the talk, as pi's screen says one:
 /// by how much of the talk the model held before it, its thousands
 /// set apart. The summary itself is the model's to read, and opens
 /// the same way every time.
-fn compacted(entry: &Value) -> String {
-    let Some(tokens) = entry["tokensBefore"].as_u64() else {
+fn compacted(tokens: Option<u64>) -> String {
+    let Some(tokens) = tokens else {
         return "Compacted".to_owned();
     };
     let digits = tokens.to_string();
@@ -396,16 +342,6 @@ fn one(words: &str) -> String {
     broken::fitted(&words.join(" "), CALL)
 }
 
-/// The lines of a turn of the model's: what it wrote and each tool it
-/// called, in the order it did.
-fn answered(content: &Value) -> Vec<(Kind, String)> {
-    let lines = |part| match part {
-        Part::Text(text) => said(Kind::Model, text),
-        Part::Call(call) => vec![(Kind::Tool, called(call))],
-    };
-    parts(content).into_iter().flat_map(lines).collect()
-}
-
 /// A text as the lines it was written in, each a printable line: a
 /// blank line between two is kept as it sets them apart, and those
 /// before the first and after the last are not.
@@ -421,10 +357,9 @@ fn said(kind: Kind, text: &str) -> Vec<(Kind, String)> {
 /// number or switch beside them. The path it was called with is the
 /// first of them, as pi says a call: what a call wrote to a file is
 /// longer than the line, which then never said which file.
-fn called(call: &Value) -> String {
-    let name = call["name"].as_str().unwrap_or_default();
-    let path = call["arguments"][PATH].as_str();
-    let given = call["arguments"].as_object().into_iter().flatten();
+fn called(name: &str, given: &Value) -> String {
+    let path = given[PATH].as_str();
+    let given = given.as_object().into_iter().flatten();
     let given = given.filter(|(key, _)| *key != PATH);
     let given = given.filter_map(|(_, value)| value.as_str());
     let line: Vec<&str> = std::iter::once(name).chain(path).chain(given).collect();
