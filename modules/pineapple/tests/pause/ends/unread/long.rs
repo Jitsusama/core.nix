@@ -277,15 +277,18 @@ fn a_first_machine_of_forty_characters_keeps_its_name_unless_a_mark_takes_what_i
     let line = lined(("1", "realm"));
     // A letter from outside ASCII, marked as perhaps not to the
     // letter, and a character never drawn, marked as not, which is
-    // the narrower mark; and each of them in the realm.
+    // the narrower mark; each of them in the realm; and six never
+    // drawn between a name's letters, which one blank stands for.
     let marked = [
         ("\u{e9}", "realm"),
         ("\u{ad}", "realm"),
         ("1", "\u{e9}"),
         ("1", "\u{ad}"),
+        ("s\u{ad}\u{ad}\u{ad}\u{ad}\u{ad}\u{ad}", "realm"),
     ]
     .map(lined);
-    // Six characters never drawn, which the name is shown without.
+    // Six characters never drawn at a name's start, which it is
+    // shown without, in thirty-four.
     let short = lined((&"\u{ad}".repeat(6), "realm"));
     assert!(
         line.chars().count() == pause::LINE_MOST - 16
@@ -304,7 +307,7 @@ fn a_first_machine_of_forty_characters_keeps_its_name_unless_a_mark_takes_what_i
                         "; 1001 machines (for {} and 3159 more) {HOLDS_ON}",
                         ours[..40].join(", ")
                     )))
-            && short.chars().count() <= pause::LINE_MOST
+            && short.chars().count() == pause::LINE_MOST
             && short.contains(&format!(
                 "; (not to the letter) '{}' (in {}, for ",
                 "s".repeat(34),
@@ -317,8 +320,10 @@ fn a_first_machine_of_forty_characters_keeps_its_name_unless_a_mark_takes_what_i
          four figures; 16 characters are left of what the line may hold, which \
          either mark on that name or its realm passes, so a first machine of \
          forty characters with a letter from outside ASCII, or a character \
-         never drawn, in it or its realm is counted with the rest; one shown \
-         without six of its forty has room for its mark and keeps its name: \
+         never drawn, in it or its realm is counted with the rest, as is one \
+         with six never drawn between its letters, shown in thirty-five; one \
+         shown in thirty-four, its first six never drawn, has room for its \
+         mark to the character and keeps its name: \
          {} {:?} {}",
         line.chars().count(),
         marked.each_ref().map(|marked| marked.chars().count()),
