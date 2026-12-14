@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use crate::drawers;
 use crate::model::HomeNetwork;
 use crate::net;
-use crate::net::heard::{Flip, NOTHING_HEARD, Net, Standing, flip, heard, stood};
+use crate::net::heard::{Flip, NOTHING_HEARD, Net, Read, Standing, flip, heard, stood};
 use crate::place;
 use crate::rows::{self, Words};
 
@@ -81,13 +81,14 @@ pub struct Mapped {
 
 /// What net's record said, as of when it was written; how old it was
 /// when first seen, and when that was on the clock that stops while the
-/// machine sleeps; and how it stood when heard. None written while
-/// there's no record.
+/// machine sleeps; how it stood when heard, and why it couldn't be read
+/// if it couldn't. None written while there's no record.
 struct Heard {
     written: Option<SystemTime>,
     aged: u64,
     seen: Instant,
     standing: Standing,
+    unread: Option<String>,
     net: Net,
 }
 
@@ -235,8 +236,8 @@ impl Vocabularies {
     /// heard on the next look rather than missed. Answers with what the
     /// journal says of it: once each way it comes to stand otherwise, so a
     /// net that stopped is found there beside the time its rows went
-    /// quiet, and once a write where it's there but can't be read, the
-    /// write going old saying only that.
+    /// quiet, and why it can't be read once while that reason holds, so a
+    /// later net writing each minute says it once, not each write.
     fn hear(&mut self, now: SystemTime, awake: Instant) -> Vec<String> {
         let Some(map) = &self.map else {
             return Vec::new();
@@ -262,7 +263,7 @@ impl Vocabularies {
         let unwritten = stood(aged, seen, awake);
         let was = self.heard.as_ref().map(|before| before.standing);
         let old = written.is_some() && unwritten > net::STALE_AFTER;
-        let lost = written.is_none()
+        let mut lost = written.is_none()
             && self
                 .heard
                 .as_ref()
@@ -275,14 +276,25 @@ impl Vocabularies {
         if same.is_some_and(|before| before.standing.old == old && before.standing.lost == lost) {
             return Vec::new();
         }
-        let (net, unread) = heard(&map.record, old || lost, written.is_some());
+        let (net, read) = heard(&map.record, old || lost, written.is_some());
+        // One gone between this look's glance and its read is gone, so
+        // the standing says what the map draws.
+        lost |= written.is_some() && read == Read::Absent;
+        let unread = match read {
+            Read::Unread(why) => Some(why),
+            Read::Whole | Read::Absent => None,
+        };
         let standing = Standing {
             old,
             lost,
             unread: unread.is_some(),
         };
-        // Why a write can't be read is said once, not again as it goes old.
-        let unread = unread.filter(|_| !same.is_some_and(|before| before.standing.unread));
+        // Why it can't be read is said once while that reason holds.
+        let said_before = self
+            .heard
+            .as_ref()
+            .and_then(|before| before.unread.as_ref());
+        let why = unread.clone().filter(|why| said_before != Some(why));
         let record = map.record.display();
         let mut said: Vec<String> = flip(was.unwrap_or_default(), standing)
             .map(|flip| match flip {
@@ -303,7 +315,7 @@ impl Vocabularies {
             })
             .into_iter()
             .collect();
-        said.extend(unread.map(|why| {
+        said.extend(why.map(|why| {
             format!("eero: net's record at {record} can't be read, so it's quiet: {why}")
         }));
         self.heard = Some(Heard {
@@ -311,6 +323,7 @@ impl Vocabularies {
             aged,
             seen,
             standing,
+            unread,
             net,
         });
         said
@@ -449,7 +462,7 @@ mod tests {
         );
         assert_eq!(
             heard(Path::new("/nonexistent/net/network.json"), false, false),
-            (Net::default(), None),
+            (Net::default(), Read::Absent),
             "with net not running, the map says what it is"
         );
     }
@@ -711,32 +724,45 @@ mod tests {
         looks.extend([look(390), look(400)]);
         written("journal", 20);
         looks.push(look(401));
-        // An ordinary write says nothing; one torn says why, once, and
-        // only that it went old as it does; a good one is heard again.
+        // An ordinary write says nothing; one torn says why, and a good
+        // one before it goes old is heard again.
         written("journal", 30);
         looks.push(look(402));
         std::fs::write(&path, "{").expect("a torn record is written");
-        looks.extend([look(403), look(404), look(584)]);
+        looks.push(look(403));
+        written("journal", 35);
+        looks.push(look(404));
+        // Torn again, it says why again; torn the same way at its next
+        // write, it says nothing more, and as it goes old only that.
+        std::fs::write(&path, "{").expect("a torn record is written");
+        looks.push(look(405));
+        std::fs::write(&path, "{").expect("a torn record is written again");
+        let torn = std::fs::File::options().write(true).open(&path);
+        torn.and_then(|file| file.set_modified(wall(36)))
+            .expect("the torn record's time is set");
+        looks.extend([look(406), look(587)]);
         written("journal", 40);
         looks.push(look(590));
         let quiet = |says: &str| (says.to_owned(), true);
-        let heard = |says: &str| (says.to_owned(), false);
+        let clear = |says: &str| (says.to_owned(), false);
         assert_eq!(
             looks,
             [
-                heard(""),
+                clear(""),
                 quiet("stood unwritten"),
                 quiet(""),
-                heard("is written"),
+                clear("is written"),
                 quiet("stood unwritten"),
                 quiet("is gone"),
                 quiet(""),
-                heard("is written"),
-                heard(""),
+                clear("is written"),
+                clear(""),
+                quiet("can't be it isn't JSON"),
+                clear("is written"),
                 quiet("can't be it isn't JSON"),
                 quiet(""),
                 quiet("stood unwritten"),
-                heard("is written"),
+                clear("is written"),
             ],
             "each way net came to stand wasn't said once, or the map didn't follow"
         );
