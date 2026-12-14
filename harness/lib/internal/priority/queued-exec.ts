@@ -58,7 +58,7 @@ export const QUEUED_LIMIT_MS = 5 * 60 * 60 * 1000;
  * The marks that start the clock again may be looser, since hearing one
  * early only counts more of the wait.
  *
- * Only a git run in a World tree is given the turn (`inWorldTree`): an
+ * Only a git run in a World tree is given the turn (`runsInWorld`): an
  * ssh server's banner reaches git's stderr with no `remote: ` before
  * it, so any remote could otherwise stretch a hung push's clock.
  */
@@ -76,7 +76,7 @@ export const WORLD_PUSH_TURN: Turn = {
  * its wait. A git with no `-C` runs where this process does, which the
  * tree provider never leaves it to.
  */
-export function inWorldTree(
+export function runsInWorld(
 	args: readonly string[],
 	home: string = homedir(),
 ): boolean {
