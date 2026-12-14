@@ -12,7 +12,7 @@ use super::room_eases::{
     as_a_machine_beside, its_session_to_tern, nothing_told_or_kept, shares_its_quest,
     skiff_over_with_a_session_to_choose,
 };
-use super::seated::QUEST;
+use super::run_whole::QUEST;
 use super::weighed::skiff_given_a_session;
 use super::*;
 

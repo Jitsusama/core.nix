@@ -39,6 +39,13 @@ on it acts on the network.
   in one quiet line, "heard by", two by name and the rest counted.
 - **Rings** mark a cell that needs him, a cell that is stuck, and the
   cell the keys hold.
+- **The map can be opened on one network,** at `#network=` and the
+  network's name, as the launcher opens it: the view is fitted to that
+  network's cells, every other cell and tie is dimmed, the keys stand on
+  the cell that leads it, and the foot says how many cells are on it and
+  its title in place of how many pairs talk. Escape, or a press on open
+  ground, lets go of the cell and then of the network; the outline keeps
+  it, its cells first in each list. A name no network bears is said so.
 - **The keys hold no cell until one is taken.** A first visit rings and
   names nothing as held. A walking key takes the first cell that needs
   him and the next walks from it, Return goes in to it, and a press

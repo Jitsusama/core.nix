@@ -151,7 +151,8 @@ fn a_headline_said_unread_keeps_only_who_it_is_and_what_it_says() {
         vec![],
         vec![json!({"key": "head:asked", "kind": "head",
             "head": {"key": "head:asked", "place": "asked", "said": "1 of 3 with no one on it",
-                "glyph": "failed", "open": 3, "off": 1, "late": 2, "unread": false}})],
+                "glyph": "failed", "hue": "warn", "open": 3, "off": 1, "late": 2,
+                "unread": false}})],
     );
     let stale = unread_kept(&mut kept, "stale");
     let asked = kept.get("head:asked").expect("its headline")["head"].clone();
@@ -173,12 +174,25 @@ fn a_headline_said_unread_keeps_only_who_it_is_and_what_it_says() {
         (
             true,
             json!({"key": "head:asked", "place": "asked", "said": "1 of 3 with no one on it",
-                "glyph": "failed", "unread": true, "why": "stale"}),
+                "glyph": "failed", "hue": "warn", "unread": true, "why": "stale"}),
             true,
             false,
             Some(json!({"said": "not read yet", "unread": true, "why": "none read"}))
         ),
-        "a headline said unread kept a count, or lost who it is or what it says"
+        "a headline said unread kept a count, or lost who it is, what it says or how \
+         the launcher draws it"
+    );
+    // One cadence made unread with no why: cadence ran, so no read
+    // failed, and it says unread only where none of his was read.
+    let mut bare = Kept::default();
+    let head = json!({"key": "head:spec", "kind": "head",
+        "head": {"said": "not read yet", "out": 0, "unread": true}});
+    let rows = Some(vec![]);
+    took(&mut bare, Some(Made { rows, head }), || None);
+    assert_eq!(
+        bare.get("head:spec").map(|head| head["head"].clone()),
+        Some(json!({"said": "not read yet", "unread": true, "why": "none read"})),
+        "a headline cadence made unread with no why was said as a read that failed"
     );
 }
 
@@ -230,6 +244,28 @@ fn an_unwatched_place_gone_stale_is_looked_at_once_more_and_then_left() {
         turns(made(None), [(500, 501), (502, 503)]).map(|(_, wait)| wait),
         [None, None],
         "a place said unread was woken for again"
+    );
+    // A place said unread and left, then read under a watch that ends:
+    // it is waited for again as any read one is, until its rows go stale.
+    let mut stood = made(None);
+    let settling = looked(&mut stood, (false, at(401)), fresh, |_| false).0;
+    let left = wait_of(&stood, (false, at(402)), fresh);
+    let reading = looked(&mut stood, (true, at(500)), fresh, |_| true).0;
+    assert_eq!(
+        (
+            settling,
+            left,
+            reading,
+            wait_of(&stood, (false, at(501)), fresh)
+        ),
+        (
+            Look::Unread,
+            None,
+            Look::Read,
+            Some(Duration::from_secs(299))
+        ),
+        "a place read again after it was said unread and left stayed left, so its rows \
+         would go stale with nothing said of it"
     );
 }
 
@@ -534,8 +570,11 @@ fn a_failed_read_heads_its_own_place_unread_and_no_other() {
     );
     assert_eq!(
         spec_kept.get("head:spec").expect("Spec's headline")["head"],
-        json!({"said": "1 due", "unread": true, "why": "failed"}),
-        "Spec's words say no unread headline, so its own is kept, said unread as data"
+        json!({"key": "head:spec", "place": "spec",
+            "said": "can't read what's in spec now", "glyph": "failed", "unread": true,
+            "why": "failed"}),
+        "Spec's failed read left the last headline's words, which the launcher draws as \
+         read, where its own words for what can't be read go"
     );
     let keys: Vec<Value> = spec_kept
         .all()
@@ -544,8 +583,21 @@ fn a_failed_read_heads_its_own_place_unread_and_no_other() {
     assert_eq!(
         keys,
         ["head:spec", "row:spec:a"],
-        "Spec keeps all it served and heads no other place, whose headline it would \
-         serve over"
+        "Spec keeps the rows it served and heads no other place, whose headline it \
+         would serve over"
+    );
+    // The next read that makes a headline is served whole in its place.
+    let again = json!({"key": "head:spec", "kind": "head",
+        "head": {"said": "all in spec", "out": 0, "unread": false}});
+    let made = Made {
+        rows: None,
+        head: again.clone(),
+    };
+    let moved = took(&mut spec_kept, Some(made), || None);
+    assert_eq!(
+        (moved, spec_kept.get("head:spec")),
+        (true, Some(&again)),
+        "a headline made after a read that failed left the words for what can't be read"
     );
 }
 

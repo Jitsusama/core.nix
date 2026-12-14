@@ -9497,11 +9497,9 @@ fn run_held_as(command: &[String]) -> Option<String> {
 /// to no name, kept in the book of starts as no hold and waited for
 /// nowhere: its start is kept as one that failed, which counts
 /// toward its asker's hour, and what that machine said goes to this
-/// node's log once, plain and cut ([`stood::plain`]). From 8
-/// December 2026 until this, a cell's sprout alone was refused it,
-/// and only after the ask's name was held to it and the book kept
-/// it: a node started again answered an ask under that name with
-/// it, and a notice of that lane lost or idle repeated it.
+/// node's log once, plain and cut ([`stood::plain`]). One held to a
+/// name says whether the book names no starter of it
+/// ([`starts::Admitted::says_its_starter`]).
 fn held_by_an_id(
     answered: Reply,
     run: Option<&str>,
@@ -9511,7 +9509,7 @@ fn held_by_an_id(
         return Err("it answered with no session".to_owned());
     };
     if hold::is_an_id(&started.held) || run == Some(started.held.as_str()) {
-        return Ok(*started);
+        return Ok(admitted.says_its_starter(*started));
     }
     let room = &started.machine;
     // Who asked is this node's own reading, held to an address's shape.
@@ -13364,7 +13362,7 @@ impl<S: Store> Shared<S> {
                 millis_at(time)
             })
         };
-        let teams = team::teams(&sessions, &quests, parked, heard)
+        let teams = team::teams(&sessions, &quests, parked, &self.machine, heard)
             .into_iter()
             .map(|(id, heard, fields)| {
                 let record = daemon::record(team::KIND, &id, heard, fields);
@@ -27768,6 +27766,8 @@ mod tests {
     mod names_here;
     // And who a room keeps as having asked a start relayed to it.
     mod who_asked;
+    // And a start told it has no starter, as it is answered.
+    mod no_starter;
     // And the starter a carried session left with, said and kept.
     mod starter_said;
     // And a quest's own trees arriving where all the sessions are held.
@@ -27791,7 +27791,7 @@ mod tests {
     // And a review asked elsewhere than GitHub, fed as GitHub's is.
     mod reviewed;
     // And a run a room's seat asks to its end on the room beside.
-    mod seated;
+    mod run_whole;
     // And a run a room beside asks of a room no person works on.
     mod runs_beside;
     // And one let on the word of which machine made both rooms.
@@ -27897,7 +27897,7 @@ mod tests {
     // And the holds it stood in before, said there once it is back.
     mod held_before;
     // And its row where no presence of it outlasted the boot.
-    mod unseated;
+    mod boot_ended;
     // And a machine no way in names any more.
     mod unnamed;
     // And the end of a hold whose record is longer than is read.
@@ -27931,7 +27931,7 @@ mod tests {
     mod takes_said;
     // And a seat's own carry under the person's stop of agents'
     // starts.
-    mod seat_stopped;
+    mod carry_stopped;
     // And an orchestrator's ordered carry under that stop.
     mod ordered_stopped;
     // And the room beside asked before a seat is told its carry.
@@ -50553,26 +50553,7 @@ exec sleep 30 >/dev/null 2>&1
     /// Asks the node at `socket` for `run` and reads all it says, or why
     /// it won't run.
     async fn run_through(socket: PathBuf, run: Run) -> Result<Came, String> {
-        let asked = tokio::task::spawn_blocking(move || {
-            let mut client = Client::connect(&socket).expect("the client connects");
-            client.ask(&Request::Run(run)).expect("the node answers")?;
-            let mut came = Came::default();
-            while let Some(ran) = client.next_ran().expect("the node says more") {
-                match ran {
-                    Ran::Out(piece) => came.out.extend(run::bytes(&piece).expect("base64")),
-                    Ran::Err(piece) => came.err.extend(run::bytes(&piece).expect("base64")),
-                    ended => {
-                        came.ended = Some(ended);
-                        break;
-                    }
-                }
-            }
-            Ok(came)
-        });
-        tokio::time::timeout(PATIENCE, asked)
-            .await
-            .expect("the run ends in time")
-            .expect("the client asks")
+        acted::asked_through(socket, Request::Run(run)).await
     }
 
     /// Where the node at `socket` would place what `request` asks.

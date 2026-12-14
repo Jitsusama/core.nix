@@ -52,7 +52,7 @@ impl Waited {
         }
     }
 
-    /// Each session whose senses wait on a look.
+    /// Each session it holds, those with senses waiting among them.
     pub(super) fn sessions(&self) -> impl Iterator<Item = &String> {
         self.0.keys()
     }

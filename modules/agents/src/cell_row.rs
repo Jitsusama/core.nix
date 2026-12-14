@@ -247,9 +247,12 @@ fn noted(realm: &Realm, cell: &Cell, title: &str) -> String {
 fn stood(realm: &Realm, cell: &Cell) -> Value {
     let (session, words) = (cell.session, &realm.inputs.words.agents);
     let jobs = realm.known.jobs;
-    let queued = Some(session.stands_wanting_nothing(jobs) == Stands::InLine)
-        .filter(|in_line| *in_line && cell.stands == Standing::Moving)
-        .and_then(|_| session::in_line(jobs, session.id()))
+    // Only of one that stands moving for it: one that needs him, or is
+    // stuck, says that.
+    let waits =
+        cell.stands == Standing::Moving && session.stands_wanting_nothing(jobs) == Stands::InLine;
+    let queued = (session::place_in_line(jobs, session.id()))
+        .filter(|_| waits)
         .map(|place| words.fill("inLine", &[("place", &session::ordinal(place))]));
     let said = queued.unwrap_or_else(|| words.word(cell.stands.id()).to_owned());
     let mut stands = json!({"said": said, "keep": 2});

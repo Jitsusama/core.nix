@@ -19,6 +19,10 @@
 //! ahead of the clock and at the clock's time otherwise, and its
 //! drop is marked when it was let in where that is less than a keep
 //! ahead of the drop's own time and at that time otherwise.
+//!
+//! And a node killed, or stopped, with a link let in ahead still
+//! up: its sweep, inside the lead, marks the machine out of reach by
+//! the clock, so each of its sessions is told on by a stub.
 
 use super::*;
 
@@ -431,6 +435,56 @@ fn a_link_that_drops_and_is_let_in_again_behind_a_drop_ahead_stands_each_time() 
             !link_stands(&store, "wren"),
             "wren's link, let in in round {round} behind a drop marked ahead of the \
              clock, has dropped, so none stands"
+        );
+    }
+}
+
+// A mark out of reach dated more than a look ahead of the clock
+// holds no stub, so a machine swept out of reach from a letting in
+// that leads the clock would have each of its sessions told as
+// ended wherever a stub of it was told, for the rest of the lead.
+#[test]
+fn a_node_begun_or_stopped_inside_a_links_lead_still_tells_a_stub_of_its_machines_session() {
+    let told = |store: &Memory, before: bool| {
+        let held = store.presences();
+        let told = stubs::told(&held, "tern", false, |it| it == "wren", |_| before);
+        told.stubs.contains_key("wren01")
+    };
+    for stops in [false, true] {
+        let (store, dropped) = dropped_ahead();
+        admitted(&store, "wren", false).expect("a memory store admits");
+        assert_eq!(
+            store.admitted_at("wren"),
+            Some(dropped + 1),
+            "wren's link is let in past its last drop, marked at {dropped}, ahead of the clock"
+        );
+        let said = json!({"session": "wren01", "addresses": ["W1W1W1"], "groups": [],
+                          "state": "idle", "at": 1});
+        store.start_elsewhere("wren01", "wren", said);
+        assert!(
+            told(&store, false),
+            "tern is told wren's session while wren's link stands"
+        );
+
+        let began = now();
+        if stops {
+            // A stop hands when its run began, an hour back here.
+            let run = began - 60 * 60 * 1_000;
+            store::stop_seeing_out_of_reach(&store, run, began).expect("swept as a stop sweeps");
+        } else {
+            store::out_of_reach_of_unclaimed(&store, began).expect("swept as a start sweeps");
+        }
+
+        let marked = store.presences()[0].unreachable_since;
+        assert!(
+            marked.is_some(),
+            "the sweep, at a stop: {stops}, marks wren out of reach"
+        );
+        assert!(
+            told(&store, true),
+            "wren's link was let in ahead of the clock and its node swept inside that lead, \
+             at a stop: {stops}, marking wren's session out of reach since {marked:?} at a \
+             clock of {began}: tern is told no stub of the session, so hears it end"
         );
     }
 }

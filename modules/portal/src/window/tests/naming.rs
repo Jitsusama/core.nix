@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod lost;
+
 #[test]
 fn a_cell_the_leader_s_n_was_refused_is_no_place_bp_goes_on_from() {
     let mut opened = opened_in("echo ready; sleep 30", (60, 15));
@@ -208,6 +210,19 @@ pub(super) fn its_join_ends_for_good(opened: &mut Opened) -> Option<Ended> {
     woken_at(opened, Instant::now() + Duration::from_secs(60))
 }
 
+/// Holds the keys to be the cell's still, by a line typed to the
+/// join made again, and the wait to be over: the while passing
+/// turns to nothing and asks nothing.
+fn types_on_with_its_wait_over(opened: &mut Opened) {
+    assert!(!in_normal(opened), "the keys were taken from the cell");
+    opened.type_in("on");
+    opened.press(KeyCode::Enter, KeyModifiers::NONE);
+    opened.until("heard on");
+    let long = Instant::now() + Duration::from_secs(60);
+    assert_eq!(woken_at(opened, long), None, "it ended once joined");
+    assert_eq!(opened.asked(), [""; 0], "a wait that was over asked");
+}
+
 /// The next entry the journal was sent of a wait for a session.
 fn journalled(heard: &std::os::unix::net::UnixDatagram) -> String {
     let mut entries = std::iter::from_fn(|| crate::journal::tests::next(heard));
@@ -289,14 +304,7 @@ fn a_session_shown_that_begins_again_is_joined_again_where_it_was() {
         .map(|cell| cell.address.as_str());
     assert_eq!(before, Some("GATE01"), "the buffer shown before changed");
     assert_eq!(opened.window.buffers.number("ROOMS1"), Some(2));
-    assert!(!in_normal(&opened), "the keys were taken from the cell");
-    opened.type_in("on");
-    opened.press(KeyCode::Enter, KeyModifiers::NONE);
-    opened.until("heard on");
-    // The wait is over: the while passing turns to nothing.
-    let long = Instant::now() + Duration::from_secs(60);
-    assert_eq!(woken_at(&mut opened, long), None, "it ended once joined");
-    assert_eq!(opened.asked(), [""; 0], "a wait that was over asked");
+    types_on_with_its_wait_over(&mut opened);
     shows_the_cell(&opened, "ROOMS1");
     crate::journal::tests::gone(&folder);
 }

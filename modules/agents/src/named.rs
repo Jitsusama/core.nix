@@ -25,9 +25,9 @@ pub fn asked(said: &Value) -> Option<&str> {
 /// The answer to `said`: the network it names and that network's place,
 /// or that no network goes by it. A name is matched letter for letter
 /// as the node says it, since a place is named by it and another
-/// spelling would be another place. Until the node has said anything
-/// (`unheard`) the answer is that it can't be told yet, never that
-/// there is none.
+/// spelling would be another place. Until the node's watch of its
+/// networks has answered (`unheard`) the answer is that it can't be
+/// told yet, never that there is none.
 pub fn answer(realm: &Realm, said: &Value) -> Value {
     let name = asked(said).unwrap_or("");
     let mut networks = realm.inputs.networks.records();
@@ -42,16 +42,12 @@ pub fn answer(realm: &Realm, said: &Value) -> Value {
     }
 }
 
-/// Whether this machine's node is yet to say anything: it runs one,
-/// and neither a network nor a machine of it is held. A node says its
-/// own machine from its first answer on, so once one is held, no
-/// network held is a mycelium with none, as a machine with no node has
-/// none: either is answered as no network's, however long it is asked.
+/// Whether this machine's node is yet to say its networks: it runs
+/// one, and its watch of them hasn't answered. Once it has, no network
+/// held is a mycelium with none, as a machine with no node has none:
+/// either is answered as no network's, however long it is asked.
 fn unheard(realm: &Realm) -> bool {
-    let inputs = realm.inputs;
-    !realm.named.is_empty()
-        && inputs.networks.records().next().is_none()
-        && inputs.measured.machines.records().next().is_none()
+    !realm.named.is_empty() && !realm.inputs.networks_read
 }
 
 #[cfg(test)]
@@ -104,11 +100,11 @@ mod tests {
     }
 
     #[test]
-    fn until_the_node_has_said_anything_a_name_cant_be_told_yet() {
-        let unheard = contract::inputs_but(|realm| {
-            realm["network"] = json!({});
-            realm["machine"] = json!({});
-        });
+    fn until_the_nodes_networks_have_answered_a_name_cant_be_told_yet() {
+        // The node has said its machines, and its networks' watch is
+        // yet to answer: the gap a name must not be answered none in.
+        let mut unheard = contract::inputs_but(|realm| realm["network"] = json!({}));
+        unheard.networks_read = false;
         let no_networks = contract::inputs_but(|realm| realm["network"] = json!({}));
         let asked = json!({"ask": ASK, "network": "repo.kelp"});
         let said = |inputs: &crate::inputs::Inputs, node: &'static str| {
@@ -121,12 +117,12 @@ mod tests {
         assert_eq!(
             (&yet["network"], &yet["error"]["code"]),
             (&json!("repo.kelp"), &json!("unread")),
-            "with nothing heard of the node it isn't answered as none: {yet}"
+            "with nothing heard of the node's networks it isn't answered as none: {yet}"
         );
         assert_eq!(
             said(&no_networks, "tide"),
             json!({ "network": null }),
-            "a node that has spoken and holds no network has none by that name"
+            "a node whose networks' watch answered with none has none by that name"
         );
         assert_eq!(
             said(&unheard, ""),

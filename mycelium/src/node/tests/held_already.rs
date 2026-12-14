@@ -163,9 +163,9 @@ async fn a_holder_that_moved_on_holds_back_no_start_of_the_session_its_command_n
     skiff.store.start_here(runs, moved, true);
     skiff.read_sessions();
     let sessions = skiff.lock().state.sessions();
-    let seated = sessions.iter().find(|one| one.id == runs);
+    let found = sessions.iter().find(|one| one.id == runs);
     assert_eq!(
-        seated.and_then(|one| one.held.as_deref()),
+        found.and_then(|one| one.held.as_deref()),
         Some("d4"),
         "the session it runs by now stands in the hold"
     );
@@ -242,9 +242,9 @@ async fn a_window_that_views_a_hosts_session_holds_it_only_while_it_is_joined_th
     skiff.store.start_here(joined, hosted, true);
     skiff.read_sessions();
     let sessions = skiff.lock().state.sessions();
-    let seated = sessions.iter().find(|one| one.id == joined);
+    let found = sessions.iter().find(|one| one.id == joined);
     assert_eq!(
-        seated.and_then(|one| one.held.as_deref()),
+        found.and_then(|one| one.held.as_deref()),
         Some("v2"),
         "the host's session is joined in its window"
     );
