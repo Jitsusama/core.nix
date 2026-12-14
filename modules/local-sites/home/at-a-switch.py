@@ -22,9 +22,15 @@ builder did, and the switch ends there. The builder's own line for such a
 fault, said last, reaches the switch as every line of its does, since the
 builder runs here and says it on this program's standard error.
 
-usage: at-a-switch.py <builder> [<argument> ...], the builder's program and
-what home.nix hands it for the home's service. It runs here, in this
-program's own Python, as it would alone.
+A builder a signal stops ends this program as the signal does, the builder
+running here, so the switch ends at this step as it does when the signal
+reaches the step itself.
+
+usage: at-a-switch.py <builder> <sources> <root> [<argument> ...], the
+builder's program and what home.nix hands it for the home's service, of
+which the second is the sites' folder, as home.py's usage has it: this
+looks there for the home's page. The builder runs here, in this program's
+own Python, as it would alone.
 """
 
 import contextlib
@@ -35,14 +41,16 @@ from pathlib import Path
 
 from laying import RECORD, START, served
 
-USAGE = "usage: at-a-switch.py <builder> [<argument> ...]"
+USAGE = "usage: at-a-switch.py <builder> <sources> <root> [<argument> ...]"
 BUILT = "the home was built past what is said above"
 KEPT = "the home wasn't built, so the last one still serves"
 NONE = "the home wasn't built, and no home is built yet"
 AGAIN = f"once what the builder said is mended, {START}, and the switch goes on"
 
 if __name__ == "__main__":
-    if not sys.argv[1:]:
+    # The program, the builder and its two folders, at the least.
+    least = 4
+    if len(sys.argv) < least:
         sys.exit(USAGE)
     # The builder is handed its own words and finds what it imports beside
     # itself, as a program run alone does, and ends by raising its code.
@@ -55,7 +63,9 @@ if __name__ == "__main__":
     except SystemExit as ended:
         if ended.code != RECORD:
             raise
-        # The builder's second word is the sites' folder (home.py's usage).
+        # The builder's second word is the sites' folder, by the usage. The
+        # words are the builder's own by now, whatever ran it having handed
+        # them on as this does.
         kept = KEPT if served(Path(sys.argv[2])) else NONE
         stands = BUILT if said.getvalue().strip() else kept
     finally:
