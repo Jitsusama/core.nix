@@ -135,22 +135,26 @@ ends "a copy taken away before its move" "$record" "$want"$'\n'"home: 1 passed o
 # Runs the build of $1 held at its first move, in a program that says how
 # it ended as Python tells it, a signal's number below nothing and an
 # exit's code as it is, which a shell's own wait can't tell apart: both a
-# build TERM ended and one that exited 143 read 143 there. $2 is a signal
-# the build is started ignoring, or nothing, and the words after it are a
-# program the builder runs in, where one is given. The program's number is
-# kept in $holder and the build's own, read off its copy's name, in
-# $number.
-ending='import sys; from subprocess import DEVNULL, run;'
-ending+=' print(run(sys.argv[1:], check=False, stdout=DEVNULL).returncode)'
+# build TERM ended and one that exited 143 read 143 there. $2 is how the
+# build is started as to HUP, ignoring it (SIG_IGN) or, as when it is
+# nothing, with the system's own way (SIG_DFL), and TERM is always started
+# so: the program sets both itself, since a build keeps a signal it was
+# started ignoring, these cases may be started ignoring one, and a shell
+# can't give back a signal it was started ignoring. The words after it
+# are a program the builder runs in, where one is given. The program's
+# number is kept in $holder and the build's own, read off its copy's
+# name, in $number, which is nothing where the build never got there.
+ending='import signal, sys; from subprocess import DEVNULL, run;'
+ending+=' signal.signal(signal.SIGHUP, getattr(signal, sys.argv[1]));'
+ending+=' signal.signal(signal.SIGTERM, signal.SIG_DFL);'
+ending+=' print(run(sys.argv[2:], check=False, stdout=DEVNULL).returncode)'
 held() {
-  local name=$1 ignored=${2:-}
+  local name=$1 hup=${2:-SIG_DFL}
   shift
   [ $# = 0 ] || shift
-  (
-    [ -z "$ignored" ] || trap '' "$ignored"
-    exec "$python" -c "$ending" "$python" "$@" "$disk" "held=$work/$name.go" \
-      "$sources/home.py" "$sources" "$work/$name" "$theme"
-  ) > "$work/$name.ended" 2> "$work/$name.said" &
+  "$python" -c "$ending" "$hup" "$python" "$@" "$disk" "held=$work/$name.go" \
+    "$sources/home.py" "$sources" "$work/$name" "$theme" \
+    > "$work/$name.ended" 2> "$work/$name.said" &
   holder=$!
   reached "$work/$name.go"
   number=$(find "$work/$name" -name '.home.css.*.new' -printf '%f')
@@ -168,8 +172,11 @@ stops() {
   shift 2
   laid "$name"
   held "$name" "" "$@"
-  kill "-$signal" "${number:-$holder}"
+  # A build that never got there is said already, and is left to end alone:
+  # the signal would end only the program that holds it.
+  [ -z "$number" ] || kill "-$signal" "$number"
   wait "$holder" || true
+  [ -n "$number" ] || return 0
   ended=$(< "$work/$name.ended")
   by=$(kill -l "$signal")
   [ "$ended" = "-$by" ] || fail "$name: the build ended $ended, not -$by as that signal ends one"
@@ -189,8 +196,8 @@ stops "a step at a switch stopped by TERM" TERM "$sources/at-a-switch.py"
 # A build started ignoring HUP, as a switch run to outlive its terminal
 # is, goes on past one and builds the home whole.
 laid "a build started ignoring HUP"
-held "a build started ignoring HUP" HUP
-kill -HUP "${number:-$holder}"
+held "a build started ignoring HUP" SIG_IGN
+[ -z "$number" ] || kill -HUP "$number"
 touch "$work/a build started ignoring HUP.go"
 wait "$holder" || true
 ended=$(< "$work/a build started ignoring HUP.ended")
@@ -215,5 +222,18 @@ ends "copies of builds no longer running" 0 ""
 left=$(find "$work/copies of builds no longer running" -name '.*.new' -printf '%P\n' | sort)
 [ "$left" = ".index.md.$gone.new"$'\n'".rows.json.$$.new" ] ||
   fail "copies of builds no longer running: the copies left in the sites' folder are: $left"
+# So does one whose taking away fails by a fault the home doesn't know,
+# which only the stand-in can make of a plain file: the build goes on,
+# says nothing of it and writes the file all the same.
+laid "a copy no longer wanted that can't be taken away"
+echo 'half a copy' > "$work/a copy no longer wanted that can't be taken away/.rows.json.$gone.new"
+build "a copy no longer wanted that can't be taken away" "$disk" \
+  "take=ESTALE:.rows.json.$gone.new"
+ends "a copy no longer wanted that can't be taken away" 0 ""
+left=$(find "$work/a copy no longer wanted that can't be taken away" -name '.*.new' -printf '%P')
+[ "$left" = ".rows.json.$gone.new" ] ||
+  fail "a copy no longer wanted that can't be taken away: the copies left are: $left"
+grep -q 'Tern' "$work/a copy no longer wanted that can't be taken away/rows.json" ||
+  fail "a copy no longer wanted that can't be taken away: rows.json wasn't written"
 
 finished

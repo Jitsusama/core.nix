@@ -384,6 +384,15 @@ laid "a page's copy made by a fault not known"
 build "a page's copy made by a fault not known" "$disk" make=ESTALE:8
 want="home: the strip of \"wren/index.html\" wasn't written: it can't be read or written"
 ends "a page's copy made by a fault not known" 0 "$want ($words, $unknown)"
+# And moving a copy over its file, the one act judged at the file's own
+# name, which leaves no copy.
+words=$(worded EBUSY)
+laid "a copy moved by a fault not known"
+build "a copy moved by a fault not known" "$disk" move=EBUSY:4
+want="home: index.html $folder can't be written ($words, $unknown): passed over"
+ends "a copy moved by a fault not known" "$record" "$want"$'\n'"home: 1 passed over, $mended"
+left=$(find "$work/a copy moved by a fault not known" -name '.*.new' -printf '%P ')
+[ -z "$left" ] || fail "a copy moved by a fault not known: a copy was left: $left"
 
 # A fault met reading is never the machine's to end a build by, whatever
 # its number: what is read is what sessions put there. The record, which
@@ -428,6 +437,11 @@ ends "a page read for its scripts whose read fails" 0 "home: \"gull/index.html\"
 says "a page read for its scripts whose read fails" "home: 3 sites, 0 kept; strips on 1 pages"
 laid "a list whose read fails"
 build "a list whose read fails"
+# Other bytes of the list's own length stand there by then, since only a
+# file of that length is opened to be compared: a list taken as current
+# where it can't be read would keep them, and lack its rows.
+sized=$(wc -c < "$work/a list whose read fails/llms.txt")
+printf '%*s' "$sized" '' > "$work/a list whose read fails/llms.txt"
 build "a list whose read fails" "$disk" read=EIO:llms.txt
 ends "a list whose read fails" 0 ""
 whole "a list whose read fails" index.html llms.txt index.md rows.json
@@ -437,13 +451,40 @@ whole "a list whose read fails" index.html llms.txt index.md rows.json
 # one line, nothing written, and the code a switch goes on past.
 echo 'no folder' > "$work/a file where the sites' folder goes"
 echo '{"sites": []}' > "$work/declared.json"
-ended=0
-"$python" "$sources/home.py" "$sources" "$work/a file where the sites' folder goes" "$theme" \
-  "$work/declared.json" > /dev/null 2> "$work/unmade.said" || ended=$?
-told=$(< "$work/unmade.said")
-want="home: the sites' folder can't be made"
-want+=" (what stands there, or on the way to it, is no folder), so nothing was written"
+
+# Builds the home of the rows the machine declares, here none, in $work/$1,
+# which is not there for the build to make it, under the words after it
+# where given, a program the builder runs in. How it ended is kept in
+# $ended and what it said on standard error in $told.
+declared() {
+  local root=$work/$1
+  shift
+  ended=0
+  "$python" "$@" "$sources/home.py" "$sources" "$root" "$theme" "$work/declared.json" \
+    > /dev/null 2> "$work/declared.said" || ended=$?
+  told=$(< "$work/declared.said")
+}
+
+declared "a file where the sites' folder goes"
+unmade="home: the sites' folder can't be made"
+want="$unmade (what stands there, or on the way to it, is no folder), so nothing was written"
 ends "a file where the sites' folder goes" "$record" "$want"
+# A fault the home doesn't know, met making the folder, is said in the
+# system's words and ends the build the same way.
+words=$(worded ESTALE)
+declared "a sites' folder made by a fault not known" "$disk" found=ESTALE
+ends "a sites' folder made by a fault not known" "$record" \
+  "$unmade ($words, $unknown), so nothing was written"
+# A fault the machine is shown to have made ends the build there as the
+# machine's, and its line names no file, since the folder is the file.
+words=$(worded EROFS)
+declared "a sites' folder made on a read-only mount" "$disk" found=EROFS
+[ "$ended" = 1 ] ||
+  fail "a sites' folder made on a read-only mount: the build ended $ended, not 1"
+[ "${told##*$'\n'}" = "home: the sites' folder: $words; $mends" ] ||
+  fail "a sites' folder made on a read-only mount: standard error ended: ${told##*$'\n'}"
+[ ! -e "$work/a sites' folder made on a read-only mount" ] ||
+  fail "a sites' folder made on a read-only mount: the folder was made"
 
 # A read-only mount refuses everything, a file that isn't there among them,
 # before it looks. A home to write there ends as the machine's, never as a
@@ -549,11 +590,15 @@ fi
 # looking for the folder.
 mkdir "$work/a step with too few words"
 printf 'import sys\n\nsys.exit(%s)\n' "$record" > "$work/a step with too few words/home.py"
-ended=0
-"$python" "$sources/at-a-switch.py" "$work/a step with too few words/home.py" \
-  > /dev/null 2> "$work/step.said" || ended=$?
-told=$(< "$work/step.said")
-ends "a step with too few words" 1 \
-  "usage: at-a-switch.py <builder> <sources> <root> [<argument> ...]"
+# Handed the builder alone, and then the builder and its sources, which is
+# one word short of the sites' folder: the most words that are too few.
+for sourced in "" "$sources"; do
+  ended=0
+  "$python" "$sources/at-a-switch.py" "$work/a step with too few words/home.py" \
+    ${sourced:+"$sourced"} > /dev/null 2> "$work/step.said" || ended=$?
+  told=$(< "$work/step.said")
+  ends "a step with too few words${sourced:+, its sources the last}" 1 \
+    "usage: at-a-switch.py <builder> <sources> <root> [<argument> ...]"
+done
 
 finished

@@ -8,15 +8,19 @@ program as it would run alone. Its first word says what fails:
   place, so what it writes fails by the kernel's own refusal, as a write to a
   disk with no room does, and the file stands empty for the program to take
   away. Only where the system has that device; elsewhere the word is refused.
-- `ACT=ERRNO`, or `ACT=ERRNO:WHICH`: an act fails by the errno named, as
-  `make=EROFS`. The acts are `make`, opening a file to make it, which then
-  isn't made; `write`, the write of a file made, after a good open; `open`,
-  opening a file that isn't being made, which Python does of its own files
-  too, so it is always said with WHICH; `read`, the read of any file opened
-  to read, after a good open; `take`, taking a file away; and `move`,
-  moving one over another. WHICH is the one such act that fails, the others
-  going through: a number, the third say, or the end of the path the act is
-  on, as `read=EIO:wren/index.html`.
+- `ACT=ERRNO`, `ACT=ERRNO:WHICH` or `ACT=ERRNO:WHICH:FOLDER`: an act fails
+  by the errno named, as `make=EROFS`. The acts are `make`, opening a file
+  to make it, which then isn't made; `write`, the write of a file made,
+  after a good open; `open`, opening a file that isn't being made, a folder
+  among them, which Python does of its own files too, so it is always said
+  with WHICH; `read`, the read of any file opened to read, after a good
+  open; `take`, taking a file away; `move`, moving one over another; and
+  `found`, making a folder. WHICH is the one such act that fails, the
+  others going through: a number, the third say, or the end of the path
+  the act is on, as `read=EIO:wren/index.html`, whether the act names the
+  whole path or only the file in a folder it holds open. FOLDER is the end
+  of the path of a folder that, once open, answers as on another device
+  than it is, as one a filesystem is mounted at does: `make=ENOSPC:8:wren`.
 - `readonly`: the folder is on a read-only mount, as the system says it:
   nothing is the account's to write, the mount's flag says why, and every
   making, taking away and moving is refused before the system looks at what
@@ -27,7 +31,8 @@ program as it would run alone. Its first word says what fails:
 
 Whatever else the program does goes through as ever.
 
-usage: home-on-a-failing-disk.py <full|ACT=ERRNO[:WHICH]|readonly|held=FILE> <program> [...]
+usage: home-on-a-failing-disk.py <full|ACT=ERRNO[:WHICH[:FOLDER]]|readonly|held=FILE>
+<program> [...]
 """
 
 import errno
@@ -45,11 +50,13 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 USAGE = (
-    "usage: home-on-a-failing-disk.py <full|ACT=ERRNO[:WHICH]|readonly|held=FILE> <program> [...]"
+    "usage: home-on-a-failing-disk.py <full|ACT=ERRNO[:WHICH[:FOLDER]]|readonly|held=FILE>"
+    " <program> [...]"
 )
-ACTS = ("make", "write", "open", "read", "take", "move")
+ACTS = ("make", "write", "open", "read", "take", "move", "found")
 # The system's own ways, which whatever isn't failing still goes by.
 OPEN, UNLINK, REPLACE, STATVFS, ACCESS = os.open, os.unlink, os.replace, os.statvfs, os.access
+MKDIR, FSTAT = os.mkdir, os.fstat
 # Python's own way of opening a file, by whatever words its caller hands it.
 BY_PYTHON: Callable[..., IO[Any]] = io.open
 # The device every write to fails as a write to a disk with no room, where a system has one.
@@ -94,7 +101,8 @@ class Disk:
     def __init__(self, word: str) -> None:
         """Read the word: what fails, by which errno, and which one such act where it says."""
         act, _, how = word.partition("=")
-        fault, _, self.which = how.partition(":")
+        fault, _, rest = how.partition(":")
+        self.which, _, self.apart = rest.partition(":")
         self.act, self.fault, self.held = act, 0, Path(how) if act == "held" else None
         if act in ACTS and isinstance(getattr(errno, fault, None), int):
             self.fault = getattr(errno, fault)
@@ -116,17 +124,31 @@ class Disk:
             return None
         return OSError(self.fault, os.strerror(self.fault), named)
 
-    def open(self, path: Named, flags: int, mode: int = 0o777) -> int:
+    def open(self, path: Named, flags: int, mode: int = 0o777, *, dir_fd: int | None = None) -> int:
         """Open a file as the system does, but for one being made on a disk that fails that."""
         making = bool(flags & os.O_CREAT)
         if fault := self.due("make" if making else "open", path):
             raise fault
         if making and self.act == "full":
-            os.close(OPEN(path, flags, mode))
+            os.close(OPEN(path, flags, mode, dir_fd=dir_fd))
             return OPEN(FULL, os.O_WRONLY)
-        file = OPEN(path, flags, mode)
+        file = OPEN(path, flags, mode, dir_fd=dir_fd)
         self.files[file] = os.fspath(path), making
         return file
+
+    def fstat(self, file: int) -> os.stat_result | SimpleNamespace:
+        """Say what an open file is, the folder the word sets apart as on another device."""
+        found = FSTAT(file)
+        path, _ = self.files.get(file, ("", False))
+        if self.apart and path.endswith(self.apart):
+            return SimpleNamespace(st_dev=found.st_dev + 1, st_mode=found.st_mode)
+        return found
+
+    def found(self, path: Named, mode: int = 0o777) -> None:
+        """Make a folder as the system does, on a disk that may fail that."""
+        if fault := self.due("found", path):
+            raise fault
+        MKDIR(path, mode)
 
     def by_python(self, file: int | Named, mode: str = "r", *more: object) -> IO[Any] | Failing:
         """Open a file as Python does, and hand back one that fails where its act is due."""
@@ -136,14 +158,17 @@ class Disk:
         fault = self.due(act, path) if act else None
         return Failing(opened, fault) if fault else opened
 
-    def take(self, path: Named) -> None:
+    def take(self, path: Named, *, dir_fd: int | None = None) -> None:
         """Take a file away as the system does, on a disk that may fail that."""
         if fault := self.due("take", path):
             raise fault
-        UNLINK(path)
+        UNLINK(path, dir_fd=dir_fd)
 
-    def move(self, path: Named, onto: Named) -> None:
-        """Move a file over another as the system does, once let go, where that doesn't fail."""
+    def move(self, path: Named, onto: Named, **folders: int | None) -> None:
+        """Move a file over another as the system does, once let go, where that doesn't fail.
+
+        The folders are the open ones the two are named in, where they are.
+        """
         if self.held:
             self.held.with_name(self.held.name + ".at").touch()
             until = time.monotonic() + HELD
@@ -152,7 +177,7 @@ class Disk:
             self.held = None
         if fault := self.due("move", onto):
             raise fault
-        REPLACE(path, onto)
+        REPLACE(path, onto, **folders)
 
     def access(self, path: Named, mode: int) -> bool:
         """Say whether a path is the account's, which nothing on a read-only mount is to write."""
@@ -182,6 +207,8 @@ if __name__ == "__main__":
         replace=disk.move,
         access=disk.access,
         statvfs=disk.statvfs,
+        mkdir=disk.found,
+        fstat=disk.fstat,
     )
     with by_system, mock.patch.object(io, "open", disk.by_python):
         runpy.run_path(sys.argv[0], run_name="__main__")
