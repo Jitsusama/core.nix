@@ -103,10 +103,11 @@ const NOTED_MOST = 512;
 // fill and each slice of its waking, Launcher.qml's feltWorked): work
 // comes in runs, a run that has taken LINES_MOST ms lets no line begin,
 // and the next is heard only once the thread has rested from it as long
-// as it ran, REST_MOST ms at most, so the thread comes back to his keys
-// and the frame between. A slice of the waking that spends its budget is
-// such a run by itself, so while each slice does, a line not owed an
-// answer waits for the waking's end: his keys come before fresh rows.
+// as it ran, so the thread comes back to his keys and the frame between.
+// A slice of the waking that spends its budget is such a run by itself,
+// and its rest ends about as the next frame's slice begins, so while each
+// slice does, a line not owed an answer may wait for the waking's end:
+// his keys come before fresh rows.
 // The launcher's felt record ticks every 16 ms and calls a tick late past
 // 17 more (Launcher.qml's feltPace), and a tick that came due in one turn
 // of the loop was seen heard only after the next, so no run may go past
@@ -119,12 +120,13 @@ const NOTED_MOST = 512;
 // slice of the waking it never counted: three turns of 8, 8 and 17 ms,
 // back to back, were the 36 ms stall of his opening of 19:29:32, 14 Dec
 // 2026, usable only 116 ms from its chord. A line is never cut short, so
-// a run goes over by its last line. No rest is longer than a tick of
-// the felt record, by which the tick and a frame have had the thread, so
-// a line held as an opening ends is heard within one. Outside an opening
-// no line waits: nothing he typed is waiting then.
+// a run goes over by its last line, and is rested from for all it took.
+// A wait is said WAIT_MOST ms at a time, a tick of the felt record, and
+// asked again then, so a line held as an opening ends is heard within a
+// tick of it. Outside an opening no line waits: nothing he typed is
+// waiting then.
 const LINES_MOST = 8;
-const REST_MOST = 16;
+const WAIT_MOST = 16;
 const RUN_APART = 1;
 const share = { ended: -1, spent: 0, free: -1 };
 
@@ -147,24 +149,23 @@ function listen(on) {
 // How long a line read at `now`, on KeyTimes' clock, waits to be heard,
 // in whole ms: 0 where it's heard now, as every line is while no opening
 // is felt and while the run under way has taken less than its most; else
-// until the thread has rested from that run.
+// until the thread has rested from that run, WAIT_MOST at a time.
 function linesWait(now) {
     if (!noting.on) {
         return 0;
     }
-    return now >= share.free ? 0 : Math.ceil(share.free - now);
+    return now >= share.free ? 0 : Math.min(WAIT_MOST, Math.ceil(share.free - now));
 }
 
 // Work that ended at `now` took `ms` of the thread: the run it joins, or
 // begins, and the rest that run is owed once it has taken its most. A
-// later rest never ends before an earlier: a new run begins RUN_APART
-// after the last's end and takes LINES_MOST before it's owed one.
+// shorter run's rest never ends a longer's that is still owed.
 function ran(ms, now) {
     const joins = share.ended >= 0 && now - ms - share.ended < RUN_APART;
     share.spent = (joins ? share.spent : 0) + ms;
     share.ended = now;
     if (share.spent >= LINES_MOST) {
-        share.free = now + Math.min(share.spent, REST_MOST);
+        share.free = Math.max(share.free, now + share.spent);
     }
 }
 
