@@ -92,11 +92,11 @@ QtObject {
     // harness/extensions/review-integration/tools/posted-said.ts).
     //
     // Nothing in the launcher reads them. What reads them, the agents
-    // daemon serving the word (modules/agents/src/posted.rs), picks among
-    // the five by a list of its own, never by a key made of the record's
-    // word, and takes every double quote mark and brace out of a word it
-    // quotes, since one would end the quotation early and the other
-    // stand as a place to fill.
+    // daemon serving the word (modules/agents/src/posted.rs), is to pick
+    // among the five by a list of its own, never by a key made of the
+    // record's word, to leave no double quote mark in a word it quotes,
+    // since one would end the quotation early, and to fill the place
+    // once, so a brace in the word fills nothing.
     function posts(failures) {
         const said = launchersWords();
         const phrase = key => String(said[key] ?? "");
