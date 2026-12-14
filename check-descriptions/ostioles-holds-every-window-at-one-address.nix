@@ -1,0 +1,7 @@
+''
+  the ostioles daemon serves every ostiole window's record at one socket, each as its window's own
+  socket says it and under its window's key: a window open before the daemon started is in its
+  first answer, one opened after is told to a watch, what a window says of itself anew is told,
+  one that ended or was killed is told gone, the window touched last is listed first, a record
+  said under another window's key is no window's, and it answers on the socket systemd hands it
+''

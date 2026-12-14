@@ -1,0 +1,45 @@
+# The checks of the ostioles daemon, which checks.nix gathers with every
+# other folder's; its opening comment says what each kind of check proves.
+{
+  account,
+  holds,
+  lib,
+  onLinux,
+  passesClippy,
+  pkgs,
+  workstation,
+  ...
+}:
+# It reads Linux's inotify and /proc, and builds only there.
+onLinux {
+  # Its tests run as it builds, over windows standing in, each a process
+  # of its own serving one record at a socket named for it: a window open
+  # before the daemon started is in its first answer, one opened after is
+  # told to a watch as its own socket says it, what it says anew is told,
+  # one that ended or was killed is told gone, the window touched last is
+  # listed first, a record under another window's key is no window's, and
+  # it answers on the socket systemd hands it.
+  ostioles-holds-every-window-at-one-address = pkgs.callPackage ./package.nix { };
+  # clippy finds nothing in the ostioles daemon, its tests included.
+  ostioles-passes-clippy = passesClippy "ostioles-passes-clippy" (pkgs.callPackage ./package.nix { });
+  # A machine code is written on brings the daemon beside the portal, on
+  # the daemons' socket, held by systemd whether or not the daemon runs,
+  # started with the login so the windows open then are held before a
+  # press asks for one, and told the folder each window's socket is in.
+  ostioles-runs-beside-the-portal =
+    let
+      home = account workstation;
+      service = home.systemd.user.services.ostioles;
+      started = lib.concatStringsSep " " (lib.toList service.Service.ExecStart);
+    in
+    holds "ostioles-runs-beside-the-portal"
+      "The ostioles daemon doesn't run beside the portal on systemd's socket, told its windows."
+      (
+        lib.hasInfix "ostioles %t/daemons/ostioles.sock --windows %t/portal/windows" started
+        && service.Unit.X-SwitchMethod == "restart"
+        && builtins.elem "ostioles.socket" service.Unit.Requires
+        && builtins.elem "default.target" service.Install.WantedBy
+        && home.systemd.user.sockets.ostioles.Socket.ListenStream == "%t/daemons/ostioles.sock"
+        && home.systemd.user.sockets.ostioles.Socket.SocketMode == "0600"
+      );
+}
