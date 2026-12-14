@@ -27,8 +27,10 @@ pragma ComponentBehavior: Bound
 // before ended, kept with the places, waits while the walk goes and is
 // opened where no walk begins, on its cell, unfocused. Which sessions come, and
 // when nothing is decided, is settled as rows in places.qml
-// (SessionStarts.bootsOwn). It exits 0 once that holds, and otherwise 1,
-// saying what didn't.
+// (SessionStarts.bootsOwn). Last, his press with an Ostiole installed puts
+// the boot's off as its walk ends, once, since none it reached has a window
+// to end its offer by. It exits 0 once that holds, and otherwise 1, saying
+// what didn't.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -47,6 +49,8 @@ ShellRoot {
     readonly property var monitor: ({ make: "Gull", model: "Wide", serial: "2", logical: {} })
     // The line the shell watches the agents daemon on, to tell it changes.
     property var watched: null
+    // Each ask the shell has made of the agents daemon, by its word.
+    property var asked: []
     // Each hello the node hasn't answered yet, and whether it answers now.
     property var unanswered: []
     property bool nodeUp: false
@@ -137,6 +141,7 @@ ShellRoot {
             parser: SplitParser {
                 onRead: line => {
                     const ask = JSON.parse(line);
+                    root.asked = root.asked.concat([String(ask.ask)]);
                     if (ask.ask === "watch")
                         root.watched = asking;
                     const answer = ask.ask === "hello"
@@ -467,6 +472,33 @@ ShellRoot {
         Expect.same("his press brings the one that ran in a fence, and never the one "
             + "nothing here may begin",
             [walked.includes("s-fenced"), walked.includes("s-odd")], [true, false]);
+        Expect.same("while his press's walk still goes the boot's aren't put off",
+            root.putOffs(), 0);
+        stage = "ended";
+    }
+
+    function putOffs() {
+        return root.asked.filter(ask => ask === "put-off").length;
+    }
+    // His press's walk ends, each window it still waits on given up as its
+    // patience would give it up. An Ostiole is installed, so his press
+    // opened no window on any it reached, and the daemon offers each the
+    // boot ended until a window joins it (its unjoined.rs): left so, the
+    // boot's rows would stay for good, and each further press would tell
+    // them all to carry on again. So the walk's end puts the boot's off,
+    // the once, as his Not Now does.
+    function ended() {
+        ScreensCases.answerOutputs(Niri, { "Virtual-1": root.laptop,
+            "Virtual-2": root.monitor });
+        const walk = Sessions.reopening;
+        if (walk !== null && walk.idle !== true) {
+            if (walk.waiting !== null)
+                Sessions.patienceTimer.triggered();
+            return;
+        }
+        Expect.same("his press with an Ostiole installed puts the boot's off as its walk "
+            + "ends, once, since none it reached has a window to end its offer by",
+            root.putOffs(), 1);
         console.log("the shell's first start in a boot reopens what the boot before ended");
         Qt.exit(0);
     }
@@ -480,8 +512,10 @@ ShellRoot {
         onTriggered: root.check()
     }
 
+    // Past the paces of the last walk, which begins each of his press's two
+    // seconds after the one before, and short of the check's own minute.
     Timer {
-        interval: 20000
+        interval: 45000
         running: true
         onTriggered: Expect.fail(`still at ${root.stage}: brought `
             + `${JSON.stringify(Sessions.bootOnce.brought)}, before ${Sessions.bootBefore}, `

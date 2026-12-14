@@ -31,6 +31,8 @@ pragma ComponentBehavior: Bound
 // Last, a plain pi begun again goes through the node: left to the hold
 // that resumes it, asked of the node, or begun by a holder of its own
 // where the node begins none, and joined where it runs held in no window.
+// Then his press where an Ostiole is installed: it opens no window on any
+// it reaches, whichever way each comes back, and one ostiole for them all.
 // It exits 0 once that holds, and otherwise 1, saying what didn't. Long
 // because its
 // stages run in turn on one walk, one stand-in niri and node, and one
@@ -228,6 +230,8 @@ ShellRoot {
                 tardy();
             else if (stage === "pressed")
                 pressed();
+            else if (stage === "ostioled")
+                ostioled();
             else if (stage === "renamed")
                 renamed();
         } catch (error) {
@@ -2631,6 +2635,106 @@ ShellRoot {
             + "have listed it",
             told.every(line => line.includes("Reopen Them All") && !/restart|reopen/i.test(
                 line.replace("Reopen Them All", ""))), told.join("\n"));
+        stage = "ostioled";
+    }
+    // His press where an Ostiole is installed opens no window on any it
+    // reaches (Joel, 2026-12-14: "i want launcher integrations to bring
+    // things up in ostiole instead of a new pi window"), each of which had
+    // one as the boot ended: one that runs here held is joined by none, one
+    // parked in its holder is woken with no place asked for it, one that
+    // doesn't run is begun through the node held, one pi's host serves has
+    // no viewer opened and one another machine holds is joined by none.
+    // Each is still told to carry on, now or at its turn. One ostiole is
+    // opened for them all, as his press on its row opens one: in a
+    // terminal of its own, which a later Go To can tell and turn.
+    property bool ostioleTold: false
+    property bool ostioleWalked: false
+    property bool ostioleBegun: false
+    property int ostioleFrom: 0
+    readonly property var ostioleWords: ["portal", "--hold", "--wait"]
+    function ostioled() {
+        if (!root.ostioleTold) {
+            root.ostioleTold = true;
+            Watch.tell(root.watch, { changed: [
+                Object.assign(begunHeld("s-reach", "REACH", "hold-o"),
+                    { told: "0000000000000031" }),
+                Object.assign(napping("s-doze", "DOZE"), { told: "0000000000000032" }),
+                Object.assign(hosted("s-served", "SERVED"), { told: "0000000000000033" })] });
+            return;
+        }
+        if (!find("REACH") || !Sessions.parkedAs("DOZE") || !find("SERVED"))
+            return;
+        if (!root.ostioleWalked) {
+            root.ostioleWalked = true;
+            root.ostioleFrom = Niri.spawns.length;
+            root.steers = [];
+            root.nodeAsks = [];
+            root.listings = [];
+            root.saidOf = { "s-lost": beganIn("h-lost") };
+            Sessions.portalWords = root.ostioleWords;
+            Sessions.reopenThemAll([{ id: "s-reach", cwd: "/tmp", way: "boot" },
+                { id: "s-doze", cwd: "/tmp", way: "boot" },
+                { id: "s-lost", cwd: "/tmp", way: "boot" },
+                Object.assign(waitingEntry("s-served"), { cwd: "/tmp" }),
+                { id: "s-far", address: "FAR", cwd: "", way: "boot", machine: "lighthouse",
+                    attach: ["ssh", "-t", "lighthouse", "mycelium", "attach", "s-far"] }],
+                undefined, kept({ "s-reach": { unplaced: true }, "s-doze": keptOn(2),
+                    "s-lost": keptOn(2), "s-served": keptOn(3) }));
+            return;
+        }
+        // niri opens any window the walk asks its kitty for, as it would,
+        // so a walk that asks for one goes on and is judged by its asking
+        // rather than by waiting out its patience.
+        const waiting = Sessions.reopening?.waiting;
+        const drawn = { "s-reach": 181, "s-doze": 182, "s-lost": 183, "s-served": 184,
+            "s-far": 185 }[waiting?.id];
+        if (drawn && waiting.classed && waiting.opened === null && !Niri.windows[drawn]
+            && Niri.spawns.some(spawn => spawn.includes(waiting.classed))) {
+            const window = { id: drawn, pid: drawnBy(drawn, waiting.classed), workspace_id: 40,
+                session: true, opened: waiting.classed,
+                layout: { pos_in_scrolling_layout: [1, drawn - 171] } };
+            Niri.windows = Object.assign({}, Niri.windows, { [drawn]: window });
+            Niri.revision += 1;
+            Niri.windowOpenedOrChanged(window);
+        }
+        root.ostioleBegun = root.ostioleBegun || Sessions.reopening !== null;
+        if (!root.ostioleBegun || Sessions.reopening !== null)
+            return;
+        const since = Niri.spawns.slice(root.ostioleFrom);
+        // Any window the sessions' kitty is asked for: a pi's, a join's or
+        // a viewer's, each of which is spawned by its socket.
+        Expect.same("his press with an Ostiole installed asks the sessions' kitty for no "
+            + "window, of one held here, parked, to begin, hosted or elsewhere",
+            since.filter(spawn => spawn.includes("/pi-sessions/kitty.sock")), []);
+        Expect.same("and opens one ostiole for them all, in a terminal of its own, by the "
+            + "words its entry runs",
+            since.filter(spawn => spawn.includes(root.ostioleWords.join(" "))),
+            [["kitty"].concat(root.ostioleWords).join(" ")]);
+        const begins = id => root.nodeAsks
+            .filter(ask => ask.startsWith(`${root.startAsked}pi --session ${id}`)).length;
+        Expect.same("the one that doesn't run is begun through the node, once, and none that "
+            + "runs, sleeps or is served is begun at all",
+            ["s-lost", "s-reach", "s-doze", "s-served", "s-far"].map(begins)
+                .concat([since.filter(spawn => spawn.includes(" pi --session ")).length]),
+            [1, 0, 0, 0, 0, 0]);
+        // Told at once while the uplink has room, else at its turn, which
+        // this case doesn't wait out.
+        const waits = Sessions.carryingOn.pending.map(one => one.id);
+        Sessions.carryingOn.pending = [];
+        const steered = address => root.steers.filter(one => one.address === address)
+            .map(one => one.steer?.text ?? one.steer?.act);
+        const toldNow = said => said.includes(Sessions.carryOnSteered);
+        Expect.same("the one held here in no window is told to carry on, now or at its turn, "
+            + "though no window joins it",
+            toldNow(steered("REACH")) || waits.includes("s-reach"), true);
+        Expect.same("the one parked here is woken, by the carry-on or by a wake with the "
+            + "carry-on at its turn, and no place is asked for its window",
+            [toldNow(steered("DOZE")) || (steered("DOZE").includes("wake")
+                && waits.includes("s-doze")), Sessions.keptPlaces["s-doze"]?.asked === true],
+            [true, false]);
+        Expect.same("the one begun is told as it begins or at its turn",
+            root.nodeAsks.some(ask => ask.endsWith(`pi --session s-lost -- ${Sessions.carryOn}`))
+                || waits.includes("s-lost"), true);
         console.log("a hosted viewer reopens where it was, and a pi is begun through the node, in "
             + `${Math.round((Date.now() - root.begunAt) / 1000)} s`);
         Qt.exit(0);
