@@ -6,7 +6,9 @@ The cases of `../../steer.rs` kept apart from its own, by subject:
   acts a node delivers only a park dated no later than now goes
   uncounted, beside another steer too. A park dated ahead, or that
   says no time, counts; so do words, and a file that can't be read,
-  holds no JSON object or whose act is no word.
+  holds no JSON object or whose act is no word. And that a park
+  leaves a session asleep from the time it says, by a clock handed
+  in.
 - `unread.rs`: the wake of a park whose presence names a hold in a
   folder of holds that nothing can be read of. One that isn't there
   holds no holder, so nothing wakes the park. One that is there and

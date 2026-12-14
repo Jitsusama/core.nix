@@ -73,3 +73,19 @@ fn of_the_acts_a_node_delivers_only_a_park_not_dated_ahead_goes_uncounted() {
         "a park that can't be read counts, as no steer read"
     );
 }
+
+#[test]
+fn a_park_leaves_a_session_asleep_from_the_time_it_says() {
+    let park = json!({"act": PARK, "at": "2026-12-14T10:00:00Z"});
+    let park: Map<String, Value> = serde_json::from_value(park).expect("an object");
+    let said: jiff::Timestamp = "2026-12-14T10:00:00Z".parse().expect("a time");
+    assert!(
+        waking::asleep(&park, said),
+        "a park leaves a session asleep at the time it says"
+    );
+    let before = said - jiff::SignedDuration::from_millis(1);
+    assert!(
+        !waking::asleep(&park, before),
+        "a park dated a millisecond ahead leaves none asleep"
+    );
+}
