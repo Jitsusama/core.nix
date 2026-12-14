@@ -67,6 +67,10 @@ QtObject {
         for (const verb of ["close", "quit", "leave", "lock", "sleep", "off", "turn off", "forget",
             "disconnect", "share", "stop"])
             expect(`${verb} ends something`, Catalogue.disruptive({ verb: verb }), true);
+        // A review a session approved on his words is taken back in his name,
+        // so no walk from outside does it.
+        expect("a review taken back waits for his own Return",
+            Catalogue.disruptive({ verb: "withdraw" }), true);
         for (const verb of ["open", "set", "brighter", "louder", "mute", "go", "use", "pause"])
             expect(`${verb} is done at once`, Catalogue.disruptive({ verb: verb }), false);
         // What Return typed in insert never does: what words.json marks as

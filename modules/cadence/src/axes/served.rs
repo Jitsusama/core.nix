@@ -13,7 +13,15 @@
 //! copies the reading.
 //!
 //! The headline says how many of his are out as a number too (`out`),
-//! for what judges by it and reads no words, as the agents' Health does.
+//! for what judges by it and reads no words, as the agents' Health does,
+//! and how many of his stand behind that count (`read`) of how many
+//! could (`of`): one whose source failed this time has no figure, so it
+//! isn't out, and a count short of readings is no judgement that all is
+//! in spec. One nothing counts yet could never be read and is left out
+//! of both. Where none of his was read the headline is no reading at
+//! all, and says so as data (`unread`, with `why`: `none read`) and in
+//! its words. cadence-spec says the same of a headline it kept over a
+//! read that failed, or that nothing watches any more.
 
 use std::collections::BTreeMap;
 
@@ -50,23 +58,45 @@ pub fn made(axes: &[Axis], titles: &BTreeMap<String, String>, words: &Words) -> 
         }
     }
     let count = out.to_string();
+    // His readings that could be read, and those of them that were.
+    let his = || {
+        axes.iter()
+            .flat_map(|axis| &axis.readings)
+            .filter(|r| r.his && !r.uncounted)
+    };
+    let (read, of) = (
+        his().filter(|r| r.figure().is_some()).count(),
+        his().count(),
+    );
     let mut head = json!({
         "key": format!("head:{PLACE}"),
         "place": PLACE,
         // It counts readings, not axes, and says so: "14 out of spec"
-        // beside ten axes read as 14 of 10 (VKCF3Z, 694b965f).
-        "said": if out == 0 {
+        // beside ten axes read as 14 of 10 (VKCF3Z, 694b965f). With none
+        // of his read it says that, as an axis unread does, and not
+        // that all is in spec.
+        "said": if read == 0 {
+            words.said("spec:axis", "unread", &[])
+        } else if out == 0 {
             words.said("spec:head", "none", &[])
         } else if out == 1 {
             words.said("spec:head", "one", &[])
         } else {
             words.said("spec:head", "head", &[("count", &count)])
         },
-        // The count as a number, so what judges by it parses no words.
+        // The count as a number, so what judges by it parses no words,
+        // and how many readings of his stand behind it, of how many
+        // could.
         "out": out,
+        "read": read,
+        "of": of,
+        "unread": read == 0,
     });
     if out > 0 {
         head["glyph"] = json!("failed");
+    }
+    if read == 0 {
+        head["why"] = json!("none read");
     }
     Made { rows, head }
 }
@@ -322,11 +352,82 @@ mod tests {
             .his();
         let mut none = axes();
         none.retain(|axis| axis.name != "time to done");
+        // Two of his out under the one axis are two, as readings are
+        // counted and not axes.
+        let mut both = axes();
+        both[0].readings.push(
+            Reading::new("{} asks nobody is on", Some(3.0), "", "WCJQSG")
+                .bar(Bar::AtMost(0.0))
+                .his(),
+        );
         let out = |axes: &[Axis]| made(axes, &titles(), &words()).head["out"].clone();
         assert_eq!(
-            [out(&axes()), out(&two), out(&none)],
-            [json!(1), json!(2), json!(0)],
+            [out(&axes()), out(&two), out(&none), out(&both)],
+            [json!(1), json!(2), json!(0), json!(2)],
             "the headline didn't say how many of his readings are out as a number"
+        );
+    }
+
+    // A headline says whether it is a reading at all, as data and in
+    // its words: unread, with why, where none of his readings was read,
+    // though a stand-in was, since nothing of his out is then no
+    // judgement of his side and «all in spec» would say it were; and
+    // read, in so many words, where one of his was.
+    #[test]
+    fn the_headline_says_it_is_unread_where_none_of_his_was_read() {
+        let mut unjudged = axes();
+        unjudged.retain(|axis| axis.name == "security" || axis.name == "polish");
+        let said = |axes: &[Axis]| {
+            let head = made(axes, &titles(), &words()).head;
+            ["unread", "why", "out", "said"].map(|fact| head[fact].clone())
+        };
+        let none = [
+            true.into(),
+            "none read".into(),
+            0.into(),
+            "not read yet".into(),
+        ];
+        let one = [
+            false.into(),
+            Value::Null,
+            1.into(),
+            "1 reading out of spec".into(),
+        ];
+        assert_eq!(
+            [said(&unjudged), said(&axes())],
+            [none, one],
+            "a headline with none of his readings read didn't say it is unread, or one read did"
+        );
+    }
+
+    // A headline says how many of his readings stand behind its count,
+    // of how many could: one of his whose source failed this time has no
+    // figure and so isn't out, and without this the headline said none
+    // out as a reading of now. One nothing counts yet could never be
+    // read, so it is left out of how many could.
+    #[test]
+    fn the_headline_says_how_many_of_his_were_read_of_how_many_could_be() {
+        let mut lost = axes();
+        lost[0].readings[1].now = None;
+        let mut uncounted = axes();
+        uncounted[3].readings[0] = Reading::new("{} surfaces", None, "", "Y2YBTS")
+            .uncounted("nothing counts this yet")
+            .his();
+        let said = |axes: &[Axis]| {
+            let head = made(axes, &titles(), &words()).head;
+            ["out", "read", "of", "unread"].map(|fact| head[fact].clone())
+        };
+        let counts =
+            |out: u64, read: u64, of: u64| [out.into(), read.into(), of.into(), json!(false)];
+        assert_eq!(
+            [said(&axes()), said(&lost), said(&uncounted)],
+            [counts(1, 2, 3), counts(0, 1, 3), counts(1, 2, 2)],
+            "the headline didn't say how many of his were read, of how many could be"
+        );
+        assert_eq!(
+            uncounted[3].readings[0].detail.as_deref(),
+            Some("nothing counts this yet"),
+            "a reading nothing counts yet didn't say so on its own page"
         );
     }
 

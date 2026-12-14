@@ -32,6 +32,7 @@ use std::io;
 
 use serde_json::{Value, json};
 
+use super::wire::Wire;
 use super::{Far, Page};
 
 /// How many of a record's newest entries are asked for first: a few
@@ -40,7 +41,7 @@ pub(super) const NEWEST: usize = 300;
 
 /// How many of the entries before those read are asked for at a
 /// time, which is the most a reader answers.
-const BLOCK: usize = 2000;
+pub(super) const BLOCK: usize = 2000;
 
 /// How many times running the node may give no block of the talk
 /// before, ahead of the page saying that it couldn't be read: a
@@ -83,7 +84,7 @@ impl Far {
     /// Whether the node gave the record's newest entries first, as
     /// one that knows the words that ask for less does.
     pub fn newest_first(&self) -> bool {
-        self.lean
+        self.wire.lean
     }
 
     /// Whether all of the record is read, none of the talk before
@@ -111,7 +112,7 @@ impl Far {
     /// having begun at the entry `first`: where the log holds
     /// `earlier` ones the page says so first, and they are owed.
     pub(super) fn begun(&mut self, first: String, earlier: bool) {
-        self.lean = true;
+        self.wire.lean = true;
         if earlier {
             let (walked, blocks) = (vec![first], Vec::new());
             self.earlier = Some(Earlier { walked, blocks });
@@ -132,7 +133,7 @@ impl Far {
         let Some(given) = &mut self.given else {
             return false;
         };
-        if self.lean || given.len() < NEWEST {
+        if self.wire.lean || given.len() < NEWEST {
             given.push(entry);
             return false;
         }
@@ -149,7 +150,9 @@ impl Far {
             self.page.comes_whole(false);
         }
     }
+}
 
+impl Wire {
     /// What the node is asked for `wants`. Lean entries are asked
     /// for of a reader not yet asked, and of one that has answered
     /// such an ask.
@@ -176,7 +179,9 @@ impl Far {
         }
         json!({ "Entries": ask })
     }
+}
 
+impl Far {
     /// Asks for a block of the entries before those read, where any
     /// is owed, and says whether the page changed: it does once the
     /// record's first entry is read, and is made again then from
@@ -192,7 +197,7 @@ impl Far {
         let Some(before) = walked.as_ref().and_then(|walked| walked.last()) else {
             return Ok(false);
         };
-        let asked = self.asks(&Wants::Before(before.clone()), &mut |_| Ok(()))?;
+        let (asked, _) = self.asks(Wants::Before(before.clone()), &mut |_| Ok(()))?;
         if let Some(failed) = asked.failed {
             return Err(io::Error::other(failed));
         }
@@ -211,8 +216,11 @@ impl Far {
         let before = blocks.into_iter().flatten().rev().flatten();
         let shown = self.given.take().unwrap_or_default();
         (self.page, self.later) = (Page::default(), false);
+        // The record is read as far as the last the page is made
+        // of, after which what it gains is asked for.
         for entry in before.chain(shown) {
             self.gains(&entry);
+            self.wire.read_to(&entry);
         }
         Ok(true)
     }
@@ -601,5 +609,32 @@ pub(super) mod tests {
         let far = read(&node.socket()).expect("the node says the record");
         let read = (false, NEWEST + 1);
         assert_eq!(whole(far.page()), read, "the record is read to its first");
+    }
+
+    #[test]
+    fn a_page_made_again_without_its_newest_asks_for_them_after_the_talk_before() {
+        // A reader that says more than was asked for, and that the
+        // log holds more before: its newest are kept for no page.
+        let newest = [entries(1..NEWEST + 2), out(&caught("e1", true))];
+        let mut said = vec![entering()];
+        said.extend(newest);
+        said.push(ENDED.to_owned());
+        let first = entry(&typed("e0", "Typed"));
+        let answers = vec![
+            said,
+            answer(&[first, caught("e0", false)]),
+            vec![entering(), entries(1..NEWEST + 2), ENDED.to_owned()],
+        ];
+        let node = Node::of("record-far-again", answers);
+        let mut far = read(&node.socket()).expect("the node says the record");
+        assert_eq!(far.more().ok(), Some(true), "the record's first is read");
+        let read = (false, NEWEST + 2);
+        assert_eq!(whole(far.page()), read, "every entry, its newest again");
+        let asked = [
+            json!({"lean": true, "last": NEWEST}),
+            json!({"lean": true, "last": BLOCK, "before": "e1"}),
+            json!({"lean": true, "after": "e0"}),
+        ];
+        assert_eq!(node.asked(), asked, "asked after the last the page holds");
     }
 }

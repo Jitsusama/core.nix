@@ -4,14 +4,16 @@
 //! made in a making reads the same judgement, so a count on one row can
 //! never disagree with the rows it steps in to.
 
+use std::cell::OnceCell;
 use std::collections::HashMap;
 
 use crate::address::capitals;
+use crate::answered::{Answer, Waiting};
 use crate::desk::Desk;
 use crate::inputs::Inputs;
 use crate::row::Known;
 use crate::session::Session;
-use crate::standing::{Standing, stood};
+use crate::standing::{self, Beside, Standing, Stands, Stuck, stood};
 use crate::survey::Hold;
 
 /// A cell: a session as the node tells of it, and how it stands.
@@ -35,6 +37,15 @@ pub struct Realm<'a> {
     /// machine that runs no node.
     pub named: &'a str,
     cells: Vec<Cell<'a>>,
+    /// The node's carries that failed, which a cell may be stuck on.
+    failed: Vec<&'a serde_json::Value>,
+    /// What live cells answered of his talks, read or not, each while
+    /// its talk is its cell's newest (answered.rs). Read from the talks
+    /// when first asked for, so a place that says no answer reads none.
+    answers: OnceCell<Vec<Answer>>,
+    /// His talks to live cells still on their way to an answer, read
+    /// as the answers are.
+    waiting: OnceCell<Vec<Waiting>>,
     /// Where each cell is in `cells`, by each address it goes by in
     /// capitals, so a network of a thousand cells finds each at once.
     found: HashMap<String, usize>,
@@ -47,6 +58,11 @@ impl<'a> Realm<'a> {
     /// The realm as `inputs` holds it, judged knowing `known` at `now_ms`
     /// (`Inputs::knowing` hands both).
     pub fn of(inputs: &'a Inputs, known: &'a Known<'a>, now_ms: i64) -> Self {
+        let failed = standing::failed(inputs.carries.records().map(|(_, carry)| carry));
+        let beside = Beside {
+            now_ms,
+            failed: &failed,
+        };
         let mut cells: Vec<Cell<'a>> = inputs
             .sessions
             .records()
@@ -58,6 +74,7 @@ impl<'a> Realm<'a> {
                     known.joel_can,
                     known.jobs,
                     (known.put_off)(session),
+                    &beside,
                 ),
             })
             .collect();
@@ -84,8 +101,46 @@ impl<'a> Realm<'a> {
             desk: &NO_DESK,
             named: "",
             cells,
+            failed,
+            answers: OnceCell::new(),
+            waiting: OnceCell::new(),
             found,
         }
+    }
+
+    /// What the cell at `address` answered of his newest talk to it,
+    /// read or not, or none.
+    pub fn answer(&self, address: &str) -> Option<&Answer> {
+        self.answers().iter().find(|one| one.address == address)
+    }
+
+    /// Every answer the realm holds, read from the talks once.
+    fn answers(&self) -> &[Answer] {
+        self.answers.get_or_init(|| self.inputs.answers())
+    }
+
+    /// His newest talk to the cell at `address` while it is still on
+    /// its way to an answer, which its row and its drawer say the stage
+    /// of, or none.
+    pub fn waiting(&self, address: &str) -> Option<&Waiting> {
+        let waiting = self.waiting.get_or_init(|| self.inputs.waiting());
+        waiting.iter().find(|one| one.address == address)
+    }
+
+    /// Its answer where he hasn't read it, which its row says and its
+    /// drawer leads with.
+    pub fn unread(&self, address: &str) -> Option<&Answer> {
+        self.answer(address).filter(|one| !one.read)
+    }
+
+    /// The answers he hasn't read, the newest first, one with no time
+    /// last: what Home counts and Lately leads with. A time is the
+    /// answering session's own word, so one ahead of now counts as now
+    /// and a fast clock leads nothing for long.
+    pub fn unread_all(&self) -> Vec<&Answer> {
+        let mut unread: Vec<&Answer> = self.answers().iter().filter(|one| !one.read).collect();
+        unread.sort_by_key(|one| std::cmp::Reverse(one.at.map(|at| at.min(self.now_ms))));
+        unread
     }
 
     /// The same realm as `desk` knows it.
@@ -109,6 +164,24 @@ impl<'a> Realm<'a> {
     /// The cells standing as `stands`.
     pub fn standing(&self, stands: Standing) -> impl Iterator<Item = &Cell<'a>> {
         self.cells.iter().filter(move |cell| cell.stands == stands)
+    }
+
+    /// What holds `cell` stuck, as the rule that judged it read it, or
+    /// none: what its row notes and since when.
+    pub fn stuck(&self, cell: &Cell<'a>) -> Option<Stuck<'_>> {
+        let beside = Beside {
+            now_ms: self.now_ms,
+            failed: &self.failed,
+        };
+        standing::stuck(cell.session, &beside)
+    }
+
+    /// Whether `cell` asks something of Joel that he put off, so it
+    /// stands as it would wanting nothing while its ask still waits.
+    pub fn put_off(&self, cell: &Cell<'a>) -> bool {
+        let (can, jobs) = (self.known.joel_can, self.known.jobs);
+        (self.known.put_off)(cell.session)
+            && cell.session.stands_to_joel(can, jobs) == Stands::Needs
     }
 
     /// The cells that haven't ended, which every count of the live is of.

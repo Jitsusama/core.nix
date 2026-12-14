@@ -25,6 +25,17 @@ use crate::quests;
 use crate::reach::{Answered, Asked};
 use crate::wrote::{self, Written};
 
+/// Whether the node is asked what every session keeps above its
+/// prompt while a finder shows `lists`: one that searches them or
+/// counts what such a search lists, one of what cells point him
+/// at, and the cells that need him, which are gone in to by what
+/// their sessions ask (asking.rs). In any other, the list of
+/// every cell among them, the lines it last said only grow older.
+pub(super) fn listed(lists: Lists) -> bool {
+    use Lists::{All, Look, Looks, Needing, Quest, Search};
+    matches!(lists, Search | All | Quest | Looks | Look | Needing)
+}
+
 impl<Out: Write> Window<Out> {
     /// Takes the node's answer about one cell. How a cell is joined is
     /// acted on only while the window still waits to open that cell: an
@@ -112,9 +123,7 @@ impl<Out: Write> Window<Out> {
         // A finder put away is forgotten, and so lists neither.
         let lists = self.finding.lists;
         let searches = matches!(lists, Lists::Search | Lists::All | Lists::Quest);
-        // The cells that need him are gone in to by what their
-        // sessions ask (asking.rs), which the same answer holds.
-        if searches || matches!(lists, Lists::Looks | Lists::Look | Lists::Needing) {
+        if listed(lists) {
             // A thread that has gone leaves the lines as last read.
             let _ = self.gathers.send(Asked::Lines);
         }
@@ -149,6 +158,7 @@ impl<Out: Write> Window<Out> {
         };
         if self.sought().is_some() {
             self.finding.lines = Some(sessions);
+            self.finding.stale = false;
             self.found_again();
             return;
         }

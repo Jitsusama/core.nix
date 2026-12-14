@@ -22,5 +22,7 @@ What `../wire.rs` keeps apart from itself for its length:
 - `taking.rs`: the starts a carry would ask, as a node is asked
   whether it would take them.
 - `tests/`: cases of `../wire.rs` kept apart from it for its length.
+- `typed.rs`: what a session asking a start says the person typed
+  to it, and how that word is read.
 - `unattended.rs`: what a start says of who attends the session it
   starts, and how that word is read.

@@ -6,7 +6,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use crate::node::ended::seats;
+use crate::node::ended::sessions_held;
 
 /// The file by the name a node writes, and by the name it is to have.
 const EARLIER: &str = "seats-work.jsonl";
@@ -50,18 +50,18 @@ fn lay(dir: &Path, name: &str, lines: &[Value]) {
 /// takes such a one as that hold's. A look that can't be written
 /// tells as much.
 fn first_here(file: &Path) -> bool {
-    let kept = seats::kept_in(file);
+    let kept = sessions_held::kept_in(file);
     let began = u64::try_from(ago(72).as_millisecond()).expect("after 1970");
     let session = crate::fork::new_id(began, [7; 10]);
     let (command, since) = (["pi".to_owned()], ago(96).to_string());
-    let found = seats::Found {
+    let found = sessions_held::Found {
         session: &session,
         hold: "5e551011",
         hosted: false,
         left: false,
         spoke: None,
     };
-    let live = seats::Hold {
+    let live = sessions_held::Hold {
         id: "5e551011",
         command: &command,
         since: &since,
@@ -84,7 +84,7 @@ fn a_file_by_neither_name_is_read_alone() {
     lay(dir.path(), "kept-work.jsonl", &[marked("aaaa0001")]);
     lay(dir.path(), EARLIER, &[marked("bbbb0002")]);
     lay(dir.path(), LATER, &[marked("cccc0003")]);
-    let kept = seats::kept_in(&dir.path().join("kept-work.jsonl"));
+    let kept = sessions_held::kept_in(&dir.path().join("kept-work.jsonl"));
     assert!(kept.is_marked("aaaa0001"), "what the file itself keeps");
     for beside in ["bbbb0002", "cccc0003"] {
         assert!(
@@ -116,7 +116,7 @@ fn a_node_that_cant_read_the_file_it_writes_trusts_none_whatever_the_other_keeps
         fs::create_dir(dir.path().join(name)).expect("a folder where the file is kept");
         lay(dir.path(), other, &[marked("aaaa0001")]);
         let before = unread();
-        let kept = seats::kept_in(&dir.path().join(name));
+        let kept = sessions_held::kept_in(&dir.path().join(name));
         assert_eq!(unread(), before + 1, "the log says {name} can't be read");
         assert!(
             kept.is_marked("dddd0004"),
@@ -139,7 +139,7 @@ fn a_session_taken_at_one_time_by_both_names_sits_as_the_file_a_node_writes_says
     lay(dir.path(), EARLIER, &[sat("0193-ab", "aaaa0001", since)]);
     lay(dir.path(), LATER, &[sat("0193-ab", "bbbb0002", since)]);
     for (name, its) in [(EARLIER, "aaaa0001"), (LATER, "bbbb0002")] {
-        let kept = seats::kept_in(&dir.path().join(name));
+        let kept = sessions_held::kept_in(&dir.path().join(name));
         assert!(
             kept.sits("0193-ab", its),
             "a node that writes {name} keeps it in {its}"
@@ -166,7 +166,7 @@ fn a_mark_kept_by_the_later_name_is_known_to_a_node_that_writes_the_earlier() {
         if let Some(lines) = &earlier {
             lay(dir.path(), EARLIER, lines);
         }
-        let kept = seats::kept_in(&dir.path().join(EARLIER));
+        let kept = sessions_held::kept_in(&dir.path().join(EARLIER));
         assert!(
             kept.is_marked("aaaa0001"),
             "the later file marks it, beside an earlier that keeps {earlier:?}"
@@ -185,13 +185,13 @@ fn a_mark_kept_by_the_later_name_is_known_to_a_node_that_writes_the_earlier() {
 fn a_mark_kept_by_the_earlier_name_is_known_to_a_node_that_writes_the_later() {
     let dir = tempfile::tempdir().expect("a folder");
     lay(dir.path(), EARLIER, &[marked("aaaa0001")]);
-    let alone = seats::kept_in(&dir.path().join(LATER));
+    let alone = sessions_held::kept_in(&dir.path().join(LATER));
     assert!(
         alone.is_marked("aaaa0001"),
         "the earlier file marks it, and nothing stands by the later name"
     );
     lay(dir.path(), LATER, &[marked("bbbb0002")]);
-    let kept = seats::kept_in(&dir.path().join(LATER));
+    let kept = sessions_held::kept_in(&dir.path().join(LATER));
     for hold in ["aaaa0001", "bbbb0002"] {
         assert!(kept.is_marked(hold), "a mark in either file stands: {hold}");
     }
@@ -214,7 +214,7 @@ fn a_session_kept_by_both_names_sits_where_it_was_taken_later() {
         lay(dir.path(), EARLIER, &[earlier]);
         lay(dir.path(), LATER, &[later]);
         for name in [EARLIER, LATER] {
-            let kept = seats::kept_in(&dir.path().join(name));
+            let kept = sessions_held::kept_in(&dir.path().join(name));
             assert!(
                 kept.sits("0193-ab", hold),
                 "{later_in} took it later, so a node that writes {name} keeps it in {hold}"
@@ -249,7 +249,7 @@ fn a_node_writes_what_both_names_kept_and_leaves_the_other_file_as_it_was() {
         lay(dir.path(), name, &[marked("aaaa0001")]);
         let theirs = [marked("bbbb0002"), sat("0193-ab", "bbbb0002", ago(2))];
         lay(dir.path(), other, &theirs);
-        let kept = seats::kept_in(&dir.path().join(name));
+        let kept = sessions_held::kept_in(&dir.path().join(name));
         kept.name("cccc0003", jiff::Timestamp::now())
             .expect("the mark is written");
         let written = lines_of(&dir.path().join(name));
@@ -286,7 +286,7 @@ fn a_node_that_cant_read_the_other_name_trusts_none() {
                 lay(dir.path(), name, std::slice::from_ref(own));
             }
             let before = unread();
-            let kept = seats::kept_in(&dir.path().join(name));
+            let kept = sessions_held::kept_in(&dir.path().join(name));
             assert_eq!(
                 unread(),
                 before + 1,

@@ -1,0 +1,16 @@
+# What Is Sensed, Past `../sensed.rs`
+
+The tests of what is sensed through the worker socket, past those in
+`../sensed.rs`, each a module of it that shares its helpers:
+
+- `node.rs`: what the node reads of itself, cells and machines,
+  sensed by a `Sense` asked through the worker socket, as the node's
+  own socket takes it. A process in a hold the node keeps is told
+  how each unit stands, though the node wasn't started to take what
+  cells sense there, and the log says which hold; one in no hold is
+  told why and nothing of the node; and the worker socket's sixteen
+  places are its own, so its sessions take none of those the node's
+  own socket keeps. A hold the realm's reads keep to its own machine
+  is told its own machine's cells alone, one that reads the realm is
+  told every machine's, and a place whose session says strict after
+  it opened is told why at the next move and hung up on.

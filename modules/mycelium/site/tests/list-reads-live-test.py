@@ -487,6 +487,41 @@ def test_a_cell_picked_by_its_mark_is_let_go_once_a_reading_moves_it_to_another_
     assert after == before, f"letting go left the rows as {after}"
 
 
+# A picked cell that asked was in no group, so it was picked no more: answered and back at
+# work, its open row shut and left the page under the reader.
+def test_a_cell_picked_by_its_mark_keeps_its_open_row_through_an_ask(
+    page: Page, node: StandIn
+) -> None:
+    page.keyboard.press(".")
+    expect(page.locator("#outline"), "the outline never took the keys").to_be_focused()
+    before = [str(each["id"]) for each in read(page)["rows"]]
+    cell = str(marks_of(read(page), "f:quiet")["shown"][0]["cell"])
+    page.locator(f'#outline .cells a[data-cell="{cell}"]').click()
+    own = row(page, f"c:{cell}")
+    expect(own, "the press opened no row").to_have_attribute(
+        "aria-expanded", "true", timeout=SOON_MS
+    )
+    waiting = page.locator('#outline [data-id="f:quiet"] .cells a')
+    working = page.locator('#outline [data-id="f:moving"] .cells a')
+    marks = [waiting.count(), working.count()]
+    asks = {"standing": "needs-you", "asks": "Which thread: the waxed or the plain?"}
+    node.tell("cell", changed=[{"key": f"cell:{cell}", **asks}])
+    expect(waiting, "the ask was never drawn").to_have_count(marks[0] - 1, timeout=SOON_MS)
+    expect(own, "the ask shut its row").to_have_attribute("aria-expanded", "true")
+    node.tell("cell", changed=[{"key": f"cell:{cell}", "standing": "moving", "asks": None}])
+    expect(working, "its work was never drawn").to_have_count(marks[1] + 1, timeout=SOON_MS)
+    expect(own, "back at work its row shut").to_have_attribute("aria-expanded", "true")
+    rows = [str(each["id"]) for each in read(page)["rows"]]
+    at = before.index("f:moving")
+    assert rows == [*before[: at + 1], f"c:{cell}", *before[at + 1 :]], (
+        f"its row doesn't stand alone under the line of the group it works in: {rows}"
+    )
+    page.keyboard.press("Escape")
+    page.keyboard.press("Escape")
+    expect(own, "Escape twice didn't let the cell go").to_have_count(0)
+    assert on_row(page) == "f:moving", f"letting go left the cursor on {on_row(page)}"
+
+
 # A machine's row was its whole long name in the mono, the heaviest thing on the page.
 @pytest.mark.parametrize("outlined", dark(DESKS[2], PHONE_SIZE), indirect=True)
 def test_a_machines_name_is_quiet_and_short_and_where_it_is_cut_keeps_its_end(

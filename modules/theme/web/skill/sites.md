@@ -66,14 +66,20 @@ that is awesome" (2026-11-11).
 - **A document on the kit.** A document takes its keys and its theme
   switch from the kit, never a script file of its own (the lines in its
   head that set the kept look before the first paint stay): it loads
-  `<link rel="stylesheet" href="/local-sites/kit/switch.css">` and
+  `<link rel="stylesheet" href="/local-sites/kit/head.css">` and
   `<script type="module" src="/local-sites/kit/document.js"></script>`,
-  and no `site.js`. Its parts are `.part` sections, each opening with an
-  h2; its list of keys is the dialog `#keys`, which its one "?" control
-  opens by `commandfor` with no script (`craft.md`, The Keys, the "?" and
-  the Keys List); and its
-  switch is the kit's radios, in that list (`craft.md`, Dark, Light and
-  the Switch). A document from before 11 December 2026 shows j, k and ? in
+  and no `site.js`. A live page links its head's sheet from the same
+  folder, `../local-sites/kit/head.css` or, once redrawn,
+  `../local-sites/kit/quiet-head.css`, and builds its own script from
+  the kit. Its parts are `.part` sections, each opening with an
+  h2; its list of keys is the kit's card, `<div class="keylist" id="keys"
+  popover>`, which its one "?" control shows by `popovertarget` with no
+  script (`craft.md`, The Keys, the "?" and the Keys List); and its
+  switch is the look the kit draws as that card's last line (`craft.md`,
+  Dark, Light and the Switch). A document placed with its list written by
+  hand, a `<dialog id="keys">`, is shown the card in its place as it
+  loads, so it is never built again for it. A document from before 11
+  December 2026 shows j, k and ? in
   a line in its header, `header .keys kbd`, which the kit still makes
   pressable; a new one draws no such line. So
   every document learns what the kit does next, and the home names each
@@ -225,13 +231,13 @@ A live site built by `localSite` copies nothing: the sites' server holds
 one copy for every live site at `/local-sites/web/`, so the browser
 fetches the fonts once for them all. Its page, served one folder deep,
 loads the same lines from there, preloads included, and the build refuses
-a page still loading its own `kit/`:
+a page still loading its own `kit/`. Its head's sheet is
+`quiet-head.css`, the head he took, which all five live pages link:
 
 ```html
 <link rel="stylesheet" href="../local-sites/web/theme.css">
 <link rel="stylesheet" href="../local-sites/web/base.css">
-<link rel="stylesheet" href="../local-sites/kit/switch.css">
-<link rel="stylesheet" href="../local-sites/kit/head.css">
+<link rel="stylesheet" href="../local-sites/kit/quiet-head.css">
 <link rel="stylesheet" href="site.css">
 <link rel="preload" href="../local-sites/web/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../local-sites/web/fonts/fraunces-italic.woff2" as="font" type="font/woff2" crossorigin>
@@ -242,7 +248,13 @@ The server holds two folders there that sound alike. `/local-sites/web/`
 is the theme's web kit: `theme.css`, `base.css`, `parts.css` and the fonts.
 `/local-sites/kit/` is the sites' own scripts and switch: `feed.js`,
 `keys.js`, `document.js`, the rest built from the kit's TypeScript, and
-`switch.css` and `head.css`. Neither holds the other's files.
+the head's sheet, the one sheet a page links from there: `head.css`,
+or `quiet-head.css` on a live page redrawn to the quiet head. The card
+of keys is drawn by the kit's `keylist.css`, which no page links by
+name: the kit's build ends each head's sheet with it. It ends
+`switch.css` with it too, kept only for a document placed before
+14 December 2026, whose head links that sheet. Neither folder holds
+the other's files.
 
 **The head every live page opens with** is the kit's, so the pages read
 as one family; before it each drew its own, five eyebrows in five faces.
@@ -256,7 +268,7 @@ come in this order, each said once:
 ```html
 <header class="page-head">
   <button type="button" class="help" aria-label="? Keys and look"
-    aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
+    popovertarget="keys">?</button>
   <p class="eyebrow">your sites<span class="sep">·</span>on this machine</p>
   <h1>Every Site, <em>Here</em></h1>
   <p class="lede">Seven sites, each live, and two asking something of you.</p>
@@ -267,11 +279,10 @@ come in this order, each said once:
 
 - **The "?"** is the first thing in the head and drawn in the page's top
   corner by `head.css`, on the strip's line, a target's size and muted,
-  in the same place on every page. It opens the page's list of keys,
-  `<dialog class="keypanel" id="keys">`, by the browser's own command, and
-  that list holds the switch under its keys, in a `<div class="look">`
-  after an `<h3>Look</h3>`, and a Close. No keycap and no switch stands in
-  the head.
+  in the same place on every page. It shows the page's list of keys,
+  `<div class="keylist" id="keys" popover>`, by the browser's own doing,
+  and the kit draws that list as a card low in the window, the look its
+  last line. No keycap and no switch stands in the head.
 - **The eyebrow** is two short phrases, what this is · whose or where,
   never a sentence or three clauses.
 - **The title** is Title Case, Joel's word (`rulings.md`), with one italic
@@ -283,12 +294,11 @@ come in this order, each said once:
   the page builds itself. Each writes only when the words change, so a
   screen reader hears a change and never a repeat. Only it is a live
   region; a lede rewritten as the feed moves is not one.
-- **A key a finger may want** is tapped in the list: `pressable` makes
-  each key the list names that acts a button, a whole target on touch, and
-  `closing` has it close the list first, since an open list is modal and
-  the page under it takes no focus. An act a phone needs in one tap that
-  is no link already gets a real button where it acts in the page's body,
-  never a keycap in the head.
+- **A key a finger may want** is no button in the list: the list is
+  read, and a reader with only a finger acts on the page itself
+  (`craft.md`, The Keys, the "?" and the Keys List). An act a phone
+  needs in one tap that is no link already gets a real button where it
+  acts in the page's body, never a keycap in the head or in the list.
 
 `head.css` reads each part only inside `.page-head`, so linking it changes
 nothing until a page moves its head into one; check that move with
@@ -439,8 +449,9 @@ one job, as Slack Water does (`examples/tracker.md`):
 **Dark and light.** Both looks are in `theme.css`, chosen by the reader's
 system, dark when it says nothing. Give every site the three-way switch he
 asked for, "a 3way with icons toggle, auto/dark/light, and make sure it looks
-spiffy" (2026-10-02): Light, Match System and Dark, in the Keys list under
-the keys, never drawn on the page, applied
+spiffy" (2026-10-02): Light, System and Dark, in the Keys list under the
+keys, said as three words since 14 December 2026 where they were three
+marks (`craft.md` says why), never drawn on the page, applied
 before the first paint so nothing flashes (`craft.md` has it). A site
 that is dark only sets `data-theme="dark"` on `<html>`.
 
@@ -457,11 +468,12 @@ has:
 - **One quiet "?"**, a control a target's size in the head's corner, the
   whole of what the page shows of its keys, at a desk and on a phone
   (`craft.md`, The Keys, the "?" and the Keys List).
-- **? opens a Keys list** and closes it again, by the key or by that
-  control, Escape closing it too. An interface's list adds its own keys
-  after the five.
-- **The three-way switch, in that list**, Match System chosen until the
-  reader picks, and remembered across visits.
+- **? shows a Keys list** and puts it away again, by the key or by that
+  control, Escape putting it away too. The page's keys carry on under
+  it: the key looked up, pressed, puts the list away and acts. An
+  interface's list adds its own keys after the four.
+- **The three-way switch, in that list**, System worn until the reader
+  picks, and remembered across visits.
 
 The live sites' head shows the same "?", as The Kit says above, and
 `help.js` holds an interface to all four as it does a page to read.

@@ -372,8 +372,9 @@ is not told which. It answers `{"ReadsAsHere": "Yes"}` or
 
 - The starts found are those that began as that hold on that
   machine and, where a session is said, those that began on any
-  machine and say `carried`, `resumes` or `reopens` of it. A start
-  that failed or was refused began no hold, so it is none of them.
+  machine and say `carried`, `resumes` or `reopens` of it, or keep
+  it as a `session` that named their hold. A start that failed or
+  was refused began no hold, so it is none of them.
 - Where none is found the answer is `No` with `MACHINE's book holds
   no start of that hold`, MACHINE being this node's own.
 - Each start found says a fence: its asker's own, which is none
@@ -396,11 +397,15 @@ What the book doesn't say: it says the fence a hold started in, so a
 hold whose session turned strict since is known to its own machine's
 node alone, which refuses it there. A fence a start declared that
 this build can't read is read as none declared. A start's line
-names no session it began, so a session a worker machine's node
-carried on to another machine is found by no start here. And a
-session's id is its presence's own word, which no node proves: a
-session in a hold this book has no start of, that says the id of a
-session the book brought in or back, is answered `Yes`. Where the
+keeps the sessions that named its hold while this node held their
+presences, eight at the most (The Socket, of `starts.jsonl`), so a
+session a worker machine's node carried on to another machine is
+found by the start that began it; one this node held no presence
+of in that hold, and a ninth of a hold, are found by no start
+here. And a session's id is its presence's own word, which no
+node proves: a session in a hold this book has no start of, that
+says the id of a session the book brought in or back, or keeps for
+a hold, is answered `Yes`. Where the
 hold is in the book the strictest of the hold's starts and the
 session's stands, so no id loosens a hold started strict, and a
 session strict by its own machine's node is refused there before

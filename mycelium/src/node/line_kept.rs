@@ -38,7 +38,7 @@
 //! hold, and what a line says besides its seat (an address, a
 //! quest, a fence), which moves no judgement to keep it.
 //!
-//! One keeps lines at a time ([`Seats::keeping`]), the look or a
+//! One keeps lines at a time ([`JudgedBefore::keeping`]), the look or a
 //! judgement: a line is written under one other name before it
 //! takes its own, and two writing one hold's would each find the
 //! other's file there.
@@ -128,12 +128,12 @@ struct Found {
 /// What the judgement before this one found, and the one turn at
 /// keeping lines.
 #[derive(Debug, Default)]
-pub(super) struct Seats {
+pub(super) struct JudgedBefore {
     last: Mutex<Found>,
     keeping: Mutex<()>,
 }
 
-impl Seats {
+impl JudgedBefore {
     /// Whether `found` holds a seat or a hold the judgement before
     /// lacked; `found` is the one before from here on either way.
     fn anew(&self, found: Found) -> bool {

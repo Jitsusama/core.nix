@@ -10,7 +10,7 @@ use std::path::Path;
 use rustix::fs::{Mode, OFlags};
 use tokio::net::unix::OwnedWriteHalf;
 
-use super::super::ended::seats;
+use super::super::ended::sessions_held;
 use super::super::{Shared, write};
 use super::{Asked, Processes, Reply, Said, reads};
 use crate::declared::Kind;
@@ -312,7 +312,7 @@ fn session_of(word: &str) -> &str {
 /// Whether `named`, the word a naming gave after `--session`, is
 /// the own session of the hold whose record is
 /// `held`: the one the command its holder keeps names
-/// ([`seats::named_by`]), present yet or not, each word read as the
+/// ([`sessions_held::named_by`]), present yet or not, each word read as the
 /// session it names ([`session_of`]), so an id and its record's
 /// path are one session whichever the hold began by and whichever
 /// is named after. The record is the one its
@@ -330,7 +330,7 @@ fn session_of(word: &str) -> &str {
 /// 2026, and the seat that reads risk). Only where that command
 /// names no session at all, as a sprout's, whose pi makes its own
 /// id, it is the seat the node took first in that hold
-/// ([`seats::Seats::first_of`]). That still rests on a presence, so
+/// ([`sessions_held::SessionsHeld::first_of`]). That still rests on a presence, so
 /// ends of it stay open, each said in PROTOCOL.md. One costs the
 /// session a hold was started for its asker: named again while it
 /// is not that hold's first seat, before a look seated it or where
@@ -344,9 +344,9 @@ fn session_of(word: &str) -> &str {
 /// stood there, is first, at the hold's first look or any later.
 fn is_its_own<S: Store>(shared: &Shared<S>, held: &Held, named: &str) -> bool {
     let session = session_of(named);
-    let kept = seats::named_by(&held.command);
+    let kept = sessions_held::named_by(&held.command);
     if kept.is_empty() {
-        shared.seats.first_of(&held.id).as_deref() == Some(session)
+        shared.in_holds.first_of(&held.id).as_deref() == Some(session)
     } else {
         kept.into_iter().any(|word| session_of(word) == session)
     }

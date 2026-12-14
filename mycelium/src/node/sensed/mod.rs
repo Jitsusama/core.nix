@@ -710,4 +710,8 @@ mod source;
 mod tests;
 mod tied;
 mod wait;
-pub(super) use self::{moved::Moved, tied::Tied};
+pub(super) use self::{
+    asked::{Reads, Through},
+    moved::Moved,
+    tied::Tied,
+};

@@ -71,10 +71,10 @@ fn left_last(dir: &Path, lines: &mut usize) -> (bool, Value, Value) {
     )
 }
 
-/// The newest line of the book of starts in `dir`.
+/// The newest start's line in the book of starts in `dir`.
 fn booked_last(dir: &Path) -> Value {
     let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book");
-    serde_json::from_str(book.lines().last().expect("a line")).expect("the book's line")
+    serde_json::from_str(starts_said(&book).last().expect("a line")).expect("the book's line")
 }
 
 /// Stands the link's end that asks `room`, made in `dir` by [`a_machine`]
@@ -1456,9 +1456,9 @@ async fn the_persons_carry_of_a_machines_session_says_the_starter_the_machines_b
 /// here on.
 pub(super) fn sessions_in_its_hold(node: &mut Shared<Memory>, sessions: &[(&str, bool)]) {
     node.launches_as = Some(rustix::process::geteuid().as_raw());
-    node.seats = Arc::new(ended::seats::Seats::keeping_in(None, false));
+    node.in_holds = Arc::new(ended::sessions_held::SessionsHeld::keeping_in(None, false));
     let found: Vec<_> = (sessions.iter())
-        .map(|(session, hosted)| ended::seats::Found {
+        .map(|(session, hosted)| ended::sessions_held::Found {
             session,
             hold: "5e551011",
             hosted: *hosted,
@@ -1468,18 +1468,18 @@ pub(super) fn sessions_in_its_hold(node: &mut Shared<Memory>, sessions: &[(&str,
         .collect();
     for (session, _) in sessions {
         let command = ["pi", "--session", session].map(str::to_owned);
-        let hold = ended::seats::Hold {
+        let hold = ended::sessions_held::Hold {
             id: "5e551011",
             command: &command,
             since: "2026-12-09T00:00:00Z",
         };
-        node.seats
+        node.in_holds
             .look(&found, &[hold], &[], jiff::Timestamp::now())
             .expect("a look");
     }
     for (session, _) in sessions {
         assert!(
-            node.seats.sits(session, "5e551011"),
+            node.in_holds.sits(session, "5e551011"),
             "{session} sits in the hold by its node's own record"
         );
     }

@@ -199,7 +199,7 @@ impl Wanted {
     }
 
     /// Waits until a maker shows a hold, for as long as that takes.
-    fn wait_until_wanted(&self) {
+    pub(crate) fn wait_until_wanted(&self) {
         let last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
         let unwanted = |last: &mut Option<Instant>| !Self::wanted(*last, Instant::now());
         drop(self.said.wait_while(last, unwanted));

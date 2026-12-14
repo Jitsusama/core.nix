@@ -62,6 +62,9 @@ pub(super) struct Finding {
     /// until it has listed them, which isn't that no cell says a
     /// thing.
     lines: Option<Vec<Value>>,
+    /// Whether those came through a list the node isn't asked
+    /// them for, so they may be minutes old (finding/asking.rs).
+    stale: bool,
     /// The rows that answer what's typed, and how many the list holds
     /// with nothing typed.
     found: Vec<Found>,
@@ -394,8 +397,12 @@ impl<Out: Write> Window<Out> {
             }
             // One that needs him and asks a question answered from
             // here lists its answers a level in (asking.rs).
-            Some(Found::Cell(cell)) if self.goes_in_to_what_it_asks(&cell) => return,
-            Some(Found::Cell(cell)) => cell,
+            Some(Found::Cell(cell)) => {
+                if self.goes_in_to_what_it_asks(&cell) {
+                    return;
+                }
+                cell
+            }
             Some(Found::Line(line)) => line.cell,
             Some(Found::List(lists, _)) => {
                 self.goes_in(lists, None);

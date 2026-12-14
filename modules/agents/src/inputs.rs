@@ -870,7 +870,7 @@ impl Inputs {
 
     /// Joel's talks to sessions running or parked still on their way to
     /// an answer, while each is the session's newest (answered.rs).
-    fn waiting(&self) -> Vec<Waiting> {
+    pub fn waiting(&self) -> Vec<Waiting> {
         let live = self.live();
         answered::waiting(self.talks.records().map(|(_, one)| one), &|address| {
             live.contains(address)

@@ -2,12 +2,14 @@
 
 What `../starts.rs` keeps apart from itself, each a module of it:
 
+- `asked.rs`: a start's line as it is first written, of what its
+  ask says and nothing the node judged of it.
 - `lives.rs`: the starts held past the book's bound. The newest start
   of each hold says who asked for its cell, what it is called, who may
   end it and what it sprouted from, and nothing else keeps those, so
   one the bound lets go is held beside it while a session names the
   hold and for a day after it was last started or named.
-- `lives/`: the tests of `lives.rs`.
+- `lives/`: the sessions that name a hold, and the tests of `lives.rs`.
 - `named.rs`: who started each session the book names and what the
   newest start of each named of it, as the book is read for them,
   less each hold more than one living session claims; and what a

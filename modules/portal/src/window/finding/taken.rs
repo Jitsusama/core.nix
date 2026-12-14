@@ -130,6 +130,8 @@ impl<Out: Write> Window<Out> {
     pub(super) fn says_what_became(&mut self) {
         let Made { took, refused } = self.beheld.followed.became(self.said.records());
         if !refused.is_empty() {
+            // A question whose answer was refused is his again.
+            self.beheld.settled.forgets();
             self.modes.note = Some(refused);
             return;
         }

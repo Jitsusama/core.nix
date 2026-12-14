@@ -19,9 +19,14 @@ use serde_json::Value;
 
 use crate::wrote;
 
+mod branch;
 mod here;
+mod read;
 
-pub use here::{Before, Gained, Here, Stretch};
+pub(in crate::record) use branch::Branch;
+pub(in crate::record) use here::Gained;
+pub use here::{Before, Stretch};
+pub use read::{Said, Talk, Why};
 
 /// One entry of a record.
 #[derive(Clone, Debug, PartialEq)]

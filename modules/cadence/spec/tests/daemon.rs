@@ -249,8 +249,9 @@ fn asked_for_read_wrong_is_headed_unread_in_its_words_and_spec_serves_nothing() 
     assert_eq!(
         held["head:asked"]["head"],
         json!({"key": "head:asked", "place": "asked",
-            "said": "can't read what you asked for now", "glyph": "failed", "unread": true}),
-        "Asked For stops waiting, told in the launcher's words: {held:?}"
+            "said": "can't read what you asked for now", "glyph": "failed", "unread": true,
+            "why": "failed"}),
+        "Asked For stops waiting, told in the launcher's words, and why as data: {held:?}"
     );
     let mut client = daemon.client();
     client.ask(&json!({"id": 1, "ask": "hello"}));

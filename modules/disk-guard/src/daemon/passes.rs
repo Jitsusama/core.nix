@@ -13,6 +13,7 @@ use crate::config::Source;
 use crate::decide::{Decision, Fill};
 use crate::disk_reads::{Walk, Walked, read_between, whole_so_far};
 use crate::filesystem::Filesystem;
+use crate::giving_way::Way;
 use crate::host::{FRESH, Reclaim, Scan};
 use crate::journal::{Beside, Journal, Journaled, Line, Passed};
 use crate::pace::{Monotonic, Pacer, Probe};
@@ -679,8 +680,8 @@ impl Guard {
         let given_up = collected.given_up.clone();
         // Of a pass that ended for it: one that finishes only rested no
         // more, whatever stop cut it.
-        let gave_way =
-            (giving.ends_for().filter(|_| report.end == End::Stopped)).map(|way| way.to());
+        let way = giving.ends_for().filter(|_| report.end == End::Stopped);
+        let gave_way = way.as_ref().map(Way::to);
         let ended = (&report.end, gave_way.as_ref().map(|_| band));
         let answer = self.after_deletes(tick, (device, measured, why), collected, ended);
         // Only `passes` hands a pass a survey of every source: a producers'
@@ -715,7 +716,7 @@ impl Guard {
         if let Err(error) = self.journal.write(&line) {
             say!("disk-guard: journalling a pass: {error}");
         }
-        self.remember(LastPass::of(&report, began, path, end, failing).gave_way(gave_way));
+        self.remember(LastPass::of(&report, began, path, end, failing).gave_way(way.as_ref()));
         // After the pass's own line, and told of rather than returned when
         // refused, as a full disk's journal does: the pass has done its
         // work, so they cost it neither its record nor the rest of the step.
