@@ -592,7 +592,8 @@ echo "merge-gate: no count that only falls has risen at $sha"
 # exec replaces this shell, so its EXIT trap would never run: the head's
 # copy goes first. The next gate is given the commit judged here, not the
 # name it was asked by, so a branch that moves in between can't have it
-# read another head.
+# read another head. With it goes the main this gate judged it against
+# (gate_first).
 rm -rf "$scratch"
 trap - EXIT
-gate_next "$asked_id $main_id" "$here/lent-check-gate.sh" "$asked_id"
+gate_first "$here/lent-check-gate.sh" "$asked_id"

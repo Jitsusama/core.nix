@@ -380,7 +380,12 @@ asked alone writes none, since it judged less than the whole; a run
 during which main moved the package ends 1 and writes none, since
 each gate asks for main anew and no one main is what the head passed
 against, while a main that moved only outside the folder is the same
-main to every gate, and the pass names the newest; and
+main to every gate, and the pass names the newest. One such run
+writes its pass: where main moved the package only to what the head
+holds, as where a head cut on another is gated while that one lands,
+the folder on main is the folder where the head now leaves it, and
+the pass names the main the whole gate began on, which the
+repository's own gate reads as it reads any pass made early. And
 off a cloud room a named folder is refused before a room is asked,
 since a room's run writes no pass. A kept run (`scripts/hgate-run.sh`)
 names its own `out` folder there for a head in a folder, so the pass
@@ -392,7 +397,7 @@ folder whatever lies under a pass's names, and where a name stays
 its result says so and what to take out by hand before the folder
 is read; and one that names the
 folder ends 1, as the gate does, where main moved the package while
-its gates ran. The gates take the folder's name out of the environment of what they run,
+its gates ran by what the head doesn't hold. The gates take the folder's name out of the environment of what they run,
 which keeps their own tests from writing a pass by accident and holds
 against nothing that sets out to: the folder is the account's to
 write, so a pass there is as strong as the room's own bar.
