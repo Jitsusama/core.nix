@@ -380,7 +380,9 @@ fn ended(session: Session) -> bool {
 /// he presses reaches it. One the node says is stuck is stuck, whatever
 /// its presence does; one Joel paused is paused, never stuck. One in a
 /// turn, or whose job waits its turn in the machine's queue, is moving;
-/// one idle is quiet; one parked is dormant.
+/// one idle is quiet; one parked is dormant, but one that parked while
+/// paused (`paused: true` beside its parked state) is still paused, as
+/// the node rules it: his pause is why no message wakes it.
 pub fn stood(session: Session, joel_can: &JoelCan, jobs: &[Value], put_off: bool) -> Standing {
     if ended(session) || session.presence().is_none() {
         return Standing::Ended;
@@ -398,9 +400,17 @@ pub fn stood(session: Session, joel_can: &JoelCan, jobs: &[Value], put_off: bool
         Stands::Needs | Stands::Listening => Standing::Quiet,
         Stands::Working | Stands::InLine => Standing::Moving,
         Stands::Paused => Standing::Paused,
+        Stands::Parked if parked_paused(session) => Standing::Paused,
         Stands::Parked => Standing::Dormant,
         Stands::Off => Standing::Ended,
     }
+}
+
+/// Whether a parked session's presence says it parked while paused.
+fn parked_paused(session: Session) -> bool {
+    session
+        .presence()
+        .is_some_and(|presence| presence["paused"] == true)
 }
 
 /// Where a session standing as `state` (its id) comes in the one order
@@ -584,6 +594,15 @@ mod tests {
                 "one parked",
                 said(&json!({"state": "parked"}), "standing", "parked"),
                 "dormant",
+            ),
+            (
+                "one that parked while paused",
+                said(
+                    &json!({"state": "parked", "paused": true}),
+                    "standing",
+                    "parked",
+                ),
+                "paused",
             ),
             (
                 "one with no presence",
