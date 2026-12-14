@@ -476,7 +476,7 @@ let
     # 202; as a test of their own they add none. The two that read
     # PROTOCOL.md's pages against the crate are not in this check's
     # source and run in `mycelium-says-its-pages`, so a change of
-    # pages builds this none anew. No test of the library and no other
+    # pages never builds this anew. No test of the library and no other
     # under tests/ runs here: those are left for main
     # (scripts/merge-gate.sh). A run in which cargo ran none of one of
     # the two fails, since a run of no test ends as a pass does, and
