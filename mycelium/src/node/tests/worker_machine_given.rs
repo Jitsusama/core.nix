@@ -1,10 +1,11 @@
-//! A room's own carry to ease its machine, held to what the room's
-//! own disk says the room beside would refuse the seat's start for:
-//! a quest that is a quest's id, that the room shares itself, and
-//! that its maker said the room beside was given. What can't be read
-//! refuses every room, and is said to the log once each time the
-//! fault comes. Its look goes by those words, and by what the room
-//! beside declares of its launcher, as the carry does.
+//! A worker machine's own carry to ease its machine, held to what its
+//! own disk says the machine beside would refuse the session's start
+//! for: a quest that is a quest's id, that the worker machine shares
+//! itself, and that its maker said the machine beside was given. What
+//! can't be read refuses every machine, and is said to the log once
+//! each time the fault comes. Its look goes by those words, and by
+//! what the machine beside declares of its launcher, as the carry
+//! does.
 
 use super::super::worker::Holdings;
 use super::super::worker::tests::{Client, presence};
@@ -16,11 +17,12 @@ use super::worker_machine_eases::{
 };
 use super::*;
 
-/// What a room says of a seat that says no quest by a quest's id.
+/// What a worker machine says of a session that says no quest by a
+/// quest's id.
 const NO_ID: &str = "skiff carries a seat to ease itself only by a quest's id, and this one says \
                      none, so it is carried nowhere";
 
-/// Skiff over with a seat a look may choose
+/// Skiff over with a session a look may choose
 /// ([`skiff_over_with_a_session_to_choose`]), which then says it runs
 /// `quest`, all else it said of itself the same.
 async fn skiff_whose_session_says(
@@ -52,11 +54,11 @@ async fn skiff_whose_session_says(
     (machine, holdings, session)
 }
 
-// The room beside starts a seat only of a quest its own record says
-// this room was given, and skiff's record of the rooms beside names
+// The machine beside starts a session only of a quest its own record
+// says it was given, and skiff's record of the machines beside names
 // tern for a quest skiff only reaches too. So a quest skiff shares
 // none of itself is carried nowhere, though kestrel said tern was
-// given it: the seat would end for a start tern refuses.
+// given it: the session would end for a start tern refuses.
 #[tokio::test]
 async fn a_machines_carry_refuses_a_quest_the_worker_machine_shares_none_of_itself() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -67,17 +69,17 @@ async fn a_machines_carry_refuses_a_quest_the_worker_machine_shares_none_of_itse
         Err(format!(
             "skiff shares none of {QUEST} itself, so it carries no seat of it to ease itself"
         )),
-        "a quest the room only reaches is carried nowhere on its seat's word"
+        "a quest the machine only reaches is carried nowhere on its session's word"
     );
     assert!(
         nothing_told_or_kept(dir.path()),
-        "and its seat is told nothing, nor any carry kept"
+        "and its session is told nothing, nor any carry kept"
     );
 }
 
 // A plain name that is no quest's id was never kept in any record,
-// so no room was given it. The refusal says that, lays nothing on
-// the machine that made skiff, and holds none of the seat's word.
+// so no machine was given it. The refusal says that, lays nothing on
+// the machine that made skiff, and holds none of the session's word.
 #[tokio::test]
 async fn a_machines_carry_refuses_a_plain_name_that_is_no_quests_id() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -91,14 +93,14 @@ async fn a_machines_carry_refuses_a_plain_name_that_is_no_quests_id() {
     );
     assert!(
         nothing_told_or_kept(dir.path()),
-        "and its seat is told nothing, nor any carry kept"
+        "and its session is told nothing, nor any carry kept"
     );
 }
 
-// The look goes by the same word as the carry: a seat that says no
-// quest's id is left out of every room, so the look chooses no carry
-// its node then refuses, and none of what the seat said is in its
-// line.
+// The look goes by the same word as the carry: a session that says
+// no quest's id is left out of every machine, so the look chooses no
+// carry its node then refuses, and none of what the session said is
+// in its line.
 #[tokio::test]
 async fn a_machines_look_carries_a_session_that_says_no_quests_id_nowhere() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -113,11 +115,11 @@ async fn a_machines_look_carries_a_session_that_says_no_quests_id_nowhere() {
     );
 }
 
-// The carry refuses a room beside that doesn't say its launcher
-// makes an arrival a session, before its seat is told, and the look
-// goes by the same word: with tern declaring no such thing it is
-// left out, in the carry's own words, rather than chosen for a carry
-// its node refuses each time it is asked.
+// The carry refuses a machine beside that doesn't say its launcher
+// makes an arrival a session, before its session is told, and the
+// look goes by the same word: with tern declaring no such thing it
+// is left out, in the carry's own words, rather than chosen for a
+// carry its node refuses each time it is asked.
 #[tokio::test]
 async fn a_machines_look_passes_over_a_machine_whose_launcher_takes_no_arrival() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -136,7 +138,7 @@ async fn a_machines_look_passes_over_a_machine_whose_launcher_takes_no_arrival()
                       that its launcher makes an arrival a session";
     assert!(
         line["choice"] == "nothing" && why.contains(undeclared),
-        "a room that takes no arrival is left out, saying why: {line}"
+        "a machine that takes no arrival is left out, saying why: {line}"
     );
     let line = last_look_beside(&machine, &[], beside).await;
     assert_eq!(
@@ -146,14 +148,14 @@ async fn a_machines_look_passes_over_a_machine_whose_launcher_takes_no_arrival()
     );
 }
 
-// What leaving such a room out buys: the next room is tried. Heron
-// stands beside skiff as tern does and was given the seat's quest
-// too, and both say their launcher takes an arrival: the look
+// What leaving such a machine out buys: the next machine is tried.
+// Heron stands beside skiff as tern does and was given the session's
+// quest too, and both say their launcher takes an arrival: the look
 // chooses one of them. With that one saying no such thing, the other
 // is chosen, and the first again once it says it does. Before the
-// look left such a room out it chose the first each time, so the
-// seat never reached the other for as long as the first stood so.
-// The two are one room, made once each minute and put under each
+// look left such a machine out it chose the first each time, so the
+// session never reached the other for as long as the first stood so.
+// The two are one machine, made once each minute and put under each
 // name, alike to the byte until a look's dress has one say
 // otherwise: measured apart, as they were until 10 December 2026,
 // the free disk of whatever ran the test moved between the two
@@ -172,7 +174,7 @@ async fn a_machines_look_tries_the_next_machine_past_one_whose_launcher_takes_no
     let beside = as_a_machine_beside(dir.path());
     let line = last_look_beside(&machine, &["heron"], &beside).await;
     assert_eq!(line["choice"], "carry", "one of the two is chosen: {line}");
-    let first = line["to"].as_str().expect("a room").to_owned();
+    let first = line["to"].as_str().expect("a machine").to_owned();
     let next = if first == "tern" { "heron" } else { "tern" };
     let first_unsaid = |one: &mut facts::Machine| {
         beside(one);
@@ -214,7 +216,7 @@ async fn a_machines_look_carries_nothing_where_what_its_maker_gave_cant_be_read(
     );
     assert!(
         line["choice"] == "nothing" && why.contains(&unread),
-        "a record that can't be read gives no room the quest: {line}"
+        "a record that can't be read gives no machine the quest: {line}"
     );
 }
 
