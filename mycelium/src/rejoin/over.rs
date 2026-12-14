@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use super::carries::{Carried, carried, carried_line, carried_no_more, listed_nowhere};
 use super::hung::{hung_up, terminal_hung_up};
-use super::listed::{Leaves, Moved, Seat, keeps_none_yet, leaves, said_already};
+use super::listed::{Leaves, Moved, SessionListed, keeps_none_yet, leaves, said_already};
 use super::terminal::keys_come_as_typed;
 use super::told::Told;
 use super::waited::{came, heard_or};
@@ -166,8 +166,8 @@ impl Over {
             // it: one a carry took while a terminal was joined is
             // followed by the id that join kept.
             let kept = windows.kept(&on, &self.target);
-            let before = kept.as_ref().map(|seat| seat.id.clone());
-            let mut seat = windows.seat.take().or(kept);
+            let before = kept.as_ref().map(|session| session.id.clone());
+            let mut session = windows.session.take().or(kept);
             // Whether the node is still watched: no longer once this
             // hold couldn't be pointed where its session went.
             let mut watches = true;
@@ -177,7 +177,7 @@ impl Over {
                     let leaving = async {
                         if watches {
                             let unkept = keeps_none_yet;
-                            leaves(&self.node, &on, &self.target, &mut seat, waits, unkept).await
+                            leaves(&self.node, &on, &self.target, &mut session, waits, unkept).await
                         } else {
                             std::future::pending().await
                         }
@@ -225,7 +225,7 @@ impl Over {
             };
             // Kept for the join started once the window that opened
             // has gone; a hold that ends here keeps nothing.
-            let seen = seat.as_ref().map(|seat| &seat.id);
+            let seen = session.as_ref().map(|session| &session.id);
             if let Some(seen) =
                 seen.filter(|seen| ended.is_none() && before.as_ref() != Some(*seen))
             {
@@ -234,7 +234,7 @@ impl Over {
                 // follows begins ([`Windows::learns`]).
                 let _ = keeps(&windows.dir, &windows.id, seen, &on, self.target.id());
             }
-            windows.seat = seat;
+            windows.session = session;
             ended
         };
         self.windows = Some(windows);
@@ -399,8 +399,8 @@ impl Over {
         let again = self.watches_again + spread(self.watches_again);
         let waits = (again, self.returns_within);
         let kept = windows.kept(&on, &target);
-        let mut seat = windows.seat.take().or(kept);
-        let mut learning = if seat.is_none() {
+        let mut session = windows.session.take().or(kept);
+        let mut learning = if session.is_none() {
             windows.learning.take()
         } else {
             None
@@ -421,7 +421,7 @@ impl Over {
                     match watches_at {
                         Some(at) => {
                             tokio::time::sleep_until(at).await;
-                            leaves(&node, &on, &target, &mut seat, waits, &mut keeps_seen).await
+                            leaves(&node, &on, &target, &mut session, waits, &mut keeps_seen).await
                         }
                         None => std::future::pending().await,
                     }
@@ -447,8 +447,8 @@ impl Over {
             };
             let Some(left) = left else {
                 learning = None;
-                seat = windows.kept(&on, &target);
-                watches_at = seat.is_some().then(tokio::time::Instant::now);
+                session = windows.kept(&on, &target);
+                watches_at = session.is_some().then(tokio::time::Instant::now);
                 continue;
             };
             watches_at = Some(tokio::time::Instant::now() + pause);
@@ -456,7 +456,7 @@ impl Over {
             let Leaves::Moved(moved, by) = left else {
                 continue;
             };
-            let Some(id) = seat.as_ref().map(|seat| seat.id.clone()) else {
+            let Some(id) = session.as_ref().map(|session| session.id.clone()) else {
                 continue;
             };
             let takes = tokio::select! {
@@ -478,7 +478,7 @@ impl Over {
             }
             watches_at = None;
         };
-        windows.seat = seat;
+        windows.session = session;
         if learning.is_some() {
             windows.learning = learning;
         }
@@ -499,9 +499,9 @@ impl Over {
         };
         let (node, on) = (self.node.clone(), self.on.clone());
         let kept = windows.kept(&on, &self.target);
-        let mut seat = windows.seat.take().or(kept);
+        let mut session = windows.session.take().or(kept);
         let mut taken = None;
-        if let Some(saw) = &seat
+        if let Some(saw) = &session
             && matches!(
                 carried(&node, &saw.id, &on, None).await,
                 Carried::Taken { .. }
@@ -511,12 +511,12 @@ impl Over {
         }
         let ended = match taken {
             Some(saw) => {
-                self.awaits_a_carry(&mut windows, &mut seat, &saw, code)
+                self.awaits_a_carry(&mut windows, &mut session, &saw, code)
                     .await
             }
             None => code,
         };
-        windows.seat = seat;
+        windows.session = session;
         self.windows = Some(windows);
         ended
     }
@@ -570,8 +570,8 @@ impl Over {
     async fn awaits_a_carry(
         &mut self,
         windows: &mut Windows,
-        seat: &mut Option<Seat>,
-        saw: &Seat,
+        session: &mut Option<SessionListed>,
+        saw: &SessionListed,
         code: i32,
     ) -> i32 {
         let (node, on, target) = (self.node.clone(), self.on.clone(), self.target.clone());
@@ -598,7 +598,7 @@ impl Over {
             let left = async {
                 tokio::select! {
                     biased;
-                    left = leaves(&node, &on, &target, seat, waits, &mut keeps_seen) => Some(left),
+                    left = leaves(&node, &on, &target, session, waits, &mut keeps_seen) => Some(left),
                     () = tokio::time::sleep_until(asks_at) => None,
                 }
             };
@@ -646,7 +646,7 @@ impl Over {
         loop {
             let left = async {
                 if watches {
-                    leaves(&node, &on, &target, seat, waits, &mut keeps_seen).await
+                    leaves(&node, &on, &target, session, waits, &mut keeps_seen).await
                 } else {
                     std::future::pending().await
                 }
