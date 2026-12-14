@@ -73621,7 +73621,7 @@ esac
             .expect("osprey fed, the other waits no longer")
             .expect_err("no link reaches a machine in this test");
         assert!(
-            told("record no longer says a session there would lack delta"),
+            told("osprey's own record no longer says a session there would lack delta"),
             "the other waited until osprey was fed: {fed}"
         );
         assert_eq!(
