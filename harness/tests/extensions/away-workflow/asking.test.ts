@@ -25,6 +25,7 @@ describe("a reply whose last line says nothing is needed", () => {
 		"Needs you: nothing \u2014 answered through a peer",
 		"Needs you: nothing (a peer answered it)",
 		"Needs you: none; it was overtaken",
+		"Needs you: nothing since a peer answered it",
 	]) {
 		it(`reads "${last}" as its word that nothing waits on them`, () => {
 			const reply = `It was answered elsewhere.\n\n${last}`;
@@ -47,6 +48,9 @@ describe("a reply whose last line says nothing is needed", () => {
 		"Needs you: nothing, unless you want the second",
 		"Needs you: nothing. Or shall I take the first?",
 		"Needs you: nothing-like",
+		"Needs you: nothing until the verdict is in",
+		"Needs you: nothing, until the gate ends",
+		"Needs you: nothing pending the gate",
 	]) {
 		it(`reads "${last}" as no word that an earlier ask is over`, () => {
 			const reply = `Read the peer's line.\n\n${last}`;
@@ -159,7 +163,12 @@ describe("a reply marked as needing its person", () => {
 
 	// 10 December: a reply ending "Needs you: nothing yet. Your go
 	// comes once the gate ends." rang for its person as a question.
+	// 14 December: so did "nothing until the verdict is in, ...", twice.
 	for (const nothing of [
+		"nothing until the verdict is in, then the merge is mine",
+		"nothing, until the gate ends",
+		"none while the council reads",
+		"nothing since a peer answered it",
 		"nothing yet. Your go comes once the gate ends.",
 		"nothing for now, the gate is still running",
 		"none yet (the council is out)",
@@ -185,6 +194,9 @@ describe("a reply marked as needing its person", () => {
 		"nothing yet unless the gate fails",
 		"nothing more. Or shall I take the first?",
 		"no decision can be made until you log in",
+		"nothing until you say which of the two?",
+		"nothing to decide, but confirm the window",
+		"none of these, so say which you want",
 	]) {
 		it(`is the line where its mark says "${asks}"`, () => {
 			expect(needsYouLine(`Needs you: ${asks}`)).toBe(asks);
