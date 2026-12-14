@@ -19,4 +19,5 @@ its length, each a module of it:
   in; said in a shape that isn't read, with a unit that is no path
   below a manager or a program that is no whole path, it declares
   none, and the rest stands; a unit and a program of 255 bytes each
-  are read.
+  are read, and either past that or holding a character a log line
+  writes as an escape declares none.

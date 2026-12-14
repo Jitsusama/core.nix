@@ -80,3 +80,55 @@ fn a_unit_and_a_program_of_255_bytes_each_are_read_as_declared() {
         "wanted a unit and a program of 255 bytes each read as declared"
     );
 }
+
+// What a machine declares rides in what it tells its realm, and a
+// node's log says the unit and the program whole: one longer than
+// 255 bytes, or holding a character a log line writes as an escape,
+// declares none rather than being kept as long as it is said.
+#[test]
+fn a_unit_or_a_program_past_255_bytes_or_holding_what_a_log_escapes_declares_none() {
+    let unit = "background.slice/agents.service";
+    let program = "/etc/profiles/per-user/wren/bin/agents";
+    for (what, proves) in [
+        (
+            "a unit of 256 bytes",
+            json!({"unit": "a".repeat(256), "program": program}),
+        ),
+        (
+            "a unit of 128 letters in 256 bytes",
+            json!({"unit": "\u{e9}".repeat(128), "program": program}),
+        ),
+        (
+            "a program of 256 bytes",
+            json!({"unit": unit, "program": format!("/{}", "a".repeat(255))}),
+        ),
+        (
+            "a unit holding a line break",
+            json!({"unit": "background.slice/agents\n.service", "program": program}),
+        ),
+        (
+            "a program holding a line break",
+            json!({"unit": unit, "program": format!("{program}\nmore")}),
+        ),
+        (
+            "a unit holding a letter that draws nothing",
+            json!({"unit": format!("{unit}\u{202e}"), "program": program}),
+        ),
+        (
+            "a program holding a letter that draws nothing",
+            json!({"unit": unit, "program": format!("{program}\u{feff}")}),
+        ),
+    ] {
+        let said = said_with(Some(proves));
+        assert_eq!(
+            said.get("proves_surfaces"),
+            None,
+            "wanted nothing declared as proving a surface by {what}"
+        );
+        assert_eq!(
+            said.get("reach"),
+            Some(&json!(["internet"])),
+            "wanted the rest to stand beside {what}"
+        );
+    }
+}
