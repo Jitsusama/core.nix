@@ -34,7 +34,12 @@ pub fn follow(
     let mut files = Files::open(std::slice::from_ref(&file))?;
     thread::spawn(move || {
         while tell(file::read(&file)) {
-            if files.heard().is_err() {
+            if let Err(why) = files.heard() {
+                let file = file.display();
+                eprintln!(
+                    "agents: open work's count at {file} is heard no more, so Asked For \
+                     keeps its last until that is too old: {why}"
+                );
                 return;
             }
         }

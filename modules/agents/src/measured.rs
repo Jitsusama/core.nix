@@ -412,10 +412,18 @@ pub fn follow(node: &Path, to: &Sender<Heard>) {
 /// Follows what other programs of this machine say for Health's Spec
 /// and Asked For: cadence's headlines, on its socket among the
 /// daemons', while a place shows Health, and open work's count, in the
-/// state folder. A machine with no runtime folder or no home has
-/// neither, and those checks stay unread.
+/// state folder, each where systemd's own `%t` and `%S` put it for the
+/// units that write them. A folder the environment names by no whole
+/// path is no folder, so nothing is read from wherever the daemon
+/// happens to run; a machine with no runtime folder or no home has
+/// neither source, and those checks stay unread. So do they where the
+/// daemon follows no node, as this is begun beside the node's watches:
+/// a machine in no realm has no agents for Health to be of.
 fn follow_beside(told: &Sender<Told>) {
-    let folder = |named: &str| std::env::var_os(named).map(PathBuf::from);
+    let folder = |named: &str| {
+        let named = std::env::var_os(named).map(PathBuf::from);
+        named.filter(|folder| folder.is_absolute())
+    };
     if let Some(runtime) = folder("XDG_RUNTIME_DIR") {
         let socket = runtime.join("daemons").join("cadence-spec.sock");
         let shown = Arc::new(Wanted::default());
