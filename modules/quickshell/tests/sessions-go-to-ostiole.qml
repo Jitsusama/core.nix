@@ -15,9 +15,11 @@ pragma ComponentBehavior: Bound
 // that runs on another machine its bare join. An ostiole that never
 // answers is waited for only so long. A cell with no window to open is
 // refused as it's pressed, no ostiole asked. One parked here is woken by
-// the press, which opens nothing and asks for no window of its own as it
-// wakes; once it runs it ends as any does, once. It exits 0 once that
-// holds, and otherwise 1, saying what didn't.
+// the press, and a new ostiole opens on it once the node takes the wake,
+// with no window of its own as it wakes, an earlier ask of one or not; a
+// wake the node refuses opens none; and one pressed with no wake of the
+// press's gets its new ostiole at once, the one used last not asked. It
+// exits 0 once that holds, and otherwise 1, saying what didn't.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -89,6 +91,8 @@ ShellRoot {
             GoToCases.away(here, "s-bare", "BARESHOWN"),
             GoToCases.held(here, "s-own", "OWNHELD"),
             GoToCases.napping(here, "s-napped", "NAPSHOWN"),
+            GoToCases.napping(here, "s-denied", "NAPDENIED"),
+            GoToCases.napping(here, "s-plain", "NAPPLAIN"),
             Object.assign(GoToCases.away(here, "s-wordless", "WORDLESS"), { attach: [] }),
             Object.assign(GoToCases.held(here, "s-unheld", "UNHELD"), { held: null }),
             Object.assign(GoToCases.hosted(here, "s-unviewed", "UNVIEWED"), { attach: [] })];
@@ -128,25 +132,28 @@ ShellRoot {
                 && root.asked.some(one => one.slice(1).join(" ") === "--to 9001 LATELYSHOWN") },
         { address: "NAPSHOWN", path: "a cell parked here, woken by the press", wakes: true,
             sets: () => Sessions.keepPlaces({ "s-napped": { workspace: 40, column: 1,
-                at: Date.now(), slept: true } }),
-            atOnce: true,
-            ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
+                at: Date.now(), slept: true, asked: true } }),
+            ends: (raised, spawned, opened) => root.opened("NAPSHOWN", raised, spawned, opened)
+                && node.steers.join() === "NAPSHOWN wake"
                 && root.asked.length === root.pressed.asked
                 && Sessions.keptPlaces["s-napped"]?.asked !== true },
-        { address: "NAPSHOWN", path: "that cell once it runs, turned to in the ostiole used last",
+        { address: "NAPSHOWN", path: "that cell once it runs, no window of its own opened",
             unpressed: true,
             sets: () => node.tell({ changed: [Object.assign(GoToCases.held(Sessions.machine,
                 "s-napped", "NAPSHOWN"), { told: "0000000000000001" })] }),
-            ends: (raised, spawned) => raised.join() === "51" && spawned.length === 0
-                && root.asked.some(one => one.slice(1).join(" ") === "--to 9002 NAPSHOWN") },
-        { address: "NAPSHOWN", path: "that cell changing again, gone to no second time",
-            unpressed: true,
-            sets: () => node.tell({ changed: [Object.assign(GoToCases.held(Sessions.machine,
-                "s-napped", "NAPSHOWN"), { told: "0000000000000002",
-                presence: { session: "s-napped", addresses: ["NAPSHOWN"], title: "again" } })] }),
-            ends: (raised, spawned) => root.find("NAPSHOWN")?.presence?.title === "again"
+            ends: (raised, spawned) => root.find("NAPSHOWN") !== undefined
                 && raised.length === 0 && spawned.length === 0
                 && root.asked.length === root.pressed.asked },
+        { address: "NAPDENIED", path: "a cell parked here whose wake the node refuses",
+            wakes: true,
+            ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
+                && node.steers.join() === "NAPSHOWN wake,NAPDENIED wake"
+                && root.told.slice(root.pressed.told).join() === "unsteered NAPDENIED wake"
+                && root.asked.length === root.pressed.asked },
+        { address: "NAPPLAIN", path: "a cell parked here, pressed with no wake of the press's",
+            atOnce: true,
+            ends: (raised, spawned, opened) => root.opened("NAPPLAIN", raised, spawned, opened)
+                && node.steers.length === 2 && root.asked.length === root.pressed.asked },
         { address: "STALENONE", path: "a cell the file of an ostiole killed outright still names",
             ends: (raised, spawned, opened) => root.opened("STALENONE", raised, spawned, opened) },
         { address: "WORDLESS", path: "a cell on another machine with no words to join it by",
@@ -250,7 +257,8 @@ ShellRoot {
         if (one.unpressed === true)
             return;
         const napped = one.wakes === true ? Sessions.parkedAs(one.address) : null;
-        const went = napped ? Sessions.wakeToGo(napped, napped) : Sessions.goTo(find(one.address));
+        const went = napped ? Sessions.wakeToGo(napped, napped)
+            : Sessions.goTo(find(one.address) ?? Sessions.parkedAs(one.address));
         if (one.refused !== undefined) {
             // Refused inside the press, while what pressed still listens:
             // an ostiole asked first answered that it went, and the
@@ -326,6 +334,9 @@ ShellRoot {
         }
         function onUnopened(session) {
             root.told.push(`unopened ${session.address}`);
+        }
+        function onUnsteered(session, why, act) {
+            root.told.push(`unsteered ${session.address} ${act}`);
         }
         function onUnhosted(session, why) {
             root.told.push(`unhosted ${session.address} ${why}`);

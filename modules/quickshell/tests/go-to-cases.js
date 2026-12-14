@@ -50,7 +50,9 @@ function answered(ask, sessions) {
         return { id: ask.id, records: ask.kind === "session" ? sessions : [] };
     }
     if (ask.ask === "steer") {
-        return { id: ask.id, steered: { machine: sessions[0]?.machine ?? "" } };
+        return String(ask.address).endsWith("DENIED")
+            ? { id: ask.id, error: { message: "its holder can't be reached" } }
+            : { id: ask.id, steered: { machine: sessions[0]?.machine ?? "" } };
     }
     return { id: ask.id, version: 1, domain: "node", state: "running" };
 }
