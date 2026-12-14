@@ -57,7 +57,11 @@ pub(super) fn began_elsewhere(folders: &[PathBuf], started: &Started) -> Option<
 /// said as asked for and not as cut: that machine's node answered its
 /// start before its cut ran, and the node asked here passes that
 /// answer on, with no mark of the hold there to read whether the cut
-/// made one. After them come the words that join the hold only where
+/// made one. Then, where the node says its book names no starter of
+/// the start ([`Started::no_starter`]), that it has none, who ends it
+/// and the words the person ends it by: no cell's later ask ends such
+/// a hold, and its asker is told nothing of that anywhere else. After
+/// them come the words that join the hold only where
 /// the last line has none that open the session ([`opens`]), since it
 /// then sends the person to them. On a worker machine they are that
 /// machine's program and its whole command, hundreds of letters nobody
@@ -80,6 +84,16 @@ pub(super) fn started_said(started: &Started, here: &str) -> String {
             format!("started on {on}; its launcher was asked to begin it in {folder}")
         }
         None => format!("started on {on} in {folder}"),
+    };
+    let began = if started.no_starter {
+        format!(
+            "{began}; no session is proved to have asked for it, so it has no starter: its own \
+             session, its orchestrator or the person ends it, the person with `mycelium holds {} \
+             end`",
+            started.held
+        )
+    } else {
+        began
     };
     if opens(started.address.as_deref()) {
         began

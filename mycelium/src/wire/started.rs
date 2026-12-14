@@ -40,6 +40,14 @@ pub struct Started {
     /// was cut, as a node from before it leaves it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tree: Option<CutTree>,
+    /// Whether the book of the node that counted the start names no
+    /// starter of it: an agent asked it, and no session is proved to
+    /// have, so no cell's later ask ends its hold. Left out where the
+    /// book names one or the person asked, and by a machine a start
+    /// was relayed to, since the node that counted it says; a node
+    /// from before it leaves it out whichever is so.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_starter: bool,
 }
 
 /// The tree a launcher's cut made for a start, as the hold's lines
@@ -66,6 +74,7 @@ impl Started {
             address: None,
             launched: false,
             tree: None,
+            no_starter: false,
         }
     }
 }
