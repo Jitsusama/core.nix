@@ -1,6 +1,9 @@
 # The margin's cat: the empty places' cat, sitting in the gap above the
 # column Joel is in (MarginCat.qml), a surface of the shell's added from here
 # so a machine has it by importing this module, and leaves it out by not.
+# Her ledge lays the margin's letters, so a machine that leaves her out
+# has none: what wants Joel is worn in the launcher's foot there
+# (modules/quickshell/MarginSays.qml's ledge).
 { niri, quickshell }:
 { config, lib, ... }:
 {
@@ -67,20 +70,24 @@
 
   config = {
     jitsusama.quickshell.surfaces.MarginCat = ./MarginCat.qml;
-    # Each screen's cat, beside it rather than a surface of its own.
+    # Each screen's cat, beside it rather than a surface of its own, and
+    # the ledge beside each: its letters and the puppy on duty.
     xdg.configFile."quickshell/surfaces/MarginCatScreen.qml".source = ./MarginCatScreen.qml;
+    xdg.configFile."quickshell/surfaces/MarginCatLedge.qml".source = ./MarginCatLedge.qml;
     # Quickshell makes a folder's types known only for folders it found
     # by following imports, and a surface is loaded by its path, so
-    # MarginCat.qml would find no MarginCatScreen type beside it without
-    # a qmldir naming it.
+    # MarginCat.qml would find no MarginCatScreen type beside it, nor
+    # that a MarginCatLedge, without a qmldir naming each.
     xdg.configFile."quickshell/surfaces/qmldir".text = ''
       MarginCatScreen 1.0 MarginCatScreen.qml
+      MarginCatLedge 1.0 MarginCatLedge.qml
     '';
     xdg.configFile."quickshell/surfaces/MarginCat.js".source = ./MarginCat.js;
     xdg.configFile."quickshell/surfaces/MarginCatCarried.js".source = ./MarginCatCarried.js;
     xdg.configFile."quickshell/surfaces/MarginCatChases.js".source = ./MarginCatChases.js;
     xdg.configFile."quickshell/surfaces/MarginCatGames.js".source = ./MarginCatGames.js;
     xdg.configFile."quickshell/surfaces/MarginCatLedges.js".source = ./MarginCatLedges.js;
+    xdg.configFile."quickshell/surfaces/MarginCatLetters.js".source = ./MarginCatLetters.js;
     xdg.configFile."quickshell/surfaces/MarginCatPaths.js".source = ./MarginCatPaths.js;
     xdg.configFile."quickshell/surfaces/MarginCatPlays.js".source = ./MarginCatPlays.js;
     xdg.configFile."quickshell/surfaces/MarginCatPuppy.js".source = ./MarginCatPuppy.js;

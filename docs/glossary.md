@@ -411,10 +411,15 @@ screens themselves are the machine's, in Machine.
 | Marked Away | the piece lit while this desktop's away mark says Joel is away from it, which holds the want bell and the knock, his safe word's knock apart where the machine sets a knock's sound and sets the word's sender no level under a card | | `on:away` |
 | dictation | what Joel says, typed where the focus is, while he holds Super+D or after Return on its row | | `modules/dictation`, `Dictated.qml` |
 | question | what the desktop asks Joel: a centred box for a password or a yes, or the file chooser's which file, or where to save | | `Polkit.qml`, `Askpass.qml`, the file chooser's `said` |
-| mark | one drawn symbol, such as each one in the margin | glyph, icon | `glyphs.nix` |
-| margin | the row of marks at the top of the screen saying what's true now | corner | `Margin.qml`, `margin.pieces`, `Pieces.qml` |
+| mark | one drawn symbol, such as each one in the launcher's foot | glyph, icon | `glyphs.nix` |
+| margin | what the top of the screen says of the state Joel is in: the things standing in its corner, and the count of letters the cat lays beside her with whether somebody waits on one | | `Margin.qml`, `MarginSays.qml`, `margin.pieces`, `Pieces.qml` |
+| corner | the top right of the gap above the windows, a step inside their edge, where the margin's things stand | | `Marks.js`'s `laid` |
+| corner's thing | a small picture of the thing itself, standing in the corner while it's so: a camera, a microphone, a screen, a moon or a battery | | `things.nix`, `Theme.made` |
+| letter | a letter lying on the cat's ledge, one for each thing that's for Joel, four at most | | `MarginSays.letters`, `things.nix`'s `letter` |
 | margin's cat | the small cat sitting in the gap above the column Joel is in, which says nothing | | `modules/margin-cat`, `MarginCat.qml`, `MarginCatScreen.qml` |
-| margin's puppy | a second small animal for the margin beside the cat, drawn in the theme but not yet shown | | `glyphs.nix`'s `puppySitting`, `puppyBowing` and `puppyWalkingA` to `D` |
+| margin's puppy | a second small animal in the gap beside the cat, which visits her at play and stands on duty | | `MarginCatPuppy.js`, `MarginCatLetters.js`, `animals.nix`'s `puppySitting`, `puppyBowing` and `puppyPawsUp` |
+| puppy on duty | the margin's puppy standing with its forepaws on the first letter beside the cat while somebody waits on Joel's answer, until he answers or sends it off | | `MarginSays.waited`, `MarginCatLedge.qml` |
+| cat's ledge | the stretch of her window's top edge beside the cat's seat where her letters lie and the puppy on duty stands | | `MarginCatLedge.qml`, `MarginCatLetters.js`'s `laid` |
 | meter | a level shown while it changes, such as the volume | overlay | `Meter.qml` |
 | card | the one frame the launcher and the arrival line's notice are drawn in, all it holds the inset from its edge | | `Card.qml` |
 | drawer | the card's continuation out of its right side, a plate about the selected row: what it has beyond its one line | | `Drawer.qml`, a row's `drawer` |

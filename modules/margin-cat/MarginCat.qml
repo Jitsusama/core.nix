@@ -36,6 +36,15 @@ import "MarginCatPlays.js" as Plays
 Scope {
     id: root
 
+    // Her ledge lays the margin's letters (MarginCatLedge.qml), which the
+    // margin is told here: without her it lays none, and what wants Joel
+    // is worn in the launcher's foot instead (MarginSays.qml's ledge).
+    Binding {
+        target: MarginSays
+        property: "ledge"
+        value: true
+    }
+
     // Asleep once nothing's been typed or moved for as long as its settings
     // say, three minutes on the laptop, since it's livelier the less Joel is
     // engaged ("mild movements when i'm active, increeeasing as I'm less
@@ -173,9 +182,10 @@ Scope {
     }
 
     // What a scene is drawn with besides its level and last play: the play
-    // `asked` for, and how long each play that rests rests yet.
+    // `asked` for, and how long each play that rests rests yet, the
+    // puppy's visit for as long as the puppy is on duty beside the cat.
     function drawsWith(asked: string): var {
-        return { asked, restsIn: Plays.restsLeft(restsUntil, Date.now()) };
+        return { asked, restsIn: Plays.restsLeft(restsUntil, Date.now(), MarginSays.waited) };
     }
 
     // Each level a fresh rest, so a key ends whatever scene was under way,

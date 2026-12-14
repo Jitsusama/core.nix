@@ -181,6 +181,19 @@ fn parts(rest: &[String]) -> Vec<&str> {
     rest.iter().map(String::as_str).collect()
 }
 
+/// The rows of `closed` orchestrators' records in `place`, as Networks
+/// rests them: what Cells' search answers with for one found by its
+/// name (`cells_search.rs`), so a closed one reads the same wherever
+/// it is listed.
+#[must_use]
+pub fn rested(realm: &Realm, place: &str, closed: &[&Value]) -> Vec<Value> {
+    surveying(realm, |survey| {
+        (closed.iter())
+            .map(|record| networks_place::rested(survey, place, record))
+            .collect()
+    })
+}
+
 /// `networks`, and `networks/rest/<shape>`.
 #[must_use]
 pub fn networks(realm: &Realm, rest: &[String]) -> Option<Made> {

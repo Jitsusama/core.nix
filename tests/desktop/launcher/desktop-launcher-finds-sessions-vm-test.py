@@ -183,8 +183,8 @@ def test_the_launcher_finds_a_pi_session_by_its_quest_and_goes_to_its_window(
     assert "Binding loop" not in log, "a session's title is read inside a binding"
 
     # It comes to want Joel, its presence replaced by rename as pi's
-    # is: For You's tray lights in the margin at once, and goes once
-    # answered. From another window, since none comes while he's in its
+    # is: For You lies as a letter in the margin once the keys rest, and
+    # goes once answered. From another window, since none comes while he's in its
     # own; there a session stopped on his keys is a notice too, so Super+N
     # reaches it, and a run ended blocked, which For You lists, isn't
     # (WCJQSG's pivot, 2026-11-12).
@@ -197,7 +197,7 @@ def test_the_launcher_finds_a_pi_session_by_its_quest_and_goes_to_its_window(
         """Give the machine's time now, as pi writes when a want began."""
         return machine.succeed("date -u +%Y-%m-%dT%H:%M:%SZ").strip()
 
-    # Each kind of want is the tray, and ended, the tray goes; a question
+    # Each kind of want is a letter, and ended, the letter goes; a question
     # and a yes are a card each, taken back as the want ends.
     for at, wants in enumerate(
         (

@@ -522,6 +522,76 @@ def test_a_cell_picked_by_its_mark_keeps_its_open_row_through_an_ask(
     assert on_row(page) == "f:moving", f"letting go left the cursor on {on_row(page)}"
 
 
+ASKS = {"standing": "needs-you", "asks": "Which thread: the waxed or the plain?"}
+AT_WORK = {"standing": "moving", "asks": None}
+
+
+def picked_and_asking(page: Page, node: StandIn) -> tuple[str, Locator]:
+    """Pick a waiting cell by its mark and have it ask: give its address and its open row."""
+    page.keyboard.press(".")
+    expect(page.locator("#outline"), "the outline never took the keys").to_be_focused()
+    cell = str(marks_of(read(page), "f:quiet")["shown"][0]["cell"])
+    page.locator(f'#outline .cells a[data-cell="{cell}"]').click()
+    own = row(page, f"c:{cell}")
+    expect(own, "the press opened no row").to_have_attribute(
+        "aria-expanded", "true", timeout=SOON_MS
+    )
+    waiting = page.locator('#outline [data-id="f:quiet"] .cells a')
+    marks = waiting.count()
+    node.tell("cell", changed=[{"key": f"cell:{cell}", **ASKS}])
+    expect(waiting, "the ask was never drawn").to_have_count(marks - 1, timeout=SOON_MS)
+    expect(own, "the ask shut its row").to_have_attribute("aria-expanded", "true")
+    return cell, own
+
+
+# The pick kept through an ask still named the group its cell had left, so opening or
+# shutting that group while the cell asked dropped it, and its row shut once it was back.
+def test_a_pick_kept_through_an_ask_outlasts_the_group_it_left_opened_and_shut(
+    page: Page, node: StandIn
+) -> None:
+    cell, own = picked_and_asking(page, node)
+    opens(page, "f:quiet")
+    row(page, "f:quiet").locator(":scope > :first-child > .name").click()
+    expect(row(page, "f:quiet"), "the group never shut").to_have_attribute(
+        "aria-expanded", "false", timeout=SOON_MS
+    )
+    expect(own, "the group opened and shut took its row").to_have_attribute("aria-expanded", "true")
+    working = page.locator('#outline [data-id="f:moving"] .cells a')
+    marks = working.count()
+    node.tell("cell", changed=[{"key": f"cell:{cell}", **AT_WORK}])
+    expect(working, "its work was never drawn").to_have_count(marks + 1, timeout=SOON_MS)
+    expect(own, "back at work its row shut").to_have_attribute("aria-expanded", "true")
+    ids = [str(each["id"]) for each in read(page)["rows"]]
+    assert ids[ids.index("f:moving") + 1] == f"c:{cell}", (
+        f"its row doesn't stand under the line of the group it works in: {ids}"
+    )
+
+
+# A pick whose row was shut while its cell asked was let go only by the reading after: when
+# that reading was the cell back at work, its row stood under its group's line again.
+@pytest.mark.parametrize("shuts", ["Escape", "-", "press"])
+def test_a_pick_whose_row_is_shut_while_its_cell_asks_is_let_go_there(
+    page: Page, node: StandIn, shuts: str
+) -> None:
+    cell, own = picked_and_asking(page, node)
+    if shuts == "press":
+        own.locator(":scope > :first-child > .name").click()
+    else:
+        page.keyboard.press(shuts)
+    expect(own, f"{shuts} didn't shut the row").to_have_attribute(
+        "aria-expanded", "false", timeout=SOON_MS
+    )
+    assert on_row(page) == f"c:{cell}", f"shutting its row left the cursor on {on_row(page)}"
+    expect(page.locator("html"), f"{shuts} left the outline").to_have_attribute(
+        "data-view", "outline"
+    )
+    working = page.locator('#outline [data-id="f:moving"] .cells a')
+    marks = working.count()
+    node.tell("cell", changed=[{"key": f"cell:{cell}", **AT_WORK}])
+    expect(working, "its work was never drawn").to_have_count(marks + 1, timeout=SOON_MS)
+    expect(own, "back at work, the row he shut stands under a group's line").to_have_count(0)
+
+
 # A machine's row was its whole long name in the mono, the heaviest thing on the page.
 @pytest.mark.parametrize("outlined", dark(DESKS[2], PHONE_SIZE), indirect=True)
 def test_a_machines_name_is_quiet_and_short_and_where_it_is_cut_keeps_its_end(

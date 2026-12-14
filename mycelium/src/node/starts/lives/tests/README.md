@@ -17,7 +17,10 @@ no line of its own, a session is kept on the newest start of the
 hold it names alone, an id longer than an id may be is kept on
 none, and a start that keeps a session is held past the bound
 while that session is present on any machine, naming any hold or
-none, and a day after.
+none, and a day after; a ninth session takes the place of the one
+named longest ago that is present no more, its line saying whose,
+a book read back and a file written whole keeping the same eight;
+and a start that began strict lets go of none.
 
 `slept.rs` holds the tests of a node that judged nothing for a day,
 as a machine asleep does: it lets nothing go for an hour again, and a

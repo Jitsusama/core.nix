@@ -21,6 +21,7 @@ import pytest
 from desktop_session import (
     HARNESS,
     INBOX,
+    JOELS_SCALES,
     LAUNCHER_OPEN,
     MISSION,
     NOTICES,
@@ -31,14 +32,14 @@ from desktop_session import (
     drawn_held_still,
     kept,
     laid_out,
+    ledge_holds,
     retry,
+    shot_at_joels_scales,
 )
 
 if TYPE_CHECKING:
     from desktop_session import Desktop, Json
 
-# The scales Joel uses, where what VKCF3Z judges is shot.
-JOELS_SCALES = ("1.5", "2")
 # How long a shot waits for a selected row that reads on to settle: twice through, a few
 # seconds each, and then the screen's own settling (docs/design.md, A long name reads on).
 READ_ON_TWICE = dt.timedelta(seconds=30)
@@ -502,19 +503,14 @@ def shoots_now_at_joels_scales(desktop: Desktop, reads: str) -> None:
     with desktop.told("gone notifications"):
         desktop.as_account("qs ipc call notices putAway")
     desktop.shoot("launcher-home-now-waiting", ticking=NOWS_CLOCK)
-    # Back at 1 however a shot ends, since a scale left at 2 would lay out
-    # every case after it at Joel's laptop's size.
-    try:
-        for scale in JOELS_SCALES:
-            desktop.as_account(f"niri msg output winit scale {scale}")
-            desktop.launcher_until(
-                lambda shown: any(thing["reads"] == reads for thing in shown["things"])
-            )
-            desktop.shoot(
-                f"launcher-home-now-waiting-at-{scale.replace('.', '-')}", ticking=NOWS_CLOCK
-            )
-    finally:
-        desktop.as_account("niri msg output winit scale 1")
+    shot_at_joels_scales(
+        desktop,
+        "launcher-home-now-waiting",
+        lambda _since: desktop.launcher_until(
+            lambda shown: any(thing["reads"] == reads for thing in shown["things"])
+        ),
+        ticking=NOWS_CLOCK,
+    )
 
 
 def test_the_safe_words_slack_reader_stays_down_and_tells_for_you_nothing(
@@ -1081,7 +1077,8 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
     session at For You's own level (Joel, 2026-11-25 21:52: "it also makes no sense for
     the agents to be top level"). Its Return steps in to the session, selected under its
     cell's heading, which says where it stands in the agents daemon's own words, and the
-    session's Return steps into what it asks, whose first goes to its window.
+    session's Return steps into what it asks, whose first goes to its window. With the
+    launcher shut it lies as a letter beside the cat, the puppy's forepaws on it while it waits.
     """
     machine = desktop.machine
     desktop.pi_session()
@@ -1094,8 +1091,21 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
     )
     since = machine.succeed("date -u +%Y-%m-%dT%H:%M:%SZ").strip()
     question = {"kind": "question", "since": since, "said": "Which way?"}
+    asked = desktop.mark()
     desktop.presence_says({"addresses": ["TESTQA"], "busy": False, "wants": question})
     try:
+        puppy_stands = ledge_holds(1, "puppyPawsUp")
+        desktop.reported("sits cat ", puppy_stands, asked)
+        if desktop.values["shots"]:
+            # The cat goes to its seat anew at each scale and the row comes up beside it
+            # again, so each shot waits for the puppy to stand, then for all of it to rest.
+            shot_at_joels_scales(
+                desktop,
+                "ledge-puppy-on-duty",
+                lambda since: desktop.reported("sits cat ", puppy_stands, since),
+                timeout=dt.timedelta(seconds=30),
+            )
+        stood = desktop.mark()
         desktop.as_account("qs ipc call launcher collection on")
         desktop.launcher_ready()
         desktop.launcher_until(
@@ -1147,6 +1157,8 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
         answered_in_place(desktop, since)
     finally:
         desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
+    # Nobody waits any more, so the puppy bows and goes, and its letter with it.
+    desktop.reported("sits cat ", ledge_holds(0, None), stood)
 
 
 def answered_in_place(desktop: Desktop, since: str) -> None:

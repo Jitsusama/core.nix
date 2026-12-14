@@ -52,7 +52,7 @@ impl Landings {
     }
 
     /// The landing whose record is `key`, in whichever place.
-    fn get(&self, key: &str) -> Option<Value> {
+    pub(crate) fn get(&self, key: &str) -> Option<Value> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         held.get(own_key(key)).cloned()
     }
@@ -304,7 +304,7 @@ pub fn told<S: std::hash::BuildHasher>(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::os::unix::net::UnixListener;
     use std::thread;
 
@@ -316,7 +316,7 @@ mod tests {
             "session": {"address": address, "title": "The Kelp Quest"}})
     }
 
-    fn held(one: &Value) -> Landings {
+    pub(crate) fn held(one: &Value) -> Landings {
         let landings = Landings::default();
         let records = [
             json!({"key": "landed:agents:s 7 at", "kind": "landed", "landed": one}),
@@ -361,7 +361,7 @@ mod tests {
         (socket, asked)
     }
 
-    fn hearing(sessions: &[Value]) -> Routes {
+    pub(crate) fn hearing(sessions: &[Value]) -> Routes {
         let routes = Routes::default();
         let quests = [json!({"id": "QEST-1-KELP", "address": "KELP", "orchestrator": "HARBOUR"})];
         routes.hold(
@@ -372,7 +372,7 @@ mod tests {
         routes
     }
 
-    fn running(address: &str, quest: &str, title: &str) -> Value {
+    pub(crate) fn running(address: &str, quest: &str, title: &str) -> Value {
         json!({"standing": "running", "presence": {"addresses": [address], "owns": [quest],
             "questInfo": {"id": quest, "title": title}}})
     }

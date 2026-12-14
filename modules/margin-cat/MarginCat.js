@@ -36,14 +36,15 @@ function air(gap, tall, step) {
 }
 
 // Where the cat sits, from `at`: the focused `column` ({ left, top, width } in the screen's logical
-// pixels, as niri says it will come to rest), the screen's width `across`, how many `marks` the
-// margin draws and each one's `cell`, and the cat's own size, `wide` by `tall`. It sits `air` above
+// pixels, as niri says it will come to rest), the screen's width `across`, the `corner` the made
+// things stand in, and the cat's own size, `wide` by `tall`. It sits `air` above
 // the column's top edge, one of its own cells where the gap has that (air), since the focused
 // border is near its hue in both looks (1.19:1 in the light, 1.94:1 in the dark) and its feet
 // would melt into it; over the middle
-// of what's seen of the column, never past the screen's edge. One that would land on the margin's
-// marks, centred on the screen, sits beside them on its column's side, half a cell off, since the
-// marks say what's true and the cat says nothing. A column whose gap above can't hold it and its
+// of what's seen of the column, never past the screen's edge. Its room ends before the corner's
+// things (MarginCatLetters.js's corner: across from `from`, down to `below`), since they say
+// what's true and the cat says nothing: a seat in their gap that would reach them is just short
+// of them instead, as far as its column goes. A column whose gap above can't hold it and its
 // air, as in fullscreen, has it nowhere: null, as with nothing focused.
 function sits(at) {
     const { column } = at;
@@ -57,16 +58,11 @@ function sits(at) {
     }
     const middle = (seenLeft + seenRight) / 2;
     let x = Math.min(Math.max(0, middle - at.wide / 2), at.across - at.wide);
-    if (at.marks > 0) {
-        const centre = at.across / 2;
-        const reach = (at.marks * at.cell) / 2 + at.cell / 2;
-        const from = centre - reach;
-        const to = centre + reach;
-        if (x + at.wide > from && x < to) {
-            x = middle < centre ? from - at.wide : to;
-        }
+    const y = column.top - at.tall - at.air;
+    if (at.corner && y < at.corner.below && x + at.wide > at.corner.from) {
+        x = Math.max(at.corner.from - at.wide, Math.min(x, seenLeft));
     }
-    return { x, y: column.top - at.tall - at.air };
+    return { x, y };
 }
 
 // How long the keys rest on another column before it sets off for it, in

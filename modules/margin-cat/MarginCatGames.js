@@ -57,23 +57,23 @@ const FOLLOWS = 600;
 const NUDGES = 3;
 
 // The room past each side of the cat from its `seat`, in logical pixels:
-// to its window's column's ends and the screen's, and on the side the
-// margin's `marks` are, half a `gap` short of them, since they say what's
-// true and the yarn rolling over them would cover it. Kept over its own
-// window, a play needs no tile but the one under it, as a wander does.
+// to its window's column's ends and the screen's, and no further than
+// what it `keeps` off on that side, each a stretch `from` and `to` across
+// the screen (MarginCatLetters.js's kept): the corner's things, which say
+// what's true, and the letters beside it and the puppy leaning on one,
+// so nothing it plays with lands on them. Kept over its own window, a
+// play needs no tile but the one under it, as a wander does.
 function room(at) {
     if (!at.seat) {
         return null;
     }
     let low = Math.max(0, at.column?.left ?? 0);
     let high = Math.min(at.across, at.column ? at.column.left + at.column.width : at.across);
-    if (at.marks > 0) {
-        const centre = at.across / 2;
-        const reach = (at.marks * at.gap) / 2 + at.gap / 2;
-        if (at.seat.x + at.wide <= centre - reach) {
-            high = Math.min(high, centre - reach);
-        } else if (at.seat.x >= centre + reach) {
-            low = Math.max(low, centre + reach);
+    for (const kept of at.keeps ?? []) {
+        if (kept.from >= at.seat.x + at.wide / 2) {
+            high = Math.min(high, kept.from);
+        } else {
+            low = Math.max(low, kept.to);
         }
     }
     return { left: at.seat.x - low, right: high - at.seat.x - at.wide };
@@ -124,8 +124,8 @@ function rolls(cells, least) {
 }
 
 // A play from where the cat sits, `at`: its `seat`, the `column` under it,
-// the screen's `across` and `height`, the margin's lit `marks` and the
-// theme's `gap` between them, its art's `cell`, its `wide` and `tall`, how
+// the screen's `across` and `height`, what it `keeps` off (room), its
+// art's `cell`, its `wide` and `tall`, how
 // long it thinks (`pause`) and the theme's `slowdown`, as a walk takes them
 // (MarginCatPaths.js). `kind` is "hop", a cell straight up from a crouch,
 // landing crouched where it sat; "pounce", a leap at nothing it's sure of;

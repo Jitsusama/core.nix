@@ -8,7 +8,8 @@
 //! not each time a failing daemon's reason turns. The cases of a try kept
 //! waiting, by a daemon that holds the connection in silence or a socket
 //! that takes none, of a daemon that answers and fails again, of the
-//! server's start and of a server short of threads are in serve/.
+//! server's start, of a server short of threads, of the acting name and
+//! of an act asked of a feed are in serve/.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -31,6 +32,10 @@ use stand_in::{Does, NOT_READY, StandIn};
 
 // Beside this file for the same reason, each a file of the cases its
 // name says.
+#[path = "serve/acting.rs"]
+mod acting;
+#[path = "serve/acts.rs"]
+mod acts;
 #[path = "serve/relapses.rs"]
 mod relapses;
 #[path = "serve/starts.rs"]
@@ -141,12 +146,16 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
     // `patient`, `lasting` and `waiting` the mute one, each under another
     // time to answer in; `full` is a socket a case makes (serve/waits.rs),
     // and `brimming` the same one under a time past the server's own.
+    // Four take every act (serve/acts.rs): `acts` is the node, `gone` the
+    // daemon that is away, `deaf` the mute one and `shut` the full socket.
     let [nobody, mute, full] =
         ["nobody.sock", "mute.sock", "full.sock"].map(|name| folder.join(name));
     let machine = json!({"machine": {}});
+    let every = json!(acts::EVERY);
     let config = json!({
         "listen": format!("127.0.0.1:{port}"),
         "names": ["localhost"],
+        "acting": acting::LIVE,
         "documents": documents,
         "mounts": {"kit": kit},
         "feeds": {
@@ -159,7 +168,11 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
             "lasting": {"socket": mute, "kinds": machine, "silent": PAST},
             "waiting": {"socket": mute, "kinds": machine, "silent": MOST},
             "full": {"socket": full, "kinds": machine, "silent": SOON},
-            "brimming": {"socket": full, "kinds": machine, "silent": LONG}
+            "brimming": {"socket": full, "kinds": machine, "silent": LONG},
+            "acts": {"socket": socket, "kinds": {"session": {"fields": ["title"]}}, "acts": every},
+            "gone": {"socket": nobody, "kinds": machine, "acts": every},
+            "deaf": {"socket": mute, "kinds": machine, "acts": every},
+            "shut": {"socket": full, "kinds": machine, "acts": every}
         }
     });
     let file = folder.join("config.json");
@@ -236,7 +249,18 @@ fn header<'a>(headers: &'a str, name: &str) -> Option<&'a str> {
 }
 
 fn page(port: u16, feed: &str, origin: &str) -> Result<WebSocket<TcpStream>, String> {
-    let mut request = format!("ws://localhost:{port}/feed/{feed}")
+    opened(port, "localhost", feed, origin).map(|(socket, _)| socket)
+}
+
+/// A feed opened by a page at `origin` naming the server `host`, and the
+/// header lines its handshake was answered with, or why it wasn't opened.
+fn opened(
+    port: u16,
+    host: &str,
+    feed: &str,
+    origin: &str,
+) -> Result<(WebSocket<TcpStream>, String), String> {
+    let mut request = format!("ws://{host}:{port}/feed/{feed}")
         .into_client_request()
         .expect("a request");
     request
@@ -244,9 +268,12 @@ fn page(port: u16, feed: &str, origin: &str) -> Result<WebSocket<TcpStream>, Str
         .insert("origin", origin.parse().expect("an origin"));
     let stream = TcpStream::connect(("127.0.0.1", port)).expect("it connects");
     stream.set_read_timeout(Some(PATIENCE)).expect("a timeout");
-    tungstenite::client(request, stream)
-        .map(|(socket, _)| socket)
-        .map_err(|why| why.to_string())
+    let (socket, answer) = tungstenite::client(request, stream).map_err(|why| why.to_string())?;
+    let headers = answer
+        .headers()
+        .iter()
+        .map(|(name, value)| format!("{name}: {}\r\n", value.to_str().unwrap_or_default()));
+    Ok((socket, headers.collect()))
 }
 
 fn own_page(served: &Served, feed: &str) -> WebSocket<TcpStream> {

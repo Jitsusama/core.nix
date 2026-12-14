@@ -217,6 +217,7 @@ function listed(
 
 /** Each fold's name, by the standing it holds, and the receptors' own. */
 const FOLDS: readonly (readonly [string, string, (cell: Cell) => boolean])[] = [
+  ["f:unreached", "Out of reach", (cell) => !cell.receptor && cell.standing === "unreached"],
   ["f:moving", "At work", (cell) => !cell.receptor && cell.standing === "moving"],
   ["f:quiet", "Waiting", (cell) => !cell.receptor && cell.standing === "quiet"],
   ["f:dormant", "Parked", (cell) => !cell.receptor && cell.standing === "dormant"],

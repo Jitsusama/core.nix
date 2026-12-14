@@ -9,6 +9,10 @@
 //! then by the words of what it's for and of the line it tells its
 //! peers, matched by the launcher's one matcher (ready-rows' fuzzy).
 //! Within each, the better match first, then the one order of cells.
+//! A closed orchestrator is no cell and stands in no place but under
+//! Networks' fold, so it is found here too, by its name and its title,
+//! as today's rows are: its row as Networks rests it, among the cells
+//! by how well it is found and after a cell found as well.
 //! Nothing is kept between searches: with five thousand cells a search
 //! reads each once, and only the fifty it lists are made in to rows.
 
@@ -17,7 +21,7 @@ use serde_json::{Map, Value, json};
 
 use crate::cells_place::PLACE;
 use crate::realm::{Cell, Realm};
-use crate::{cell_row, mission};
+use crate::{cell_row, mission, surveyed};
 
 /// How many cells an answer lists at the most.
 pub const FOUND_MOST: usize = 50;
@@ -53,6 +57,26 @@ fn found_by(realm: &Realm, cell: &Cell) -> [String; 3] {
     ]
 }
 
+/// One thing a search finds.
+enum Found<'a> {
+    Cell(&'a Cell<'a>),
+    /// A closed orchestrator's record (closed.rs).
+    Closed(&'a Value),
+}
+
+/// What `typed` finds of the `closed` orchestrators, each by its name
+/// and its title, which is as near as a cell's own name.
+fn closed_found<'a>(closed: &'a [Value], typed: &Typed) -> Vec<(usize, i32, Found<'a>)> {
+    (closed.iter())
+        .filter_map(|record| {
+            let one = &record["closed"];
+            let said = |field: &str| one[field].as_str().unwrap_or("");
+            let named = format!("{} {}", said("name"), said("title"));
+            Some((0, Item::of(&named).score(typed)?, Found::Closed(record)))
+        })
+        .collect()
+}
+
 /// The answer to a search ask, without its id: what its `words` find of
 /// Cells, the best first, as the keys of at most `FOUND_MOST` (or the
 /// `most` it says, where that's fewer) with each one's row beside them
@@ -73,7 +97,14 @@ pub fn answer(realm: &Realm, said: &Value) -> Value {
         .filter(|most| *most > 0)
         .map_or(FOUND_MOST, |most| most.min(FOUND_MOST));
     let typed = Typed::of(words);
-    let mut found: Vec<(usize, i32, &Cell)> = if typed.is_empty() {
+    // Each closed orchestrator's folder is asked of the disk as its
+    // record is made, so none is made while nothing is typed.
+    let closed = if typed.is_empty() {
+        Vec::new()
+    } else {
+        realm.inputs.closed()
+    };
+    let mut found: Vec<(usize, i32, Found)> = if typed.is_empty() {
         Vec::new()
     } else {
         realm
@@ -84,16 +115,33 @@ pub fn answer(realm: &Realm, said: &Value) -> Value {
                     .iter()
                     .enumerate()
                     .find_map(|(tier, text)| Some((tier, Item::of(text).score(&typed)?)))?;
-                Some((tier, score, cell))
+                Some((tier, score, Found::Cell(cell)))
             })
+            .chain(closed_found(&closed, &typed))
             .collect()
     };
-    // A stable sort, so those alike keep the one order of cells.
+    // A stable sort, so those alike keep the one order of cells, and a
+    // closed orchestrator follows a cell found as well.
     found.sort_by(|one, other| one.0.cmp(&other.0).then(other.1.cmp(&one.1)));
-    let rows: Vec<Value> = found
-        .iter()
-        .take(most)
-        .map(|(_, _, cell)| cell_row::row(realm, cell, PLACE, None))
+    // The realm is surveyed for a closed one's row only where one is
+    // among those listed, which is seldom.
+    let listed: Vec<&Value> = (found.iter().take(most))
+        .filter_map(|(_, _, one)| match one {
+            Found::Closed(record) => Some(*record),
+            Found::Cell(_) => None,
+        })
+        .collect();
+    let mut rested = if listed.is_empty() {
+        Vec::new()
+    } else {
+        surveyed::rested(realm, PLACE, &listed)
+    }
+    .into_iter();
+    let rows: Vec<Value> = (found.iter().take(most))
+        .filter_map(|(_, _, one)| match one {
+            Found::Cell(cell) => Some(cell_row::row(realm, cell, PLACE, None)),
+            Found::Closed(_) => rested.next(),
+        })
         .collect();
     let keys: Vec<&str> = rows.iter().filter_map(|row| row["key"].as_str()).collect();
     let by_key: Map<String, Value> = rows
@@ -159,6 +207,57 @@ mod tests {
             Vec::<String>::new(),
             "nor does a word of none"
         );
+    }
+
+    #[test]
+    fn a_closed_orchestration_is_found_by_its_name_and_its_title_as_it_rests() {
+        let mut inputs = contract::inputs();
+        inputs.orchestrators = Some(json!({"orchestrators": [
+            {"quest": "QEST-MOORNG", "address": "MOORNG", "title": "Winter Moorings",
+                "short": "Lamplight"},
+            {"quest": "QEST-20261201-TIDE01", "address": "TIDE01", "title": "Tide Tables",
+                "short": "Tides"},
+        ]}));
+        inputs.knowing(0, |known| {
+            let realm = Realm::of(&inputs, known, contract::now_ms());
+            let found = |words: &str| answer(&realm, &json!({"place": "cells", "words": words}));
+            let by_name = found("lamplight");
+            assert_eq!(by_name["keys"], json!(["row:cells:closed:MOORNG"]));
+            let row = &by_name["rows"]["row:cells:closed:MOORNG"];
+            assert_eq!(
+                (&row["place"], &row["kind"], &row["name"], &row["thing"]),
+                (
+                    &json!("cells"),
+                    &json!("closed-orchestrator"),
+                    &json!("Lamplight"),
+                    &json!("orchestrator:MOORNG")
+                ),
+                "its row as Networks rests it, keyed under Cells: {row}"
+            );
+            assert_eq!(
+                (&row["side"][0]["said"], &row["held"]["closed"]["quest"]),
+                (&json!("closed"), &json!("QEST-MOORNG")),
+                "saying it is closed, with the record the shell reopens it from"
+            );
+            assert_eq!(
+                found("moorings")["keys"],
+                json!(["row:cells:closed:MOORNG"]),
+                "by its title too"
+            );
+            let lamps: Vec<String> = (found("lamp")["keys"].as_array().into_iter().flatten())
+                .filter_map(|key| Some(key.as_str()?.rsplit(':').next()?.to_owned()))
+                .collect();
+            assert_eq!(
+                lamps,
+                ["LAMP01", "MOORNG", "LAMP02"],
+                "among the cells by how well it is found, after a cell found as well"
+            );
+            assert_eq!(
+                found("tides")["keys"],
+                json!(["row:cells:cell:TIDE01"]),
+                "an orchestrator whose session runs is its cell, never one closed"
+            );
+        });
     }
 
     #[test]

@@ -58,6 +58,48 @@ fn budgets() -> Vec<Value> {
     held.into_iter().map(said).collect()
 }
 
+/// The classes the guard's answer holds, each with what it keeps
+/// that nothing reads: none of what is in no class and of the swap
+/// files, and of each declared class what its first folder keeps.
+fn classes() -> Value {
+    json!([{
+        "name": NO_CLASS, "own_bytes": 3, "shared_bytes": 0, "kept_unread_bytes": 0,
+        "roots": [], "made_by": "", "for": "", "items": [],
+    }, {
+        "name": "caches", "own_bytes": 9, "shared_bytes": 0, "kept_unread_bytes": 1,
+        "roots": ["/hidden/caches"],
+        "made_by": "go, npm and pnpm", "for": "what it fetched",
+        "items": [
+            {
+                "name": "hidden-cache", "own_bytes": 5, "shared_bytes": 0,
+                "kept_unread_bytes": 1,
+            },
+            {
+                "name": "hidden-other", "own_bytes": 4, "shared_bytes": 0,
+                "kept_unread_bytes": 0,
+            },
+        ],
+    }, {
+        "name": "work trees", "own_bytes": 20, "shared_bytes": 1, "kept_unread_bytes": 3,
+        "roots": ["/hidden/trees"],
+        "made_by": "agents' sessions, one for a piece of work", "for": "checkouts",
+        "items": [
+            {
+                "name": "hidden-quest", "own_bytes": 12, "shared_bytes": 1,
+                "kept_unread_bytes": 3, "later": "hidden",
+            },
+            {
+                "name": "hidden-tree", "own_bytes": 8, "shared_bytes": 0,
+                "kept_unread_bytes": 0,
+            },
+        ],
+        "later": "/hidden/class",
+    }, {
+        "name": SWAP, "own_bytes": 8, "shared_bytes": 0, "kept_unread_bytes": 0,
+        "roots": ["/hidden/swapfile"], "made_by": "", "for": "", "items": [],
+    }])
+}
+
 /// An account with every field the command answers, each said
 /// somewhere but a second kind's `made_by` and `for`, which the guard
 /// leaves out where a kind declares none, and why the budgets weren't
@@ -93,33 +135,11 @@ fn account() -> Value {
             "later": "/hidden/pool",
         },
         "divided_bytes": 45,
-        "classes": [{
-            "name": NO_CLASS, "own_bytes": 3, "shared_bytes": 0,
-            "roots": [], "made_by": "", "for": "", "items": [],
-        }, {
-            "name": "caches", "own_bytes": 9, "shared_bytes": 0,
-            "roots": ["/hidden/caches"],
-            "made_by": "go, npm and pnpm", "for": "what it fetched",
-            "items": [
-                {"name": "hidden-cache", "own_bytes": 5, "shared_bytes": 0},
-                {"name": "hidden-other", "own_bytes": 4, "shared_bytes": 0},
-            ],
-        }, {
-            "name": "work trees", "own_bytes": 20, "shared_bytes": 1,
-            "roots": ["/hidden/trees"],
-            "made_by": "agents' sessions, one for a piece of work", "for": "checkouts",
-            "items": [
-                {"name": "hidden-quest", "own_bytes": 12, "shared_bytes": 1, "later": "hidden"},
-                {"name": "hidden-tree", "own_bytes": 8, "shared_bytes": 0},
-            ],
-            "later": "/hidden/class",
-        }, {
-            "name": SWAP, "own_bytes": 8, "shared_bytes": 0,
-            "roots": ["/hidden/swapfile"], "made_by": "", "for": "", "items": [],
-        }],
+        "classes": classes(),
         "counted_at": 50.0,
         "count_notes": ["/hidden/trees/one wasn't counted", "/hidden/two neither"],
         "shared_between_classes_bytes": 2,
+        "kept_unread_bytes": 4,
         "uncounted_bytes": 3,
         "swap_files": [{"path": "/hidden/swapfile", "bytes": 8, "used_bytes": 4}],
         "swap_peaks": [{
@@ -219,29 +239,30 @@ fn tells() -> Value {
         },
         "divided_bytes": 45,
         "classes": [{
-            "name": NO_CLASS, "own_bytes": 3, "shared_bytes": 0,
+            "name": NO_CLASS, "own_bytes": 3, "shared_bytes": 0, "kept_unread_bytes": 0,
             "made_by": "", "for": "", "items": [],
         }, {
-            "name": "caches", "own_bytes": 9, "shared_bytes": 0,
+            "name": "caches", "own_bytes": 9, "shared_bytes": 0, "kept_unread_bytes": 1,
             "made_by": "go, npm and pnpm", "for": "what it fetched",
             "items": [
-                {"own_bytes": 5, "shared_bytes": 0},
-                {"own_bytes": 4, "shared_bytes": 0},
+                {"own_bytes": 5, "shared_bytes": 0, "kept_unread_bytes": 1},
+                {"own_bytes": 4, "shared_bytes": 0, "kept_unread_bytes": 0},
             ],
         }, {
-            "name": "work trees", "own_bytes": 20, "shared_bytes": 1,
+            "name": "work trees", "own_bytes": 20, "shared_bytes": 1, "kept_unread_bytes": 3,
             "made_by": "agents' sessions, one for a piece of work", "for": "checkouts",
             "items": [
-                {"own_bytes": 12, "shared_bytes": 1},
-                {"own_bytes": 8, "shared_bytes": 0},
+                {"own_bytes": 12, "shared_bytes": 1, "kept_unread_bytes": 3},
+                {"own_bytes": 8, "shared_bytes": 0, "kept_unread_bytes": 0},
             ],
         }, {
-            "name": SWAP, "own_bytes": 8, "shared_bytes": 0,
+            "name": SWAP, "own_bytes": 8, "shared_bytes": 0, "kept_unread_bytes": 0,
             "made_by": "", "for": "", "items": [],
         }],
         "counted_at": 50.0,
         "count_notes": 2,
         "shared_between_classes_bytes": 2,
+        "kept_unread_bytes": 4,
         "uncounted_bytes": 3,
         "swap_files": [{"bytes": 8, "used_bytes": 4}],
         "swap_peaks": [{

@@ -9,7 +9,11 @@
   when it said it, on one line and cut where its writer cut none, a landing newer than its
   own line said in its place, the step and the landing its own words took the place of
   folded, a landing with no words taking no place, and the sessions
-  together as the launcher's vocabulary says them; what a session is for, the purpose of
+  together as the launcher's vocabulary says them; a review a session approved for him
+  is listed with the one ask that takes it back, never waits in To Try, is taken back by
+  an answer steered to the session that approved and found by its landing alone, says why
+  where that can't be sent, and reads taken back once any saying of it says so;
+  what a session is for, the purpose of
   the mission on its record and never of its presence's own, with no mark in it that hides
   or turns a line, is its row's note after what it asks him, one out of reach saying only
   that, and its drawer's prose where it asks him nothing at length and stands at no top,
@@ -89,14 +93,16 @@
   nothing more, one with an ask open for him offered none; the
   contract's graphs draw shares and no two of a place's rows share an order; the ended
   lead with the sessions to reopen, each holding what it's reopened from, Reopen
-  Them All saying how many it can and why not the rest where a folder is gone, an
+  Them All saying how many it can and why not the rest where a folder is gone, and
+  forgetting that one asking nothing first, an
   ended cell saying when it closed and where it ran, and the
   costliest come first with what each spent, as the heaviest do with what each holds of
   its machine, which a cell's page says too where its hold was read, those two alone
   asking for the holds; and at a thousand cells and at five thousand the top is still
   eight rows, Cells with nothing typed is within fifty and at a full desk is exactly
   fifty, a lens shows twelve and its fold, a fold's place and a
-  search list fifty, and a cell's page holds the same rows, twelve of whom it talks with;
+  search list fifty, a search finding a closed orchestrator by its name as it
+  rests, and a cell's page holds the same rows, twelve of whom it talks with;
   and each line he typed to a cell is read once from the harness's record, whole, of
   the last two days' plain files named for their day, the last thirty-two by name and
   a megabyte a look, never a link, a fifo or a line handed over at a start, only where
@@ -125,14 +131,15 @@
   last then saying how many more and offering nothing, its
   headline counting them by how they stand and saying none on a day of none; a name
   asked on the socket is answered from the loop's realm with its network's place,
-  letter for letter, or as no network's, or as not to be told while no network is
-  heard, one by no name answered at once, and says so by that name where no loop
+  letter for letter, or as no network's, or as not to be told until the node has
+  said anything, one by no name answered at once, and says so by that name where no loop
   answers in time; and a cell whose ask he put off keeps the ask as its row's note
   while it stands as it would wanting nothing, but where it is stuck or out of
   reach; a talk of his still on its way says
   how far it has come first on its cell's row and in its drawer, an ended cell that
   went by a live one's address says neither, the unread lead Lately newest first
   and one with no time last, Home leaves the
-  count out at none, and the bounds at a thousand and five thousand cells are held
+  count out at none, a cell in line says its place where another says it is
+  moving, and the bounds at a thousand and five thousand cells are held
   with one cell in ten holding an answer he hasn't read
 ''

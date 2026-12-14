@@ -208,10 +208,11 @@ impl<'a> Realm<'a> {
     }
 
     /// The cell that goes by `address`, a live one before an ended one.
+    /// No address is no cell's: a session that says none is in the
+    /// realm, and a record naming nobody would else be matched to it.
     pub fn cell(&self, address: &str) -> Option<&Cell<'a>> {
-        self.found
-            .get(&capitals(address))
-            .and_then(|at| self.cells.get(*at))
+        let named = Some(capitals(address)).filter(|address| !address.is_empty())?;
+        self.found.get(&named).and_then(|at| self.cells.get(*at))
     }
 }
 
@@ -234,6 +235,24 @@ pub(crate) mod tests {
             .collect();
         inputs.sessions.took(&json!({ "records": records }));
         inputs
+    }
+
+    #[test]
+    fn no_cell_goes_by_no_address() {
+        let inputs = crate::contract::inputs_but(|realm| {
+            let skiff = &mut realm["session"]["s-skif01"];
+            skiff["presence"]["addresses"] = json!([]);
+            skiff["address"] = json!("");
+        });
+        inputs.knowing(0, |known| {
+            let realm = Realm::of(&inputs, known, crate::contract::now_ms());
+            let unaddressed = (realm.cells().iter()).any(|cell| cell.session.address().is_empty());
+            assert!(unaddressed, "the realm holds a cell that says no address");
+            assert!(
+                realm.cell("").is_none(),
+                "and asking by no address finds no cell, never that one"
+            );
+        });
     }
 
     #[test]

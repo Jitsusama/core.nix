@@ -116,7 +116,7 @@ A_GUEST = {
 
 
 def test_a_tuple_call_shows_in_the_margin_while_it_lasts(desktop: Desktop) -> None:
-    """A Tuple call shows in the margin while it lasts."""
+    """A Tuple call stands a microphone in the margin's corner while it lasts."""
     machine = desktop.machine
     desktop.tuple_follows()
     machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=10))
@@ -255,7 +255,7 @@ def test_a_tuple_call_ringing_wants_joel_and_one_not_answered_is_kept_as_missed(
     with desktop.told("shows card Someone is calling"):
         desktop.tuple_said("received incoming call: a caller")
     machine.succeed(offered)
-    # The ring's card says it, so the margin's phone waits for it to go.
+    # The ring's card says it, so the margin's microphone waits for it to go.
     desktop.shoot("notice-ringing")
     # The caller gives up: the ring's notice goes, and a missed call stays.
     desktop.tuple_said("Caller.cpp:985|invalidating call")

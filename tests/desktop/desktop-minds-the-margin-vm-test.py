@@ -1,7 +1,9 @@
 """The desktop test's minds the margin area.
 
-Here the margin shows what stands: keeping awake, cameras, tokens running out, do not
-disturb, waiting, the microphone, dictation, what's playing and caps lock.
+Here the top of the screen stands a thing or a letter for what it pictures or what wants Joel
+(a camera, do not disturb, For You), and holds the rest for the launcher alone to say: keeping
+awake, waiting, the microphone muted, what's playing and caps lock. Tokens running out and
+dictation are here too.
 
 tests/desktop/desktop.nix runs this through pytest inside the driver (tests/lib/vm_pytest.py), and
 its opening comment says what the test proves. Every test asks for the desktop, started once a run
@@ -24,11 +26,13 @@ from desktop_session import (
     LAUNCHER_OPEN,
     MARGIN,
     NOTICES,
-    changed_at_the_top,
     for_you_lit,
     for_you_read,
-    margin_points,
+    ledge_holds,
+    margin_forgets,
     margin_sets,
+    margin_spares,
+    shot_at_joels_scales,
 )
 
 if TYPE_CHECKING:
@@ -37,17 +41,12 @@ if TYPE_CHECKING:
     from desktop_session import Desktop
 
 
-# How far right of a glyph's middle a click lands, in pixels: inside its
-# cell, and past where what takes the pointer would end had it stayed half
-# a cell to the left, where the row was before it slid.
-BESIDE_THE_MIDDLE = 2
+# Keep Awake's mark, the theme's mug, as the launcher's foot wears it.
+AWAKE = "\U000f0176"
 
 # How long the same wait lasts before the VM's margin marks it, in seconds,
 # as tests/desktop/desktop.nix sets the Lag piece's `lasts`.
 LAG_LASTS = 3600
-
-# The scales Joel's screens are seen at, which a design's shots are judged at.
-JOELS_SCALES = ("1.5", "2")
 
 # Whether Keep Awake holds something, and whether it holds the lid.
 HELD = "systemd-inhibit --list --no-pager | grep -F 'Keep Awake'"
@@ -212,7 +211,7 @@ def test_kept_awake_a_lid_shut_on_battery_locks_and_runs_on_and_let_go_it_sleeps
 def test_a_camera_opened_is_said_then_shows_in_the_margin_and_the_launcher_says_by_what(
     desktop: Desktop,
 ) -> None:
-    """A camera opened is said, then shows in the margin, and the launcher says by what."""
+    """A camera opened is said, then stands in the corner, and the launcher says by what."""
     machine = desktop.machine
     machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=10))
     # What's true as the shell starts isn't news, so it's waited out.
@@ -226,8 +225,8 @@ def test_a_camera_opened_is_said_then_shows_in_the_margin_and_the_launcher_says_
             " && mv /run/camera-holders/.camera /run/camera-holders/camera"
         )
     desktop.shoot("notice-camera")
-    # A card or a mark: once the card goes, the glyph shows, on air, so
-    # strong, and the card wasn't missed, since the glyph says it.
+    # A card or a picture: once the card goes, the camera stands on its tripod, on air, so
+    # its lamp lit, and the card wasn't missed, since the camera says it.
     machine.wait_until_fails(desktop.in_session(NOTICES), timeout=timedelta(seconds=30))
     desktop.reported("sets margin ", margin_sets(("camera", "onAir", "strong")), since)
     desktop.shoot("margin-camera")
@@ -238,7 +237,7 @@ def test_a_camera_opened_is_said_then_shows_in_the_margin_and_the_launcher_says_
         lambda shown: (shown["selected"] or {}).get("name") == "in use by chrome"
     )
     desktop.close_launcher()
-    # Let go, it lingers a moment, muted, then goes, and its notice is taken back.
+    # Let go, it lingers a moment, its lamp out, then goes, and its notice is taken back.
     since = desktop.mark()
     machine.succeed(
         ": > /run/camera-holders/.camera"
@@ -338,62 +337,30 @@ def test_tokens_running_out_are_one_card_that_counts_down_and_rises_as_they_near
     desktop.as_account(f"rm -f {status}")
 
 
-def test_keep_awake_shows_in_the_margin_and_now_says_it_and_lets_it_sleep(
+def test_keep_awake_is_the_launchers_alone_to_say_and_now_lets_it_sleep(
     desktop: Desktop,
 ) -> None:
-    """Keep Awake shows in the margin, and Now says it and lets it sleep."""
+    """Keep Awake stands nothing at the top of the screen, and Now says it and lets it sleep."""
     machine = desktop.machine
-    # Keep Awake was just let go, and the margin leaves as it fades.
-    machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=10))
-    # A camera's card from before is gone first, so what changes along the
-    # top is the glyph alone.
-    machine.wait_until_fails(desktop.in_session(NOTICES), timeout=timedelta(seconds=30))
-    # Left on, so muted.
-    desktop.held_still()
-    empty = desktop.screen_now()
+    # A camera from before has lingered and gone.
+    machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=30))
+    # Left on, so the margin holds it and stands nothing for it: no surface comes.
     since = desktop.mark()
-    with desktop.told("drawn margin"):
-        desktop.as_account("systemctl --user start keep-awake.service")
-    desktop.reported("sets margin ", margin_sets(("awake", "leftOn", "muted")), since)
-    # Super+O opens Now, on For You, since a mode left on is
-    # never what it opens on; on its row, the mark its keys are on wears
-    # the accent, nothing grown; closed, it's as it was.
-    glyph = changed_at_the_top(empty, desktop.settled_screen("margin-awake"))
-    since = desktop.mark()
+    desktop.as_account("systemctl --user start keep-awake.service")
+    desktop.reported("sets margin ", margin_spares("awake"), since)
+    machine.fail(desktop.in_session(MARGIN))
+    # Super+O opens Now, on For You, since a mode left on is never what it opens on, and
+    # its row is there in words. The launcher's foot wears its mug, where a mode left on
+    # is seen each time the launcher opens.
     now_down_to(desktop, "Keep Awake")
-    desktop.reported("sets margin ", margin_points("awake"), since)
+    desktop.launcher_until(lambda shown: AWAKE in shown["glance"])
     # Settled, as Joel sees it.
     desktop.held_still()
     desktop.shoot("launcher-now")
-    since = desktop.mark()
-    desktop.close_launcher()
-    desktop.reported("sets margin ", margin_points(""), since)
-    # Another mark comes and goes, so the row slides aside and back, and
-    # what takes the pointer has to follow it there. Both left on, the later
-    # in the pieces' order stands further from the corner, whichever came first.
-    since = desktop.mark()
-    desktop.as_account("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1")
-    desktop.reported("holds margin ", lambda rest: rest.split() == ["muted", "awake"], since)
-    desktop.held_still()
-    since = desktop.mark()
-    desktop.as_account("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0")
-    desktop.reported("holds margin ", lambda rest: rest.split() == ["awake"], since)
-    desktop.held_still()
-    glyph = (glyph[0] + BESIDE_THE_MIDDLE / desktop.screen_now().width, glyph[1])
-    # A click there opens it the same, and Return lets the machine sleep.
-    desktop.click(*glyph)
-    try:
-        desktop.in_now("Keep Awake")
-    except AssertionError:
-        # Where the click went, beside where the shell's surfaces are.
-        print(f"clicked at {glyph} of the screen")
-        print(desktop.as_account("niri msg layers; niri msg --json focused-output"))
-        raise
     # From the find, Return lands on it, since it changes how things stand, and a second does it.
     desktop.land()
     machine.send_key("ret")
     machine.wait_until_fails(HELD, timeout=timedelta(seconds=10))
-    machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=10))
     # Letting it sleep stays in the launcher, which shows it done.
     stays_showing_it_gone(desktop, "Keep Awake")
 
@@ -499,13 +466,20 @@ def test_now_shows_the_notices_and_a_critical_one_unread_lights_for_yous_tray(
     with desktop.told("rests Pat"):
         desktop.as_account("notify-send --expire-time=1000 'Pat' 'call me'")
     reads_them_all(desktop)
-    # A critical notice put away unread waits in For You's Desktop, whose tray
-    # is then the margin's one mark, strong, since it wants Joel; read, it goes.
+    # A critical notice put away unread waits in For You's Desktop, which then lies as a
+    # letter, strong, since it wants Joel; read, it goes.
     since = desktop.mark()
     for_you_lit(desktop, "Paula")
     desktop.reported("sets margin ", margin_sets(("forYou", "wants", "strong")), since)
+    # The margin counts what's for him and the cat lays it (MarginSays.qml), two modules only
+    # a shell running both joins. Shot once she has laid it, on the floor of this empty
+    # workspace, with no puppy by it, since a notice put away unread is nobody waiting on his
+    # answer; read, it's gone from beside her too.
+    desktop.reported("sits cat ", ledge_holds(1, None), since)
     desktop.shoot("margin-for-you")
+    since = desktop.mark()
     for_you_read(desktop)
+    desktop.reported("sits cat ", ledge_holds(0, None), since)
 
 
 def says_each_thing_once(desktop: Desktop) -> None:
@@ -577,8 +551,8 @@ def forgets_then_brings_back(desktop: Desktop) -> None:
     )
 
 
-def test_waiting_that_lasts_a_minute_shows_in_the_margin_quietly(desktop: Desktop) -> None:
-    """Waiting that lasts a minute shows in the margin, quietly."""
+def test_waiting_that_lasts_a_minute_is_held_for_the_launcher_to_say(desktop: Desktop) -> None:
+    """Waiting that lasts a minute is held for the launcher to say, nothing at the top."""
     machine = desktop.machine
     # lag-watch would write its own window over a stand-in's, so it rests.
     desktop.as_account("systemctl --user stop lag-watch.service")
@@ -607,27 +581,31 @@ def test_waiting_that_lasts_a_minute_shows_in_the_margin_quietly(desktop: Deskto
         "journalctl --user --unit=quickshell --no-pager --output=cat"
         f" --after-cursor={shlex.quote(since)}"
     )
-    assert not re.search(r"holds margin [^\n]*\blag\b", said), "a moment's wait showed"
+    assert not re.search(r'sets margin [^\n]*"lag"', said), "a moment's wait was held"
     # As long as the VM's Lag waits for (tests/desktop/desktop.nix's hour) it
-    # does, left on, so muted. A run that began that long ago is another
-    # run, so the last one ends first.
+    # is, left on, so nothing stands for it. A run that began that long ago is
+    # another run, so the last one ends first.
     with desktop.told("heard lag nothing"):
         lag_says("", "", 0)
+    since = desktop.mark()
     lag_says("memory", "apps", LAG_LASTS + 10)
-    desktop.reported("sets margin ", margin_sets(("lag", "leftOn", "muted")), since)
-    desktop.shoot("margin-lag")
+    desktop.reported("sets margin ", margin_spares("lag"), since)
     # Over, it goes.
+    since = desktop.mark()
     lag_says("", "", 0)
-    desktop.reported("holds margin", lambda rest: "lag" not in rest.split(), since)
+    desktop.reported("sets margin ", margin_forgets("lag"), since)
     desktop.as_account("systemctl --user start lag-watch.service")
 
 
-def test_the_microphone_muted_shows_in_the_margin_and_return_unmutes_it(desktop: Desktop) -> None:
-    """The microphone muted shows in the margin, and Return unmutes it."""
+def test_the_microphone_muted_is_held_for_the_launcher_and_return_unmutes_it(
+    desktop: Desktop,
+) -> None:
+    """The microphone muted is held for the launcher to say, and Return unmutes it."""
     machine = desktop.machine
+    since = desktop.mark()
     try:
-        with desktop.told("drawn margin"):
-            desktop.as_account("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1")
+        desktop.as_account("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1")
+        desktop.reported("sets margin ", margin_spares("muted"), since)
     except AssertionError:
         # Which source Pipewire calls the default, whether it's muted,
         # and what Pipewire holds for it, beside what Quickshell heard.
@@ -637,7 +615,6 @@ def test_the_microphone_muted_shows_in_the_margin_and_return_unmutes_it(desktop:
     machine.wait_until_fails(
         desktop.in_session("niri msg layers | grep -q microphone"), timeout=timedelta(seconds=10)
     )
-    desktop.shoot("margin-muted")
     # In Now it's the Muted switch, named for whose and saying yes
     # (docs/design.md: "A switch is one row that keeps its name as it
     # flips"), never an Unmute It act.
@@ -653,7 +630,6 @@ def test_the_microphone_muted_shows_in_the_margin_and_return_unmutes_it(desktop:
     machine.send_key("ret")
     muted = "wpctl get-volume @DEFAULT_AUDIO_SOURCE@ | grep -q MUTED"
     machine.wait_until_fails(desktop.in_session(muted), timeout=timedelta(seconds=10))
-    machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=10))
     # Unmuting stays in the launcher, which shows it done.
     stays_showing_it_gone(desktop, "Microphone Muted")
     # Unmuting shows the meter a moment, which the next pictures
@@ -731,100 +707,106 @@ def test_the_copilot_key_starts_dictation(desktop: Desktop) -> None:
     machine.wait_until_fails(desktop.in_session(dictation), timeout=timedelta(seconds=10))
 
 
-# Any player that tells the desktop what it plays shows in the margin
-# while it plays, and the media keys' command shows what it is.
+# Any player that tells the desktop what it plays is held for the launcher
+# to say while it plays, and the media keys' command shows what it is.
 
 
-def test_whats_playing_shows_in_the_margin_and_a_media_key_shows_what_it_is(
+def test_whats_playing_is_held_for_the_launcher_and_a_media_key_shows_what_it_is(
     desktop: Desktop,
 ) -> None:
-    """What's playing shows in the margin, and a media key shows what it is."""
+    """What's playing is held for the launcher to say, and a media key shows what it is."""
     machine = desktop.machine
     machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=10))
-    # A track that starts by itself shows its card a moment, which
-    # goes before the margin is shot.
-    with desktop.told("drawn notifications"), desktop.told("drawn margin"):
+    # A track that starts by itself shows its card a moment, and
+    # stands nothing at the top once it's gone.
+    since = desktop.mark()
+    with desktop.told("drawn notifications"):
         desktop.as_account(
             "systemd-run --user --unit=player mpv --ao=null --no-video --loop"
             f" {desktop.values['track']}"
         )
     machine.wait_until_fails(desktop.in_session(NOTICES), timeout=timedelta(seconds=30))
-    desktop.shoot("margin-playing")
+    desktop.reported("sets margin ", margin_spares("playing"), since)
+    machine.fail(desktop.in_session(MARGIN))
     # The play key pauses it, and the card says what was paused.
+    since = desktop.mark()
     with desktop.told("drawn notifications"):
         desktop.as_account("qs ipc call music toggle")
     desktop.shoot("music-card")
-    # Paused, nothing's playing, so the margin goes; the card goes by itself.
-    machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=10))
+    # Paused, nothing's playing, so the margin lets it go; the card goes by itself.
+    desktop.reported("sets margin ", margin_forgets("playing"), since)
     machine.wait_until_fails(desktop.in_session(NOTICES), timeout=timedelta(seconds=15))
     desktop.as_account("systemctl --user stop player")
 
 
-def test_for_yous_tray_is_shot_alone_calm_and_beside_a_timer_and_music(desktop: Desktop) -> None:
-    """For You's tray is shot alone, then out and lit beside a running timer and music.
+def test_the_corners_things_are_shot_together_and_beside_a_letter(desktop: Desktop) -> None:
+    """The moon and a camera are shot in the corner, then with something for Joel beside them.
 
-    At Joel's two scales, for its weight and size against the densest marks lit beside it
-    (VKCF3Z, 2026-11-09). Only the gallery shoots them.
+    At Joel's two scales, over a window as wide as the screen gives, for their size and weight
+    against the cat's and each other's and where they stand from its edge (Joel, 2026-12-14:
+    "i don't like squinting to make thiyngs out"). Only the gallery shoots them.
     """
     if not desktop.values["shots"]:
         return
     machine = desktop.machine
-    machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=10))
-    for scale in JOELS_SCALES:
-        desktop.as_account(f"niri msg output winit scale {scale}")
-        for_you_lit(desktop, f"Alone at {scale}")
-        desktop.shoot(f"margin-for-you-at-{scale.replace('.', '-')}")
-        for_you_read(desktop)
-    desktop.as_account("niri msg output winit scale 1")
-    with desktop.told("drawn notifications"):
-        track = desktop.values["track"]
-        desktop.as_account(f"systemd-run --user -u player mpv --ao=null --no-video --loop {track}")
-    machine.wait_until_fails(desktop.in_session(NOTICES), timeout=timedelta(seconds=30))
-    desktop.answer("timer 25m bread")
-    desktop.land()
-    machine.send_key("ret")
-    desktop.launcher_until(
-        lambda shown: str((shown["selected"] or {}).get("name")).startswith("Bread \u00b7 ")
-    )
-    desktop.close_launcher()
+    machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=30))
+    under = desktop.opened("Under the Corner")
+    desktop.as_account("niri msg action maximize-column")
+    held = "/run/camera-holders/camera"
+    # Do Not Disturb first, so the camera's card is held and it stands at once beside the moon.
+    since = desktop.mark()
+    desktop.as_account("qs ipc call quiet toggle")
+    machine.succeed(f"echo chrome > {held}.new && mv {held}.new {held}")
     try:
-        for scale in JOELS_SCALES:
-            desktop.as_account(f"niri msg output winit scale {scale}")
-            desktop.shoot(f"margin-calm-beside-a-timer-at-{scale.replace('.', '-')}")
-            for_you_lit(desktop, f"Beside at {scale}")
-            desktop.shoot(f"margin-for-you-beside-a-timer-at-{scale.replace('.', '-')}")
-            for_you_read(desktop, "timer", "playing")
+        desktop.reported(
+            "sets margin ",
+            margin_sets(("quiet", "leftOn", "muted"), ("camera", "onAir", "strong")),
+            since,
+        )
+        shot_at_joels_scales(desktop, "margin-corner")
+        # Notices show again, so one put away unread is something for him beside the camera,
+        # which the cat lays beside her anew at each scale.
+        desktop.as_account("qs ipc call quiet toggle")
+        for_you_lit(desktop, "Beside")
+        shot_at_joels_scales(
+            desktop,
+            "margin-for-you-beside-a-camera",
+            lambda laid: desktop.reported("sits cat ", ledge_holds(1, None), laid),
+        )
+        for_you_read(desktop, "camera")
     finally:
-        desktop.as_account("niri msg output winit scale 1")
-        desktop.as_account("systemctl --user stop player timers.service")
-        # The timers the daemon keeps go with it, in the account's state.
-        desktop.as_account("rm -f ~/.local/state/timers/held.json")
+        machine.succeed(f": > {held}.new && mv {held}.new {held}")
+        desktop.close(under)
         machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=30))
 
 
-def test_caps_lock_shows_in_the_margin_while_its_on(desktop: Desktop) -> None:
-    """Caps lock shows in the margin while it's on."""
+def test_caps_lock_is_held_for_the_launcher_to_say_while_its_on(desktop: Desktop) -> None:
+    """Caps lock is held for the launcher to say while it's on, nothing at the top."""
     machine = desktop.machine
+    since = desktop.mark()
     machine.send_key("caps_lock")
     machine.wait_until_succeeds(f"grep -qx 1 {CAPITALS}", timeout=timedelta(seconds=10))
-    desktop.wait_for_surface("margin")
-    desktop.shoot("margin-capitals")
+    desktop.reported("sets margin ", margin_spares("capitals"), since)
+    machine.fail(desktop.in_session(MARGIN))
+    since = desktop.mark()
     machine.send_key("caps_lock")
     machine.wait_until_succeeds(f"grep -qx 0 {CAPITALS}", timeout=timedelta(seconds=10))
-    machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=10))
+    desktop.reported("sets margin ", margin_forgets("capitals"), since)
 
 
-def test_caps_lock_still_shows_after_its_watcher_restarts(desktop: Desktop) -> None:
-    """Caps lock still shows after its watcher restarts."""
+def test_caps_lock_is_still_heard_after_its_watcher_restarts(desktop: Desktop) -> None:
+    """Caps lock is still heard after its watcher restarts."""
     machine = desktop.machine
     # Quickshell keeps running, so it must still hear the file.
     machine.succeed("systemctl restart keyboard-lights")
     machine.wait_for_unit("keyboard-lights.service")
+    since = desktop.mark()
     machine.send_key("caps_lock")
     machine.wait_until_succeeds(f"grep -qx 1 {CAPITALS}", timeout=timedelta(seconds=10))
-    desktop.wait_for_surface("margin")
+    desktop.reported("sets margin ", margin_spares("capitals"), since)
+    since = desktop.mark()
     machine.send_key("caps_lock")
-    machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=10))
+    desktop.reported("sets margin ", margin_forgets("capitals"), since)
 
 
 # A binding that throws or assigns the wrong type only warns, and

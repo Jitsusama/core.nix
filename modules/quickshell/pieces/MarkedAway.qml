@@ -308,24 +308,26 @@ Piece {
     // The clock is read at every call, a tick with no key in use among
     // them, so one set back is seen within the minute and the minutes
     // kept under its old reading are dropped (AwayKeys.js's clocked),
-    // which the journal is told where his keys still waited on them
+    // which the journal is told where his keys still wait on them
     // (`dropTold`), and a time they were left to ask again at is left
-    // anew from the new reading where that is sooner.
+    // anew from the new reading where that is sooner. A drop is
+    // weighed once this call's key is counted, so one whose minutes
+    // this key makes hands at the keys again is told no more.
     function keyed(ticked) {
         if (ticked === true)
             Still.weigh();
         const now = keyedAt();
-        dropTold(now);
+        const of = dropped(now);
         keysAgain = AwayKeys.releft(keysAgain, keysTries, keysSeen, now);
         keysTally = AwayKeys.clocked(keysTally, keysSeen, now);
         keysSeen = now;
-        if (Still.inUse !== true || Still.locked === true)
-            return;
-        const counted = AwayKeys.counts(ticked, keysFrom, now);
+        const typing = Still.inUse === true && Still.locked !== true;
+        const counted = typing ? AwayKeys.counts(ticked, keysFrom, now) : 0;
         if (counted > 0)
             keysTally = AwayKeys.heard(keysTally, Still.all?.state, counted);
         keysDropped = AwayKeys.latched(keysDropped, keysTally, now);
-        if (!keysMay || asking)
+        dropTold(AwayKeys.latched(of || keysOwed, keysTally, now), of === 0);
+        if (!typing || !keysMay || asking)
             return;
         const words = door.says ?? [];
         const since = AwayKeys.back(Still.all?.state, keysTally, Sessions.markedSince, now);
@@ -342,28 +344,34 @@ Piece {
         keysAgain = 0;
         ask(AwayKeys.over(words, Sessions.markedSince), true);
     }
-    // Tells the journal that the minutes his keys were heard in are
-    // dropped for a clock read behind at `now` (AwayKeys.js's behind),
-    // where they wait on them: the tally was of a coming back they
-    // could say him back by (its counting), his keys may ask the door
-    // (`keysMay`) and may yet ask it for that coming back (its yet).
-    // A drop not told as it happened is weighed again at each call
-    // (its settled), so one made while their own ask was in flight or
-    // the door was looked for is told once they do wait. Once for a
-    // drop: the coming back it was told of withholds the line until
-    // five minutes are heard anew (`keyed`) or the mark is said again.
-    function dropTold(now) {
-        const state = Still.all?.state;
-        const dropped = AwayKeys.behind(keysTally, keysSeen, now) !== "";
-        const of = dropped ? AwayKeys.counting(keysTally, state, Sessions.markedSince) : 0;
-        const since = AwayKeys.begun(state, Sessions.markedSince);
-        const became = AwayKeys.settled(of || keysOwed, since, { may: keysMay,
+    // The coming back whose minutes are dropped for a clock read behind
+    // at `now` (AwayKeys.js's behind), and 0 where none are or the
+    // tally was of no coming back his keys could say him back by (its
+    // counting). Read before the tally is dropped.
+    function dropped(now) {
+        const behind = AwayKeys.behind(keysTally, keysSeen, now) !== "";
+        return behind ? AwayKeys.counting(keysTally, Still.all?.state, Sessions.markedSince) : 0;
+    }
+    // Tells the journal that the minutes his keys were heard in were
+    // dropped for a clock read behind, where they wait on them: `owed`
+    // is the coming back the drop was of, his keys may ask the door
+    // (`keysMay`), may yet ask it for that coming back (AwayKeys.js's
+    // yet) and no ask is in flight. A drop not told as it happened is
+    // weighed again at each call (its settled), so one made while an
+    // ask was in flight or the door was looked for is told once they
+    // do wait, in words that say it was before (`late`), and never
+    // once its minutes are heard anew (`keyed`). Once for a drop: the
+    // coming back it was told of withholds the line until five minutes
+    // are heard anew or the mark is said again.
+    function dropTold(owed, late) {
+        const since = AwayKeys.begun(Still.all?.state, Sessions.markedSince);
+        const became = AwayKeys.settled(owed, since, { may: keysMay,
             yet: AwayKeys.yet(since, keysAsked, keysAgain), asking: asking });
         keysOwed = became.owed;
         if (!became.tell || since === keysDropped)
             return;
         keysDropped = since;
-        console.warn(AwayKeys.behindSaid());
+        console.warn(AwayKeys.behindSaid(late));
     }
     // Asks the door, for a press or for his keys (`keys`), keeping the
     // mark it is asked over and the coming back that stands over it
