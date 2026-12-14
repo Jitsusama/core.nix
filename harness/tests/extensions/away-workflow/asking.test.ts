@@ -26,6 +26,7 @@ describe("a reply whose last line says nothing is needed", () => {
 		"Needs you: nothing (a peer answered it)",
 		"Needs you: none; it was overtaken",
 		"Needs you: nothing, while you were out a peer answered it",
+		"Needs you: nothing, a peer approved it",
 	]) {
 		it(`reads "${last}" as its word that nothing waits on them`, () => {
 			const reply = `It was answered elsewhere.\n\n${last}`;
@@ -208,6 +209,7 @@ describe("a reply marked as needing its person", () => {
 		"nothing until you say which of the two?",
 		"nothing until you say go",
 		"nothing pending approval of the plan",
+		"nothing until the owners decide",
 		"nothing before the restart is approved",
 		"nothing until the gate ends, then approve the merge",
 		"nothing. Until then, please look at the change",
