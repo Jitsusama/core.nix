@@ -4739,10 +4739,11 @@ says what it did, once, at the node's own socket, a maker's word:
 `{"MadeSaid": {"place", "said", "by"}}`, as `mycelium made PLACE
 stopped|started|released --by WORDS` asks it. `place` is the place the
 make's line gave, one line of at most 200 characters; the command
-takes one that opens with a dash as a place, but for one that is a
-flag of its own or `--`, so no call says a word of such a place: `-h`
-and `--help` print its help and end 0, and any other, as `-o`, `--by`
-or `--json`, ends 64. `said` is
+takes one that opens with a dash as a place where it is written after
+`--`, as `mycelium made --by WORDS -- PLACE SAID`; written bare, one
+that is a flag of the command's own, a cluster of its short letters
+or `--` is read as that flag: `-h` and `--help` print its help and end
+0, and any other, as `-o`, `--by` or `--json`, ends 64. `said` is
 `stopped`, `started` or `released`. `by` is who or what did it, in the
 maker's own words: one line of at most 200 characters once the blanks
 at its ends are gone, holding no character a log line writes as an
