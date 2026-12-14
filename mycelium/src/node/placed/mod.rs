@@ -12,9 +12,9 @@
 //!   next where that one hasn't the folder it names, or here.
 //! - `made.rs`: a machine made for a start no machine of the realm
 //!   takes, and that start begun there once it links.
-//! - `fed.rs`: the wait for a machine's room to be handed what a
+//! - `fed.rs`: the wait for a machine to be handed what a
 //!   session there would lack, what a refusal says of it, and a start
-//!   had wait beside the one a room linked for.
+//!   had wait beside the one a machine linked for.
 //! - `asked_as.rs`: the work of a start as this node places it,
 //!   beyond what the start asks itself.
 //! - `word_alone.rs`: what a start that says nobody attends its
