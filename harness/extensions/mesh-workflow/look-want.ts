@@ -47,6 +47,7 @@ import {
 } from "../../lib/internal/session/wants.ts";
 import type { LookCopy } from "../../lib/mesh/looks/copy.ts";
 import type { Look } from "../../lib/mesh/looks/looks.ts";
+import { type Raised, raisedOn } from "../../lib/mesh/looks/raised.ts";
 import {
 	CALL_AGAIN,
 	outsideTargetRefusal,
@@ -133,29 +134,6 @@ export const LOOK_SAID = "Look: ";
 /** The parts of a look said in the want's whole ask, before what opens. */
 const LOOK_LINES = ["happened", "matters"] as const;
 
-/** A look raised as a want: what it opens, its thread, and its lowering. */
-interface Raised {
-	readonly kind: string;
-	readonly target: string;
-	readonly thread?: string;
-	/** Its title, where the load that raised it kept one. */
-	readonly title?: string;
-	/** The showing of the look the want was raised for, where it has one. */
-	readonly showing?: number;
-	/**
-	 * What it offers the person to answer with ({@link offerOf}), and
-	 * the look its answer is told of, the newest said on this raising. A
-	 * list kept through a reload from a copy of before 14 December says
-	 * neither.
-	 */
-	readonly offer?: string;
-	readonly asking?: { look: Look };
-	readonly lower: () => void;
-}
-
-/** The session cell keeping the looks each session's wants hold. */
-const RAISED = "agentic-harness.mesh-look-wants";
-
 /** The session cell keeping how the live load tells the session a pick. */
 const TELLER = "agentic-harness.mesh-look-teller";
 
@@ -206,23 +184,6 @@ export function endLooksThrough(end: LookEnder): void {
 /** Forget how the live load ends a picked look. For tests. */
 export function forgetLookEnder(): void {
 	sessionCell(ENDER).clear();
-}
-
-/**
- * The looks raised on `wants`, kept in the session's cell rather than
- * the module, so a reload still lowers what an earlier load raised, and
- * by the wants they stand on, so no session lowers another's (council
- * 000035, D).
- */
-export function raisedOn(wants: Wants): Raised[] {
-	const cell = sessionCell<WeakMap<Wants, Raised[]>>(RAISED);
-	const byWants = cell.get() ?? new WeakMap<Wants, Raised[]>();
-	cell.set(byWants);
-	const there = byWants.get(wants);
-	if (there) return there;
-	const made: Raised[] = [];
-	byWants.set(wants, made);
-	return made;
 }
 
 /** Lower and forget every look on `wants` that `which` picks. */

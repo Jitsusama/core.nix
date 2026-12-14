@@ -32,6 +32,7 @@ import {
 import { answerSteerWaiting, saySteered } from "../../../lib/jobs/steer.ts";
 import { loadedQuest } from "../../../lib/mesh/address.ts";
 import { looksIn } from "../../../lib/mesh/looks/looks.ts";
+import { raisedOn } from "../../../lib/mesh/looks/raised.ts";
 import {
 	giveSteer,
 	inboxOf,
@@ -47,7 +48,7 @@ import {
 	orderedAsWritten,
 	takenFrom,
 } from "../../../lib/mesh/steer-who.ts";
-import { lowerLook, raisedOn } from "../look-want.ts";
+import { lowerLook } from "../look-want.ts";
 import { sayEndedLooks, stands } from "../looks-clock.ts";
 import { leavesPaused } from "../pausing.ts";
 import {

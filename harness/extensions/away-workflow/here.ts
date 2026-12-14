@@ -47,6 +47,17 @@
  * to the same: the line it last said is not said anew, but a reply
  * that answers a line of theirs is, since their words from the
  * launcher end no absence.
+ *
+ * One ask is one want. Where a look of the session's own that they
+ * can answer was laid in the run that ends asking, the look is the
+ * ask, and its line says no question beside it: on 14 December a
+ * session's look and its closing line rang its person twice, 29
+ * seconds apart, for one thing. The line rides that look for as long
+ * as the look stands, through every later run that ends on it, and
+ * is asked as a question once they have answered the look. A look
+ * laid in an earlier run carries no later line, which may ask
+ * something else. What a load kept of the line goes with the load:
+ * a run ending on it after a reload says its question.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -58,6 +69,8 @@ import {
 } from "../../lib/internal/session/ending.ts";
 import type { KeptKind } from "../../lib/internal/session/kept-wants.ts";
 import { sessionWants } from "../../lib/internal/session/wants.ts";
+import type { Look } from "../../lib/mesh/looks/looks.ts";
+import { looksAsking } from "../../lib/mesh/looks/raised.ts";
 import {
 	type Answering,
 	answeredLine,
@@ -125,15 +138,45 @@ function unseen(ctx: ExtensionContext): boolean {
 /** Whether a want of `kind` is being said to the person now. */
 export type Stands = (kind: KeptKind) => boolean;
 
+/** The line a look carries, and what that look opens. */
+interface Riding {
+	readonly line: string;
+	readonly kind: string;
+	readonly target: string;
+}
+
 /**
  * The wants of a session whose person is not away, over `wanting`;
- * `stands` says whether a kind is being said now.
+ * `stands` says whether a kind is being said now, and `asking` gives
+ * the looks of its own they can answer that stand as wants.
  */
 export function hereWants(
 	wanting: KeptWants,
 	stands: Stands = (kind) => sessionWants().stands?.(kind) ?? false,
+	asking: () => readonly Look[] = () => looksAsking(sessionWants()),
 ): HereWants {
 	const answering: Answering = freshAnswering();
+	/** When the run before this one ended: a look laid since is this run's. */
+	let ended = Date.now();
+	let riding: Riding | undefined;
+	/**
+	 * Whether a look they can answer is the ask `line` makes: one laid
+	 * since `since`, or the one this line already rides, still standing.
+	 */
+	const rides = (line: string, since: number): boolean => {
+		const looks = asking();
+		const laid = looks.find((look) => Date.parse(look.at) > since);
+		if (laid !== undefined) {
+			riding = { line, kind: laid.kind, target: laid.target };
+			return true;
+		}
+		const was = riding;
+		const still =
+			was?.line === line &&
+			looks.some((one) => one.kind === was.kind && one.target === was.target);
+		if (!still) riding = undefined;
+		return still;
+	};
 	/**
 	 * Whether `line` is what this kind already says, still unanswered,
 	 * so a run ending on it tells its person nothing new. Never for a
@@ -166,6 +209,8 @@ export function hereWants(
 			return ended;
 		},
 		settled(ctx, text, now = Date.now()) {
+			const since = ended;
+			ended = now;
 			// No words: it answers no line of theirs, and ends nothing.
 			if (lastLineOf(text) === "") return;
 			const answers = answersLine(answering, now);
@@ -184,6 +229,12 @@ export function hereWants(
 			}
 			const asked = askIn(text);
 			if (asked !== undefined) {
+				if (rides(asked, since)) {
+					// The look is the ask: a question that stood is over, as
+					// one said anew in its place would have ended it.
+					if (standing !== undefined) wanting.settle("question");
+					return;
+				}
 				// The line it last said: nothing is said anew.
 				if (saidAlready("question", asked, answers)) return;
 				// Its line asks; the launcher shows the whole.
@@ -208,6 +259,7 @@ export function hereWants(
 			wanting.say("blocked", line, undefined, text);
 		},
 		passed(now = Date.now()) {
+			ended = now;
 			return answersLine(answering, now);
 		},
 		asksStill() {
