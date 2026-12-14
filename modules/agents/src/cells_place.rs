@@ -308,6 +308,10 @@ mod tests {
             (json!(ms + 61_000), true),
             "the stamp moves though no row of the place does"
         );
+        // A screen share beginning takes the money off every row, a found
+        // one's too, which only a search asked again would show.
+        let _ = turn(&mut inputs, vec![Heard::Sharing(true)], ms + 62_000);
+        assert_eq!(moved(&inputs), json!(ms + 62_000), "and as a share begins");
     }
 
     #[test]
