@@ -50,6 +50,7 @@ import {
 import {
 	askedWhoElse,
 	atItsEnd,
+	heardOf,
 	heldByAnotherQuest,
 	keptForAnother,
 	type PruneSaid,
@@ -475,11 +476,11 @@ export async function treeRelease(
 	// leaves only its record, and dropping that deletes nothing, so no
 	// consent is asked for.
 	const gone = !existsSync(target.path);
-	// `force` is a typed boolean parameter. The agent flips
-	// it only after confirming destructive intent with the
-	// user. We deliberately do NOT key off a `note` string
-	// because notes are free-form prose the agent generates,
-	// not consent. `force: true` is the consent signal.
+	// `force` is a typed boolean parameter, and the only leave to
+	// discard anything. Each refusal below says whose word it needs:
+	// the person's, except for a tree the quest cut that only its
+	// provider refused. It is never read from a `note`, which is
+	// free-form prose the agent generates, not consent.
 	const force = params.force === true;
 	// An adopted tree was made by someone else, so releasing it lets go
 	// of the quest's record and leaves the folder to whoever made it.
@@ -525,7 +526,7 @@ export async function treeRelease(
 	// is the road its answer named: the tree's work has ended as it had
 	// then, so its provider is told so here too. A live quest's tree is
 	// given back by a session that may yet want its work, and force says
-	// the work is not wanted, so neither is told anything. Sealed by the
+	// the work is not wanted, so neither is told it has ended. Sealed by the
 	// read that found nobody within, not by what this session last
 	// knew: another may have reopened the quest since.
 	// The machine is asked who else stands in the tree, which walks
@@ -557,6 +558,11 @@ export async function treeRelease(
 		within.sealed && !force
 			? atItsEnd(state, target, provider, within, said, asked)
 			: undefined;
+	// Whatever the release is, its provider can say where it put what
+	// it kept: one that keeps a tree's commits aside at a forced
+	// release, or refuses a live one, would otherwise tell nobody.
+	const heard =
+		end?.told.say === undefined ? heardOf(state, target, said) : undefined;
 	const told = () => {
 		const lines = prunesSaid(said);
 		return lines ? ` ${lines}` : "";
@@ -565,6 +571,7 @@ export async function treeRelease(
 		await provider.release({
 			path: target.path,
 			force,
+			...heard?.told,
 			...end?.told,
 			...(signal ? { signal } : {}),
 		});
@@ -579,11 +586,16 @@ export async function treeRelease(
 			reason: message,
 			detectedAt,
 		});
-		return refuse(
-			`Tree release blocked: ${message} Resolve the conflict and retry, or pass force:true after confirming with the person.${unsaidEnded(end?.withheld)}${told()}`,
-		);
+		// A release refused though forced has no further force to offer.
+		// One refused unforced gets here only for a tree the quest cut,
+		// so whether to discard what it holds is its session's to judge.
+		const next = force
+			? `Tree release blocked, forced as it was: ${message} Mend what it names and release the tree again.`
+			: `Tree release blocked: ${message} Mend what it names and release the tree again, or pass force:true, which discards whatever the tree holds that its provider doesn't say it kept: the quest cut this tree, so that is yours to judge, with no word from the person.`;
+		return refuse(`${next}${unsaidEnded(end?.withheld)}${told()}`);
 	} finally {
 		end?.settled();
+		heard?.settled();
 	}
 	const removal = removeTreeFromQuest(state.questDir, target.path);
 	if (!removal.ok) return refuse(`${removal.reason}${told()}`);

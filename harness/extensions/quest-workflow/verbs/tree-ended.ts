@@ -11,7 +11,9 @@
  * read whole, no session of it stands within the tree, and the machine
  * says nothing else does either, whoever's quest it is
  * (tree-stood-in.ts). Anything short of that is a release as it
- * always was, which a provider refuses where the tree holds work.
+ * always was, which a provider refuses where the tree holds work. A
+ * `tree-release` still hands that provider the way to say a line
+ * (`heardOf`), since one may keep something aside at a forced release.
  *
  * Known wrong, each a read that fails toward the word: an entry of the
  * quest's sessions that won't parse is left out of a read that still
@@ -441,14 +443,11 @@ export function unsaidEnded(withheld: string | undefined): string {
 }
 
 /**
- * What a release of `tree` by `provider` is told beside its path:
- * that its work has ended, with a way to say a line, where the header
- * above holds, and nothing otherwise. `within` is who of the quest
- * stands within the tree, as `sessionsWithin` read it once the machine
- * had answered, and `asked` is what the machine said of who else does
- * (`askedWhoElse`), so nothing yields between either and the release.
- * A word the quest's own record withheld as the machine would have
- * been asked stays withheld, whatever that record says now.
+ * A way for the provider releasing `tree` to say a line of what it
+ * did beyond removing the tree, or nothing where no quest is loaded.
+ * Every release is handed one, forced or of a live quest too: a
+ * provider may keep something of a tree aside at any of them, and
+ * the person learns where only by this.
  *
  * Each line is kept in `said` and written to the Journey of the quest
  * loaded as this is asked, the moment it is said, so it stands
@@ -457,38 +456,23 @@ export function unsaidEnded(withheld: string | undefined): string {
  * answer: the provider has then told nobody for good, and a line said
  * again is written again. A ninth line of one tree's release throws
  * too, as does one that is no text or says nothing, since what it
- * says would be lost. A line the Journey already
- * took of this release, and one said once the release has settled,
- * are not heard: `settled` closes it.
+ * says would be lost. A line the Journey already took of this
+ * release, and one said once the release has settled, are not heard:
+ * `settled` closes it.
  */
-export function atItsEnd(
+export function heardOf(
 	state: QuestState,
 	tree: QuestTree,
-	provider: TreeProvider,
-	within: Within,
 	said: PruneSaid[],
-	asked: MachineAsked | undefined,
-): {
-	told: Pick<ReleaseTreeInput, "ended" | "say">;
-	settled: () => void;
-	/** Why the provider is not told the tree's work has ended, where it isn't. */
-	withheld?: string;
-} {
+):
+	| { told: Required<Pick<ReleaseTreeInput, "say">>; settled: () => void }
+	| undefined {
 	const questDir = state.questDir;
-	const withheld = questDir
-		? (whyWithheld(state, tree, provider, within) ??
-			(asked === undefined
-				? "the quest's own record withheld the word a moment before, so the machine wasn't asked who else stands within it"
-				: asked.stoodIn?.why))
-		: "no quest is loaded";
-	if (!questDir || withheld !== undefined) {
-		return { told: {}, settled: () => undefined, withheld };
-	}
+	if (!questDir) return;
 	let open = true;
 	const lines: string[] = [];
 	return {
 		told: {
-			ended: true,
 			say: (line) => {
 				if (!open) return;
 				const one = kept(line);
@@ -520,4 +504,40 @@ export function atItsEnd(
 			open = false;
 		},
 	};
+}
+
+/**
+ * What a release of `tree` by `provider` is told beside its path:
+ * that its work has ended, with a way to say a line, where the header
+ * above holds, and nothing otherwise. `within` is who of the quest
+ * stands within the tree, as `sessionsWithin` read it once the machine
+ * had answered, and `asked` is what the machine said of who else does
+ * (`askedWhoElse`), so nothing yields between either and the release.
+ * A word the quest's own record withheld as the machine would have
+ * been asked stays withheld, whatever that record says now. The way
+ * to say a line is `heardOf`'s.
+ */
+export function atItsEnd(
+	state: QuestState,
+	tree: QuestTree,
+	provider: TreeProvider,
+	within: Within,
+	said: PruneSaid[],
+	asked: MachineAsked | undefined,
+): {
+	told: Pick<ReleaseTreeInput, "ended" | "say">;
+	settled: () => void;
+	/** Why the provider is not told the tree's work has ended, where it isn't. */
+	withheld?: string;
+} {
+	const questDir = state.questDir;
+	const withheld = questDir
+		? (whyWithheld(state, tree, provider, within) ??
+			(asked === undefined
+				? "the quest's own record withheld the word a moment before, so the machine wasn't asked who else stands within it"
+				: asked.stoodIn?.why))
+		: "no quest is loaded";
+	const heard = withheld === undefined ? heardOf(state, tree, said) : undefined;
+	if (!heard) return { told: {}, settled: () => undefined, withheld };
+	return { told: { ended: true, ...heard.told }, settled: heard.settled };
 }
