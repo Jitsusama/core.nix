@@ -179,9 +179,21 @@ function covers(keeps, x, wide) {
     return (keeps ?? []).some(one => x < one.to && x + wide > one.from);
 }
 
+// Her seat on the screen's floor, from her `place` and `at`: where her
+// workspace is `emptied` she has no window to sit on and sits `still` on
+// the bottom of a screen `height` high, she `tall`; null anywhere else.
+// What's for him is for him with nothing open (Joel, 2026-12-14: "i need
+// to have some indication that something needs me"), so the row lies
+// beside her there too, up from below the screen's own edge.
+function floor(place, at) {
+    const rests = place && at.emptied && at.still && Math.abs(place.y + at.tall - at.height) < 0.5;
+    return rests ? { x: place.x, y: place.y } : null;
+}
+
 // Where the row lies, from where it was `laidAt` (null for nowhere) and
 // what she does `now`: it lies beside her `home`, her seat on the window
-// she sits on, and comes there once she's `sitting` at it. It stays while
+// she sits on or on the floor (floor()), and comes there once she's
+// `sitting` at it. It stays while
 // that seat does, whatever she plays from it, a hop, her yarn, a wander
 // and back (Joel, 2026-12-14: "i don't want to disable the animals
 // playing"), and goes as she leaves it: `departing` for another window,

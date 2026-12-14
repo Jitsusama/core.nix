@@ -324,6 +324,22 @@ QtObject {
         expect("with no edge to stand on they're gone with her",
             [Letters.holds(home, doing({ home: null })), Letters.holds(home, doing({ place: null }))],
             [null, null]);
+        // Her workspace empty, she sits on the floor of a screen 800 high,
+        // where something for him is for him still (Joel, 2026-12-14: "i need
+        // to have some indication that something needs me").
+        const floor = { x: 488, y: 776 };
+        const empty = more => Object.assign({ emptied: true, still: true, height: 800, tall: 24 },
+            more ?? {});
+        expect("on the screen's floor, with no window open, they lie beside her there",
+            [Letters.floor(floor, empty()), Letters.floor(floor, empty({ emptied: false })),
+                Letters.floor(floor, empty({ still: false })),
+                Letters.floor({ x: 488, y: 300 }, empty()), Letters.floor(null, empty())],
+            [floor, null, null, null, null]);
+        const low = Letters.laid(sat({ seat: floor, column: null, count: 2 }));
+        // Gone down, a letter's ink begins at the screen's bottom or under it.
+        const sunk = low.y + (24 - Letters.INK.tall) + low.sinks.letter;
+        expect("there they come up from below the screen's own edge, the whole floor theirs",
+            [low.letters, low.y, sunk >= 800, low.side], [[514, 533], 776, true, 1]);
         expect("walking to another window, moved, held, let go or carried by a scroll, it goes",
             ["departing", "moving", "held", "landed", "riding"].map(what =>
                 Letters.holds(home, doing({ [what]: true, sitting: false }))),

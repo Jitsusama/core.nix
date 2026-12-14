@@ -1822,7 +1822,13 @@ PanelWindow {
         wide: window.size
         air: window.air
         across: window.present?.width ?? 0
-        home: window.seat(window.seatedOn)
+        // Her seat on her window, or on the floor of an empty workspace.
+        home: window.seat(window.seatedOn) ?? Letters.floor(window.place, {
+            emptied: window.emptied,
+            still: window.going === null && window.moving === null,
+            height: window.present?.height ?? 0,
+            tall: window.size
+        })
         column: window.seatedOn
         doing: ({
             place: window.place,

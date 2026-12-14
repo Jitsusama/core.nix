@@ -663,6 +663,9 @@ it up the row keeps its side whatever the count, and changes sides only
 while all of it is down. They lie
 where she sits, down as she leaves for another window and up beside her
 new seat once she has sat, and where she's gone they're gone with her.
+On an empty workspace she sits on the screen's floor, and they lie beside
+her there, up from below the screen's own edge, since what needs him
+needs him with nothing open.
 The margin holds both back while he types, so the cat adds no rest of its
 own. Super+O is not the cat's.
 
@@ -698,6 +701,8 @@ own. Super+O is not the cat's.
 - Held by `margin-cat-letters.qml`: "she walks to another window: they go down where they lay"
 - Held by `margin-cat-letters.qml`: "and come up beside her new seat once she has sat"
 - Held by `margin-cat-letters.qml`: "with no edge to stand on they're gone with her"
+- Held by `margin-cat-letters.qml`: "on the screen's floor, with no window open, they lie
+  beside her there"
 - Held by `margin-cat-letters.qml`: "her report says how many letters lie, where, and the
   puppy's pose"
 - Owed since 2026-12-14: a case of the view's own wiring (`MarginCatLedge.qml`), which needs
@@ -707,8 +712,9 @@ own. Super+O is not the cat's.
 - Owed since 2026-12-14: on nested niri, letters and the puppy read from her report beside
   a seated cat, gone as she walks to another window and laid beside her new seat, and gone
   with her in fullscreen and the overview.
-- Owed since 2026-12-14: the row seen on his own screen at 1.5 and at 2; it has been looked
-  at only as drawn from the theme's rows at the screen's size, not on a screen.
+- Owed since 2026-12-14: the row seen on his own screen at 1.5 and at 2. One letter has
+  been looked at in the desktop VM's shots at both, beside her on a window and on the
+  floor; a row of several and the puppy on duty only as drawn from the theme's rows.
 - Owed since 2026-12-14: a walk in from the screen's right edge keeping off the corner's
   things, under which it's drawn on its way to its seat.
 

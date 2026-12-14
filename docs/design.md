@@ -1199,8 +1199,11 @@ a letter once. Her plays go on beside them (Joel, 2026-12-14: "i don't
 want to disable the animals playing"): nothing she plays with lands on a
 letter, and the puppy's visit at play waits while the puppy is on duty,
 since there is one puppy. The margin holds both back while he types, so
-nothing comes up beside his keys. Where she's gone, in fullscreen, the
-overview or a shared screen, they're gone with her.
+nothing comes up beside his keys. On an empty workspace, where she sits on
+the screen's floor, they lie beside her there, up from below the screen's
+own edge, since what needs him needs him with nothing open. Where she's
+gone, in fullscreen, the overview or a shared screen, they're gone with
+her.
 
 What takes the keys appears on the next frame, a notice slides in from its
 corner, and a prompt's scrim fades in.

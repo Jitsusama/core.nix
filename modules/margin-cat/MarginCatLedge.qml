@@ -10,8 +10,10 @@
 // letters in a made thing's shades and the puppy in an animal's, each up
 // from behind the windows' edge and back down behind it, a frame each
 // time the screen draws while one moves and none at rest. They lie where
-// she sits, so where she's gone, in fullscreen, the overview or a shared
-// screen, they're gone with her, on the surface that draws her.
+// she sits, on her window or on the floor of an empty workspace, up there
+// from below the screen's own edge, so where she's gone, in fullscreen,
+// the overview or a shared screen, they're gone with her, on the surface
+// that draws her.
 pragma ComponentBehavior: Bound
 import qs
 import QtQuick
@@ -30,8 +32,9 @@ Item {
     required property real wide
     required property real air
     required property real across
-    // Her seat on the window she sits on and that window's tile, or null;
-    // and what she does now, as Letters.holds takes it.
+    // Her seat on the window she sits on, or on the floor, and that
+    // window's tile, or null; and what she does now, as Letters.holds
+    // takes it.
     required property var home
     required property var column
     required property var doing
@@ -207,8 +210,9 @@ Item {
         return Math.round(at * ratio) / ratio;
     }
 
-    // Drawn only above the windows' edge, so each comes up from behind it
-    // and goes back down behind it, never appearing in open space.
+    // Drawn only above the windows' edge, or the screen's on its floor,
+    // so each comes up from behind it and goes back down behind it, never
+    // appearing in open space.
     Item {
         width: ledge.width
         height: ledge.lies ? ledge.snapped(ledge.lies.edge) : 0
