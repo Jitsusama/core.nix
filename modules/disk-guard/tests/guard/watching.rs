@@ -149,12 +149,25 @@ enum Lies {
     Gone,
 }
 
+/// Where the disk of a case's home is watched, as a status names it.
+fn mount() -> String {
+    let home = Home::new();
+    let (mut guard, _) = watching(&home);
+    guard.step(&after(wall(), 0.0), &CALM).unwrap();
+    let status = home.status();
+    status["filesystems"][0]["path"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
 /// What a guard's process says of its folders' lookups, and of its
 /// going, in the case `named`, as it steps at each of `steps`, the
 /// seconds it comes at, how `folder` lies then and the room the
 /// measure reads, none failing it: each line by its kind, with the
-/// steps it counts, whether it warns and no date. None in the process
-/// that does the stepping.
+/// steps it counts, no date, and whether it warns, naming the folder
+/// and the disk by where it is watched where it holds one. None in
+/// the process that does the stepping.
 fn said_over(named: &str, folder: &str, steps: &[(f64, Lies, u64)]) -> Option<Vec<String>> {
     if std::env::var(SAYING).is_ok_and(|asked| asked == named) {
         let (home, start) = (Home::new(), wall());
@@ -181,6 +194,7 @@ fn said_over(named: &str, folder: &str, steps: &[(f64, Lies, u64)]) -> Option<Ve
     }
     let said = crate::quests_unread::said_in(&format!("watching::{named}"), SAYING, named);
     let warns = format!("{}disk-guard: ", disk_guard::WARNING_LEVEL);
+    let mount = mount();
     // What a line counts, without the date after it.
     let counted = |told: &str| match told.split_once(" went unread") {
         Some((counted, _)) => format!("{counted} went unread"),
@@ -189,14 +203,17 @@ fn said_over(named: &str, folder: &str, steps: &[(f64, Lies, u64)]) -> Option<Ve
     let kind = |line: &str| {
         let warned = line.starts_with(&warns);
         if let Some((_, lasts)) = line.split_once(" stays watched as the disk it lay on") {
-            let warned = warned && line.contains(&format!("/{folder}: "));
+            let warned = warned
+                && line.contains(&format!("/{folder}: "))
+                && line.contains(&format!("; {mount} stays watched"));
             let lasts = lasts.split(" since ").next().unwrap_or(lasts);
             Some(format!("held{lasts}, warned {warned}"))
-        } else if let Some((_, over)) = line.split_once(" are looked up again: ") {
+        } else if let Some((_, over)) = line.split_once(" fails no longer: ") {
             Some(format!("again: {}, warned {warned}", counted(over)))
         } else {
-            let (disk, over) = line.split_once(" is watched no longer: ")?;
-            let named = disk.contains("the disk watched at /");
+            let gone = " is watched no longer; its failures not said over: ";
+            let (disk, over) = line.split_once(gone)?;
+            let named = disk.ends_with(&format!("the disk watched at {mount}"));
             let over: Vec<_> = over.split("; ").map(counted).collect();
             Some(format!(
                 "gone, named {named}: {}, warned {warned}",
@@ -376,13 +393,14 @@ fn a_disk_unmeasured_still_is_said_to_go() {
 }
 
 // A device that fails does so for the lookup and the measure both,
-// and its disk goes once: one line says it, with what each missed.
+// and its disk goes once: one line says it, with what each missed,
+// the measure failing a step after the lookup here.
 #[test]
 fn a_disk_unfound_and_unmeasured_is_said_to_go_in_one_line() {
     use Lies::{Found, Gone, Unfound};
     let steps = [
         (0.0, Found, 10),
-        (5.0, Unfound, 0),
+        (5.0, Unfound, 10),
         (10.0, Unfound, 0),
         (15.0, Unfound, 0),
         (20.0, Gone, 0),
@@ -399,10 +417,31 @@ fn a_disk_unfound_and_unmeasured_is_said_to_go_in_one_line() {
         [
             "held, warned true",
             "gone, named true: looking up its folders, 3 steps went unread; unmeasured \
-             still, 3 steps went unread, warned true"
+             still, 2 steps went unread, warned true"
         ],
         "a disk whose lookup and measure both failed as its folder went wasn't said to \
          go in one line, with the steps each had failed"
+    );
+}
+
+// A folder removed takes its disk with it on any day: with nothing
+// of the disk failing, its going is no warning and no line.
+#[test]
+fn a_disk_watched_no_longer_with_nothing_failing_is_said_by_no_line() {
+    use Lies::{Found, Gone};
+    let steps = [(0.0, Found, 10), (5.0, Found, 10), (10.0, Gone, 10)];
+    let Some(said) = said_over(
+        "a_disk_watched_no_longer_with_nothing_failing_is_said_by_no_line",
+        "scratch",
+        &steps,
+    ) else {
+        return;
+    };
+    assert_eq!(
+        said,
+        Vec::<String>::new(),
+        "a disk whose folder went, with no lookup or measure of it failing, was said \
+         to go"
     );
 }
 

@@ -2562,9 +2562,11 @@ or launchd, and [`home.nix`][2] the account's.
   is gone lies on no disk, and a disk is held no longer once another
   answers where it was mounted (`src/daemon/watching.rs`). The guard
   says the failing lookup as a warning as it begins and a day on,
-  and plainly once the folders have been found for a minute. A disk
+  and plainly once no lookup has failed for a minute, whether the
+  folder was found or went. A disk
   watched no longer while either telling stood is said to go in one
-  warning, named by where it was watched and unmeasured still only
+  warning, named by where it was watched, with the failures nothing
+  said over, and unmeasured still only
   where its last measure failed. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
