@@ -269,18 +269,22 @@ in
   # animals' 24, so a row of them is level whichever are true. And every
   # made thing, the letter too, is drawn only in letters the shell has a
   # shade for (modules/quickshell/home.nix's `made`), since one it has
-  # none for would be drawn in the voice, as an animal.
+  # none for would be drawn in the voice, as an animal. Read from the
+  # drawings themselves (things.nix), so one added there is held whether or
+  # not anybody names it here.
   every-corner-thing-stands-one-height =
     let
-      glyphs = import ./glyphs.nix { inherit lib; };
+      things = import ./things.nix;
       cells = lib.stringToCharacters;
       known = cells ".#=@+'o!vw";
       clear = row: lib.all (cell: cell == ".") (cells row);
-      above = name: lib.lists.findFirstIndex (row: !clear row) null glyphs.${name}.pixels;
-      uneven = lib.filter (name: above name != 2) cornerThings;
-      unknown = lib.filter (
-        name: !lib.all (row: lib.all (cell: lib.elem cell known) (cells row)) glyphs.${name}.pixels
-      ) (cornerThings ++ [ "letter" ]);
+      above = rows: lib.lists.findFirstIndex (row: !clear row) null rows;
+      uneven = lib.attrNames (lib.filterAttrs (name: rows: name != "letter" && above rows != 2) things);
+      unknown = lib.attrNames (
+        lib.filterAttrs (
+          _: rows: !lib.all (row: lib.all (cell: lib.elem cell known) (cells row)) rows
+        ) things
+      );
       said = "another height ${builtins.toJSON uneven}, a letter with no shade ${builtins.toJSON unknown}";
     in
     holds "every-corner-thing-stands-one-height"
