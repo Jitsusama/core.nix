@@ -350,7 +350,24 @@ fn a_session_that_never_begins_again_under_a_lone_buffer_ends_the_window_after_t
     went_with(woken_at(&mut opened, passed).as_ref(), 0);
 }
 
-
+#[test]
+fn a_session_that_ends_at_once_under_a_lone_buffer_ends_the_window_as_it_did() {
+    // A join that ran less than a while joined a session that was
+    // over already, or one he quit as he opened it.
+    let mut opened = opened_in("echo ready; read -r go; exit 0", (60, 15));
+    opened.until("ready");
+    let gate = turned("GATE01", "Gate on a Room", "moving", 10);
+    node_says(&mut opened, &[gate]);
+    opened.window.joined.write(b"\n".to_vec());
+    let ended = loop {
+        let told = opened.told.recv_timeout(PATIENCE);
+        let told = told.expect("the join shown never ended");
+        if let Some(ended) = opened.window.hear(told).expect("it hears") {
+            break ended;
+        }
+    };
+    went_with(Some(&ended), 0);
+}
 
 #[test]
 fn a_join_made_again_that_ends_before_it_has_run_a_while_is_made_once_more() {
