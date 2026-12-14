@@ -52,8 +52,11 @@ async fn a_piece_refused_the_count_shuts_the_feed_so_the_send_after_it_fails() {
 // send beside it finds the feed full. That bounds what waits in
 // the feed alone, as a count of pieces. What a node has read of a
 // run's input and the run has yet to take waits ahead of the feed
-// and is bound apart, in bytes: each line to `LINE_MOST`, and all
-// that waits to the run's whole input, `INPUT_MOST`.
+// as pieces, and is bound apart, in bytes: the line being read to
+// a byte past `LINE_MOST`, and the pieces together to what the
+// run's ask said its input is, `INPUT_MOST` at the most. How many
+// pieces wait is bound by those bytes alone, a piece being one
+// byte at the least.
 #[tokio::test]
 async fn a_feed_holds_one_piece_so_a_send_beside_it_finds_it_full() {
     let (feeder, _pieces, _taken) = counted_with_a_piece_waiting().await;
@@ -70,10 +73,13 @@ async fn a_feed_holds_one_piece_so_a_send_beside_it_finds_it_full() {
 // the turn that piece is taken, before a send that waits runs
 // again; and the channel under the feed refuses a send it had
 // handed the freed place once the feed is shut. So each of two
-// that wait fails, none is let in, nothing more is handed on,
-// nothing is counted, and a send after them fails. A runtime of
-// more threads may run a send between the take and the shut, so
-// the case holds none of this there and says so.
+// that wait fails, none of them let in, and a send after them
+// fails. The take after them is answered that the feed ended, as
+// every take is once the record has the count, so it holds that
+// the feed stays shut and nothing of the sends; and the count
+// stays at nothing, which holds that the refused piece is none of
+// it. A runtime of more threads may run a send between the take
+// and the shut, so the case holds none of this there and says so.
 #[tokio::test]
 async fn the_sends_that_wait_behind_a_refused_piece_fail_and_none_is_let_in() {
     assert_eq!(
@@ -119,7 +125,7 @@ async fn the_sends_that_wait_behind_a_refused_piece_fail_and_none_is_let_in() {
     }
     for (sent, piece) in behind.into_iter().zip(["efgh", "ijkl"]) {
         let Ok(ended) = tokio::time::timeout(PATIENCE, sent).await else {
-            panic!("wanted the send of {piece} ended, and it waits on a shut feed");
+            panic!("wanted the send of {piece} ended, and it did not end in {PATIENCE:?}");
         };
         let let_in = match ended {
             Ok(let_in) => let_in,
@@ -134,7 +140,7 @@ async fn the_sends_that_wait_behind_a_refused_piece_fail_and_none_is_let_in() {
     assert_eq!(
         tokio::time::timeout(PATIENCE, pieces.recv()).await,
         Ok(None),
-        "wanted nothing handed on once the sends that waited had failed"
+        "wanted the take after the sends that waited answered that the feed ended"
     );
     let after = tokio::time::timeout(PATIENCE, feeder.send(Some(b"mnop".to_vec()))).await;
     assert!(
@@ -144,7 +150,6 @@ async fn the_sends_that_wait_behind_a_refused_piece_fail_and_none_is_let_in() {
     assert_eq!(
         taken.ended(),
         0,
-        "wanted no byte counted: the refused piece is none of the count, and no send \
-         behind it was let in"
+        "wanted no byte counted: a piece refused the count is none of it"
     );
 }
