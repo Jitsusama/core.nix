@@ -41,7 +41,9 @@ pub fn asks(
             let session = sessions
                 .iter()
                 .find(|session| session.id == *id && session.machine == here)
-                .ok_or_else(|| format!("{id} no longer runs here, so it isn't put to sleep"))?;
+                .ok_or_else(|| {
+                    format!("{id} no longer runs on {here}, so it isn't put to sleep")
+                })?;
             let who = &session.address;
             match session.state {
                 State::Idle => {}
