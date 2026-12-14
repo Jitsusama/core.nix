@@ -7397,10 +7397,11 @@ def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(
         shell.step_in()
         shell.launcher_until(lambda shown: "Asking Quest" in shown["rows"])
         shell.down_to("Asking Quest")
-        # The row is the daemon's and leads with its Answer until the shell's own record of
-        # the session comes, which on a loaded machine is after the row is listed: read at
-        # once, its foot said answer (VQWU3R's gate, 2026-12-14). A row never made again
-        # as its session comes ends this wait.
+        # The row is the daemon's and leads with its Answer, and the shell's own record of
+        # the session comes after the row is listed on a loaded machine: its foot said
+        # answer until then (VQWU3R's gate, 2026-12-14). It says go to before the record
+        # comes as after, which the case pressing Return in that moment holds, so this
+        # waits only on the cursor's row being read.
         shell.launcher_until(lambda shown: (shown["selected"] or {}).get("verb") == "go to")
         listed = cast("Json", shell.showing()["selected"])
         assert (listed["verb"], listed["note"], listed["hue"]) == (
@@ -8419,6 +8420,69 @@ def test_a_cells_page_made_before_the_sessions_were_heard_goes_to_its_session(
         (PRESENCE / "earlyq.json").unlink(missing_ok=True)
         shell.close_launcher()
         left_the_node("s-earlyq")
+
+
+def test_an_asking_cells_return_before_its_session_is_heard_goes_to_it_and_into_no_page(
+    shell: Shell,
+) -> None:
+    """Return on an asking cell's row, pressed before its session is heard, is a Go To.
+
+    The row is the daemon's and leads with its Answer, served as a step into the cell's
+    page, and the shell made that Return its own only of a session it held: in its first
+    moments it holds none, so the foot said answer and Return stepped into the page, which
+    answers nothing (B3QV1X's ruling, 2026-12-14). The node is held stopped as the shell
+    starts, so the cell is listed with no session heard: its foot and its drawer's line
+    both say Go To, and Return is that Go To, which has nowhere to go yet and says so, no
+    page stepped into. Once the node goes on and the sessions are heard, the same row is
+    made again: this one's ask has a choice to pick, so its foot and its drawer's line say
+    Answer.
+    """
+    since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    choices = [{"value": "north", "label": "The North Berth"}]
+    ask = {"question": "Which berth?", "choices": choices, "allowOther": False}
+    wants = {"kind": "question", "since": since, "said": "Which berth?", "ask": ask}
+    lay("BERTHQ", "Berthing Quest", {"state": "listening", "busy": False, "wants": wants})
+    try:
+        found(shell, "berthing quest", "Berthing Quest")
+        shell.close_launcher()
+        with launcher_on_niri.stopped(NODE_RAN[-1]):
+            shell.restart()
+            launcher_on_niri.warmed(shell)
+            early = found(shell, "berthing quest", "Berthing Quest")
+            assert early["verb"] == "go to", f"its foot says another Return than Go To: {early}"
+            assert early["told"][:1] == ["\u21b5 go to"], early
+            shell.launcher_until(rested_on("Berthing Quest"))
+            named = [str(act) for act in shell.showing()["drawer"]["acts"]]
+            assert named[:1] == ["\u21b5 Go To"], f"its drawer's line says another Return: {named}"
+            assert "Answer" not in named, named
+            pressed = shell.mark()
+            shell.send_key("ret")
+            # Judged on the reading the wait passed on, not on a later one.
+            seen: list[Json] = []
+
+            def said_unheard(shown: Json) -> bool:
+                foot = " ".join(shown["saying"]).replace("\xa0", " ")
+                if shown["open"] and UNHEARD_YET in foot:
+                    seen.append(shown)
+                return bool(seen)
+
+            shell.launcher_until(said_unheard)
+            assert seen[0]["held"][-1:] != ["Berthing Quest"], (
+                f"Return stepped into the cell's page: {seen[0]['held']}"
+            )
+            journal_says(shell, pressed, went_nowhere("BERTHQ", "opened"))
+            shell.close_launcher()
+        found(shell, "berthing quest", "Berthing Quest")
+        shell.launcher_until(lambda shown: (shown["selected"] or {}).get("verb") == "answer")
+        shell.launcher_until(rested_on("Berthing Quest"))
+        heard = shell.showing()
+        assert heard["selected"]["told"][:1] == ["\u21b5 answer"], heard["selected"]
+        named = [str(act) for act in heard["drawer"]["acts"]]
+        assert named[:1] == ["\u21b5 Answer"], f"its drawer's line says another Return: {named}"
+    finally:
+        (PRESENCE / "berthq.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-berthq")
 
 
 def test_dd_on_sessions_to_reopen_in_for_you_puts_the_last_boots_off(shell: Shell) -> None:

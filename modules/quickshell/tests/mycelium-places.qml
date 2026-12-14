@@ -942,9 +942,32 @@ ShellRoot {
         Expect.expect("each made from the machine its ask names",
             made.includes("verb:machines:start ") && made.includes("verb:machines:update "),
             made.join(", "));
+        oneRemade();
         unsaidActs();
         root.waiting = "the shut watch";
         theLauncher.open = false;
+    }
+
+    // One row let go by its key is made again with its acts as it's next read, which is
+    // how Agents has the Return of a cell whose session came late made anew, and the rows
+    // beside it are kept as made.
+    function oneRemade() {
+        const answers = () => made.filter(one => one === "verb:agent:answer REEF01").length;
+        const reef = named(places.rowsOf("cells"), "Chart the Reef");
+        const tide = named(places.rowsOf("cells"), "Tide Tables");
+        const before = answers();
+        Expect.same("a row named by its key is let go, and one not made lets none go",
+            [places.remadeAt("cells", ["row:cells:cell:REEF01"]),
+                places.remadeAt("cells", ["row:cells:cell:NONE01"])], [1, 0]);
+        const again = named(places.rowsOf("cells"), "Chart the Reef");
+        Expect.same("it is made again with its Return's act, the row beside it kept",
+            [again !== reef, again.returns?.key, answers() > before,
+                named(places.rowsOf("cells"), "Tide Tables") === tide],
+            [true, "verb:agent:answer", true, true]);
+        Expect.same("a place says whether it serves a row by a key",
+            [places.serves("cells", "row:cells:cell:REEF01"),
+                places.serves("cells", "row:cells:cell:NONE01"),
+                places.serves("cell/NONE01", "row:cells:cell:REEF01")], [true, false, false]);
     }
 
     // An act the shell has no words for is on no row, and where it was Return's, Return

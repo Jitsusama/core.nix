@@ -862,6 +862,25 @@ Scope {
             moved += 1;
         return gone;
     }
+    // The rows named of one place are let go with the acts kept for them, the rest kept as
+    // made, so each is made again as it's next read: for a maker that knows which rows read
+    // what has come since, as Agents does those made before their session was heard. Says
+    // how many it let go.
+    function remadeAt(place, keys) {
+        const ready = place === top.place ? top : watched[place];
+        if (actsHeld[place] !== undefined)
+            for (const key of keys)
+                delete actsHeld[place][key];
+        const gone = ready?.letGo(keys) ?? 0;
+        if (gone > 0)
+            moved += 1;
+        return gone;
+    }
+    // Whether a place serves a row by this key now.
+    function serves(place, key) {
+        const ready = place === top.place ? top : watched[place];
+        return ready?.held?.[key] !== undefined;
+    }
     // Every row made is let go, so each is made again as it's next read, from what its
     // making reads as that now stands: the launcher's own row lent for it, or the session
     // an act of the shell's is made of. Says how many it let go.
