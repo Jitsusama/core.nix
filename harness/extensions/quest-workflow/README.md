@@ -410,6 +410,14 @@ shipped and tested.
   shown in (see the terminal library's README). `reopen-sessions`
   refuses `machine` and `needs`: it reopens this machine's saved
   sessions.
+- **Who is behind a spawn**: a start the node is asked for says
+  the person is behind the session that spawns, where that
+  session holds a line of theirs or they asked its start
+  themselves (`verbs/spawn-behind.ts`), as a sprout's start does.
+  The session it starts may then act in their name as its
+  starter may. One started on that word says nothing with a
+  spawn of its own, so it goes one start and no further. A spawn
+  that opens a window and asks no node says nothing.
 - **Held by default**: a plain `spawn` naming no machine or needs
   asks the node where work needing nothing goes, and starts held
   there, this machine included, so a session runs as a cell of the
