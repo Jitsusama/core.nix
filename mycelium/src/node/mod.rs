@@ -63576,29 +63576,8 @@ exec sleep 30 >/dev/null 2>&1
         store
             .put_machine(&facts::Machine {
                 declared: Some(crate::declared::Declared {
-                    kept_lively: None,
-                    pi_fences_itself: false,
-                    takes_carries: false,
-                    kept: crate::declared::Kept::No,
-                    reach: Vec::new(),
-                    probes: BTreeMap::new(),
-                    outlives: Vec::new(),
                     costs_money: true,
-                    taints: Vec::new(),
-                    cores: None,
-                    agents: BTreeMap::new(),
-                    leaves_at: None,
-                    within: None,
-                    hosts: Vec::new(),
-                    fence: None,
-                    basin: None,
-                    sessions_at_most: None,
-                    needs_in: Vec::new(),
-                    prefers_in: Vec::new(),
-                    trees: None,
-                    carry_takes: None,
-                    starts_carried: crate::declared::StartsCarried::No,
-                    arrives_fenced: crate::declared::ArrivesFenced::No,
+                    ..crate::declared::Declared::default()
                 }),
                 ..facts::measure("kestrel", &facts::Sources::nowhere())
             })
@@ -72258,29 +72237,8 @@ esac
         store
             .put_machine(&facts::Machine {
                 declared: Some(crate::declared::Declared {
-                    kept_lively: None,
-                    pi_fences_itself: false,
-                    takes_carries: false,
-                    kept: crate::declared::Kept::No,
-                    reach: Vec::new(),
-                    probes: BTreeMap::new(),
-                    outlives: Vec::new(),
                     costs_money: true,
-                    taints: Vec::new(),
-                    cores: None,
-                    agents: BTreeMap::new(),
-                    leaves_at: None,
-                    within: None,
-                    hosts: Vec::new(),
-                    fence: None,
-                    basin: None,
-                    sessions_at_most: None,
-                    needs_in: Vec::new(),
-                    prefers_in: Vec::new(),
-                    trees: None,
-                    carry_takes: None,
-                    starts_carried: crate::declared::StartsCarried::No,
-                    arrives_fenced: crate::declared::ArrivesFenced::No,
+                    ..crate::declared::Declared::default()
                 }),
                 ..facts::measure("wren", &facts::Sources::nowhere())
             })

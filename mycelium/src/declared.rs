@@ -2163,33 +2163,14 @@ mod tests {
         assert_eq!(
             read(&file),
             Some(Declared {
-                pi_fences_itself: false,
-                takes_carries: false,
-                starts_carried: StartsCarried::No,
-                arrives_fenced: ArrivesFenced::No,
-                kept: Kept::No,
                 reach: vec!["home".to_owned(), "internet".to_owned()],
-                probes: BTreeMap::new(),
                 outlives: vec![Outlives::WindowClose, Outlives::NodeRestart],
-                costs_money: false,
                 taints: vec![Taint {
                     key: "person-works".to_owned(),
                     effect: Effect::PreferNot,
                     why: "its person works here".to_owned(),
                 }],
-                cores: None,
-                agents: BTreeMap::new(),
-                leaves_at: None,
-                within: None,
-                hosts: Vec::new(),
-                fence: None,
-                basin: None,
-                sessions_at_most: None,
-                kept_lively: None,
-                needs_in: Vec::new(),
-                prefers_in: Vec::new(),
-                trees: None,
-                carry_takes: None,
+                ..Declared::default()
             }),
             "it reads as declared"
         );
@@ -2755,29 +2736,8 @@ mod tests {
     #[test]
     fn a_machine_that_costs_money_leaves_or_reaches_a_guarded_network_is_a_worker() {
         let lasting = Declared {
-            pi_fences_itself: false,
-            takes_carries: false,
-            starts_carried: StartsCarried::No,
-            arrives_fenced: ArrivesFenced::No,
-            kept: Kept::No,
             reach: vec!["home".to_owned(), "internet".to_owned()],
-            probes: BTreeMap::new(),
-            outlives: Vec::new(),
-            costs_money: false,
-            taints: Vec::new(),
-            cores: None,
-            agents: BTreeMap::new(),
-            leaves_at: None,
-            within: None,
-            hosts: Vec::new(),
-            fence: None,
-            basin: None,
-            sessions_at_most: None,
-            kept_lively: None,
-            needs_in: Vec::new(),
-            prefers_in: Vec::new(),
-            trees: None,
-            carry_takes: None,
+            ..Declared::default()
         };
         assert!(
             !lasting.given_as_worker(&Guarded::of(&["cove"])),
