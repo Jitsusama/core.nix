@@ -41,12 +41,12 @@ const SAID_STEP = /^[\w.-]+$/u;
 // page on the web is held to; its path, after the slash that opens it, is read apart from
 // what follows a question mark or a hash.
 const SITE = /^http:\/\/sites\.localhost:8484\/([^\s\\@?#]*)(?:[?#][^\s\\@]*)?$/u;
-// Whether a browser asks for such a path as one that begins with a second slash, which the
-// sites may answer by sending the browser on to a host named as what follows it: one that
-// begins with one, holds two together, or has a step that opens with a dot, written out or
-// as %2e, since a browser folds a step of dots away before it asks and what is left may
-// begin with two.
-const FOLDS = /^[/.]|\/[/.]|%2[eE]/u;
+// Whether such a path holds a step with nothing in it: it begins with a second slash or
+// holds two together. A browser may ask for one as a path begun by two slashes, at once or
+// once it has folded the steps of dots ahead of them away, and the sites may answer that by
+// sending the browser on to a host named as what follows them. A step of dots alone makes
+// no such path, since folding takes steps away and leaves none empty, so it opens.
+const EMPTY_STEP = /^\/|\/\//u;
 // A pull request's address, as ForYou.js's pointsAt reads one, and what a want may call
 // its look.
 const PULL = /^[a-z]+:\/\/[^/]+\/[^/]+\/[^/]+\/pull\/\d+/u;
@@ -66,7 +66,7 @@ function unseen(code) {
 // goes to the pi session, and does nothing").
 function sitePage(target) {
     const read = typeof target === "string" ? SITE.exec(target) : null;
-    return read !== null && !FOLDS.test(read[1]);
+    return read !== null && !EMPTY_STEP.test(read[1]);
 }
 
 // What a look at `target` is, which its session called `kind`: a page where the target is
