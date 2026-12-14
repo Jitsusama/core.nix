@@ -43,10 +43,11 @@ const LIST_PARTS = 3;
 const PAGE_LINK_PARTS = 3;
 
 // The places under each of the daemon's lists that stand alone, by the
-// list's name: `health/links`, `machines/idle`.
+// list's name: `footprint/disk`, `machines/idle`. Health has none: each of
+// its checks steps to the place its trouble is in.
 const UNDER = {
     footprint: ["machines", "disk"],
-    health: ["links"],
+    health: [],
     machines: ["idle", "away", "holding"]
 };
 

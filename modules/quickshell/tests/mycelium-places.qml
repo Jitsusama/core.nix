@@ -592,20 +592,21 @@ ShellRoot {
     property var healthRow: null
     function health() {
         const rows = root.healthRow.verbs();
-        if (rows.length < 11)
+        if (rows.length < 10)
             return;
         Expect.same("a place watched while the node is away says so in the field's ask",
             places.headSaid, "tide not answering \u00b7 12 min");
         Expect.same("Health's checks in the daemon's order, then its act", names(rows), ["Cells",
-            "Machines", "Links", "Queue", "Receptors", "Starts", "Carried", "Budgets", "Spec",
+            "Machines", "Queue", "Receptors", "Starts", "Carried", "Budgets", "Spec",
             "Asked For", "Pause All Agents"]);
         Expect.same("a check steps to the lens or the part its trouble is in",
-            [rows[0].watches, rows[0].list, rows[1].watches, rows[2].watches],
-            ["lens/standing/stuck", true, "machines", "health/links"]);
+            [rows[0].watches, rows[0].list, rows[1].watches],
+            ["lens/standing/stuck", true, "machines"]);
         Expect.expect("one of the launcher's own places is asked of Agents",
             ["jobs", "receptors", "spend", "asked"].every(name =>
                 lends.includes(`{"collection":"${name}"}`))
-            && lends.includes("{\"own\":\"carried\"}") && lends.includes("{\"own\":\"spec\"}"),
+            && lends.includes("{\"own\":\"carried\"}") && lends.includes("{\"own\":\"spec\"}")
+            && lends.includes("{\"collection\":\"spend\",\"budget\":\"plan\"}"),
             lends.join(" "));
         Expect.same("Pause All Agents is Agents' own to do, never sent as served",
             [named(rows, "Pause All Agents").returns?.key, made.includes("agents:pause-all ")],

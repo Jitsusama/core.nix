@@ -35,12 +35,12 @@ QtObject {
             "machines/away", "machines/holding", "machine/heron", "machine/heron/networks",
             "machine/heron/machines", "network/ties.reef02/networks",
             "network/ties.reef02/machines", "cell/TIDE01/networks", "cell/TIDE01/started",
-            "health", "health/links",
-            "footprint",
+            "health", "footprint",
             "footprint/machines", "footprint/disk"])
             Expect.expect(`the daemon serves ${place}`, Mycelium.served(place), "not served");
         for (const place of ["", "cell", "cell/", "cell/TIDE01/page", "networks/rest", "spend",
-            "machines/heron", "health/cells", "quest/QEST-20261203-TIDE01", "cells/TIDE01",
+            "machines/heron", "health/cells", "health/links", "quest/QEST-20261203-TIDE01",
+            "cells/TIDE01",
             "lens", "lens//moving", "cell/TIDE01/machines", "machine/heron/cells",
             "network//machines"])
             Expect.expect(`the daemon serves no ${JSON.stringify(place)}`,
