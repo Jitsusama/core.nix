@@ -214,7 +214,9 @@ fn said(look: &Look, on: On, room: usize) -> Vec<Row> {
     }
     side.part();
     side.say(Tone::Muted, 0, &look.by);
+    // A question points at nothing but its cell, named already.
     let whole = broken(&look.target, room.max(1)).into_iter();
+    let whole = whole.filter(|line| !line.is_empty());
     side.rows
         .extend(whole.map(|line| Row::Said(Tone::Text, 0, line)));
     if look.kind == Kind::File {

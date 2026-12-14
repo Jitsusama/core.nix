@@ -507,6 +507,9 @@ pub enum Does {
     Browse,
     /// The finder floats on what cells point him at.
     Looks,
+    /// The node is asked what the cell shown asks him, whose
+    /// answers float once it has said.
+    Answers,
     /// What could finish the name being typed after a command is
     /// offered to the command line, which writes the first of them,
     /// or the last: every cell, or the buffers alone.

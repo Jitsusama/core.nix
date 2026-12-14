@@ -15,6 +15,9 @@ pub enum Kind {
     /// Something on the session's own machine that the want carries
     /// nothing of: a path, a diff or a terminal there.
     There,
+    /// The question its session asks him (asked.rs): it points at
+    /// its own cell, and is listed among no looks.
+    Asked,
 }
 
 impl Kind {
@@ -25,6 +28,7 @@ impl Kind {
             Self::File => "file",
             Self::Here => "file on this machine",
             Self::There => "on its machine",
+            Self::Asked => "question",
         }
     }
 }

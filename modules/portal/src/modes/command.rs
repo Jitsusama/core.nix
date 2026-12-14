@@ -67,6 +67,9 @@ enum Runs {
     /// the keys its own: no command of Vim's, so it's named by a
     /// capital as a command of his own is there.
     Looks,
+    /// Floats the answers to what the cell shown asks him, once the
+    /// node has said them: named by a capital, as `:Looks` is.
+    Answers,
     /// Shows what the row under the bar has told him, the oldest
     /// first, as `:messages` shows what his editor has.
     Messages,
@@ -121,7 +124,7 @@ const fn known(whole: &'static str, short: &'static str, says: &'static str, run
 /// The commands the command line knows, in the order its menu lists
 /// them. Two that do one thing are Vim's two names for it, and the
 /// menu lists the first alone.
-const COMMANDS: [Known; 22] = [
+const COMMANDS: [Known; 23] = [
     known("quit", "q", "closes", Runs::Closes),
     known("nohlsearch", "noh", "unlights", Runs::Unlights),
     known("ls", "ls", "lists", Runs::Lists),
@@ -142,6 +145,7 @@ const COMMANDS: [Known; 22] = [
     known("restart", "rest", "starts it again", Runs::Restarts),
     known("Sprout", "Sp", "sprouts", Runs::Sprouts),
     known("sprout", "sprout", "sprouts", Runs::Sprouts),
+    known("Answer", "An", "answers what it asks", Runs::Answers),
     known("Record", "Rec", "shows history", Runs::Records),
     known("Looks", "Lo", "lists looks", Runs::Looks),
 ];
@@ -765,7 +769,7 @@ impl Modes {
             // A command of the window's own that loses nothing takes
             // no `!`, as one his editor is given with no `-bang`
             // takes none. Vim's own words for it.
-            Some(Runs::Records | Runs::Messages) if rest.starts_with('!') => {
+            Some(Runs::Records | Runs::Messages | Runs::Answers) if rest.starts_with('!') => {
                 self.note = Some(parts(&["E477: No ! allowed"]));
                 vec![]
             }
@@ -817,6 +821,12 @@ impl Modes {
             Some(Runs::Lists) => self.floated(Does::Buffers),
             Some(Runs::Browses) => self.floated(Does::Browse),
             Some(Runs::Looks) => self.floated(Does::Looks),
+            // Over a list it takes the finder away: its answers
+            // float over the cell shown, once the node says them.
+            Some(Runs::Answers) => {
+                self.mode = Mode::Normal;
+                vec![Does::Answers]
+            }
             Some(Runs::Ends { last }) => vec![Does::Edge { last }],
         }
     }

@@ -132,17 +132,29 @@ impl<Out: Write> Window<Out> {
     /// keys that float the next: that one holds nothing as old.
     /// Where no finder floats and a key of his came to the cell
     /// shown, the answer is what that cell
-    /// points him at (finding/pointing.rs), read once.
+    /// points him at (finding/pointing.rs), read once; and where
+    /// he asked for the answers to what that cell asks, it is
+    /// those (finding/asking.rs).
     fn gathered(&mut self, sessions: Option<Vec<Value>>) {
-        let came = self.beheld.came.take();
+        let shown = |address: Option<String>| address.as_deref() == Some(&self.cell.address);
+        let came = shown(self.beheld.came.take());
+        let asks = shown(self.beheld.asks.take()) && self.sought().is_none();
         let Some(sessions) = sessions else {
+            if asks {
+                self.asks_unsaid();
+            }
             return;
         };
         if self.sought().is_some() {
             self.finding.lines = Some(sessions);
             self.found_again();
-        } else if came.as_deref() == Some(&self.cell.address) {
+            return;
+        }
+        if came {
             self.sees_what_it_came_for(&sessions);
+        }
+        if asks {
+            self.floats_what_it_asks(sessions);
         }
     }
 

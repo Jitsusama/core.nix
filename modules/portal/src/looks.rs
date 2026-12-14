@@ -28,6 +28,7 @@ use terminal_kit::layout::one_line;
 use crate::cells;
 
 pub mod answer;
+pub mod asked;
 mod here;
 mod kind;
 pub mod offers;
@@ -327,6 +328,7 @@ pub fn said(look: &Look) -> String {
             "nothing here opens a file's words: they are whole beside the list".to_owned()
         }
         Kind::There => "nothing to open here: it's on its cell's machine".to_owned(),
+        Kind::Asked => "nothing to go to: the cell that asks is gone".to_owned(),
     }
 }
 
@@ -342,7 +344,7 @@ pub fn opens(look: &Look) -> Option<&str> {
     let opens = match look.kind {
         Kind::Pull | Kind::Page => plain(target),
         Kind::Here => here::holds(target),
-        Kind::File | Kind::There => false,
+        Kind::File | Kind::There | Kind::Asked => false,
     };
     let fits = target.chars().count() <= crate::opener::MOST;
     (opens && fits).then_some(target)
@@ -609,7 +611,7 @@ mod tests {
     /// A session's record cut to some fields as the node cuts one:
     /// its key and its kind, and what stands at each path of
     /// dotted steps, whole.
-    fn cut_to(record: &Value, fields: &[&str]) -> Value {
+    pub(super) fn cut_to(record: &Value, fields: &[&str]) -> Value {
         let mut kept = json!({"key": record["key"], "kind": record["kind"]});
         for field in fields {
             let held = field.split('.').fold(record, |held, step| &held[step]);

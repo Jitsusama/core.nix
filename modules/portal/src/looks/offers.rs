@@ -16,8 +16,8 @@
 use serde_json::Value;
 use terminal_kit::layout::one_line;
 
-use super::Look;
 use super::answer::{self, Named};
+use super::{Kind, Look};
 
 /// The most answers a look offers, as the harness holds them and his
 /// launcher lists them: a look that says more is read no further.
@@ -53,6 +53,11 @@ pub struct Choice {
 /// with the look before it listed its answers.
 const OPEN_IT: &str = "Open it";
 
+/// What it reads where the list is a session's own question's
+/// (asked.rs): nothing of one opens, and Return there goes to the
+/// cell that asks.
+const GO_TO_IT: &str = "Go to its cell";
+
 /// One row of a look's own list, a level in from the looks: what
 /// Return does with the look there.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -67,10 +72,14 @@ pub struct Offer {
 
 impl Offer {
     /// What the row reads: the choice's label, or that it opens the
-    /// look.
+    /// look, or goes to the cell of a question.
     pub fn says(&self) -> &str {
         let choice = self.pick.and_then(|nth| self.look.offers.choices.get(nth));
-        choice.map_or(OPEN_IT, |choice| &choice.label)
+        let first = match self.look.kind {
+            Kind::Asked => GO_TO_IT,
+            _ => OPEN_IT,
+        };
+        choice.map_or(first, |choice| &choice.label)
     }
 }
 

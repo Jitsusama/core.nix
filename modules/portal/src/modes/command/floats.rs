@@ -1,4 +1,5 @@
-//! The commands that float a list hand the keys to it.
+//! The commands that float a list hand the keys to it, but the one
+//! whose list floats only once the node has said what it holds.
 
 use std::slice::from_ref;
 
@@ -30,5 +31,35 @@ fn ls_gives_the_keys_to_the_list_of_buffers_and_explore_to_the_list_of_every_cel
         pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(ran(&mut modes, line), [floats], ":{line} over a list");
         assert_eq!(modes.mode, Mode::Listed(String::new()), ":{line}");
+    }
+}
+
+#[test]
+fn answer_asks_for_what_the_cell_asks_and_leaves_the_keys_in_normal() {
+    for line in ["Answer", "An", "Ans"] {
+        let mut modes = normal();
+        assert_eq!(ran(&mut modes, line), [Does::Answers], ":{line}");
+        assert_eq!(modes.mode, Mode::Normal, ":{line} floated a list");
+        assert_eq!(modes.note, None, "what :{line} says");
+        // Over a list it takes that list away: its own floats over
+        // the cell shown.
+        let mut modes = normal();
+        pressed(&mut modes, &[letter(' '), letter('f'), letter('g')]);
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
+        assert_eq!(
+            ran(&mut modes, line),
+            [Does::Answers],
+            ":{line} over a list"
+        );
+        assert_eq!(modes.mode, Mode::Normal, ":{line} left the list");
+    }
+    // It takes nothing after it and no `!`, in Vim's own words.
+    for (line, says) in [
+        ("Answer yes", "E488: Trailing characters: yes"),
+        ("Answer!", "E477: No ! allowed"),
+    ] {
+        let mut modes = normal();
+        assert_eq!(ran(&mut modes, line), [], ":{line} asked");
+        assert_eq!(modes.note, Some(vec![says.to_owned()]), ":{line}");
     }
 }
