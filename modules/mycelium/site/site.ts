@@ -197,16 +197,19 @@ function takeNetwork(name: string): void {
   draw();
 }
 
+/** A key that is the browser's by itself: Shift, and a function key, as F5 is. */
+const BROWSERS = /^(Shift|F\d+)$/u;
+
 /**
  * Ends the wait on a network the node doesn't tell, at his first act, a key, a press or a
  * turn of the wheel: word of it that came later would aim again a view his hands have
- * since moved. A key held with another that the browser takes, as to load the page again,
- * is no act on the map.
+ * since moved. A key the browser takes is no act on the map: one held with another, or a
+ * function key, as either way of loading the page again is.
  */
 function acted(event: Event): void {
   const aside =
     event instanceof KeyboardEvent &&
-    (event.altKey || event.ctrlKey || event.metaKey || event.key === "Shift");
+    (event.altKey || event.ctrlKey || event.metaKey || BROWSERS.test(event.key));
   const waits = network !== null && now !== undefined && web !== undefined;
   if (!aside && waits && holding() === undefined) {
     network = null;
