@@ -50,9 +50,10 @@ async fn a_piece_refused_the_count_shuts_the_feed_so_the_send_after_it_fails() {
 
 // A feed holds one piece and no more: with one piece let in, a
 // send beside it finds the feed full. That bounds what waits in
-// the feed alone, as a count of pieces. What reads a run's input
-// ahead of its feed is bound apart, and in bytes: a node's socket
-// reads a line that carries a piece to `LINE_MOST` of them.
+// the feed alone, as a count of pieces. What a node has read of a
+// run's input and the run has yet to take waits ahead of the feed
+// and is bound apart, in bytes: each line to `LINE_MOST`, and all
+// that waits to the run's whole input, `INPUT_MOST`.
 #[tokio::test]
 async fn a_feed_holds_one_piece_so_a_send_beside_it_finds_it_full() {
     let (feeder, _pieces, _taken) = counted_with_a_piece_waiting().await;
@@ -67,10 +68,19 @@ async fn a_feed_holds_one_piece_so_a_send_beside_it_finds_it_full() {
 // that is refused. On a runtime of one thread, the only kind this
 // crate builds and the kind this case runs on, the feed is shut in
 // the turn that piece is taken, before a send that waits runs
-// again: each of two that wait fails, none is let in, nothing more
-// is handed on, nothing is counted, and a send after them fails.
+// again; and the channel under the feed refuses a send it had
+// handed the freed place once the feed is shut. So each of two
+// that wait fails, none is let in, nothing more is handed on,
+// nothing is counted, and a send after them fails. A runtime of
+// more threads may run a send between the take and the shut, so
+// the case holds none of this there and says so.
 #[tokio::test]
 async fn the_sends_that_wait_behind_a_refused_piece_fail_and_none_is_let_in() {
+    assert_eq!(
+        tokio::runtime::Handle::current().runtime_flavor(),
+        tokio::runtime::RuntimeFlavor::CurrentThread,
+        "wanted a runtime of one thread: what this case holds is held of no other"
+    );
     let (feeder, mut pieces, taken) = counted_with_a_piece_waiting().await;
     let begun = Arc::new(AtomicU64::new(0));
     let behind = [b"efgh", b"ijkl"].map(|piece| {
@@ -95,22 +105,37 @@ async fn the_sends_that_wait_behind_a_refused_piece_fail_and_none_is_let_in() {
         "wanted both sends waiting on the full feed before a piece is taken"
     );
     // Each answers without a wait: the refused piece is in the feed,
-    // and past it the feed is shut.
-    for what in ["the piece refused", "nothing past it, the feed shut"] {
+    // and the take after it finds the feed shut. Neither says what
+    // became of the sends that wait: the asserts after these do.
+    for what in [
+        "the refused piece handed to nobody",
+        "the take after it answered that the feed ended",
+    ] {
         assert_eq!(
             tokio::time::timeout(PATIENCE, pieces.recv()).await,
             Ok(None),
-            "wanted {what}, handed to nobody"
+            "wanted {what}"
         );
     }
     for (sent, piece) in behind.into_iter().zip(["efgh", "ijkl"]) {
-        let sent = tokio::time::timeout(PATIENCE, sent).await;
+        let Ok(ended) = tokio::time::timeout(PATIENCE, sent).await else {
+            panic!("wanted the send of {piece} ended, and it waits on a shut feed");
+        };
+        let let_in = match ended {
+            Ok(let_in) => let_in,
+            Err(gone) => panic!("wanted the send of {piece} answered, and {gone}"),
+        };
         assert!(
-            matches!(sent, Ok(Ok(false))),
-            "wanted the send of {piece} that waited behind the refused piece to fail, let in \
-             nowhere: {sent:?}"
+            !let_in,
+            "wanted the send of {piece} that waited behind the refused piece to fail, and \
+             the feed let it in"
         );
     }
+    assert_eq!(
+        tokio::time::timeout(PATIENCE, pieces.recv()).await,
+        Ok(None),
+        "wanted nothing handed on once the sends that waited had failed"
+    );
     let after = tokio::time::timeout(PATIENCE, feeder.send(Some(b"mnop".to_vec()))).await;
     assert!(
         matches!(after, Ok(Err(_))),
@@ -119,6 +144,7 @@ async fn the_sends_that_wait_behind_a_refused_piece_fail_and_none_is_let_in() {
     assert_eq!(
         taken.ended(),
         0,
-        "wanted no byte counted of what waited behind the refused piece"
+        "wanted no byte counted: the refused piece is none of the count, and no send \
+         behind it was let in"
     );
 }

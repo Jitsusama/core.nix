@@ -326,7 +326,7 @@ async fn a_word_said_of_a_make_this_node_is_letting_go_is_left_to_its_keeper() {
         after,
         Ok((
             false,
-            "tern is released already, so nothing more is kept".to_owned()
+            "the make at \"tern-place\" is released already, so nothing more is kept".to_owned()
         )),
         "the keeper ended, a word finds the make released"
     );
@@ -650,6 +650,11 @@ async fn an_asking_refused_beside_a_start_kept_beside_a_keeper_dials_nothing() {
         matches!(said, Ok((true, _))),
         "a start said beside its keeper is kept: {said:?}"
     );
+    let beside = start_kept(&skiff, &osprey);
+    assert!(
+        matches!(beside, Some(crate::node::made_said::StartSaid::Beside(_))),
+        "kept as said beside that keeper: {beside:?}"
+    );
     let none = dir.path().join("no-program").display().to_string();
     let mut asked = skiff.started_again(&osprey, none, "ASKER1".to_owned());
     assert_eq!(
@@ -673,9 +678,9 @@ async fn an_asking_refused_beside_a_start_kept_beside_a_keeper_dials_nothing() {
         "and the log says the start was refused"
     );
     assert_eq!(
-        starts_kept(&skiff),
-        1,
-        "the start kept beside the keeper is that keeper's to spend still"
+        start_kept(&skiff, &osprey),
+        beside,
+        "the start kept beside the keeper is that keeper's to spend still, its moment the same"
     );
 }
 
@@ -725,9 +730,10 @@ async fn a_stop_said_by_any_asker_takes_the_start_this_node_had_kept_beside_a_ke
         "the start is kept beside its keeper"
     );
     let stopped = maker_says(&skiff, (osprey.place.as_str(), "stopped", BY), "ASKER9").await;
-    assert!(
-        stopped.is_ok(),
-        "a stop is taken from one the make wasn't made for: {stopped:?}"
+    assert_eq!(
+        stopped,
+        Ok((true, "osprey reads stopped on its maker's word".to_owned())),
+        "a stop is taken from one the make wasn't made for"
     );
     assert_eq!(starts_kept(&skiff), 0, "and takes the start kept");
     assert_eq!(

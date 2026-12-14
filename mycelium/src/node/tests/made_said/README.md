@@ -40,6 +40,7 @@ a module of it that shares its helpers:
   asker takes the start this node had kept beside a keeper.
 - `released.rs`: a release said once more. Where the newest line
   the book keeps of the place is a release, the word is answered as
-  not kept, whoever asks, and the log says who asked; a place the
-  book never held, and a stop or a start of a make released, are
-  refused as they were.
+  not kept, whoever asks, naming the place and no machine, and the
+  log says who asked; a place the book never held, one a line cut
+  short may hide a make at, and a stop or a start of a make
+  released, are refused as they were.

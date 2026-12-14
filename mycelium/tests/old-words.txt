@@ -11,7 +11,6 @@
 # holds, or beside a lowering of such a line elsewhere by as much. Each
 # such line is the names' cell's to lower to its file, so that none is
 # left to spend. The words that stay are in tests/old-words-kept.txt.
-src/carry/easing.rs 4
 src/carry/through.rs 1
 src/claims.rs 3
 src/declared.rs 1
@@ -23,43 +22,38 @@ src/link/asks/carries.rs 1
 src/link/asks/roads.rs 1
 src/link/asks/starting.rs 3
 src/link/membership.rs 2
-src/link/mod.rs 23
+src/link/mod.rs 22
 src/link/tests/lent_machine_starter.rs 2
 src/made/agent_machines.rs 1
 src/made/tests/agent_machines.rs 1
-src/main.rs 9
+src/main.rs 7
 src/main/sharing.rs 2
 src/main/taken.rs 1
 src/main/tests/share_flags.rs 6
 src/node/agent_machines.rs 2
-src/node/asked_carry.rs 2
 src/node/end_how.rs 2
 src/node/ended/every.rs 2
 src/node/ended/every/how.rs 2
-src/node/mod.rs 160
+src/node/mod.rs 23
 src/node/sensed/found.rs 2
 src/node/sensed/tests/fences.rs 2
 src/node/sensed/tests/held.rs 4
 src/node/tests/end_how.rs 1
 src/node/tests/made_as_copies.rs 3
-src/node/tests/names_here.rs 1
-src/node/tests/nowhere.rs 3
 src/node/tests/stands_asked.rs 2
 src/node/tests/stop_names.rs 2
 src/node/tests/takes_said.rs 1
-src/node/tests/weighed.rs 2
 src/node/worker/sprout.rs 2
 src/node/worker/sprout/beside.rs 2
 src/node/worker/tests/park.rs 1
 src/node/worker/tests/park/its_own.rs 1
-src/node/worker/tests/stands.rs 1
 src/node/worker/tests/stands/held_for.rs 4
-src/node/worker/tests/stands/outlived.rs 9
+src/node/worker/tests/stands/outlived.rs 8
 src/placement/said.rs 2
 src/rejoin.rs 20
 src/rejoin/windows.rs 3
 src/room.rs 2
-src/share/exchange.rs 19
+src/share/exchange.rs 10
 src/starts_of.rs 2
 src/steer.rs 1
 src/wire.rs 14
@@ -69,5 +63,4 @@ tests/claims_node/mod.rs 1
 tests/shared.rs 9
 tests/sources/ats.rs 2
 tests/spellings.rs 1
-tests/through.rs 1
 tests/windowed.rs 21

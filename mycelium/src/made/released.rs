@@ -6,7 +6,7 @@ use std::io;
 
 use serde_json::json;
 
-use super::{AGENTS, Book, Made, agent_machines, kept, named};
+use super::{AGENTS, Book, Doubt, Made, agent_machines, kept, named, pieces, torn};
 
 impl Book {
     /// Keeps that `made` was released, or let end, and why.
@@ -40,12 +40,13 @@ impl Book {
         }
     }
 
-    /// The machine this realm's node released at `place`, where the
-    /// newest line the book keeps of that place in this realm is a
-    /// release: none where a make stands there, where the book keeps
-    /// no line of the place, and where there is no book. A line cut
-    /// short by a crash is read by the last line kept within it, and
-    /// what is left of it before that is no line.
+    /// The machine this realm's node last released at `place`,
+    /// where the book says none of the realm's makes stands there
+    /// and doubts none: none where a make stands at the place,
+    /// whatever was released there under it, where a line cut short
+    /// may hide a make there, as [`Book::standing`] doubts one,
+    /// where the book keeps no release of the place, and where
+    /// there is no book.
     ///
     /// # Errors
     ///
@@ -56,20 +57,43 @@ impl Book {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
         };
-        let mut last = None;
-        for line in String::from_utf8_lossy(&bytes).lines() {
-            let (Some(kept), _) = kept(line) else {
+        let (mut standing, mut doubt, mut last) = (Vec::new(), Doubt::default(), None);
+        for (at, line) in String::from_utf8_lossy(&bytes).lines().enumerate() {
+            let (kept, left) = kept(line);
+            for piece in left.into_iter().flat_map(pieces) {
+                doubt.torn(at + 1, torn(piece, self.realm.as_deref()));
+            }
+            let Some(kept) = kept.filter(|kept| kept.realm == self.realm) else {
                 continue;
             };
-            if kept.realm != self.realm {
-                continue;
-            }
-            if kept.made.is_some_and(|made| made.place == place) {
-                last = None;
-            } else if let Some(let_go) = kept.released.filter(|let_go| let_go.place == place) {
-                last = Some(let_go.machine);
+            if let Some(made) = kept.made {
+                doubt.made(&made.machine);
+                if made.place == place {
+                    standing.push(made.machine);
+                }
+            } else if let Some(let_go) = kept.released {
+                doubt.released(&let_go.machine, &let_go.place);
+                if let_go.place == place {
+                    standing.retain(|machine| *machine != let_go.machine);
+                    last = Some(let_go.machine);
+                }
             }
         }
-        Ok(last)
+        let known = standing.is_empty() && !may_hide_at(&doubt, place);
+        Ok(last.filter(|_| known))
+    }
+}
+
+/// Whether `doubt` says a line cut short may hide a make at `place`:
+/// one of any machine, or one of a machine it still names whose
+/// place is this one or was cut off.
+fn may_hide_at(doubt: &Doubt, place: &str) -> bool {
+    match doubt {
+        Doubt::None => false,
+        Doubt::Any(_) => true,
+        Doubt::Of { machines, .. } => machines
+            .values()
+            .flatten()
+            .any(|cut| cut.as_deref().is_none_or(|cut| cut == place)),
     }
 }

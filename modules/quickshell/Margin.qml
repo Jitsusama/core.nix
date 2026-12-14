@@ -134,7 +134,9 @@ Scope {
     // lie nowhere, in milliseconds: two seconds, well past the moment a
     // change of workspace has her nowhere, and soon enough that what
     // needs him now over a fullscreen window is in the corner while it
-    // still does. It waits on her, not on his keys.
+    // still does. It waits on her, not on his keys. No case holds the
+    // wait itself: the desktop's test of a fullscreen window waits for
+    // the letter to stand, which it would with none.
     readonly property int gone: 2000
     readonly property bool unlaid: MarginSays.ledge && !MarginSays.laid
     onUnlaidChanged: {
@@ -439,13 +441,9 @@ Scope {
                         readonly property var worn: Marks.relit(thing.tone, thing.kind)
                         readonly property real pixel: window.laid.pixel
                         // Up from behind the windows' edge as it comes,
-                        // where it came true by itself, since a rise
-                        // says something came; what Joel's keys turned on
-                        // stands at once, so a recording's first frame
-                        // holds its screen whole, and one that already
-                        // stood is drawn where it was.
-                        property real risen: root.stood.includes(thing.mark) || !thing.arrives
-                            ? 1 : 0
+                        // where it has just come true by itself, and
+                        // where it stands otherwise (Marks.risen).
+                        property real risen: Marks.risen(root.stood, thing)
 
                         x: place.x
                         y: place.y + (1 - risen) * (window.height - place.y)

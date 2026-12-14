@@ -480,7 +480,11 @@ areas sharing one would hide one from a reader:
   it stands, cut to its first line and a hundred and twenty
   characters; the look that finds one tells the sessions' watchers.
   None is said of one that said it ended, that parked, or whose hold
-  was ended as asked.
+  was ended as asked. What another machine's node said of its session
+  is said in that session's record here, whole, and gone with a put
+  that says none; what this node finds of the session stands over
+  it; and what this node finds is said to its store as the record
+  says it, taken back once the session runs again.
 - `stands_asked.rs`: how one session stands, answered by its id at
   the node's own socket. It runs here, is parked to be woken or is
   coming back through a turn, was carried only where its start was
@@ -1010,6 +1014,24 @@ areas sharing one would hide one from a reader:
   waiting, and facts that name its room past the most kept lend it
   nothing, and one whose room the last facts heard don't name comes
   to be listed no more.
+- `ended_early.rs`: what a sprout whose program ended before a
+  session of it was present is told of the one last line that program
+  drew. The last line alone, in quotes after a lead of the node's own,
+  after what its asker can do; a quote and what would end the line
+  in it escaped, a letter that would turn it gone, and the line cut
+  at the 200 characters a holder keeps of one; no line where a key
+  was typed in the hold, where the program was ended as asked, where
+  its file says the hold began before the node counted the start or
+  says no instant, where the start's patience is spent, or where it
+  drew nothing, and a line where it began as the start was counted;
+  under a name, after the clause that its name stays; the node's log
+  saying how and when it ended and no word the program drew; and an
+  end kept unread, or saying nothing and not yet old enough, read
+  again until it is whole, its later line told, and told as no line
+  where it stays unread. No case's thread sleeps: a later keeping is
+  the case's own act between waits on the answer, a file's age is
+  set by its time, not waited for, and the instant a hold began is
+  the node's own count of the start.
 - `sprout_named.rs`: a sprout that names its start at the node's own
   socket. One asked again under its name answered the session that
   began, and no second begun; one asked again while the first lands

@@ -332,7 +332,7 @@ fn an_unfound_app_is_not_found_or_worth_trying_again_where_its_ids_went_unsaid()
         (
             2,
             Exit::TryAgain,
-            format!("{looked}, and the TV didn't say of 2 of the ids it may be"),
+            format!("{looked}, and net waits to hear of 2 of the ids it may be"),
         ),
     ] {
         let failure = unnamed(&tv, "Disney", unsure).json(false);

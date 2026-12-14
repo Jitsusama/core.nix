@@ -2267,14 +2267,23 @@ or its `bin` can't be listed, the node refuses it, still starting but
 putting the kit on the path of nothing it starts, and says why at its
 start and in its machine's `kit`. A tool an agent could replace would
 otherwise run as every session and run that asks for it, other
-machines' among them. A kit it carries goes on each path as the folder
-it resolved to when checked, so a link repointed since changes nothing
-until the node starts again; a kit the configuration moves is best
-named by its store path, so moving it restarts the node. The check
-reaches only what the node starts from then on: a session already held
-keeps the path it was started with, a kit since refused among it,
-until it ends, and one held by an older node keeps the words it was
-started with.
+machines' among them. A kit it carries goes on a run's path as the
+folder it resolved to when checked, so a link repointed since changes
+nothing for a run until the node starts again. A session the node
+holds is told the kit by the path the node was given, read as its
+hold starts: where that is a link, the session's path follows it for
+as long as it is held, so what is laid behind the link later is what
+the session finds, and a machine laid anew is one its held sessions
+find the tools of. The check found that no account but root could
+repoint that path; what it leads to later is checked by nobody until
+the node starts again. Where the path can't be read as a hold starts,
+that hold is told the folder checked and keeps it, and the node's log
+says so, once until the path reads again. A kit named by its store
+path moves only as the node is started again, and a session held
+through that keeps the kit before. The check reaches only what the
+node starts from then on: a session already held keeps the words it
+was started with, a kit since refused among them, until it ends, and
+one held by an older node keeps the folder it was started with.
 
 Its `room` is the room it has for more work, as the harness's machine
 queue says it, since that queue is what starts work there: `said_at`,
@@ -4767,9 +4776,10 @@ reach, and of one whose record isn't there or can't be written; for
 is on its way, which writes the book itself once a dial says the
 machine gone, and while this node is itself letting the make go, which
 writes the book as the make's provider answers; for `released` said
-once more, by whoever asks, where no make stands at the place and the
-newest line this realm's book keeps of the place is a release, the
-book saying so already; for `started` while
+once more, by whoever asks, where no make stands at the place, no line
+cut short may hide one there and the newest line this realm's book
+keeps of the place is a release, the book saying so already, in words
+that name the place and no machine; for `started` while
 this node is itself letting the make go; for `stopped` and `started`
 where a later make of the machine's name stands at another place, in
 the book or booked, a release of such a make being kept in the book
@@ -7006,7 +7016,30 @@ presences of its machine say: within 120 seconds, and 180 more
 where its start carries a zone, which a worker machine cuts a tree for
 first. One not present by then, or whose program ended first where it
 started here, is answered an error saying which and what came of
-it. That `"Started"` says `address`, the address the session was
+it. Where it started here and how its program ended reads, the error
+says `it started on MACHINE as HELD, which HOW at WHEN before a
+session of it was present`, then what its asker can do: under a
+name, that the name stays (above); under none, `; a sprout asked
+again naming another machine begins it elsewhere`, since asked again
+of this machine it would end the same. Last it may say the one last
+line that program drew, `; its last line: "LINE"`: 200 characters at
+the most, in quotes, a quote in it and each control, separator and
+format character written as its escape, so the program's words never
+run into the node's own. The line is told to the asker of that start
+alone, and only where all of these hold: no key was typed in its
+hold, which what it drew may echo; the program did not end as asked;
+the kept end says its hold began no earlier than the node counted
+the start, so it is that start's; the start is still waited on; and
+the kept end's tail is whole (A Held Session): its file says no
+`unread` and was written half a second ago or more, the wait a
+holder from before that key takes between its two writes. A kept end
+not yet whole is read again each 250 ms, for 2 s at the most, and one
+still not whole then is told as no line: a line or none, never an
+early one. The node's log says how and when the program ended and
+never the line; the rest of what it drew stays with the machine's
+login, which `mycelium holds HELD` reads. A start on another machine
+is told no line. That `"Started"` says `address`, the address the
+session was
 present as, read off the watch that proved it and never one the
 start's own answer came with, so what opens a cell is said only
 once the cell can be opened. Where the node lists more than one

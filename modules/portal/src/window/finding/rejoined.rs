@@ -107,6 +107,9 @@ struct Waited {
     cut: Option<i32>,
     /// When it did.
     since: Instant,
+    /// When its join last fell, in seconds since 1970, which a
+    /// join made again that ends writes over.
+    fell: i64,
     /// When the window next looks at it.
     next: Instant,
     /// Whether a join made again runs.
@@ -160,8 +163,10 @@ impl Rejoins {
     }
 
     /// Notes that the join of the buffer at `address` ended by
-    /// itself under this window, at `fell`.
+    /// itself under this window, at `fell`, in place of any end
+    /// of it noted before.
     pub(super) fn lapses(&mut self, address: String, fell: i64) {
+        self.lapsed.retain(|(lapsed, _)| *lapsed != address);
         self.lapsed.push((address, fell));
     }
 
@@ -241,7 +246,7 @@ impl<Out: Write> Window<Out> {
         if let Some(waited) = &mut self.rejoins.waited
             && waited.address == address
         {
-            waited.joined = false;
+            (waited.joined, waited.fell) = (false, fell);
             return None;
         }
         let code = self.went;
@@ -285,6 +290,7 @@ impl<Out: Write> Window<Out> {
             went,
             cut: self.cut,
             since: now,
+            fell,
             next: now + APART,
             joined: false,
             lost,
@@ -374,9 +380,7 @@ impl<Out: Write> Window<Out> {
                 "didn't begin again"
             };
             self.journal.rejoined(&self.cell, &after(how, took));
-            // Its join ended as the wait began, that long ago.
-            let waited_for = i64::try_from(took.as_secs()).unwrap_or_default();
-            return self.outlives(waited.went, (self.clock)() - waited_for);
+            return self.outlives(waited.went, waited.fell);
         }
         // A cell the node holds no more has nothing to be joined by
         // now, and may have once it's held again.
@@ -458,6 +462,18 @@ mod tests {
             "his word stood past a minute"
         );
         assert_eq!(rejoins.wakes(), None, "a wake with no wait");
+    }
+
+    #[test]
+    fn a_buffer_whose_join_fell_twice_is_read_by_its_later_end() {
+        let mut rejoins = Rejoins::default();
+        rejoins.lapses("ROOMS1".to_owned(), 10);
+        rejoins.lapses("GATE01".to_owned(), 20);
+        rejoins.lapses("ROOMS1".to_owned(), 90);
+        assert_eq!(rejoins.fell("ROOMS1"), Some(90), "its older end");
+        assert_eq!(rejoins.fell("GATE01"), Some(20), "another's end");
+        rejoins.opens("ROOMS1");
+        assert_eq!(rejoins.fell("ROOMS1"), None, "one he opened, kept");
     }
 
     #[test]

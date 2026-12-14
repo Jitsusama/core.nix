@@ -5,6 +5,8 @@ real store lets it do: hold a read, fail one, and hear and count the
 reads under way. `../memory.rs` is that store itself; each file here
 is a module of it, built for tests alone, as it is:
 
+- `gate.rs`: the gate a test shuts on the reads of one kind, so each
+  waits as a slow disk's would until the test lets it go.
 - `reads.rs`: how a test holds the reads of its messages, every one or
   one message's alone, fails one, hears each begin and counts how many
   were under way at once.
