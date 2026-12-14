@@ -16,7 +16,7 @@ import {
 	nodeWordFreesOn,
 	SWITCHED_OFF,
 } from "../../../lib/core/work/node-frees-config.ts";
-import { READ_ONLY } from "../../../lib/internal/fence/fence-home.ts";
+import { READ_ONLY } from "../../../lib/internal/fence/fence-read-only.ts";
 
 let place: string;
 let home: string;

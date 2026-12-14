@@ -6,12 +6,32 @@
 let
   # The file the hour reads: each session's address and its work's words.
   file = named: pkgs.writeText "cadence-named-work.json" (builtins.toJSON named);
+  # Whether `name` is a session's address as a landing holds one, to the
+  # letter (src/hour/owing.rs, `address`): six to eight capitals and
+  # digits, a capital among them. The hour matches a name whole, so one
+  # in small letters or with a blank beside it would name nobody.
+  address = name: builtins.match "[A-Z0-9]{6,8}" name != null && builtins.match "[0-9]+" name == null;
+  # Whether `work` is words a line of the card can hold: not blank, and
+  # no tab, line end or other such mark, each of which the hour drops.
+  words =
+    work:
+    builtins.isString work
+    && builtins.match "[^[:cntrl:]]*[^[:cntrl:][:space:]][^[:cntrl:]]*" work != null;
+  # Held where it's set, so a line that could name nobody stops the
+  # build that brings it in: the hour would drop it with nothing said,
+  # and the orchestrator would go on being asked to steer its session.
+  type =
+    lib.types.addCheck (lib.types.attrsOf lib.types.str) (
+      named: lib.all address (lib.attrNames named) && lib.all words (lib.attrValues named)
+    )
+    // {
+      description = "attribute set of words that aren't blank and hold no tab or line end, each named by a session's address (six to eight capitals and digits, a capital among them)";
+    };
 in
 {
   inherit file;
   option = lib.mkOption {
-    # One line each, since each is said on a line of the hourly card.
-    type = lib.types.attrsOf lib.types.singleLineStr;
+    inherit type;
     default = { };
     example = {
       ABC123 = "the split of the launcher's words";
@@ -22,11 +42,13 @@ in
       lands as many changes in a row with nothing new for the person to
       see until its last. The hour leaves a session named here out of
       its count of landings in a row that gave him nothing to see, so
-      its run asks nobody to steer it, and says each such run past the
-      bound on a line of its own with the work's words, never judged.
-      Take a line out when its work ends: its session is counted with
-      the others from the next hour. Words that are blank name nothing.
-      An hour run by hand is handed no file and names none.
+      its run asks nobody to steer it, and says every session named on
+      a line of its own each hour, with its work's words and its run,
+      never judged. Name the address `cadence landed` lists the run
+      under: a change merged for its writer is the writer's only where
+      the merger's note says so. Take a line out when its work ends:
+      its session is counted with the others from the next hour. An
+      hour run by hand is handed no file, names none and says so.
     '';
   };
   # What the hour's unit is told of in its environment (src/hour/

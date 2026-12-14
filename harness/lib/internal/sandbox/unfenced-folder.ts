@@ -18,7 +18,7 @@
  * (fence-temp-caches.ts).
  */
 import { lstatSync, realpathSync, statSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { runtimeCompileFolders } from "../fence/compile-cache-place.ts";
 import { lenderFolders } from "../fence/fence-builders.ts";
 import { DISK } from "../fence/fence-disk.ts";
@@ -58,7 +58,7 @@ export const ASKED = "PI_SANDBOX=strict";
  * say each hosted session's fence, and the node's own state. A command
  * that could write one could tell the node a session is fenced tighter
  * than it is (ISXEG8, 19 November). Strict refuses both as a command's
- * folder, and the agent fence keeps both read-only (fence-home.ts).
+ * folder, and the agent fence keeps both read-only (fence-read-only.ts).
  */
 export function nodeRecords(home: string): string[] {
 	return unique([
@@ -349,6 +349,54 @@ export function hiddenFolder(
 	const closed = closedHere(cwd, home, place, true);
 	if (!closed) return undefined;
 	return `${asker} won't let pi's file tools read in ${cwd}, which ${closed.within ? "lies in" : "holds"} ${closed.path}, a path the fence hides. Start it in the folder it works on.`;
+}
+
+/**
+ * Why the fence runs no command in `cwd`, when it lies in a folder the
+ * fence empties: the command would start in the emptied folder and find
+ * nothing of its work. A folder that only holds such a place runs, the
+ * place emptied within it, and so does one in a file's row, which
+ * empties no folder. The links above a hidden place are followed, as
+ * the home's own may be one, and never a link standing at the place: a
+ * fenced command can lay one where the folder isn't there yet, and the
+ * fence leaves it shown or empties where it leads (`hiddenArgs` in
+ * `fence.ts`), never the folders its target holds, so a link to the
+ * home would otherwise stop every command under it.
+ */
+export function emptiedFolder(
+	cwd: string,
+	home: string,
+	hides: readonly string[],
+): string | undefined {
+	const at = resolve(cwd);
+	const really = real(at);
+	const folders = hides
+		.filter((entry) => entry.endsWith("/"))
+		.map((entry) => entry.slice(0, -1));
+	for (const from of unique([home, real(home)])) {
+		for (const folder of folders) {
+			const place = join(from, folder);
+			if (isLink(place)) continue;
+			// As the folder is named, then as both really lie, past the
+			// links above the place.
+			const lands = join(real(dirname(place)), basename(place));
+			if (spelledWithin(at, place) || spelledWithin(really, lands)) {
+				const where =
+					at === place || really === lands ? "" : `, which lies in ${place}`;
+				return `The fence runs no command in ${cwd}${where}, a place it hides: the command would find that folder empty. Start the session in the folder it works on.`;
+			}
+		}
+	}
+	return undefined;
+}
+
+/** Whether a link stands at `path`, one that can't be looked at standing as none. */
+function isLink(path: string): boolean {
+	try {
+		return lstatSync(path).isSymbolicLink();
+	} catch {
+		return false;
+	}
 }
 
 /** Whether `path` is `folder` or lies inside it, as both are spelled. */
