@@ -4216,13 +4216,13 @@ def glides(page: Page) -> list[tuple[str, list[float]]]:
     return frames
 
 
-def seat(page: Page) -> list[float]:
+def perch(page: Page) -> list[float]:
     """Give where a desk's window sets an opened cell: three tenths across, six tenths down."""
     width, height = page.evaluate(GROUND)
     return [round(width * 0.3, 1), round(height * 0.6, 1)]
 
 
-def test_going_in_to_a_cell_glides_and_ends_with_the_cell_at_its_seat(
+def test_going_in_to_a_cell_glides_and_ends_with_the_cell_on_its_perch(
     browser: Browser, served: Served
 ) -> None:
     with visiting(browser, home(served), before=readied(GLIDED)) as tab:
@@ -4240,7 +4240,7 @@ def test_going_in_to_a_cell_glides_and_ends_with_the_cell_at_its_seat(
         assert max(abs(a - b) for a, b in zip(first, start, strict=True)) <= NEAR_PX, (
             f"the glide started at {first}, not {start}"
         )
-        assert last == seat(page), f"the glide ended at {last}, not its seat"
+        assert last == perch(page), f"the glide ended at {last}, not its perch"
         assert frames[rested][1] == last, f"the map came to rest at {frames[rested][1]}"
 
 
@@ -4253,7 +4253,7 @@ def test_with_less_motion_asked_for_a_cell_is_opened_at_once(
         page.emulate_media(reduced_motion="reduce")
         frames = glides(page)
         assert {state for state, _ in frames} == {"settled"}, f"less motion still drew {frames}"
-        assert frames[0][1] == seat(page), f"the cell was set at {frames[0][1]}, not its seat"
+        assert frames[0][1] == perch(page), f"the cell was set at {frames[0][1]}, not its perch"
         page.keyboard.press("-")
         # Read in the same turn as the key: a map that glided back out would still be in.
         assert page.locator("#web").get_attribute("data-within") is None, "shutting took its time"
