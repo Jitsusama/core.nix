@@ -53,6 +53,26 @@ fn said_of(home: &Path, rows: &Path, socket: &Path, answer: serde_json::Value) -
     said.lines().map(str::to_owned).collect()
 }
 
+/// What `mycelium sprout -o json` prints once it has started, asked
+/// of a node at `socket` that answers `answer`: its one line of
+/// JSON, read.
+fn printed_as_json(
+    home: &Path,
+    rows: &Path,
+    socket: &Path,
+    answer: &serde_json::Value,
+) -> serde_json::Value {
+    let _asked = node_answering(socket, vec![always(answer.clone())]);
+    let [named, at] = at(socket);
+    let ran = worker_sprout(home, rows, None, &[named, at, "-o", "json"])
+        .output()
+        .expect("mycelium runs");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "it started: {said}");
+    let printed = String::from_utf8_lossy(&ran.stdout);
+    serde_json::from_str(printed.trim_end()).expect("one line of JSON")
+}
+
 /// The line before the last of what a sprout `said`. One that said
 /// fewer than two lines fails here in words that show what it said,
 /// where taking the line by its place would name a subtraction alone.
@@ -682,18 +702,9 @@ fn a_sprout_asked_for_json_prints_the_launcher_and_the_tree_as_the_node_said_the
     ] {
         let socket = home.path().join(name);
         let answer = launched_in(cut_from, tree, Some("TEA001"));
-        let _asked = node_answering(&socket, vec![always(answer.clone())]);
-        let [named, at] = at(&socket);
 
-        let ran = worker_sprout(home.path(), &rows, None, &[named, at, "-o", "json"])
-            .output()
-            .expect("mycelium runs");
+        let read = printed_as_json(home.path(), &rows, &socket, &answer);
 
-        let said = String::from_utf8_lossy(&ran.stderr);
-        assert!(ran.status.success(), "it started: {said}");
-        let printed = String::from_utf8_lossy(&ran.stdout);
-        let read: serde_json::Value =
-            serde_json::from_str(printed.trim_end()).expect("one line of JSON");
-        assert_eq!(read, answer, "the answer as the node said it: {printed}");
+        assert_eq!(read, answer, "wanted the answer as the node said it");
     }
 }

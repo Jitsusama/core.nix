@@ -27768,6 +27768,8 @@ mod tests {
     mod names_here;
     // And who a room keeps as having asked a start relayed to it.
     mod who_asked;
+    // And a start told it has no starter, as it is answered.
+    mod no_starter;
     // And the starter a carried session left with, said and kept.
     mod starter_said;
     // And a quest's own trees arriving where all the sessions are held.

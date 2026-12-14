@@ -69,3 +69,50 @@ impl Started {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::Started;
+
+    /// A start's answer as a node says it, naming its machine, its
+    /// hold and the words that join it, and `more` beside them.
+    fn answered(more: &Value) -> Value {
+        let mut said = json!({
+            "machine": "tern",
+            "held": "5e55aa01",
+            "folder": "/work",
+            "attach": ["mycelium", "attach", "5e55aa01"],
+        });
+        for (key, value) in more.as_object().expect("the keys said beside them") {
+            said[key.as_str()] = value.clone();
+        }
+        said
+    }
+
+    /// `said` read as a start's answer and written again, as a node
+    /// that passes another's answer on writes it.
+    fn passed_on(said: &Value) -> Value {
+        let read: Started = serde_json::from_value(said.clone()).expect("a start's answer reads");
+        serde_json::to_value(&read).expect("it writes")
+    }
+
+    // A node from before the word says nothing of a start's starter,
+    // and most starts have one: the key is left out wherever it isn't
+    // true, so an answer reads the same from either node.
+    #[test]
+    fn a_start_answered_with_no_word_of_its_starter_is_written_with_none() {
+        let bare = answered(&json!({}));
+        assert_eq!(
+            passed_on(&bare),
+            bare,
+            "an answer that says nothing of its starter is written as it was said"
+        );
+        assert_eq!(
+            passed_on(&answered(&json!({"no_starter": false}))),
+            bare,
+            "one saying it has a starter is written with the key left out"
+        );
+    }
+}
