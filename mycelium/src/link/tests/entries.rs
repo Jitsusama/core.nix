@@ -570,14 +570,15 @@ async fn entries_whose_asker_left_before_its_link_took_them_are_asked_of_nobody(
     let (mut lines, _far_writing, asks) =
         skiff_asking_tern(dir.path(), realm("tern").hello()).await;
     {
-        let mut left = Box::pin(asks.entries("tern", a_follow_of("left-1")));
+        let mut left = Box::pin(asks.entries("tern", a_follow_of("left-1"), None));
         let mut nobody = std::task::Context::from_waker(std::task::Waker::noop());
         assert!(
             left.as_mut().poll(&mut nobody).is_pending(),
             "the ask is put to the link, whose answer it waits on"
         );
     }
-    let stays = tokio::time::timeout(PATIENCE, asks.entries("tern", a_follow_of("stays-1")))
+    let by = Some("stays-asker".to_owned());
+    let stays = tokio::time::timeout(PATIENCE, asks.entries("tern", a_follow_of("stays-1"), by))
         .await
         .expect("the link answers the asker that stays in time")
         .expect("its follow is under way");
@@ -592,17 +593,19 @@ async fn entries_whose_asker_left_before_its_link_took_them_are_asked_of_nobody(
     drop(stays);
     let ended = |frame: &Frame| matches!(frame, Frame::Unentries { .. });
     heard.extend(heard_until(&mut lines, ended).await);
-    let asked: Vec<(u64, &str)> = (heard.iter())
+    let asked: Vec<(u64, &str, Option<&str>)> = (heard.iter())
         .filter_map(|frame| match frame {
-            Frame::Entries { ask, asked } => Some((*ask, asked.session.as_str())),
+            Frame::Entries { ask, asked, asker } => {
+                Some((*ask, asked.session.as_str(), asker.as_deref()))
+            }
             _ => None,
         })
         .collect();
     assert_eq!(
         asked,
-        [(1, "stays-1")],
+        [(1, "stays-1", Some("stays-asker"))],
         "only the follow whose asker stayed is asked of tern, under the number after \
-         the one the link's loop took for the asker that left: {heard:?}"
+         the one the link's loop took for the asker that left, as its session: {heard:?}"
     );
     let let_go: Vec<u64> = (heard.iter())
         .filter_map(|frame| match frame {

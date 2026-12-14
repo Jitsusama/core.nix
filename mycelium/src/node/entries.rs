@@ -533,7 +533,7 @@ impl<S: Store> Shared<S> {
         let Ok(turn) = Arc::clone(turns).try_acquire_owned() else {
             return Err(busy());
         };
-        let said = (self.asks.entries(&machine, asked).await)
+        let said = (self.asks.entries(&machine, asked, None).await)
             .map_err(|why| format!("that session runs on {machine}: {why}"))?;
         Ok(Begun {
             machine,

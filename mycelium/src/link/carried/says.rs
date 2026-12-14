@@ -28,6 +28,6 @@ pub(super) fn carries(machine: &str, copies: bool) -> Request {
         starts_of: true,
         entries: true,
         feeds: true,
-        entries_as: false,
+        entries_as: true,
     }
 }

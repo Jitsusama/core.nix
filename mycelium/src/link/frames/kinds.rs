@@ -242,6 +242,13 @@ pub enum Frame {
         ask: u64,
         /// The entries asked.
         asked: crate::wire::Entries,
+        /// The session that asks, by its id, where the asking
+        /// end's node proved one. Left out when none does. It is
+        /// sent only to an end that says `entries_as`: an older
+        /// one passes over the key.
+        #[serde(default, deserialize_with = "crate::link::entries::asker_said")]
+        #[serde(skip_serializing_if = "Option::is_none")]
+        asker: Option<String>,
     },
     /// What the entries asked of this end's machine say as its
     /// reader says them, how they ended last. No more pieces are

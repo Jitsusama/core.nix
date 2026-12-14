@@ -25,9 +25,12 @@ and `../README.md` says which file is its module:
   own node for the machine at the other end, and says back what that
   node's reader says, no more than a window past what its asker took
   and two asks at once, with eight that follow apart from them. An
-  end no key proved, a worker, and a node that answers amiss are each
-  refused or failed in this end's words. The asking end says no ask
-  whose asker left before its loop took it.
+  ask a session makes is handed that node as the session's, a
+  worker's too, and one whose asker is no session's id is refused.
+  An end no key proved, a worker whose ask names no session that
+  asks, and a node that answers amiss are each refused or failed in
+  this end's words. The asking end says no ask whose asker left
+  before its loop took it.
 - `fed_runs/`: a fed run's input across a link its asker's node
   dialled. A piece crosses for each word that the other end takes
   one and none before, an end from before the word is asked nothing,
@@ -289,6 +292,7 @@ and `../README.md` says which file is its module:
   nothing for a worker, where the other end is too old for an ask
   and where the person's run comes over a link nothing proved. How
   the same gate is asked so that it is answered, that no ask of its
-  asker's does it and whom its asker tells, the person's road said
-  first where a run says it is theirs, and the words this machine's
-  node reads, which gain none.
+  asker's does it and whom its asker tells, the quest a session's
+  entries can be asked of until then, the person's road said first
+  where a run says it is theirs, and the words this machine's node
+  reads, which gain none.
