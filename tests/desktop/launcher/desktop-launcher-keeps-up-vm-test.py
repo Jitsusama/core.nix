@@ -30,7 +30,7 @@ import vm_helpers
 from desktop_session import LAUNCHER_OPEN, PI_PRESENCE, retry
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
     from desktop_session import Desktop, Json
 
@@ -462,6 +462,42 @@ def test_the_shell_takes_no_change_moving_only_a_sessions_step(desktop: Desktop)
         desktop.as_account("systemctl --user stop working-sessions")
 
 
+# How a lens's fold is named, after how many it holds, and how many steps hold it open:
+# Agents, Cells, the lens and the fold.
+# A lens shows twelve cells above its fold, so a walk of twice that has passed it.
+MORE = " More"
+FOLD_DEPTH = 4
+WALK = 24
+
+
+def folded(shown: Json) -> int:
+    """Give where the fold of a lens's rest stands among the rows shown, or -1 for none."""
+    return next((at for at, row in enumerate(shown["rows"]) if str(row).endswith(MORE)), -1)
+
+
+def onto_the_fold(desktop: Desktop) -> None:
+    """Walk down a lens until its fold is selected, a row at a time.
+
+    Each key places the lens's rows afresh, the cells moving by then, so the fold is
+    walked to and never counted to: how far it stands is only known a row at a time.
+    """
+
+    def named(shown: Json) -> str:
+        return str((shown["selected"] or {}).get("name", ""))
+
+    def left(before: str) -> Callable[[Json], bool]:
+        return lambda shown: named(shown) != before
+
+    for _ in range(WALK):
+        selected = named(desktop.showing())
+        if selected.endswith(MORE):
+            return
+        desktop.next_row()
+        desktop.launcher_until(left(selected))
+    never = f"no fold was reached in {WALK} rows: {desktop.showing()['rows']}"
+    raise AssertionError(never)
+
+
 @pytest.mark.usefixtures("keyboard", "changing")
 @pytest.mark.parametrize("scale", JOELS_SCALES)
 @pytest.mark.parametrize("where", list(PLACES))
@@ -483,16 +519,25 @@ def test_a_held_arrow_keeps_up_while_sessions_and_people_change(
             desktop.step_in()
             desktop.launcher_until(lambda shown: len(shown["held"]) == 1)
         if where == "Agents":
-            # The sessions stand under Cells by how they stand, and half of these are moving:
-            # the list that changes most, held to the fifty rows any list holds.
+            # The sessions stand under Cells by how they stand, and these are moving: the
+            # list that changes most. A lens shows twelve and folds the rest under one row
+            # saying how many more, which steps in to the fifty rows any list holds.
             for step in ("Cells", "Moving"):
                 desktop.down_to(step)
                 desktop.step_in()
             # Its rows come a round trip after the step, so they're waited for, not read at
-            # the frame the step lands.
+            # the frame the step lands. The fold is reached by its place, never its name,
+            # which counts the cells under it and so changes as they do.
+            desktop.launcher_until(
+                lambda shown: shown["held"] == ["agents", "Cells", "Moving"] and folded(shown) >= 0
+            )
+            onto_the_fold(desktop)
+            desktop.step_in()
             desktop.launcher_until(
                 lambda shown: (
-                    shown["held"] == ["agents", "Cells", "Moving"] and shown["count"] >= LISTED
+                    shown["held"][:3] == ["agents", "Cells", "Moving"]
+                    and len(shown["held"]) == FOLD_DEPTH
+                    and shown["count"] >= LISTED
                 )
             )
         for at in range(TURNS):
