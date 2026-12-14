@@ -3770,11 +3770,12 @@ all of it. Where that machine's launcher runs the start as another
 account than the node's (`--worker-uid`, below), the node can't write
 that account's home and makes nothing: the start begins in that home,
 unless the folder stands there, as a start with no tree does on a
-room, whose launcher begins it there whatever folder it names, and
-the log says the line above of a folder that machine hasn't. A room
-and the person's machine so differ in where such work begins, unless
-the room declares the program that makes such a folder (`trees`'s
-`own`, above), which its launcher runs. Nothing takes the folder away when
+worker machine, whose launcher begins it there whatever folder it
+names, and the log says the line above of a folder that machine
+hasn't. A worker machine and the person's machine so differ in where
+such work begins, unless the worker machine declares the program that
+makes such a folder (`trees`'s `own`, above), which its launcher
+runs. Nothing takes the folder away when
 its session ends. A node from before this refuses the start as
 naming a folder it hasn't, and a strict start naming no machine is
 then placed again on the asking node's machine, which makes it.
@@ -7291,7 +7292,7 @@ dropped; a stop goes to the link that is up as it is asked, or ends
 node lets rest has nothing on it for a stop to hold, a stop said
 for every machine would dial every one at rest at once, and whatever
 asked holds the stop and asks again ([RETRIES.md](../RETRIES.md), 12).
-A room that links after a stop was said is told of it at that
+A worker machine that links after a stop was said is told of it at that
 asker's next look, and holds nothing until then.
 
 And every way it ends is told apart, since what asks acts on which
@@ -7323,7 +7324,7 @@ on this side ended `refused` as the machine's own does, and what asks
 read every 65 as the machine in reach, which a machine out of reach
 would have been asked by every minute. On 77, 78, 76 and 64 nothing on
 this road will keep the record however often it is asked, so what
-asks falls back to the road it had before, a command run on the room
+asks falls back to the road it had before, a command run on that machine
 as the person's; on 69 and 75 it asks again, and on 65 it says why
 and asks no more.
 
@@ -9172,22 +9173,25 @@ too, and such a node reads one that says it as one that doesn't.
 That a node is unattended is a flag on its command line rather than
 a word declared, since a file can fail to be read, and its node says
 it to its realm as its machine's `attended`.
-No machine's node is started so yet, a room's among them. A room,
-a machine made from a basin, is one by one of three words
+No machine's node is started so yet, a worker machine's among them.
+A worker machine, a machine made from a basin, is one by one of
+three words
 ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)). This flag is the first
-of them, and tells no room while none is started with it; a room
-as it runs is told by the record its node reads of the machine
-that made it, where it declares itself a worker. So at a room's
-own socket the end of the link its maker dialled, a process of the
+of them, and tells no worker machine while none is started with it;
+a worker machine as it runs is told by the record its node reads of
+the machine that made it, where it declares itself a worker. So at a
+worker machine's own socket the end of the link its maker dialled, a
+process of the
 node's own account that nothing marks an agent's, is judged the
 person as any such asker is, and what keeps an agent from being
 judged so there is that its sessions run as an account of their
-own, which can't open that socket. A relay to a room is weighed by
-that record, flag or no flag: every relay but its maker's is taken
-as an agent's ([A Link](a-link.md#a-link)). What else these pages say of a
+own, which can't open that socket. A relay to a worker machine is
+weighed by that record, flag or no flag: every relay but its maker's
+is taken as an agent's ([A Link](a-link.md#a-link)). What else these
+pages say of a
 node where no person works, of who is judged at its own socket and
-of a lend kept through a start, holds of a room only once its node
-is started so. A
+of a lend kept through a start, holds of a worker machine only once
+its node is started so. A
 `by` the request says only makes it stricter, and an agent runs
 fenced at least. An agent's run goes only where an ordered carry could
 land it (A Carry an Orchestrator Orders): placement is offered only
