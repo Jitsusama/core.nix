@@ -4,18 +4,28 @@
 //! from churn: it reads only what each landing gave him, so it asked the
 //! orchestrator, hour after hour, to steer a session doing what was
 //! asked of it. A session named here, with the words for its work, is
-//! left out of that count, and its run past the bound is said on a line
-//! of its own with the work's name, never judged, asking nobody.
+//! left out of that count, and its run is said on a line of its own
+//! with the work's name, never judged, asking nobody. Every session
+//! named is said each hour, with a run or with none, so a name left in
+//! after its work ended is read on the card and isn't out of sight.
 //!
 //! The account's config names each (`namedWork`, a session's address
 //! and the orchestrator's words for its work) and hands the hour's unit
 //! a file of them. A line is taken out when its work ends, and its
 //! session is counted with the others from that hour. An hour run by
-//! hand is handed no file and names none.
+//! hand is handed no file: it names none and says so, and one that
+//! sends leaves his rule's line unjudged, as `told` says.
+//!
+//! A landing is a named session's by whom its note names, as every
+//! landing is (`landings`): the session a merger's own words say it
+//! was, else the merger. So the address to name is the one `cadence
+//! landed` lists the run under, and a note worded as a named session's
+//! lays its landing here, where it is seen on this line and asks
+//! nobody.
 
 use std::collections::BTreeMap;
 
-use super::{IN_A_ROW, ITS_CHANGES, Landing, Run, runs};
+use super::{ITS_CHANGES, Landing, Run, runs};
 use crate::hour::measures::{Class, Measure, count};
 
 /// The key of the longest run of landings by a session on named work.
@@ -24,6 +34,9 @@ pub const KEY: &str = "landings-named-work";
 /// What the hour's unit calls the file of named work, in its
 /// environment.
 pub(super) const FILE: &str = "CADENCE_NAMED_WORK";
+
+/// Why an hour handed no file says nothing of named work.
+pub(super) const UNTOLD: &str = "this hour was handed no named work";
 
 /// Each session with work named for it, by its address, and the words
 /// that name the work.
@@ -88,19 +101,22 @@ impl Named {
 }
 
 /// The longest run of landings that gave him nothing among `landings`,
-/// those of the sessions `named` names work for, never judged, with
-/// each run past the bound the others are held to behind it, the
-/// longest first, and the work it is on.
+/// those of the sessions `named` names work for, never judged. Behind
+/// it is every session named, with the work it is on: those with a run
+/// first, the longest first, each with its changes, then those with
+/// none, so the names that stand are read each hour.
 #[must_use]
 pub fn in_a_row(landings: &[Landing], owner: &str, named: &Named) -> Measure {
     let runs = runs(landings);
+    let on_a_run = runs.iter().filter_map(|run| named.line(run));
+    let on_none = named
+        .0
+        .iter()
+        .filter(|(session, _)| runs.iter().all(|run| run.by != **session))
+        .map(|(session, work)| format!("none in a row by {session}, on {work}"));
     Measure {
         now: count(runs.first().map_or(0, |run| run.changes.len())),
-        behind: runs
-            .iter()
-            .filter(|run| run.changes.len() > IN_A_ROW)
-            .filter_map(|run| named.line(run))
-            .collect(),
+        behind: on_a_run.chain(on_none).collect(),
         ..Measure::unjudged(
             KEY,
             Class::Ship,

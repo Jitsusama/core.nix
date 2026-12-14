@@ -601,7 +601,7 @@ fn read_apart(
     read_at: i64,
 ) {
     let sends = to.is_some();
-    landings_to_see(measures, state_home, now);
+    landings_to_see(measures, state_home, now, sends);
     if !sends && *open_work == measures::uncarried::Source::Untold {
         eprintln!(
             "cadence: this look was handed no --open-work, so it shows none of the open \
@@ -620,8 +620,9 @@ fn read_apart(
 /// Counts the landings that gave Joel nothing to see into `measures`, and
 /// those that didn't say what they gave him, from
 /// this machine's mesh under `state_home`. None of it is a realm's, so it
-/// is counted though no realm is named, as the heavy runs are.
-fn landings_to_see(measures: &mut Vec<Measure>, state_home: &Path, now: i64) {
+/// is counted though no realm is named, as the heavy runs are. An hour
+/// that `sends` and was handed no named work leaves his rule unjudged.
+fn landings_to_see(measures: &mut Vec<Measure>, state_home: &Path, now: i64, sends: bool) {
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
     };
@@ -629,6 +630,7 @@ fn landings_to_see(measures: &mut Vec<Measure>, state_home: &Path, now: i64) {
         &mesh,
         now,
         measures::ORCHESTRATOR,
+        sends,
     ));
 }
 
