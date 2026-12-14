@@ -16,12 +16,83 @@
  * zone said as UTC. It holds no goal: what a seat was left to do is
  * that seat's own, and words read from a presence must never become
  * what the sessions of another machine are told to do.
+ *
+ * Beside the word it holds when the person last wrote in the session,
+ * as a time to the second and never what they wrote, so a list of
+ * sessions on another machine can say which they were in last. It
+ * moves only as they write: a reload, a park or a roll of the log
+ * leaves it. It says a line that reads as theirs reached the session,
+ * as `driven` does, and not that their hands were at this machine.
  */
 
 import type { SeatWord } from "../internal/away/from-seats.ts";
 import { isRecord } from "../internal/record.ts";
 import type { PersonWord } from "../internal/session/person-word.ts";
 import { zonedTimeOf } from "./zoned-time.ts";
+
+/** What a presence says of its person's writing in the session. */
+export interface Spoke {
+	/**
+	 * Whether its log holds words a person wrote, or the log it rolled
+	 * over from did, so a person drives it
+	 * (lib/internal/session/driven.ts); missing from a peer whose harness
+	 * doesn't say.
+	 */
+	readonly driven?: boolean;
+	/**
+	 * When its person last wrote in it; missing while no time is known,
+	 * as where its harness says none or its log dates no line of theirs.
+	 */
+	readonly spoken_at?: string;
+}
+
+/** What a session's own peer holds of it: whether, and when where known. */
+export type Spoken = Spoke & { readonly driven: boolean };
+
+/** What a session carries on with of it, from the presence `before` it. */
+export function spokeKept(
+	before: Spoke | undefined,
+	now: number = Date.now(),
+): Spoken {
+	const kept = Date.parse(spokenSaid(before?.spoken_at).spoken_at ?? "");
+	return { driven: before?.driven === true, ...spokenSaid(saidAt(kept, now)) };
+}
+
+/**
+ * `spoke` once a person has written in the session, at `at` where its
+ * caller knows when. A time no later than the one held moves nothing,
+ * and `spoke` itself comes back where nothing moved, so its caller
+ * need say nothing anew.
+ */
+export function spokeNow(
+	spoke: Spoken,
+	at?: number,
+	now: number = Date.now(),
+): Spoken {
+	const said = spokenSaid(saidAt(at, now)).spoken_at;
+	const later =
+		said !== undefined &&
+		(spoke.spoken_at === undefined || said > spoke.spoken_at);
+	if (spoke.driven && !later) return spoke;
+	return { ...spoke, driven: true, ...(later ? { spoken_at: said } : {}) };
+}
+
+/**
+ * The instant `at` as a presence says it, or nothing where it is none:
+ * to the whole second, which orders a list and tells no more, and
+ * never ahead of `now`. A time moves later alone, so one a fast clock
+ * gave would else stand until the clock passed it.
+ */
+function saidAt(at: number | undefined, now: number): string | undefined {
+	const whole = Math.floor(Math.min(at ?? Number.NaN, now) / 1000) * 1000;
+	return Math.abs(whole) <= 8.64e15 ? new Date(whole).toISOString() : undefined;
+}
+
+/** The time a presence says its person last wrote, held to its shape. */
+export function spokenSaid(value: unknown): { spoken_at?: string } {
+	const at = zonedTimeOf(value);
+	return at === undefined ? {} : { spoken_at: at };
+}
 
 /** The word a presence says for `said`, or nothing when it is none. */
 export function personToSay(said: unknown): PersonWord | undefined {

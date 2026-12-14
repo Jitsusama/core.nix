@@ -53,6 +53,7 @@ import { isRecord } from "../internal/record.ts";
 import { isPersonText, userTextOf } from "../internal/session/driven.ts";
 import { rolledFrom } from "../internal/session/rollover.ts";
 import type { Heed } from "./attention.ts";
+import { zonedTimeOf } from "./zoned-time.ts";
 
 /** The name the mesh carries its own under when a log rolls over. */
 export const MESH_CARRY = "mesh";
@@ -126,6 +127,21 @@ export function drivenBeforeRoll(
 ): boolean {
 	const said = rolledFrom(branch)?.carried[carry];
 	return isRecord(said) && said.driven === true;
+}
+
+/**
+ * When the person last wrote in the log `branch` rolled from, as the
+ * mesh said across the roll beside `driven`, for the same reason: the
+ * presence that said it may be gone by the fresh log's start. Nothing
+ * where the roll said no time.
+ */
+export function spokenBeforeRoll(
+	branch: readonly unknown[],
+	carry: string = MESH_CARRY,
+): number | undefined {
+	const said = rolledFrom(branch)?.carried[carry];
+	const at = Date.parse(zonedTimeOf(isRecord(said) && said.spoken_at) ?? "");
+	return Number.isFinite(at) ? at : undefined;
 }
 
 /**
