@@ -82,6 +82,12 @@ pub(in crate::node::worker) struct Sprouting {
     /// all the same.
     #[serde(default, deserialize_with = "Typed::or_none")]
     pub(super) typed: Option<Typed>,
+    /// Whether its asker says the person is behind it: its word
+    /// alone, kept and dropped as what it says was typed is, and told
+    /// to the lane's session beside how the asking hold stood
+    /// ([`told`]).
+    #[serde(default)]
+    pub(super) behind: bool,
     /// Whether nobody attends its lane ([`Unattended`]): its asker's
     /// word, which the lane's start says. A lane asked from a hold
     /// kept so is kept so whatever this says.
@@ -94,6 +100,14 @@ impl Sprouting {
     pub(in crate::node::worker) fn says_typed(&self) -> bool {
         self.typed.is_some()
     }
+
+    /// What it says of the person, its asker's word alone.
+    pub(super) fn says(&self) -> asking_hold::Words {
+        asking_hold::Words {
+            typed: self.typed.clone(),
+            behind: self.behind,
+        }
+    }
 }
 
 /// What this node says asked the sprout whose lane is told `first`
@@ -102,8 +116,8 @@ impl Sprouting {
 /// link would have ([`crate::sprout::hash_of`]), since a sprout's
 /// command hands its lane no seed to hash, so its seat hashes the
 /// first words it was handed, parsing nothing; and with them how
-/// that hold stood, as its record says, and what the session says
-/// was `typed`, kept only where the process `client` that asks is
+/// that hold stood, as its record says, and what the session `says`
+/// of the person, kept only where the process `client` that asks is
 /// its harness's own ([`asking_hold::stood`]), whose line of what
 /// it dropped is said in the node's log here. The start says who
 /// and when again as it counts it and keeps the rest
@@ -114,10 +128,10 @@ pub(super) fn stood<S: Store>(
     (own, address): (&Held, &str),
     first: &str,
     client: (i32, Option<u64>),
-    typed: Option<Typed>,
+    says: asking_hold::Words,
 ) -> Option<Asked> {
     let who = format!("{address} in {}", own.id);
-    let (asker, dropped) = asking_hold::stood(own, &who, client, &shared.processes, typed);
+    let (asker, dropped) = asking_hold::stood(own, &who, client, &shared.processes, says);
     if let Some(dropped) = dropped {
         said!("{dropped}");
     }
@@ -131,15 +145,19 @@ pub(super) fn stood<S: Store>(
 
 /// What a hold's seat is told of the asking of its start, among who
 /// started it ([`super::own::started`]): `typed`, what the session
-/// that asked it said the person typed, that session's word alone;
-/// and `asked_of`, the node's own reading of that session's hold as
-/// it counted the start. Each is left out where the book keeps none.
+/// that asked it said the person typed, and `behind`, that it said
+/// the person is behind it, each that session's word alone; and
+/// `asked_of`, the node's own reading of that session's hold as it
+/// counted the start. Each is left out where the book keeps none,
+/// and the session's words are never told without that reading.
 #[derive(Debug, Default, Serialize)]
 pub(in crate::node::worker) struct Told {
     #[serde(skip_serializing_if = "Option::is_none")]
     typed: Option<Typed>,
     #[serde(skip_serializing_if = "Option::is_none")]
     asked_of: Option<AskedOf>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    behind: bool,
 }
 
 /// How the hold a start was asked from stood, as the node that
@@ -180,12 +198,13 @@ pub(in crate::node::worker) fn told(kept: Option<&Kept>) -> Told {
             unjoined_since: asker.unjoined_since.clone(),
             from: kept.relayed_from.clone(),
         };
-        Some((asker.typed.clone(), asked_of))
+        Some((asker.typed.clone(), asked_of, asker.behind))
     });
     match asking {
-        Some((typed, asked_of)) => Told {
+        Some((typed, asked_of, behind)) => Told {
             typed,
             asked_of: Some(asked_of),
+            behind,
         },
         None => Told::default(),
     }
