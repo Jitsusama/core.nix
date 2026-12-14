@@ -77,6 +77,17 @@ impl JoelCan {
     /// records (modules/to-do), which judge each to-do `now`, `later` or
     /// `done`: each one now names its quest, the address the harness
     /// keeps its file by (the quest's id's last part), and its owner's.
+    ///
+    /// A to-do a session on another machine says (`far`, and `of`, who
+    /// says it: its address, a slash and its name, where the daemon
+    /// could name one) bears a quest and an owner in that session's own
+    /// words. Counted as the folder's, a far session that named another
+    /// quest made every session of that quest read as waiting on him
+    /// (0AC8C136, 2026-12-14). Such a record counts only for its
+    /// sayer's address, and for its quest where the quest's address is
+    /// the sayer's; one nobody can be named for counts for nothing. A
+    /// record that bears `of` and no `far` is read the same, as a to-do
+    /// daemon from before it laid `far` writes one.
     pub fn from_to_dos<'a>(records: impl IntoIterator<Item = &'a Value>) -> Self {
         let mut names = HashSet::new();
         for record in records {
@@ -84,9 +95,24 @@ impl JoelCan {
                 continue;
             }
             let said = |field| record.pointer(field).and_then(Value::as_str);
-            if let Some(quest) = said("/item/quest").filter(|quest| !quest.is_empty()) {
+            let quest = said("/item/quest").filter(|quest| !quest.is_empty());
+            let kept_by = |quest: &str| quest.rsplit('-').next().unwrap_or(quest).to_uppercase();
+            let sayer = said("/of").map(|of| of.split('/').next().unwrap_or_default());
+            let far = sayer.is_some() || record.get("far").and_then(Value::as_bool) == Some(true);
+            if far {
+                let Some(sayer) = sayer.filter(|sayer| !sayer.is_empty()) else {
+                    continue;
+                };
+                names.insert(sayer.to_owned());
+                if let Some(quest) = quest.filter(|quest| kept_by(quest) == sayer.to_uppercase()) {
+                    names.insert(quest.to_owned());
+                    names.insert(kept_by(quest));
+                }
+                continue;
+            }
+            if let Some(quest) = quest {
                 names.insert(quest.to_owned());
-                names.insert(quest.rsplit('-').next().unwrap_or(quest).to_uppercase());
+                names.insert(kept_by(quest));
             }
             if let Some(owner) = said("/item/owner/address") {
                 names.insert(owner.to_owned());
