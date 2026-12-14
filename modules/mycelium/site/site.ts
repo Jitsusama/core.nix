@@ -19,6 +19,7 @@ import { Glide } from "./glide.ts";
 import { actedOn, LET_GO, Pointer } from "./held.ts";
 import { hearKeys } from "./keymap.ts";
 import type { Now } from "./model.ts";
+import { holdingOf, NETWORK_LET_GO, networkWords, ownOf, unknownWords } from "./network.ts";
 import { Outlining } from "./outlining.ts";
 import { element, footStands, frameOf, mapParts, markAt, windowChanges } from "./page.ts";
 import { Placing } from "./placing.ts";
@@ -58,6 +59,15 @@ let last: Step | undefined;
 let watches: Watches | undefined;
 // What is open is said in the address, and what the address names is opened (address.ts).
 const addressing = new Address();
+// The one network the map is opened on, by its name, where an address named one (network.ts).
+let network: string | null = null;
+
+/** What the map holds of that network, as the node now tells it; nothing with none held. */
+const holding = () =>
+  now === undefined || web === undefined ? undefined : holdingOf(now.networks, network, web);
+
+/** Its cells the map draws, which every other cell steps back from; none where it has none. */
+const ownNow = (): ReadonlySet<string> | null => ownOf(holding());
 
 /** Whether the page shows the outline in the map's place. */
 const outlined = (): boolean => root.dataset["view"] === "outline";
@@ -82,6 +92,7 @@ const hands = new Gestures(map, () => (open === null ? placing : undefined), sho
 /** Says how the page stands at its foot, and in the tab's title how many need him. */
 function sayFoot(): void {
   const foot = footOf({
+    network: networkWords(holding()),
     now,
     web: placing.places === undefined ? undefined : web,
     standing: watches?.standing(),
@@ -99,8 +110,12 @@ function say(words: string): void {
   sayFoot();
 }
 
-/** The marks a find has found, or none while nothing is being found. */
-const foundOf = (): Set<string> | null => (web === undefined ? null : finder.found(web));
+/**
+ * The marks that stand while the rest step back: those a find has found, else those of the
+ * network held; none while nothing is being found and no network is held.
+ */
+const foundOf = (): ReadonlySet<string> | null =>
+  web === undefined ? null : (finder.found(web) ?? ownNow());
 
 /** The mark `id`, else the one a key acts on, as last drawn, where a person can see it there. */
 const inSight = (id = actedOn(pointer.on, cursor, web)): Reached | undefined =>
@@ -145,11 +160,11 @@ function draw(arrived = false): void {
   // A cell that has gone takes the cursor and what was open of it with it.
   if (open !== null && !places.has(open)) {
     open = null;
-    addressing.says(open);
+    addressing.says(open, network);
   }
   cursor = cursor !== null && places.has(cursor) ? cursor : open;
   if (outlined()) {
-    outlining.draw({ now, web, query: finder.query });
+    outlining.draw({ now, web, query: finder.query, own: ownNow() });
     return;
   }
   // The view follows the keys (follow.ts) where they have just `arrived` out of sight, and
@@ -198,26 +213,54 @@ function openCell(id: string | null): void {
   }
   open = id;
   last = undefined;
-  addressing.says(open);
+  addressing.says(open, network);
   // Stepping out comes back to the view he had, moved to hold the cell where it is out of it.
   hands.hold(cursor);
   show(true);
 }
 
 /**
- * Opens what the address names, once the node has told of it: a cell on the map, or a row
- * of the outline.
+ * Opens what the address names, once the node has told of it and the web is laid out: a
+ * cell on the map, a row of the outline, or the map on one network.
  */
 function land(): void {
+  const laid = placing.places !== undefined;
   const held = now === undefined || web === undefined ? undefined : { marks: web.marks, now };
-  const at = held === undefined ? undefined : addressing.lands(held);
+  const at = laid && held !== undefined ? addressing.lands(held) : undefined;
   if (at?.kind === "cell") {
     showOutline(false);
     openCell(at.id);
   } else if (at?.kind === "row") {
     showOutline(true);
     outlining.landOn(at.id);
+  } else if (at?.kind === "network") {
+    takeNetwork(at.name);
   }
+}
+
+/**
+ * Opens the map on the network named `name` (network.ts): fitted to its cells, the rest
+ * stepped back, the keys on the cell that stands for it where the map draws that one, else
+ * on none. A name the node tells of no network by is said so, over the whole web.
+ */
+function takeNetwork(name: string): void {
+  showOutline(false);
+  network = name;
+  const held = holding();
+  network = held === undefined ? null : name;
+  [cursor, last, open] = [held?.lead ?? null, undefined, null];
+  note = held === undefined ? unknownWords(name) : "";
+  addressing.says(open, network);
+  // A view fitted to no marks is the whole web.
+  hands.fit(held?.own ?? []);
+  draw();
+}
+
+/** Lets go of the network held, and says so: every cell is drawn as it stands again. */
+function dropNetwork(): void {
+  [network, note] = [null, NETWORK_LET_GO];
+  addressing.says(open, network);
+  draw();
 }
 
 /** Shows the outline in the map's place, or the map again, and gives it the keys. */
@@ -268,8 +311,15 @@ function press(): void {
   openCell(on === open ? null : on);
 }
 
-/** Lets go of the cell the keys hold, and says so: nothing is ringed, named whole or lit. */
+/**
+ * Lets go of the cell the keys hold, and says so: nothing is ringed, named whole or lit.
+ * With no cell held it lets go of the network held, a layer a press.
+ */
 function letGo(): void {
+  if (cursor === null && network !== null) {
+    dropNetwork();
+    return;
+  }
   [cursor, last, note] = [null, undefined, LET_GO];
   draw();
 }
@@ -355,8 +405,12 @@ const finder = new Finder(
   },
 );
 
-// In the outline, stepping out with nothing open lets go of a name being found, as on Code.
-const outlining = new Outlining(tree, finder.layer);
+// In the outline, stepping out with nothing open lets go of a name being found, as on Code,
+// and then of the network held.
+const outlining = new Outlining(tree, [
+  () => finder.query !== "" || network !== null,
+  () => (finder.query === "" ? dropNetwork() : finder.letGo()),
+]);
 
 const work = new Work(
   {
@@ -382,14 +436,17 @@ hearKeys(keys, {
   press,
   nearer,
   whole,
-  // Being closer than the whole web is the last layer minus steps out of before it goes up.
+  // Being closer than the whole web, and then the network held, are the last layers minus
+  // steps out of before it goes up.
   layers: [
     work.layer,
     [() => open !== null, stepOut],
     finder.layer,
     [() => hands.closer, () => nearer(false)],
+    [() => network !== null, dropNetwork],
   ],
-  // Escape lets go: of a name being found, then, with nothing open, of the cell the keys hold.
+  // Escape lets go: of a name being found, then, with nothing open, of the cell the keys
+  // hold, and then of the network held.
   letGo: () => (finder.query === "" && open === null ? letGo() : finder.letGo()),
   names: () => {
     note = turnNames();

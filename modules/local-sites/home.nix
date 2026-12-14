@@ -527,9 +527,12 @@ in
       # names the way it's reached (a jump host, a proxy) but never an
       # address. The map draws its cells by their talk, and a receptor's
       # line to each cell that listens by the `networks` each cell's own
-      # record lists, which is all it reads of a network: no page reads a
-      # message, a question waiting, a hold or a network's own record any
-      # more, and none of those is passed.
+      # record lists. Of a network's own record it reads only what opens
+      # it on one, as the launcher's link asks: its name, its title, its
+      # cells and the one that leads it, the four fields its network.ts
+      # reads (network-feed-passes-only-what-the-map-reads), never its
+      # machines, its builders or its counts. No page reads a message, a
+      # question waiting or a hold any more, and none of those is passed.
       node = {
         socket = "mycelium/${realm}.sock";
         kinds = {
@@ -575,6 +578,12 @@ in
             "receptor"
             "cell"
             "at"
+          ];
+          network.fields = [
+            "name"
+            "title"
+            "cells"
+            "lead"
           ];
         };
       };

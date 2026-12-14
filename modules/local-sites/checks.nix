@@ -63,6 +63,27 @@ let
         ''
     );
 
+  # A check that the node's feed, as a machine in a realm declares it,
+  # passes every field the map reads off a record of `kind` and no other.
+  # The map reads a kind so held in one file of modules/mycelium/site,
+  # `reader`, which reads no other record. A record's key is always passed.
+  nodeFeedPassesWhatTheMapReads =
+    kind: reader:
+    let
+      passed = inRealm.jitsusama.local-sites.feeds.node.kinds.${kind}.fields;
+      read = lib.unique (readOffARecord (builtins.readFile (../mycelium/site + "/${reader}")));
+      dropped = lib.subtractLists ([ "key" ] ++ passed) read;
+      unread = lib.subtractLists read passed;
+      named = lib.concatStringsSep ", ";
+    in
+    saysEach "${kind}-feed-passes-only-what-the-map-reads" (
+      lib.optional (read == [ ]) "no field read off a ${kind} record was found in ${reader}"
+      ++ lib.optional (dropped != [ ]) "the map reads ${named dropped} of a ${kind}, which its feed drops"
+      ++ lib.optional (
+        unread != [ ]
+      ) "the node's feed passes ${named unread} of a ${kind}, which the map doesn't read"
+    );
+
   # What the disk's feed passes of a disk-account record, as a machine
   # declares it, and what it holds back (disk-fields.nix).
   diskPassed = inRealm.jitsusama.local-sites.feeds.disk.kinds.disk-account.fields;
@@ -240,22 +261,17 @@ import ./ask-checks.nix args
   # feed any page here can open. The map reads a forage's record in one
   # file, modules/mycelium/site/forage.ts, which reads no other record. A
   # record's key is always passed.
-  forage-feed-passes-only-what-the-map-reads =
-    let
-      passed = inRealm.jitsusama.local-sites.feeds.node.kinds.forage.fields;
-      read = lib.unique (readOffARecord (builtins.readFile ../mycelium/site/forage.ts));
-      dropped = lib.subtractLists ([ "key" ] ++ passed) read;
-      unread = lib.subtractLists read passed;
-    in
-    saysEach "forage-feed-passes-only-what-the-map-reads" (
-      lib.optional (read == [ ]) "no field read off a forage record was found in forage.ts"
-      ++ lib.optional (
-        dropped != [ ]
-      ) "the map reads ${lib.concatStringsSep ", " dropped} of a forage, which its feed drops"
-      ++
-        lib.optional (unread != [ ])
-          "the node's feed passes ${lib.concatStringsSep ", " unread} of a forage, which the map doesn't read"
-    );
+  forage-feed-passes-only-what-the-map-reads = nodeFeedPassesWhatTheMapReads "forage" "forage.ts";
+
+  # The node's feed passes every field the map reads off a network's
+  # record, and no other: its name, which an address opens the map on it
+  # by, its title, its cells and the one that leads it. A field the feed
+  # dropped would leave the map opened on a network with no cell of its
+  # own, live, where the map's own tests hand it records whole and can't
+  # see it; and a network's record says more than the map draws, its
+  # machines and its builders among it, which no page is passed. The map
+  # reads it in one file, modules/mycelium/site/network.ts.
+  network-feed-passes-only-what-the-map-reads = nodeFeedPassesWhatTheMapReads "network" "network.ts";
 
   # The disk's feed decides each field the disk-account daemon's record
   # has at its top, once: it passes the field (`fields`, as a machine
