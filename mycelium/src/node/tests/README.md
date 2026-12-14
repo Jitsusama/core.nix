@@ -59,11 +59,12 @@ areas sharing one would hide one from a reader:
   whole, and the cases of that wait by itself.
 - `fed_wait.rs`: a start that waits for a machine to be fed, with
   consts and helpers that its cases alone read. More cases of this
-  wait, and those of a start asked beside one that waits, are in
-  `../mod.rs` still. `fed_wait/starts.rs` holds the wait itself: a
-  start a machine was started again for waits for it to be fed and
-  goes on once it is, and one that tolerates what the machine
-  lacks, or that something else refuses too, waits for no feeding.
+  wait are in `../mod.rs` still, and those of a start asked beside
+  one that waits are in `waits_beside.rs`. `fed_wait/starts.rs`
+  holds the wait itself: a start a machine was started again for
+  waits for it to be fed and goes on once it is, and one that
+  tolerates what the machine lacks, or that something else refuses
+  too, waits for no feeding.
   `fed_wait/unfed.rs` holds what the wait goes on through and what
   ends it, how long a machine left unfed is kept so, what has one
   waited for again, and that one watch stands for a machine however
@@ -72,6 +73,22 @@ areas sharing one would hide one from a reader:
   lacking other names, and the asking for a machine stopped as a
   start waited, stopped after it linked, or up before a start
   would ask.
+- `waits_beside.rs`: a start asked beside one that waits for a
+  machine to be fed, with consts and helpers that its cases alone
+  read. `waits_beside/asked.rs` holds which start waits beside: one
+  that tolerates the lack is asked there at once, one that a need
+  keeps off too is refused at once, one that the lack alone keeps
+  off waits beside, and one asked once the start the machine linked
+  for was answered or dropped, or a reopening, waits beside none.
+  `waits_beside/ends.rs` holds how long it waits and how it goes
+  on: until the last of two starts a machine linked for ends, as it
+  stands once the wait ran out or the machine stopped, on once the
+  start the machine linked for was dropped, and placed as whoever
+  asked it. `waits_beside/weighed.rs` holds a start beside weighed
+  again as the realm's machines move: the log is told nothing anew
+  of this machine's launcher, the start goes to a machine that
+  comes to take it, one place elsewhere takes one of two starts
+  beside, and a weighing that ends no wait is kept in no log.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back
