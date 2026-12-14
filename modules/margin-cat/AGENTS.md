@@ -764,9 +764,12 @@ On an empty workspace she sits on the screen's floor, and they lie beside
 her there, up from below the screen's own edge, since what needs him
 needs him with nothing open.
 The margin says both as soon as they're true, whether he's typing or not,
-which is the margin's design and held by the margin's own cases
-(docs/design.md); the ledge waits on her seat alone, as the cases below
-hold, never on his keys. Super+O is not the cat's.
+which is the margin's design (docs/design.md) and held by the margin's
+own cases (modules/quickshell/tests/marks.qml); the ledge waits on her
+seat, as the cases below hold, and its puppy on the visit at play
+ending, never on his typing: `the-margins-things-stand-level` reads the
+ledge and its script for a name that hears his keys. Super+O is not the
+cat's.
 
 - Held by `margin-cat-letters.qml`: "a letter for each thing that's for him, up to four"
 - Held by `margin-cat-letters.qml`: "the first begins 14 pixels past her middle, each next 19

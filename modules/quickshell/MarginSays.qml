@@ -4,8 +4,10 @@
 // what the margin shows. `letters` is how many lie beside her, one for
 // each thing that's for Joel, and `waited` whether somebody waits on his
 // answer to any of them, which the puppy stands for; both are said as
-// soon as they're true, whether he's typing or not, so the cat adds no
-// wait of her own and what they say is what's drawn. `corner` is
+// soon as they're true, whether he's typing or not. They say what's
+// asked for, not yet what's drawn: the ledge lays the letters once she
+// sits and the puppy once its visit at play ends (MarginCatLedge.qml),
+// and where she's on no screen none lies at all. `corner` is
 // how wide the made things stand in a row at the top right of each screen,
 // in their drawings' pixels, which are the cat's own, their last ink the
 // mark rung inside the windows' right edge: her room ends before them.
