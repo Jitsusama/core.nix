@@ -66,9 +66,12 @@ that is awesome" (2026-11-11).
 - **A document on the kit.** A document takes its keys and its theme
   switch from the kit, never a script file of its own (the lines in its
   head that set the kept look before the first paint stay): it loads
-  `<link rel="stylesheet" href="/local-sites/kit/switch.css">` and
+  `<link rel="stylesheet" href="/local-sites/kit/head.css">` and
   `<script type="module" src="/local-sites/kit/document.js"></script>`,
-  and no `site.js`. Its parts are `.part` sections, each opening with an
+  and no `site.js`. A live page links its head's sheet from the same
+  folder, `../local-sites/kit/head.css` or, once redrawn,
+  `../local-sites/kit/quiet-head.css`, and builds its own script from
+  the kit. Its parts are `.part` sections, each opening with an
   h2; its list of keys is the kit's card, `<div class="keylist" id="keys"
   popover>`, which its one "?" control shows by `popovertarget` with no
   script (`craft.md`, The Keys, the "?" and the Keys List); and its
@@ -244,8 +247,13 @@ The server holds two folders there that sound alike. `/local-sites/web/`
 is the theme's web kit: `theme.css`, `base.css`, `parts.css` and the fonts.
 `/local-sites/kit/` is the sites' own scripts and switch: `feed.js`,
 `keys.js`, `document.js`, the rest built from the kit's TypeScript, and
-`head.css`, which draws the card of keys too, and `switch.css` for a
-document placed before it did. Neither holds the other's files.
+the head's sheet, the one sheet a page links from there: `head.css`,
+or `quiet-head.css` on a live page redrawn to the quiet head. The card
+of keys is drawn by the kit's `keylist.css`, which no page links by
+name: the kit's build ends each head's sheet with it. It ends
+`switch.css` with it too, kept only for a document placed before
+14 December 2026, whose head links that sheet. Neither folder holds
+the other's files.
 
 **The head every live page opens with** is the kit's, so the pages read
 as one family; before it each drew its own, five eyebrows in five faces.

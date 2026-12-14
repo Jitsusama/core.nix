@@ -232,8 +232,9 @@ between them, and a screen reader hears three named radios:
 
 On a local site the kit draws and wires it, so a page writes none of
 this, only its keys (the next section): `keylist.ts` writes the look as
-the list's last line, `keylist.css` draws it, and `theme.ts` checks the
-kept choice and keeps what Joel turns it to, loaded by a document through
+the list's last line, `keylist.css` draws it (no page links that sheet
+by name: the kit's build ends the head's sheet a page links with it,
+`sites.md`, The Kit), and `theme.ts` checks the kept choice and keeps what Joel turns it to, loaded by a document through
 `/local-sites/kit/document.js` (`sites.md`, Where a Site Lives) and by
 a live site through its own build. Choosing System removes the stored key
 and `data-theme`. The kit's switch keeps still: the word worn takes the
@@ -351,6 +352,9 @@ so a document writes the control and its keys, and no script and no sheet
 of its own for them. A document placed with its list written by hand, a
 `<dialog id="keys">`, is shown the card in its place as it loads. The live
 sites' head shows the same "?" and no more of its keys (`sites.md`).
+
+## Numbers on a Drawing
+
 A number on a drawing stands for something there was no room to name. It
 says what where it stands, and leads to more: "the numbers on the diagram
 should be clickable and on hover say what they mean instead of having the

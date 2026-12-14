@@ -440,7 +440,8 @@ On a throttled middling phone (4 times slower CPU, a fast 4G network):
   is in `sites.json`, or a live site's in `home.nix`, the home was rebuilt
   from it, and every page opens with the strip whose first link goes home;
   a document's strip asks what its row asks, and a live site's strip is
-  its own build's. A document's head links the kit's `switch.css` and
+  its own build's. A document's head links the kit's `head.css` (one
+  placed before 14 December 2026, its `switch.css`) and
   loads its `document.js`, and no script file of its own. Read the head
   for the kit's two, since the home's build names only a document loading
   a script of its own, in the line its service prints (`journalctl --user
