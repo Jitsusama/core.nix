@@ -11,9 +11,10 @@ tenth version "i love the site." (2026-12-13), posted it to his colleagues
 four minutes later, and that evening pointed another session at it as a
 model. It got there through ten versions and what he said along the way,
 which What It Got Wrong keeps. What makes it sing is that its first page
-is the whole case in eight short parts, each a claim, a drawing and a way
-deeper, so a reader who gives it two minutes leaves with the proposal and
-one who gives it twenty finds every answer one step on.
+is the whole case in eight short parts, seven of them a claim, a figure
+and a way deeper and the last a question for each group of readers, so a
+reader who gives it two minutes leaves with the proposal and one who gives
+it twenty finds every answer one step on.
 
 Load it for a proposal other people will weigh, or a plan that asks them
 to change how they work (`situations.md`). For a one-page proposal read
@@ -42,9 +43,9 @@ to change how they work (`situations.md`). For a one-page proposal read
   asks, and where to argue. About 1,600 words in all, 130 to 280 a part.
 - **A part is one shape.** A drawn join, a mono eyebrow of a word or two,
   a heading that is a whole sentence with its full stop and its turn ("A
-  load test *is a file.*"), two or three opening sentences under a drop
-  cap, the drawing with an italic caption, at most two short paragraphs, one
-  rule in bold where the part has one, and the way deeper.
+  load test *is a file.*"), three or four opening sentences under a drop
+  cap, the drawing with an italic caption, a short paragraph or a list,
+  and the way deeper.
 - **The way deeper is two lines.** Where in the eyebrow's voice ("Go
   deeper · 3 File"), what in the lede's ("A file: how one is written, and
   what the worked files ask"), centred, a whole target.
@@ -60,9 +61,11 @@ to change how they work (`situations.md`). For a one-page proposal read
   model's reading, the caption and the next paragraph say so: "No person
   has scored them, nothing has been run". A part of its own for what isn't
   proven was turned down.
-- **One rule a part, and each one operative.** "No run is sent at
-  production until its owners have named who approves one." A reader can
-  hold the proposal to it.
+- **A rule only where a part has one, and each one operative.** Three of
+  the eight parts carry a rule, set large in italic and centred: "No run
+  is sent at production until its owners have named who approves one." A
+  reader can hold the proposal to it. A rule on every part reads as a run
+  of morals (`situations.md`, A Plan to Change How People Work).
 - **A real specimen where a drawing would lie.** The part that says a load
   is a file shows a few lines of a real file, highlighted at build time
   from the file itself by line range, so the listing can't drift from it.
