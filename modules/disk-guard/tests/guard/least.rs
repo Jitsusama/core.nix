@@ -52,6 +52,15 @@ pub(super) fn least(places: &[Given]) -> Least {
     }
 }
 
+/// The same with each day's reading its most too, as a guard keeps a
+/// day it read once, or never a step over its first reading.
+pub(super) fn read_once(mut kept: Least) -> Least {
+    for place in kept.places.values_mut() {
+        place.most = place.days.clone();
+    }
+    kept
+}
+
 /// A keeper of the state folder `state`, for any account to read where
 /// `shared`, and each line it says from here on.
 pub(super) fn keeping(state: &Path, shared: bool) -> (Keeper, Arc<Mutex<Vec<String>>>) {
@@ -71,7 +80,7 @@ pub(super) fn seen(place: impl Into<PathBuf>, disk: u64, used: u64) -> Watched {
 
 /// The file a keeper wrote in `state`, by its inode: a write makes the
 /// file anew, so one not written again is the same file.
-fn written(state: &Path) -> u64 {
+pub(super) fn written(state: &Path) -> u64 {
     use std::os::unix::fs::MetadataExt;
     fs::metadata(state.join(FILE)).unwrap().ino()
 }
@@ -119,27 +128,32 @@ fn a_day_is_four_digits_two_and_two_with_a_dash_between_and_nothing_more() {
 fn a_day_keeps_a_places_first_reading_and_then_only_one_a_step_under_its_least() {
     let mut kept = Least::default();
     let noon = DECEMBER_9 + DAY / 2.0;
-    assert!(note(&mut kept, noon, HOME, ONE, 700 * GIB), "a day's first");
     assert!(
-        !note(&mut kept, noon + 30.0, HOME, ONE, 700 * GIB - STEP + 1),
+        note(&mut kept, noon, HOME, ONE, 700 * GIB).is_some(),
+        "a day's first"
+    );
+    assert!(
+        note(&mut kept, noon + 30.0, HOME, ONE, 700 * GIB - STEP + 1).is_none(),
         "a fall under a step isn't written"
     );
     assert!(
-        !note(&mut kept, noon + 60.0, HOME, ONE, 900 * GIB),
-        "more than the day's least changes nothing"
+        note(&mut kept, noon + 60.0, HOME, ONE, 700 * GIB + STEP - 1).is_none(),
+        "more than the day's least and under a step over its most changes nothing"
     );
     assert!(
-        note(&mut kept, noon + 90.0, HOME, ONE, 700 * GIB - STEP),
+        note(&mut kept, noon + 90.0, HOME, ONE, 700 * GIB - STEP).is_some(),
         "a whole step under the least is the new least"
     );
     assert!(
-        note(&mut kept, noon + 120.0, DATA, OTHER, 900 * GIB),
+        note(&mut kept, noon + 120.0, DATA, OTHER, 900 * GIB).is_some(),
         "another place has a day's first of its own"
     );
-    let all = least(&[
+    let mut all = read_once(least(&[
         (HOME, ONE, &[("2026-12-09", 700 * GIB - STEP)]),
         (DATA, OTHER, &[("2026-12-09", 900 * GIB)]),
-    ]);
+    ]));
+    // A fall leaves the day's most where its first reading put it.
+    all.places.get_mut(HOME).unwrap().most = days(&[("2026-12-09", 700 * GIB)]);
     assert_eq!(kept, all, "one day, each place at its own least");
 }
 
@@ -147,13 +161,13 @@ fn a_day_keeps_a_places_first_reading_and_then_only_one_a_step_under_its_least()
 fn each_day_in_utc_has_its_own_least_and_the_thirty_newest_are_kept() {
     let mut kept = Least::default();
     assert!(
-        note(&mut kept, DECEMBER_9, DATA, OTHER, GIB),
+        note(&mut kept, DECEMBER_9, DATA, OTHER, GIB).is_some(),
         "not seen again"
     );
     for day in 0..31_u32 {
         let at = DECEMBER_9 + f64::from(day) * DAY;
         assert!(
-            note(&mut kept, at, HOME, ONE, u64::from(100 - day) * GIB),
+            note(&mut kept, at, HOME, ONE, u64::from(100 - day) * GIB).is_some(),
             "day {day}: a new day keeps its first, though more than no day before"
         );
     }
@@ -172,13 +186,14 @@ fn each_day_in_utc_has_its_own_least_and_the_thirty_newest_are_kept() {
     );
     let mut later = kept.clone();
     assert!(
-        !note(
+        note(
             &mut later,
             DECEMBER_9 + 30.0 * DAY + 60.0,
             HOME,
             ONE,
             70 * GIB
-        ),
+        )
+        .is_none(),
         "with no new day and no new least, nothing is written"
     );
     assert_eq!(later, kept, "and nothing changed");
@@ -189,12 +204,15 @@ fn a_clock_set_wrong_for_a_beat_costs_a_day_at_most_and_the_day_it_leaves_isnt_r
     let mut kept = Least::default();
     for day in 0..30_u32 {
         let at = DECEMBER_9 + f64::from(day) * DAY;
-        assert!(note(&mut kept, at, HOME, ONE, 700 * GIB), "day {day}");
+        assert!(
+            note(&mut kept, at, HOME, ONE, 700 * GIB).is_some(),
+            "day {day}"
+        );
     }
     let thirty = kept.places[HOME].days.clone();
     // One beat a year ahead, then the clock is right again.
     assert!(
-        note(&mut kept, DECEMBER_9 + 400.0 * DAY, HOME, ONE, GIB),
+        note(&mut kept, DECEMBER_9 + 400.0 * DAY, HOME, ONE, GIB).is_some(),
         "a day of its own"
     );
     let after = &kept.places[HOME].days;
@@ -220,9 +238,15 @@ fn a_clock_set_wrong_for_a_beat_costs_a_day_at_most_and_the_day_it_leaves_isnt_r
     let mut behind = Least::default();
     for day in 0..30_u32 {
         let at = DECEMBER_9 + f64::from(day) * DAY;
-        assert!(note(&mut behind, at, HOME, ONE, 700 * GIB), "day {day}");
+        assert!(
+            note(&mut behind, at, HOME, ONE, 700 * GIB).is_some(),
+            "day {day}"
+        );
     }
-    assert!(note(&mut behind, DAY, HOME, ONE, GIB), "a day in 1970");
+    assert!(
+        note(&mut behind, DAY, HOME, ONE, GIB).is_some(),
+        "a day in 1970"
+    );
     let after = &behind.places[HOME].days;
     assert_eq!(
         after.get("1970-01-02"),
@@ -235,7 +259,7 @@ fn a_clock_set_wrong_for_a_beat_costs_a_day_at_most_and_the_day_it_leaves_isnt_r
     );
     // The next real day lets the stray one go as the oldest.
     assert!(
-        note(&mut behind, DECEMBER_9 + 30.0 * DAY, HOME, ONE, 700 * GIB),
+        note(&mut behind, DECEMBER_9 + 30.0 * DAY, HOME, ONE, 700 * GIB).is_some(),
         "a new day"
     );
     let after = &behind.places[HOME].days;
@@ -250,10 +274,16 @@ fn a_stray_day_is_read_as_a_day_until_thirty_newer_are_kept_or_the_clock_reaches
     let mut kept = Least::default();
     for day in 0..5_u32 {
         let at = DECEMBER_9 + f64::from(day) * DAY;
-        assert!(note(&mut kept, at, HOME, ONE, 700 * GIB), "day {day}");
+        assert!(
+            note(&mut kept, at, HOME, ONE, 700 * GIB).is_some(),
+            "day {day}"
+        );
     }
     // One beat with the clock behind, as a boot before its time is set.
-    assert!(note(&mut kept, DAY, HOME, ONE, 700 * GIB), "a day in 1970");
+    assert!(
+        note(&mut kept, DAY, HOME, ONE, 700 * GIB).is_some(),
+        "a day in 1970"
+    );
     let dir = tempfile::tempdir().unwrap();
     let write = |kept: &Least| {
         fs::write(dir.path().join(FILE), serde_json::to_string(kept).unwrap()).unwrap();
@@ -274,15 +304,23 @@ fn a_stray_day_is_read_as_a_day_until_thirty_newer_are_kept_or_the_clock_reaches
     // unless the disk falls a step under it.
     let mut ahead = Least::default();
     assert!(
-        note(&mut ahead, DECEMBER_9 + DAY, HOME, ONE, GIB),
+        note(&mut ahead, DECEMBER_9 + DAY, HOME, ONE, GIB).is_some(),
         "tomorrow"
     );
-    assert!(note(&mut ahead, DECEMBER_9, HOME, ONE, 700 * GIB), "today");
     assert!(
-        !note(&mut ahead, DECEMBER_9 + DAY + 60.0, HOME, ONE, 700 * GIB),
-        "the day's first real reading changes nothing"
+        note(&mut ahead, DECEMBER_9, HOME, ONE, 700 * GIB).is_some(),
+        "today"
+    );
+    assert!(
+        note(&mut ahead, DECEMBER_9 + DAY + 60.0, HOME, ONE, 700 * GIB).is_some(),
+        "the day's first real reading is over the most the stray beat left"
     );
     assert_eq!(ahead.places[HOME].days["2026-12-10"], GIB, "{ahead:?}");
+    assert_eq!(
+        ahead.places[HOME].most["2026-12-10"],
+        700 * GIB,
+        "{ahead:?}"
+    );
     write(&ahead);
     assert_eq!(
         of(ONE, &[dir.path()], "2026-12-10", as_kept(&ahead))["2026-12-10"],
@@ -298,13 +336,19 @@ fn a_key_that_isnt_written_as_a_day_is_neither_said_nor_kept_on() {
     fs::write(dir.path().join(FILE), serde_json::to_string(&odd).unwrap()).unwrap();
     let read = of(ONE, &[dir.path()], "2026-12-09", as_kept(&odd));
     assert_eq!(read, days(&[("2026-12-08", 2)]), "only what is a day");
-    assert!(note(&mut odd, DECEMBER_9, HOME, ONE, 4), "a new day");
+    assert!(
+        note(&mut odd, DECEMBER_9, HOME, ONE, 4).is_some(),
+        "a new day"
+    );
     let only = days(&[("2026-12-08", 2), ("2026-12-09", 4)]);
     assert_eq!(odd.places[HOME].days, only, "the rest went");
     // A clock past the year 9999 writes no day: none is kept of it,
     // so nothing is written at each beat for it.
     let far = 253_402_300_800.0 + DAY;
-    assert!(!note(&mut odd, far, HOME, ONE, 4), "no day to keep");
+    assert!(
+        note(&mut odd, far, HOME, ONE, 4).is_none(),
+        "no day to keep"
+    );
     assert_eq!(odd.places[HOME].days, only, "and those kept stand");
 }
 
@@ -313,7 +357,10 @@ fn days_after_today_are_kept_to_as_many_as_those_up_to_it() {
     let ahead: Vec<String> = (2027..2067).map(|year| format!("{year}-01-01")).collect();
     let ahead: Vec<(&str, u64)> = ahead.iter().map(|day| (&**day, GIB)).collect();
     let mut far = least(&[(HOME, ONE, &ahead)]);
-    assert!(note(&mut far, DECEMBER_9, HOME, ONE, GIB), "today");
+    assert!(
+        note(&mut far, DECEMBER_9, HOME, ONE, GIB).is_some(),
+        "today"
+    );
     let after = &far.places[HOME].days;
     assert_eq!(after.len(), KEPT + 1, "today and thirty after: {after:?}");
     assert!(after.contains_key("2027-01-01"), "the nearest stay");
@@ -326,12 +373,12 @@ fn a_new_place_takes_the_room_of_one_no_longer_watched_and_never_of_one_that_is(
     for place in 0..PLACES {
         let at = DECEMBER_9 + DAY * f64::from(u8::try_from(place).unwrap());
         let path = format!("/mnt/{place:02}");
-        assert!(note(&mut kept, at, &path, OTHER, GIB), "{path}");
+        assert!(note(&mut kept, at, &path, OTHER, GIB).is_some(), "{path}");
     }
     // The first kept, read again after every other: its oldest day is
     // the oldest of all, and its newest the newest.
     assert!(
-        note(&mut kept, DECEMBER_9 + 20.0 * DAY, "/mnt/00", OTHER, GIB),
+        note(&mut kept, DECEMBER_9 + 20.0 * DAY, "/mnt/00", OTHER, GIB).is_some(),
         "a second day"
     );
     assert_eq!(kept.places.len(), PLACES, "all of them, at the most kept");
@@ -464,16 +511,17 @@ fn a_keeper_writes_a_days_least_for_any_account_and_the_next_guard_goes_on_from_
     ];
     keeper.beat(DECEMBER_9 + 30.0, all);
     let kept = load(&state);
-    let all = least(&[
+    let all = read_once(least(&[
         (HOME, ONE, &[("2026-12-09", 700 * GIB)]),
         (DATA, OTHER, &[("2026-12-09", 5 * GIB)]),
-    ]);
+    ]));
     assert_eq!(kept, all, "each place, its disk and its day");
     let mode = |state: &Path| fs::metadata(state.join(FILE)).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode(&state), 0o644, "an account that isn't root reads it");
     // A guard started again reads more in use, then less the next day.
     let mut keeper = Keeper::new(state.clone(), true);
-    keeper.beat(DECEMBER_9 + 60.0, [seen(home.clone(), ONE, 720 * GIB)]);
+    let risen = 700 * GIB + STEP - 1;
+    keeper.beat(DECEMBER_9 + 60.0, [seen(home.clone(), ONE, risen)]);
     assert_eq!(load(&state), kept, "the day's least stands");
     keeper.beat(DECEMBER_9 + DAY, [seen(home.clone(), ONE, 650 * GIB)]);
     let kept = load(&state);
@@ -540,7 +588,7 @@ fn a_file_that_isnt_what_a_guard_keeps_is_set_aside_at_the_first_beat_with_a_dis
         torn,
         "set aside as it was, over what was set aside before"
     );
-    let again = least(&[(HOME, ONE, &[("2026-12-09", 9)])]);
+    let again = read_once(least(&[(HOME, ONE, &[("2026-12-09", 9)])]));
     assert_eq!(load(&state), again, "and the days start again");
     {
         let said = said.lock().unwrap();

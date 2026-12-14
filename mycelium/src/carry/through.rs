@@ -5316,7 +5316,7 @@ mod tests {
     // record where it lands, and the node that asked the carry takes
     // nothing a worker says of a quest it wasn't given.
     #[test]
-    fn a_carry_asked_of_another_node_seats_the_worker_it_goes_to() {
+    fn a_carry_asked_of_another_node_gives_the_worker_it_goes_to_a_session() {
         use super::{Places, session_for_asked};
         use crate::declared::Declared;
         use crate::facts;
@@ -5410,7 +5410,7 @@ mod tests {
     // was carried to kept what its session wrote of the record, so it
     // is seated as one that began the quest too.
     #[test]
-    fn a_carry_asked_seats_only_a_shared_quest_and_a_begun_one_as_begun_there() {
+    fn a_carry_asked_gives_a_session_on_only_a_shared_quest_and_a_begun_one_as_begun_there() {
         use super::{Places, session_for_asked};
         use crate::facts;
         let dir = tempfile::tempdir().expect("places");
@@ -5505,7 +5505,7 @@ mod tests {
     // began the quest, on a guess. Nothing then says by whose word the
     // quest is here, so no seat is given until that can be told.
     #[test]
-    fn a_carry_asked_seats_no_quest_whose_begun_marks_cant_be_looked_at() {
+    fn a_carry_asked_gives_a_session_on_no_quest_whose_begun_marks_cant_be_looked_at() {
         use super::{Places, session_for_asked};
         use crate::facts;
         let dir = tempfile::tempdir().expect("places");
@@ -6011,7 +6011,7 @@ mod tests {
     // quest by name, with none of the look for secrets a carry made
     // from here gives a worker.
     #[test]
-    fn a_carry_asked_seats_no_quest_stopped_kept_as_one_above_or_handing_over_a_secret() {
+    fn a_carry_asked_gives_a_session_on_none_stopped_kept_as_one_above_or_handing_over_a_secret() {
         use super::{Places, session_for_asked};
         use crate::facts;
         let dir = tempfile::tempdir().expect("places");

@@ -59,21 +59,6 @@ async fn a_fed_run_placed_on_a_machine_this_node_dialled_is_fed_across_the_link_
     stop(nodes).await;
 }
 
-/// A script that reads four bytes of its input, says `got`, reads
-/// the rest and then leaves the file `read_its_end`: what it does
-/// only once it read an end.
-fn says_got_then_reads_on(read_its_end: &Path) -> String {
-    format!(
-        "head -c 4 > /dev/null; echo got; cat > /dev/null; : > '{}'",
-        read_its_end.display()
-    )
-}
-
-/// What a command says as it writes `got` and a line's end.
-fn got() -> Value {
-    json!({"Out": STANDARD.encode(b"got\n")})
-}
-
 // An asker that hangs up on its own node before its input ended
 // stops the command on the other machine, as one that hangs up
 // stops any run there, and the command reads no end. It hangs up

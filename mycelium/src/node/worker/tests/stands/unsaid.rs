@@ -237,7 +237,7 @@ async fn a_session_said_again_within_the_wait_is_told_to_nobody() {
 // that other now, which until now only the log said. Its lead is told
 // at once, by what the presence said before it went.
 #[tokio::test(start_paused = true)]
-async fn a_seat_whose_hold_comes_up_as_another_session_is_told_at_once() {
+async fn a_session_whose_hold_comes_up_as_another_session_is_told_at_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();

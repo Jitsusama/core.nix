@@ -123,14 +123,19 @@ async fn until_held(skiff: &Memory, want: &Held, when: &str) {
 }
 
 /// Skiff's link through its keeps, sixty at most, until `so`
-/// answers that it is.
-async fn through_keeps_until(lines: &mut FarsLines, so: impl Fn() -> bool) {
+/// answers that it is, which is so `when`. A link that never comes
+/// to it fails the case here, in those words.
+async fn through_keeps_until(lines: &mut FarsLines, when: &str, so: impl Fn() -> bool) {
     for _ in 0..60 {
         if so() {
             return;
         }
         through_keeps(lines, 1).await;
     }
+    assert!(
+        so(),
+        "wanted {when} within sixty keeps, and sixty passed without it"
+    );
 }
 
 /// What skiff's log said past its first `before` lines of letting a
@@ -283,7 +288,7 @@ async fn a_makers_stub_that_waited_lands_at_a_keep_with_no_presence_moving() {
         skiff.removes_failed()
     );
     skiff.fail_removes(false);
-    through_keeps_until(&mut lines, || {
+    through_keeps_until(&mut lines, "skiff holding tern's word of lane-1", || {
         lane_held(&skiff).0.as_deref() == Some("tern")
     })
     .await;
@@ -326,7 +331,8 @@ async fn a_word_the_store_wont_let_go_stands_and_the_error_is_said_once() {
     skiff.fail_removes(true);
     let before = crate::lines::said().len();
     let (_dir, (_end, mut lines, _writing)) = told_on(&skiff, HOME, "gull").await;
-    through_keeps_until(&mut lines, || skiff.removes_failed() >= 3).await;
+    let when = "skiff's store asked three times to let wren's word go";
+    through_keeps_until(&mut lines, when, || skiff.removes_failed() >= 3).await;
     assert!(
         skiff.removes_failed() >= 3,
         "how often skiff tried to let wren's word of lane-1 go through an hour of keeps: {}",
@@ -359,7 +365,8 @@ async fn a_letting_go_that_ended_in_an_error_is_said_naming_its_machine() {
     skiff.fail_removes(true);
     let before = crate::lines::said().len();
     let (_dir, (_end, mut lines, _writing)) = told_on(&skiff, HOME, "gull").await;
-    through_keeps_until(&mut lines, || skiff.removes_failed() >= 1).await;
+    let when = "skiff's store asked to let wren's word go";
+    through_keeps_until(&mut lines, when, || skiff.removes_failed() >= 1).await;
     let said = error_said(before);
     assert!(
         (said.iter()).any(|line| line.contains("wren's word of lane-1, held on skiff, for")),
@@ -378,7 +385,8 @@ async fn a_removal_that_fails_for_a_stub_that_waited_is_said_once() {
     let (_dir, (_end, mut lines, _writing)) = told_on(&skiff, HOME, "gull").await;
     skiff.fail_removes(true);
     wren_gone(&skiff, HOUR, HOUR);
-    through_keeps_until(&mut lines, || skiff.removes_failed() >= 2).await;
+    let when = "skiff's store asked twice to let wren's word go";
+    through_keeps_until(&mut lines, when, || skiff.removes_failed() >= 2).await;
     assert!(
         skiff.removes_failed() >= 2,
         "how often skiff tried to let wren's word of lane-1 go through an hour of keeps, \
@@ -404,7 +412,8 @@ async fn a_claim_that_cant_be_asked_for_leaves_the_word_and_is_said_once() {
     let asked = skiff.claims_tried();
     skiff.fail_claims(true);
     wren_gone(&skiff, HOUR, HOUR);
-    through_keeps_until(&mut lines, || skiff.claims_tried() >= asked + 2).await;
+    let when = "skiff's store asked for two claims more";
+    through_keeps_until(&mut lines, when, || skiff.claims_tried() >= asked + 2).await;
     assert!(
         skiff.claims_tried() >= asked + 2,
         "how often skiff asked for a claim through an hour of keeps, past the {asked} \

@@ -519,7 +519,9 @@ pub fn place_named<'a>(named: &'a Path, cwd: &Path, disk: &impl Disk) -> Option<
 const TAKEN_FROM: usize = 2;
 
 /// Where work asked for in the place `name` begins ([`places::found`]).
-/// A zone's path that names none begins in the one place that ends as
+/// A zone's path no manifest lists that holds zones, or stands in the
+/// one checkout naming them, begins there ([`places::unlisted`]). Else a
+/// zone's path that names none begins in the one place that ends as
 /// it does ([`places::nearest`]) in two steps or more ([`TAKEN_FROM`]),
 /// which is the one meant by a path that begins wrongly and ends
 /// rightly, and is said to have been taken ([`Sprouted::took`]). Where
@@ -530,6 +532,9 @@ fn named_place(name: &str, home: &Path, disk: &impl Disk) -> Result<Begins, Refu
     match places::found(&all, name) {
         Ok(place) => Ok(begun_in(place, &all)),
         Err(Unfound::None) => {
+            if let Some(place) = places::unlisted(&all, name, disk) {
+                return Ok(begun_in(&place, &all));
+            }
             let nearest = places::nearest(&all, name);
             if let [one] = nearest.as_slice()
                 && places::ends_alike(one, name) >= TAKEN_FROM
@@ -540,35 +545,20 @@ fn named_place(name: &str, home: &Path, disk: &impl Disk) -> Result<Begins, Refu
                     ..begun_in(place, &all)
                 });
             }
-            let why = names_none(name, &nearest);
+            let why = places::none_named(name, &nearest);
             Err(Refusal {
                 nearest,
                 ..Refusal::new(Code::NoSuchPlace, why)
             })
         }
-        Err(Unfound::Several(names)) => Err(Refusal::new(
-            Code::SeveralPlaces,
-            format!(
-                "{name} names several places, so say which: {}",
-                names.join(", ")
-            ),
-        )),
-    }
-}
-
-/// What a sprout into the place `name`, which names none here, is
-/// told: the places `near` it ([`places::nearest`]) where there are
-/// any, to say which of them is meant, and where every place is listed
-/// where there are none.
-fn names_none(name: &str, near: &[String]) -> String {
-    let none = format!("no checkout or zone here is named {name}");
-    match near {
-        [] => format!("{none}: `mycelium places` lists them"),
-        [one] => format!("{none}: the nearest is {one}, and `mycelium places` lists them all"),
-        several => format!(
-            "{none}, and several end as it does, so say which: {}",
-            several.join(", ")
-        ),
+        Err(Unfound::Several(nearest)) => {
+            let which = nearest.join(", ");
+            let why = format!("{name} names several places, so say which: {which}");
+            Err(Refusal {
+                nearest,
+                ..Refusal::new(Code::SeveralPlaces, why)
+            })
+        }
     }
 }
 
@@ -2653,7 +2643,11 @@ pub(crate) mod tests {
         for gone in ["gone", "//system/gone"] {
             let none = named(gone).err().expect("refused");
             assert_eq!(none.code, Code::NoSuchPlace, "{gone}");
-            assert!(none.why.contains("`mycelium places`"), "{gone}");
+            assert!(
+                none.why.ends_with("none here is named near it"),
+                "{gone} is told that none is named near it: {}",
+                none.why
+            );
         }
     }
 
@@ -2697,9 +2691,7 @@ pub(crate) mod tests {
         };
         let (one, said) = refused("//areas/skiff");
         assert_eq!(
-            one,
-            "no checkout or zone here is named //areas/skiff: the nearest is ~/src/skiff, and \
-             `mycelium places` lists them all",
+            one, "no checkout or zone here is named //areas/skiff: the nearest is ~/src/skiff",
             "one place ends in its last step alone, any common name, so it isn't taken"
         );
         assert_eq!(
@@ -2723,7 +2715,7 @@ pub(crate) mod tests {
             let (why, said) = refused(none);
             assert_eq!(
                 why,
-                format!("no checkout or zone here is named {none}: `mycelium places` lists them"),
+                format!("no checkout or zone here is named {none}, and none here is named near it"),
                 "one ending as none does, or one plain step, is told what it was"
             );
             assert_eq!(
@@ -5509,8 +5501,9 @@ pub(crate) mod tests {
     // The guard a sprout's command stands behind, in a file of its own.
     mod guard;
 
-    // A sprout that names the quest its session works, and one that
-    // names none, in a file of their own for this one's length.
+    // A place no manifest names, the quest a sprout's session works,
+    // and what it tolerates, in files of their own for this one's length.
+    mod named;
     mod quest;
     mod tolerated;
 }
