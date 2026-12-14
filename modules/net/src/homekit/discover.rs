@@ -15,13 +15,52 @@ use std::time::{Duration, Instant};
 const SERVICE: &str = "_hap._tcp.local";
 
 /// What an accessory says of itself: its port, its pairing name, and
-/// whether it's open to pairing now (`sf=1`).
+/// whether it's open to pairing now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Advertised {
     pub port: u16,
     pub id: Option<String>,
-    pub pairable: Option<bool>,
+    pub pairable: Pairable,
     pub model: Option<String>,
+}
+
+/// What an advert says of taking a pairing, by its TXT's `sf`: HAP's
+/// status flags, a number whose lowest bit says the accessory is paired
+/// with nothing. Its other bits (no Wi-Fi set up, a fault found) say
+/// nothing of pairing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pairable {
+    /// Its flags say it's paired with nothing, so it takes a pairing.
+    Open,
+    /// Its flags say something holds it.
+    Closed,
+    /// Its TXT came without flags, or with flags that aren't a number.
+    Unsaid,
+    /// No TXT came within the ask's time.
+    Untold,
+}
+
+impl Pairable {
+    /// What the TXT strings `txt`, if any came, say of taking a pairing.
+    fn of(txt: Option<&[String]>) -> Self {
+        let Some(txt) = txt else {
+            return Pairable::Untold;
+        };
+        match said(txt, "sf").and_then(|flags| flags.parse::<u8>().ok()) {
+            Some(flags) if flags & 1 == 1 => Pairable::Open,
+            Some(_) => Pairable::Closed,
+            None => Pairable::Unsaid,
+        }
+    }
+}
+
+/// The value the TXT strings `txt` give `key`; DNS-SD's keys are read
+/// whatever their case (RFC 6763's section 6.4).
+fn said(txt: &[String], key: &str) -> Option<String> {
+    txt.iter().find_map(|pair| {
+        let (named, value) = pair.split_once('=')?;
+        named.eq_ignore_ascii_case(key).then(|| value.to_owned())
+    })
 }
 
 /// The question for every `_hap._tcp` instance, asking a unicast answer.
@@ -69,6 +108,52 @@ fn read_name(packet: &[u8], mut at: usize) -> Option<(String, usize)> {
 /// What the answer `packet` says of a `_hap._tcp` instance, if it says its
 /// port; its TXT, when there, says the rest.
 pub fn read(packet: &[u8]) -> Option<Advertised> {
+    let mut heard = Heard::default();
+    heard.hear(packet);
+    heard.advertised()
+}
+
+/// What the answers heard so far say of an instance: an accessory may put
+/// its SRV and its TXT in datagrams of their own, so each fills in what
+/// it carries.
+#[derive(Debug, Default)]
+struct Heard {
+    port: Option<u16>,
+    txt: Option<Vec<String>>,
+}
+
+impl Heard {
+    /// Takes in what the answer `packet` says of a `_hap._tcp` instance;
+    /// one that won't read adds nothing.
+    fn hear(&mut self, packet: &[u8]) {
+        if let Some((port, txt)) = instance(packet) {
+            self.port = port.or(self.port);
+            self.txt = txt.or(self.txt.take());
+        }
+    }
+
+    /// Whether both the port and the TXT are in.
+    fn whole(&self) -> bool {
+        self.port.is_some() && self.txt.is_some()
+    }
+
+    /// The instance as heard, once its port is.
+    fn advertised(&self) -> Option<Advertised> {
+        let txt = self.txt.as_deref();
+        let value = |key| txt.and_then(|txt| said(txt, key));
+        Some(Advertised {
+            port: self.port?,
+            id: value("id"),
+            pairable: Pairable::of(txt),
+            model: value("md"),
+        })
+    }
+}
+
+/// The SRV's port and the TXT's strings the answer `packet` gives a
+/// `_hap._tcp` instance, each where it gives one; none where it won't
+/// read.
+fn instance(packet: &[u8]) -> Option<(Option<u16>, Option<Vec<String>>)> {
     let count = |at: usize| {
         Some(usize::from(u16::from_be_bytes([
             *packet.get(at)?,
@@ -81,7 +166,7 @@ pub fn read(packet: &[u8]) -> Option<Advertised> {
         at = read_name(packet, at)?.1 + 4;
     }
     let mut port = None;
-    let mut txt: Vec<String> = Vec::new();
+    let mut txt = None;
     for _ in 0..records {
         let (owner, next) = read_name(packet, at)?;
         let head = packet.get(next..next + 10)?;
@@ -91,22 +176,13 @@ pub fn read(packet: &[u8]) -> Option<Advertised> {
         if owner.ends_with(SERVICE) && owner != SERVICE {
             match kind {
                 33 if data.len() >= 6 => port = Some(u16::from_be_bytes([data[4], data[5]])),
-                16 => txt = strings(data),
+                16 => txt = Some(strings(data)),
                 _ => {}
             }
         }
         at = next + 10 + length;
     }
-    let said = |key: &str| {
-        txt.iter()
-            .find_map(|pair| pair.strip_prefix(key)?.strip_prefix('=').map(str::to_owned))
-    };
-    Some(Advertised {
-        port: port?,
-        id: said("id"),
-        pairable: said("sf").map(|sf| sf == "1"),
-        model: said("md"),
-    })
+    Some((port, txt))
 }
 
 /// A TXT record's strings, each its length then its bytes.
@@ -131,7 +207,10 @@ const ANSWERED: Duration = Duration::from_secs(2);
 /// on Wi-Fi can be lost.
 const AGAIN: Duration = Duration::from_millis(500);
 
-/// What the accessory at `address` says of itself.
+/// What the accessory at `address` says of itself: at once where an
+/// answer carries both its port and its TXT, and otherwise what came by
+/// the end of `ANSWERED`, so a TXT sent apart from the SRV is waited for
+/// rather than missed.
 pub fn ask(address: IpAddr) -> io::Result<Advertised> {
     let socket = UdpSocket::bind(SocketAddr::new(
         if address.is_ipv4() {
@@ -144,14 +223,16 @@ pub fn ask(address: IpAddr) -> io::Result<Advertised> {
     socket.set_read_timeout(Some(AGAIN))?;
     let until = Instant::now() + ANSWERED;
     let mut buffer = [0; 9000];
+    let mut heard = Heard::default();
     while Instant::now() < until {
         socket.send_to(&question(), (address, 5353))?;
         let asked = Instant::now();
         while asked.elapsed() < AGAIN {
             match socket.recv_from(&mut buffer) {
                 Ok((length, from)) if from.ip() == address => {
-                    if let Some(advertised) = read(&buffer[..length]) {
-                        return Ok(advertised);
+                    heard.hear(&buffer[..length]);
+                    if heard.whole() {
+                        return heard.advertised().ok_or_else(unsaid);
                     }
                 }
                 Ok(_) => {}
@@ -167,10 +248,14 @@ pub fn ask(address: IpAddr) -> io::Result<Advertised> {
             }
         }
     }
-    Err(io::Error::new(
+    heard.advertised().ok_or_else(unsaid)
+}
+
+fn unsaid() -> io::Error {
+    io::Error::new(
         io::ErrorKind::TimedOut,
         "it didn't say where it listens for HomeKit",
-    ))
+    )
 }
 
 #[cfg(test)]
@@ -243,7 +328,7 @@ mod tests {
             Some(Advertised {
                 port: 37995,
                 id: Some("02:00:00:00:A0:01".to_owned()),
-                pairable: Some(true),
+                pairable: Pairable::Open,
                 model: Some("ECB501".to_owned()),
             }),
             "the SRV's port and the TXT's id, sf and md"
@@ -251,20 +336,77 @@ mod tests {
     }
 
     #[test]
-    fn only_an_accessory_saying_sf_1_is_open_to_pairing() {
+    fn only_an_accessory_whose_flags_say_it_s_paired_with_nothing_is_open_to_pairing() {
         let pairable =
             |txt: Option<&[&str]>| read(&answered(txt)).map(|advertised| advertised.pairable);
+        let rows: [(&[&str], Pairable); 10] = [
+            (&["sf=1"], Pairable::Open),
+            // A fault found, or no Wi-Fi set up, says nothing of pairing.
+            (&["sf=5"], Pairable::Open),
+            (&["sf=3"], Pairable::Open),
+            (&["SF=1"], Pairable::Open),
+            (&["sf=0"], Pairable::Closed),
+            (&["sf=4"], Pairable::Closed),
+            (&["id=02:00:00:00:A0:01"], Pairable::Unsaid),
+            (&["sf="], Pairable::Unsaid),
+            (&["sf=0x1"], Pairable::Unsaid),
+            (&["sf=-1"], Pairable::Unsaid),
+        ];
+        for (txt, reads) in rows {
+            assert_eq!(pairable(Some(txt)), Some(reads), "{txt:?} misread");
+        }
         assert_eq!(
-            pairable(Some(&["id=02:00:00:00:A0:01", "sf=0"])),
-            Some(Some(false)),
-            "sf=0 is paired already"
+            pairable(None),
+            Some(Pairable::Untold),
+            "no TXT is said apart from a TXT without flags"
         );
-        assert_eq!(pairable(None), Some(None), "no TXT says nothing of it");
         assert_eq!(
             read(&answered(None)).map(|advertised| advertised.port),
             Some(37995),
             "the SRV alone still says where it listens"
         );
+    }
+
+    /// A TXT record alone, for the ecobee's instance, in a datagram of its
+    /// own.
+    fn txt_alone(txt: &[&str]) -> Vec<u8> {
+        let mut packet = vec![0, 0, 0x84, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+        packet.extend(name("Living Room._hap._tcp.local"));
+        packet.extend([0, 16, 0x80, 1, 0, 0, 0x11, 0x94]);
+        let strings: Vec<u8> = txt
+            .iter()
+            .flat_map(|pair| {
+                [
+                    &[u8::try_from(pair.len()).expect("fits")][..],
+                    pair.as_bytes(),
+                ]
+                .concat()
+            })
+            .collect();
+        packet.extend(u16::try_from(strings.len()).expect("fits").to_be_bytes());
+        packet.extend(strings);
+        packet
+    }
+
+    #[test]
+    fn an_srv_and_a_txt_sent_apart_are_heard_as_one_advert_in_either_order() {
+        let txt = ["id=02:00:00:00:A0:01", "md=ECB501", "sf=1"];
+        assert_eq!(read(&txt_alone(&txt)), None, "a TXT alone says no port");
+        for order in [
+            [answered(None), txt_alone(&txt)],
+            [txt_alone(&txt), answered(None)],
+        ] {
+            let mut heard = Heard::default();
+            heard.hear(&order[0]);
+            assert!(!heard.whole(), "half an advert was taken for all of it");
+            heard.hear(&order[1]);
+            assert!(heard.whole(), "the second half didn't complete the advert");
+            assert_eq!(
+                heard.advertised(),
+                read(&ecobees()),
+                "the two halves don't say what the whole advert says"
+            );
+        }
     }
 
     #[test]
