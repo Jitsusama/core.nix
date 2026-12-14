@@ -25,10 +25,10 @@ in
   # The name and the one folder are mycelium's own to choose
   # (`mycelium/src/place/harness.rs`); the value is each machine's own,
   # and no machine's folder is written here beyond the example's
-  # made-up one. How many records a node reads under a folder told is
-  # bounded by nothing yet (`mycelium/RETRIES.md`), so the account
-  # that writes them can slow or end the node: no machine sets this
-  # while that stands.
+  # made-up one. What a node reads under a folder told is bounded a
+  # run (`mycelium/protocol/the-socket.md`); how many runs it judges
+  # at once is not (`mycelium/RETRIES.md`), so the account that
+  # writes the records can still hold the node's threads for reads.
   options.harnessState = lib.mkOption {
     # A whole path of plain words, as `viasTaints` is: none a unit
     # would rewrite (`%`) or read as more than one word, and none a
@@ -60,10 +60,16 @@ in
       are another account's to write, so by them a run is refused
       and none is spared, and they are no boundary against the
       account that writes them (`mycelium/protocol/the-socket.md`).
-      How many records a node reads under a folder told is bounded
-      by nothing yet, so the account that writes them can slow each
-      such run and, by enough of them, end the node: no machine sets
-      this while `mycelium/RETRIES.md` says so of that reading.
+      What a node reads under a folder told is bounded a run: the
+      records' folder may list 16384 names and hold 8192 records,
+      each read no further than 1 MiB and all of them 16 MiB
+      together, and a record names 64 sessions at most; past the
+      names, the records or the 16 MiB no record names anything
+      for that run, and a run in a tree the node finds under the
+      root is refused. Nothing bounds how many runs are judged at
+      once, nor the time the reads take, so the account that writes
+      the records can still slow each such run and hold the node's
+      threads for reads (`mycelium/RETRIES.md`).
       Left unset, a unit names the variable
       nowhere, and a node told nothing by its service manager's own
       environment either reads its own account's state home, which
