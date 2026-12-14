@@ -177,14 +177,24 @@ fn holds_figures(mac: &str, written: &Value, drawn: &Thermostat) {
     ];
     for (figure, drawn) in figures {
         let net_writes = written[figure].as_f64();
-        assert!(net_writes.is_some(), "net's golden thermostat {mac} has no {figure}");
+        assert!(
+            net_writes.is_some(),
+            "net's golden thermostat {mac} has no {figure}"
+        );
         assert_eq!(drawn, net_writes, "eero draws {mac}'s {figure} otherwise");
     }
     let words = [("running", &drawn.running), ("mode", &drawn.mode)];
     for (word, drawn) in words {
         let net_writes = written[word].as_str();
-        assert!(net_writes.is_some(), "net's golden thermostat {mac} has no {word}");
-        assert_eq!(drawn.as_deref(), net_writes, "eero draws {mac}'s {word} otherwise");
+        assert!(
+            net_writes.is_some(),
+            "net's golden thermostat {mac} has no {word}"
+        );
+        assert_eq!(
+            drawn.as_deref(),
+            net_writes,
+            "eero draws {mac}'s {word} otherwise"
+        );
     }
     assert_eq!(
         drawn.sensors.len(),
@@ -208,7 +218,10 @@ fn nets_own_golden_record_is_heard_as_nets() {
         .as_array()
         .and_then(|concerns| concerns.iter().find(|concern| concern["kind"] != "ceiling"))
         .and_then(|concern| concern["says"].as_str());
-    assert!(worst.is_some(), "net's golden record finds nothing worth a look");
+    assert!(
+        worst.is_some(),
+        "net's golden record finds nothing worth a look"
+    );
     assert!(
         whole["concerns"]
             .as_array()
@@ -246,7 +259,10 @@ fn nets_own_golden_record_is_heard_as_nets() {
         }
         if let Some(drawn) = said.and_then(|said| said.television.as_ref()) {
             televisions += 1;
-            let written = (television["power"].as_str(), television["answering"].as_bool());
+            let written = (
+                television["power"].as_str(),
+                television["answering"].as_bool(),
+            );
             assert!(written.0.is_some(), "net's golden TV {mac} says no power");
             assert_eq!(
                 (drawn.power.as_deref(), Some(drawn.answering)),
