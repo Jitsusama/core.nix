@@ -1941,6 +1941,29 @@
         && lib.elem graphical.config.systemd.package sorter.path
       );
 
+  # A portal typed at a prompt is one process group in its window, which
+  # the sorter would move into jobs once it was busy, as it does a build.
+  # It is the person's own program, so the unit names it to be kept, by
+  # the name its package gives it and by its other name, a link to the same
+  # program: the kernel names a program by the name it was started by, and
+  # keeps fifteen bytes of it, so a longer name would match nothing.
+  a-typed-portal-stays-in-its-window =
+    let
+      sorter = graphical.config.systemd.user.services.jobs-sorter;
+      portal = pkgs.callPackage ../portal/package.nix { };
+      names = [
+        portal.meta.mainProgram
+        "ostiole"
+      ];
+      kept =
+        name:
+        lib.stringLength name <= 15
+        && lib.hasInfix " --keep ${lib.escapeShellArg name} " "${sorter.serviceConfig.ExecStart} ";
+    in
+    holds "a-typed-portal-stays-in-its-window"
+      "The sorter isn't told to keep a portal in the window it was typed in, by each name it runs by, or one of those names is longer than the kernel keeps."
+      (lib.all kept names);
+
   # A pi window running a turn nobody typed took the processor from the
   # apps beside builds, so the sorter weighs it low while the harness marks
   # every pi in it as one nobody is at, and pi sessions started outside a

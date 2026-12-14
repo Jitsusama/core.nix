@@ -1149,6 +1149,15 @@ in
             # never waits behind builds.
             "--keep"
             "git-engine"
+            # A portal typed at a prompt is the person's own program, not
+            # work to queue behind builds: moved into jobs it would draw
+            # behind them, and would no longer be in the window it was
+            # typed in. It runs by two names, and the kernel names a
+            # program by the one it was started by.
+            "--keep"
+            "portal"
+            "--keep"
+            "ostiole"
             "--jobs"
             "jobs.slice/jobs-awaited.slice/awaited.service"
             "--split"
