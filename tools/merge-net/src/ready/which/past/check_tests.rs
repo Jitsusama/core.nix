@@ -43,6 +43,8 @@ fn lay_out(name: &str) -> Laid {
         ("mycelium/src/a.rs", "// a\n"),
         ("mycelium/src/old.rs", "// old\n"),
         ("outside.txt", "outside\n"),
+        ("flake.nix", "{ }\n"),
+        ("flake.lock", "{ }\n"),
     ];
     let base = laid(&repo, &stood);
     let head = laid(&repo, &[("mycelium/src/h.rs", "// the head's\n")]);
@@ -120,6 +122,75 @@ fn the_merges_folder_is_laid_afresh_and_alone_and_the_check_run_in_it() {
         "the check didn't run in the merge's folder, laid afresh with the files of both \
          and none from outside it or from an earlier ask, building into the kept target \
          folder with no session's cargo"
+    );
+}
+
+#[test]
+fn a_check_that_passed_isnt_run_again_on_a_tree_that_compiles_alike() {
+    let laid = lay_out("check-once");
+    let runs = std::cell::Cell::new(0);
+    let ran = &runs;
+    let ends = |ended: fn() -> Checked| {
+        move |_: &Merge| {
+            ran.set(ran.get() + 1);
+            ended()
+        }
+    };
+    let (passes, fails) = (
+        ends(|| Checked::Passed(3)),
+        ends(|| Checked::Unrun("it was run".to_owned())),
+    );
+    let unkept = once(&laid.root, &laid.merge(), &fails);
+    let first = once(&laid.root, &laid.merge(), &passes);
+    let again = once(&laid.root, &laid.merge(), &fails);
+    // Main moves a file beside the crate: another tree, the same crate.
+    git_in(&laid.repo, &["checkout", "-q", &laid.main]);
+    let beside = super::super::super::tests::laid(&laid.repo, &[("outside.txt", "moved\n")]);
+    let merged = |main: &str| {
+        git_in(
+            &laid.repo,
+            &["merge-tree", "--write-tree", main, &laid.head],
+        )
+    };
+    let apart = merged(&beside);
+    let of = |main: &'_ str, tree: &'_ str| {
+        once(
+            &laid.root,
+            &Merge {
+                repo: &laid.repo,
+                main,
+                commit: &laid.head,
+                tree,
+            },
+            &fails,
+        )
+    };
+    let alike = of(&beside, &apart);
+    // Main moves a file of the crate: it compiles otherwise.
+    let within =
+        super::super::super::tests::laid(&laid.repo, &[("mycelium/src/m.rs", "// moved\n")]);
+    let other = of(&within, &merged(&within));
+    let ran = runs.get();
+    laid.remove();
+    assert_eq!(
+        (unkept, first, again, alike),
+        (
+            Checked::Unrun("it was run".to_owned()),
+            Checked::Passed(3),
+            Checked::Kept(laid.tree.clone()),
+            Checked::Kept(laid.tree.clone()),
+        ),
+        "a check that didn't pass was kept as one, a pass wasn't kept, or a tree whose \
+         crate, flake and lock are a passed tree's was checked again"
+    );
+    assert_ne!(
+        apart, laid.tree,
+        "the case's main moved nothing beside the crate"
+    );
+    assert_eq!(
+        (other, ran),
+        (Checked::Unrun("it was run".to_owned()), 3),
+        "a tree whose crate main moved wasn't checked, or a kept pass ran the check"
     );
 }
 
