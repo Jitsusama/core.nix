@@ -7345,6 +7345,7 @@
       ],
       "glyph": "fine",
       "hue": "program",
+      "acts": [],
       "held": {
         "health": "good"
       }

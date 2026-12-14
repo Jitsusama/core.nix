@@ -147,7 +147,8 @@
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own
   headlines say, watched only while Health or Agents' top is on screen, the row
   that lets starts begin again standing under Starts with its drawer while they are
-  stopped and at no other time, a look its first act, with open
+  stopped and at no other time, a look its first act, Starts stepping in to it then
+  and holding no act otherwise, with open
   work's count of what should be moving summed into Asked For, one whose source is
   silent or too old or that a node away last said saying so in its row, all well
   said of none whose every part wasn't read, a hold or a measure summed only where
