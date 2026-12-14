@@ -324,4 +324,80 @@ mod tests {
         let gave = [Does::Scroll(Move::Bottom)];
         assert_eq!(modes.take(&anew, quiet, long), gave, "o anew, seen");
     }
+
+    /// A frame drawn before it went shows nothing of its going,
+    /// though his terminal takes that frame after.
+    #[test]
+    fn a_frame_drawn_before_it_went_and_taken_after_shows_him_nothing() {
+        let mut modes = normal();
+        let (quiet, drawn) = (TermMode::empty(), Instant::now());
+        pressed(&mut modes, &[letter('v')]);
+        modes.drawn(drawn);
+        modes.unselected();
+        modes.took(drawn + Duration::from_millis(5));
+        let later = drawn + Duration::from_secs(5);
+        assert_eq!(modes.take(&letter('o'), quiet, later), [], "o typed");
+        assert_eq!(modes.mode, Mode::Normal, "o got the keys");
+    }
+
+    /// A selection begun again is one he sees: the word of the one
+    /// that went goes at the key that begins it, `g v` as `v`,
+    /// and nothing is spent once his own key has ended it, or
+    /// ended one the window made again.
+    #[test]
+    fn a_selection_begun_again_ends_what_he_had_not_seen_go() {
+        let (quiet, gave) = (TermMode::empty(), [Does::Scroll(Move::Bottom)]);
+        let escape = key(KeyCode::Esc, NONE);
+        let (mut modes, went) = gone();
+        modes.take(&letter('v'), quiet, went);
+        assert_eq!(noted(&modes), [] as [&str; 0], "v kept the word");
+        modes.take(&escape, quiet, went);
+        let did = modes.take(&letter('o'), quiet, went);
+        assert_eq!(did, gave, "o after v and his own Escape");
+        let (mut modes, went) = gone();
+        let again = [letter('g'), letter('v')].map(|key| modes.take(&key, quiet, went));
+        assert_eq!(again, [vec![], vec![Does::Reselect]], "g v");
+        assert_eq!(noted(&modes), [] as [&str; 0], "g v kept the word");
+        let (mut modes, went) = gone();
+        modes.selected_again(Span::Letters);
+        modes.take(&escape, quiet, went);
+        let did = modes.take(&letter('o'), quiet, went);
+        assert_eq!(did, gave, "o after one made again and ended");
+    }
+
+    /// One the window made again with no key of his, which the
+    /// screen then ended, is unseen from its own going.
+    #[test]
+    fn one_made_again_that_the_screen_ends_is_unseen_from_its_own_going() {
+        let (mut modes, took) = shown();
+        modes.selected_again(Span::Letters);
+        modes.unselected();
+        let later = took + Duration::from_secs(5);
+        let did = modes.take(&letter('o'), TermMode::empty(), later);
+        assert_eq!(did, [], "o typed for one just gone again");
+        assert_eq!(modes.mode, Mode::Normal, "o got the keys");
+    }
+
+    /// A count typed before a key spent is spent with it, and so
+    /// is a pair's first key; the line's note is the key's own
+    /// from then, and no word of the counts.
+    #[test]
+    fn a_count_and_a_pair_s_first_key_are_spent_with_the_key() {
+        let (mut modes, went) = gone();
+        let quiet = TermMode::empty();
+        modes.take(&letter('3'), quiet, went);
+        modes.take(&letter('o'), quiet, went);
+        let moved = modes.take(&letter('j'), quiet, went);
+        assert_eq!(moved, [Does::Go(Motion::Down, 1)], "the count outlived o");
+        for typed in ['g', 'I', 'o'] {
+            let did = modes.take(&letter(typed), quiet, went);
+            assert_eq!(did, [], "{typed} of g I o");
+        }
+        assert_eq!(modes.mode, Mode::Normal, "g I got the keys");
+        assert_eq!(noted(&modes), ["o not here", WHY], "g outlived its I");
+        modes.stand_on_the_counts(&["2 need you"]);
+        modes.take(&letter('o'), quiet, went);
+        modes.counted();
+        assert_eq!(noted(&modes), ["o not here", WHY], "it went as a count");
+    }
 }
