@@ -11,11 +11,13 @@ import {
 	sayFirstWords,
 } from "../../../../extensions/quest-workflow/lifecycle.ts";
 import {
+	FIRST_TEXT_VARIABLE,
 	FIRST_WORDS_VARIABLE,
 	leaveFirstWords,
 	spawnedWords,
 } from "../../../../lib/internal/quest/sessions/first-words.ts";
 import { isPersonWords } from "../../../../lib/internal/session/driven.ts";
+import { personSpokeIn } from "../../../../lib/internal/session/person-behind.ts";
 
 let dir: string;
 let said: { text: string; options: unknown }[];
@@ -32,6 +34,12 @@ const sayAtStartsEnd = (
 	send?.();
 	return send;
 };
+/** Whether a log holding only `text`, said as a user's, has a line of the person's. */
+const readsAsTheirs = (text: string | undefined): boolean =>
+	personSpokeIn(
+		[{ type: "message", message: { role: "user", content: text ?? "" } }],
+		[],
+	);
 /** The record a session leaves of taking the words under `key`. */
 const takenRecord = (key: string): unknown =>
 	JSON.parse(readFileSync(join(dir, `${key}.taken`), "utf8"));
@@ -46,9 +54,11 @@ beforeEach(() => {
 		},
 	} as unknown as ExtensionAPI;
 	delete process.env[FIRST_WORDS_VARIABLE];
+	delete process.env[FIRST_TEXT_VARIABLE];
 });
 afterEach(() => {
 	delete process.env[FIRST_WORDS_VARIABLE];
+	delete process.env[FIRST_TEXT_VARIABLE];
 	rmSync(dir, { recursive: true, force: true });
 });
 
@@ -129,6 +139,32 @@ describe("a session a spawn started", () => {
 			message: { role: "user", content: said[1]?.text },
 		};
 		expect(isPersonWords(entry), "typed words stay his").toBe(true);
+	});
+
+	// A node hands the session it starts its own prose, in the variable
+	// and under no header. Said as it came, it stood in the log as a
+	// line the person typed, and a session an agent started was let post
+	// in their name.
+	it("says the prose its node handed it as no line of the person's", async () => {
+		const prose =
+			'The cell CELL42 sprouted this session from its words: "review it".';
+		process.env[FIRST_TEXT_VARIABLE] = prose;
+		sayAtStartsEnd("019a-node");
+
+		expect(said[0]?.text).toContain(prose);
+		expect(readsAsTheirs(said[0]?.text), "a start's prose read as typed").toBe(
+			false,
+		);
+	});
+
+	it("says bare words a start left in its file as no line of the person's", async () => {
+		leaveFirstWords("019a-bare", "review the change", dir);
+		sayAtStartsEnd("019a-bare");
+
+		expect(said[0]?.text).toContain("review the change");
+		expect(readsAsTheirs(said[0]?.text), "a start's words read as typed").toBe(
+			false,
+		);
 	});
 
 	it("says nothing when no spawn left it words", async () => {
