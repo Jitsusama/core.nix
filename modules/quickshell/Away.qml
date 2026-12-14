@@ -4,7 +4,11 @@ pragma Singleton
 // (Sessions.qml's viewKept and Reopen Them All). Away is nothing typed or
 // moved for ten minutes, as the session moves' own rule has it, and never
 // while something keeps the screen awake, as a call or a video does, since
-// he's most likely there, listening or watching. A shell just started has
+// he's most likely there, listening or watching. Once away he is away
+// until his next key, whatever comes to keep the screen awake since: each
+// notice drawn with nobody there kept the screen for a moment, and the
+// mark read "here" for ten minutes after each (home, 2026-12-14, 13:00Z
+// to 13:10Z). A shell just started has
 // seen no idle yet, so it starts with him there: a switch restarting it
 // opened two viewers on a new workspace while he was (OSPHT4 [0762284c],
 // 13:41:38 on 11 November).
@@ -43,7 +47,10 @@ import QtQuick
 Singleton {
     id: root
 
-    readonly property bool now: idle.isIdle || before
+    readonly property bool now: gone || before
+    // Away by this shell's own reading: `after` seconds came with no key and
+    // nothing keeping the screen awake, and no key has come since.
+    property bool gone: false
     // How long with neither says him away, in seconds: ten minutes. A
     // check's shell asks for less, so it waits on no ten minutes.
     property int after: 600
@@ -77,6 +84,7 @@ Singleton {
         const held = before;
         owed = false;
         before = false;
+        gone = false;
         // Said once the mark is written (onNowChanged), as settle's word
         // is: said first, a reader of the journal found the mark still
         // saying away (a council, 2026-12-12).
@@ -104,6 +112,12 @@ Singleton {
         id: idle
         timeout: root.after
         respectInhibitors: true
+        // Only its going idle is read: what ends it may be no key of his.
+        onIsIdleChanged: {
+            if (isIdle) {
+                root.gone = true;
+            }
+        }
     }
 
     // Of keys alone, whatever keeps the screen awake, since it ends what
