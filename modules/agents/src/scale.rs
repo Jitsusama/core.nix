@@ -156,6 +156,7 @@ fn a_lens_folds_at_twelve_and_its_fold_lists_fifty() {
         "lens/machine/m3",
         "lens/network/repo.shoal",
         "lens/costliest",
+        "lens/heaviest",
     ];
     for size in SIZES {
         for lens in lenses {

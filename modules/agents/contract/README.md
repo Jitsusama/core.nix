@@ -99,6 +99,10 @@ the most today first by spend-watch's `sessionsOver`, each saying that
 after how long it has stood; a cell the watch says nothing of comes after
 those it does, in the one order, and says no amount. It shows its first
 twelve whatever they do, and says no amount while the screen is shared.
+`lens/heaviest` is the same by what each cell holds of its machine: the
+one keeping the most processors busy first, then by the memory it holds,
+each saying both ("6.00 cores", "3.00 GB"); a cell whose hold nothing
+has read comes after and says neither.
 
 `lens/standing/ended` leads with the sessions there are to reopen, which
 no record of the node's holds any more: each a row of kind `cell` keyed
@@ -112,7 +116,13 @@ says `held.folder` and `held.quest` for the same. What the daemon does is
 served: Forget It (`verb:agents:to-reopen:forget`, asking `forget` of the
 session) on each, and Not Now (`verb:agents:to-reopen:notNow`, asking
 `put-off`) on those from the last boot, which it puts off together. The
-first ended cell after them has `gap`.
+first ended cell after them has `gap`. While any wait, the lens leads
+with one row of kind `act`, `row:lens/standing/ended:act:reopen-all`,
+named Reopen Them All, its side how many sessions wait. It serves no act,
+since the daemon opens no window: it holds `held.act`, the act's id
+(`verb:agents:to-reopen:all`), and `held.count`, and the shell reopens
+from the `reopen:agents:*` records served beside, as it does today. It
+is gone when none wait, and the fold's own place never has it.
 
 **A place's name says its thing.** A page or a list is asked by watching
 its place, `{kind: row, place: "cell/TIDE01"}`, as one day of Landed is.
@@ -186,7 +196,9 @@ thing's own, the step is a door, which the shell follows as Ctrl+] does,
 so Ctrl+O and Ctrl+T come back. A `to` may name a place the launcher
 serves from elsewhere, which the shell follows to its own: `spend`,
 `landed`, `start`, `queue`, `receptors`, `carried`, `spec`, `asked`,
-`quest/<id>`, `repository/<key>` and `budget/<name>`.
+`quest/<id>`, `repository/<key>` and `budget/<name>`. A repository's key
+is the one Code keys its row by, less `row:code:`, as a cell's tree names
+it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
 
 ### A Cell's Row
 
@@ -201,7 +213,9 @@ serves from elsewhere, which the shell follows to its own: `spend`,
   (`verb:agent:answer`) where it asks; Go To (`verb:agent:switch`); Talk;
   Peek (`verb:details`); its page (`verb:more` with `to`); Favourite
   (`verb:agent:favourite`, with `wordState: "favourite"` on a cell already
-  one); Map; Pause or Resume; Carry Home; Stop; Close. An ended cell's
+  one); Map; Pause or Resume; Carry Home; Stop; Close; and last Copy It
+  (`verb:copy`), which copies what today's row of its session does: its
+  quest's id, or for a cell on no quest its addresses. An ended cell's
   first act is Reopen, which the shell makes from what the row holds (see
   the lens of the ended, above). One out of reach has no act that must reach it:
   its Return is Peek. A cell standing at the top, as The Void does, leads
@@ -311,7 +325,9 @@ on Home's row.
 
 Home's row (`summary:mycelium`) says how many are moving and today's
 dollars; its drawer has no title of its own, so it is titled by its row,
-and no eyebrow.
+and no eyebrow. Where the daemon was started with the realm's map the
+summary serves `acts`, the one act Map (`verb:agent:map`) with the map's
+address whole as `open`; with no map it serves no `acts`.
 
 ## Cells
 
@@ -392,7 +408,10 @@ On a cell's page as the daemon makes it today:
 - AI Spend reads spend-watch's `sessionsOver` for the hour, day, week
   and month, its helpers for Its Runs, and Its Own is the day's less
   those. Nothing is said while the screen is shared.
-- Context Rebuilt, Since, A Turn and every figure of Footprint say "…".
+- Footprint says the processors the cell keeps busy and the memory it
+  holds, as Processor and Memory do under it, where its hold was read,
+  and "…" where it wasn't; its other figures say "…".
+- Context Rebuilt, Since and A Turn say "…".
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
   today's rows make it, each fact as `name` and `said`.
 

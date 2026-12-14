@@ -233,7 +233,9 @@ impl<'a> Page<'_, 'a> {
         let next = presence.pointer("/doing/next").and_then(Value::as_str);
         let tree = presence["trees"].get(0);
         let repository = tree.and_then(|tree| tree["repo"].as_str()).unwrap_or("");
-        let short = repository.rsplit('/').next().unwrap_or("");
+        // A tree names its repository as Code keys it (`github:owner/name`,
+        // or `local:` and a folder), which the step keeps whole.
+        let short = repository.rsplit(['/', ':']).next().unwrap_or("");
         let branch = tree.and_then(|tree| tree["branch"].as_str()).unwrap_or("");
         let jobs: Vec<&Value> = (self.realm.known.jobs.iter())
             .filter(|job| {
@@ -533,12 +535,33 @@ impl<'a> Page<'_, 'a> {
         ]
     }
 
-    /// Footprint: what the cell holds of its machine, which nothing
-    /// here reads yet, so each figure says so and keeps its row.
+    /// Footprint: what the cell holds of its machine, the processors
+    /// it keeps busy and its memory, where its hold was read; the holds
+    /// are read only while a place that shows one is watched, so the
+    /// page asks for them. Nothing reads the rest yet, so each of those
+    /// figures says so and keeps its row.
     fn footprint(&self) -> Vec<Value> {
         const PART: &str = "footprint";
-        let unread = json!({"said": self.words().agents.word("unread")});
-        let mut part = self.part(PART, PART, vec![unread]);
+        let words = self.words();
+        self.realm.inputs.measured.wants_holds();
+        let held = self.realm.hold(self.cell).map(|hold| {
+            let cores = words.places.figure(hold.cores);
+            let cores = words.footprint.fill("cores", &[("count", &cores)]);
+            (cores, words.places.bytes(hold.memory))
+        });
+        let side = match &held {
+            Some((cores, memory)) => vec![
+                json!({"said": cores, "keep": 2}),
+                json!({"said": memory, "keep": 1}),
+            ],
+            None => vec![json!({"said": words.agents.word("unread")})],
+        };
+        let says = |id: &str| match (&held, id) {
+            (Some((cores, _)), "processor") => Says::words(cores),
+            (Some((_, memory)), "memory") => Says::words(memory),
+            _ => Says::Unread,
+        };
+        let mut part = self.part(PART, PART, side);
         part["hue"] = json!("machine");
         let figures = [
             "processor",
@@ -551,8 +574,9 @@ impl<'a> Page<'_, 'a> {
         ];
         std::iter::once(part)
             .chain(figures.into_iter().map(|id| {
+                let says = says(id);
                 let id = format!("footprint:{id}");
-                self.figure(Some(PART), &id, &id, Says::Unread)
+                self.figure(Some(PART), &id, &id, says)
             }))
             .collect()
     }

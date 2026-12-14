@@ -16,13 +16,14 @@ use serde_json::Value;
 use crate::said;
 
 /// The things these places read of the vocabulary, by how their ids
-/// start: Agents' own, Machines' and its acts', and the machine's disk
-/// for a band's word.
-const READ: [&str; 5] = [
+/// start: Agents' own, Machines' and its acts', the acts on the sessions
+/// to reopen, and the machine's disk for a band's word.
+const READ: [&str; 6] = [
     "agents",
     "machines",
     "machine:disk",
     "verb:agent",
+    "verb:agents",
     "verb:machines",
 ];
 

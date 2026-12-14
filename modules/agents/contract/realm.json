@@ -467,7 +467,7 @@
         },
         "trees": [
           {
-            "repo": "joel/kelp",
+            "repo": "github:joel/kelp",
             "branch": "tide-tables",
             "key": "kelp-tide-tables"
           }

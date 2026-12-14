@@ -14,13 +14,18 @@
 //!
 //! `lens/costliest` holds every cell that hasn't ended, the one that
 //! spent the most today first, each saying what it spent after how it
-//! stands; it shows its first twelve whatever they do.
+//! stands; it shows its first twelve whatever they do. `lens/heaviest`
+//! is the same by what each holds of its machine: the one keeping the
+//! most processors busy first, then by the memory it holds, each saying
+//! both. The holds are read only while something that shows them is
+//! watched, so the lens asks for them as it's made.
 //!
 //! The lens of the ended leads with the sessions there are to reopen,
 //! which no record of the node's holds any more, each holding what it
-//! is reopened from. Reopening opens a window, which the shell does, so
-//! Reopen is its act to put first; what the daemon does of them, Forget
-//! It and Not Now, each row asks.
+//! is reopened from, and ahead of them with one row for reopening them
+//! all. Reopening opens a window, which the shell does, so Reopen is its
+//! act to put first and Reopen Them All its act to do; what the daemon
+//! does of them, Forget It and Not Now, each row asks.
 
 use std::collections::HashSet;
 
@@ -41,32 +46,67 @@ pub const PLACE: &str = "lens";
 /// The part that names a lens's fold.
 const REST: &str = "rest";
 
-/// The lens of every live cell by what it spent today.
-const COSTLIEST: &str = "costliest";
-
 /// Whether `holder` is named by just these parts.
 fn is(holder: &[String], parts: &[&str]) -> bool {
     holder.iter().map(String::as_str).eq(parts.iter().copied())
 }
 
-/// What `cell` spent today as spend-watch says it, in dollars and as
-/// it's said; none where the watch says none of it, and none while the
-/// screen is shared, when no amount is served.
-fn spent<'a>(realm: &Realm<'a>, cell: &Cell) -> Option<(f64, &'a str)> {
-    let inputs = realm.inputs;
-    let watch = inputs.spend.as_ref().filter(|_| !inputs.sharing)?;
-    let today = &watch["sessionsOver"][cell.session.id()]["today"];
-    Some((today["dollars"].as_f64()?, today["said"].as_str()?))
+/// A figure of a cell's own that a lens of every live cell orders by.
+#[derive(Clone, Copy)]
+enum By {
+    /// What it spent today (`lens/costliest`).
+    Spent,
+    /// What it holds of its machine (`lens/heaviest`).
+    Held,
+}
+
+impl By {
+    /// The figure the lens `holder` names orders by, where it names one.
+    fn of(holder: &[String]) -> Option<Self> {
+        match holder {
+            [only] if only == "costliest" => Some(Self::Spent),
+            [only] if only == "heaviest" => Some(Self::Held),
+            _ => None,
+        }
+    }
+
+    /// What `cell` has of this figure: how much, as the lens orders by
+    /// it and then by what breaks a tie, and what its row says of it
+    /// after how it stands. None where nothing reads it: what it spent
+    /// where spend-watch says none of it or the screen is shared, when
+    /// no amount is served, and what it holds where no reading is of it.
+    fn figure(self, realm: &Realm, cell: &Cell) -> Option<((f64, u64), Vec<Value>)> {
+        let inputs = realm.inputs;
+        match self {
+            Self::Spent => {
+                let watch = inputs.spend.as_ref().filter(|_| !inputs.sharing)?;
+                let today = &watch["sessionsOver"][cell.session.id()]["today"];
+                let said = json!({"said": today["said"].as_str()?, "keep": 3});
+                Some(((today["dollars"].as_f64()?, 0), vec![said]))
+            }
+            Self::Held => {
+                let hold = realm.hold(cell)?;
+                let words = &inputs.words;
+                let cores = words.places.figure(hold.cores);
+                let cores = words.footprint.fill("cores", &[("count", &cores)]);
+                let memory = words.places.bytes(hold.memory);
+                let said = vec![
+                    json!({"said": cores, "keep": 3}),
+                    json!({"said": memory, "keep": 1}),
+                ];
+                Some(((hold.cores, hold.memory), said))
+            }
+        }
+    }
 }
 
 /// A cell's row in a lens: as every list says it, and where the lens
-/// orders by what was spent, that after how it stands.
-fn listed(realm: &Realm, cell: &Cell, place: &str, costly: bool) -> Value {
+/// orders by a figure, that after how it stands.
+fn listed(realm: &Realm, cell: &Cell, place: &str, by: Option<By>) -> Value {
     let mut row = cell_row::row(realm, cell, place, None);
-    if let (true, Some((_, said)), Some(side)) =
-        (costly, spent(realm, cell), row["side"].as_array_mut())
-    {
-        side.push(json!({"said": said, "keep": 3}));
+    let figure = by.and_then(|by| by.figure(realm, cell));
+    if let (Some((_, said)), Some(side)) = (figure, row["side"].as_array_mut()) {
+        side.extend(said);
     }
     row
 }
@@ -81,7 +121,7 @@ pub const REST_MOST: usize = 50;
 /// haven't ended, which a list of what runs there never shows; only the
 /// lens of the ended lists them.
 fn held<'r, 'a>(realm: &'r Realm<'a>, holder: &[String]) -> Option<Vec<&'r Cell<'a>>> {
-    if is(holder, &[COSTLIEST]) {
+    if By::of(holder).is_some() {
         return Some(realm.live().collect());
     }
     let [kind, name] = holder else {
@@ -143,6 +183,32 @@ fn waiting(realm: &Realm, holder: &[String]) -> Vec<Value> {
 fn to_reopen(count: usize, realm: &Realm) -> Value {
     let words = &realm.inputs.words.cells;
     json!({"said": words.fill("toReopen", &[("count", &count.to_string())])})
+}
+
+/// The row that leads the ended while any wait to be reopened: Reopen
+/// Them All, which says how many it reopens. Reopening opens windows,
+/// so the row serves no act of the daemon's and holds which act it is;
+/// the shell does it from the records to reopen served beside.
+fn reopen_all(place: &str, count: usize, realm: &Realm) -> Value {
+    const ALL: &str = "verb:agents:to-reopen:all";
+    let words = &realm.inputs.words;
+    let said = if count == 1 {
+        words.to_reopen.word("one").to_owned()
+    } else {
+        (words.to_reopen).fill("many", &[("count", &count.to_string())])
+    };
+    json!({
+        "key": ready::key(place, "act:reopen-all"),
+        "place": place,
+        "kind": "act",
+        "name": words.places.name(ALL),
+        "depth": 0,
+        "side": [{"said": said}],
+        "glyph": words.places.glyph(ALL),
+        "hue": "action",
+        "acts": [],
+        "held": {"act": ALL, "count": count},
+    })
 }
 
 /// The row of a session to reopen, `record` as reopen.rs offers and
@@ -234,7 +300,7 @@ fn more(place: &str, beyond: usize, realm: &Realm) -> Value {
 /// A lens's rows and headline, or its fold's.
 pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
     let (holder, folds) = match rest.split_last() {
-        Some((last, holder)) if last == REST && (holder.len() == 2 || is(holder, &[COSTLIEST])) => {
+        Some((last, holder)) if last == REST && (holder.len() == 2 || By::of(holder).is_some()) => {
             (holder, true)
         }
         _ => (rest, false),
@@ -248,37 +314,43 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
         .collect();
     cells.retain(|cell| !reopening.contains(cell.session.id()));
     cell_row::in_order(&mut cells, realm.now_ms);
-    let costly = is(holder, &[COSTLIEST]);
-    if costly {
-        // Those that spent the same, and those of whom nothing is read,
-        // who come last, keep the one order among themselves.
-        let cost = |cell: &Cell| spent(realm, cell).map_or(-1.0, |(dollars, _)| dollars);
-        cells.sort_by(|one, other| cost(other).total_cmp(&cost(one)));
+    let by = By::of(holder);
+    if let Some(by) = by {
+        if matches!(by, By::Held) {
+            realm.inputs.measured.wants_holds();
+        }
+        // Those with the same, and those of whom nothing is read, who
+        // come last, keep the one order among themselves.
+        let much = |cell: &Cell| by.figure(realm, cell).map_or((-1.0, 0), |(much, _)| much);
+        let mut each: Vec<_> = cells.iter().map(|cell| (much(cell), *cell)).collect();
+        each.sort_by(|(one, _), (other, _)| other.0.total_cmp(&one.0).then(other.1.cmp(&one.1)));
+        cells = each.into_iter().map(|(_, cell)| cell).collect();
     }
     let parts: Vec<&str> = std::iter::once(PLACE)
         .chain(rest.iter().map(String::as_str))
         .collect();
     let place = ready::named(&parts);
     let (first, later) = waiting.split_at(waiting.len().min(SHOWN_MOST));
-    let awake = if costly { cells.len() } else { shown(&cells) };
+    let awake = by.map_or_else(|| shown(&cells), |_| cells.len());
     let (led, folded) = cells.split_at(awake.min(SHOWN_MOST - first.len()));
     let (reopens, of) = if folds { (later, folded) } else { (first, led) };
     let most = if folds { REST_MOST } else { SHOWN_MOST };
     let mut after = !reopens.is_empty();
     let of_cells = of.iter().map(|cell| {
-        let mut row = listed(realm, cell, &place, costly);
+        let mut row = listed(realm, cell, &place, by);
         // The first cell after those to reopen stands apart from them.
         if std::mem::take(&mut after) {
             row["gap"] = json!(true);
         }
         row
     });
-    let mut rows: Vec<Value> = reopens
+    let all = (!folds && !waiting.is_empty()).then(|| reopen_all(&place, waiting.len(), realm));
+    let listed = reopens
         .iter()
         .map(|record| reopen(&place, record, realm))
         .chain(of_cells)
-        .take(most)
-        .collect();
+        .take(most);
+    let mut rows: Vec<Value> = all.into_iter().chain(listed).collect();
     let here = reopens.len() + of.len();
     if folds && here > most {
         rows.push(more(&place, here - most, realm));
@@ -318,5 +390,10 @@ mod tests {
     #[test]
     fn the_costliest_come_first_as_the_contract_writes_them() {
         contract::holds("lens/costliest", &[]);
+    }
+
+    #[test]
+    fn the_heaviest_come_first_as_the_contract_writes_them() {
+        contract::holds("lens/heaviest", &[]);
     }
 }

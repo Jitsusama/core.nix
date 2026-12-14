@@ -544,6 +544,15 @@
       }
     },
     {
+      "id": "verb:agents:to-reopen:all",
+      "command": "reopen",
+      "range": "%",
+      "in": "agents:to-reopen",
+      "name": "Reopen Them All",
+      "verb": "reopen",
+      "glyph": "resume"
+    },
+    {
       "id": "verb:agents:to-reopen:one",
       "command": "reopen",
       "in": "agents:to-reopen",

@@ -340,9 +340,9 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
 }
 
 /// Home's row for the whole: how many are moving and today's dollars,
-/// whether anything waits on him, and a drawer of every part's facts,
-/// which is titled by its row's own name, as a drawer that says no
-/// title is.
+/// whether anything waits on him, Map where the realm has one, and a
+/// drawer of every part's facts, which is titled by its row's own name,
+/// as a drawer that says no title is.
 pub fn summary(realm: &Realm, rest: &str) -> Option<Value> {
     if !rest.is_empty() {
         return None;
@@ -362,17 +362,18 @@ pub fn summary(realm: &Realm, rest: &str) -> Option<Value> {
     let mut side = vec![json!({"said": moving, "keep": 1})];
     side.extend(spent.map(|spent| json!({"said": spent, "keep": 2})));
     let facts: Vec<Value> = parts.into_iter().flat_map(|part| part.facts).collect();
-    Some(json!({
-        "key": SUMMARY,
-        "kind": "summary",
-        "summary": {
-            "said": Tally::said(&side),
-            "side": side,
-            "waits": tally.count(Standing::Needs) > 0,
-            "graph": tally.strip(),
-            "drawer": {"facts": facts},
-        },
-    }))
+    let mut summary = json!({
+        "said": Tally::said(&side),
+        "side": side,
+        "waits": tally.count(Standing::Needs) > 0,
+        "graph": tally.strip(),
+        "drawer": {"facts": facts},
+    });
+    // Home's row opens the whole on the realm's map, where there is one.
+    if let Some(map) = &realm.inputs.map {
+        summary["acts"] = json!([{"key": "verb:agent:map", "open": map}]);
+    }
+    Some(json!({"key": SUMMARY, "kind": "summary", "summary": summary}))
 }
 
 /// A cell's name as its row says it, and its row.

@@ -12,6 +12,7 @@ use crate::inputs::Inputs;
 use crate::row::Known;
 use crate::session::Session;
 use crate::standing::{Standing, stood};
+use crate::survey::Hold;
 
 /// A cell: a session as the node tells of it, and how it stands.
 #[derive(Clone, Copy)]
@@ -108,6 +109,15 @@ impl<'a> Realm<'a> {
     /// The cells that haven't ended, which every count of the live is of.
     pub fn live(&self) -> impl Iterator<Item = &Cell<'a>> {
         self.cells.iter().filter(|cell| cell.stands.lives())
+    }
+
+    /// What `cell` holds of its machine, processors busy and memory,
+    /// where something read it: on this machine by its own control
+    /// group, else as the daemon was told of it.
+    pub fn hold(&self, cell: &Cell) -> Option<Hold> {
+        let measured = &self.inputs.measured;
+        let read = measured.hold(cell.session.0);
+        read.or_else(|| measured.told_holds.get(cell.session.id()).copied())
     }
 
     /// The cell that goes by `address`, a live one before an ended one.
