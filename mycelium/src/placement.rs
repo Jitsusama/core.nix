@@ -2783,6 +2783,25 @@ pub(crate) mod tests {
         0
     }
 
+    /// The starting weights, but keeping 1.0 to be filled, which the cases
+    /// of filling are written at, so the starting one moves and they hold.
+    pub(crate) const KEEPS_ONE: Weights = Weights {
+        keeps: Some(1.0),
+        ..Weights::STARTING
+    };
+
+    /// Places work that needs nothing as [`place_at`] does, weighing by
+    /// [`KEEPS_ONE`].
+    fn fill_at(
+        machines: &[Machine],
+        loads: &Loads,
+        now: jiff::Timestamp,
+        pick: &mut dyn FnMut(usize) -> usize,
+    ) -> Placement {
+        let (work, unheard) = (needing(Vec::new()), (&[][..], &Kits::default()));
+        decide_at(&work, machines, loads, unheard, now, pick, &KEEPS_ONE).placement
+    }
+
     /// A decision as a node that guards no network makes it
     /// ([`super::decide_at`]).
     fn decide_at(
@@ -5503,16 +5522,10 @@ pub(crate) mod tests {
     /// first, and how many those are.
     fn taken(machines: &[Machine], chosen: usize) -> (String, usize) {
         let mut near = 0;
-        let placement = place_at(
-            &needing(Vec::new()),
-            machines,
-            &Loads::new(),
-            now(),
-            &mut |many| {
-                near = many;
-                chosen
-            },
-        );
+        let placement = fill_at(machines, &Loads::new(), now(), &mut |many| {
+            near = many;
+            chosen
+        });
         (placed(&placement).expect("placed").to_owned(), near)
     }
 
@@ -5586,15 +5599,9 @@ pub(crate) mod tests {
         let mut at = now();
         for _ in 0..10 {
             let loads = starts.loads(&realm, std::iter::empty(), at);
-            let chosen = placed(&place_at(
-                &needing(Vec::new()),
-                &realm,
-                &loads,
-                at,
-                &mut first,
-            ))
-            .expect("placed")
-            .to_owned();
+            let chosen = placed(&fill_at(&realm, &loads, at, &mut first))
+                .expect("placed")
+                .to_owned();
             starts.placed(&chosen, at);
             landed.push(chosen);
             at += jiff::SignedDuration::from_secs(1);
@@ -5810,7 +5817,7 @@ pub(crate) mod tests {
                 .map(|one| (one.machine, one.filled))
                 .collect()
         };
-        let filled = |machines: &[Machine]| filled_by(machines, &Weights::STARTING);
+        let filled = |machines: &[Machine]| filled_by(machines, &KEEPS_ONE);
         let none = |names: &[&str]| -> Vec<(String, bool)> {
             names.iter().map(|&name| (name.to_owned(), false)).collect()
         };
@@ -5867,11 +5874,7 @@ pub(crate) mod tests {
             "a run fills nothing"
         );
         let kept = serde_json::to_value(
-            &decided(
-                &[rented("wren", 48), rented("tern", 16)],
-                &Weights::STARTING,
-            )
-            .judged[1],
+            &decided(&[rented("wren", 48), rented("tern", 16)], &KEEPS_ONE).judged[1],
         )
         .expect("a judgement is kept");
         assert_eq!(
@@ -5880,7 +5883,7 @@ pub(crate) mod tests {
             "a machine filled says so in the line kept: {kept}"
         );
         let alone = [machine("kestrel", "linux", 47, &[])];
-        let kept = serde_json::to_value(&decided(&alone, &Weights::STARTING).judged[0])
+        let kept = serde_json::to_value(&decided(&alone, &KEEPS_ONE).judged[0])
             .expect("a judgement is kept");
         assert_eq!(
             kept.get("filled"),
@@ -5928,7 +5931,7 @@ pub(crate) mod tests {
             .map(|second| {
                 let at = from + jiff::SignedDuration::from_secs(second);
                 let loads = starts.loads(realm, std::iter::empty(), at);
-                let placement = place_at(&needing(Vec::new()), realm, &loads, at, &mut first);
+                let placement = fill_at(realm, &loads, at, &mut first);
                 let chosen = placed(&placement).expect("placed").to_owned();
                 starts.placed(&chosen, at);
                 chosen
@@ -5972,14 +5975,8 @@ pub(crate) mod tests {
             one.held_for = HeldFor::AsBooked;
             one
         };
-        let among = |machines: &[Machine]| {
-            drawn(
-                &needing(vec![Need::Cloud]),
-                machines,
-                &Kits::default(),
-                &Weights::STARTING,
-            )
-        };
+        let cloud = needing(vec![Need::Cloud]);
+        let among = |machines: &[Machine]| drawn(&cloud, machines, &Kits::default(), &KEEPS_ONE);
         assert_eq!(
             among(&[own("kestrel", 16), rented("wren", 48), rented("tern", 20)]),
             ["tern"],
@@ -5992,7 +5989,7 @@ pub(crate) mod tests {
                 &needing(Vec::new()),
                 &[free, rented("wren", 48), rented("tern", 20)],
                 &Kits::default(),
-                &Weights::STARTING,
+                &KEEPS_ONE,
             ),
             ["tern"],
             "nor is a room held for agents that costs nothing, which nothing lets go"
@@ -6018,7 +6015,7 @@ pub(crate) mod tests {
             one.room.as_mut().expect("a room").said_at = jiff::Timestamp::now().to_string();
             one
         };
-        let realm = [fresh(rented("wren", 48)), fresh(rented("tern", 16))];
+        let realm = [fresh(rented("wren", 64)), fresh(rented("tern", 48))];
         let work = needing(Vec::new());
         let start = decide_newest(
             &work,
@@ -6091,12 +6088,7 @@ pub(crate) mod tests {
             "kits with no file keep none"
         );
         assert_eq!(
-            drawn(
-                &needing(vec![Need::Cloud]),
-                &realm,
-                &kits,
-                &Weights::STARTING
-            ),
+            drawn(&needing(vec![Need::Cloud]), &realm, &kits, &KEEPS_ONE),
             ["tern"],
             "the tightest of the newest kit's machines alone, though osprey, on an older \
              kit, is tighter still"
@@ -6106,13 +6098,13 @@ pub(crate) mod tests {
         let near = [far, rented("kestrel", 40), rented("tern", 16)];
         let mut work = needing(Vec::new());
         assert_eq!(
-            drawn(&work, &near, &Kits::default(), &Weights::STARTING),
+            drawn(&work, &near, &Kits::default(), &KEEPS_ONE),
             ["tern"],
             "work preferring nothing fills the tightest"
         );
         work.prefers = vec![Need::Arch("aarch64".to_owned())];
         assert_eq!(
-            drawn(&work, &near, &Kits::default(), &Weights::STARTING),
+            drawn(&work, &near, &Kits::default(), &KEEPS_ONE),
             ["wren"],
             "and work preferring what wren alone is goes there, though two are tighter"
         );
@@ -6127,13 +6119,13 @@ pub(crate) mod tests {
         ];
         let work = needing(Vec::new());
         assert_eq!(
-            drawn(&work, &realm, &Kits::default(), &Weights::STARTING),
+            drawn(&work, &realm, &Kits::default(), &KEEPS_ONE),
             ["tern"],
             "kestrel, a 16th of headroom above tern, is outside the starting band"
         );
         let wider = Weights {
             near_best: 0.1,
-            ..Weights::STARTING
+            ..KEEPS_ONE
         };
         assert_eq!(
             drawn(&work, &realm, &Kits::default(), &wider),
@@ -7012,19 +7004,19 @@ pub(crate) mod tests {
         ];
         let plain = needing(Vec::new());
         assert_eq!(
-            drawn(&plain, &realm, &Kits::default(), &Weights::STARTING),
+            drawn(&plain, &realm, &Kits::default(), &KEEPS_ONE),
             ["osprey"],
             "with no kit heard, the tightest room"
         );
         let kits = heard_in_turn(&realm[..1], &realm);
         assert_eq!(
-            drawn(&plain, &realm, &kits, &Weights::STARTING),
+            drawn(&plain, &realm, &kits, &KEEPS_ONE),
             ["tern"],
             "the tightest of the newest kit's rooms, though osprey, on an older kit, \
              is tighter still"
         );
         assert_eq!(
-            drawn(&plain, &realm[..1], &kits, &Weights::STARTING),
+            drawn(&plain, &realm[..1], &kits, &KEEPS_ONE),
             ["osprey"],
             "and an older kit's room where no newer one is, so a start is never \
              refused for its kit"
@@ -7058,7 +7050,7 @@ pub(crate) mod tests {
         let word = "its queue's record isn't there";
         let (older, newer) = ("/nix/store/aaaa-kit-1", "/nix/store/bbbb-kit-2");
         let plain = needing(Vec::new());
-        let starting = Weights::STARTING;
+        let starting = KEEPS_ONE;
         let realm = [
             saying_none(room_carrying("osprey", 20, newer), word),
             room_carrying("tern", 30, newer),
