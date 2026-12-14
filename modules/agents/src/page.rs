@@ -83,6 +83,19 @@ pub fn hushed(realm: &Realm, mut made: Made) -> Made {
     made
 }
 
+/// The headline of one thing's page: its name and what its row says of
+/// it at its right wherever it is listed, the words of that side on one
+/// line, since a time is the shell's to word.
+#[must_use]
+pub fn named_head(place: &str, name: &str, side: &[Value]) -> Value {
+    let said = Glance {
+        side: side.to_vec(),
+        ..Glance::default()
+    }
+    .said();
+    ready::head(place, &json!({"name": name, "said": said}))
+}
+
 /// What a place says of itself at a glance, as its part's row on Agents'
 /// top says it: the items at its right, the graph it draws and, where
 /// something in it is wrong, the hue that is said in.

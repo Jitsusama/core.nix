@@ -15,11 +15,21 @@ fn the_loop_wakes_for_a_making_the_floor_holds() {
     let start = Instant::now();
     let (still, inputs) = (Still::default(), Inputs::default());
     let mut floor = Floor::default();
-    let idle = wait((&still, &floor), &inputs, start);
+    let idle = wait((&still, &floor, None), &inputs, start);
+    let places = wait(
+        (&still, &floor, Some(Duration::from_secs(7))),
+        &inputs,
+        start,
+    );
+    assert_eq!(
+        places,
+        Duration::from_secs(7),
+        "woken when the places' rest from the machines' measures is up"
+    );
     floor.makes(true, Lift::None, start);
     let held = floor.makes(true, Lift::None, start + Duration::from_millis(100));
     let owed = wait(
-        (&still, &floor),
+        (&still, &floor, None),
         &inputs,
         start + Duration::from_millis(100),
     );

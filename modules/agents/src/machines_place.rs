@@ -201,12 +201,15 @@ pub fn glance(survey: &Survey) -> Glance {
 fn glance_of(survey: &Survey, all: &Sorted) -> Glance {
     let spoken = survey.spoken;
     let holding = all.holding.len() + usize::from(all.here.iter().any(|here| here.holds() > 0));
-    // Unsaid while a machine the node reaches is unmeasured.
+    // Unread, with no bar, while a machine the node reaches is
+    // unmeasured, as Footprint says the same sum.
     let busy = survey.cores_busy();
-    let of = busy.map(|(_, share, cores)| kept(share_said(spoken, share, cores), 1));
-    let side = [Some(kept(spoken.count("hold", holding), 2)), of];
+    let of = busy.map_or_else(
+        || spoken.unread(),
+        |(_, share, cores)| share_said(spoken, share, cores),
+    );
     Glance {
-        side: side.into_iter().flatten().collect(),
+        side: vec![kept(spoken.count("hold", holding), 2), kept(of, 1)],
         graph: busy.map(|(_, share, _)| page::bar(share)),
         hue: None,
     }
@@ -395,6 +398,12 @@ fn row(survey: &Survey, place: &str, stood: &Stood) -> Row {
         .with("held", held)
 }
 
+/// What the row of `machine` says at its right, for its page's headline.
+#[must_use]
+pub fn side_of<'a>(survey: &Survey<'a>, machine: &'a Value) -> Vec<Value> {
+    side(survey, &Stood::of(survey, machine))
+}
+
 /// What a machine's row says at its right: what is wrong first, then how
 /// many cells it holds and how busy it is.
 fn side(survey: &Survey, stood: &Stood) -> Vec<Value> {
@@ -581,6 +590,25 @@ mod tests {
         assert_eq!(
             made.rows[0]["side"][0],
             json!({"said": "short of memory, processors and disk", "hue": "warning", "keep": 3})
+        );
+    }
+
+    #[test]
+    fn the_headline_says_no_share_while_a_machine_the_node_reaches_is_unmeasured() {
+        let read = Read::new();
+        let survey = read.survey();
+        let mut tern = survey.machine("tern").expect("tern is listed").clone();
+        tern["cpu"]["busy"] = Value::Null;
+        let machines = survey.machines.iter();
+        let machines = machines.map(|one| if one["name"] == "tern" { &tern } else { *one });
+        let unmeasured = Survey {
+            machines: machines.collect(),
+            ..read.survey()
+        };
+        assert_eq!(
+            place(&unmeasured).beside[0]["head"],
+            json!({"said": "5 hold cells \u{b7} \u{2026}"}),
+            "a share short of a machine is not said as the whole's, and draws no bar"
         );
     }
 

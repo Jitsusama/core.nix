@@ -38,9 +38,10 @@ pub fn place(survey: &Survey, name: &str) -> Option<Made> {
     rows.push(page.landed());
     rows.extend(page.names());
     rows.extend(page.map());
+    let side = page.stood.tally.side(survey.words);
     Some(Made {
         rows: rows.into_iter().map(Row::made).collect(),
-        beside: Vec::new(),
+        beside: vec![page::named_head(&page.place, &page.stood.called(), &side)],
     })
 }
 

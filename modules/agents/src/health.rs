@@ -202,7 +202,8 @@ pub fn place(survey: &Survey) -> Made {
     let asked = json!({"ask": {"ask": "pause", "scope": "all"}});
     let pause = page::act(spoken, PLACE, "pause-all", ("agents:pause-all", asked));
     rows.push(pause.after_a_gap().with("sure", true).made());
-    page::headed(PLACE, &glance_of(spoken, &checks), rows)
+    let glance = glance_of(spoken, &checks, survey.signs.node_away);
+    page::headed(PLACE, &glance, rows)
 }
 
 /// Health at a glance, as Agents' top says it: "all well", else the two
@@ -210,7 +211,7 @@ pub fn place(survey: &Survey) -> Made {
 /// ten, a stroke a check by how it reads.
 #[must_use]
 pub fn glance(survey: &Survey) -> Glance {
-    glance_of(survey.spoken, &checks(survey))
+    glance_of(survey.spoken, &checks(survey), survey.signs.node_away)
 }
 
 /// How high the strip draws a check: bad the tallest, one worth a look
@@ -224,13 +225,20 @@ fn stroke(health: Health) -> f64 {
     }
 }
 
-fn glance_of(spoken: &Spoken, checks: &[Check]) -> Glance {
+fn glance_of(spoken: &Spoken, checks: &[Check], node_away: bool) -> Glance {
     let mut ill: Vec<&Check> = checks.iter().filter(|check| check.ill()).collect();
     // The worst first; checks alike keep their order.
     ill.sort_by_key(|check| std::cmp::Reverse(check.health()));
     let Some(worst) = ill.first() else {
+        // With the node away its machines are unread, and an ill among
+        // them a moment ago is not gone: nothing ill is then not well.
+        let well = if node_away {
+            spoken.unread()
+        } else {
+            spoken.word("agents:health/allWell")
+        };
         return Glance {
-            side: vec![said(spoken.word("agents:health/allWell"))],
+            side: vec![said(well)],
             ..Glance::default()
         };
     };
@@ -465,7 +473,7 @@ pub fn links(survey: &Survey) -> Made {
 
 /// Queue: the heavy work the machines the node reaches have in hand,
 /// worth a look while one with work waiting is short of memory; not
-/// read while the node is away or has said no machine.
+/// read while the node is away, has said no machine or read no queue.
 fn queue(survey: &Survey) -> Option<Reading> {
     if survey.signs.node_away || survey.machines.is_empty() {
         return None;
@@ -476,16 +484,13 @@ fn queue(survey: &Survey) -> Option<Reading> {
             .iter()
             .filter(|machine| survey::reached(machine))
     };
-    let (running, waiting) = reached()
-        .filter_map(|machine| survey::in_hand(machine))
-        .fold((0, 0), |(running, waiting), (its, held)| {
-            (running + its, waiting + held)
-        });
+    // None read, none judged: no queue's record is not no work.
+    let in_hand = survey::in_hand_among(survey.machines.iter().copied())?;
     let starved = reached().any(|machine| {
         let waits = survey::in_hand(machine).is_some_and(|(_, waiting)| waiting > 0);
         waits && survey::short_of(machine).contains(&"memory")
     });
-    let said = heavy(survey.spoken, (running, waiting));
+    let said = heavy(survey.spoken, in_hand);
     if starved {
         let spoken = survey.spoken;
         let memory = spoken.word("machines/memory");
@@ -735,6 +740,17 @@ mod tests {
             made.beside[0]["head"]["said"],
             json!("Cells 1 stuck"),
             "what a node away last said of its machines is no ill"
+        );
+        let well = Survey {
+            cells: &[],
+            signs: &signs,
+            ..read.survey()
+        };
+        let glance = glance(&well);
+        assert_eq!(
+            (glance.head(), glance.hue),
+            (json!({"said": "\u{2026}"}), None),
+            "with its machines unread nothing ill is not all well"
         );
     }
 

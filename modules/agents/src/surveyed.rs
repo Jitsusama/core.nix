@@ -76,12 +76,6 @@ fn landed_today(realm: &Realm) -> HashMap<String, usize> {
     landed
 }
 
-/// The place a maker made of the realm, its headline saying where the
-/// node doesn't answer.
-fn placed(realm: &Realm, made: impl FnOnce(&Survey) -> Option<Made>) -> Option<Made> {
-    surveying(realm, made).map(|made| page::hushed(realm, made))
-}
-
 /// Reads the realm once as the places take it and hands it to `read`,
 /// with no closed orchestrator: only Networks lists those.
 fn surveying<R>(realm: &Realm, read: impl FnOnce(&Survey) -> R) -> R {
@@ -178,12 +172,11 @@ pub fn networks(realm: &Realm, rest: &[String]) -> Option<Made> {
     // Looked for here alone: each closed orchestrator's folder is asked
     // of the disk as its record is made.
     let closed = realm.inputs.closed();
-    let made = surveying_with(realm, &closed, |survey| match parts(rest).as_slice() {
+    surveying_with(realm, &closed, |survey| match parts(rest).as_slice() {
         [] => Some(networks_place::place(survey)),
         ["rest", shape] => Some(networks_place::rest(survey, shape)),
         _ => None,
-    });
-    made.map(|made| page::hushed(realm, made))
+    })
 }
 
 /// `network/<name>`, and the networks it bridges to and the machines it
@@ -191,7 +184,7 @@ pub fn networks(realm: &Realm, rest: &[String]) -> Option<Made> {
 /// of this machine, so the agents' slice is read while it is watched.
 #[must_use]
 pub fn network(realm: &Realm, rest: &[String]) -> Option<Made> {
-    placed(realm, |survey| match parts(rest).as_slice() {
+    surveying(realm, |survey| match parts(rest).as_slice() {
         [name] => {
             realm.inputs.measured.wants_holds();
             network_page::place(survey, name)
@@ -205,7 +198,7 @@ pub fn network(realm: &Realm, rest: &[String]) -> Option<Made> {
 /// `machines`, and its folds.
 #[must_use]
 pub fn machines(realm: &Realm, rest: &[String]) -> Option<Made> {
-    placed(realm, |survey| match parts(rest).as_slice() {
+    surveying(realm, |survey| match parts(rest).as_slice() {
         [] => Some(machines_place::place(survey)),
         ["idle"] => Some(machines_place::idle(survey)),
         ["away"] => Some(machines_place::away(survey)),
@@ -219,7 +212,7 @@ pub fn machines(realm: &Realm, rest: &[String]) -> Option<Made> {
 /// slice takes of it, so the slice is read while it is watched.
 #[must_use]
 pub fn machine(realm: &Realm, rest: &[String]) -> Option<Made> {
-    placed(realm, |survey| match parts(rest).as_slice() {
+    surveying(realm, |survey| match parts(rest).as_slice() {
         [name] => {
             realm.inputs.measured.wants_holds();
             machine_page::place(survey, name)
@@ -251,7 +244,7 @@ pub fn machine_drawer(realm: &Realm, name: &str) -> Option<Value> {
 /// `health`, and the links it steps in to.
 #[must_use]
 pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
-    placed(realm, |survey| match parts(rest).as_slice() {
+    surveying(realm, |survey| match parts(rest).as_slice() {
         [] => Some(health::place(survey)),
         ["links"] => Some(health::links(survey)),
         _ => None,
@@ -263,7 +256,7 @@ pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
 /// to show (`lens/heaviest`), so nothing here has the slice read.
 #[must_use]
 pub fn footprint(realm: &Realm, rest: &[String]) -> Option<Made> {
-    placed(realm, |survey| match parts(rest).as_slice() {
+    surveying(realm, |survey| match parts(rest).as_slice() {
         [] => Some(footprint::place(survey)),
         ["machines"] => Some(footprint::machines(survey)),
         ["disk"] => Some(footprint::holds(survey)),
@@ -346,12 +339,12 @@ mod tests {
     use std::sync::Arc;
     use std::time::Instant;
 
-    use daemon_serve::watch::Stood;
+    use daemon_serve::watch::{Held, Stood};
     use serde_json::{Value, json};
 
     use crate::contract;
     use crate::holds::Wanted;
-    use crate::measured::Told;
+    use crate::measured::{SHOWN, Told};
     use crate::ready::{Ready, Watched};
     use crate::realm::Realm;
 
@@ -405,10 +398,60 @@ mod tests {
             answering,
             "only the heads move, by a side that says their figures are old"
         );
-        let health = by_key(made(&inputs, &["health"]));
+        let pages = ["health", "network/ties.reef02", "machine/heron"];
+        let stepped_in = by_key(made(&inputs, &pages));
+        for place in pages {
+            assert_eq!(
+                stepped_in[&format!("head:{place}")]["head"]["side"],
+                side,
+                "{place}'s head says it as the others do"
+            );
+        }
+    }
+
+    #[test]
+    fn the_watch_names_every_field_of_a_machine_that_a_place_reads() {
+        // What says which machine it is, and when it was measured, which
+        // moves at every measure and so rides with what else moved:
+        // named, every measure would be told.
+        const RIDES: [&str; 4] = ["key", "kind", "name", "measured_at"];
+        let places = [
+            "machines",
+            "machines/idle",
+            "machines/away",
+            "machine/heron",
+            "machine/heron/machines",
+            "network/ties.reef02/machines",
+            "footprint",
+            "footprint/machines",
+            "footprint/disk",
+            "health",
+            "drawer:machine:heron",
+        ];
+        let mut inputs = contract::inputs();
+        let whole = made(&inputs, &places);
+        let machines = inputs.measured.machines.records();
+        let told: Vec<Value> = machines
+            .map(|(_, machine)| {
+                let fields = machine.as_object().into_iter().flatten();
+                let named = fields.filter(|(field, _)| {
+                    let field = field.as_str();
+                    SHOWN.contains(&field) || RIDES.contains(&field)
+                });
+                Value::Object(
+                    named
+                        .map(|(field, said)| (field.clone(), said.clone()))
+                        .collect(),
+                )
+            })
+            .collect();
+        inputs.measured.machines = Held::default();
+        inputs.measured.machines.took(&json!({ "records": told }));
         assert_eq!(
-            health["head:health"]["head"]["side"], side,
-            "Health's head says it as the others do"
+            made(&inputs, &places),
+            whole,
+            "a field a place reads that the watch doesn't name would show stale: its moving \
+             alone is never told"
         );
     }
 
@@ -436,6 +479,7 @@ mod tests {
         for shows in [
             "network/ties.reef02",
             "machine/heron",
+            "drawer:network:ties.reef02",
             "drawer:machine:heron",
         ] {
             let wanted = Arc::new(Wanted::default());

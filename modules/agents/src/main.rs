@@ -527,13 +527,16 @@ fn follow_windows(windows: &Path, to: &mpsc::Sender<Heard>) {
 /// most, or less where places are to be kept once the windows are still,
 /// a making owed is held by the floor between them (floor.rs), or a
 /// want's hour, a landing's day, a want's ride through its machine's
-/// redial or Joel's day ends ([`clock::wait_for`]).
-fn wait((still, floor): (&Still, &Floor), inputs: &Inputs, at: Instant) -> Duration {
+/// redial or Joel's day ends ([`clock::wait_for`]), or the places are
+/// `owed` a making from machines' measures they were held back from.
+type Waits<'a> = (&'a Still, &'a Floor, Option<Duration>);
+fn wait((still, floor, owed): Waits, inputs: &Inputs, at: Instant) -> Duration {
     let now = clock::now_ms();
     let ms = i64::try_from(now).unwrap_or(i64::MAX);
     clock::wait_for(
         [still.wait(at), floor.wait(at)].into_iter().flatten().min(),
         &[
+            owed,
             inputs.put_off.wait(now),
             inputs.landed_due(ms),
             inputs.rides_end(ms),
@@ -546,10 +549,12 @@ fn wait((still, floor): (&Still, &Floor), inputs: &Inputs, at: Instant) -> Durat
 /// that wait ends, and an error once nothing can be said any more.
 fn hear(
     heard: &mpsc::Receiver<Heard>,
-    waits: (&Still, &Floor),
+    (still, floor, places): (&Still, &Floor, &watching::Places),
     inputs: &Inputs,
 ) -> Result<Vec<Heard>, RecvTimeoutError> {
-    let first = match heard.recv_timeout(wait(waits, inputs, Instant::now())) {
+    let at = Instant::now();
+    let waits = (still, floor, places.due(inputs, at));
+    let first = match heard.recv_timeout(wait(waits, inputs, at)) {
         Ok(first) => Some(first),
         Err(RecvTimeoutError::Timeout) => None,
         Err(gone) => return Err(gone),
@@ -724,7 +729,7 @@ fn serve(args: Args) -> Result<(), Failure> {
     let mut still = Still::default();
     let mut makings = Makings::from(Instant::now());
     let mut floor = Floor::default();
-    while let Ok(said) = hear(&heard, (&still, &floor), &inputs) {
+    while let Ok(said) = hear(&heard, (&still, &floor, &mycelium), &inputs) {
         // The rows are made again only once something they read may have
         // moved, or a time came due, as a want put off needs Joel again:
         // the node says each live session again as its presence is

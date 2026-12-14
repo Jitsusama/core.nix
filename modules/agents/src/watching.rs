@@ -339,6 +339,15 @@ impl Places {
         }
         moved
     }
+
+    /// How long from `now` until machines' measures the places were
+    /// held back from owe them a making, and none where none do: the
+    /// loop waits no longer, since nothing more may be heard by then.
+    #[must_use]
+    pub fn due(&self, inputs: &Inputs, now: Instant) -> Option<Duration> {
+        let heard = inputs.measured.tellings();
+        self.measures.due(heard, self.watching.shows(), now)
+    }
 }
 
 /// Has `shared` say each watch of the mycelium's places as it begins or

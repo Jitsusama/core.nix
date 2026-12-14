@@ -298,10 +298,18 @@ pub fn disk(machine: &Value) -> Option<(u64, u64)> {
     Some((total.saturating_sub(free), total))
 }
 
+/// A machine's processors as a real number, where its node says a whole
+/// count of them: the count [`cores`] says, so a share and the count
+/// said beside it are of the same processors.
+fn whole_cores(machine: &Value) -> Option<f64> {
+    let said = &machine["cpu"]["cores"];
+    said.as_u64().and_then(|_| said.as_f64())
+}
+
 /// How many processors a machine has busy, as its node measured them.
 #[must_use]
 pub fn busy_cores(machine: &Value) -> Option<f64> {
-    Some(busy(machine)? * machine["cpu"]["cores"].as_f64()?)
+    Some(busy(machine)? * whole_cores(machine)?)
 }
 
 /// How many processors the `machines` the node reaches have busy, and
@@ -311,8 +319,7 @@ pub fn busy_cores(machine: &Value) -> Option<f64> {
 pub fn busy_among<'a>(machines: impl IntoIterator<Item = &'a Value>) -> Option<(f64, f64)> {
     let mut reached = machines.into_iter().filter(|machine| reached(machine));
     let (busy, all) = reached.try_fold((0.0, 0.0), |(busy, all), machine| {
-        let its = machine["cpu"]["cores"].as_f64()?;
-        Some((busy + busy_cores(machine)?, all + its))
+        Some((busy + busy_cores(machine)?, all + whole_cores(machine)?))
     })?;
     (all > 0.0).then(|| (busy, busy / all))
 }
@@ -371,6 +378,18 @@ pub fn in_hand(machine: &Value) -> Option<(u64, u64)> {
     let hand = machine["room"]["in_hand"].as_object()?;
     let count = |field: &str| hand.get(field).and_then(Value::as_u64).unwrap_or(0);
     Some((count("running"), count("waiting")))
+}
+
+/// The heavy work the `machines` the node reaches have in hand, running
+/// and waiting, summed over those whose queue it read, and none where
+/// it read none's. A machine that keeps no queue's record says nothing
+/// of one for good (a tenth of a real realm's), so the sum is of the
+/// queues there are rather than unsaid for want of that machine's.
+pub fn in_hand_among<'a>(machines: impl IntoIterator<Item = &'a Value>) -> Option<(u64, u64)> {
+    let reached = machines.into_iter().filter(|machine| reached(machine));
+    let sum =
+        |(running, waiting): (u64, u64), (its, held): (u64, u64)| (running + its, waiting + held);
+    reached.filter_map(in_hand).reduce(sum)
 }
 
 /// The realm the contract's page lays out (contract/realm.json), with

@@ -31,8 +31,7 @@ pub const READINGS: usize = 20;
 /// What the machines the node reaches take together. A sum is none
 /// while one of them says no measure of it, or the node reaches none:
 /// one short of a machine is never said as the whole. The work in hand
-/// is summed over those that say any, since a machine with none says
-/// none.
+/// is summed over the queues the node read (`survey::in_hand_among`).
 struct Whole<'a> {
     reached: Vec<&'a Value>,
     /// The processors busy, the share of all that is, and how many.
@@ -40,7 +39,7 @@ struct Whole<'a> {
     memory: Option<(u64, u64)>,
     held: Option<u64>,
     short: usize,
-    in_hand: (u64, u64),
+    in_hand: Option<(u64, u64)>,
     idle: Vec<&'a Value>,
 }
 
@@ -60,9 +59,6 @@ impl<'a> Whole<'a> {
             })?;
             (!reached.is_empty()).then_some(sum)
         };
-        let in_hand = reached
-            .iter()
-            .filter_map(|machine| survey::in_hand(machine));
         let idle = reached
             .iter()
             .copied()
@@ -74,9 +70,7 @@ impl<'a> Whole<'a> {
             memory: sum(survey::memory),
             held: sum(survey::disk).map(|(held, _)| held),
             short: reached.iter().filter(|machine| disk_short(machine)).count(),
-            in_hand: in_hand.fold((0, 0), |(running, waiting), (its, held)| {
-                (running + its, waiting + held)
-            }),
+            in_hand: survey::in_hand_among(reached.iter().copied()),
             idle,
             reached,
         }
@@ -125,7 +119,8 @@ fn glance_of(survey: &Survey, whole: &Whole) -> Glance {
     );
     Glance {
         side: vec![kept(cores, 3), kept(whole.held_said(spoken), 2)],
-        graph: spark(survey.busy_shares),
+        // No line of readings from before beside a figure unread now.
+        graph: whole.busy.and_then(|_| spark(survey.busy_shares)),
         hue: None,
     }
 }
@@ -218,7 +213,9 @@ fn processors(survey: &Survey, whole: &Whole) -> Vec<Row> {
         Some(busy),
         share.map(|share| kept(spoken.percent(share), 1)),
     ];
-    let graph = spark(survey.busy_shares).or_else(|| share.map(page::bar));
+    // Unread, it draws nothing: its readings are from before the
+    // machine that says no measure now.
+    let graph = share.map(|share| spark(survey.busy_shares).unwrap_or_else(|| page::bar(share)));
     let row = named(spoken, "processors")
         .side(side.into_iter().flatten().collect())
         .with_some("graph", graph);
@@ -296,17 +293,17 @@ fn rest(survey: &Survey, whole: &Whole) -> Vec<Row> {
         let count = usize::try_from(count).unwrap_or(usize::MAX);
         (count > 0).then(|| kept(spoken.say(key, &[("count", &spoken.whole(count))]), keep))
     };
-    let (running, waiting) = whole.in_hand;
-    let mut in_hand: Vec<Value> = [
-        count("agents/runningCount", running, 2),
-        count("agents/waitingCount", waiting, 1),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    if in_hand.is_empty() {
-        in_hand = none();
-    }
+    let in_hand = whole.in_hand.map_or_else(
+        || vec![said(spoken.unread())],
+        |(running, waiting)| {
+            let counts = [
+                count("agents/runningCount", running, 2),
+                count("agents/waitingCount", waiting, 1),
+            ];
+            let in_hand: Vec<Value> = counts.into_iter().flatten().collect();
+            if in_hand.is_empty() { none() } else { in_hand }
+        },
+    );
     let idle = if whole.idle.is_empty() {
         none()
     } else {
@@ -486,6 +483,7 @@ mod tests {
             machines: machines.collect(),
             ..read.survey()
         };
+        let queue = row(&made, "queue")["side"].clone();
         let made = place(&unmeasured);
         assert_eq!(
             row(&made, "memory")["side"],
@@ -496,6 +494,19 @@ mod tests {
             row(&made, "processors")["side"],
             json!([{"said": "\u{2026}", "keep": 2}]),
             "nor are the processors busy"
+        );
+        assert_eq!(
+            (
+                &row(&made, "processors")["graph"],
+                &made.beside[0]["head"]["graph"]
+            ),
+            (&Value::Null, &Value::Null),
+            "nor is a line of readings from before drawn beside a figure unread"
+        );
+        assert_eq!(
+            row(&made, "queue")["side"],
+            queue,
+            "the queues the node read are summed though tern keeps none"
         );
         assert_eq!(
             row(&made, "disk")["side"][0],
@@ -608,7 +619,6 @@ mod tests {
         let survey = Survey {
             machines: Vec::new(),
             cells: &[],
-            busy_shares: &[],
             ..read.survey()
         };
         let made = place(&survey);
@@ -626,7 +636,11 @@ mod tests {
             json!("\u{2026} \u{b7} \u{2026}"),
             "nothing measured is not said as nothing taken"
         );
-        assert_eq!(row(&made, "queue")["side"], json!([{"said": "none"}]));
+        assert_eq!(
+            row(&made, "queue")["side"],
+            json!([unread]),
+            "no queue read is not no work in hand"
+        );
         assert_eq!(row(&made, "idle")["side"], json!([{"said": "none"}]));
         assert_eq!(made.rows.len(), 9, "the nine parts hold their place");
         assert_eq!(machines(&survey).rows, Vec::<Value>::new());

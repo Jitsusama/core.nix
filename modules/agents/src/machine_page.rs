@@ -15,7 +15,7 @@ use ready_rows::money::dollars;
 use ready_rows::time::{Form, at};
 use serde_json::{Value, json};
 
-use crate::machines_place::{busy_said, listed, short};
+use crate::machines_place::{self, busy_said, listed, short};
 use crate::networks_place;
 use crate::page::{self, Row, figure, hued, kept, part, said};
 use crate::ready::{self, Made};
@@ -40,9 +40,10 @@ pub fn place(survey: &Survey, name: &str) -> Option<Made> {
     rows.push(page.landed());
     rows.extend(page.names());
     rows.extend(page.acts());
+    let side = machines_place::side_of(survey, page.machine);
     Some(Made {
         rows: rows.into_iter().map(Row::made).collect(),
-        beside: Vec::new(),
+        beside: vec![page::named_head(&page.place, page.name, &side)],
     })
 }
 

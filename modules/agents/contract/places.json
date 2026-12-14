@@ -4941,6 +4941,14 @@
     }
   },
   {
+    "key": "head:network/ties.reef02",
+    "kind": "head",
+    "head": {
+      "name": "Reef Survey",
+      "said": "1 needs you · 1 stuck · 2 of 4 moving"
+    }
+  },
+  {
     "key": "row:network/ties.reef02:cells",
     "kind": "row",
     "row": {
@@ -5758,6 +5766,14 @@
           "to": "machines/away"
         }
       ]
+    }
+  },
+  {
+    "key": "head:machine/heron",
+    "kind": "head",
+    "head": {
+      "name": "heron",
+      "said": "3 cells · 100% of 96 cores"
     }
   },
   {

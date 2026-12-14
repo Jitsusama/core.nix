@@ -102,13 +102,18 @@ impl<'a> Stood<'a> {
 
     /// What its row is called: its title, else for cells working together
     /// the cell they gather around, else its short name, else its name.
+    /// A title the node reckoned (`title_by` says from what, and anything
+    /// but "given" is reckoned) names only cells working together, whose
+    /// own name nobody knows: a group reckoned its one cell's quest's
+    /// title would read as the session beside it.
     #[must_use]
     pub fn called(&self) -> String {
         let text = |field: &str| {
             let said = self.network[field].as_str();
             said.filter(|said| !said.is_empty())
         };
-        if let Some(title) = text("title") {
+        let given = text("title_by").is_none_or(|by| by == "given");
+        if let Some(title) = text("title").filter(|_| given || self.shape() == "ties") {
             return title.to_owned();
         }
         if let ("ties", Some(lead)) = (self.shape(), self.lead) {
@@ -573,6 +578,67 @@ mod tests {
         };
         let made = place(&survey);
         assert_eq!(names(&made), ["Working Together", "Reef Survey"]);
+    }
+
+    #[test]
+    fn shapes_past_what_fifty_rows_hold_end_on_how_to_find_the_rest() {
+        let read = Read::new();
+        let shaped: Vec<Value> = (0..40)
+            .map(|at| {
+                json!({
+                    "name": format!("made-up-{at}.one"), "shape": format!("made-up-{at}"),
+                    "cells": ["REEF02"], "machines": ["heron"],
+                })
+            })
+            .collect();
+        let survey = Survey {
+            networks: shaped.iter().collect(),
+            ..read.survey()
+        };
+        let made = place(&survey);
+        assert_eq!(
+            made.rows.len(),
+            50,
+            "a heading and a network each, held to fifty"
+        );
+        assert_eq!(
+            made.rows[49]["kind"], "heading",
+            "the last says how to find the rest: {}",
+            made.rows[49]
+        );
+    }
+
+    #[test]
+    fn a_title_the_node_reckoned_names_only_cells_working_together() {
+        let read = Read::new();
+        let survey = read.survey();
+        let group = |by: Value, short: &str| {
+            json!({
+                "name": "group.harbour", "shape": "group", "short": short,
+                "title": "Mend the Nets", "title_by": by, "cells": ["NETS01"],
+            })
+        };
+        let ties = json!({
+            "name": "ties.reef02", "shape": "ties", "short": "ties.reef02",
+            "title": "Chart the Reef", "title_by": "quests", "lead": "reef02",
+            "cells": ["REEF01", "REEF02"],
+        });
+        let networks = [
+            (group(json!("given"), "#harbour"), "Mend the Nets"),
+            (group(Value::Null, "#harbour"), "Mend the Nets"),
+            (group(json!("quests"), "#harbour"), "#harbour"),
+            (group(json!("repository"), ""), "group.harbour"),
+            (ties, "Chart the Reef"),
+        ];
+        for (network, called) in &networks {
+            assert_eq!(
+                Stood::of(&survey, network).called(),
+                *called,
+                "a title by {} names a {}",
+                network["title_by"],
+                network["shape"]
+            );
+        }
     }
 
     /// One closed orchestrator's record, as closed.rs makes it.

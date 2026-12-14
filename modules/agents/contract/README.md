@@ -420,7 +420,9 @@ A figure with no source yet is served with the side "…", so its row holds
 its place until the source lands. One with nothing to say says "none".
 A figure of a time is served as the time (`{"as": "lasted", "at": …}`)
 and copies the same, which the shell words. A page's headline
-(`head:cell/TIDE01`) says its name and how it stands.
+(`head:cell/TIDE01`, `head:network/<name>`, `head:machine/<name>`) is
+`{"name", "said"}`: its name, and on one line the words its row says
+at its right wherever it is listed.
 
 On a cell's page as the daemon makes it today:
 
@@ -517,7 +519,11 @@ urgent first; a network left without one goes to its heading's fold
 ahead of those at rest, and that fold is then named "{count} More".
 
 A network is named by its `title`; cells working together with none by
-their lead cell's name; else by its `short` and then its `name`. Its
+their lead cell's name; else by its `short` and then its `name`. A
+title the node reckoned rather than was given (`title_by` says from
+what, and anything but "given" is reckoned) names only cells working
+together, ahead of their lead's name: any other shape goes by its
+`short`, else its `name`, as if it had none. Its
 note says how many cells and machines; its side is the one a list of
 cells says everywhere; its strip is its cells by standing. Its acts are
 stepping in, Peek and Map. An orchestration's row keeps after them every
@@ -550,7 +556,8 @@ processors are, with a bar that warns from 95%. One out of reach is
 muted and says since when, as a time.
 
 `head:machines` says how many machines hold cells and the busy share of
-the reached machines' processors.
+the reached machines' processors, which is "…" with no bar while one of
+them says no measure of it.
 
 ## Footprint
 
@@ -560,18 +567,22 @@ Machines; By Machine, to `footprint/machines`; By Cell, to the lens
 `lens/heaviest`; and What Holds Disk, to `footprint/disk`. Every sum is
 over the machines the node reaches now. Processors, Memory and Disk say
 "…" while one of those machines says no measure of it, or the node
-reaches none: a sum short of a machine is never said as the whole. Queue
-sums the machines that say any work in hand, since one with none says
-none. Traffic, and what holds disk on another machine, have no source
-yet and say "…".
+reaches none: a sum short of a machine is never said as the whole, and
+Processors then draws no line of readings from before. Queue sums the
+queues the node has read and says "…" where it has read none: a machine
+that keeps no queue's record says nothing of one for good, so the sum is
+of the queues there are. Traffic, and what holds disk on another
+machine, have no source yet and say "…".
 
 `head:footprint` says the processors busy and the disk held, with a
 spark of the busy share over the last twenty readings, each at least
 five seconds after the one before.
 
 The node's machines are followed for the fields a row shows. While a
-place is on screen each telling is made from as it comes; while none
-is, the launcher's summary is made from them ten seconds apart.
+place is on screen what it tells is made from a second apart, as the
+old rows are; while none is, the launcher's summary is made from it ten
+seconds apart. The loop wakes when either rest is up, so a telling held
+back is made then though nothing more is heard.
 
 ## Health
 
@@ -588,8 +599,9 @@ one.
 A check nothing has read yet has `held.health` `unread`, says "…" in
 `muted`, and is no ill. Machines is judged by `system status`'s own
 code over the node's machines. It and Queue are unread while the node's
-watch of its machines is away, or has said no machine yet: what a node
-last said is no reading of now. Cells is worth a look while a cell is
+watch of its machines is away, or has said no machine yet, and Queue
+while no machine's queue is read: what a node last said is no reading
+of now. Cells is worth a look while a cell is
 stuck. Queue sums the heavy work the reached machines have in hand and
 is worth a look while work waits on a machine short of memory. Starts is
 worth a look while Joel has them stopped. Carried is bad while a carry
@@ -600,7 +612,9 @@ source the daemon follows yet and are unread; each takes a reading of
 
 The last row is the act Pause All Agents, after a gap, which asks first.
 `head:health` says "all well", else the two worst checks and how many
-more, with a strip of a stroke a check where not all is well.
+more, with a strip of a stroke a check where not all is well. With the
+node away and no check ill it says "…": its machines are unread, so
+nothing ill is not all well.
 
 ## What the Shell Does
 

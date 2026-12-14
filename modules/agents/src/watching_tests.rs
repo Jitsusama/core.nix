@@ -301,15 +301,21 @@ fn machines_told_while_no_place_is_on_screen_are_made_from_once_and_then_rest() 
         !places.serve_moved(&shared, &inputs),
         "a second word a moment on rests while only the summary is watched"
     );
+    let due = places.due(&inputs, Instant::now());
+    assert!(
+        due.is_some_and(|due| due > Duration::from_secs(1)),
+        "and the loop is to wake for it when its ten seconds are up: {due:?}"
+    );
     asking(&watching, &["head"], &["tides"], Instant::now());
     assert!(
         places.serve_moved(&shared, &inputs),
         "a place opening is made"
     );
     tell(&mut inputs);
+    let due = places.due(&inputs, Instant::now());
     assert!(
-        places.serve_moved(&shared, &inputs),
-        "and each word is made from while a place is on screen"
+        due.is_some_and(|due| due <= Duration::from_secs(1)),
+        "and a word while a place is on screen is made within the second: {due:?}"
     );
 }
 
