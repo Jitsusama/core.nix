@@ -11,6 +11,13 @@
 //! is said so; and, started as systemd starts it, it answers on the
 //! socket handed to it.
 //!
+//! The page of what an ostiole answers keeps examples beside it, each an
+//! ask and its answer (modules/portal/contract/asks.jsonl). Those of the
+//! one address are asked of the daemon here and must be answered as they
+//! read, so the daemon and a client's stand-in built from the same file
+//! hold to one reading; an example of a side this doesn't know fails the
+//! case, where passing it over would leave it answered by nobody.
+//!
 //! A window standing in is this test program run again as a process of
 //! its own (`a_window_standing_in`), since a window's socket is named for
 //! its process and a window that ends is a process that ended. It serves
@@ -491,5 +498,107 @@ fn started_as_systemd_starts_it_it_answers_on_the_socket_handed_it() {
         said["records"],
         json!([window.record(&says)]),
         "the window open as its first ask started it"
+    );
+}
+
+/// The page's examples, each an ask and what it is answered.
+fn examples() -> Vec<Value> {
+    let beside = concat!(env!("CARGO_MANIFEST_DIR"), "/../portal/contract/asks.jsonl");
+    let examples = std::fs::read_to_string(beside).expect("the page's examples are read");
+    let example = |line: &str| serde_json::from_str(line).expect("an example is a line of JSON");
+    examples.lines().map(example).collect()
+}
+
+/// The windows an example speaks of, each standing in, with the key and
+/// the process its example gives it.
+struct Exampled {
+    windows: Vec<(Window, Value, Value)>,
+}
+
+impl Exampled {
+    /// Opens a window in `windows` for each of `records`, an example's,
+    /// which says what its record does under its own key and process.
+    fn open(windows: &Path, records: &[Value]) -> Exampled {
+        let opened = |record: &Value| {
+            let mut says = record.clone();
+            for own in ["key", "kind", "process"] {
+                says.as_object_mut()
+                    .expect("a record is an object")
+                    .remove(own);
+            }
+            let window = Window::open(windows, &says);
+            (window, record["key"].clone(), record["process"].clone())
+        };
+        Exampled {
+            windows: records.iter().map(opened).collect(),
+        }
+    }
+
+    /// The keys the windows standing in are served by.
+    fn keys(&self) -> Vec<String> {
+        self.windows
+            .iter()
+            .map(|(window, ..)| window.key())
+            .collect()
+    }
+
+    /// `answer` as its example reads: each window's own key and process
+    /// said as the example's.
+    fn as_exampled(&self, answer: &Value) -> Value {
+        let mut answer = answer.clone();
+        for record in answer["records"].as_array_mut().into_iter().flatten() {
+            let own = |(window, ..): &&(Window, Value, Value)| record["key"] == window.key();
+            if let Some((_, key, process)) = self.windows.iter().find(own) {
+                record["key"] = key.clone();
+                record["process"] = process.clone();
+            }
+        }
+        answer
+    }
+}
+
+#[test]
+fn the_pages_examples_of_the_one_address_are_answered_as_they_read() {
+    let mut answered = Vec::new();
+    for (line, example) in examples().iter().enumerate() {
+        match example["of"].as_str() {
+            Some("ostioles") => {}
+            // A window's own socket and its line door are the portal's
+            // to answer.
+            Some("window" | "door") => continue,
+            of => panic!("an example is of {of:?}, which no side known here answers: {example}"),
+        }
+        let (asked, reads) = (&example["ask"], &example["answer"]);
+        let running = Running::start(&format!("example-{line}"));
+        match asked["ask"].as_str() {
+            Some("hello") => {
+                let mut said = running.daemon.client().ask(asked);
+                let mut reads = reads.clone();
+                // When it started is its own, and no example's to give.
+                assert!(said["since"].is_u64(), "when it started: {said}");
+                said["since"].take();
+                reads["since"].take();
+                assert_eq!(said, reads, "{}", example["case"]);
+            }
+            Some("list") => {
+                let records = reads["records"].as_array().expect("a list reads records");
+                let exampled = Exampled::open(&running.windows(), records);
+                until("the example's windows were never all listed", || {
+                    running.listed().len() == exampled.keys().len()
+                });
+                let said = running.daemon.client().ask(asked);
+                assert_eq!(exampled.as_exampled(&said), *reads, "{}", example["case"]);
+            }
+            // The daemon takes no show yet, as the page's list of what
+            // stands says.
+            Some("show") => continue,
+            ask => panic!("an example asks {ask:?}, which nothing here asks: {example}"),
+        }
+        answered.push(example["case"].clone());
+    }
+    assert_eq!(
+        answered,
+        ["hello", "every window open, each as it says itself"],
+        "the examples of the one address that were asked"
     );
 }

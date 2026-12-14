@@ -4,6 +4,8 @@
 # with the client every daemon's tests share (../daemon-client), and it
 # takes its shape from the terminal kit (../terminal-kit), so the source is
 # cut from the modules folder holding them all, and built from this one.
+# Its tests ask it the examples the page of what an ostiole answers keeps
+# (../portal/contract/asks.jsonl), so that file is cut in with them.
 {
   lib,
   rustPlatform,
@@ -23,6 +25,7 @@ rustPlatform.buildRustPackage rec {
       ../daemon-client/src
       ../daemon-serve/Cargo.toml
       ../daemon-serve/src
+      ../portal/contract/asks.jsonl
       ../terminal-kit/Cargo.toml
       ../terminal-kit/src
     ];

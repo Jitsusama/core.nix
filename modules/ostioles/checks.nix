@@ -20,7 +20,9 @@ onLinux {
   # touched last is listed first, a record under another window's key is
   # no window's and neither is a socket another process listens on, a
   # window that never answers holds up no answer, a folder that can't be
-  # watched is said so, and it answers on the socket systemd hands it.
+  # watched is said so, it answers on the socket systemd hands it, and
+  # it answers the examples the page of what an ostiole answers keeps of
+  # it as they read.
   ostioles-holds-every-window-at-one-address = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the ostioles daemon, its tests included.
   ostioles-passes-clippy = passesClippy "ostioles-passes-clippy" (pkgs.callPackage ./package.nix { });
