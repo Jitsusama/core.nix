@@ -11,6 +11,7 @@ named by the words its daemon's key has.
 
 from __future__ import annotations
 
+import functools
 import json
 import shlex
 import time
@@ -70,6 +71,11 @@ def speed_test(shell: Shell) -> Json:
         time.sleep(AGAIN)
 
 
+def taken_or_dropped(dropped: int, shown: Json) -> bool:
+    """Say whether a Return was taken, its line written, or counted past `dropped` by a quiet."""
+    return shown["command"] is not None or shown["quietDropped"] != dropped
+
+
 def his_return(shell: Shell) -> Json:
     """Press Return on an offered row, as he would, and give what the launcher shows once taken.
 
@@ -80,9 +86,7 @@ def his_return(shell: Shell) -> Json:
     for _ in range(RETURNS):
         dropped = shell.showing()["quietDropped"]
         shell.send_key("ret")
-        shell.until_or_niri_says(
-            lambda shown, was=dropped: shown["command"] is not None or shown["quietDropped"] != was
-        )
+        shell.until_or_niri_says(functools.partial(taken_or_dropped, dropped))
         shown = shell.showing()
         if shown["command"] is not None:
             return shown
