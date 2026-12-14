@@ -76,6 +76,35 @@ describe("an entry said lean", () => {
 		expect(JSON.stringify(lean)).not.toMatch(/AAAA|BBBB/u);
 	});
 
+	// A kind is a word a log's writer chose, so only one shaped as a
+	// kind is kept: any other is megabytes a record must not carry.
+	it("keeps a picture's kind only where it is shaped as one", () => {
+		const lean = leanEntry({
+			type: "message",
+			id: "e2",
+			parentId: "e1",
+			message: {
+				role: "user",
+				content: [
+					{ type: "image", mimeType: `image/png;${"A".repeat(4000)}` },
+					{ type: "image", mimeType: "image/png\nsaid" },
+					{ type: "image", mimeType: "IMAGE/PNG" },
+					{ type: "image", mimeType: "image/svg+xml" },
+				],
+			},
+		});
+
+		expect(lean.message).toEqual({
+			role: "user",
+			content: [
+				{ type: "image" },
+				{ type: "image" },
+				{ type: "image" },
+				{ type: "image", mimeType: "image/svg+xml" },
+			],
+		});
+	});
+
 	it("keeps what a model wrote and thought whole, a call's name and the start of each of its words", () => {
 		expect(
 			leanEntry({
