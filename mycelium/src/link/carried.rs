@@ -1388,6 +1388,7 @@ async fn write(writing: &mut (impl AsyncWrite + Unpin), said: &impl Serialize) -
 #[cfg(test)]
 mod tests {
     mod fed;
+    mod quests;
 
     use std::pin::Pin;
     use std::sync::{Arc, OnceLock};

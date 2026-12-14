@@ -8179,6 +8179,7 @@ mod tests {
     mod other_words;
     mod parks_ended;
     mod person_ends;
+    mod read_as_here;
     mod refused_ids;
     mod refused_roads;
     mod room_starter;

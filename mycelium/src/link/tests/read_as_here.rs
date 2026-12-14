@@ -1,0 +1,567 @@
+//! A quest asked for a session of a worker's that this machine's own
+//! book of starts started: read to it as to the same session here,
+//! whatever its machine was given, where the worker's node says the
+//! hold it runs in and this machine's node says of its book that the
+//! hold reads so. Home judges: a hold its book never started, one it
+//! started strict, and a node that gives no yes each read nothing
+//! more than the machine was given; a node that gives no answer is
+//! one to ask again; and a machine beside this one, or a worker
+//! whose name was only said, is never read to so.
+
+use super::*;
+
+/// The hold the asking session runs in on tern, as tern's node says.
+const HELD: &str = "5e551011";
+
+/// The session tern's node lists in [`HELD`].
+const SESSION: &str = "20261205-0a1b2c3d4e5f";
+
+/// Who asked tern's node, in its words.
+const BY: &str = "the worker's session in 5e551011";
+
+/// A quest skiff holds, shares with nobody and gave to no machine.
+const OURS: &str = "QEST-20261124-SKIFF7";
+
+/// What an end is told of a quest it doesn't reach, held here or not.
+const UNREACHED: &str = "skiff answers tern for a quest it was given that is shared still, and \
+                         for one under such a quest, and this is neither. Nothing above a quest \
+                         is answered yet. Ask for a share of it";
+
+/// The node's yes: its book started the hold, and not strict.
+const YES: &str = r#"{"Ok":{"ReadsAsHere":"Yes"}}"#;
+
+/// The node's no for a hold its book never started, with its reason
+/// in the node's own words.
+const NO_START: &str =
+    r#"{"Ok":{"ReadsAsHere":{"No":"skiff's book holds no start of that hold"}}}"#;
+
+/// What [`book_node`] is given to say where it hears an ask of a
+/// hold and hangs up on it, saying nothing.
+const HANGS_UP: &str = "";
+
+/// A node at `socket` that says `reads` to an ask of whether a hold
+/// reads as here, and answers a quest's ask with a record of its id
+/// alone, telling of each ask it hears as the line it came as.
+fn book_node(socket: &std::path::Path, reads: &'static str) -> mpsc::UnboundedReceiver<Value> {
+    let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+    let (heard, asks) = mpsc::unbounded_channel();
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            let heard = heard.clone();
+            tokio::spawn(async move {
+                let (reading, mut writing) = stream.into_split();
+                let Ok(Some(line)) = BufReader::new(reading).lines().next_line().await else {
+                    return;
+                };
+                let asked: Value = serde_json::from_str(&line).expect("a request");
+                let said = if asked.get("ReadsAsHere").is_some() {
+                    reads.to_owned()
+                } else {
+                    let record = json!({"id": asked["Hypha"]["quest"]});
+                    json!({"Ok": {"Hypha": {"record": record}}}).to_string()
+                };
+                let _ = heard.send(asked);
+                if said != HANGS_UP {
+                    let _ = writing.write_all(format!("{said}\n").as_bytes()).await;
+                }
+            });
+        }
+    });
+    asks
+}
+
+/// Tern's ask `ask` for the record of `quest`, with the words
+/// `runs` says of where its asker runs.
+fn asked_for(ask: u64, quest: &str, runs: &Value) -> Frame {
+    let mut said = json!({"ask": ask, "quest": quest, "by": BY});
+    for (word, value) in runs.as_object().expect("words of where it runs") {
+        said[word] = value.clone();
+    }
+    serde_json::from_value(json!({"Hypha": said})).expect("a quest's ask")
+}
+
+/// Skiff's link with tern, a worker of its: skiff keeps [`OURS`]
+/// with the README `readme`, or no such quest where none is given,
+/// and its node says `reads` of any hold.
+struct Home {
+    here: Places,
+    /// Where skiff's node listens.
+    node: PathBuf,
+    asks: mpsc::UnboundedReceiver<Value>,
+    lines: FarLines,
+    writing: WriteHalf<DuplexStream>,
+    _kept: tempfile::TempDir,
+}
+
+impl Home {
+    /// Over a link a program of skiff's dialled that releases tern,
+    /// to the name a make of skiff's booked: the proof by which
+    /// skiff takes what tern's node says of where a session runs.
+    async fn linked(reads: &'static str, readme: Option<&str>) -> Self {
+        Self::over(true, reads, readme).await
+    }
+
+    /// Over a link whose far end only said it is tern.
+    async fn only_said(reads: &'static str, readme: Option<&str>) -> Self {
+        Self::over(false, reads, readme).await
+    }
+
+    async fn over(booked: bool, reads: &'static str, readme: Option<&str>) -> Self {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let here = places_in(dir.path());
+        if let Some(readme) = readme {
+            std::fs::create_dir_all(here.quests.join(OURS)).expect("the quest made");
+            std::fs::write(here.quests.join(OURS).join("README.md"), readme)
+                .expect("its README written");
+        }
+        let starting = steering(dir.path());
+        let node = starting.node.clone();
+        let asks = book_node(&node, reads);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let kept = here.clone();
+        tokio::spawn(async move {
+            let said = Connection {
+                worker: true,
+                ..connection(reading, writing)
+            };
+            let worker = if booked {
+                Connection {
+                    releases: true,
+                    named: Some(Arc::new(OnceLock::from("tern".to_owned()))),
+                    booked: Some("tern".to_owned()),
+                    ..said
+                }
+            } else {
+                said
+            };
+            let (here, starting) = (Some(here), Some(starting));
+            run(Memory::default(), &realm("skiff"), worker, here, starting).await
+        });
+        let (far_reading, mut writing) = tokio::io::split(far);
+        says(&mut writing, &tern_opens_taking(true)).await;
+        Self {
+            here: kept,
+            node,
+            asks,
+            lines: BufReader::new(far_reading).lines(),
+            writing,
+            _kept: dir,
+        }
+    }
+
+    /// What skiff answers tern's ask `ask` for [`OURS`], asked with
+    /// the words `runs`, and each ask its node heard for it.
+    async fn answers(&mut self, ask: u64, runs: &Value) -> (Reply, Vec<Value>) {
+        self.answers_of(ask, OURS, runs).await
+    }
+
+    /// What skiff answers tern's ask `ask` for `quest`, as
+    /// [`Self::answers`] says.
+    async fn answers_of(&mut self, ask: u64, quest: &str, runs: &Value) -> (Reply, Vec<Value>) {
+        says(&mut self.writing, &[asked_for(ask, quest, runs)]).await;
+        let answer = started_for(&mut self.lines, &[ask]).await.remove(&ask);
+        // The node tells of an ask before it answers it, so each it
+        // heard for this one is told by now.
+        let heard = std::iter::from_fn(|| self.asks.try_recv().ok()).collect();
+        (answer.expect("the ask answered"), heard)
+    }
+}
+
+/// The lines the log said since it held `before` of them of what
+/// tern asked skiff for: a link says lines of its own beside them.
+fn asked_since(before: usize) -> Vec<String> {
+    crate::lines::said()[before..]
+        .iter()
+        .filter(|line| line.contains("tern asked skiff for"))
+        .cloned()
+        .collect()
+}
+
+/// The ask skiff's node hears of whether `held` on tern reads as
+/// here, for the session [`SESSION`].
+fn of_the_book(held: &str) -> Value {
+    json!({"ReadsAsHere": {"machine": "tern", "held": held, "session": SESSION}})
+}
+
+/// What skiff tells tern of a session its book doesn't read as one
+/// of its own, for `reason`.
+fn not_as_here(reason: &str) -> String {
+    format!(
+        "skiff reads a quest to a session of tern's as it would to the same session here, by \
+         the fence skiff's own book of starts wrote for its hold, and no hold of tern's in \
+         that book reads so: {reason}. A quest's open view is answered to any cell: `mycelium \
+         hyphae show {OURS} --open`"
+    )
+}
+
+// A session home started on a worker machine reads a quest its
+// machine was never given, the map and the queue each cell is told
+// to read among them, as the same session at home reads any. Home
+// started the session, so home's own book says how it was fenced,
+// and it reads by that.
+#[tokio::test]
+async fn a_session_this_machines_book_started_is_read_a_quest_its_machine_was_never_given() {
+    let mut home = Home::linked(YES, Some("# Ours\n")).await;
+    let (answer, heard) = home.answers(1, &json!({})).await;
+    assert_eq!(
+        (answer, heard),
+        (Err(UNREACHED.to_owned()), Vec::new()),
+        "an ask that names no hold is judged by what tern was given alone, and the book \
+         is asked nothing"
+    );
+    let (answer, heard) = home
+        .answers(2, &json!({"held": HELD, "session": SESSION}))
+        .await;
+    assert_eq!(
+        answer,
+        Ok(Response::Hypha(Box::new(crate::wire::Hypha {
+            record: json!({"id": OURS}),
+            document: None,
+        }))),
+        "a quest tern was never given is answered to a session skiff's book started"
+    );
+    let asked_by = json!({"machine": "tern", "by": BY});
+    assert_eq!(
+        heard,
+        [
+            of_the_book(HELD),
+            json!({"Hypha": {"quest": OURS, "asked_by": asked_by}})
+        ],
+        "skiff's node is asked of the hold and the session tern's node named, once, and \
+         then for the quest"
+    );
+}
+
+#[tokio::test]
+async fn a_hold_grown_below_another_is_judged_by_the_hold_above_it() {
+    let mut home = Home::linked(YES, Some("# Ours\n")).await;
+    let runs = json!({"held": HELD, "below": "ab12cd34", "session": SESSION});
+    let (answer, heard) = home.answers(1, &runs).await;
+    assert!(
+        matches!(answer, Ok(Response::Hypha(_))),
+        "answered: {answer:?}"
+    );
+    assert_eq!(
+        heard.first(),
+        Some(&of_the_book("ab12cd34")),
+        "the book is asked of the hold the asker's grew below, which is the one it started"
+    );
+    let (_, heard) = home.answers(2, &json!({"held": HELD})).await;
+    assert_eq!(
+        heard.first(),
+        Some(&json!({"ReadsAsHere": {"machine": "tern", "held": HELD}})),
+        "and of a hold tern's node lists no one session in, with no session named"
+    );
+}
+
+#[tokio::test]
+async fn a_session_read_as_here_is_read_no_quest_that_keeps_its_documents_home() {
+    let marked = "---\ndocuments: home\n---\n# Ours\n";
+    for (readme, why) in [
+        (Some(marked), "a quest marked to keep its documents home"),
+        (None, "a quest skiff doesn't hold, told the same"),
+    ] {
+        let mut home = Home::linked(YES, readme).await;
+        let (answer, heard) = home
+            .answers(1, &json!({"held": HELD, "session": SESSION}))
+            .await;
+        assert_eq!(
+            (answer, heard),
+            (Err(UNREACHED.to_owned()), vec![of_the_book(HELD)]),
+            "{why}: refused as a quest tern doesn't reach, its node asked for no quest"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_hold_this_machines_book_reads_as_none_of_its_own_is_refused_with_a_call_that_works() {
+    for (reads, reason) in [
+        (NO_START, "skiff's book holds no start of that hold"),
+        (
+            r#"{"Ok":{"ReadsAsHere":{"No":"that hold was started strict"}}}"#,
+            "that hold was started strict",
+        ),
+        // The node's reason is told as it said it, and the log says
+        // it on the line it has.
+        (
+            r#"{"Ok":{"ReadsAsHere":{"No":"that hold\nwas started strict"}}}"#,
+            "that hold\nwas started strict",
+        ),
+    ] {
+        let mut home = Home::linked(reads, Some("# Ours\n")).await;
+        let before = crate::lines::said().len();
+        let (answer, heard) = home
+            .answers(1, &json!({"held": HELD, "session": SESSION}))
+            .await;
+        assert_eq!(
+            (answer, heard),
+            (Err(not_as_here(reason)), vec![of_the_book(HELD)]),
+            "refused in words that say why and end on the call any cell is answered by, \
+             and its node is asked for no quest"
+        );
+        let line = format!(
+            "mycelium: tern asked skiff for {OURS}'s record, for {BY:?}, which it doesn't \
+             reach and its session doesn't read as here ({}), and was refused",
+            reason.replace('\n', " ")
+        );
+        assert_eq!(
+            asked_since(before),
+            [line],
+            "and the log says once which it was"
+        );
+        // The call names only an id shaped as a quest's: any other is
+        // refused as before, and the book is asked nothing of it.
+        let runs = json!({"held": HELD, "session": SESSION});
+        assert_eq!(
+            home.answers_of(2, "$(no quest's id)", &runs).await,
+            (Err(UNREACHED.to_owned()), Vec::new()),
+            "an id that is no quest's is refused as unreached, skiff's node asked nothing"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_node_that_gives_no_yes_reads_no_session_as_here() {
+    for (reads, why) in [
+        (
+            r#"{"Err":"not a request this node answers"}"#,
+            "not a request this node answers",
+        ),
+        (
+            r#"{"Ok":{"ReadsAsHere":"Later"}}"#,
+            "unknown variant `Later`",
+        ),
+        (r#"{"Ok":"Noted"}"#, "what it said is no answer to that ask"),
+    ] {
+        let mut home = Home::linked(reads, Some("# Ours\n")).await;
+        let before = crate::lines::said().len();
+        let (answer, heard) = home
+            .answers(1, &json!({"held": HELD, "session": SESSION}))
+            .await;
+        assert_eq!(
+            (answer, heard),
+            (Err(UNREACHED.to_owned()), vec![of_the_book(HELD)]),
+            "{why}: refused as a quest tern doesn't reach, its node asked for no quest"
+        );
+        let said = asked_since(before);
+        let unsaid = format!(
+            "which it doesn't reach and its session doesn't read as here (its node didn't say \
+             whether a hold of tern's reads as here: {why}"
+        );
+        assert!(
+            said.len() == 1 && said[0].contains(&unsaid),
+            "{why}: the log says once what skiff's node said in place of a yes: {said:?}"
+        );
+    }
+}
+
+// A node that isn't there, or hangs up on the ask of its book, is
+// told as one to ask again, where asking again finds the node back:
+// told as a quest the worker doesn't reach and may ask a share of,
+// the refusal would send a session to ask for what it already has.
+#[tokio::test]
+async fn a_node_that_gives_no_answer_of_its_book_is_one_to_ask_again() {
+    let runs = json!({"held": HELD, "session": SESSION});
+    let gone = Err("skiff's node gave no answer for the quest; ask again".to_owned());
+    for (hangs_up, why) in [
+        (true, "a node that hangs up on the ask"),
+        (false, "a node that isn't there"),
+    ] {
+        let mut home = Home::linked(HANGS_UP, Some("# Ours\n")).await;
+        if !hangs_up {
+            std::fs::remove_file(&home.node).expect("nothing listens where its node did");
+        }
+        let before = crate::lines::said().len();
+        let (answer, heard) = home.answers(1, &runs).await;
+        let asked = if hangs_up {
+            vec![of_the_book(HELD)]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(
+            (answer, heard),
+            (gone.clone(), asked),
+            "{why}: told to ask again, and its node is asked for no quest"
+        );
+        let said = asked_since(before);
+        assert!(
+            said.len() == 1
+                && said[0].contains(
+                    "which its node didn't answer: its node didn't say whether a hold of \
+                     tern's reads as here: "
+                ),
+            "{why}: the log says once that the node gave no answer of the hold: {said:?}"
+        );
+    }
+}
+
+// A worker's name is proved ahead of its hello only where a program
+// of this machine's that releases it dialled the name a make booked,
+// or a place that is the name: a far end that only said the name
+// could say any worker's, and the book is asked of a hold under the
+// name of the machine it is on. Such an end's word of a hold is
+// taken for nothing, as a fence it says is.
+#[tokio::test]
+async fn a_worker_whose_name_was_only_said_is_read_no_quest_by_its_word_of_a_hold() {
+    let mut home = Home::only_said(YES, Some("# Ours\n")).await;
+    let before = crate::lines::said().len();
+    let runs = json!({"held": HELD, "session": SESSION});
+    // A quest skiff holds and ten it doesn't: each is refused the
+    // same, and the log says a line of each, by its quest, up to the
+    // ten a minute it says of asks refused. Such an end pays nothing
+    // to be refused, and counted with the asks a node answers it
+    // would spend their lines.
+    let nobodys = (0..10).map(|nobody| format!("QEST-20261124-NOBOD{nobody}"));
+    let quests: Vec<String> = std::iter::once(OURS.to_owned()).chain(nobodys).collect();
+    for (ask, quest) in (1..).zip(&quests) {
+        assert_eq!(
+            home.answers_of(ask, quest, &runs).await,
+            (Err(UNREACHED.to_owned()), Vec::new()),
+            "{quest}: refused as a quest tern doesn't reach, and the book is asked nothing"
+        );
+    }
+    let lines = quests[..10].iter().map(|quest| {
+        format!(
+            "mycelium: tern asked skiff for {quest}'s record, for {BY:?}, which it doesn't \
+             reach and its session doesn't read as here (skiff takes no word of tern's of the \
+             hold a session runs in: no program of this node's that releases it dialled it: it \
+             came in, a key let it in or a line of the SSH file reached it), and was refused"
+        )
+    });
+    assert_eq!(
+        asked_since(before),
+        lines.collect::<Vec<_>>(),
+        "the log says why of each of the first ten, and the eleventh is counted unsaid"
+    );
+}
+
+// The asking end frames a quest's ask from what its node hands it,
+// and this holds that where the session runs is on the frame: an
+// end that dropped it would leave every session read by what its
+// machine was given, with each half's own cases passing.
+#[tokio::test]
+async fn where_a_session_runs_crosses_from_the_node_that_said_it_to_the_machine_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let kept = dir.path();
+    let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
+    std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
+    let (asks, _answers) = asking_node(&kept.join("node.sock"));
+    let starting = Starting {
+        asking: Some(Asking::Dialled),
+        ..steering(kept)
+    };
+    let here = Some(places_in(kept));
+    let (near, far) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(near);
+    tokio::spawn(async move {
+        let (store, way) = (Memory::default(), connection(reading, writing));
+        let keyed = Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        run(store, &keyed, way, here, Some(starting)).await
+    });
+    let (far_reading, mut far_writing) = tokio::io::split(far);
+    let mut opening = tern_opening(Some(declares(true)));
+    if let Some(Frame::Hello(hello)) = opening.first_mut() {
+        hello.releases = true;
+    }
+    says(&mut far_writing, &opening).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    let whole = json!({"held": HELD, "below": "ab12cd34", "session": SESSION});
+    for (ask, runs) in [whole, json!({})].into_iter().enumerate() {
+        let mut said = json!({"quest": OURS, "by": BY});
+        for (word, value) in runs.as_object().expect("words of where it runs") {
+            said[word] = value.clone();
+        }
+        asks.send(json!({"ask": ask, "asked": {"Hypha": said.clone()}}))
+            .expect("the node hands the link an ask");
+        let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Hypha { .. })).await;
+        let crossed = serde_json::to_value(heard.last()).expect("a frame is written");
+        said["ask"] = crossed["Hypha"]["ask"].clone();
+        assert_eq!(
+            crossed,
+            json!({"Hypha": said}),
+            "tern is asked with each word skiff's node said of where the session runs, and \
+             with none where it said none"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_ledger_this_machine_cant_read_keeps_no_quest_from_a_session_read_as_here() {
+    // Tern is given the quest, and its ledger then holds no ledger:
+    // written as every writer of one does, by rename.
+    let spoil = |home: &Home| {
+        let here = &home.here;
+        (here.ledgers().hold(OURS).expect("its ledger held"))
+            .keep()
+            .expect("the quest shared");
+        here.give("tern", OURS).expect("the quest given");
+        let shared = here.state.join("shared");
+        std::fs::write(shared.join("spoilt"), "no ledger").expect("what holds no ledger");
+        std::fs::rename(shared.join("spoilt"), shared.join(format!("{OURS}.json")))
+            .expect("and put where the ledger was");
+    };
+    let runs = json!({"held": HELD, "session": SESSION});
+    let mut home = Home::linked(YES, Some("# Ours\n")).await;
+    spoil(&home);
+    let (answer, heard) = home.answers(1, &runs).await;
+    assert!(
+        matches!(answer, Ok(Response::Hypha(_))) && heard.first() == Some(&of_the_book(HELD)),
+        "the book's yes reads the quest, whatever mark of it couldn't be read: {answer:?}, \
+         its node asked {heard:?}"
+    );
+    // Where the book reads the session as none of its own, tern is
+    // told so as of any quest, which tells it nothing of what skiff
+    // holds, and the fault of this machine's disk is the one the log
+    // says.
+    let mut home = Home::linked(NO_START, Some("# Ours\n")).await;
+    spoil(&home);
+    let before = crate::lines::said().len();
+    let (answer, _) = home.answers(1, &runs).await;
+    assert_eq!(
+        answer,
+        Err(not_as_here("skiff's book holds no start of that hold")),
+        "refused as a session the book doesn't read as here"
+    );
+    let said = asked_since(before);
+    assert!(
+        said.len() == 1
+            && said[0].contains("which it can't say it reaches (")
+            && !said[0].contains("book holds no start"),
+        "and the log says once which mark couldn't be read, not what the book said: {said:?}"
+    );
+    // And where its node gives no yes, the mark is still the fault
+    // the log says: the node's is no fault of this machine's disk.
+    let mut home = Home::linked(r#"{"Ok":{"ReadsAsHere":"Later"}}"#, Some("# Ours\n")).await;
+    spoil(&home);
+    let before = crate::lines::said().len();
+    let (answer, _) = home.answers(1, &runs).await;
+    assert_eq!(answer, Err(UNREACHED.to_owned()), "refused as unreached");
+    let said = asked_since(before);
+    assert!(
+        said.len() == 1
+            && said[0].contains("which it can't say it reaches (")
+            && !said[0].contains("its node didn't say"),
+        "and the log says once which mark couldn't be read, not what its node said: {said:?}"
+    );
+}
+
+#[test]
+fn where_a_session_runs_crosses_a_link_with_its_quests_ask_and_is_left_out_where_unsaid() {
+    let whole = json!({"held": HELD, "below": "ab12cd34", "session": SESSION});
+    for runs in [whole, json!({"held": HELD}), json!({})] {
+        let mut said = json!({"ask": 7, "quest": OURS, "by": BY});
+        for (word, value) in runs.as_object().expect("words") {
+            said[word] = value.clone();
+        }
+        assert_eq!(
+            serde_json::to_value(asked_for(7, OURS, &runs)).expect("a frame is written"),
+            json!({"Hypha": said}),
+            "each word said is written as it was read, and none where none was"
+        );
+    }
+}

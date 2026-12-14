@@ -263,6 +263,17 @@ and `../README.md` says which file is its module:
   a hold, the node keeps that it was asked, so what the hold
   sprouted ends with it; refused over a link no key proved, it
   keeps nothing.
+- `read_as_here.rs`: a quest asked for a session of a worker's that
+  this machine's own book of starts started. It is read to that
+  session as it would be here, whatever its machine was given, where
+  the worker's node names the hold and this machine's node says its
+  book reads it so; a hold the book never started, one started
+  strict and a node that gives no yes are each refused, a node that
+  gives no answer is one to ask again, a quest that keeps its
+  documents home stays kept, and a machine beside this one, or a
+  worker whose name was only said, is never read to so. The words
+  of where the session runs cross from the asking end's node to the
+  frame.
 - `refused_roads.rs`: what a refusal ends by where this end starts
   nothing for a worker, where the other end is too old for an ask
   and where the person's run comes over a link nothing proved. How

@@ -23,3 +23,6 @@ its length:
   that doesn't say it is fed and comes with input, a piece that
   isn't base64, and a run let go where its link says no word that
   it takes a piece.
+- `quests.rs`: a quest's ask as the node hands it to such a link.
+  Where the session that asked runs crosses with it, each word the
+  node said and no other.
