@@ -2020,11 +2020,11 @@ async fn lines_wait_out_a_first_turn(named: bool) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let provider = told_provider(dir.path());
     let store = Memory::default();
-    let name = |number: usize| format!("room-{number:02}");
+    let name = |number: usize| format!("rook-{number:02}");
     let machines = 1..=21;
     let dials: Vec<Program> = (machines.clone())
         .map(|number| Program {
-            program: provider.display().to_string(),
+            program: provider.display().to_string().into(),
             place: name(number),
             named: Arc::new(if named {
                 std::sync::OnceLock::from(name(number))
@@ -2041,7 +2041,7 @@ async fn lines_wait_out_a_first_turn(named: bool) {
         (store.keep_named_over(&way, &dial.place)).expect("the machine it reached is kept");
     }
     for number in machines.clone() {
-        let (session, address) = (format!("s-{number:02}"), format!("ROOM{number:02}"));
+        let (session, address) = (format!("s-{number:02}"), format!("ROOK{number:02}"));
         store.start_elsewhere(&session, &name(number), answers_to(&session, &address));
     }
     let _node = node(
@@ -2062,7 +2062,7 @@ async fn lines_wait_out_a_first_turn(named: bool) {
     };
     let waiting: Vec<(usize, String)> = (machines.filter(waits))
         .map(|number| {
-            let (from, to) = (format!("ASK{number:03}"), format!("@ROOM{number:02}"));
+            let (from, to) = (format!("ASK{number:03}"), format!("@ROOK{number:02}"));
             (number, says(&store, &from, &[&to]))
         })
         .collect();

@@ -119,8 +119,11 @@ export function outcome(printed: string): string {
     return `Done${ran.said ? `: ${ran.said}` : "."}`;
   }
   if (ran.offered) {
-    const row = ran.said ? ` (${ran.said})` : "";
-    return `Not done yet: it's disruptive, so the launcher shows it as a row${row} and Return does it.`;
+    // The launcher's own words for the row end it: of an act taking words they say
+    // Return asks for them and that words given were not kept, so nothing here says
+    // what Return does.
+    const row = ran.said ? `: ${ran.said}` : "";
+    return `Not done yet: it's disruptive, so the launcher shows it as a row for Return${row}.`;
   }
   // One the launcher ran and was refused, or one that didn't get where it
   // went, as a yes to a secret ask it withholds without Joel's key press.
@@ -154,7 +157,7 @@ export default function (pi: ExtensionAPI) {
       "The desktop launcher's places and actions: open a place or a program, change a setting such as brightness or volume, or do something to the machine. list reads them, filtered by match; run does one by its id. A disruptive one is only offered as a row for Return, so say it's ready to confirm, never that it happened.",
     promptGuidelines: [
       "When asked to open, show, change or do something on the machine, call the launcher tool before writing any words, then say in a few words what it did.",
-      "A disruptive action, such as a reboot, sleep, logging out or ending a call, is only offered as a row for Return: say it's ready to confirm, never that it happened.",
+      "A disruptive action, such as a reboot, sleep, logging out or ending a call, is only offered as a row for Return: say it's ready to confirm, never that it happened, and pass on what the answer says of its words.",
       "List with a match of a word or two from the request rather than listing everything.",
     ],
     parameters: Type.Object({

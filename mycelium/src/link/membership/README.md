@@ -2,6 +2,9 @@
 
 What `../membership.rs` keeps apart from itself for its length:
 
+- `held_off.rs`: a machine held off for a while: where its hold
+  is kept, how long one may last, the fixed parts of the words it
+  is refused by, and their reading on the machine held off.
 - `keeps_copies.rs`: the wrap of a membership whose end was started
   with the word that its far machine keeps copies of the quests
   shared with it, and what such an end's log says as it opens.

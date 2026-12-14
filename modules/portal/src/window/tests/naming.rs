@@ -196,7 +196,7 @@ const WAITING: &str = "waiting 60 s for it to begin again";
 
 /// Ends the join shown and hears the window wait for its session,
 /// which a window this narrow says the first part of.
-fn its_join_ends(opened: &mut Opened) {
+pub(super) fn its_join_ends(opened: &mut Opened) {
     opened.window.joined.write(b"\n".to_vec());
     let (_, ended) = opened.until("Rooms Link to Rooms ended");
     assert_eq!(ended, None, "a session's end ended the window");
@@ -396,6 +396,23 @@ fn a_join_made_again_that_ends_is_waited_on_and_the_while_then_turns_as_an_end_d
     let long = Instant::now() + Duration::from_secs(60);
     assert_eq!(woken_at(&mut opened, long), None, "it ended once turned");
     assert_eq!(opened.asked(), [""; 0], "a wait that was over asked");
+    // The node then says the rooms' session ended, which he was
+    // told as the window turned from it: it is said no second time.
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let gone = Told::Node(Heard::Answer(json!({"gone": ["cell:ROOMS1"]})));
+    opened.window.hear(gone).expect("it hears");
+    node_says(&mut opened, &[]);
+    let ended = json!({"key": "session:ROOMS1", "kind": "session", "state": "ended",
+        "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z"});
+    let said = Told::Reach(Answered::States(Some(vec![ended])));
+    opened.window.hear(said).expect("it hears");
+    let became = opened
+        .window
+        .buffers
+        .was("ROOMS1")
+        .and_then(|was| was.became);
+    assert!(became.is_some(), "the node's word of its end wasn't taken");
+    assert_eq!(opened.window.modes.note, None, "an end said twice");
 }
 
 #[test]

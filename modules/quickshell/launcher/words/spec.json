@@ -18,6 +18,7 @@
         "in": "in spec",
         "out": "{count} out",
         "stand-ins": "read on stand-ins",
+        "uncounted": "{count} not counted yet",
         "unread": "not read yet"
       }
     },

@@ -147,16 +147,6 @@ function lined(key) {
     return key !== `${AGENT}map` && key !== `${AGENT}carry`;
 }
 
-// A drawer whose acts were named from the acts of `keys`, in their order,
-// with only those that stand on its line, each keeping the mark it was
-// named with: named first and left off after, so Return's mark is never
-// moved onto an act Return doesn't do.
-function linedOnly(drawer, keys) {
-    return Array.isArray(drawer?.acts)
-        ? Object.assign({}, drawer, { acts: drawer.acts.filter((_, at) => lined(keys[at])) })
-        : drawer;
-}
-
 // A served row with only the session's acts this shell can say: one of a
 // session's that the daemon didn't name and the words don't know, which
 // they say back as its key (Words.qml's of), is left out, as a tree's
@@ -164,12 +154,14 @@ function linedOnly(drawer, keys) {
 // served, whatever it is, so left in it was a row named by a raw key that
 // Return did, on the rows Joel looks at most, from a newer daemon's
 // restart until the shell's hand-over; left out here it's off the row's
-// Return, its step inside, its drawer's line and its foot alike (Y2YBTS,
+// Return, its step inside and its foot alike (Y2YBTS,
 // 2026-12-06: "Joel should never be offered a raw key, or a row he can
 // press without knowing what it does"). Where the one left out is the
-// one Return does, the row says so (`unreturned`), so the next act
-// isn't made Return's in its place: Return keeps one meaning on a row
-// and never quietly becomes Talk or Stop (Y2YBTS, the same day). Return
+// one Return does, the row says so (`unreturned: true`), so the next act
+// isn't made Return's in its place and its Return steps in instead, as
+// the right arrow does (MyceliumPlaces.qml's made): Return keeps one
+// meaning on a row and never quietly becomes Talk or Stop (Y2YBTS, the
+// same day). Return
 // does the first of the acts the launcher does on a row, which `kept`
 // gives of one (ReadyRows.qml's actsOf), not the first served: a session
 // inside an orchestration is served its drawer's step first, which this
@@ -193,21 +185,6 @@ function worded(row, nameOf, kept) {
     const made = Object.assign({}, row, { acts: left });
     return unsaid(kept(row)[0]) && kept(made).length > 0
         ? Object.assign(made, { unreturned: true }) : made;
-}
-
-// Whether a served row's Return act was left out of it (`worded`): its
-// Return then steps in among the acts it has, as the right arrow does,
-// and does none of them.
-function unreturned(row) {
-    return row?.unreturned === true;
-}
-
-// A drawer whose line of acts marks none as Return's, each named as it
-// was, for a row whose Return does none of them (`unreturned`).
-function unmarked(drawer) {
-    return Array.isArray(drawer?.acts)
-        ? Object.assign({}, drawer, { acts: drawer.acts.map(one => ({ name: one.name, key: "" })) })
-        : drawer;
 }
 
 // The acts a session's drawer names on its line, of those offered, in
@@ -281,22 +258,6 @@ function saysFull(items, full) {
         return said.startsWith(before) && said.endsWith(after) && share !== ""
             && Number.isFinite(Number(share));
     });
-}
-
-// When a closed session ended, at its right: "closed 23:41" today, and
-// with its day before, "closed Fri 23:41", as `day` names a date. `said`
-// is the vocabulary's agents words, and `endedAt` when it ended, in
-// milliseconds.
-function closedAt(endedAt, now, said, day) {
-    if (typeof endedAt !== "number" || !Number.isFinite(endedAt)) {
-        return String(said.closed ?? "");
-    }
-    const ended = new Date(endedAt);
-    const time = [ended.getHours(), ended.getMinutes()].map(part => String(part).padStart(2,
-        "0")).join(":");
-    const today = ended.toDateString() === now.toDateString();
-    return String(said[today ? "closedAt" : "closedOn"] ?? "").replace("{time}", time)
-        .replace("{day}", today ? "" : day(ended));
 }
 
 // The glyph and hue a session's row wears in For You, from Agents' row

@@ -40,9 +40,9 @@ fn kept_by_the_node_before(home: &Path) -> std::path::PathBuf {
         .as_secs();
     let kept = serde_json::json!({
         "lend": {
-            "vms": [{"prefix": "skiff-", "budget": "room", "requests_a_day": 3,
+            "vms": [{"prefix": "skiff-", "budget": "agents", "requests_a_day": 3,
                      "usd_a_day": 10.0}],
-            "budgets": {"room": {
+            "budgets": {"agents": {
                 "upstream": home.join("r").join("relay.sock"),
                 "host": "models.example",
                 "paths": ["/v1/messages"],

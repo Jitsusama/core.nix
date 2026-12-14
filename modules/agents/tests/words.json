@@ -1,8 +1,8 @@
 {
   "things": [
     {
-      "ask": "which session?",
-      "empty": "No sessions running.",
+      "ask": "which cell?",
+      "empty": "No cells running.",
       "glyph": "agent",
       "id": "agents",
       "name": "Agents",
@@ -221,7 +221,9 @@
         "shape:quest": "quest",
         "shape:repository": "repository",
         "shape:ties": "working together",
-        "shape:tree": "tree"
+        "shape:tree": "tree",
+        "unlisted": "the link named a network Networks doesn't list",
+        "unlistedWhy": "no node of yours says a network by that name"
       },
       "term": "Agents/network"
     },
@@ -504,6 +506,11 @@
       "name": "Item"
     },
     {
+      "id": "agents:journey",
+      "in": "agents",
+      "name": "Journey"
+    },
+    {
       "id": "agents:works",
       "in": "agents",
       "name": "Working On",
@@ -712,6 +719,14 @@
       "glyph": "resume"
     },
     {
+      "id": "verb:agent:park",
+      "command": "park",
+      "in": "agents",
+      "name": "Park",
+      "verb": "park",
+      "glyph": "suspend"
+    },
+    {
       "id": "verb:agent:stop",
       "command": "interrupt",
       "in": "agents",
@@ -812,6 +827,7 @@
       "term": "Agents/lately"
     },
     {
+      "glyph": "document",
       "id": "agents:work",
       "in": "agents",
       "name": "Work"
@@ -865,6 +881,36 @@
       "name": "A Turn"
     },
     {
+      "id": "agents:spend:rent",
+      "in": "agents:spend",
+      "name": "Rent"
+    },
+    {
+      "id": "agents:spend:rent-today",
+      "in": "agents:spend",
+      "name": "Rent Today"
+    },
+    {
+      "id": "agents:spend:rent-month",
+      "in": "agents:spend",
+      "name": "Rent This Month"
+    },
+    {
+      "id": "agents:spend:rented-since",
+      "in": "agents:spend",
+      "name": "Rented Since"
+    },
+    {
+      "id": "agents:spend:made-for",
+      "in": "agents:spend",
+      "name": "Made For"
+    },
+    {
+      "id": "agents:spend:rent-note",
+      "in": "agents:spend",
+      "name": "Note"
+    },
+    {
       "glyph": "processor",
       "id": "agents:footprint",
       "in": "agents",
@@ -878,6 +924,7 @@
         "cores": "{count} cores",
         "disk": "disk {share}%",
         "held": "{size} held",
+        "loose": "loose disks {rate}",
         "noneShort": "none short",
         "of": "{used} of {all}",
         "readWritten": "{read} read · {written} written",
@@ -1542,6 +1589,77 @@
       },
       "term": "Agents/receptor",
       "what": "receptor"
+    },
+    {
+      "ask": "which job?",
+      "empty": "Nothing queued.",
+      "glyph": "timed",
+      "id": "jobs",
+      "name": "Queue",
+      "noun": "jobs",
+      "said": {
+        "behind": "behind a VM test",
+        "benchmark": "benchmark",
+        "build": "build",
+        "capped": "capped",
+        "first": "put first",
+        "heldUp": "the processors {percent}% held up",
+        "holds": "holds {gib} GiB",
+        "inLine": "{place} in line",
+        "memory": "waits for memory",
+        "more": "and {more} more",
+        "needs": "needs {gib} GiB",
+        "none": "nothing queued",
+        "over": "{over} min over",
+        "quick": "quick",
+        "ranFor": "for {ran} min",
+        "ranOf": "{ran} of {last} min",
+        "running": "{count} running",
+        "silent": "not answering",
+        "spare": "{gib} GiB to spare",
+        "vm-check": "VM check",
+        "vm-test": "VM test",
+        "vms": "waits for a VM",
+        "waiting": "{count} waiting",
+        "wasted": "{minutes} min waited with room today"
+      },
+      "term": "Machine/queue",
+      "what": "job"
+    },
+    {
+      "glyph": "agent",
+      "id": "agents:start",
+      "in": "agents",
+      "name": "On a Quest",
+      "tells": {
+        "holding": "A new session, in one of the quests still open."
+      },
+      "verb": "more",
+      "words": ["start a session"]
+    },
+    {
+      "glyph": "agent",
+      "id": "agents:budgets",
+      "in": "agents",
+      "name": "Budgets",
+      "term": "Agents/budget",
+      "verb": "more"
+    },
+    {
+      "glyph": "agent",
+      "id": "agents:spec",
+      "in": "agents",
+      "name": "Spec",
+      "term": "Agents/Spec",
+      "verb": "more"
+    },
+    {
+      "answers": ["asked", "asked for"],
+      "glyph": "agent",
+      "id": "agents:asked-for",
+      "in": "agents",
+      "name": "Asked For",
+      "term": "Agents/Asked For"
     },
     {
       "id": "asked:row",

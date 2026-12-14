@@ -197,9 +197,19 @@ function askOwnWords(state: QuestState, asking: AskingOwnWords): void {
 	}
 }
 
-/** Who ends the session, for a host's journal: its quest, as it ended. */
+/**
+ * Who ends the session, for a host's journal and its necromass line:
+ * itself, where it sealed its own quest, and otherwise this rule, its
+ * quest as another session ended it. The first word is what a count of
+ * ends reads, so a session that ended itself never reads as tended.
+ */
 export function endedBy(state: QuestState): string {
-	return `quest-workflow, its quest ${state.questId ?? "unknown"} being ${state.questStatus ?? "ended"}`;
+	const quest = state.questId ?? "unknown";
+	const status = state.questStatus ?? "ended";
+	if (state.questId && state.sealedHere === state.questId) {
+		return `itself, having ${status} its quest ${quest}`;
+	}
+	return `quest-workflow, its quest ${quest} being ${status}`;
 }
 
 /** Stop the watch, as a session ends. */
@@ -225,9 +235,12 @@ export const ENDS_RATHER_THAN_PARKS =
 export function questHasEnded(state: QuestState): boolean {
 	refreshLoadedSlice(state);
 	const status = state.questStatus;
-	return (
-		Boolean(state.questId) && (status === "concluded" || status === "retired")
-	);
+	const ended =
+		Boolean(state.questId) && (status === "concluded" || status === "retired");
+	// A quest found open again was reopened, so whatever seals it next
+	// isn't this session's seal.
+	if (!ended) delete state.sealedHere;
+	return ended;
 }
 
 /**

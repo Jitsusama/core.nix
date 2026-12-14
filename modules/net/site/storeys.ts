@@ -1,9 +1,9 @@
 // The house the outline draws, read from the network: a storey for each
 // Wi-Fi point, top floor first, with the devices that hang from it, and
 // the joins between storeys, how one point reaches the next. Every device
-// net tells is heard now: eero's list of those that are off never reaches
-// net, so none is drawn as at rest. Nothing here touches the page, so each
-// case is proven in node.
+// net tells is heard now; a game console off the network is net's `away`,
+// which hangs from no storey and is drawn under them (draw.ts). Nothing
+// here touches the page, so each case is proven in node.
 
 import type { Device, End, Link, Network } from "./model.ts";
 import { rank, underGround } from "./words.ts";

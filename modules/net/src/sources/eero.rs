@@ -15,6 +15,10 @@ use crate::model::{
 };
 use crate::time;
 
+#[path = "eero_consoles.rs"]
+mod consoles;
+use consoles::folded;
+
 /// The source's name, as devices, links and `sources` name it.
 pub const NAME: &str = "eero";
 
@@ -98,48 +102,14 @@ pub fn read(record: Result<Value, String>, now: u64, age: Option<u64>) -> Read {
         devices.push(client_device(client, read_at));
         links.extend(join(client, &nodes));
     }
-    // One on the network isn't also off it. eero's reader splits one
-    // answer in two, so its address can't be in both; but a console
-    // docked on a wire joins by the dock's address while eero keeps its
-    // Wi-Fi one off, or the other way about, and one put away from both
-    // leaves both off. So a console off is the one of its roles and name
-    // on now, or off and last on first, by the other of a wire and Wi-Fi,
-    // and its address is that one's too; two of one name both on Wi-Fi
-    // are two consoles.
-    let mut kept: Vec<(Offline, bool)> = Vec::new();
-    for (off, wired) in offline(&record) {
-        if devices.iter().any(|device| device.id == off.id) {
-            continue;
-        }
-        let docked = devices.iter_mut().find(|device| {
-            device.radios.is_empty() != wired && same_console(&device.roles, &device.name, &off)
-        });
-        if let Some(device) = docked {
-            device.macs.extend(off.macs);
-            continue;
-        }
-        let twin = kept.iter_mut().find(|(each, each_wired)| {
-            *each_wired != wired && same_console(&each.roles, &each.name, &off)
-        });
-        if let Some((each, _)) = twin {
-            each.macs.extend(off.macs);
-            continue;
-        }
-        kept.push((off, wired));
-    }
+    let off = folded(&mut devices, offline(&record));
     Read {
         source,
         devices,
         links,
         internet: internet(&record),
-        offline: kept.into_iter().map(|(off, _)| off).collect(),
+        offline: off,
     }
-}
-
-/// Whether a device of `roles` and `name` is the console `off` by them:
-/// the same roles, and the same name in any case.
-fn same_console(roles: &[Role], name: &str, off: &Offline) -> bool {
-    roles == off.roles.as_slice() && name.eq_ignore_ascii_case(&off.name)
 }
 
 /// The game consoles eero lists as off the network, each with when eero
@@ -173,13 +143,13 @@ fn offline(record: &Value) -> Vec<(Offline, bool)> {
 }
 
 /// What a client does, by eero's word for its kind: a game console where
-/// eero says so, or where eero, not knowing the Deck, gives no kind or
-/// calls it generic or an unknown computer, and it goes by the name a
+/// eero says so, or where eero, not knowing the Deck, gives no kind, an
+/// empty one, or calls it generic or an unknown computer, and it goes by the name a
 /// Deck gives itself, `steamdeck`; otherwise it only joins. A host name
 /// is the device's own choice, so it never outranks a kind eero knows.
 fn client_roles(client: &Value) -> Vec<Role> {
     let kind = text(client, "kind");
-    let steam_os = matches!(kind, None | Some("generic" | "unknown_computer"))
+    let steam_os = matches!(kind, None | Some("" | "generic" | "unknown_computer"))
         && text(client, "hostname")
             .and_then(|name| name.get(..STEAM_OS.len()))
             .is_some_and(|start| start.eq_ignore_ascii_case(STEAM_OS));
@@ -716,3 +686,7 @@ fn whole(mbps: f64) -> Option<u32> {
 #[cfg(test)]
 #[path = "eero_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "eero_consoles_tests.rs"]
+mod consoles_tests;

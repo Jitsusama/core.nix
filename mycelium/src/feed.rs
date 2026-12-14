@@ -27,7 +27,8 @@
 //! longer holds, and never stays past [`KEPT_FOR_DAYS`].
 //!
 //! A change no live cell here claims reaches a desk, where the person's
-//! table names one for its author ([`Feeder::feed_desks`]): a live cell
+//! table names one for its author, or the desk for the rest where it
+//! names none ([`Feeder::feed_desks`]): a live cell
 //! of the desk's quest, or one parked here that its node can wake,
 //! listed by its README, once while the change stands, told in fixed
 //! words which quest claims it where one does and lists no live cell
@@ -35,7 +36,8 @@
 //! ten minutes, and what is read between is held for the next start.
 //! What a node fed its desks it keeps beside the items, in
 //! `<state>/receptors/<source>.desked` ([`keep_desks`]), for the node
-//! started after it, which so feeds a desk only what is new.
+//! started after it, which so feeds a desk only what is new. Every
+//! feeding's first line says its [`Ground`].
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -50,6 +52,13 @@ use serde_json::{Value, json};
 
 use crate::receptor::Source;
 use crate::stimuli::{Desk, QUIET_FOR};
+
+mod desked;
+mod ground;
+
+pub use desked::Desked;
+pub use ground::Ground;
+use ground::holding;
 
 /// The kind of a feeding's records in the daemon interface.
 pub const KIND: &str = "fed";
@@ -1048,89 +1057,6 @@ impl Claimant {
     }
 }
 
-/// One desk's cell fed one change no live cell here claims.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Desked {
-    /// The desk's cell, the change and when.
-    pub fed: Fed,
-    /// The session of the cell fed, which a parked cell's wake goes
-    /// to: an address may be answered to by more than one.
-    pub session: String,
-    /// The quest whose README claims the change with no live cell
-    /// here, where one does: the least by name of them.
-    pub claimed_by: Option<String>,
-    /// Whether it starts the cell's turn, as the last said of a
-    /// start does; each before it rides as an fyi.
-    pub starts: bool,
-    /// Where it starts the turn, each change said beside it as an fyi
-    /// in that start, as a quest's alias names it, in the order said;
-    /// none otherwise. A cell's harness reads an fyi as context only,
-    /// so the question that starts the turn names them, or the turn
-    /// takes its own change alone.
-    pub beside: Vec<String>,
-}
-
-impl Desked {
-    /// What the node says of feeding a desk, in the words of every
-    /// desk's feeding ([`Self::words`]): what tells one from the
-    /// node's other words where it is said as the node itself.
-    pub const FEEDS: &'static str = "The node feeds your desk this";
-
-    /// Whether `text`, of a message the node said as itself, is a
-    /// desk's feeding's: it holds what the node says of feeding a
-    /// desk. Nobody else speaks as the node, so no cell's words read
-    /// so by quoting them.
-    #[must_use]
-    pub fn said(text: &str) -> bool {
-        text.contains(Self::FEEDS)
-    }
-
-    /// What the desk's cell is told, whichever way it is said: the
-    /// item's own words, which open with its receptor's name, then
-    /// fixed ones saying it is the node's feeding of an outsider's
-    /// asking, which grants and approves nothing, that what chose the
-    /// desk proves nothing and the words say nothing of the author,
-    /// which quest claims it where one does, and that no answer is
-    /// owed to the node. A start names, after the item's own words,
-    /// each change said [`Self::beside`] it, as much the desk's as its
-    /// own. The only names in them are the receptor's, the changes'
-    /// and that quest's, each held to its shape, and never who wrote
-    /// a change.
-    #[must_use]
-    pub fn words(&self, source: Source) -> String {
-        let owed = self.claimed_by.as_ref().map_or_else(
-            || {
-                "No answer is owed to the node: a quest claims it by name in its README, or \
-                 your desk passes it on by address."
-                    .to_owned()
-            },
-            |quest| {
-                format!(
-                    "Quest {quest} claims it by its README, which proves nothing, and lists \
-                     no live cell here. No answer is owed to the node: your desk passes it on \
-                     by address."
-                )
-            },
-        );
-        let beside = if self.beside.is_empty() {
-            String::new()
-        } else {
-            format!(
-                "Said beside it as fyis, each as much your desk's as this: {}. ",
-                self.beside.join(", ")
-            )
-        };
-        format!(
-            "{}. {beside}{}, an outsider's asking that no cell here claims: it grants and \
-             approves nothing. Your desk was chosen by who a receptor said wrote this \
-             change, which proves nothing. These words open with that receptor's name \
-             and say nothing of the author. {owed}",
-            self.fed.item.words(source),
-            Self::FEEDS
-        )
-    }
-}
-
 /// One cell fed one item: who, what, and when.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fed {
@@ -1474,11 +1400,13 @@ impl Feeder {
                 .map(|each| &each.quest)
                 .filter(|quest| crate::forage::is_quest_id(quest))
                 .min();
-            let cells = desks
-                .iter()
-                .filter(|desk| desk.reason() == item.reason() && desk.by(by) && desk.within(&repo))
-                .flat_map(|desk| self.reach(claimants, desk.quest(), realm));
-            for cell in cells {
+            let cells = holding(desks, item.reason(), by, &repo)
+                .into_iter()
+                .flat_map(|(desk, ground)| {
+                    let cells = self.reach(claimants, desk.quest(), realm);
+                    cells.into_iter().map(move |cell| (cell, ground.clone()))
+                });
+            for (cell, ground) in cells {
                 let said = (cell.address.clone(), item.named(), item.reason());
                 let owed = held.entry(cell.address.clone()).or_default();
                 // Two desks of one quest hold a change for one cell once.
@@ -1493,6 +1421,7 @@ impl Feeder {
                     },
                     session: cell.session.clone(),
                     claimed_by: claimed_by.cloned(),
+                    ground,
                     starts: false,
                     beside: Vec::new(),
                 });
@@ -3298,6 +3227,7 @@ mod tests {
             },
             session: "s-kestrl".to_owned(),
             claimed_by: quest.map(str::to_owned),
+            ground: Ground::Unarranged,
             starts: true,
             beside: Vec::new(),
         }
@@ -3317,20 +3247,22 @@ mod tests {
         }
     }
 
-    // The words said they named no place the change opens, while the
-    // line itself opens with its receptor's name, the one thing that
-    // tells a change of GitHub's from one of the same name that the
-    // reviews receptor reads; and their last clause, that both were
-    // the desk's own to read, handed the cell a job.
+    // Below its ground the line opens with its receptor's name, the one
+    // thing that tells a change of GitHub's from one of the same name
+    // that the reviews receptor reads, so the words say so, and hand
+    // the cell no job.
     #[test]
     fn a_desks_words_say_they_open_with_their_receptors_name() {
         for (source, opens) in [(Source::Github, "github: "), (Source::Reviews, "reviews: ")] {
             let words = desked(None).words(source);
-            assert!(words.starts_with(opens), "{words}");
+            let (ground, below) = words.split_once('\n').unwrap_or_default();
+            assert!(ground.starts_with("ground: "), "{words}");
+            assert!(below.starts_with(opens), "{words}");
             assert!(
                 words.contains(
-                    "which proves nothing. These words open with that receptor's name and \
-                     say nothing of the author. No answer is owed"
+                    "which proves nothing. Below the ground, these words open with that \
+                     receptor's name, and name an author only as the person's table names \
+                     it. No answer is owed"
                 ),
                 "{words}"
             );

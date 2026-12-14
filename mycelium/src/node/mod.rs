@@ -59,7 +59,7 @@ use crate::steer::{self, Steer};
 use crate::store::{self, Change, Store};
 use crate::wire::{
     Answer, By, Draft, Event, Fork, Forked, Offers, Ran, Reply, Request, Response, Run, Sprout,
-    Start, Started,
+    Start, Started, Tell,
 };
 use crate::within;
 use crate::{unanswered, words};
@@ -93,6 +93,8 @@ mod kept_told;
 mod line_kept;
 pub use kept_told::AfterBoot;
 mod made_again;
+mod made_said;
+use made_said::unlinked;
 mod placed;
 use placed::{placed_as, rather_a_cutter};
 mod returning;
@@ -123,6 +125,7 @@ pub mod entries_bounds {
         LAST_WITHIN, LINE_LONGEST, LONGEST, QUIET_EVERY, SAID_MOST, unasked,
     };
 }
+mod bidding;
 mod entries_shape;
 mod feeding;
 mod fences;
@@ -149,6 +152,7 @@ mod link_end;
 mod maker_reads;
 mod missions;
 mod network;
+mod network_made;
 mod no_repository;
 mod nowhere;
 mod once;
@@ -173,6 +177,7 @@ mod secret;
 mod secret_asks;
 mod sensed;
 mod sensing;
+mod session_made;
 mod signals;
 mod spares;
 mod sprouted;
@@ -180,6 +185,7 @@ pub use spares::{Trees, records_believed};
 pub(crate) mod standing;
 mod start_behind;
 mod start_unread;
+mod steer_surface;
 use start_unread::start_taken;
 mod start_refused;
 use start_refused::{
@@ -188,6 +194,7 @@ use start_refused::{
 mod starts;
 mod starts_of;
 mod stops;
+mod stuck;
 mod team;
 mod tie;
 mod woven;
@@ -3012,7 +3019,7 @@ impl<S: Store> Shared<S> {
 
 /// The kinds the node holds itself in the daemon interface, which no
 /// served file may take.
-pub const HOLDS: [&str; 23] = [
+pub const HOLDS: [&str; 24] = [
     "session",
     "machine",
     "message",
@@ -3029,6 +3036,7 @@ pub const HOLDS: [&str; 23] = [
     murmur::KIND,
     tie::KIND,
     formed::KIND,
+    bidding::KIND,
     ended::KIND,
     feed::KIND,
     hub::KIND,
@@ -3191,7 +3199,7 @@ where
         starter.worker_socket = serving.as_ref().and_then(Worker::told_to_starts);
     }
     let (to_dial, mut made) = mpsc::unbounded_channel();
-    redial_standing(&given.book, &given.providers, &store, &to_dial);
+    let sent = redial_standing(&given.book, &given.providers, &store, &to_dial);
     let eases = given.eases.clone();
     let eases_onto = given.eases_onto.clone();
     let rests = given.rests;
@@ -3204,6 +3212,7 @@ where
         given,
         to_dial,
     );
+    shared.lock().makers.dialling.extend(sent);
     let holdings = shared.lanes.clone();
     let seeing_fences = tokio::spawn(shared.clone().see_fences());
     let signalling = tokio::spawn(shared.clone().signal_receptors());
@@ -3748,7 +3757,7 @@ async fn keep_up(
     let Whose::Given(named) = whose else {
         return linking(dial, store, membership, carries, whose, kept).await;
     };
-    let (named, described) = (named.clone(), dial.describe());
+    let (named, described, words) = (named.clone(), dial.describe(), dial.there(&[]));
     let (ending, marking) = (Arc::clone(&dial), store.clone());
     let resting = carries.2.clone();
     tokio::select! {
@@ -3761,7 +3770,7 @@ async fn keep_up(
             said!("nothing names {described} now, so its link ends");
             // What its way in said that rested it goes with what named
             // it: a line put back names it afresh, and is dialled.
-            rest_ended(&*ending, &resting, &ending.there(&[]));
+            rest_ended(&*ending, &resting, &words);
             // The link was dropped mid-run, so it never marked itself
             // left, and its machine would stand ready with nothing
             // carrying it; the claim it held went with it.
@@ -4676,7 +4685,9 @@ struct Keeping {
     /// Says, whole, that the machine is stopped since the time given, on
     /// its provider's words, unless a make of its name was booked since.
     stops: SaysStopped,
-    unbook: Box<dyn FnOnce() + Send>,
+    unbook: Box<dyn FnOnce() -> bool + Send>,
+    /// Run as what keeps the machine linked ends, however it ends.
+    ended: made_said::AtEnd,
     /// How it is used now, so a room made for agents is let go once it
     /// has stood empty a while ([`demand::emptied`]).
     used: Box<dyn Fn() -> demand::Use + Send>,
@@ -4696,18 +4707,19 @@ struct Keeping {
 /// named the same, or else the same program built again into the Nix
 /// store, as an upgrade moves its path; one whose provider the node no
 /// longer asks is left to end at its time, since the node runs only the
-/// programs it was given.
+/// programs it was given. Answers the mark of each it told of,
+/// which the node takes as on its way until it is booked.
 fn redial_standing(
     book: &Book,
     providers: &[String],
     store: &impl Store,
     to_dial: &mpsc::UnboundedSender<(Made, Arc<Notify>)>,
-) {
+) -> Vec<made_said::Mark> {
     let standing = match book.standing() {
         Ok(standing) => standing,
         Err(error) => {
             said!("the book of machines made can't be read, so none is linked again: {error}");
-            return;
+            return Vec::new();
         }
     };
     if standing.unread > 0 {
@@ -4722,7 +4734,7 @@ fn redial_standing(
             standing.unnamed.len()
         );
     }
-    let now = jiff::Timestamp::now();
+    let (now, mut sent) = (jiff::Timestamp::now(), Vec::new());
     for mut made in standing.made {
         if link::copies::says_its_name(store, &made.machine) {
             stands_as_copies(book, &made, now);
@@ -4753,6 +4765,7 @@ fn redial_standing(
             // Nothing is told on this Notify: no start waits on a machine
             // made before the node did, so none finds it unwanted, and it is
             // let go at its time or once its work hands over.
+            sent.push(made_said::mark(&made));
             let _ = to_dial.send((made, Arc::new(Notify::new())));
         } else {
             said!(
@@ -4762,6 +4775,7 @@ fn redial_standing(
             );
         }
     }
+    sent
 }
 
 /// The one of `providers` that is `provider`, or else the only one that is
@@ -4851,6 +4865,7 @@ async fn keep_made(
         leaves,
         stops,
         unbook,
+        ended: _ended,
         used,
     }: Keeping,
     unwanted: Arc<Notify>,
@@ -4872,7 +4887,7 @@ async fn keep_made(
                 let why = format!("its provider says it is stopped ({said})");
                 // It stays among the machines, read as stopped, rather than
                 // leaving, so nothing reads it as lost or gone.
-                let by = refused::stopped_by(&said).to_owned();
+                let by = made_said::by_kept(refused::stopped_by(&said));
                 return unlinked(&made, &why, Box::new(move |at| stops(at, &by)), unbook);
             }
             Linked::Unnamed => {
@@ -4920,26 +4935,6 @@ async fn keep_made(
             made.machine
         );
     }
-}
-
-/// Lets go of the link of `made`, for `why`, without releasing it, as one
-/// its provider says is stopped, which keeps what lanes left there: it
-/// is said as `ends` says, reading stopped or leaving the realm's
-/// machines, and takes no start, but the book keeps it standing, so a
-/// node started again before its time dials it again.
-fn unlinked(
-    made: &Made,
-    why: &str,
-    ends: Box<dyn FnOnce(jiff::Timestamp) + Send>,
-    unbook: Box<dyn FnOnce() + Send>,
-) {
-    ends(jiff::Timestamp::now());
-    unbook();
-    said!(
-        "{} isn't dialled again until the node starts again, nor released, so what it \
-         holds is kept: {why}",
-        made.machine
-    );
 }
 
 /// How long releasing a machine is given in all, its asks again and their
@@ -5163,7 +5158,10 @@ async fn stood_aside(
         named.afresh(write).await;
         return;
     };
-    let (at, by) = (jiff::Timestamp::now(), refused::stopped_by(said));
+    let (at, by) = (
+        jiff::Timestamp::now(),
+        &made_said::by_kept(refused::stopped_by(said)),
+    );
     let kept = || dial.lasting().and_then(|way| store.named_over(&way));
     let Some(machine) = dial.machine().or_else(kept) else {
         said!(
@@ -5585,7 +5583,7 @@ fn made_as_copies(book: &Book, made: Made) -> String {
 /// The way in a machine made as `made` is dialled by.
 fn dialled(made: &Made) -> Program {
     Program {
-        program: made.provider.clone(),
+        program: made.provider.clone().into(),
         place: made.place.clone(),
         // The provider said what it made, so the machine's own word
         // for its name isn't taken.
@@ -7166,6 +7164,8 @@ struct Shared<S> {
     holders: Arc<fences::Holds>,
     /// The tree and files networks formed, kept across restarts.
     formed: Arc<Formed>,
+    /// What the person bid on each change, kept across restarts.
+    biddings: Arc<bidding::Biddings>,
     /// The networks of ties as last woven, and how often a weaving
     /// wove others than the one before it.
     weaving: Arc<woven::Weaving>,
@@ -7174,7 +7174,7 @@ struct Shared<S> {
     folded: Arc<tie::folded::Folded>,
     /// Each session's record as last made, kept until what it says
     /// moves.
-    sessions_made: Arc<daemon::Made<Shown>>,
+    sessions_made: Arc<daemon::Made<session_made::Shown>>,
     /// Each of the latest messages' record as first made, kept while
     /// the message is among them.
     messages_made: Arc<daemon::Made<Arc<Message>>>,
@@ -7376,6 +7376,8 @@ struct Shared<S> {
     /// Every session this node saw end for good, kept past its life
     /// ([`ended::every`]).
     ends: Arc<ended::every::Ends>,
+    /// Which sessions the last look found stuck ([`stuck`]).
+    stuck: Arc<stuck::Book>,
     /// Which session each hold here is for, where sessions run as
     /// another account than this node ([`ended::sessions_held`]).
     in_holds: Arc<ended::sessions_held::SessionsHeld>,
@@ -7605,7 +7607,7 @@ enum Relays {
 /// and its mission is judged anew each time its presence states one.
 /// It is no whole list: what else follows a hold joined later (`held`,
 /// `window`, `attach`) and `since` move too and aren't among them yet.
-const SESSION_LIVE: [&str; 20] = [
+const SESSION_LIVE: [&str; 21] = [
     "state",
     "step",
     "title",
@@ -7625,6 +7627,7 @@ const SESSION_LIVE: [&str; 20] = [
     "standing",
     "told",
     "fence_shown",
+    "stuck",
     "mission",
 ];
 
@@ -7655,6 +7658,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             murmurs,
             ties,
             formed,
+            biddings,
             ended,
             fed,
             hubs,
@@ -7710,6 +7714,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             (murmurs, vec!["text", "tied_to", "purpose", "settled"]),
             (ties, tie::LIVE.to_vec()),
             (formed, vec!["left"]),
+            (biddings, vec!["mode", "by", "surface", "at"]),
             (ended, ended::LIVE.to_vec()),
             // A cell fed again is fed later, and of another kind maybe.
             (fed, vec!["at", "kind"]),
@@ -7792,6 +7797,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
                 let now = jiff::Timestamp::now().as_millisecond();
                 return Some(self.formed.records(now));
             }
+            bidding::KIND => return Some(self.biddings.records(jiff::Timestamp::now())),
             cell::KIND => return Some(self.cell_records()),
             "session" => return Some(self.session_records()),
             "machine" => Some(self.machine_records()),
@@ -7842,6 +7848,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // which the minute's pass makes too, so one fading on time
             // alone is told.
             formed::KIND => Some(self.formed.told()),
+            bidding::KIND => Some(self.biddings.told()),
             "machine" => Some(self.said.machines.subscribe()),
             // A cell is a session's, a machine's or a receptor's, so is
             // told as any of them changes, and a machine's shows at once.
@@ -7934,7 +7941,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
 impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
     async fn steer(&self, address: &str, said: &serde_json::Value) -> Result<String, String> {
         // The daemon interface's client says no link proved it.
-        match Shared::steer(self, address, said, false).await? {
+        match Shared::steer(self, &Tell::to(address, said.clone())).await? {
             Response::Steered { machine, .. } => Ok(machine),
             other => Err(format!(
                 "its machine answered {other:?}, not that it was steered"
@@ -8040,23 +8047,6 @@ fn steered_to(
             many.join(" and ")
         )),
     }
-}
-
-/// What a session's record is made of, and all of it: a record made of
-/// the same says the same.
-#[derive(PartialEq)]
-struct Shown {
-    /// The session, as its presence says it.
-    session: Session,
-    /// When it was heard: now, where its time reads as none, so such a
-    /// record is made again at each ask, as it always was.
-    heard: i64,
-    /// Whether it runs on this machine.
-    here: bool,
-    /// How it stands ([`standing::standing`]), where it's shown at all.
-    standing: Option<&'static str>,
-    /// The strictest fence the node has seen it in, for one fenced here.
-    fence: Option<crate::declared::Kind>,
 }
 
 /// All one making of the networks and the cells is made of, by which
@@ -8308,32 +8298,6 @@ fn message_record(message: &Arc<Message>) -> (String, serde_json::Value) {
     (daemon::key(kind, &message.id), record)
 }
 
-/// A session as the daemon interface holds it: its fields, whether it
-/// runs here, how it stands (`standing`) where it's shown at all, the
-/// fence it was seen in (`fence_shown`), and the digest of what a shut
-/// launcher reads of it (`told`).
-fn session_record(shown: &Shown) -> (String, serde_json::Value) {
-    #[cfg(test)]
-    SESSIONS_MADE.set(SESSIONS_MADE.get() + 1);
-    let kind = "session";
-    let mut fields = json_of(&shown.session);
-    if let Some(fields) = fields.as_object_mut() {
-        fields.insert("here".to_owned(), shown.here.into());
-        if let Some(stands) = shown.standing {
-            fields.insert("standing".to_owned(), stands.into());
-        }
-        if let Some(fence) = shown.fence {
-            fields.insert("fence_shown".to_owned(), serde_json::json!(fence));
-        }
-    }
-    let told = standing::told(&fields);
-    if let Some(fields) = fields.as_object_mut() {
-        fields.insert("told".to_owned(), told.into());
-    }
-    let record = daemon::record(kind, &shown.session.id, shown.heard, fields);
-    (daemon::key(kind, &shown.session.id), record)
-}
-
 /// `value` as JSON, or null for what can't be, which a node's own records
 /// never are.
 fn json_of(value: &impl serde::Serialize) -> serde_json::Value {
@@ -8414,6 +8378,9 @@ struct Inner {
     /// it meanwhile share the one asking ([`Shared::started_again`]); kept
     /// only while the node runs.
     starting_again: HashMap<String, StartedAgain>,
+    /// What a maker's word and the node's own acts keep of its makes
+    /// by their places, only while the node runs.
+    makers: made_said::Marks,
     /// Each machine a start waited for that stayed unfed, by name, so
     /// a start it links for within [`UNFED_STANDS`] that minds a thing
     /// it lacked then, its room lacking all of that still, whatever
@@ -10680,6 +10647,7 @@ impl<S: Store> Shared<S> {
             holders: Arc::new(fences::Holds::beside(&carries, &hello.realm)),
             // Beside the carries too, its realm's own in the machine's state.
             formed: Arc::new(Formed::beside(&carries, &hello.realm)),
+            biddings: Arc::new(bidding::Biddings::beside(&carries, &hello.realm)),
             // Beside the carries too, as `mycelium timings` reads them.
             timings: Arc::new(crate::timings::Log::at(
                 carries.with_file_name(crate::timings::FOLDER),
@@ -10702,6 +10670,7 @@ impl<S: Store> Shared<S> {
             kept_sessions: Arc::default(),
             returns: Arc::default(),
             held_before: Arc::default(),
+            stuck: Arc::default(),
             carries_asking: Arc::default(),
             turns: Arc::default(),
             carries_handed: Arc::default(),
@@ -11564,6 +11533,7 @@ impl<S: Store> Shared<S> {
         let now = jiff::Timestamp::now();
         self.tell_lost(&sessions, now);
         self.note_ends(&sessions, now);
+        self.note_stuck(&sessions, now);
         self.keep_holds(&sessions, now);
         self.returns_read(true);
         let waiting = self.waiting_here(now);
@@ -12552,7 +12522,7 @@ impl<S: Store> Shared<S> {
         // The person was shown the machine it asked from, so its
         // answer is for the session there and no other.
         let there = Some(&ask.machine[..]);
-        match self.steer_where(&ask.address, &answer, there).await {
+        match self.steer_where(&ask.address, &answer, there, None).await {
             Ok(_) => said!("{sent}"),
             Err(error) => said!("{unsent}: {error}"),
         }
@@ -12635,7 +12605,7 @@ impl<S: Store> Shared<S> {
             // The person was shown the machine it asked from, so its
             // answer is for the session there and no other.
             let there = Some(&ask.machine[..]);
-            let Err(error) = self.steer_where(&ask.address, &answer, there).await else {
+            let Err(error) = self.steer_where(&ask.address, &answer, there, None).await else {
                 said!("{sent}");
                 return;
             };
@@ -13765,41 +13735,6 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// The records `making` makes of what the node holds, as the networks
-    /// view reads it, with the networks of ties `woven`, each session
-    /// standing as it does here, made anew: for the making the networks
-    /// formed are kept up by, which weaves none and keeps nothing.
-    fn made_records(
-        &self,
-        making: fn(&Holding<'_>, &Standing<'_>) -> BTreeMap<String, daemon::Record>,
-        woven: &[crate::networks::woven::Woven],
-    ) -> BTreeMap<String, daemon::Record> {
-        let teams = self.team_records();
-        let machines = self.machine_records();
-        let receptors = self.receptor_records();
-        let builders = self.builder_records();
-        let parked = worker::stands::parked_here(&self.parked, &self.held);
-        let mut sessions = self.lock().state.sessions();
-        self.arrivals.named(&mut sessions);
-        let standing = |session: &Session| {
-            let here = session.machine == self.machine;
-            standing::standing(session, here, &parked, &self.boot)
-        };
-        let holding = Holding {
-            machine: &self.machine,
-            teams: &teams,
-            sessions: &sessions,
-            machines: &machines,
-            receptors: &receptors,
-            builders: &builders,
-            formed: &self.formed,
-            woven,
-        };
-        #[cfg(test)]
-        MODELS_MADE.set(MODELS_MADE.get() + 1);
-        making(&holding, &standing)
-    }
-
     /// This machine's receptors as the daemon interface holds them:
     /// those the node serves ([`Sensing::keeps`]), each saying how many
     /// units are wanted of it where the node knows
@@ -13817,33 +13752,6 @@ impl<S: Store> Shared<S> {
         receptor::records(&held, &self.machine, |source| {
             self.sensing.wanted_of(source)
         })
-    }
-
-    /// The realm's sessions as the daemon interface holds them, each
-    /// record the one last made of it ([`daemon::Made`]) while all it
-    /// says stands: its presence, how it stands given the sessions
-    /// parked here, and the fence the node has seen it in. What each
-    /// is made of is read first, so nothing is asked of the node
-    /// while the records are made.
-    fn session_records(&self) -> BTreeMap<String, daemon::Record> {
-        let parked = worker::stands::parked_here(&self.parked, &self.held);
-        let sessions = self.lock().state.sessions();
-        let shown: Vec<(String, Shown)> = sessions
-            .into_iter()
-            .map(|session| {
-                let here = session.machine == self.machine;
-                let shown = Shown {
-                    heard: millis_at(&session.at),
-                    here,
-                    standing: standing::standing(&session, here, &parked, &self.boot),
-                    fence: (self.fences.strictest(&session.id).ok())
-                        .filter(|kind| here && *kind > crate::declared::Kind::None),
-                    session,
-                };
-                (shown.session.id.clone(), shown)
-            })
-            .collect();
-        self.sessions_made.records(shown, session_record)
     }
 
     /// Each of the latest messages of every group as a record: the one
@@ -15448,9 +15356,7 @@ impl<S: Store> Shared<S> {
             Request::Recall(_) => {
                 Err("a recall asked over a link is answered by `recall_for`".to_owned())
             }
-            Request::Entries(_) => {
-                Err("a session's entries are answered by `entries::hand_on`".to_owned())
-            }
+            Request::Entries(_) => Err("entries are answered by `entries::hand_on`".to_owned()),
             Request::EntriesFor(_) => Err(
                 "a session's entries asked over a link are answered by `entries::Asked`".to_owned(),
             ),
@@ -15467,7 +15373,7 @@ impl<S: Store> Shared<S> {
             }
             Request::Hands { from, hands } => self.take_hands_asked(&from, hands),
             Request::Offers => Err("offers are answered by `offers`".to_owned()),
-            Request::Steer { .. } => Err("a steer is answered by `steer`".to_owned()),
+            Request::Steer(_) => Err("a steer is answered by `steer`".to_owned()),
             Request::End { .. } => Err("an end is answered by `end`".to_owned()),
             Request::EndStart { .. } | Request::EndOrphan { .. } => {
                 Err("a starter's end is answered by `end_start`".to_owned())
@@ -15480,8 +15386,9 @@ impl<S: Store> Shared<S> {
             }
             Request::Free { .. } => Err("freeing a quest is answered by `frees`".to_owned()),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
+            Request::Bid(_) => Err("a bid is answered by `bid_asked`".to_owned()),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
-            Request::AgentMachines(_) => Err("answered by `machines_asked_later`".to_owned()),
+            Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
@@ -16594,18 +16501,24 @@ impl<S: Store> Shared<S> {
     /// are kept and told together by that one. A parked session counts
     /// as running there,
     /// since it reads its inbox as it wakes, and the person's words are
-    /// left for it before the node there wakes it. A talk's file is opened here first,
+    /// left for it before its holder there wakes it. A talk's file is opened here first,
     /// so the replies carried back land where the person's launcher reads
     /// them. Where the ask came marked `proven`, a carry it says the
     /// person asks may be told on that word ([`Self::told_by_its_link`]),
     /// and then only to a session here, as the carry that tells it
     /// found it. The log says so once it is told, or that it wasn't:
     /// it is the one record that this node took a link's word for the
-    /// person.
-    async fn steer(&self, address: &str, said: &serde_json::Value, proven: bool) -> Reply {
-        if self.told_by_its_link(said, proven).await? {
+    /// person. The surface it says asks it is proved first
+    /// ([`Self::surface_asking`]), so the log says its line whether the
+    /// steer is then told or refused.
+    async fn steer(&self, told: &Tell) -> Reply {
+        let (address, said) = (told.address.as_str(), &told.steer);
+        let asked = self.surface_asking(told.surface.as_deref()).await;
+        if self.told_by_its_link(said, told.proven).await? {
             let here = self.machine.clone();
-            let told = self.steer_seen(address, said, Some(&here), true).await;
+            let told = self
+                .steer_seen(address, said, Some(&here), true, asked)
+                .await;
             // Quoted, since its asker names it.
             match &told {
                 Ok(_) => said!(
@@ -16619,7 +16532,7 @@ impl<S: Store> Shared<S> {
             }
             return told;
         }
-        self.steer_where(address, said, None).await
+        self.steer_where(address, said, None, asked).await
     }
 
     /// Whether `said` is told as the person's on the word of the link's
@@ -16750,12 +16663,14 @@ impl<S: Store> Shared<S> {
     /// goes by `address` there, whoever else goes by it elsewhere: once
     /// none does, it is refused, as what is said was meant for `only`
     /// alone. A carry is routed by its own rules, which `only` binds
-    /// none of.
+    /// none of, and the node writes its line itself, so it bears no
+    /// word of `asked`, the surface the node proved asks the steer.
     async fn steer_where(
         &self,
         address: &str,
         said: &serde_json::Value,
         only: Option<&str>,
+        asked: Option<String>,
     ) -> Reply {
         match said.get("act").and_then(serde_json::Value::as_str) {
             Some(ordered::ACT) => return self.ordered_carry(address, said).await,
@@ -16763,19 +16678,24 @@ impl<S: Store> Shared<S> {
             _ => {}
         }
         let checked = self.may_say(said).await?;
-        self.steer_seen(address, said, only, checked).await
+        self.steer_seen(address, said, only, checked, asked).await
     }
 
     /// Steers as [`Self::steer_where`] does what isn't a carry of the
     /// node's own routing, once who asks is judged: `checked` where the
     /// node saw the person's own login ask, or took a link's end's word
-    /// that the person did ([`Self::told_by_its_link`]).
+    /// that the person did ([`Self::told_by_its_link`]). Where the
+    /// node proved which surface `asked` it, the line it writes into
+    /// an inbox here bears who asked ([`Steer::asked_by`]) and the
+    /// answer names the surface; a steer a link takes to another
+    /// machine bears none, since no link carries the word.
     async fn steer_seen(
         &self,
         address: &str,
         said: &serde_json::Value,
         only: Option<&str>,
         checked: bool,
+        asked: Option<String>,
     ) -> Reply {
         let mut steer = Steer::new(address, said)?;
         steer.checked = checked;
@@ -16861,6 +16781,8 @@ impl<S: Store> Shared<S> {
         let beside = self.carries_beside(&steer, &sessions).await?;
         let claimed = beside.as_ref().map(CarriedBeside::claimed);
         self.keep_persons_carry(&steer, &sessions, claimed).await?;
+        let at = jiff::Timestamp::now().as_millisecond();
+        let surface = asked.filter(|surface| steer.asked_by(surface, at));
         self.steer_here(&steer, &sessions)?;
         self.keep_told(&steer, &machine, None, person);
         let carries_on = beside.is_some();
@@ -16872,6 +16794,7 @@ impl<S: Store> Shared<S> {
             by: None,
             carries_on,
             carries_with: false,
+            surface,
         })
     }
 
@@ -20119,8 +20042,9 @@ impl<S: Store> Shared<S> {
                 (kind, asks)
             }
         };
-        let here = crate::declared::kept(&self.declared);
-        ground::firm(kind, here.as_ref(), to, there.as_ref(), self.guarded.word())?;
+        let (this, here) = (self.machine.as_str(), crate::declared::kept(&self.declared));
+        let here = (this, here.as_ref());
+        ground::firm(kind, here, to, there.as_ref(), self.guarded.word())?;
         // The start that brings it back there is an agent's, so it is
         // refused unless its fence runs a command there, and on a Mac
         // whose node fences no held start unless the session is shown
@@ -20137,7 +20061,7 @@ impl<S: Store> Shared<S> {
         let refused = look(kind).or_else(|| {
             let raised = raised.filter(|raised| Some(*raised) != kind)?;
             // Placement judges that start's ground in its asker's fence.
-            ground::looser_offered(raised, here.as_ref(), to, declared)
+            ground::looser_offered(raised, here, to, declared)
                 .or_else(|| look(Some(raised)))
                 .map(|why| match for_whom {
                     ForWhom::Itself => format!(
@@ -20158,8 +20082,7 @@ impl<S: Store> Shared<S> {
         // Every carry a node makes is an agent's or its own to ease, never
         // the person's, so a strict session goes only within this machine's
         // system, judged again here whatever a look saw.
-        let here = (self.machine.as_str(), Some(facts::SYSTEM));
-        if let Some(why) = ground::alike(kind, here, (to, system)) {
+        if let Some(why) = ground::alike(kind, (this, Some(facts::SYSTEM)), (to, system)) {
             return Err(format!("{address} isn't carried to {to}: {why}"));
         }
         let tainted = |there| arrival_tainted(&address, there);
@@ -25108,13 +25031,15 @@ impl<S: Store> Shared<S> {
         let (looking, machine) = (self.clone(), made.machine.clone());
         let (leaving, left) = (self.clone(), made.clone());
         let (stopping, stopped) = (self.clone(), made.clone());
+        let (ending, its) = (self.clone(), made_said::mark(&left));
         Keeping {
             book: self.book.clone(),
             leaves: Box::new(move |at, ends| {
-                leaving.leaves(&left, at, ends);
+                leaving.keeper_leaves(&left, at, ends);
             }),
             stops: Box::new(move |at, by| stopping.stops(&stopped, at, by)),
             unbook: Box::new(move || shared.unbook(&made)),
+            ended: made_said::AtEnd::of(move || ending.keeper_ended(&its)),
             used: Box::new(move || looking.used(&machine, jiff::Timestamp::now())),
         }
     }
@@ -25209,41 +25134,6 @@ impl<S: Store> Shared<S> {
         ours
     }
 
-    /// Says that `made` is stopped since `at` on `by`
-    /// ([`store::stopped`]), as [`Shared::leaves`] says a leaving: only
-    /// where no make of the same name was booked at another place since,
-    /// and whole under the bookings' lock.
-    fn stops(&self, made: &Made, at: jiff::Timestamp, by: &str) {
-        let inner = self.lock();
-        let ours = inner
-            .booked
-            .get(&made.machine)
-            .is_none_or(|(place, _)| *place == made.place);
-        if ours && store::stopped(&self.store, &made.machine, at, by) == store::StopSaid::Held {
-            said!(
-                "{} is said stopped, but another link holds it, so it stays",
-                made.machine
-            );
-        }
-        drop(inner);
-    }
-
-    /// Takes away `made`'s booking, where the machine of its name is still
-    /// booked at its place rather than for a make of the same name since.
-    fn unbook(&self, made: &Made) {
-        let mut inner = self.lock();
-        if inner
-            .booked
-            .get(&made.machine)
-            .is_some_and(|(place, _)| *place == made.place)
-        {
-            inner.booked.remove(&made.machine);
-            inner.promised.remove(&made.machine);
-            inner.ends.remove(&made.machine);
-            self.demand.unbooked(made);
-        }
-    }
-
     /// Books `made` for whoever its make was told asked, so only that
     /// asker's starts and runs, and the person's, are placed there, and
     /// gives the dial that links it. Booked before it is dialled, so no
@@ -25259,6 +25149,7 @@ impl<S: Store> Shared<S> {
             None => inner.promised.remove(&made.machine),
         };
         inner.ends.insert(made.machine.clone(), made.until);
+        inner.makers.dialling.remove(&made_said::mark(made));
         drop(inner);
         self.demand.booked(made);
         // A machine made again under a left one's name is a new machine,
@@ -26108,11 +25999,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             asked_by,
         }) => shared.hypha(quest, document, asked_by).await.into(),
         Ok(Request::HyphaPiece(asked)) => shared.hypha_piece(asked).await.into(),
-        Ok(Request::Steer {
-            address,
-            steer,
-            proven,
-        }) => shared.steer(&address, &steer, proven).await.into(),
+        Ok(Request::Steer(told)) => shared.steer(&told).await.into(),
         Ok(Request::End { held, tree }) => shared.end(&held, tree).await.into(),
         Ok(Request::EndStart { held, from, cell }) => {
             shared.end_start(&held, &from, &cell, None).await.into()
@@ -26131,8 +26018,10 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Orchestrating) => shared.orchestrating().await.into(),
         Ok(Request::Free { quest }) => shared.frees(quest).await.into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
+        Ok(Request::Bid(bid)) => shared.bid_asked(bid).await.into(),
         Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
         Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
+        Ok(Request::MadeSaid(asked)) => shared.made_said(asked).await.into(),
         Ok(Request::Spawned {
             pid,
             started,
@@ -27585,6 +27474,10 @@ mod tests {
     use kept_beside::{held_of, inboxes, parks_of, procs_of};
     // And a run fed its asker's input at a node's socket.
     mod run_fed;
+    // And a start that waits for a machine to be fed.
+    mod fed_wait;
+    // And a start asked beside one that waits for a machine to be fed.
+    mod waits_beside;
     // And that a node reads no note of its sessions' jobs.
     mod no_job_note;
     // And what a node does as its machine's own addresses move.
@@ -27713,6 +27606,8 @@ mod tests {
     mod every_end_known;
     // And how the hold each ended in ended, said with its end.
     mod end_how;
+    // And that one is stuck, said in its record with why.
+    mod said_stuck;
     // And how one session stands, answered by its id.
     mod stands_asked;
     // And a machine that holds this one off for a while.
@@ -27843,6 +27738,10 @@ mod tests {
     mod no_task;
     // And what the log says of a sprout, each line by its id.
     mod sprout_said;
+    // And a bid a surface asks, kept only where the surface is proved.
+    mod bid_asked;
+    // And what a steer bears of the surface that asks it.
+    mod steer_asked;
     // And a sprout asked again under its asker's name for it.
     mod sprout_named;
     // And a secret's value handed to a node.
@@ -27865,6 +27764,7 @@ mod tests {
     mod begun_paced;
     // And a folder a boot took, made again for its session.
     mod made_again;
+    mod made_said;
     // And a session that ran in a cut tree, begun again in it.
     mod tree_again;
     // And what a session's row says of its return.
@@ -28967,11 +28867,10 @@ mod tests {
         near_steers: &Path,
         far_steers: &Path,
     ) {
-        let asked = Request::Steer {
-            address: "sak9fz".to_owned(),
-            steer: json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
-            proven: false,
-        };
+        let asked = Request::Steer(Tell::to(
+            "sak9fz",
+            json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
+        ));
         // Nothing the near node can read tells it who asks, so it lets
         // the steer go but can't say it saw the person ask, and the far
         // end takes nothing as the person on its word.
@@ -29000,6 +28899,7 @@ mod tests {
                 by: None,
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
             "a session on another machine is steered there"
         );
@@ -29024,11 +28924,7 @@ mod tests {
         })
         .await
         .expect("the talk's answer comes back to where it was asked");
-        let nobody = Request::Steer {
-            address: "NOPE".to_owned(),
-            steer: json!({"text": "hello"}),
-            proven: false,
-        };
+        let nobody = Request::Steer(Tell::to("NOPE", json!({"text": "hello"})));
         assert_eq!(
             ask(near_socket.to_owned(), nobody).await,
             Err("no session goes by NOPE now".to_owned()),
@@ -32763,11 +32659,10 @@ esac
 
         let paused = ask(
             socket.clone(),
-            Request::Steer {
-                address: "HERE12".to_owned(),
-                steer: json!({"act": "pause", "from": "person"}),
-                proven: false,
-            },
+            Request::Steer(Tell::to(
+                "HERE12",
+                json!({"act": "pause", "from": "person"}),
+            )),
         )
         .await;
         assert_eq!(
@@ -33251,12 +33146,11 @@ esac
         assert_eq!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "ospht4".to_owned(),
-                    steer: json!({"act": "ordered-carry", "to": "tern",
-                                  "why": "it needs the camera"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "ospht4",
+                    json!({"act": "ordered-carry", "to": "tern",
+                                  "why": "it needs the camera"})
+                )),
             )
             .await,
             Err(
@@ -35831,12 +35725,11 @@ esac
         asks_below(socket, asker);
         ask(
             socket.to_owned(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: json!({"act": "ordered-carry", "to": "tern",
+            Request::Steer(Tell::to(
+                "harbor",
+                json!({"act": "ordered-carry", "to": "tern",
                               "why": "it needs the camera"}),
-                proven: false,
-            },
+            )),
         )
         .await
     }
@@ -36420,7 +36313,7 @@ esac
         // where a person works, and stands for easing as it did
         // (council 000058). Tern is marked no worker here: the guard on
         // a lent machine refuses one first until it is narrowed.
-        let socket = dir.path().join("room").join("work.sock");
+        let socket = dir.path().join("worker").join("work.sock");
         let shared = easing_unfenced_to(&socket, Attended::ByAPerson).await;
         let mut made = made_by("/usr/bin/lend", "tern", a_day_out());
         made.asker = Some("P9R1KI".to_owned());
@@ -36936,7 +36829,7 @@ esac
         shared.client = i32::try_from(std::process::id()).ok();
         asks_as_person(&socket);
         let words = json!({"text": "how goes it?", "from": "joel", "id": "t1"});
-        let told = shared.steer("HARBOR", &words, false).await;
+        let told = shared.steer(&Tell::to("HARBOR", words)).await;
         assert!(
             matches!(told, Ok(Response::Steered { .. })),
             "it is told: {told:?}"
@@ -37149,8 +37042,8 @@ esac
             (
                 &["remote", "cloud"][..],
                 chose("s-harbour", "tern"),
-                "tern's strictly fenced session opens builders cloud, which here's doesn't, so \
-                 the session would land looser there",
+                "tern's strictly fenced session opens builders cloud, which skiff's doesn't, so \
+                 the session would land looser",
             ),
             (
                 &["remote"][..],
@@ -39748,12 +39641,11 @@ esac
                 asks_below(&socket, P7001);
                 ask(
                     socket,
-                    Request::Steer {
-                        address: "harbor".to_owned(),
-                        steer: json!({"act": "ordered-carry", "to": machine,
+                    Request::Steer(Tell::to(
+                        "harbor",
+                        json!({"act": "ordered-carry", "to": machine,
                                       "why": "it needs the camera"}),
-                        proven: false,
-                    },
+                    )),
                 )
                 .await
             }
@@ -39777,8 +39669,8 @@ esac
         assert_eq!(
             to("tern").await,
             Err(
-                "tern's strictly fenced session opens builders cloud, which here's \
-                 doesn't, so the session would land looser there"
+                "tern's strictly fenced session opens builders cloud, which skiff's \
+                 doesn't, so the session would land looser"
                     .to_owned()
             ),
             "a machine whose fence opens a builder here's doesn't"
@@ -40255,12 +40147,11 @@ esac
         asks_below(&socket, P7003);
         let itself = ask(
             socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: json!({"act": "self-carry", "to": "tern",
+            Request::Steer(Tell::to(
+                "harbor",
+                json!({"act": "self-carry", "to": "tern",
                               "why": "skiff is short of memory"}),
-                proven: false,
-            },
+            )),
         )
         .await;
         assert_eq!(
@@ -40312,12 +40203,11 @@ esac
             asks_below(&socket, P7001);
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "ordered-carry", "to": "tern",
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "ordered-carry", "to": "tern",
                                   "why": "skiff is short of memory"}),
-                    proven: false,
-                },
+                )),
             )
         };
         tern_says(&store, Some("macos"));
@@ -40373,12 +40263,11 @@ esac
         assert_eq!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "self-carry", "to": "tern",
-                                  "why": "skiff is short of memory"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "self-carry", "to": "tern",
+                                  "why": "skiff is short of memory"})
+                )),
             )
             .await,
             Err(ACROSS.to_owned()),
@@ -41478,16 +41367,7 @@ esac
         .await;
         let inbox = inboxes(&socket).join("HARBOR");
         let kept = socket.with_file_name("carries.jsonl");
-        let carry = |said: Value| {
-            ask(
-                socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: said,
-                    proven: false,
-                },
-            )
-        };
+        let carry = |said: Value| ask(socket.clone(), Request::Steer(Tell::to("harbor", said)));
         let itself = json!({"act": "self-carry", "to": "tern",
                             "why": "skiff is short of memory", "by": "WCJQSG"});
 
@@ -41512,6 +41392,7 @@ esac
                 by: Some("HARBOR".to_owned()),
                 carries_on: true,
                 carries_with: false,
+                surface: None,
             }),
             "HARBOR's own session carries itself, needing no quest's record or orchestrator"
         );
@@ -41574,15 +41455,7 @@ esac
         asks_below(&socket, P7003);
         let itself = json!({"act": "self-carry", "to": "tern",
                             "why": "skiff is short of memory"});
-        let carried = ask(
-            socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: itself,
-                proven: false,
-            },
-        )
-        .await;
+        let carried = ask(socket.clone(), Request::Steer(Tell::to("harbor", itself))).await;
         assert!(
             matches!(
                 carried,
@@ -41685,15 +41558,7 @@ esac
         asks_below(&socket, P7001);
         let ordered = json!({"act": "ordered-carry", "to": "tern",
                              "why": "skiff is short of memory"});
-        let carried = ask(
-            socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: ordered,
-                proven: false,
-            },
-        )
-        .await;
+        let carried = ask(socket.clone(), Request::Steer(Tell::to("harbor", ordered))).await;
         assert_eq!(
             carried,
             Ok(Response::Steered {
@@ -41701,6 +41566,7 @@ esac
                 by: Some("WCJQSG".to_owned()),
                 carries_on: true,
                 carries_with: false,
+                surface: None,
             }),
             "ordered as the claim's address, and carried on by this node"
         );
@@ -42015,7 +41881,7 @@ esac
             "a room that dials a machine declaring itself no worker shares with it: {said:?}"
         );
         let another = (true, true);
-        let said = said_on_its_dial(&dir.path().join("rooms"), Some(paid), another).await;
+        let said = said_on_its_dial(&dir.path().join("workers"), Some(paid), another).await;
         assert!(
             !carries_harbor(&said),
             "a room that dials another room shares no quest with it: {said:?}"
@@ -42049,11 +41915,10 @@ esac
         asks_below(&socket, P7003);
         let asked = ask(
             socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: json!({"act": "self-carry", "to": "tern", "why": "memory"}),
-                proven: false,
-            },
+            Request::Steer(Tell::to(
+                "harbor",
+                json!({"act": "self-carry", "to": "tern", "why": "memory"}),
+            )),
         )
         .await;
         assert_eq!(
@@ -42077,11 +41942,7 @@ esac
         let inbox = inboxes(&socket).join("HARBOR");
         let held = || held_in(&inbox);
         let kept = socket.with_file_name("carries.jsonl");
-        let harbor = |steer: Value| Request::Steer {
-            address: "harbor".to_owned(),
-            steer,
-            proven: false,
-        };
+        let harbor = |steer: Value| Request::Steer(Tell::to("harbor", steer));
         let order = |said: Value| ask(socket.clone(), harbor(said));
         let ordered = json!({"act": "ordered-carry", "to": "tern",
                              "why": "it needs the camera", "from": "person", "by": "OSPHT4"});
@@ -42120,6 +41981,7 @@ esac
                 by: Some("WCJQSG".to_owned()),
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
             "its orchestrator, by the record, orders the carry"
         );
@@ -42217,11 +42079,7 @@ esac
         let order = |address: &str, said: Value| {
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: address.to_owned(),
-                    steer: said,
-                    proven: false,
-                },
+                Request::Steer(Tell::to(address.to_owned(), said)),
             )
         };
         let steered = |carries_on, carries_with| {
@@ -42230,6 +42088,7 @@ esac
                 by: Some("WCJQSG".to_owned()),
                 carries_on,
                 carries_with,
+                surface: None,
             })
         };
         let to = |machine: &str| {
@@ -42296,11 +42155,10 @@ esac
         assert_eq!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "carry", "to": "tern", "from": "person"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "carry", "to": "tern", "from": "person"})
+                )),
             )
             .await,
             Ok(Response::Steered {
@@ -42308,6 +42166,7 @@ esac
                 by: None,
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
             "the person carries it"
         );
@@ -42333,11 +42192,7 @@ esac
         let address = "harbor".to_owned();
         let told = ask(
             socket.clone(),
-            Request::Steer {
-                address: address.clone(),
-                steer: steer.clone(),
-                proven: false,
-            },
+            Request::Steer(Tell::to(address.clone(), steer.clone())),
         )
         .await;
         assert!(told.is_ok(), "it is told all the same: {told:?}");
@@ -42350,11 +42205,7 @@ esac
         let proven = true;
         let marked = ask(
             socket.clone(),
-            Request::Steer {
-                address,
-                steer,
-                proven,
-            },
+            Request::Steer(Tell::to(address, steer).proven(proven)),
         )
         .await;
         assert!(
@@ -42384,11 +42235,10 @@ esac
         let carry = || {
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "carry", "to": "tern", "from": "person"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "carry", "to": "tern", "from": "person"}),
+                )),
             )
         };
 
@@ -42400,11 +42250,10 @@ esac
         assert!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "carry", "to": "skiff", "from": "person"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "carry", "to": "skiff", "from": "person"})
+                )),
             )
             .await
             .is_ok(),
@@ -42421,6 +42270,7 @@ esac
                 by: None,
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
             "the person carries it"
         );
@@ -42457,11 +42307,10 @@ esac
         assert!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "pause", "from": "person"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "pause", "from": "person"})
+                )),
             )
             .await
             .is_ok(),
@@ -44286,12 +44135,11 @@ esac
         assert_eq!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "ordered-carry", "to": "tern",
-                                  "why": "it needs the camera"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "ordered-carry", "to": "tern",
+                                  "why": "it needs the camera"})
+                )),
             )
             .await,
             Err(
@@ -47599,10 +47447,11 @@ exec sleep 30 >/dev/null 2>&1
         }
         let _near = node(&near_store, "skiff", vec![dial], None, &near_socket);
         listed(near_socket.clone(), "0e50").await;
-        let said = |address: &str| Request::Steer {
-            address: address.to_owned(),
-            steer: json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
-            proven: false,
+        let said = |address: &str| {
+            Request::Steer(Tell::to(
+                address.to_owned(),
+                json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
+            ))
         };
         let unopened = || -> Vec<String> {
             let said = crate::lines::said().into_iter();
@@ -47631,6 +47480,7 @@ exec sleep 30 >/dev/null 2>&1
                 by: None,
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
             "its words go to it there all the same"
         );
@@ -47677,6 +47527,7 @@ exec sleep 30 >/dev/null 2>&1
                 by: None,
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
         };
         says(&mut tern.writing, &[took]).await;
@@ -47812,11 +47663,10 @@ exec sleep 30 >/dev/null 2>&1
         let _node = alone(&store, "skiff", &socket);
         listed(socket.clone(), "1e51").await;
         asks_as_person(&socket);
-        let said = Request::Steer {
-            address: "OAR002".to_owned(),
-            steer: json!({"text": "how goes it?", "from": "joel", "id": "t2"}),
-            proven: false,
-        };
+        let said = Request::Steer(Tell::to(
+            "OAR002",
+            json!({"text": "how goes it?", "from": "joel", "id": "t2"}),
+        ));
         let told = ask(socket.clone(), said).await;
         assert!(
             matches!(told, Ok(Response::Steered { .. })),
@@ -51128,9 +50978,9 @@ exec sleep 30 >/dev/null 2>&1
         );
         let fed = |token: &str| crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
-                    "upstream": "relay/room.sock", "host": "models.example",
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
+                    "upstream": "relay/agents.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -51230,9 +51080,9 @@ exec sleep 30 >/dev/null 2>&1
         let some = |token: &str| Some(token.to_owned());
         let lend = |feeds: Vec<crate::lend::Fed>| crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
-                    "upstream": "relay/room.sock", "host": "models.example",
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
+                    "upstream": "relay/agents.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -51312,9 +51162,9 @@ exec sleep 30 >/dev/null 2>&1
         );
         let hands = || crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
-                    "upstream": "relay/room.sock", "host": "models.example",
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
+                    "upstream": "relay/agents.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -51382,9 +51232,9 @@ exec sleep 30 >/dev/null 2>&1
         );
         let hands = || crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
-                    "upstream": "relay/room.sock", "host": "models.example",
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
+                    "upstream": "relay/agents.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -51448,9 +51298,9 @@ exec sleep 30 >/dev/null 2>&1
         );
         let hands = |key: &str| crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
-                    "upstream": "relay/room.sock", "host": "models.example",
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
+                    "upstream": "relay/agents.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -51513,9 +51363,9 @@ exec sleep 30 >/dev/null 2>&1
         );
         let hands = || crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
-                    "upstream": "relay/room.sock", "host": "models.example",
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
+                    "upstream": "relay/agents.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -51554,9 +51404,9 @@ exec sleep 30 >/dev/null 2>&1
     async fn a_lend_carried_is_taken_only_from_a_links_end() {
         let hands = || crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
-                    "upstream": "relay/room.sock", "host": "models.example",
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
+                    "upstream": "relay/agents.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -51815,8 +51665,8 @@ exec sleep 30 >/dev/null 2>&1
         ));
         let hands = crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
                     "upstream": dir.path().join("relay.sock"), "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
@@ -51876,8 +51726,8 @@ exec sleep 30 >/dev/null 2>&1
         ));
         let hands = crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
                     "upstream": dir.path().join("relay.sock"), "host": "forge.example",
                     "paths": ["/push"], "auth_header": "authorization", "kind": "forge",
                 }},
@@ -52232,8 +52082,8 @@ exec sleep 30 >/dev/null 2>&1
         );
         let looser = Some(
             "this asks as a strictly fenced agent, so it runs nothing on looser ground: \
-             tern's strictly fenced session opens builders cloud, which here's doesn't, so \
-             the session would land looser there"
+             tern's strictly fenced session opens builders cloud, which skiff's doesn't, so \
+             the session would land looser"
                 .to_owned(),
         );
         assert_eq!(
@@ -52838,7 +52688,7 @@ exec sleep 30 >/dev/null 2>&1
         // Here runs a command in its fence, so only tern's ground is judged.
         declares_runs(&socket, true);
         let looser = "tern refuses: tern's strictly fenced session opens builders cloud, which \
-                      here's doesn't, so the session would land looser there";
+                      skiff's doesn't, so the session would land looser";
         // Work that would rather go to tern, so ranking alone would send it
         // there: only its looser ground keeps it here.
         let toward_tern = Work {
@@ -52927,8 +52777,8 @@ exec sleep 30 >/dev/null 2>&1
             ask(socket.clone(), Request::Start(start(tern(), Vec::new()))).await,
             Err(
                 "this asks as a strictly fenced agent, so it starts nothing on looser ground: \
-                 tern's strictly fenced session opens builders cloud, which here's doesn't, \
-                 so the session would land looser there"
+                 tern's strictly fenced session opens builders cloud, which skiff's doesn't, \
+                 so the session would land looser"
                     .to_owned()
             ),
             "an agent naming a looser machine is told that alone, as spawn quotes it"
@@ -53020,8 +52870,8 @@ exec sleep 30 >/dev/null 2>&1
             ask(socket.clone(), start(&["pi", "--session", "s-gone"], both)).await,
             Err(
                 "this asks as a strictly fenced agent, so it starts nothing on looser ground: \
-                 tern's strictly fenced session opens builders cloud, which here's doesn't, so \
-                 the session would land looser there"
+                 tern's strictly fenced session opens builders cloud, which skiff's doesn't, so \
+                 the session would land looser"
                     .to_owned()
             ),
             "one naming two machines is no reopening, so it is held to its asker's ground"
@@ -53036,7 +52886,7 @@ exec sleep 30 >/dev/null 2>&1
         assert!(
             matches!(&unnamed, Err(why) if why.contains(
                 "tern refuses: tern's strictly fenced session opens builders cloud, which \
-                 here's doesn't"
+                 skiff's doesn't"
             )),
             "one naming no machine is placed on its asker's ground: {unnamed:?}"
         );
@@ -53088,8 +52938,8 @@ exec sleep 30 >/dev/null 2>&1
             ask(socket.clone(), reopen("s-other")).await,
             Err(
                 "this asks as a strictly fenced agent, so it starts nothing on looser ground: \
-                 tern's strictly fenced session opens builders cloud, which here's doesn't, so \
-                 the session would land looser there; s-other is reopened from fenced ground \
+                 tern's strictly fenced session opens builders cloud, which skiff's doesn't, so \
+                 the session would land looser; s-other is reopened from fenced ground \
                  only by an agent of QEST-20261007-OTHER1, one its orchestrator started, or \
                  the person"
                     .to_owned()
@@ -54408,8 +54258,8 @@ esac
             ask(socket.clone(), reopen("s-theirs")).await,
             Err(
                 "this asks as a strictly fenced agent, so it starts nothing on looser ground: \
-                 tern's strictly fenced session opens builders cloud, which here's doesn't, \
-                 so the session would land looser there; s-theirs is reopened from fenced \
+                 tern's strictly fenced session opens builders cloud, which skiff's doesn't, \
+                 so the session would land looser; s-theirs is reopened from fenced \
                  ground only by an agent of QEST-20261108-OSPHT4, one its orchestrator \
                  started, or the person"
                     .to_owned()
@@ -55718,10 +55568,10 @@ esac
         assert_eq!(
             shared.offered_on_ground(vec![loose, bare_shape], strict),
             Err(
-                "this asks as a strictly fenced agent, so no machine is made for it where it \
-                 would land looser or run nothing: loose's strictly fenced session opens builders cloud, which here's \
-                 doesn't, so the session would land looser there; bare declares no fence, so \
-                 the session can't be told to land as strictly fenced there"
+                "this asks as a strictly fenced agent, so no machine is made for it where it would \
+                 land looser or run nothing: loose's strictly fenced session opens builders cloud, \
+                 which skiff's doesn't, so the session would land looser; bare declares no fence, \
+                 so the session can't be told to land as strictly fenced there"
                     .to_owned()
             ),
             "and where every offer is looser, it says why of each before any is made"
@@ -68379,15 +68229,7 @@ esac
         // (round 000059, F10).
         let steer = json!({"act": "carry", "to": "wren", "from": "person"});
         let address = "dory".to_owned();
-        let told = ask(
-            socket.clone(),
-            Request::Steer {
-                address,
-                steer,
-                proven: false,
-            },
-        )
-        .await;
+        let told = ask(socket.clone(), Request::Steer(Tell::to(address, steer))).await;
         assert!(told.is_ok(), "the person carries it: {told:?}");
         store.start_elsewhere("also-0", "wren", json!({"session": "s-dory"}));
         store
@@ -68564,11 +68406,7 @@ esac
     /// marked `proven` or not.
     async fn steered(socket: &Path, address: &str, steer: Value, proven: bool) -> Reply {
         let address = address.to_owned();
-        let asked = Request::Steer {
-            address,
-            steer,
-            proven,
-        };
+        let asked = Request::Steer(Tell::to(address, steer).proven(proven));
         ask(socket.to_path_buf(), asked).await
     }
 
@@ -69538,11 +69376,10 @@ esac
         assert!(first.is_ok(), "not in the one kept before: {first:?}");
         let told = ask(
             socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: json!({"act": "carry", "to": "wren", "from": "person"}),
-                proven: false,
-            },
+            Request::Steer(Tell::to(
+                "harbor",
+                json!({"act": "carry", "to": "wren", "from": "person"}),
+            )),
         )
         .await;
         assert!(told.is_ok(), "the person carries it: {told:?}");
@@ -69578,15 +69415,7 @@ esac
         // held where HARBOR's record holds `s-ended`.
         let steer = json!({"act": "carry", "to": "wren", "from": "person"});
         let address = "harbor".to_owned();
-        let untold = ask(
-            socket.clone(),
-            Request::Steer {
-                address,
-                steer,
-                proven: false,
-            },
-        )
-        .await;
+        let untold = ask(socket.clone(), Request::Steer(Tell::to(address, steer))).await;
         assert!(
             matches!(&untold, Err(why) if why.contains("no session goes by")),
             "an address no session runs under is steered nowhere: {untold:?}"
@@ -69690,11 +69519,10 @@ esac
         assert!(before.is_ok(), "it is taken as it runs: {before:?}");
         let told = ask(
             socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: json!({"act": "carry", "to": "wren", "from": "person"}),
-                proven: false,
-            },
+            Request::Steer(Tell::to(
+                "harbor",
+                json!({"act": "carry", "to": "wren", "from": "person"}),
+            )),
         )
         .await;
         assert!(told.is_ok(), "the person carries it: {told:?}");
@@ -72498,9 +72326,11 @@ esac
     }
 
     /// Osprey as its provider stopped it, whatever asking to start it
-    /// again stands.
+    /// again stands: no dial of it is on its way, the node's loop having
+    /// booked what it was sent and its keeper ended on the stop.
     fn osprey_is_stopped(skiff: &Shared<Memory>) {
         osprey_reads(skiff, reads_stopped);
+        skiff.lock().makers.dialling.clear();
     }
 
     /// `osprey` as it reads once its provider stopped it.
@@ -72516,30 +72346,6 @@ esac
     /// Whether this test's log was told a line holding `words`.
     fn told(words: &str) -> bool {
         crate::lines::said().iter().any(|line| line.contains(words))
-    }
-
-    /// How many lines holding `words` this test's log was told.
-    fn told_times(words: &str) -> usize {
-        (crate::lines::said().iter())
-            .filter(|line| line.contains(words))
-            .count()
-    }
-
-    /// The starts the placements' log in `folder` keeps, none where it
-    /// has kept no day.
-    fn starts_kept(folder: &Path) -> Vec<placements::Record> {
-        let Ok(days) = fs::read_dir(folder) else {
-            return Vec::new();
-        };
-        days.flat_map(|day| {
-            fs::read_to_string(day.expect("an entry").path())
-                .expect("a day's file")
-                .lines()
-                .map(|line| serde_json::from_str(line).expect("a record"))
-                .collect::<Vec<placements::Record>>()
-        })
-        .filter(|record| record.start)
-        .collect()
     }
 
     /// One turn of `placed`, a start: what it answered, or nothing
@@ -72582,84 +72388,6 @@ esac
     /// What a start says that was placed on osprey and asked there,
     /// where no link reaches it, as in these tests.
     const ASKED_OF_OSPREY: &str = "no link reaches osprey now";
-
-    /// What the log is told as a start begins to wait beside the
-    /// start a machine linked for, and as it goes on with that
-    /// machine stopped.
-    const WAITS_BESIDE: &str = "so it waits beside the start that machine linked for";
-    const BESIDE_PLACED_AS_IT_STANDS: &str =
-        "waited beside the one it linked for is placed as it stands";
-
-    /// Runs `placed`, a start, until the log is told it waits beside
-    /// the start a machine linked for: no clock says a start waits, so
-    /// one that answers first fails here, and a stall fails nothing.
-    async fn until_beside<F>(placed: &mut std::pin::Pin<&mut F>)
-    where
-        F: Future,
-        F::Output: std::fmt::Debug,
-    {
-        let waits = async {
-            while !told(WAITS_BESIDE) {
-                let answered = turn(placed).await;
-                assert!(
-                    answered.is_none(),
-                    "it waits beside the start osprey linked for: {answered:?}"
-                );
-                tokio::task::yield_now().await;
-            }
-        };
-        tokio::time::timeout(PATIENCE, waits)
-            .await
-            .expect("the log is told it waits beside the start osprey linked for");
-    }
-
-    /// A stand-in for skiff's provider that writes each thing it is
-    /// asked, a line, to the file answered, starts what it is asked
-    /// to and offers nothing.
-    fn provider_saying_what_it_is_asked(dir: &Path) -> PathBuf {
-        let said = dir.join("said");
-        crate::stand_in::program(
-            &dir.join("provider"),
-            &format!(
-                "#!/bin/sh\necho \"$1\" >> '{said}'\n[ \"$1\" = start ] || exit 1\nexit 0\n",
-                said = said.display()
-            ),
-        );
-        said
-    }
-
-    /// How often the provider that writes to `said` was asked what it
-    /// offers, which is how a make begins.
-    fn asked_for_offers(said: &Path) -> usize {
-        let said = fs::read_to_string(said).unwrap_or_default();
-        said.lines().filter(|&asked| asked == "offers").count()
-    }
-
-    /// What the log is told as a start begins to wait for osprey
-    /// to be handed Delta's token, and that and GitHub's sign-in.
-    const WAITS_FOR_DELTA: &str =
-        "osprey linked, its own record saying a session there would lack delta, so the start";
-    const WAITS_FOR_BOTH: &str =
-        "osprey linked, its own record saying a session there would lack delta and github, so";
-
-    /// What the log is told as such a wait ends, the machine fed, and as
-    /// its time runs out.
-    const FED: &str = "no longer says a session there would lack";
-    const UNFED: &str = "wasn't handed what it lacks";
-
-    /// Waits until this test's log is told a line holding `words`, as
-    /// what watches a machine left unfed tells it, in a turn of its own.
-    async fn until_told(words: &str) {
-        // Nothing tells a test when a line is said, so it looks again
-        // every few milliseconds until it is.
-        tokio::time::timeout(PATIENCE, async {
-            while !told(words) {
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-        })
-        .await
-        .unwrap_or_else(|_| panic!("the log is told `{words}`: {:?}", crate::lines::said()));
-    }
 
     /// Osprey woken for a start asked of `skiff`, linked
     /// lacking `lacks` and left so for the time `skiff` gives a machine
@@ -72731,34 +72459,6 @@ esac
         )
     }
 
-    /// Whether a start of osprey asked of `skiff` now, osprey stopped
-    /// again and woken for it, osprey lacking Delta's token,
-    /// waits for the machine to be fed, the whole time a node gives.
-    async fn waits_to_be_fed_delta(
-        skiff: &Shared<Memory>,
-        dials: &mut mpsc::UnboundedReceiver<(Made, Arc<Notify>)>,
-    ) -> bool {
-        osprey_is_stopped_again(skiff);
-        let (refused, waits) = woken_lacking(skiff, dials, &["delta"]).await;
-        refused.is_none() && waits
-    }
-
-    /// What a start of osprey asked of `skiff` now, osprey stopped
-    /// again and woken for it, osprey lacking `lacks`, is refused
-    /// with at once; nothing where it waits, or was refused with
-    /// anything but that osprey lacks the same still.
-    async fn refused_as_unfed_still(
-        skiff: &Shared<Memory>,
-        dials: &mut mpsc::UnboundedReceiver<(Made, Arc<Notify>)>,
-        lacks: &[&str],
-    ) -> Option<String> {
-        osprey_is_stopped_again(skiff);
-        let (refused, _) = woken_lacking(skiff, dials, lacks).await;
-        refused.filter(|refused| {
-            refused.contains("before to be handed what it lacks, and lacks the same still")
-        })
-    }
-
     /// A turn for what watches a machine left unfed, after each thing the
     /// machine is made to say, so it has seen that before the next: no
     /// clock is asked for, and a test that then holds the watch said
@@ -72782,1624 +72482,6 @@ esac
         .expect("nothing is kept of a machine past its hour");
     }
 
-    // Our council on what a machine lacks (2026-12-07): a machine made or
-    // started again is handed its tokens from elsewhere, minutes after
-    // its node links, so its record's first word is that a session
-    // there would lack them. The start it was started for was judged on
-    // that word the moment it linked and refused, with the machine it had
-    // just paid to wake standing empty. It waits for the machine to be
-    // fed, [`FED_WITHIN`] at most, and says so where it wasn't. These
-    // tell a start that waited from one that didn't by what the log
-    // was told and what the refusal says, never by how long it took:
-    // only the test of the time running out says a time shorter than
-    // the node's own, so a stall fails none of the rest.
-    #[tokio::test]
-    async fn a_start_a_machine_was_started_again_for_waits_for_it_to_be_fed() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut placed =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        let dialled = tokio::select! {
-            reply = &mut placed => panic!("the start waits for osprey to link: {reply:?}"),
-            dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
-        };
-        assert!(
-            dialled.is_ok_and(|dialled| dialled.is_some()),
-            "once its provider started it, the node's loop is told to dial it"
-        );
-        osprey_links_lacking(&skiff, &["delta"]);
-        let refused = tokio::time::timeout(PATIENCE, &mut placed)
-            .await
-            .expect("it waits no longer than a machine has to be fed")
-            .expect_err("a machine never fed takes no start");
-        assert!(
-            refused.contains("osprey was started again, but doesn't take the work now")
-                && refused.contains("would lack delta")
-                && refused.contains("osprey was given 1s to be handed what it lacks"),
-            "the refusal says what the machine lacks still, and how long it was given: {refused}"
-        );
-        assert!(
-            told(
-                "osprey linked, its own record saying a session there would lack delta, so the \
-                 start it linked for waits 1s at most for it to be handed that"
-            ) && told(&format!(
-                "osprey {UNFED} within 1s, so the start it linked for is judged on what it \
-                 says now"
-            )),
-            "the log is told as the wait begins and as it runs out, since the asker has \
-             left by then: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    #[tokio::test]
-    async fn a_start_a_machine_was_started_again_for_goes_on_once_it_is_fed() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut placed =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        let dialled = tokio::select! {
-            reply = &mut placed => panic!("the start waits for osprey to link: {reply:?}"),
-            dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
-        };
-        assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
-        osprey_links_lacking(&skiff, &["delta", "github"]);
-        let waited = turn(&mut placed).await;
-        assert!(
-            waited.is_none() && told(WAITS_FOR_BOTH),
-            "it waits while the machine lacks: {waited:?}"
-        );
-        // Fed one of the two, it lacks the other still.
-        osprey_links_lacking(&skiff, &["github"]);
-        let waited = turn(&mut placed).await;
-        assert!(
-            waited.is_none() && !told(FED),
-            "and while it lacks one: {waited:?}"
-        );
-        osprey_links_lacking(&skiff, &[]);
-        // No link reaches osprey here, so the start it is then asked
-        // fails; what matters is that it was placed there and asked.
-        let asked = tokio::time::timeout(PATIENCE, &mut placed)
-            .await
-            .expect("fed, the start goes on, long before the time a machine is given is up");
-        let said = asked.expect_err("no link reaches osprey in this test");
-        assert!(
-            said.contains(ASKED_OF_OSPREY) && !said.contains("was given"),
-            "it was placed on osprey and asked there: {said}"
-        );
-        assert!(
-            told(
-                "osprey's own record no longer says a session there would lack delta and github, "
-            ) && told("s on, so the start it linked for goes on")
-                && !told(UNFED),
-            "the log is told what the machine says no longer: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    // A start that tolerates what the machine lacks needs none of it, so
-    // it waits for nothing.
-    #[tokio::test]
-    async fn a_start_tolerating_what_a_machine_lacks_waits_for_no_feeding() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut start = start_of_osprey(true);
-        start.work.tolerates.push("lacks-delta".to_owned());
-        let mut placed = std::pin::pin!(skiff.placed((start, at), None, Screen::Ground, false));
-        let dialled = tokio::select! {
-            reply = &mut placed => panic!("the start waits for osprey to link: {reply:?}"),
-            dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
-        };
-        assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
-        osprey_links_lacking(&skiff, &["delta"]);
-        let asked = tokio::time::timeout(PATIENCE, &mut placed)
-            .await
-            .expect("a start that tolerates the lack is asked, with no wait to be fed");
-        let said = asked.expect_err("no link reaches osprey in this test");
-        assert!(
-            said.contains(ASKED_OF_OSPREY) && !said.contains("was given"),
-            "it was placed on osprey and asked there: {said}"
-        );
-        assert!(
-            !told("so the start it linked for waits"),
-            "and the log is told of no wait: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    // Our council on what a machine lacks (2026-12-07): the wait asked only
-    // whether a lack kept the start off, so a start something else
-    // refused too waited a quarter of an hour for a refusal that was
-    // certain, its machine standing paid for, and was then told
-    // osprey was given that time, as if that were why.
-    #[tokio::test]
-    async fn a_start_something_else_refuses_too_waits_for_no_feeding() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut placed =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        let dialled = tokio::select! {
-            reply = &mut placed => panic!("the start waits for osprey to link: {reply:?}"),
-            dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
-        };
-        assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
-        osprey_reads(&skiff, |osprey| {
-            links_lacking(osprey, &["delta"]);
-            osprey.declared.as_mut().expect("declared").taints = vec![crate::declared::Taint {
-                key: "bare".to_owned(),
-                effect: crate::declared::Effect::Never,
-                why: "it carries no tools".to_owned(),
-            }];
-        });
-        let refused = tokio::time::timeout(PATIENCE, &mut placed)
-            .await
-            .expect("no feed mends a taint it declares, so it is refused with no wait")
-            .expect_err("a machine that refuses for its own reason takes no start");
-        assert!(
-            refused.contains("would lack delta")
-                && refused.contains("it carries no tools")
-                && !refused.contains("was given"),
-            "the refusal says both, and nothing of a time it was never given: {refused}"
-        );
-        assert!(
-            !told("so the start it linked for waits"),
-            "and the log is told of no wait: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    // The reading of what a machine lacks (2026-12-08): nothing asked of
-    // a start that comes while another waits for a machine to be fed.
-    // One that tolerates the lack is placed there at once, and one
-    // that something else keeps off the machine too is refused with no
-    // wait, since no feed mends that. Both held; these pin them.
-    #[tokio::test]
-    async fn a_start_tolerating_the_lack_is_asked_at_once_beside_a_machine_in_its_wait() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut first =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut first, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        assert!(
-            turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for it to be fed"
-        );
-        let second = skiff.placed((start_minding_no_delta(), at), None, Screen::Ground, false);
-        let asked = tokio::time::timeout(PATIENCE, second)
-            .await
-            .expect("a start that tolerates the lack waits for no feed")
-            .expect_err("no link reaches osprey in this test");
-        assert!(
-            asked.contains(ASKED_OF_OSPREY) && !asked.contains("was given"),
-            "it was placed on osprey and asked there: {asked}"
-        );
-    }
-
-    #[tokio::test]
-    async fn a_start_a_need_keeps_off_too_is_refused_at_once_beside_a_machine_in_its_wait() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut first =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut first, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        assert!(
-            turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for it to be fed"
-        );
-        let mut needing = start_of_osprey(true);
-        needing.work.needs.push(Need::Tool("gcloud".to_owned()));
-        let second = skiff.placed((needing, at), None, Screen::Ground, false);
-        let refused = tokio::time::timeout(PATIENCE, second)
-            .await
-            .expect("no feed hands a machine a tool, so it is refused with no wait")
-            .expect_err("a machine that lacks its tool takes no start");
-        assert!(
-            refused.contains("gcloud") && !refused.contains("was given"),
-            "the refusal says the tool, and nothing of a time it never waited: {refused}"
-        );
-    }
-
-    // The reading of what a machine lacks (2026-12-08): only the start a
-    // machine was made or woken for waited for it to be fed.
-    // Another asked meanwhile that the lack alone kept off the machine
-    // was judged at once and, where it may cost, went on to a make:
-    // each such start to a machine of its own, beside a machine minutes
-    // from being fed. It waits beside the start the machine linked for.
-    #[tokio::test]
-    async fn a_start_a_lack_alone_keeps_off_a_machine_in_its_wait_waits_beside_it() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut first =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut first, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        assert!(
-            turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for it to be fed"
-        );
-        let mut second =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_beside(&mut second).await;
-        osprey_links_lacking(&skiff, &[]);
-        let asked = tokio::time::timeout(PATIENCE, &mut second)
-            .await
-            .expect("osprey fed, the start waits no longer")
-            .expect_err("no link reaches osprey in this test");
-        assert!(
-            asked.contains(ASKED_OF_OSPREY) && !asked.contains("was given"),
-            "fed, it was placed on osprey and asked there: {asked}"
-        );
-        // How the wait ended, which the answer alone doesn't tell: a
-        // start that left its wait another way may land on osprey too.
-        assert!(
-            (crate::lines::said().iter())
-                .any(|line| line.ends_with("that waited beside the one it linked for is placed")),
-            "the log is told its wait ended as the machine was fed: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    // Our judge on the wait beside (2026-12-08): every test had one
-    // start a machine linked for, so nothing held the count of them or
-    // the later end. A machine's time taken back as the first of two
-    // ended its wait, or kept at the earlier end, passed them all,
-    // and each start asked after went to a make beside a machine still
-    // waited on. Two starts ride one waking of osprey here, the
-    // second given the longer time. The first runs its time out and
-    // a third still waits beside, told the longer time; the second's
-    // asker gone, a fourth waits beside none.
-    #[tokio::test]
-    async fn a_machine_two_starts_linked_for_is_waited_beside_until_the_last_ends() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        let at = jiff::Timestamp::now().as_millisecond();
-        let start = || skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
-        let beside = || {
-            (crate::lines::said().iter())
-                .filter(|line| line.contains("its own record says") && line.contains(WAITS_BESIDE))
-                .count()
-        };
-        let mut first = Box::pin(start());
-        let mut second = Box::pin(start());
-        until_dialled(&mut first.as_mut(), &mut dials).await;
-        assert!(
-            turn(&mut second.as_mut()).await.is_none(),
-            "the second rides the same waking of osprey"
-        );
-        osprey_links_lacking(&skiff, &["delta"]);
-        assert!(
-            turn(&mut first.as_mut()).await.is_none(),
-            "the first start osprey linked for waits for it to be fed"
-        );
-        skiff.lock().fed_within = Some(Duration::from_secs(600));
-        let longer = async {
-            while !told("the start it linked for waits 600s at most") {
-                let answered = turn(&mut second.as_mut()).await;
-                assert!(answered.is_none(), "the second waits too: {answered:?}");
-                tokio::task::yield_now().await;
-            }
-        };
-        tokio::time::timeout(PATIENCE, longer)
-            .await
-            .expect("the log is told the second waits for the machine, given longer");
-        assert_eq!(
-            beside(),
-            0,
-            "osprey linked for both, so neither waits beside the other"
-        );
-        tokio::time::pause();
-        tokio::time::advance(Duration::from_secs(2)).await;
-        tokio::time::resume();
-        let refused = tokio::time::timeout(PATIENCE, &mut first)
-            .await
-            .expect("the first waits no longer than it was given")
-            .expect_err("a machine never fed takes no start");
-        assert!(
-            refused.contains("osprey was given 1s to be handed what it lacks"),
-            "the first waited out the time it was given: {refused}"
-        );
-        assert!(
-            turn(&mut second.as_mut()).await.is_none(),
-            "the second, given longer, waits on"
-        );
-        let mut third = Box::pin(start());
-        until_beside(&mut third.as_mut()).await;
-        assert!(
-            told("of the 600s the machine was given"),
-            "the machine's time is said at its later end, as the start that waits still \
-             was given it: {:?}",
-            crate::lines::said()
-        );
-        drop(third);
-        drop(second);
-        let fourth = tokio::time::timeout(PATIENCE, start())
-            .await
-            .expect("no start osprey linked for waits now, so one asked after waits for none");
-        assert_eq!(
-            beside(),
-            1,
-            "the last of them gone, a start asked after waits beside none: {fourth:?}"
-        );
-    }
-
-    // Our council on the wait beside (2026-12-08): the start that
-    // waited beside was refused as the machine's time ran out, with no
-    // machine made, though the same start asked a moment later went
-    // on to a make, and though the machine may only have been out of
-    // reach. It goes on as it stands, as any start does, and a
-    // refusal after says it waited. The provider here writes each
-    // thing it is asked, so the test sees none asked what it offers
-    // while the start waits, which is how a make begins; that it went
-    // on is the log's word, since a start naming its machine asks no
-    // provider. The clock is stilled and moved past
-    // the machine's time, so no stall lets the time run out early.
-    #[tokio::test]
-    async fn a_start_beside_a_wait_that_ran_out_goes_on_as_it_stands() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let said = provider_saying_what_it_is_asked(dir.path());
-        skiff.lock().fed_within = Some(Duration::from_secs(600));
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut first =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut first, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        assert!(
-            turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for it to be fed"
-        );
-        // Half the machine's time gone before the second is asked, so
-        // what is left for it is half, not the whole anew.
-        tokio::time::pause();
-        tokio::time::advance(Duration::from_secs(300)).await;
-        tokio::time::resume();
-        let mut second =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_beside(&mut second).await;
-        // Ten seconds short of the machine's time, both wait still and
-        // no provider was asked.
-        tokio::time::pause();
-        tokio::time::advance(Duration::from_secs(290)).await;
-        tokio::time::resume();
-        for _ in 0..8 {
-            let (first, second) = (turn(&mut first).await, turn(&mut second).await);
-            assert!(
-                first.is_none() && second.is_none(),
-                "both wait while the machine's time runs: {first:?} {second:?}"
-            );
-            tokio::task::yield_now().await;
-        }
-        // The log's word, said in the turn a wait ends: a provider
-        // is a program, asked some while after that turn.
-        assert!(
-            !told("linked for goes on as it stands") && asked_for_offers(&said) == 0,
-            "no wait has run out, and no provider is asked what it offers while \
-             the start waits beside: {:?}",
-            crate::lines::said()
-        );
-        tokio::time::pause();
-        tokio::time::advance(Duration::from_secs(11)).await;
-        tokio::time::resume();
-        let both = tokio::time::timeout(PATIENCE, async { tokio::join!(&mut first, &mut second) });
-        let (first, second) = both.await.expect("neither waits past the machine's time");
-        let first = first.expect_err("a machine never fed takes no start");
-        let second = second.expect_err("osprey takes no start as it stands, so it is refused");
-        assert!(
-            first.contains("osprey was given 600s to be handed what it lacks"),
-            "the start osprey linked for is told the time osprey was given: {first}"
-        );
-        assert!(
-            second.ends_with(
-                "; it waited beside the start osprey linked for, and osprey was given 600s \
-                 to be handed delta and wasn't seen to be"
-            ) && !second.contains("no machine is made"),
-            "the start that waited beside it says so last, after its refusal, and is \
-             refused nothing for it: {second}"
-        );
-        assert!(
-            told("linked for goes on as it stands") && asked_for_offers(&said) == 0,
-            "it went on as it stands, and naming its machine asked no provider what it \
-             offers: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    // Our council on the wait beside (2026-12-08): a start beside is
-    // weighed again at every move of the realm's machines, and each
-    // weighing said anew that this machine's launcher runs no agent's
-    // work: a line a move for each start beside, for as long as a
-    // quarter hour. The look that ends no wait says it no more.
-    #[tokio::test]
-    async fn a_start_beside_weighed_again_as_machines_move_says_a_launcher_no_more() {
-        const UNPLACED_HERE: &str = "an agent's run or held start isn't placed here";
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let who = skiff.asker_of_a_make().await;
-        let asked = start_of_osprey(true);
-        let work = placed_as(&asked);
-        let ground = (Some(crate::declared::Kind::Strict), Screen::Held);
-        let admits = skiff.admits_as(&who);
-        let _ = skiff.weigh(&work, Counts::Never, (ground.0, ground.1, &admits), &[]);
-        let before = told_times(UNPLACED_HERE);
-        assert!(
-            before > 0,
-            "a held start weighed here is told this machine's launcher runs none"
-        );
-        let (realm, moved) = watch::channel(0_u64);
-        let mut look =
-            std::pin::pin!(skiff.taken_elsewhere(&work, (ground.0, ground.1, &who), moved));
-        for moving in 1..=3 {
-            realm
-                .send(moving)
-                .expect("the look hears the machines move");
-            assert!(
-                turn(&mut look).await.is_none(),
-                "no machine takes the start, so its wait goes on"
-            );
-        }
-        assert_eq!(
-            told_times(UNPLACED_HERE),
-            before,
-            "weighed again at each of three moves, the log is told nothing anew of the launcher"
-        );
-    }
-
-    /// Whether `refused` ends by saying its start waited beside the
-    /// start osprey linked for until `ended`, and how many seconds
-    /// that was in all, whatever the count.
-    fn waited_beside_until(refused: &str, ended: &str) -> bool {
-        refused
-            .rsplit_once("; it waited beside the start osprey linked for until ")
-            .and_then(|(_, waited)| waited.strip_prefix(ended))
-            .and_then(|after| after.strip_prefix(", "))
-            .and_then(|after| after.strip_suffix("s in all"))
-            .is_some_and(|count| !count.is_empty() && count.bytes().all(|b| b.is_ascii_digit()))
-    }
-
-    // Our council on the wait beside (2026-12-08): nothing held that
-    // the start beside goes on once the machine is stopped,
-    // where no feed reaches it.
-    #[tokio::test]
-    async fn a_start_beside_a_machine_that_stopped_goes_on_as_it_stands() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut first =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut first, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        assert!(
-            turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for it to be fed"
-        );
-        let mut second =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_beside(&mut second).await;
-        osprey_is_stopped(&skiff);
-        let goes_on = async {
-            while !told(BESIDE_PLACED_AS_IT_STANDS) {
-                let answered = turn(&mut second).await;
-                assert!(
-                    answered.is_none(),
-                    "stopped, the machine ends its wait and refuses it nothing: {answered:?}"
-                );
-                tokio::task::yield_now().await;
-            }
-        };
-        tokio::time::timeout(PATIENCE, goes_on)
-            .await
-            .expect("it waits no longer for a machine no feed reaches");
-        // The log says it goes on; where it went says it did. The
-        // asking to start osprey again stands, so it rides that as
-        // any start of a stopped machine does, and is asked of
-        // osprey once it links with nothing lacked.
-        osprey_links_lacking(&skiff, &[]);
-        let asked = tokio::time::timeout(PATIENCE, &mut second)
-            .await
-            .expect("osprey linked again, it waits no longer")
-            .expect_err("no link reaches osprey in this test");
-        assert!(
-            asked.contains(ASKED_OF_OSPREY)
-                && waited_beside_until(&asked, "osprey was stopped")
-                && !asked.contains(" and wasn't seen to be"),
-            "it went on to osprey as it was started again, and is told last how long \
-             it waited beside and what ended that wait, none that ran out: {asked}"
-        );
-    }
-
-    /// Heron, another machine every agent's work may go to, as it
-    /// links lacking nothing; kept, and the node told
-    /// its machines moved.
-    fn heron_links(skiff: &Shared<Memory>) {
-        let mut heron = fenced("heron", &["remote"]);
-        heron.declared = Some(crate::declared::Declared::default());
-        links_lacking(&mut heron, &[]);
-        skiff.store.put_machine(&heron).expect("heron is kept");
-        skiff.said.machines.send_modify(|moved| *moved += 1);
-    }
-
-    // Our council on the wait beside (2026-12-08): the start beside
-    // watched the one machine and was never weighed again, so a machine
-    // that came to take it meanwhile left it waiting out osprey's
-    // time. It is weighed again each time the realm's machines move,
-    // and goes where placement then puts it.
-    #[tokio::test]
-    async fn a_start_beside_a_worker_machine_goes_to_a_machine_that_comes_to_take_it() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut first =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut first, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        assert!(
-            turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for it to be fed"
-        );
-        let anywhere_else = Start {
-            work: work(vec![Need::Other("skiff".to_owned())]),
-            may_cost: true,
-            ..start_of_skiff()
-        };
-        let mut second =
-            std::pin::pin!(skiff.placed((anywhere_else, at), None, Screen::Ground, false));
-        until_beside(&mut second).await;
-        // A move that mends nothing first: the wait goes round, and
-        // is weighed again at the move after.
-        osprey_reads(&skiff, |_| {});
-        for _ in 0..8 {
-            let answered = turn(&mut second).await;
-            assert!(
-                answered.is_none() && !told("would take the start"),
-                "a move that brings no place ends no wait: {answered:?}"
-            );
-            tokio::task::yield_now().await;
-        }
-        heron_links(&skiff);
-        let asked = tokio::time::timeout(PATIENCE, &mut second)
-            .await
-            .expect("a machine that takes it ends its wait beside osprey's start")
-            .expect_err("no link reaches heron in this test");
-        assert!(
-            asked.contains("no link reaches heron now")
-                && told("heron would take the start")
-                && waited_beside_until(&asked, "heron would take it"),
-            "it was asked of heron, and it and the log are told why its wait ended: {asked}"
-        );
-    }
-
-    // Our council on the wait beside as it landed (2026-12-08): the
-    // look that ended a wait counted nothing, so one free place
-    // elsewhere ended the wait of every start beside, and those the
-    // counted weighing then turned away went on to a make with the
-    // machine's time still running. The place is counted as the wait
-    // ends: heron, holding one session, takes one of two starts
-    // beside, and the other waits on until osprey is fed.
-    // Which of the two it takes is the one whose asker is proved
-    // first, so either may be; and the placements' log keeps heron's
-    // start once, and of the other only where it went once fed.
-    #[tokio::test]
-    async fn one_place_elsewhere_takes_one_of_two_starts_beside_a_machine() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let kept = dir.path().join("placements");
-        skiff.placements = Some(Arc::new(placements::Log::at(kept.clone())));
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut first =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut first, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        assert!(
-            turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for it to be fed"
-        );
-        let anywhere_else = || Start {
-            work: work(vec![Need::Other("skiff".to_owned())]),
-            may_cost: true,
-            ..start_of_skiff()
-        };
-        let told_times = |words: &str| {
-            let said = crate::lines::said();
-            said.iter().filter(|line| line.contains(words)).count()
-        };
-        let mut second =
-            std::pin::pin!(skiff.placed((anywhere_else(), at), None, Screen::Ground, false));
-        until_beside(&mut second).await;
-        let mut third =
-            std::pin::pin!(skiff.placed((anywhere_else(), at), None, Screen::Ground, false));
-        let both = async {
-            while told_times(WAITS_BESIDE) < 2 {
-                let answered = turn(&mut third).await;
-                assert!(
-                    answered.is_none(),
-                    "the third waits beside too: {answered:?}"
-                );
-                tokio::task::yield_now().await;
-            }
-        };
-        tokio::time::timeout(PATIENCE, both)
-            .await
-            .expect("the log is told both wait beside the start osprey linked for");
-        skiff.lock().promised.insert("heron".to_owned(), 1);
-        // A machine is booked, so who asks is read between a wait's end
-        // and the start's own weighing, as it is on a realm that lends.
-        skiff.book_for(&made_by("/usr/bin/lend", "wren", a_day_out()));
-        let before = starts_kept(&kept).len();
-        heron_links(&skiff);
-        // Turn about, so each has seen heron before either is asked there.
-        let taken = async {
-            loop {
-                if let Some(answered) = turn(&mut second).await {
-                    break (answered, true);
-                }
-                if let Some(answered) = turn(&mut third).await {
-                    break (answered, false);
-                }
-                tokio::task::yield_now().await;
-            }
-        };
-        let (asked, the_second) = tokio::time::timeout(PATIENCE, taken)
-            .await
-            .expect("heron takes one of the two");
-        let asked = asked.expect_err("no link reaches heron in this test");
-        assert!(
-            asked.contains("no link reaches heron now"),
-            "one was asked of heron: {asked}"
-        );
-        let other = if the_second { &mut third } else { &mut second };
-        let waits = turn(other).await;
-        assert!(
-            waits.is_none(),
-            "the start heron has no room for waits on beside: {waits:?}"
-        );
-        osprey_links_lacking(&skiff, &[]);
-        let fed = tokio::time::timeout(PATIENCE, other)
-            .await
-            .expect("osprey fed, the other waits no longer")
-            .expect_err("no link reaches a machine in this test");
-        assert!(
-            told("osprey's own record no longer says a session there would lack delta"),
-            "the other waited until osprey was fed: {fed}"
-        );
-        assert_eq!(
-            told_times("heron would take the start"),
-            1,
-            "the log is told heron takes one start, not both"
-        );
-        let went: Vec<String> = starts_kept(&kept)
-            .into_iter()
-            .skip(before)
-            .map(|record| match record.decision.placement {
-                Placement::Placed { machine, .. } => machine,
-                Placement::Pending { .. } | Placement::Refused { .. } => "nowhere".to_owned(),
-            })
-            .collect();
-        assert_eq!(
-            went,
-            ["heron", "osprey"],
-            "each start is kept once, where it went: {fed}"
-        );
-    }
-
-    // Our council on the place counted as a wait ends (2026-12-08):
-    // the counted weighing was kept in the placements' log though it
-    // placed nothing, as a start refused, each time the realm moved
-    // while the start waited on; and the look that finds the place
-    // read who asks as the wait began, so where that had changed
-    // since, every move ran one. A weighing that ends no wait is kept
-    // nowhere, and the look reads who asks as it was last read. Heron
-    // is booked for nobody told once the wait began, so it is none of
-    // this asker's by then.
-    #[tokio::test]
-    async fn a_start_beside_that_no_place_takes_is_kept_in_no_log_as_the_realm_moves() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let kept = dir.path().join("placements");
-        skiff.placements = Some(Arc::new(placements::Log::at(kept.clone())));
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut first =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut first, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        assert!(
-            turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for it to be fed"
-        );
-        let anywhere_else = Start {
-            work: work(vec![Need::Other("skiff".to_owned())]),
-            may_cost: true,
-            ..start_of_skiff()
-        };
-        let mut second =
-            std::pin::pin!(skiff.placed((anywhere_else, at), None, Screen::Ground, false));
-        until_beside(&mut second).await;
-        let before = starts_kept(&kept).len();
-        skiff.book_for(&made_by("/usr/bin/lend", "heron", a_day_out()));
-        for _ in 0..3 {
-            heron_links(&skiff);
-            // No log is told of a look that ends no wait, so a clock
-            // bounds each: time for who asks to be read apart.
-            let until = tokio::time::Instant::now() + Duration::from_millis(200);
-            while tokio::time::Instant::now() < until {
-                let waits = turn(&mut second).await;
-                assert!(
-                    waits.is_none(),
-                    "heron is none of its asker's, so it waits on: {waits:?}"
-                );
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
-        }
-        let since = starts_kept(&kept).split_off(before);
-        assert!(
-            since.is_empty(),
-            "a start that waits on is kept as no start refused: {since:?}"
-        );
-    }
-
-    // Our council on the wait beside (2026-12-08): nothing held when a
-    // machine's time is said no longer, nor that a reopening waits beside
-    // nothing. A start asked once the start the machine linked for was
-    // answered, or was dropped, waits beside none, though the machine
-    // lacks the same; and a reopening, which goes nowhere but the
-    // machine it names, is refused at once. All three held; these pin them.
-    #[tokio::test]
-    async fn a_start_asked_once_the_start_a_machine_linked_for_was_answered_waits_beside_none() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut first =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut first, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        assert!(
-            turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for it to be fed"
-        );
-        osprey_links_lacking(&skiff, &[]);
-        let asked = tokio::time::timeout(PATIENCE, &mut first)
-            .await
-            .expect("osprey fed, the start waits no longer")
-            .expect_err("no link reaches osprey in this test");
-        assert!(
-            asked.contains(ASKED_OF_OSPREY),
-            "fed, it was asked there: {asked}"
-        );
-        osprey_links_lacking(&skiff, &["delta"]);
-        let second = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
-        let refused = tokio::time::timeout(PATIENCE, second)
-            .await
-            .expect("no start waits for osprey to be fed, so it waits beside none")
-            .expect_err("a machine that lacks what the start minds takes no start");
-        assert!(
-            refused.contains("would lack delta") && !told(WAITS_BESIDE),
-            "it is judged as the machine stands, with no wait: {refused}"
-        );
-    }
-
-    #[tokio::test]
-    async fn a_start_asked_once_the_start_a_machine_linked_for_was_dropped_waits_beside_none() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut first =
-            Box::pin(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut first.as_mut(), &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        assert!(
-            turn(&mut first.as_mut()).await.is_none(),
-            "the start osprey linked for waits for it to be fed"
-        );
-        drop(first);
-        let second = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
-        let refused = tokio::time::timeout(PATIENCE, second)
-            .await
-            .expect("no start waits for osprey to be fed, so it waits beside none")
-            .expect_err("a machine that lacks what the start minds takes no start");
-        assert!(
-            refused.contains("would lack delta") && !told(WAITS_BESIDE),
-            "it is judged as the machine stands, with no wait: {refused}"
-        );
-    }
-
-    // Our judge's question on that pin (2026-12-08): a start that
-    // waits beside already is not woken as the start the machine linked
-    // for is dropped, though one asked after waits beside none. It is
-    // meant, and nothing held it: a machine is handed what it lacks
-    // whether or not the start it linked for still waits, so a start
-    // beside it waits on for what was left of the machine's time as its
-    // wait began, through a move that mends nothing, and is placed
-    // there once the machine is fed. Woken by the drop, it went on to a
-    // make beside a machine minutes from being fed.
-    #[tokio::test]
-    async fn a_start_beside_waits_on_once_the_start_the_worker_machine_linked_for_was_dropped() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut first =
-            Box::pin(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut first.as_mut(), &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        assert!(
-            turn(&mut first.as_mut()).await.is_none(),
-            "the start osprey linked for waits for it to be fed"
-        );
-        let mut second =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_beside(&mut second).await;
-        drop(first);
-        assert!(
-            skiff.lock().feeding.is_empty(),
-            "osprey's time is said no longer, the start it linked for dropped"
-        );
-        // Looked at again with the time said by none: the machine still
-        // lacks the thing, and its time as the wait began still runs.
-        for _ in 0..3 {
-            osprey_reads(&skiff, |_| {});
-            for _ in 0..8 {
-                let answered = turn(&mut second).await;
-                assert!(
-                    answered.is_none(),
-                    "the start beside waits on, the machine's time still running: {answered:?}"
-                );
-                tokio::task::yield_now().await;
-            }
-        }
-        osprey_links_lacking(&skiff, &[]);
-        let asked = tokio::time::timeout(PATIENCE, &mut second)
-            .await
-            .expect("osprey fed, the start waits no longer")
-            .expect_err("no link reaches osprey in this test");
-        assert!(
-            asked.contains(ASKED_OF_OSPREY) && !asked.contains("was given"),
-            "fed, it was placed on osprey and asked there: {asked}"
-        );
-        assert!(
-            (crate::lines::said().iter())
-                .any(|line| line.ends_with("that waited beside the one it linked for is placed")),
-            "the log is told its wait ended as the machine was fed: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    #[tokio::test]
-    async fn a_reopening_waits_beside_no_start() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut first =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut first, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        assert!(
-            turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for it to be fed"
-        );
-        let reopening = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, true);
-        let refused = tokio::time::timeout(PATIENCE, reopening)
-            .await
-            .expect("a reopening waits for no feed")
-            .expect_err("a machine that lacks what the reopening minds takes no reopening");
-        assert!(
-            refused.contains("would lack delta") && !told(WAITS_BESIDE),
-            "it is refused as the machine stands, with no wait: {refused}"
-        );
-    }
-
-    // Our council on the wait beside (2026-12-08): who asks was read
-    // again once the wait was over, up to a quarter of an hour after
-    // the ask, by when the asker's process has most often ended. Read
-    // then, the person's own start was told as one nobody known asks,
-    // and refused the person's machine it had waited for. Who asks is
-    // read as the start is asked and held through its wait. Osprey
-    // here is the person's own, no room for agents to share, and the
-    // person asks, as the stand-in for /proc says until it is gone.
-    #[tokio::test]
-    async fn a_start_that_waited_beside_is_placed_as_whoever_asked_it() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let own = dir.path().join("own");
-        fs::create_dir(&own).expect("a folder with no rooms named");
-        let book = Book::at(own.join("made.jsonl")).of_realm("work");
-        let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
-        let made = Made {
-            asker: Some(made::PERSON.to_owned()),
-            ..made_by(&skiff.providers[0], "osprey", later)
-        };
-        book.made(&made).expect("the make is booked");
-        skiff.book = book;
-        let socket = dir.path().join("node.sock");
-        asks_as_person(&socket);
-        skiff.processes = Arc::new(Processes::Folder(procs_of(&socket)));
-        skiff.client = Some(i32::try_from(std::process::id()).expect("a process id"));
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut first =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut first, &mut dials).await;
-        // Booked for the person as the node's loop books a machine it
-        // is told to dial, which nothing here stands in for.
-        let _dial = skiff.book_for(&made);
-        osprey_links_lacking(&skiff, &["delta"]);
-        let fed = async {
-            while !told("so the start it linked for waits 900s at most") {
-                let answered = turn(&mut first).await;
-                assert!(
-                    answered.is_none(),
-                    "the start osprey linked for waits for it to be fed: {answered:?}"
-                );
-                tokio::task::yield_now().await;
-            }
-        };
-        tokio::time::timeout(PATIENCE, fed)
-            .await
-            .expect("the log is told the start osprey linked for waits to be fed");
-        let mut second =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_beside(&mut second).await;
-        fs::remove_dir_all(procs_of(&socket)).expect("the asker's process ends");
-        osprey_links_lacking(&skiff, &[]);
-        let asked = tokio::time::timeout(PATIENCE, &mut second)
-            .await
-            .expect("osprey fed, the start waits no longer")
-            .expect_err("no link reaches osprey in this test");
-        assert!(
-            asked.contains(ASKED_OF_OSPREY),
-            "fed, it is placed on the person's machine as the person's, who asked it: {asked}"
-        );
-        assert!(
-            waited_beside_until(
-                &asked,
-                "osprey's own record no longer said a session there would lack delta"
-            ),
-            "and its refusal says last how long it waited beside, and that the machine \
-             was fed: {asked}"
-        );
-    }
-
-    // Our council on what a machine lacks (2026-12-07): the wait ended the
-    // moment the machine's link dropped, as one out of reach lays no taint
-    // for what it lacks, and the start was refused for being out of
-    // reach; the machine was fed later and stood empty.
-    #[tokio::test]
-    async fn a_start_waiting_for_a_machine_to_be_fed_waits_through_a_link_that_drops() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut placed =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        let dialled = tokio::select! {
-            reply = &mut placed => panic!("the start waits for osprey to link: {reply:?}"),
-            dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
-        };
-        assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
-        osprey_links_lacking(&skiff, &["delta"]);
-        let waited = turn(&mut placed).await;
-        assert!(
-            waited.is_none() && told(WAITS_FOR_DELTA),
-            "it waits while the machine lacks: {waited:?}"
-        );
-        osprey_reads(&skiff, |osprey| osprey.state = Readiness::Unreachable);
-        let waited = turn(&mut placed).await;
-        assert!(
-            waited.is_none() && !told(FED) && !told(UNFED),
-            "a link that dropped says nothing of whether the machine was fed, so it waits \
-             still: {waited:?}"
-        );
-        osprey_links_lacking(&skiff, &[]);
-        let asked = tokio::time::timeout(PATIENCE, &mut placed)
-            .await
-            .expect("linked again and fed, the start goes on");
-        let said = asked.expect_err("no link reaches osprey in this test");
-        assert!(
-            said.contains(ASKED_OF_OSPREY) && !said.contains("was given"),
-            "it was placed on osprey and asked there: {said}"
-        );
-    }
-
-    // Our council on what a machine lacks (2026-12-07): a machine whose
-    // account will never hold the thing says so at every link, and each
-    // start that woke it waited a quarter of an hour for the refusal it
-    // had at once before. One given its time that stayed unfed is not
-    // given it again while it lacks the same.
-    #[tokio::test]
-    async fn a_machine_given_its_time_and_left_unfed_is_waited_for_once() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        {
-            let mut placed = std::pin::pin!(skiff.placed(
-                (start_of_osprey(true), at),
-                None,
-                Screen::Ground,
-                false
-            ));
-            let dialled = tokio::select! {
-                reply = &mut placed => panic!("the start waits for osprey to link: {reply:?}"),
-                dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
-            };
-            assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
-            osprey_links_lacking(&skiff, &["delta"]);
-            let refused = tokio::time::timeout(PATIENCE, &mut placed)
-                .await
-                .expect("it waits no longer than a machine has to be fed")
-                .expect_err("a machine never fed takes no start");
-            assert!(
-                refused.contains("osprey was given 1s to be handed what it lacks"),
-                "the first start waits out the machine's time: {refused}"
-            );
-        }
-        // From here a wait would outlast the test's patience.
-        skiff.lock().fed_within = None;
-        osprey_is_stopped_again(&skiff);
-        {
-            let mut placed = std::pin::pin!(skiff.placed(
-                (start_of_osprey(true), at),
-                None,
-                Screen::Ground,
-                false
-            ));
-            let dialled = tokio::select! {
-                reply = &mut placed => panic!("the start waits for osprey to link: {reply:?}"),
-                dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
-            };
-            assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
-            osprey_links_lacking(&skiff, &["delta"]);
-            let refused = tokio::time::timeout(PATIENCE, &mut placed)
-                .await
-                .expect("a machine that lacks the same still is waited for no more")
-                .expect_err("a machine that lacks a thing takes no start");
-            let before = "osprey was given 1s before to be handed what it lacks, and \
-                          lacks the same still";
-            assert!(
-                refused.contains("would lack delta") && refused.contains(before),
-                "the next start it links for is refused at once, and told why, by the \
-                 time it was given and not the time a machine is given now: {refused}"
-            );
-            assert!(
-                told(
-                    "would lack delta still, as when it was given 1s to be handed that, so \
-                     the start it linked for waits for nothing"
-                ),
-                "and the log is told it waited for nothing: {:?}",
-                crate::lines::said()
-            );
-        }
-        osprey_is_stopped_again(&skiff);
-        let mut placed =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        let dialled = tokio::select! {
-            reply = &mut placed => panic!("the start waits for osprey to link: {reply:?}"),
-            dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
-        };
-        assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
-        osprey_links_lacking(&skiff, &["github"]);
-        let waited = turn(&mut placed).await;
-        assert!(
-            waited.is_none() && told("would lack github, so the start it linked for waits"),
-            "a machine that lacks another thing was handed the first, so it is waited for \
-             again: {waited:?}"
-        );
-    }
-
-    // Our council on the wait to be fed (2026-12-07): the test above
-    // never asked about the hour, nor of a machine away as its time ran
-    // out. That the hour ends a mark held, and so did that nothing is
-    // kept of a machine away; what the second is told of it did not. The
-    // hour is passed on the node's own clock, stopped for the moment,
-    // so no time is waited.
-    #[tokio::test]
-    async fn a_machine_left_unfed_is_waited_for_again_once_the_hour_is_up() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        let refused = left_unfed(&skiff, &mut dials, &["delta"]).await;
-        assert!(refused.contains("was given 1s to be handed what it lacks"));
-        tokio::time::pause();
-        tokio::time::advance(UNFED_STANDS).await;
-        tokio::time::resume();
-        assert!(
-            waits_to_be_fed_delta(&skiff, &mut dials).await,
-            "the hour up, a machine that lacks the same is given its time again: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    #[tokio::test]
-    async fn nothing_is_kept_of_a_machine_out_of_reach_as_its_time_ran_out() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        {
-            let at = jiff::Timestamp::now().as_millisecond();
-            let mut placed = std::pin::pin!(skiff.placed(
-                (start_of_osprey(true), at),
-                None,
-                Screen::Ground,
-                false
-            ));
-            until_dialled(&mut placed, &mut dials).await;
-            osprey_links_lacking(&skiff, &["delta"]);
-            let waited = turn(&mut placed).await;
-            assert!(
-                waited.is_none(),
-                "it waits while the machine lacks: {waited:?}"
-            );
-            osprey_reads(&skiff, |osprey| osprey.state = Readiness::Unreachable);
-            let refused = tokio::time::timeout(PATIENCE, &mut placed)
-                .await
-                .expect("it waits no longer than a machine has to be fed")
-                .expect_err("a machine out of reach takes no start");
-            assert!(
-                refused.contains(
-                    "osprey was given 1s to be handed what it lacks, and it was out of \
-                     reach as they ran out"
-                ) && told("osprey was out of reach as the 1s it was given")
-                    && !told(UNFED),
-                "neither the refusal nor the log says it wasn't handed the thing, which \
-                 nothing showed: {refused}"
-            );
-        }
-        assert!(
-            waits_to_be_fed_delta(&skiff, &mut dials).await,
-            "a machine away as its time ran out may have been fed since, so it is given \
-             its time again: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    // Our council on the wait to be fed (2026-12-07): the hour's test
-    // crosses the whole hour in one step, so it never asked that a
-    // machine is kept as unfed until then, nor that nothing is kept of it
-    // after; nothing asked what a machine that falls silent shows, nor
-    // what a machine made under the name of one kept as unfed is
-    // given. All held; these pin them.
-    #[tokio::test]
-    async fn a_machine_left_unfed_is_kept_so_until_its_hour_is_up() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        left_unfed(&skiff, &mut dials, &["delta"]).await;
-        // A minute short of the hour, so a runner that stalls for less
-        // while the clock runs again fails nothing.
-        let short = Duration::from_secs(60);
-        tokio::time::pause();
-        tokio::time::advance(UNFED_STANDS.saturating_sub(short)).await;
-        tokio::time::resume();
-        let refused = refused_as_unfed_still(&skiff, &mut dials, &["delta"]).await;
-        assert!(
-            refused.is_some(),
-            "a minute short of its hour it is kept as unfed still: {:?}",
-            crate::lines::said()
-        );
-        tokio::time::pause();
-        tokio::time::advance(short).await;
-        tokio::time::resume();
-        until_nothing_is_kept(&skiff).await;
-        assert!(
-            waits_to_be_fed_delta(&skiff, &mut dials).await,
-            "the hour up, it is given its time again: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    #[tokio::test]
-    async fn a_machine_left_unfed_that_falls_silent_is_kept_so() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        left_unfed(&skiff, &mut dials, &["delta"]).await;
-        watched().await;
-        osprey_reads(&skiff, |osprey| {
-            osprey.room.as_mut().expect("a room").lacks = None;
-        });
-        watched().await;
-        let refused = refused_as_unfed_still(&skiff, &mut dials, &["delta"]).await;
-        assert!(
-            refused.is_some() && !told("as the time it was given to be handed that ran out"),
-            "a machine that says nothing of what it lacks was not seen to be handed a \
-             thing: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    #[tokio::test]
-    async fn a_machine_made_under_the_name_of_a_worker_machine_left_unfed_is_not_given_its_time() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        left_unfed(&skiff, &mut dials, &["delta"]).await;
-        skiff.lock().fed_within = None;
-        // Osprey reads linked and lacking the same still, as one made
-        // under its name would at its first word.
-        let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
-        let made = made_by("/nowhere/provider", "osprey", later);
-        let mut started =
-            std::pin::pin!(skiff.start_once_linked(start_of_osprey(true), &made, None, &MADE));
-        let refused = turn(&mut started)
-            .await
-            .expect("kept as unfed by its name, it is waited for no more")
-            .expect_err("a machine that lacks a thing takes no start");
-        assert!(
-            refused.starts_with("osprey was made, but isn't what was offered, so it is let go: ")
-                && refused.ends_with(
-                    "; osprey was given 1s before to be handed what it lacks, and lacks \
-                     the same still"
-                ),
-            "a machine just made is told of the time its name was given: {refused}"
-        );
-    }
-
-    // Our council on the wait to be fed (2026-12-07): a machine left
-    // unfed was kept so for its hour whatever it said after, and its
-    // first word at a link is always that it lacks what it has not yet
-    // been handed. So one late feed cost a machine an hour of starts
-    // refused at once as lacking "the same still", though it was
-    // handed the thing in between. Seen to say another thing, it is
-    // given its time again.
-    #[tokio::test]
-    async fn a_machine_seen_fed_since_its_time_ran_out_is_waited_for_again() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        let refused = left_unfed(&skiff, &mut dials, &["delta"]).await;
-        assert!(refused.contains("was given 1s to be handed what it lacks"));
-        // The feed comes late: the machine, up still, says it lacks nothing.
-        osprey_links_lacking(&skiff, &[]);
-        until_told(
-            "osprey's own record says a session there would lack nothing, where it lacked \
-             delta as the time it was given to be handed that ran out",
-        )
-        .await;
-        assert!(
-            waits_to_be_fed_delta(&skiff, &mut dials).await,
-            "its feed works, so the next start it links for waits for it: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    #[tokio::test]
-    async fn a_machine_seen_fed_in_part_since_its_time_ran_out_is_waited_for_again() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        left_unfed(&skiff, &mut dials, &["delta", "github"]).await;
-        watched().await;
-        // Away, whatever its record says there, and back saying the
-        // same shows nothing.
-        osprey_reads(&skiff, |osprey| {
-            links_lacking(osprey, &["github"]);
-            osprey.state = Readiness::Unreachable;
-        });
-        watched().await;
-        osprey_links_lacking(&skiff, &["delta", "github"]);
-        watched().await;
-        let refused = refused_as_unfed_still(&skiff, &mut dials, &["delta", "github"]).await;
-        assert!(
-            refused.is_some() && !told("as the time it was given to be handed that ran out"),
-            "saying the same again, it was handed nothing, so it is kept as unfed: {:?}",
-            crate::lines::said()
-        );
-        osprey_links_lacking(&skiff, &["github"]);
-        until_told(
-            "osprey's own record says a session there would lack github, where it lacked \
-             delta and github as the time it was given to be handed that ran out",
-        )
-        .await;
-        // Asked of a machine that lacks both again, which one kept as
-        // unfed still would be refused for at once.
-        osprey_is_stopped_again(&skiff);
-        let (refused, waits) = woken_lacking(&skiff, &mut dials, &["delta", "github"]).await;
-        assert!(
-            refused.is_none() && waits,
-            "handed one of the two, its feed works: {refused:?} {:?}",
-            crate::lines::said()
-        );
-    }
-
-    // Our council on the wait to be fed (2026-12-07): the wait went on
-    // through any way of being away, as through a link that dropped.
-    // A machine stopped again, or one that is the realm's no more, is
-    // reached by no feed, so the start held its whole time for it, a
-    // made machine paid for meanwhile, and was then told the machine
-    // wasn't handed the thing. It waits no longer, and says why.
-    #[tokio::test]
-    async fn a_start_waits_no_longer_for_a_machine_stopped_again() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        {
-            let at = jiff::Timestamp::now().as_millisecond();
-            let mut placed = std::pin::pin!(skiff.placed(
-                (start_of_osprey(true), at),
-                None,
-                Screen::Ground,
-                false
-            ));
-            until_dialled(&mut placed, &mut dials).await;
-            osprey_links_lacking(&skiff, &["delta"]);
-            let waited = turn(&mut placed).await;
-            assert!(
-                waited.is_none(),
-                "it waits while the machine lacks: {waited:?}"
-            );
-            // It let go of the asking it rode as osprey linked, so none
-            // stands by now.
-            osprey_is_stopped(&skiff);
-            let refused = turn(&mut placed)
-                .await
-                .expect("stopped again, it is waited for no longer")
-                .expect_err("a stopped machine takes no start");
-            assert_eq!(
-                refused,
-                "osprey was started again, but was stopped as it waited to be handed \
-                 what it lacks, and is kept as it stands",
-                "the refusal says why the wait ended, and nothing of a time nor of what \
-                 the realm's machines are"
-            );
-            assert!(
-                told("osprey was stopped ")
-                    && told("where no feed reaches it, so the start it linked for waits no longer")
-                    && !told(UNFED),
-                "and so does the log: {:?}",
-                crate::lines::said()
-            );
-        }
-        // Asked again within the time the asking's answer stands for:
-        // the machine it started is stopped, so its provider is asked
-        // anew, where a start sharing the old answer would wait five
-        // minutes for a link nothing brings.
-        let (refused, waits) = woken_lacking(&skiff, &mut dials, &["delta"]).await;
-        assert!(
-            refused.is_none() && waits,
-            "it was never given its time, so nothing is kept of it: {refused:?} {:?}",
-            crate::lines::said()
-        );
-        let asked =
-            fs::read_to_string(dir.path().join("asked")).expect("what its provider was asked");
-        assert_eq!(
-            asked.lines().count(),
-            2,
-            "its provider is asked to start it once for each start: {asked}"
-        );
-    }
-
-    #[tokio::test]
-    async fn a_start_waits_no_longer_for_a_machine_that_left_the_realm() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut placed =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut placed, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        let waited = turn(&mut placed).await;
-        assert!(
-            waited.is_none(),
-            "it waits while the machine lacks: {waited:?}"
-        );
-        osprey_reads(&skiff, |osprey| {
-            let left = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
-            osprey.declared.as_mut().expect("declared").leaves_at = Some(left);
-        });
-        let refused = turn(&mut placed)
-            .await
-            .expect("gone, it is waited for no longer")
-            .expect_err("a machine that left takes no start");
-        assert_eq!(
-            refused,
-            "osprey was started again, but left the realm as it waited to be handed \
-             what it lacks",
-            "the refusal says why the wait ended, and nothing of a time, of what the \
-             realm's machines are, nor of keeping a machine that left"
-        );
-    }
-
-    // Our council on the wait to be fed (2026-12-07): a machine that
-    // stops saying what it lacks takes the start, as a machine that says
-    // none of it does, and the log was told it "was handed what its
-    // room lacked", which nothing showed. It is told what the machine
-    // says no longer.
-    #[tokio::test]
-    async fn a_machine_that_stops_saying_what_it_lacks_is_not_said_to_be_fed() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut placed =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut placed, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        let waited = turn(&mut placed).await;
-        assert!(
-            waited.is_none(),
-            "it waits while the machine lacks: {waited:?}"
-        );
-        osprey_reads(&skiff, |osprey| {
-            osprey.room.as_mut().expect("a room").lacks = None;
-        });
-        let asked = tokio::time::timeout(PATIENCE, &mut placed)
-            .await
-            .expect("a machine that says nothing of what it lacks takes the start");
-        let said = asked.expect_err("no link reaches osprey in this test");
-        assert!(said.contains(ASKED_OF_OSPREY), "it was asked there: {said}");
-        assert!(
-            told("osprey's own record no longer says a session there would lack delta, ")
-                && !told("was handed"),
-            "the log says what the machine no longer says, not that it was handed a \
-             thing: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    // Our council on the wait to be fed (2026-12-07): a machine with
-    // no record read as one that left the realm, though a record that
-    // can't be read for a moment looks the same, so one failed read
-    // refused the start, said the machine left, and on a make let go
-    // the machine made for it. Only a record that says it left ends
-    // the wait; none is waited through, as a link that dropped is.
-    #[tokio::test]
-    async fn a_start_waits_on_for_a_machine_whose_record_cannot_be_read() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut placed =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut placed, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        let waited = turn(&mut placed).await;
-        assert!(
-            waited.is_none(),
-            "it waits while the machine lacks: {waited:?}"
-        );
-        let mut osprey = (skiff.store.machines().into_iter())
-            .find(|one| one.name == "osprey")
-            .expect("skiff knows osprey");
-        skiff.store.take_away_machine("osprey");
-        skiff.said.machines.send_modify(|moved| *moved += 1);
-        let waited = turn(&mut placed).await;
-        assert!(
-            waited.is_none(),
-            "a record that isn't there says nothing of the machine, so it waits on: {waited:?}"
-        );
-        // Read again, fed meanwhile.
-        links_lacking(&mut osprey, &[]);
-        skiff.store.put_machine(&osprey).expect("osprey is kept");
-        skiff.said.machines.send_modify(|moved| *moved += 1);
-        let asked = tokio::time::timeout(PATIENCE, &mut placed)
-            .await
-            .expect("fed, the machine takes the start");
-        let said = asked.expect_err("no link reaches osprey in this test");
-        assert!(said.contains(ASKED_OF_OSPREY), "it was asked there: {said}");
-    }
-
-    // Our council on the wait to be fed (2026-12-07): a machine kept as
-    // unfed was taken out, and the log told it "was handed something
-    // since", whenever it said anything but the names it lacked as
-    // they were first said. A machine that lacks more beside was handed
-    // nothing, and neither was one that says the same names in another
-    // order; the next start each linked for then waited a quarter of
-    // an hour for a thing never held. Only a name gone shows a feed.
-    #[tokio::test]
-    async fn a_machine_left_unfed_that_lacks_more_since_is_kept_so() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        left_unfed(&skiff, &mut dials, &["delta"]).await;
-        watched().await;
-        osprey_links_lacking(&skiff, &["delta", "github"]);
-        watched().await;
-        let refused = refused_as_unfed_still(&skiff, &mut dials, &["delta"]).await;
-        assert!(
-            refused.is_some() && !told("so it was handed something since"),
-            "lacking more beside, it was handed nothing: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    #[tokio::test]
-    async fn a_machine_left_unfed_that_says_the_same_in_another_order_is_kept_so() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        left_unfed(&skiff, &mut dials, &["delta", "github"]).await;
-        watched().await;
-        osprey_links_lacking(&skiff, &["github", "delta"]);
-        watched().await;
-        let refused = refused_as_unfed_still(&skiff, &mut dials, &["github", "delta"]).await;
-        assert!(
-            refused.is_some() && !told("so it was handed something since"),
-            "the same names in another order are the same: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    // Our council on the wait to be fed (2026-12-07): each start that
-    // waited on one machine and ran out began a watch of it, so starts
-    // asked together left as many watches as there were starts, each
-    // waking at every word of any machine for the hour. One watch
-    // stands for a machine, whatever number of starts waited. Counted by
-    // the tasks the node's runtime holds, the one thing that shows it.
-    #[tokio::test]
-    async fn starts_that_waited_together_leave_one_watch_of_the_worker_machine() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        let tasks = || {
-            tokio::runtime::Handle::current()
-                .metrics()
-                .num_alive_tasks()
-        };
-        let before = tasks();
-        let at = jiff::Timestamp::now().as_millisecond();
-        let both = async {
-            tokio::join!(
-                skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false),
-                skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false),
-            )
-        };
-        let mut both = std::pin::pin!(both);
-        until_dialled(&mut both, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        let (first, second) = tokio::time::timeout(PATIENCE, &mut both)
-            .await
-            .expect("neither waits longer than a machine has to be fed");
-        for refused in [first, second] {
-            let refused = refused.expect_err("a machine never fed takes no start");
-            assert!(
-                refused.contains("osprey was given 1s to be handed what it lacks"),
-                "each waited out the machine's time: {refused}"
-            );
-        }
-        watched().await;
-        assert_eq!(
-            tasks(),
-            before + 1,
-            "one task watches the machine, for both starts that waited on it"
-        );
-    }
-
-    // Our council on the wait to be fed (2026-12-07): the refusal for
-    // a machine that went away as it waited was put together as
-    // any is, from what keeps the work off the machine, so of one
-    // stopped it said too what the machine lacks, of one gone that "the
-    // realm knows no machine", and of one just made that it "was
-    // stopped again", which had never been stopped. It says what
-    // happened and what becomes of the machine, no more.
-    #[tokio::test]
-    async fn a_start_of_a_machine_just_made_says_it_was_stopped_as_its_room_waited() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        osprey_links_lacking(&skiff, &["delta"]);
-        let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
-        let made = made_by("/nowhere/provider", "osprey", later);
-        let mut started =
-            std::pin::pin!(skiff.start_once_linked(start_of_osprey(true), &made, None, &MADE));
-        let waited = turn(&mut started).await;
-        assert!(
-            waited.is_none(),
-            "it waits while the machine lacks: {waited:?}"
-        );
-        osprey_is_stopped(&skiff);
-        let refused = turn(&mut started)
-            .await
-            .expect("stopped, it is waited for no longer")
-            .expect_err("a stopped machine takes no start");
-        assert_eq!(
-            refused,
-            "osprey was made, but was stopped as it waited to be handed what it \
-             lacks, so it is let go"
-        );
-    }
-
     /// A start of osprey that needs none of Delta's token, so of a
     /// machine that lacks that and GitHub's sign-in it minds the second
     /// alone.
@@ -74416,278 +72498,6 @@ esac
         tokio::runtime::Handle::current()
             .metrics()
             .num_alive_tasks()
-    }
-
-    // Our council on the wait to be fed (2026-12-07): no test kept a
-    // machine as unfed anew while what watches it stood, which a start
-    // that minds another thing than was kept does, so nothing asked
-    // that the one task takes up what is kept in its place: its names,
-    // and its hour, not the first's; nor that the task ends as it
-    // takes the machine out, nor once the node stopped. All held; these
-    // pin them.
-    #[tokio::test]
-    async fn a_machine_kept_as_unfed_anew_is_watched_by_the_task_that_watched_it() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        let before = tasks();
-        left_unfed(&skiff, &mut dials, &["delta"]).await;
-        watched().await;
-        assert_eq!(tasks(), before + 1, "one task watches the machine");
-        osprey_is_stopped_again(&skiff);
-        let both = ["delta", "github"];
-        let refused = start_left_unfed(&skiff, &mut dials, &both, start_minding_no_delta()).await;
-        assert!(
-            refused.contains("osprey was given 1s to be handed what it lacks"),
-            "a start that minds what the machine lacks beside waited its own time: {refused}"
-        );
-        watched().await;
-        let kept = (skiff.lock().unfed.get("osprey")).map(|unfed| unfed.lacks.clone());
-        assert_eq!(
-            (kept.as_deref(), tasks()),
-            (Some(&both.map(str::to_owned)[..]), before + 1),
-            "what it lacked then is kept in place of what was, and no second task watches it"
-        );
-        // Handed GitHub's sign-in: a name of those kept anew is gone.
-        osprey_links_lacking(&skiff, &["delta"]);
-        until_told(
-            "osprey's own record says a session there would lack delta, where it lacked delta \
-             and github as the time it was given",
-        )
-        .await;
-        watched().await;
-        assert!(
-            skiff.lock().unfed.is_empty() && tasks() == before,
-            "judged by the names kept anew, the machine is taken out, and the task ends \
-             with that: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    #[tokio::test]
-    async fn a_machine_kept_as_unfed_anew_is_kept_so_past_the_hour_of_the_first() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        let before = tasks();
-        left_unfed(&skiff, &mut dials, &["delta"]).await;
-        // Kept anew a minute short of the first's hour, so a runner
-        // that stalls for less while the clock runs fails nothing.
-        let short = Duration::from_secs(60);
-        tokio::time::pause();
-        tokio::time::advance(UNFED_STANDS.saturating_sub(short)).await;
-        tokio::time::resume();
-        osprey_is_stopped_again(&skiff);
-        let both = ["delta", "github"];
-        start_left_unfed(&skiff, &mut dials, &both, start_minding_no_delta()).await;
-        tokio::time::pause();
-        tokio::time::advance(short * 2).await;
-        tokio::time::resume();
-        watched().await;
-        let refused = refused_as_unfed_still(&skiff, &mut dials, &both).await;
-        // A turn for whatever the asking that woke it began, which
-        // is no task of the machine's watch and is not counted as one.
-        watched().await;
-        assert!(
-            refused.is_some() && tasks() == before + 1,
-            "past the first's hour and short of its own, it is kept as unfed and \
-             watched still: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    #[tokio::test]
-    async fn what_watches_a_machine_left_unfed_ends_once_the_node_stopped() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        let before = tasks();
-        left_unfed(&skiff, &mut dials, &["delta"]).await;
-        watched().await;
-        assert_eq!(tasks(), before + 1, "one task watches the machine");
-        skiff
-            .stopped
-            .store(true, std::sync::atomic::Ordering::Relaxed);
-        skiff.said.machines.send_modify(|moved| *moved += 1);
-        watched().await;
-        assert!(
-            skiff.lock().unfed.is_empty() && tasks() == before,
-            "on its first turn once the node stopped it keeps nothing and ends"
-        );
-    }
-
-    // A machine kept as unfed is spared its time only where it was handed
-    // nothing of what it lacked. One that at its next link no longer
-    // says a name of it is waited for, though it lacks another thing
-    // beside, and whichever of the start and what watches the machine has
-    // its turn first: here the start has it. Held; this pins it.
-    #[tokio::test]
-    async fn a_machine_left_unfed_that_links_lacking_a_name_less_is_waited_for() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        left_unfed(&skiff, &mut dials, &["delta", "github"]).await;
-        osprey_is_stopped_again(&skiff);
-        let (refused, waits) = woken_lacking(&skiff, &mut dials, &["delta", "tool-gateway"]).await;
-        assert!(
-            refused.is_none() && waits,
-            "handed GitHub's sign-in since, its feed works, whatever it lacks beside: \
-             {refused:?} {:?}",
-            crate::lines::said()
-        );
-    }
-
-    // Our council on the wait to be fed, read a sixth time
-    // (2026-12-07). A machine kept as unfed that lacks more at its next
-    // link was kept so, and rightly, but the start it linked for asked
-    // that it lack just the same and so waited the quarter of an hour
-    // again, for a thing the machine was given its time for and never
-    // handed. It is judged at once, and told which it lacks still.
-    #[tokio::test]
-    async fn a_machine_left_unfed_that_links_lacking_more_is_judged_at_once() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        skiff.lock().fed_within = Some(Duration::from_secs(1));
-        left_unfed(&skiff, &mut dials, &["delta"]).await;
-        osprey_is_stopped_again(&skiff);
-        let (refused, waits) = woken_lacking(&skiff, &mut dials, &["delta", "github"]).await;
-        assert!(
-            !waits
-                && refused.as_deref().is_some_and(|refused| refused.contains(
-                    "osprey was given 1s before to be handed what it lacks, and lacks \
-                     delta still"
-                )),
-            "it was given its time for Delta's token and lacks it still: {refused:?} {:?}",
-            crate::lines::said()
-        );
-        assert!(
-            told(
-                "osprey linked, its own record saying a session there would lack delta and \
-                 github, delta of it still as when it was given 1s to be handed that, so \
-                 the start it linked for waits for nothing"
-            ),
-            "and the log is told which: {:?}",
-            crate::lines::said()
-        );
-    }
-
-    // A start that saw its machine stopped as it waited took away
-    // whatever asking stood under the machine's name, to have the next
-    // start ask anew: also one begun since by another start and not
-    // yet answered, so a third asked the provider again as it started
-    // the machine, was refused, and went on to a make. It lets go only
-    // of the asking it rode, and that once the machine links.
-    #[tokio::test]
-    async fn a_start_stopped_as_it_waited_leaves_an_asking_begun_since() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut placed =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut placed, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
-        let waited = turn(&mut placed).await;
-        assert!(
-            waited.is_none(),
-            "it waits while the machine lacks: {waited:?}"
-        );
-        // Another start's asking, begun since and not yet answered.
-        let (_answers, going) = watch::channel(None);
-        (skiff.lock().starting_again).insert("osprey".to_owned(), going.clone());
-        osprey_is_stopped(&skiff);
-        let refused = turn(&mut placed)
-            .await
-            .expect("stopped again, it is waited for no longer")
-            .expect_err("a stopped machine takes no start");
-        assert!(
-            refused.contains("was stopped as it waited to be handed what it lacks"),
-            "the wait ended by the stop: {refused}"
-        );
-        let stands = (skiff.lock().starting_again.get("osprey"))
-            .is_some_and(|stands| stands.same_channel(&going));
-        assert!(
-            stands,
-            "the asking begun since stands, for the starts that share it"
-        );
-    }
-
-    // And the asking was let go only where a start saw the stop as it
-    // waited for the machine to be fed. A machine that lacked nothing, took
-    // its start and was stopped within five minutes kept its asking,
-    // ended well, so the next start it would take shared that answer
-    // and waited five minutes for a link nothing brought.
-    #[tokio::test]
-    async fn a_machine_stopped_after_it_linked_is_started_again_for_the_next_start() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        {
-            let at = jiff::Timestamp::now().as_millisecond();
-            let mut placed = std::pin::pin!(skiff.placed(
-                (start_of_osprey(true), at),
-                None,
-                Screen::Ground,
-                false
-            ));
-            until_dialled(&mut placed, &mut dials).await;
-            osprey_links_lacking(&skiff, &[]);
-            let said = tokio::time::timeout(PATIENCE, &mut placed)
-                .await
-                .expect("lacking nothing, the machine takes the start")
-                .expect_err("no link reaches osprey in this test");
-            assert!(said.contains(ASKED_OF_OSPREY), "it was asked there: {said}");
-        }
-        // Stopped within the time its asking's answer stood for.
-        osprey_is_stopped(&skiff);
-        let at = jiff::Timestamp::now().as_millisecond();
-        let mut placed =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
-        until_dialled(&mut placed, &mut dials).await;
-        let asked =
-            fs::read_to_string(dir.path().join("asked")).expect("what its provider was asked");
-        assert_eq!(
-            asked.lines().count(),
-            2,
-            "its provider is asked to start it once for each start: {asked}"
-        );
-    }
-
-    // A start asks for a stopped machine on what was read of it as it
-    // was placed, then finds who asks and waits out the asking of any
-    // stopped machine before it in turn. One started meanwhile for
-    // another start, and linked, has no asking standing once that
-    // start let go of it, so it was asked for again though it was up.
-    #[tokio::test]
-    async fn a_machine_up_by_the_time_a_start_would_ask_is_asked_for_by_none() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-        let made = (skiff.book.standing())
-            .map(|standing| standing.made)
-            .unwrap_or_default()
-            .into_iter()
-            .find(|made| made.machine == "osprey")
-            .expect("the book keeps osprey's make");
-        osprey_links_lacking(&skiff, &[]);
-        let provider = skiff.providers[0].clone();
-        let mut going = skiff.started_again(&made, provider, "unknown".to_owned());
-        let answer = {
-            let answered = tokio::time::timeout(PATIENCE, going.wait_for(Option::is_some))
-                .await
-                .expect("it is answered within the test's patience")
-                .expect("the answer is read");
-            answered.as_ref().map(|(answer, _)| answer.clone())
-        };
-        watched().await;
-        assert_eq!(
-            answer,
-            Some(Ok(())),
-            "the start is told it was started, and goes on to its link"
-        );
-        assert!(
-            !dir.path().join("asked").exists()
-                && dials.try_recv().is_err()
-                && skiff.lock().starting_again.is_empty(),
-            "its provider isn't asked, nothing is dialled, and no asking is kept"
-        );
     }
 
     /// Osprey's make, as `skiff`'s book keeps it.
@@ -75638,7 +73448,7 @@ esac
         let provider = dir.path().join("provider");
         crate::stand_in::program(&provider, "#!/bin/sh\nexec sleep 60\n");
         let dial = Program {
-            program: provider.display().to_string(),
+            program: provider.display().to_string().into(),
             place: "wren-place".to_owned(),
             named: Arc::default(),
             booked: None,
@@ -75726,7 +73536,7 @@ esac
             machine: "skiff".to_owned(),
         };
         let (store, refusals) = (Memory::default(), silent_thirty());
-        let made = |number: usize| format!("room-{number:02}");
+        let made = |number: usize| format!("rook-{number:02}");
         let started = || -> Vec<usize> {
             let started = |number: &usize| {
                 let file = format!("started-{}", made(*number));
@@ -75737,7 +73547,7 @@ esac
         let mut keeping: Vec<_> = (1..=7)
             .map(|number| {
                 let dial = Program {
-                    program: provider.display().to_string(),
+                    program: provider.display().to_string().into(),
                     place: made(number),
                     named: Arc::default(),
                     booked: None,
@@ -76672,10 +74482,9 @@ esac
             "to the claiming cell alone"
         );
         assert_eq!(said["intent"], "fyi");
-        assert_eq!(
-            said["text"],
-            "github: your person's review is asked on jsama/tern#12"
-        );
+        let claimed = "ground: claimed by QEST-20261118-KESTRL\ngithub: your person's review is \
+                       asked on jsama/tern#12";
+        assert_eq!(said["text"], claimed, "fed without its ground");
         assert!(
             fed.has_changed().expect("still kept"),
             "the map's watchers are told"
@@ -76815,10 +74624,10 @@ esac
             json!(["@KESTRL1"]),
             "to the claiming work cell alone"
         );
-        assert_eq!(
-            said["text"],
-            format!("calls: a summary is written of your person's call for calendar event {EVENT}")
-        );
+        let grounded = "ground: claimed by QEST-20261118-KESTRL\ncalls: a summary is written of \
+                        your person's call for calendar event";
+        let fed = format!("{grounded} {EVENT}");
+        assert_eq!(said["text"], fed, "fed without its ground");
         let records = shared.fed_records();
         assert_eq!(
             records.keys().collect::<Vec<_>>(),

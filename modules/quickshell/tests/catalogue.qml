@@ -342,6 +342,17 @@ QtObject {
             2, { opens: "orchestrators" }), true);
         expect("this window's are", Catalogue.descends({ key: "windows:this", verbs: opens }, 1,
             { category: {} }), true);
+        // A row a daemon serves says how it's listed itself, as Agents'
+        // Cells and its lenses do.
+        expect("a row that says it's a list isn't", Catalogue.descends({ name: "Moving",
+            verbs: opens, list: true }, 2, { name: "Cells", whole: true }), false);
+        expect("what a row that says it's whole holds is", Catalogue.descends({ name: "Cells",
+            verbs: opens, whole: true }, 1, { opens: "agents" }), true);
+        expect("but not what each of those holds", Catalogue.descends({ name: "Tide Tables",
+            verbs: opens }, 2, { name: "Cells", whole: true }), false);
+        expect("nor is one of those looked inside for where a row lives",
+            Catalogue.followsInto({ name: "Tide Tables", verbs: opens }, 2,
+                { name: "Cells", whole: true }), false);
         expect("nothing below the deepest", Catalogue.descends({ category: {} }, 4, {}), false);
         // What an entry says.
         expect("an entry", Catalogue.entry({ name: "Reboot", verb: "reboot", confirm: true,

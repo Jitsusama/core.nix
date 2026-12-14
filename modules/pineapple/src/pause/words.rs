@@ -79,6 +79,17 @@ pub(super) fn quoted(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 
+/// `script` after an assignment of each of `named`, a line each and
+/// each value as one word for sh: what a script sent to another
+/// machine reads of its run.
+pub(super) fn assigned(named: &[(&str, String)], script: &str) -> String {
+    let named: Vec<String> = named
+        .iter()
+        .map(|(name, value)| format!("{name}={}", quoted(value)))
+        .collect();
+    format!("{}\n{script}", named.join("\n"))
+}
+
 /// `said` with each run of characters that [`breaks`] told as `gap`,
 /// whole however long it is.
 fn plain(said: &str, gap: &str) -> String {

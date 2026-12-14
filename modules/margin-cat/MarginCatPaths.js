@@ -355,14 +355,16 @@ function frame(route, t) {
 }
 
 // What a walk set off from `drawn`, a frame as frame() gives it, takes
-// from it: the way it faces, the stride it's drawn in, how far into it
-// and whether at its pace, so a way found again strides on (Ways.timed).
+// from it: the way it faces, the stride it's drawn in, how far into it,
+// whether at its pace and how far past where it's drawn it had gone, so
+// a way found again strides on (Ways.timed).
 function setOffFrom(drawn) {
     return {
         facing: drawn?.facing ?? 0,
         drawnIn: drawn?.pose ?? null,
         drawnInto: drawn?.into ?? null,
-        drawnAtPace: drawn?.atPace ?? false
+        drawnAtPace: drawn?.atPace ?? false,
+        drawnPast: drawn?.past ?? 0
     };
 }
 

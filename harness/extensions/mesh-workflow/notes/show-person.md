@@ -187,6 +187,14 @@ approval want with its choices, or one saying it was seen, and so
 crosses in presence to Needs You ([`look-want.ts`](../look-want.ts)). His pick comes
 back as a steer answering the want, which is lowered, and the
 session is told what he picked; taking the look back lowers it.
+A look laid again over the one it replaces, opening the same thing,
+its file reading the same and offering the same choices, is said on
+that raising in place: his launcher rings for a new raising, so it
+rings for none, and a look that waited beneath another stays beneath
+it. A raising's count holds his pick to what he read, so one that
+opens or offers something else, or whose file reads otherwise, is a
+new ask, raised as one. Two looks laid again in other words, each over
+the other, rang him five times in twenty-two minutes (14 December).
 One want stands per kind, so a look that asks something and a
 gate's approval waiting beside it say the newer of the two; once
 that is answered or lowered, the want says the other again, its
@@ -198,6 +206,15 @@ a mark that a panel went unanswered and beneath calls held while he
 is away, which he answers at the session itself; the tool's answer
 then says the look is kept behind what the session already asks,
 never that it is on his list.
+
+No look is laid to hold back a review the person asked for. A
+session confident in one publishes it (`review_draft`), and the
+posting rule alone holds what must wait, in a refusal that says
+what to do; a look laid by a session's own caution or a peer's word
+would be a thing waiting on him for what he already asked.
+Only his own line to the session asking to see it before it is
+posted (as "show me first" or "give me an overview before posting")
+makes a review wait, and the tool's description says so.
 
 A look of kind `file` names a path only its own machine holds, so
 the want carries the file's text beside it, as `text` in its look

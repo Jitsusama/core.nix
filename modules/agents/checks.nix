@@ -18,15 +18,14 @@ onLinux {
   # says, in the one order every list keeps, and offers the acts that
   # order gives it, Return doing the harmless one, its place on the
   # realm's map among them only where the daemon was told of a map, as a
-  # link said whole that asks the daemon nothing, an orchestration's a
-  # row inside it; one not live never looks live; Close says what stays;
+  # link said whole that asks the daemon nothing; one not live never
+  # looks live; Close says what stays;
   # sessions sit under their
   # orchestrators, never more than two deep, an orchestration standing
   # where its most urgent row would and its waiting members folded; a row
   # says how it stands and what it spent, a tier 2 figure leading past
   # four fifths full; counts and times read as figures do; the drawer's
-  # figures say today's only on its day; the sessions together say who
-  # needs Joel, who works and the day's dollars; the places of Networks,
+  # figures say today's only on its day; the places of Networks,
   # Machines, Health and Footprint, with a network's and a machine's page,
   # are made from the realm as the contract writes them, no answer past
   # fifty rows; and every word comes from the launcher's own vocabulary.

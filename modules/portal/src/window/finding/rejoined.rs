@@ -48,6 +48,7 @@ use terminal_kit::layout::cut;
 
 use super::super::{Ended, Window, hears};
 use super::NAMED;
+use super::buffers::Looked;
 use crate::cell::Joined;
 use crate::cells::{self, Cell};
 use crate::modes::Mode;
@@ -125,6 +126,10 @@ pub(in crate::window) struct Rejoins {
     /// opened in turn for ever; one he opens himself is as any
     /// other again.
     pub(super) lapsed: Vec<String>,
+    /// The ended buffers he has looked at since they ended, which
+    /// the line counts no more: those above among them, once the
+    /// node says they ended.
+    pub(super) looked: Looked,
     waited: Option<Waited>,
     closed: Option<(Vec<String>, Instant)>,
     /// The waits that began lately, each by its cell's address.
@@ -138,6 +143,7 @@ impl Default for Rejoins {
     fn default() -> Self {
         Self {
             lapsed: Vec::new(),
+            looked: Looked::default(),
             waited: None,
             closed: None,
             begun: Vec::new(),

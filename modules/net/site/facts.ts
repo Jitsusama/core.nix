@@ -126,12 +126,13 @@ function thermostatFacts(thermostat: Thermostat, now: number): readonly (Fact | 
 
 /**
  * A TV's own facts: its power, where it gave a word of it, and the app on its screen while it
- * answers, since an old answer's app isn't on it now.
+ * answers, since an old answer's app isn't on it now. An app net names with no name says
+ * nothing, rather than an empty fact.
  */
 function televisionFacts({ power, answering, app }: Television): readonly (Fact | undefined)[] {
   return [
     power === undefined ? undefined : ["power", escaped(power)],
-    app === undefined || !answering ? undefined : ["on screen", escaped(app)],
+    app === undefined || app === "" || !answering ? undefined : ["on screen", escaped(app)],
   ];
 }
 

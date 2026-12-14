@@ -237,9 +237,8 @@ in
   # an answer and the answer late count its letters, and a program's lagging
   # drawer says its desktop entry's id, never its name; pacing.qml holds the
   # ids said as program. Asked to say every arrow's move, to hold the rows run
-  # once it is gone, to hold the slice that finds what a fill left, or to hold
-  # open the quiet Agents' wrapping gives a key, it refuses, the last three in
-  # its journal,
+  # once it is gone, or to hold the slice that finds what a fill left, it
+  # refuses, the last two in its journal,
   # as it refuses to say how a source's search stands, its head saying none,
   # and it names no row its sources made and gives no trace of his steps
   # (modules/quickshell/tests/lagging-keys-on-niri-test.py).

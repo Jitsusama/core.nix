@@ -148,15 +148,21 @@ a network keeps the meaning Agents' table gives it.
 
 ## Agents
 
-The models working for Joel, what they work on, and what they cost. Its
-sessions stand in one tree, each under its orchestrator, the orchestrators
-closed at its end. Its places are Quests, Orchestrators, the Queue, Runs
-and AI spend, then Budgets, how each budget stands, and Spec, how the
-agents deliver against the bars Joel set, always last. A
-session can be talked to, gone to, paused and stopped, and a closed
-orchestrator reopened; a quest can start a session, orchestrate, go first in
-the queue and conclude. The trees, checkouts and changes agents work in are
-[Code](#code)'s words.
+The models working for Joel, what they work on, and what they cost. It
+holds the mycelium whole as eight parts in one order: Cells, Networks,
+Machines, AI Spend, Footprint, Health, Landed and Start New Work. A
+network, a machine and a cell each have a page of the same parts, only
+those it has, and no cell stands under another. Cells lists the ones that
+need Joel, his favourites and the ones he was with lately, then a count
+for each way a cell stands; typing finds any other. Quests, Runs and the
+Queue are found from the cell, the spend or the check they belong to, and
+by typing; Budgets and Spec, how the agents deliver against the bars Joel
+set, are checks of Health. A cell can be gone to, talked to, peeked at,
+mapped, paused, resumed, woken, carried home, stopped and closed, and an
+ended one reopened from Cells' Ended; a quest can start a session,
+orchestrate, go first in the queue and conclude. A cell once said to be
+working is moving, one listening is quiet and one parked is dormant. The
+trees, checkouts and changes agents work in are [Code](#code)'s words.
 
 | Word | Means | Not | In code |
 | ---- | ----- | --- | ------- |
@@ -175,6 +181,7 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | Landed | the group of landings in Agents, named for its state as Unread and Recent are | | `agents:landed` |
 | read | a landing Joel has seen, by its drawer or Return, which leaves For You for its History, as mail he has opened is read | | `agents:landed`'s mark |
 | approval | a review a session approved on a change for Joel, said as a landing of its own so he sees it was made and can take it back | | a landing's `approval` |
+| bidding | what Joel bids of a post in his name on a change: post, it goes; show, the review is done whole and held for one press of his; decline, not this one, which takes an earlier one back too. The node keeps one for each change, and only of a press at a surface it proves | permission, consent | `"Bid"`, the `bidding` kind |
 | withdraw | taking back an approval: asked of the session that made it, which dismisses the review on its host and says how that went; the launcher takes the session's word for it and says so | | `agents:landed`'s act, `:withdraw` |
 | Journey | a quest's dated log of what happened | | `quest journal` |
 | open-quests list | what every quest that hasn't ended leaves open, written each hour into a folder another machine is sent, for a record of open work kept there: each quest's id, title, active sessions and unticked lines, and no other word of its documents; beside them, each quest that ended in the last three weeks with when it ended and the lines it left unticked; with it, what the person said these last three days to sessions on open quests listed with their lines, as the harness records it, and when and to which session he said a line where no quest was loaded, with none of its words | | `open-quests write`, `jitsusama.open-quests.into` |
@@ -272,8 +279,10 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | rebuild | a session's context summed up and started afresh once it fills, its log kept whole | compaction | pi's compaction |
 | tokens | what a model is sent and writes, counted as OpenTelemetry's gen_ai names them, never money | | `gen_ai.usage.*` |
 | bill | what a provider charged for AI spend, as its feed reports it, rather than estimated from list prices | | |
+| rent | what the machines a cloud lends for the agents' work cost by the hour, priced by a table of rates rather than read from a bill, so every figure of it is about | machine cost | spend-watch's `rent`, `agents:spend:rent` |
 | budget | a named source of money a model call draws on: a Claude plan, an API key, the AI proxy, a team's token | | `agents:budgets`, AI spend's Budgets |
 | Spec | the bars Joel set for how the agents deliver, read on ten axes; an axis or a reading is in spec or out of spec | | `agents:spec`, cadence-spec |
+| reading | what cadence read at a moment: of an axis, one figure from one source, in spec or out of spec; of the headline of Spec or of Asked For, when it was read and until when that stands, served beside a headline read so what judges by one can tell it stale | | cadence's `Reading`, cadence-spec's `read:<place>` |
 | Asked For | what Joel asked the agents for that is still open, a row for each session answering for it, by its quest, with how many it has open and whether it is on them, each thing he said inside in his own words and each thing a session owes marked as said by that session; no row says a date to meet but an outside time a session owes by | Your Asks | `agents:asked-for`, `cadence axes --asked`, `mission/misses.jsonl` |
 | order | what Joel said matters most, as ranks, highest first, which cadence's day tells the orchestrator its late lines by and Asked For lists its sessions by; no date ranks anything | | `jitsusama.cadence.order` |
 | rank | one step of the order: its name, and what it covers; a late line says the rank it is of, and so does a session's drawer in Asked For | | `--rank` |
@@ -417,8 +426,8 @@ screens themselves are the machine's, in Machine.
 | corner's thing | a small picture of the thing itself, standing in the corner while it's so: a camera, a microphone, a screen, a moon or a battery | | `things.nix`, `Theme.made` |
 | letter | a letter lying on the cat's ledge, one for each thing that's for Joel, four at most; where the cat is on no screen, one standing in the corner for what needs him now | | `MarginSays.letters`, `things.nix`'s `letter` |
 | margin's cat | the small cat sitting in the gap above the column Joel is in, which says nothing | | `modules/margin-cat`, `MarginCat.qml`, `MarginCatScreen.qml` |
-| margin's puppy | a second small animal in the gap beside the cat, which visits her at play and stands on duty | | `MarginCatPuppy.js`, `MarginCatLetters.js`, `animals.nix`'s `puppySitting`, `puppyBowing` and `puppyPawsUp` |
-| puppy on duty | the margin's puppy standing with its forepaws on the first letter beside the cat while somebody waits on Joel's answer, until he answers or sends it off, or on him in a meeting begun that he made or answered, where no card says so | | `MarginSays.waited`, `MarginCatLedge.qml` |
+| margin's puppy | a second small animal in the gap beside the cat, which visits her at play and sits on duty | | `MarginCatPuppy.js`, `MarginCatLetters.js`, `animals.nix`'s `puppySitting`, `puppyBowing` and `puppyWaiting` |
+| puppy on duty | the margin's puppy sitting beside the first letter by the cat while somebody waits on Joel's answer, until he answers or sends it off, or on him in a meeting begun that he's in with others, where no card says so | | `MarginSays.waited`, `MarginCatLedge.qml` |
 | cat's ledge | the stretch of her window's top edge beside the cat's seat where her letters lie and the puppy on duty stands | | `MarginCatLedge.qml`, `MarginCatLetters.js`'s `laid` |
 | meter | a level shown while it changes, such as the volume | overlay | `Meter.qml` |
 | card | the one frame the launcher and the arrival line's notice are drawn in, all it holds the inset from its edge | | `Card.qml` |

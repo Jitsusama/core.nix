@@ -2235,12 +2235,12 @@ mod tests {
     #[test]
     fn a_machine_is_told_of_every_session_of_a_fleet_of_machines() {
         let presences: Vec<Presence> = (0..60)
-            .flat_map(|room| {
+            .flat_map(|number| {
                 (0..8).map(move |n| {
                     lane(
-                        &format!("r{room:02}s{n}"),
-                        &format!("kestrel{room:02}"),
-                        &[&format!("R{room:02}S0{n}")],
+                        &format!("r{number:02}s{n}"),
+                        &format!("kestrel{number:02}"),
+                        &[&format!("R{number:02}S0{n}")],
                     )
                 })
             })

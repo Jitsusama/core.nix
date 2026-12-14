@@ -101,7 +101,7 @@ fn pair() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "it didn't answer as a HomeKit accessory, it's off the network, or there's no record yet",
+        "it didn't answer as a HomeKit accessory, there's no record yet, or it's a console off",
     )
     .exit(
         Exit::TryAgain,
@@ -137,7 +137,7 @@ fn forget() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "it can't be reached (its pairing is kept), it's off the network, or there's no record yet",
+        "it can't be reached (its pairing is kept), there's no record yet, or it's a console off",
     )
     .exit(
         Exit::TryAgain,
@@ -188,7 +188,7 @@ fn thermostat() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "it didn't answer, it's off the network, or there's no record yet",
+        "it didn't answer, there's no record yet, or it's a console off",
     )
     .exit(Exit::TryAgain, "it broke off, or put the ask off")
     .exit(Exit::Failed, "the pairing couldn't be opened")
@@ -222,7 +222,7 @@ fn press() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "the TV is asleep or off, or there's no record of the home network yet",
+        "the TV is asleep or off, there's no record of the home network yet, or it's a console off",
     )
     .exit(Exit::TryAgain, "the TV broke off")
     .exit(
@@ -232,11 +232,20 @@ fn press() -> Help {
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }
 
-/// List a TV's apps, saying which is on screen and which are running.
+/// List a TV's apps, saying which is on screen and which are running, or
+/// open or close one.
 fn apps() -> Help {
     Help::new(
         "apps",
-        "the apps a TV has installed, which is on screen and which are running",
+        "the apps a TV has, which is on screen and which run, or open or close one",
+    )
+    .argument(
+        "[act]",
+        "open or close the app named next; nothing lists them",
+    )
+    .argument(
+        "[app...]",
+        "one of its apps, by its name in any case or its id",
     )
     .example(
         "net devices Living apps",
@@ -246,21 +255,37 @@ fn apps() -> Help {
         "net devices Living apps --json",
         "the same, said as net.apps/1",
     )
-    .exit(Exit::Usage, "it isn't a TV")
-    .exit(Exit::NotFound, "no device goes by that name or address")
-    .exit(
-        Exit::Refused,
-        "the TV refused or nobody pressed Allow, or what answered isn't the TV that allowed it",
+    .example(
+        "net devices Living apps open Netflix",
+        "Netflix comes on screen; net.opened/1 with --json",
     )
+    .example(
+        "net devices Living apps close netflix",
+        "Netflix stops; net.closed/1 with --json",
+    )
+    .example(
+        "net devices Living apps open prime video",
+        "an app of two words, named unquoted",
+    )
+    .exit(
+        Exit::Usage,
+        "it isn't a TV, no such act, no app named, or two apps go by the name",
+    )
+    .exit(
+        Exit::NotFound,
+        "no device goes by that name or address, or the TV has no such app",
+    )
+    .exit(Exit::Refused, "the TV refused to open or close it")
     .exit(
         Exit::Unavailable,
-        "the TV is asleep or off, or there's no record of the home network yet",
+        "the TV is asleep, off or not saying it's on, isn't what answers, there's no record of \
+         the home network yet, or it's a console off",
     )
-    .exit(Exit::TryAgain, "the TV broke off")
     .exit(
-        Exit::Failed,
-        "what the TV allowed can't be opened, or what answered doesn't speak as a TV",
+        Exit::TryAgain,
+        "the app didn't stand as asked within 10 s, or the ids it may be went unanswered",
     )
+    .exit(Exit::Failed, "net couldn't write its answer")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }
 
@@ -279,7 +304,7 @@ fn wake() -> Help {
     .exit(Exit::NotFound, "no device goes by that name or address")
     .exit(
         Exit::Unavailable,
-        "the TV didn't wake (on Wi-Fi it needs Power On with Mobile), or there's no record yet",
+        "the TV didn't wake (Wi-Fi: Power On with Mobile), it's a console off, or no record yet",
     )
     .exit(Exit::Failed, "the wake couldn't be sent")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")

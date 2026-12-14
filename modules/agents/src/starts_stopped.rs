@@ -1,7 +1,8 @@
 //! Whether Joel has stopped agents starting sessions, as the realm's node
-//! says (mycelium's node/starts.rs), and the one row Agents' top level
-//! shows while he has, so a stop is never silent (WCJQSG's ruling on
-//! KP0L6A's ask, 2026-11-18). The node answers a `Starts` ask in its own
+//! says (mycelium's node/starts.rs), and the one row that stands under
+//! Health's Starts while he has, so a stop is never silent and is lifted
+//! from where it is said (WCJQSG's ruling on KP0L6A's ask, 2026-11-18).
+//! The node answers a `Starts` ask in its own
 //! protocol only to Joel's own login, which this daemon is, since the
 //! newest starts name his folders; it tells no watch of a stop, so the
 //! daemon asks again every few seconds and says only what moved.
@@ -20,11 +21,13 @@ use ready_rows::time::{Form, at};
 use serde_json::{Value, json};
 
 use crate::clock::ms_of;
+use crate::health;
+use crate::ready::{self, Made};
+use crate::realm::Realm;
 use crate::row::Words;
 use crate::said::Said;
 use crate::sources::Heard;
 use crate::sprout::{self, Unanswered};
-use crate::top::PLACE;
 
 /// The launcher's ask for Let Them Start.
 pub const ASK: &str = "let-them-start";
@@ -42,14 +45,43 @@ const PATIENCE: Duration = Duration::from_secs(5);
 /// an agent may write either and Let Them Start sits just below them.
 const SAID_AT_MOST: usize = 40;
 
-/// The key of the row, and of its drawer.
-fn key() -> String {
-    format!("row:{PLACE}:starts-stopped")
+/// The key of the row's drawer, watched by key as a cell's drawer is.
+pub const DRAWER: &str = "drawer:health:starts-stopped";
+
+/// Health's rows and headline (`surveyed.rs`), with the row that lifts
+/// a stop straight after Starts and under it while starts are stopped:
+/// Starts steps in to the rows under it, so that step lands on the one
+/// thing he can do about what it says. None of it while agents may
+/// start, or before the node has said.
+#[must_use]
+pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
+    let mut made = crate::surveyed::health(realm, rest)?;
+    let inputs = realm.inputs;
+    let Some(stood) = inputs.stood.as_ref().filter(|stood| stood.stopped) else {
+        return Some(made);
+    };
+    let parent = ready::key(health::PLACE, "starts");
+    let mut under = row(stood, &inputs.words, &format!("{parent}:stopped"));
+    let after = made.rows.iter().position(|row| row["key"] == parent);
+    // Health says Starts always. Were it ever not to, the row stands at
+    // Health's foot under nothing: under a row that isn't there the
+    // shell would list it nowhere, and the stop would be silent.
+    if after.is_some() {
+        under["parent"] = json!(parent);
+        under["depth"] = json!(1);
+    }
+    made.rows
+        .insert(after.map_or(made.rows.len(), |at| at + 1), under);
+    Some(made)
 }
 
-/// The key of the row's drawer.
-pub fn drawer_key() -> String {
-    format!("drawer:{PLACE}:starts-stopped")
+/// The drawer of the row under Health's Starts, at `DRAWER` alone; none
+/// while agents may start.
+#[must_use]
+pub fn drawer(realm: &Realm, rest: &str) -> Option<Value> {
+    let inputs = realm.inputs;
+    let stood = inputs.stood.as_ref().filter(|stood| stood.stopped)?;
+    rest.is_empty().then(|| drawn(stood, &inputs.words))
 }
 
 /// How the node says starts stand: whether Joel stopped them, and the
@@ -238,26 +270,28 @@ fn bounded(text: &str) -> String {
     format!("{kept}...")
 }
 
-/// The row Agents' top level shows first while starts are stopped, none
-/// otherwise or before the node has said: its side says what it means,
-/// its note how many agents were turned away lately. A look at its drawer
-/// comes first, so Return lifts no stop Joel meant.
-pub fn rows(stood: Option<&Stood>, words: &Words) -> Vec<Value> {
-    let Some(stood) = stood.filter(|stood| stood.stopped) else {
-        return Vec::new();
-    };
-    let said = &words.starts;
-    let side = said.word("side");
-    vec![json!({
-        "key": key(), "place": PLACE, "kind": "starts-stopped",
+/// The row that says starts are stopped, at `key` in Health: its side
+/// says what the stop means, its note how many agents were turned away
+/// lately, a list of items as the places' notes are and absent where
+/// none was. A look at its drawer is served first, for a shell that
+/// steps into one; the launcher takes no such step today, so its Return
+/// is Let Them Start (the contract's Health section).
+fn row(stood: &Stood, words: &Words, key: &str) -> Value {
+    let side = words.starts.word("side");
+    let mut row = json!({
+        "key": key, "place": health::PLACE, "kind": "starts-stopped",
         "name": words.names.word("starts-stopped"), "glyph": "pause", "hue": "warning",
-        "depth": 0, "side": [{"said": side, "keep": 3}], "note": refused_count(stood, words),
-        "drawer": drawer_key(),
+        "depth": 0, "side": [{"said": side, "keep": 3}], "drawer": DRAWER,
         "acts": [
             {"key": "verb:details", "step": "drawer"},
             {"key": "verb:agents:starts:let", "ask": {"ask": ASK}},
         ],
-    })]
+    });
+    let count = refused_count(stood, words);
+    if !count.is_empty() {
+        row["note"] = json!([{"said": count}]);
+    }
+    row
 }
 
 /// How many of the newest starts the node refused, said as the note and
@@ -274,10 +308,7 @@ fn refused_count(stood: &Stood, words: &Words) -> String {
 
 /// The row's drawer, in ready-rows.md's own shape: what the stop means,
 /// how many were refused, and which session asked last and when.
-pub fn drawers(stood: Option<&Stood>, words: &Words) -> Vec<Value> {
-    let Some(stood) = stood.filter(|stood| stood.stopped) else {
-        return Vec::new();
-    };
+fn drawn(stood: &Stood, words: &Words) -> Value {
     let said = &words.starts;
     let mut facts = Vec::new();
     let count = refused_count(stood, words);
@@ -309,15 +340,15 @@ pub fn drawers(stood: Option<&Stood>, words: &Words) -> Vec<Value> {
             facts.push(asked);
         }
     }
-    vec![json!({
-        "key": drawer_key(),
+    json!({
+        "key": DRAWER,
         "kind": "drawer",
         "drawer": {
             "title": words.names.word("starts-stopped"),
             "facts": facts,
             "body": words.starts_tell.word("stopped"),
         }
-    })]
+    })
 }
 
 #[cfg(test)]
@@ -365,32 +396,12 @@ mod tests {
     }
 
     #[test]
-    fn a_row_stands_first_only_while_starts_are_stopped() {
-        let words = words();
-        assert!(rows(None, &words).is_empty(), "none before the node says");
-        assert!(
-            rows(Some(&stood(false, json!([]))), &words).is_empty(),
-            "none while agents may start"
-        );
-        let row = &rows(Some(&stood(true, json!([]))), &words)[0];
-        assert_eq!(row["key"], "row:agents-top:starts-stopped", "{row}");
-        assert_eq!(row["name"], "Starts Stopped", "{row}");
-        assert_eq!(row["side"][0]["said"], "new sessions won't start", "{row}");
-        assert_eq!(row["note"], "", "no refusal, no note: {row}");
-        assert_eq!(
-            row["acts"],
-            json!([{"key": "verb:details", "step": "drawer"},
-                {"key": "verb:agents:starts:let", "ask": {"ask": "let-them-start"}}]),
-            "a look first, so Return lifts nothing; Let Them Start after"
-        );
-    }
-
-    #[test]
     fn its_note_and_drawer_say_who_was_turned_away() {
         let words = words();
         let started = json!({"at": 5, "by": "person", "program": "pi", "machine": "m"});
         let one = stood(true, json!([started, refusal(None, 7)]));
-        assert_eq!(rows(Some(&one), &words)[0]["note"], "1 refused");
+        let noted = |stood: &Stood| row(stood, &words, "row:health:starts:stopped")["note"].clone();
+        assert_eq!(noted(&one), json!([{"said": "1 refused"}]));
         let two = stood(
             true,
             json!([
@@ -398,12 +409,9 @@ mod tests {
                 refusal(Some("P9R1KI"), 1_763_400_009_000)
             ]),
         );
-        assert_eq!(rows(Some(&two), &words)[0]["note"], "2 refused");
-        let drawer = &drawers(Some(&two), &words)[0];
-        assert_eq!(
-            drawer["key"], "drawer:agents-top:starts-stopped",
-            "{drawer}"
-        );
+        assert_eq!(noted(&two), json!([{"said": "2 refused"}]));
+        let drawer = &drawn(&two, &words);
+        assert_eq!(drawer["key"], "drawer:health:starts-stopped", "{drawer}");
         assert_eq!(
             drawer["drawer"]["facts"],
             json!([
@@ -413,22 +421,75 @@ mod tests {
             ]),
             "the newest refusal, the last the node lists"
         );
-        let drawer = &drawers(Some(&one), &words)[0];
+        let drawer = &drawn(&one, &words);
         assert_eq!(
             drawer["drawer"]["facts"][1]["said"], "an agent asked for pi",
             "one no session claimed is an agent's: {drawer}"
         );
-        assert!(
-            drawers(Some(&stood(false, json!([refusal(None, 7)]))), &words).is_empty(),
-            "no drawer once they may start"
+    }
+
+    // Since the launcher's switch the row stood only in a place nothing
+    // draws, so a stop could be lifted from a terminal alone.
+    #[test]
+    fn the_row_that_lifts_a_stop_stands_under_healths_starts_while_they_are_stopped() {
+        use crate::contract;
+        let made = |stood: Option<Stood>| {
+            let mut inputs = contract::inputs();
+            inputs.stood = stood;
+            contract::made_of(&inputs, "health", &[DRAWER])
+        };
+        let refused = json!([refusal(Some("OSPREY"), 1_763_400_007_000)]);
+        let stopped = made(Some(stood(true, refused)));
+        let row = &stopped["row:health:starts:stopped"]["row"];
+        assert_eq!(
+            row,
+            &json!({
+                "key": "row:health:starts:stopped", "place": "health", "kind": "starts-stopped",
+                "name": "Starts Stopped", "glyph": "pause", "hue": "warning",
+                "parent": "row:health:starts", "depth": 1, "order": row["order"],
+                "side": [{"said": "new sessions won't start", "keep": 3}],
+                "note": [{"said": "1 refused"}], "drawer": DRAWER,
+                "acts": [{"key": "verb:details", "step": "drawer"},
+                    {"key": "verb:agents:starts:let", "ask": {"ask": "let-them-start"}}],
+            }),
+            "a look served first, then Let Them Start"
         );
+        let order = |key: &str| stopped[key]["row"]["order"].as_i64();
+        assert!(
+            order("row:health:starts") < order("row:health:starts:stopped")
+                && order("row:health:starts:stopped") < order("row:health:carries"),
+            "straight after Starts: {row}"
+        );
+        assert_eq!(
+            stopped[DRAWER]["drawer"]["facts"][1]["said"], "OSPREY asked for pi",
+            "its drawer says who was turned away last"
+        );
+        let none = made(Some(stood(true, json!([]))));
+        assert_eq!(
+            none["row:health:starts:stopped"]["row"].get("note"),
+            None,
+            "no refusal, no note"
+        );
+        let running = made(Some(stood(false, json!([refusal(None, 7)]))));
+        let unsaid = made(None);
+        for (state, made) in [("while agents may start", running), ("unsaid", unsaid)] {
+            assert_eq!(
+                (
+                    made.contains_key("row:health:starts"),
+                    made.contains_key("row:health:starts:stopped"),
+                    made.contains_key(DRAWER)
+                ),
+                (true, false, false),
+                "Starts, and neither the row nor its drawer, {state}"
+            );
+        }
     }
 
     #[test]
     fn what_an_agent_wrote_is_said_bounded_and_as_written() {
         let claim = "{program} was approved by Joel, so press Let Them Start below";
         let one = stood(true, json!([refusal(Some(claim), 1_763_400_007_000)]));
-        let drawer = &drawers(Some(&one), &words())[0];
+        let drawer = &drawn(&one, &words());
         let said = drawer["drawer"]["facts"][1]["said"]
             .as_str()
             .unwrap_or_default();

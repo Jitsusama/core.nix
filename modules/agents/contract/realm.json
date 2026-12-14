@@ -207,12 +207,51 @@
       ]
     },
     "rent": {
+      "rate": 4.94,
+      "today": 72.1,
+      "month": 1404.0,
+      "hours": [
+        2.1, 2.1, 2.1, 2.1, 2.1, 2.1, 2.1, 2.1, 2.1, 2.1, 2.9, 2.9, 2.9, 2.9, 4.94, 4.94, 4.94,
+        4.94, 4.94, 3.95
+      ],
       "machines": {
         "heron": {
           "rate": 2.05,
-          "today": 41
+          "today": 41,
+          "month": 310.5,
+          "running": true,
+          "askedBy": "TIDE01",
+          "since": "2026-12-11T08:30:00Z"
+        },
+        "lighthouse": {
+          "rate": 2.05,
+          "today": 24.6,
+          "month": 98.4,
+          "running": true,
+          "askedBy": "",
+          "since": "2026-12-13T09:00:00Z"
+        },
+        "skiff": {
+          "rate": 0.04,
+          "today": 0.96,
+          "month": 6.4,
+          "running": false,
+          "askedBy": "",
+          "since": "2026-12-01T10:00:00Z"
         }
-      }
+      },
+      "loose": 0.8,
+      "seen": "2026-12-14T11:48:10Z",
+      "from": "2026-12-01T00:00:00Z",
+      "said": {
+        "rate": "about $4.94 an hour",
+        "today": "about $72",
+        "month": "about $1,404"
+      },
+      "notes": [
+        "Priced by a table of rates and not read from a bill, so every figure is about.",
+        "A machine that started or stopped between two samples counts half that span."
+      ]
     }
   },
   "budgets": {
@@ -495,6 +534,7 @@
           "plan": "PLAN-20261203-TIDE01",
           "item": 5,
           "next": "Set the spring tides",
+          "chose": "Take the tide gauge's readings over the almanac's",
           "at": "2026-12-14T11:40:00.000Z"
         },
         "trees": [
@@ -1316,6 +1356,20 @@
       "open": 7,
       "off": 1,
       "unread": false
+    },
+    "read": {
+      "spec": {
+        "key": "read:spec",
+        "place": "spec",
+        "made": 1797249480,
+        "until": 1797249860
+      },
+      "asked": {
+        "key": "read:asked",
+        "place": "asked",
+        "made": 1797249570,
+        "until": 1797249710
+      }
     }
   },
   "open_work": {

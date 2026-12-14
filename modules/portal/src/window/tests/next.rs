@@ -4,6 +4,8 @@ use crossterm::event::KeyEventKind;
 
 use super::*;
 
+mod asked;
+
 #[test]
 fn alt_n_inside_a_cell_opens_the_next_that_needs_him_with_the_keys_the_window_s() {
     let mut opened = opened_in(ONCE, (60, 15));
@@ -416,4 +418,47 @@ fn a_cell_that_needs_him_says_what_it_asks_as_it_is_opened_until_his_next_key() 
     let line = &opened.rows()[13];
     assert!(in_normal(&opened), "the keys aren't the window's: {line:?}");
     assert_eq!(at_right(line), "W 2");
+}
+
+/// Twice in a quarter of an hour (14 December 2026) he came to a
+/// cell that waited on him and typed his answer with the keys
+/// still the window's: its first letters went to chords that are
+/// not here. The row names the key that types to the cell after
+/// what the cell asks as he comes to it. A key refused over it
+/// says what his editor says, as it did, with nothing after it.
+#[test]
+fn a_cell_that_waits_on_him_names_the_key_that_types_to_it_as_he_comes_to_it() {
+    let types = "i types to the cell";
+    let mut opened = opened_in(ONCE, (80, 15));
+    opened.until("ready");
+    opened.gives();
+    let mut lanes = says("NEARBY", "lanes Are Woven", "needs-you");
+    lanes["asks"] = json!("Weave them now?");
+    node_says(&mut opened, &[lanes]);
+    opened.waits(&[]);
+    let mut at = Instant::now() + Duration::from_secs(60);
+    opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
+    opened.hears_joined(
+        "NEARBY",
+        "echo at NEARBY; read -r a; echo got [$a]; sleep 30",
+    );
+    opened.until("at NEARBY");
+    let asks = format!("Weave them now? \u{b7} {types}");
+    assert_eq!(under(&opened), asks, "the ask as he comes to its cell");
+    // A letter that would change the page, and a chord that is
+    // none of the window's: each says what it said, and no more.
+    let unchanged = "E21: Cannot make changes, 'modifiable' is off";
+    for (keys, said) in [("x", unchanged), ("dx", "d x not here")] {
+        for letter in keys.chars() {
+            at += Duration::from_secs(1);
+            opened.pressed_at(KeyCode::Char(letter), at);
+        }
+        assert_eq!(under(&opened), said, "what {keys} is refused with");
+        assert!(in_normal(&opened), "{keys} took the keys from the window");
+    }
+    // And the key named does type to the cell.
+    at += Duration::from_secs(1);
+    opened.pressed_at(KeyCode::Char('i'), at);
+    typed_at(&mut opened, "now", at + Duration::from_secs(1));
+    opened.until("got [now]");
 }

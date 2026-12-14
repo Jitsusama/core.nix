@@ -222,6 +222,13 @@ QtObject {
         Expect.same("a time worded into its words",
             Ready.itemSaid({ at: morning, as: "moment", said: "since {time}" }, now, said),
             "since 09:05");
+        // An answer's fact is the cell's own words, then the daemon's place for when it
+        // came: a cell that says {time} itself is quoted as it said it (a council,
+        // 2026-12-14).
+        Expect.same("a time is worded into the last place its words hold for one",
+            Ready.itemSaid({ at: morning, as: "moment",
+                said: "It says closed {time} on its row \u00b7 {time}" }, now, said),
+            "It says closed {time} on its row \u00b7 09:05");
         Expect.same("a time whose words hold no place for it is said alone",
             Ready.itemSaid({ at: morning, as: "moment", said: "since" }, now, said), "09:05");
         Expect.same("a note of words is said as it is",
@@ -304,12 +311,49 @@ QtObject {
             title: "Ada Lovelace",
             prose: "yes"
         }, now, said), { title: "Ada Lovelace", facts: [], body: "" });
+        // A cell's while it asks him: its name whole over its ask, which is cut to its
+        // lines at rest, and a landing's that asks, whole with its prose.
+        Expect.same("a drawer whose title is whole says so", Ready.drawerOf({
+            title: "A Quest Named at Length",
+            body: "Which way?",
+            prose: true,
+            wholeTitle: true
+        }, now, said), {
+            title: "A Quest Named at Length",
+            facts: [],
+            body: "Which way?",
+            prose: true,
+            wholeTitle: true
+        });
+        Expect.same("a drawer shown whole says so", Ready.drawerOf({
+            title: "A Landing",
+            prose: true,
+            whole: true
+        }, now, said), { title: "A Landing", facts: [], body: "", prose: true, whole: true });
         // An emoji's: its code points are raw, folded behind za.
         const code = [{ label: "Code Points", value: "U+1F469 U+200D U+1F4BB" }];
         Expect.same("a drawer keeps its nerdy bits", Ready.drawerOf({
             title: "Woman technologist",
             nerd: code
         }, now, said), { title: "Woman technologist", facts: [], body: "", nerd: code });
+        // The agents daemon's three drawers, a cell's, a network's and a
+        // machine's, fold facts: one shape wherever a fact sits, so a time
+        // behind the fold is worded as one in front is (B3QV1X, 2026-12-14).
+        const changed = new Date(2026, 10, 11, 9, 5).getTime();
+        const folds = (title, nerd) => Ready.drawerOf({ title, nerd }, now, said).nerd;
+        Expect.same("a cell's fold is its facts, one that identifies kept so",
+            folds("Tide Tables", [{ name: "Model", said: "claude-opus-5" },
+                { name: "Session", said: "s-tide01", identifies: true }]),
+            [{ label: "Model", value: "claude-opus-5" },
+                { label: "Session", value: "s-tide01", identifies: true }]);
+        Expect.same("a network's fold words when it last changed",
+            folds("Reef Survey", [{ name: "Shape", said: "working together" },
+                { name: "Last Changed", as: "moment", at: changed }]),
+            [{ label: "Shape", value: "working together" },
+                { label: "Last Changed", value: "09:05" }]);
+        Expect.same("a machine's fold is its facts",
+            folds("heron", [{ name: "Name", said: "heron" }]),
+            [{ label: "Name", value: "heron" }]);
         const items = [{ said: "in ~/Videos/Recordings", keep: 2, path: "~/Videos/Recordings" },
             { said: "video", keep: 1 }];
         const shown = Ready.drawerOf({
@@ -942,6 +986,19 @@ QtObject {
             [true, true]);
         Expect.same("a found row served whole with no order, or a drawer, leaves it standing",
             Found.reranks(["a"], ["a"], ["far", "drawer:taken:a"]), false);
+        // A search that finds among more than its watch's rows is asked again as they
+        // move, and its answer is drawn only where it found something else.
+        const cell = side => ({ keys: ["c"], rows: { c: { name: "Cell", side: side } } });
+        const stood = Found.foundOf("ce", cell("moving"));
+        Expect.same("an answer asked again that found the same is the same, and one whose "
+            + "row reads otherwise, that found another or none, or more past them, isn't",
+            [Found.same(stood, Found.foundOf("ce", cell("moving"))),
+                Found.same(stood, Found.foundOf("ce", cell("quiet"))),
+                Found.same(stood, Found.foundOf("ce", { keys: ["c", "d"], rows: {} })),
+                Found.same(stood, Found.foundOf("ce", { keys: [] })),
+                Found.same(stood, Found.foundOf("ce",
+                    Object.assign(cell("moving"), { found: 60 })))],
+            [true, false, false, false, false]);
     }
 
     // The find's head counted the rows a steadying refresh kept dimmed

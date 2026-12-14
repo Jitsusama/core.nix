@@ -34,7 +34,7 @@ pub(super) fn agents_resumed_their_most(skiff: &Shared<Memory>) {
 /// When there is room for the start the failed carry of HARBOR's
 /// session ordered at `began` is owed here, as each line of skiff's
 /// record that says the limits paced it says, in the record's order.
-fn machines_kept(skiff: &Shared<Memory>, began: jiff::Timestamp) -> Vec<jiff::Timestamp> {
+fn times_kept(skiff: &Shared<Memory>, began: jiff::Timestamp) -> Vec<jiff::Timestamp> {
     let kept = fs::read_to_string(&skiff.carries).expect("its record reads");
     (kept.lines())
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
@@ -64,9 +64,9 @@ async fn return_paced(dir: &Path) -> (Shared<Memory>, jiff::Timestamp) {
 /// The one time skiff's record says there is room for the start
 /// that carry is owed.
 fn room_kept(skiff: &Shared<Memory>, began: jiff::Timestamp) -> jiff::Timestamp {
-    let rooms = machines_kept(skiff, began);
-    let [room] = rooms.as_slice() else {
-        panic!("its record keeps once that its session is owed a start here: {rooms:?}");
+    let times = times_kept(skiff, began);
+    let [room] = times.as_slice() else {
+        panic!("its record keeps once that its session is owed a start here: {times:?}");
     };
     *room
 }
@@ -202,7 +202,7 @@ async fn a_look_before_there_is_room_asks_nothing_and_the_look_at_it_brings_it_b
     );
     assert_eq!(told_kept(&skiff, began), 1, "and tells nobody again");
     assert_eq!(
-        machines_kept(&skiff, began),
+        times_kept(&skiff, began),
         [room],
         "and keeps nothing more of it"
     );
@@ -228,7 +228,7 @@ async fn a_look_before_there_is_room_asks_nothing_and_the_look_at_it_brings_it_b
         asked.text
     );
     assert_eq!(
-        (told_kept(&skiff, began), machines_kept(&skiff, began)),
+        (told_kept(&skiff, began), times_kept(&skiff, began)),
         (2, vec![room]),
         "the record keeps that it was done, and that it is owed no more"
     );
@@ -261,7 +261,7 @@ async fn a_return_paced_again_as_it_is_asked_is_kept_owed_again_and_nobody_is_to
         "nobody is told of it a second time"
     );
     assert_eq!(
-        machines_kept(&skiff, began),
+        times_kept(&skiff, began),
         [room],
         "its record says once that it is owed a start, and gains no line as it is paced again"
     );
@@ -299,7 +299,7 @@ async fn a_return_paced_again_is_asked_at_the_first_whole_minute_the_limits_have
          after the limits have room, takes a failure as its own to act on"
     );
     assert_eq!(
-        (told_kept(&skiff, began), machines_kept(&skiff, began)),
+        (told_kept(&skiff, began), times_kept(&skiff, began)),
         (1, vec![room]),
         "nobody is told again, and the record keeps the first minute and no line more"
     );
@@ -437,7 +437,7 @@ async fn a_return_the_stop_held_that_the_limits_then_pace_says_so_in_the_log_and
         "the limits stand, so no holder is given anything"
     );
     assert_eq!(
-        (told_kept(&skiff, began), machines_kept(&skiff, began)),
+        (told_kept(&skiff, began), times_kept(&skiff, began)),
         (1, vec![room]),
         "nobody is told again, and it is kept as owed its start from that minute"
     );
@@ -476,7 +476,7 @@ async fn a_look_while_the_persons_stop_stands_asks_nothing_of_a_paced_return() {
     );
     assert_eq!(told_kept(&skiff, began), 1, "and tells nobody again");
     assert_eq!(
-        machines_kept(&skiff, began),
+        times_kept(&skiff, began),
         [room],
         "and keeps nothing more of it"
     );
@@ -495,7 +495,7 @@ async fn a_look_while_the_persons_stop_stands_asks_nothing_of_a_paced_return() {
         "told of twice in all: as it failed, and once it was brought back"
     );
     assert_eq!(
-        machines_kept(&skiff, began),
+        times_kept(&skiff, began),
         [room],
         "and kept as owed a start the once"
     );

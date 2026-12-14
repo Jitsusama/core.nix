@@ -1,0 +1,102 @@
+//! A buffer whose session ended, as the window learns of it: said
+//! on the row under the line once, whichever buffer he is on, and
+//! told the journal, as is a buffer taken off the list. The list
+//! keeps such a buffer and its row says how long ago it ended, but
+//! he was told of an end only where he was looking at that very
+//! buffer: of the 17 cells he had looked at that lived no more (his
+//! portal's journal, 2026-12-11 to 14), 13 were last named as he
+//! left them for another, and nothing after said that they ended
+//! or which buffers came and went (Joel, 2026-12-14: "i had a
+//! number of cells that left ostiole … and i have no clue why").
+
+use std::io::Write;
+
+use crate::buffers::Became;
+use crate::window::Window;
+
+/// What the journal is told of a buffer whose session ended.
+const ENDED: &str = "its session ended";
+
+/// What the journal is told of a buffer taken off the list.
+const UNLISTED: &str = "taken off the list";
+
+impl<Out: Write> Window<Out> {
+    /// The buffers whose sessions the node says ended, by their
+    /// addresses. One whose cell the node holds again is none: what
+    /// became of it is forgotten as it is seen held. Nor is one the
+    /// node says is to come: a machine that starts again ends every
+    /// session it ran, and its node says of each it brings back
+    /// both that it ended and that it waits or was asked for.
+    pub(in crate::window::finding) fn ended(&self) -> Vec<String> {
+        let ended = |address: &&str| {
+            let became = self.buffers.was(address).and_then(|was| was.became);
+            matches!(became, Some(Became::Ended(_))) && !self.comes_back(address)
+        };
+        let listed = self.buffers.addresses().filter(ended);
+        listed.map(str::to_owned).collect()
+    }
+
+    /// Whether he watched the session of the buffer at `address`
+    /// end: its join ended under this window, which turned from it
+    /// since or shows it still, waiting for it to begin again. The
+    /// node's word of the end comes on either side of that turn.
+    fn watched(&self, address: &str) -> bool {
+        let turned = &self.rejoins.lapsed;
+        self.cell.address == address || turned.iter().any(|from| from == address)
+    }
+
+    /// Says the buffers that ended since those `before` did: each
+    /// to the journal, and on the row under the line where no note
+    /// stands there, one by its name and the number that says what
+    /// it was, more by how many. One he watched end ([`watched`])
+    /// was said as its join ended, which was his look at it; a
+    /// look at one that ended `before` and stands so no more is
+    /// forgotten.
+    ///
+    /// [`watched`]: Self::watched
+    pub(in crate::window::finding) fn says_ended(&mut self, before: &[String]) {
+        self.rejoins.looked.keeps(before);
+        let since = |address: &String| !before.contains(address);
+        let ended: Vec<String> = self.ended().into_iter().filter(since).collect();
+        for address in &ended {
+            self.tells_of_buffer(address, ENDED);
+            if self.watched(address) {
+                self.rejoins.looked.looks(address);
+            }
+        }
+        let unsaid = |address: &&String| !self.watched(address);
+        let unsaid: Vec<&String> = ended.iter().filter(unsaid).collect();
+        if self.modes.note.is_some() {
+            return;
+        }
+        match unsaid.as_slice() {
+            [] => {}
+            [address] => {
+                let ended = format!("{} ended", self.called(address));
+                let number = self.buffers.number(address).unwrap_or_default();
+                self.notes(&[&ended, &format!(":b {number} says what it was")]);
+            }
+            several => {
+                let ended = format!("{} buffers ended", several.len());
+                self.notes(&[&ended, ":ls lists them"]);
+            }
+        }
+    }
+
+    /// Takes the buffer at `address` off the list, the journal told
+    /// which, and says the number it had, where it was listed.
+    pub(super) fn takes_off(&mut self, address: &str) -> Option<u32> {
+        self.tells_of_buffer(address, UNLISTED);
+        self.buffers.deleted(address)
+    }
+
+    /// Tells the journal what became of the buffer at `address`, by
+    /// its number and what it was called, while it is listed.
+    fn tells_of_buffer(&self, address: &str, how: &str) {
+        if let Some(number) = self.buffers.number(address) {
+            let was = self.buffers.was(address);
+            let name = was.map_or("", |was| was.name.as_str());
+            self.journal.buffer(number, (address, name), how);
+        }
+    }
+}

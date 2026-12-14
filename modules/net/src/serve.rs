@@ -15,11 +15,13 @@
 //!   record's, and its `rank` is its place in net's order, worst first
 //!   from 0, since a watch is told records by key.
 //!
+//! A game console off the network is an `away` record, keyed by its id as
+//! its device's is, so a watch sees a console put away leave as a device
+//! and come back as away, with when it was last on.
+//!
 //! The record's `collected_at` isn't served: each record carries its own
 //! time where it has one, a device's and a source's `read_at` and the
-//! internet's `measured_at`. Nor is its `offline`, the game consoles off
-//! the network, which the file and the command line alone say: a watch
-//! sees a console put away leave as its device record goes.
+//! internet's `measured_at`.
 //!
 //! The uplink, who fills this machine's own upload (src/uplink), is one
 //! record more, read every few seconds and only while it's watched, since
@@ -41,7 +43,9 @@ use crate::model::{Network, SourceState};
 /// The daemon as its clients know it.
 pub const DOMAIN: Domain = Domain {
     name: "net",
-    kinds: &["device", "link", "source", "internet", "concern", "uplink"],
+    kinds: &[
+        "device", "link", "source", "internet", "concern", "away", "uplink",
+    ],
     sole: &["internet", "uplink"],
     named_only: &[],
 };
@@ -142,6 +146,9 @@ pub fn records(network: &Network) -> Vec<Value> {
         fields["concern"] = own;
         fields["rank"] = json!(rank);
         records.push(record("concern", &key, &fields));
+    }
+    for off in &network.offline {
+        records.push(record("away", &format!("away:{}", off.id), off));
     }
     records
 }
@@ -312,6 +319,7 @@ mod tests {
         before.devices.retain(|device| device.source != eero::NAME);
         before.links = unread.links;
         before.internet = unread.internet;
+        before.offline = unread.offline;
         for source in &mut before.sources {
             if source.name == eero::NAME {
                 *source = unread.source.clone();
@@ -401,7 +409,7 @@ mod tests {
             links: read_back(&house, "link"),
             internet: read_back(&house, "internet").into_iter().next(),
             concerns: Vec::new(),
-            offline: Vec::new(),
+            offline: read_back(&house, "away"),
         };
         crate::room::work_out(&mut network);
         for device in &network.devices {
@@ -444,6 +452,28 @@ mod tests {
             house["before_eero"], otherwise,
             "the house's round before eero has written isn't as net would tell it; \
              {BLESS} if that's meant"
+        );
+    }
+
+    #[test]
+    fn a_console_off_the_network_is_an_away_record_keyed_by_its_id() {
+        let network = network();
+        let records = records(&network);
+        let away: Vec<&Value> = records.iter().filter(|r| r["kind"] == "away").collect();
+        assert_eq!(
+            away.len(),
+            network.offline.len(),
+            "a record for each console off"
+        );
+        let console = keyed(&records, "away:mac:02:00:00:00:00:18");
+        assert_eq!(
+            (&console["name"], &console["since"], &console["roles"]),
+            (
+                &json!("game console 2"),
+                &json!(1_794_087_507),
+                &json!(["game-console"])
+            ),
+            "the console off isn't told as net keeps it: {console}"
         );
     }
 

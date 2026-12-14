@@ -296,13 +296,17 @@ How this repository keeps Joel's repository standard:
   whole, green, its build's log holding `Compiling mycelium v`, on
   a merge of the head as it stands; git merges the head with the
   newer main with no conflict and each file's id over that merge is
-  its id at the head; in each file both moved since the run, no line
-  main changed lies ten lines or fewer from one the head changed,
-  but for two changes in `PROTOCOL.md`, `RETRIES.md` or a page
-  under `protocol/` that are each rows of a table or that a blank
-  line parts, which are passed over and counted; no name and no
-  quoted string the head takes out or rewords under this folder is
-  in a line main added under it since; and
+  its id at the head; in each file both moved since the run that is
+  no page, no line main changed lies ten lines or fewer from one the
+  head changed; a page under this folder is set aside from that
+  reading, and where both moved one a case reads (`PROTOCOL.md`,
+  `RETRIES.md`, a page under `protocol/` or `tests/calls.md`) its
+  writer runs the pages' programs ready names again on the merge's
+  tree, and nothing else for it; no name the head takes out of this
+  folder's Rust, and no quoted string it takes out or rewords under
+  this folder, is in a line main added under it since, a name being
+  looked for in no page and counted as taken out only where no Rust
+  here defines it still; and
   `cargo check --all-targets` from this folder ends 0 on the newer
   merge's tree.
   `MERGED_RUN_MAIN=SHA merge-net ready HEAD`, SHA the whole id of the

@@ -109,13 +109,14 @@ watch is told only what moved:
 - `concern:<concern>:<device>[:<on>][:<other>]`: what's worth a look, its
   own kind as `concern`, since `kind` is the record's, and its `rank`, its
   place worst first from 0, since a watch hears records in key order.
+- `away:<id>`: a game console off the network, as the record's `offline`
+  keeps it, with `since`, when it was last on, so a watch sees a console
+  put away leave as a device and come back as away.
 - `uplink`: who fills this machine's own upload, served only while it's
   watched, and only on Linux ([The Uplink](#the-uplink)).
 
 The record's `collected_at` isn't served: a device and a source carry
-their own `read_at`, and the internet its `measured_at`. Nor is its
-`offline`, which the file and the command line alone say, so a watch
-sees a console put away leave as its device goes. Health says each
+their own `read_at`, and the internet its `measured_at`. Health says each
 source's state, with its reason when it isn't answering.
 Each minute it also appends the figures that swing, each channel's losses
 and each radio's busy share, to `$XDG_STATE_HOME/net/day.jsonl`, and
@@ -218,19 +219,29 @@ the service to look at, and eero's devices stay as last read.
   asks a sweep left to make again, so a TV that owns to its apps only
   once awake is found within minutes and one that never does costs seven
   sweeps an hour, the hourly one among them; a doubling sweep that
-  finds apps starts the hour over, as does a list of apps it owned to
-  coming back empty, but not asks a sweep left to make again answered
-  later. A failed look at a TV keeping apps as its own, or asks a
-  sweep left to make again, counts toward the hour, so one that says
-  nothing of those few is swept whole within it; at a TV owning to
-  none and holding none it isn't counted, since that count is when
-  it's next swept, so one whose sweeps keep failing is swept each
-  minute until one answers, at most a second or two of asks, as a TV
-  never looked at is. Each look between asks
+  finds apps and hears of every one starts the hour over, as does a
+  list of apps it owned to coming back empty, but not asks a sweep left
+  to make again answered later; a doubling sweep of one holding asks to
+  make again asks those first in time, so a TV still slow carries the
+  cut-short sweep on, and while it finds no app holds none of the rest
+  it leaves unasked, since it said it hasn't those, so a sweep needing
+  three looks asks each app once. One that finds an app holds them all
+  and asks them again the next minute, since the TV, awake now, may
+  have said it hasn't them just as it woke; an ask that failed is held
+  whatever it finds, and what it keeps stays in the TV's own order. A
+  failed
+  look at a TV keeping apps as its own, or asks a sweep left to make
+  again, counts toward the hour, so one that says nothing of those few
+  is swept whole within it; a failed look at a doubling sweep of one
+  owning to none isn't counted, since that count is when it's next
+  swept, so one whose sweeps keep failing is swept each minute until
+  one answers, at most a second or two of asks, as a TV never looked
+  at is. Each look between asks
   after only those not answered already,
   so a minute on an input costs one ask an app it has, and an app
   installed while it stays on is found within the hour. A look asks
-  four at a time and starts no ask past five seconds, its two rounds
+  four at a time, in the order it holds them, each of four shares
+  taking every fourth, and starts no ask past five seconds, its two rounds
   of asks sharing them; once every one of a round's four has failed
   with nothing answered, as a TV in standby answers nothing, that
   round asks no more, so a silent TV costs each round a second's wait,
@@ -270,9 +281,11 @@ the service to look at, and eero's devices stay as last read.
   machine as away (at its start, the record a daemon before it left,
   as far as its sources carry an outage: five minutes, past a restart
   after a failed round), or while two rounds running have heard
-  neither the modem nor the switch, or none has in the last three
+  neither the modem nor a new report from the switch, or none has in
+  the last three
   minutes by the wall clock, as at a boot away before any record says
-  so or a lid closed at home opened elsewhere, such a page is refused
+  so or a lid closed at home five minutes or more opened elsewhere, such
+  a page is refused
   whether the TV was heard as itself or not, said as met away, so a
   cabled TV is taken as it answers only at home, and nothing such a
   round hears is kept. The journal says once each time rounds turn to
@@ -290,10 +303,14 @@ the service to look at, and eero's devices stay as last read.
   cabled TV for the round, so at home it comes only after two rounds
   hearing neither, or a first round after a wake, or after a start
   whose record heard neither in the last three minutes, that misses
-  the modem. A move to another network with the lid open is met as
-  home for that one round, as the report the switch's reader wrote
-  before it is a miss once taken; a reader slower than two rounds
-  while the modem is down costs a round met away. Away is judged by
+  the modem. A move to another network, or a wake elsewhere from a lid
+  shut under five minutes, is met as home for two rounds at most while
+  one daemon runs (each restart between takes its record's hearing
+  again, so holds one more round for each, while within five minutes
+  of the report's stamp): a report the switch's reader wrote
+  after the last round at home is heard once, and the round after it
+  is a hiccup; a reader slower than two rounds while the modem is down
+  costs a round met away, said as no new report heard. Away is judged by
   the modem and the switch,
   so a network elsewhere that answers JSON at the modem's address
   reads as home. A record dated ahead of the clock says nothing at the
@@ -346,7 +363,7 @@ devices stay.
 
 ## The TV's Remote
 
-`net devices NAME press KEY`, `net devices NAME apps` and
+`net devices NAME press KEY`, `net devices NAME apps [open|close APP]` and
 `net devices NAME wake` (`src/television/`) act on a device the record names a television, or
 one whose hardware address has a kept file, since a TV in standby says
 nothing on its page and the daemon may have started since it last did.
@@ -355,9 +372,10 @@ an agent asked to presses a key. A key goes to the TV's first IPv4
 address in the record. They answer `net.pressed/1` (`device`, `key`,
 `allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
 `running` and `on_screen`, and `unsaid`, how many of the apps net
-knows the TV didn't say either way of) and `net.woken/1` (`device`,
-`heard`) under
-`--json`.
+knows the TV didn't say either way of), `net.opened/1` and
+`net.closed/1` (`device`, `app`, its id, `name`, `already`, whether it
+stood as asked so nothing was sent, and `settled`, always true, since an
+act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `heard`) under `--json`.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
   a TV saying `TokenAuthSupport` takes them. Only the fourteen words in
@@ -397,8 +415,37 @@ knows the TV didn't say either way of) and `net.woken/1` (`device`,
   says how many it didn't say either way of, refused, cut short or not
   reached in time. Away from home nothing is asked. They're said with
   the app on screen first, then those running, then the rest by name.
-  An app not in the list isn't found, and opening or closing one isn't
-  offered yet.
+  An app not in the list isn't found.
+- `apps open APP` and `apps close APP` (`television/open.rs`) take no
+  channel and no Allow either: the same page opens its app on a POST and
+  closes it on a DELETE. Away from home, by the record, nothing is
+  asked. Otherwise the TV's own page is read first, given two seconds
+  as the daemon gives it and asked once more if unanswered, and nothing
+  more is asked unless it gives the hardware address eero lists the TV
+  by and says it's on, so a box given its address on another network
+  before the record says so, or at home since, is sent nothing. It's
+  read again just before the act goes, as the sweep may take seconds.
+  A box answering it with a status isn't the TV; a page saying no power
+  is refused as not saying it's on, apart from one saying standby; a
+  cabled TV, saying only its Wi-Fi address, is refused, as the daemon
+  doesn't look at one. The app is named by its name, in any case, or
+  its id, and looked for among those the TV says it has, listed as
+  above, so only an id it owns to is sent. Ids `apps.txt` lists under
+  one name are one app's, so the one on screen, else running, else the
+  first is taken; two apps of one name otherwise are refused, naming
+  each id. A word not found exits `TryAgain` only while an id it may be
+  (itself, or one listed under the name) went unanswered, as on a TV
+  just woken, so a typo never asks for a retry. One already on screen,
+  or neither running nor on screen, is said so with nothing sent. The
+  act is reached within a second and given five to answer, as a TV may
+  answer once an app begins to start. Its page is then read every half
+  second until it's on screen, or neither running nor on screen, or ten
+  seconds pass, which exits `TryAgain`, saying whether the TV took it
+  and whether it answered after. Only a connection never made leaves
+  the act unsent; any other failure, a wait run out or a connection
+  dropped once the act went, is read the same way, since it may have
+  been taken. Only a 2xx is taken; a 404 is the app gone since the list,
+  and any other status, a redirect included, is the TV refusing.
 - The TV's certificate is self-signed, so it's pinned on first use by
   its SHA-256 and any other is refused (`NotTheTv`), rather than any
   certificate being trusted each time. A reset TV shows a new one; the
@@ -593,7 +640,46 @@ System Info is read first, and the read stops there when it holds no
 status, since a signed-out switch may hang up on the other pages rather
 than serve its sign-in form. It signs in only then, once
 the switch's session has ended, because the sign-in is plain HTTP and
-puts the password on the home network in the clear. Each change of what
+puts the password on the home network in the clear. It signs in only
+where the kernel's neighbour table lists, for the switch's address, the
+hardware address the switch first served its status from, kept in
+`$STATE_DIRECTORY/hardware-address`: another network may use the home's
+range, and a box there holding the address would otherwise be handed the
+password, for anyone on that network to read. The table is asked again
+at each sign-in once its connection is made, so it names the box that
+connection reached, as a round may span a lid shut and opened elsewhere.
+A status is read as the switch's only where the table names the kept
+box, or any box before one is kept, at the first read and after a
+sign-in alike: a box off the network, answered for by a gateway, is
+never listed, and at home the switch just answered. Elsewhere the report
+says the switch is unreachable and why, then what removing its kept
+file away from home would send where, and last how a switch replaced at
+home is learned anew, so a terminal cutting the reason short cuts the
+way out before the warning. A neighbour table that can't be read lists
+none, and the journal says so at the start.
+Before the switch has ever served a status, every box the table lists
+at its address is sent the password, each round, until one serves a status; so the reader
+must first run at home, as a machine is set up, and its kept file must
+be removed only there. Removed on another network, the password goes to
+whatever holds the switch's address there, which the report's way out
+and the journal's start line both say, the warning before the way out
+and the file's name last, so a line cut short drops the name first. The
+journal says at each start which box is kept and where. This keeps the password from boxes not
+claiming the kept address, not from one on the home network that does:
+the hardware address is no secret there, so a box claiming it is still
+sent the password, in the clear, for as long as the switch signs in by
+HTTP. Where another box answers, the report, which any account may
+read, names the kept address as well as that box's.
+The kept address is never replaced by a status, which takes no secret
+to serve, so a box elsewhere serving one gets no sign-in; a kept file
+that's empty or can't be read trusts no box until it's removed, which,
+as for a kept address, is done only at home. The file is read again each
+round, so a new switch is learned once it's removed, without a restart,
+except while a keep is failing, when the file is left unread until the
+keep is written over it.
+It's written to the disk before it's put in place, since an empty file
+left by a power cut would trust no box. A keep that fails is tried each
+round until it's written. Each change of what
 the switch reads, and why, goes to the service's journal. It writes
 `$RUNTIME_DIRECTORY/report.json` with only what the pages show: the
 password, the sign-in and ureq's own error words never go in it.
@@ -619,11 +705,43 @@ there are none or eero's record can't be read, so a reader checks
 eero's source before taking it as none: it has no address, link or
 radio to draw, so the page draws no device for it. A device off that
 only joins, as a phone gone out, isn't kept. One that's on is kept on
-alone, by its address; and a console docked on a wire joins by the
+alone, by its address; but a console docked on a wire joins by the
 dock's address while eero keeps its Wi-Fi one off, or the other way
-about, so one off is the console on of its roles and name by the other
-of a wire and Wi-Fi, which takes its address, and two off so are one,
-last on first. Two of one name both on Wi-Fi are two consoles. eero
+about, and one put away from both leaves both off. A console has one
+Wi-Fi radio but may sit in more than one dock, or on an adapter, each
+with an address of its own, so a console of a name, on or off, takes
+every wired address off of that name and one Wi-Fi address besides
+its own radio. One on Wi-Fi takes none, so two of one name on Wi-Fi
+are two consoles. One on takes only a Wi-Fi address last on before it
+joined, by eero's `first_active` (when its session began, as eero
+wrote it in December 2026), give or take ten minutes, since one last
+on later was on beside it, so it's another console's; so one docked
+takes the Wi-Fi address it left as it docked, the latest last on
+before it joined, whichever of two of its name was put away first. One
+on Wi-Fi takes a dock's address off whenever, since a Steam Deck's
+Wi-Fi may stay joined while it's docked, so a second's dock unplugged
+while it was on is taken for its; one on a wire takes it by the same
+time as a Wi-Fi address, as a console isn't on two wires at once, so a
+second of its name on a wire stays off. That gives up one case: a
+console carried from one dock to another inside a session eero never
+ended is listed as a second off until the session begins again. A
+dock's address off goes with the console off whose Wi-Fi was last on
+latest before it, or, last on before any, nearest after it. One off is
+said by its address last on latest, with that time. A session begins
+again when a node restarts or a wire drops, so after either a console
+docked takes the latest Wi-Fi address of its name again, as with no
+time. What the times can't tell apart is a second console of a name
+put away before one of its name joined: it's taken for that one's. So
+once a console has sat docked a week, eero has dropped its own Wi-Fi
+address, and a second of its name put away from Wi-Fi before it docked
+is taken for it until the first leaves its dock. A row eero gives no
+time can't be placed, so it's taken last, by any console of its name;
+and a console on with no time takes the latest. The fold also needs
+both rows named alike in eero's app: a nickname on one alone keeps a
+docked console listed off too, until both carry it. Each guess it
+makes hides a console off rather than listing one twice, but one: a
+console whose Wi-Fi stays joined more than ten minutes after it docks,
+then drops, is listed off by that address too while it's docked. eero
 listed only devices seen in the last seven days when asked on 14
 December 2026 (the oldest of 24 a week back), so a visitor's console
 leaves within the week; that is eero's doing as seen, not net's. A
@@ -645,12 +763,15 @@ the role, which says so (69) until its daemon writes the record anew.
   the roles giving way. `--json` lists them as `offline`.
 - A game console off the network asked for by name, hardware address
   or id is refused (69) as off, saying how long ago eero last saw it
-  on, and from a record over five minutes old when that was read,
-  since it has nothing more to show. A device on is found by its id
-  first, then an address or hardware address, then by name, an off
-  console's id and hardware address coming before any name, so a
-  device named for one isn't taken for it; the same word finds a
-  console once it's back, by either address where it was docked.
+  on, and, where eero isn't answering, when it last did, and from a
+  record over five minutes old when that was read, since it has
+  nothing more to show. A device on is found by its id first, then an
+  address or hardware address, bare or as `mac:` and it in any case,
+  then by name, an off console's id and hardware address coming before any name, so
+  a device named for one isn't taken for it; the same word finds a
+  console once it's back, by either address where it was docked. Only
+  a game console is refused as off: another device eero no longer
+  lists is no device of net's, so it isn't found (66).
 - `net devices NAME` (`device` too): one device in layers. What any
   device can say, its ports and radios, the links it's on, a modem's
   channels and log, a receiver's volume and what it's doing, a

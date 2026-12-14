@@ -76,9 +76,11 @@ export interface HereWants {
 	/**
 	 * Their line arrived, written at `at`: what asked for them is
 	 * answered. Answers with the kinds it ended, which leaves out one
-	 * that first stood after their words were written.
+	 * that first stood after their words were written. `awaited` is
+	 * whether they wait on the reply as on a typed line's: a pick's
+	 * reply answers no line of theirs, and is listed as none.
 	 */
-	wrote(at: number): readonly KeptKind[];
+	wrote(at: number, awaited?: boolean): readonly KeptKind[];
 	/** A run settled on `text` with them not away, in a session they can read. */
 	settled(ctx: ExtensionContext, text: string, now?: number): void;
 	/**
@@ -150,7 +152,7 @@ export function hereWants(
 		stands(kind) &&
 		wanting.says(kind, line);
 	return {
-		wrote(at) {
+		wrote(at, awaited = true) {
 			// Words written before it stood answer nothing it asks: before
 			// it first did, or for an ask taken back and asked again,
 			// before it was asked again, when nothing stood.
@@ -160,7 +162,7 @@ export function hereWants(
 			};
 			const ended = KEPT_KINDS.filter(answers);
 			for (const kind of ended) wanting.settle(kind);
-			heard(answering, at);
+			if (awaited) heard(answering, at);
 			return ended;
 		},
 		settled(ctx, text, now = Date.now()) {

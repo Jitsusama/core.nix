@@ -58,7 +58,7 @@ fn a_line_that_is_no_text_is_passed_over() {
     let mut file = std::fs::File::open(&renting.samples).expect("the samples open");
     let length = file.metadata().expect("the samples have a length").len();
     assert_eq!(
-        read_to(&history, &mut file, length).ok(),
+        place::read_to(&history, &mut file, length).ok(),
         Some(length),
         "a file whose last line read is no text was taken for one cut short"
     );

@@ -49,7 +49,6 @@ import socket
 import subprocess
 import time
 from datetime import UTC, datetime, timedelta
-from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -413,15 +412,32 @@ def shell() -> Iterator[Shell]:
 launcher_closed_after = launcher_on_niri.launcher_closed_after
 
 
+# The parts of Agents' top, as the agents daemon serves them (the seam's `mycelium` place).
+TOP = [
+    "Cells",
+    "Networks",
+    "Machines",
+    "AI Spend",
+    "Footprint",
+    "Health",
+    "Landed",
+    "Start New Work",
+]
+
+
 def opened(shell: Shell) -> None:
-    """Open Agents, once it lists the orchestration as the daemon serves it, one row."""
+    """Open Agents, once it lists its top as the daemon serves it, Cells saying how they stand.
+
+    The orchestrator is busy through every case, so Cells says one moving whatever a case
+    laid beside it.
+    """
     shell.as_account(shell.ipc("collection", "agents"))
     shell.launcher_ready()
     shell.launcher_until(
         lambda shown: (
             shown["held"] == ["agents"]
-            and shown["rows"][:2] == ["Orchestrating Quest", "Closed"]
-            and shown["selected"]["side"] == "1 of 3 working"
+            and shown["rows"] == TOP
+            and "1 moving" in shown["selected"]["side"]
         )
     )
 
@@ -446,30 +462,35 @@ def followed(shell: Shell, verb: str, said: str, *, quiet: bool = True) -> Json:
     return did
 
 
-FOLD = "1 listening, 1 paused"
+# What a live cell's page ends with, its acts as the agents daemon serves them: one held here
+# has a window to go to, and the daemon was told of the realm's map. One that listens is
+# offered Park after Pause, since it has no turn to lose.
+ACTS = ["Go To", "Talk", "Favourite", "Map", "Pause", "Park", "Close"]
+# What every cell's page holds before the acts its standing gives it.
+ALWAYS = ["Go To", "Talk", "Favourite", "Map"]
 
 
-def into_orchestration(shell: Shell) -> None:
-    """Open Agents and step into its orchestration: its own acts, Talk first, then its fold.
+def into_page(shell: Shell, name: str) -> list[str]:
+    """Open Agents, find a cell by its quest's name and step into its page, and give its rows.
 
-    Its acts lead what's inside, as a meeting's do, so Ctrl+] and the command line reach
-    them as the tree's orchestrator row did (KP0L6A, 2026-11-12).
+    A cell's page is its parts and then its acts, Standing first: Ctrl+] on its row wherever
+    the row is listed, here the one typing finds under Agents.
     """
-    opened(shell)
+    found(shell, name.lower(), name)
     shell.step_in("ctrl-bracketright")
     shell.launcher_until(
         lambda shown: (
-            shown["rows"][:1] == ["Talk"]
-            and FOLD in shown["rows"]
-            and "Stop" in shown["rows"][: shown["rows"].index(FOLD)]
+            shown["held"] == ["agents", "Cells", name] and shown["rows"][:1] == ["Standing"]
         )
     )
+    return cast("list[str]", shell.showing()["rows"])
 
 
 def found(shell: Shell, typed: str, name: str) -> Json:
-    """Open Agents, find a session's row there by its quest's name, and give the row.
+    """Open Agents, find a cell's row there by its quest's name, and give the row.
 
-    Typing finds it in its orchestration's fold as well.
+    Typing in Agents asks the agents daemon, which answers with the cells whose names hold
+    what was typed, so one is found wherever its standing lists it.
     """
     opened(shell)
     shell.type_in(typed, selecting=name)
@@ -499,17 +520,24 @@ def test_the_first_step_into_landed_after_a_start_makes_no_landings_row_anew(
     assert made < len(LANDINGS), f"the first step into Landed made {made}: {made_lately(shell)}"
 
 
-def test_a_listening_sessions_return_asks_what_to_say_and_its_acts_stay_inside(
+def test_a_listening_cells_return_goes_to_it_and_its_page_holds_every_act_talk_among_them(
     shell: Shell,
 ) -> None:
-    """A listening session's Return asks what to say to it; Ctrl+] holds every act, Talk too."""
+    """A listening cell's Return goes to it; its page holds every act, and Talk asks there."""
     row = found(shell, "listening quest", "Listening Quest")
-    assert row["verb"] == "talk", row
-    assert row["told"][:1] == ["\u21b5 talk"], row
-    # Asking changes nothing, so Return from the find asks at once.
+    assert row["verb"] == "go to", row
+    assert row["told"][:1] == ["\u21b5 go to"], row
+    # Its acts are as the agents daemon serves them: one held here has a window to go to,
+    # its kitty's, so Go To comes first, and the daemon was told of the realm's map, so its
+    # place there comes after Talk and Favourite.
+    rows = into_page(shell, "Listening Quest")
+    assert rows[-len(ACTS) :] == ACTS, rows
+    shell.down_to("Talk")
     shell.send_key("ret")
     shell.launcher_until(
-        lambda shown: shown["asking"] and shown["held"] == ["agents", "Listening Quest"]
+        lambda shown: (
+            shown["asking"] and shown["held"] == ["agents", "Cells", "Listening Quest", "Talk"]
+        )
     )
     # :q typed alone leaves the line rather than going to it as words, as Joel's vi keys
     # mean it: words given keep it asking for more, saying whom they went to.
@@ -517,14 +545,59 @@ def test_a_listening_sessions_return_asks_what_to_say_and_its_acts_stay_inside(
     shell.send_key("ret")
     shell.launcher_until(lambda shown: not shown["asking"])
     assert "Listening Quest" not in shell.showing()["footer"], shell.showing()
+
+
+def test_a_cell_found_at_home_says_how_it_stands_as_it_does_in_agents(shell: Shell) -> None:
+    """A cell found at home says how it stands at its right, as its row in Agents does.
+
+    Home gives a found row's right to whom it belongs to and how many more its place found,
+    which left a cell saying nothing of itself there, where the old tree's session said how it
+    stood (nothing he could read before is lost, B3QV1X's rule): what its row says leads.
+    """
+    stands = found(shell, "listening quest", "Listening Quest")["side"]
+    assert stands != "", shell.showing()["selected"]
     shell.close_launcher()
-    found(shell, "listening quest", "Listening Quest")
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.type_in("listening quest", selecting="Listening Quest")
+    shell.launcher_until(lambda shown: shown["selected"]["side"] == stands)
+    shell.close_launcher()
+
+
+def test_minus_on_a_page_found_by_typing_goes_back_to_what_was_typed(shell: Shell) -> None:
+    """A cell's page found by typing is left by - for the search, at home and in Agents.
+
+    A page is walked to under Cells wherever it's found, so - climbed to Cells' list and what
+    was typed was gone, where a session found in the old tree went back to the search, it
+    selected (VKCF3Z, 2026-10-29: "\u2190 is where you came from"). It goes back in one,
+    from the page and from a step inside it.
+    """
+    typed, name = "listening quest", "Listening Quest"
+
+    def back_on_the_search(held: list[str]) -> Callable[[Json], bool]:
+        return lambda shown: (
+            shown["held"] == held
+            and shown["typed"] == typed
+            and (shown["selected"] or {}).get("name") == name
+        )
+
+    found(shell, typed, name)
+    shell.step_in("tab")
+    shell.launcher_until(lambda shown: shown["held"] == ["agents", "Cells", name])
+    shell.normal()
+    shell.send_chars("-")
+    shell.launcher_until(back_on_the_search(["agents"]))
+    shell.close_launcher()
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.type_in(typed, selecting=name)
+    shell.normal()
     shell.step_in("ctrl-bracketright")
-    # Its acts are as the agents daemon serves them: one held here has a window to go to,
-    # its kitty's, so Go To comes first, and the daemon was told of the realm's map, so its
-    # place there comes after Talk, here and not on its drawer's line.
-    shell.launcher_until(lambda shown: shown["rows"][:4] == ["Go To", "Talk", "Map", "Pause"])
-    assert not shell.showing()["asking"], shell.showing()
+    shell.launcher_until(lambda shown: shown["held"] == ["agents", "Cells", name])
+    shell.down_to("Standing")
+    shell.send_chars("-")
+    shell.launcher_until(back_on_the_search([]))
+    shell.close_launcher()
 
 
 def opened_before() -> list[str]:
@@ -541,69 +614,23 @@ def opened_since(before: list[str]) -> list[str]:
     return opened_before()[len(before) :]
 
 
-def test_a_sessions_map_act_a_step_inside_opens_its_place_there_and_closes_the_launcher(
+def test_a_cells_map_act_on_its_page_opens_its_place_there_and_closes_the_launcher(
     shell: Shell,
 ) -> None:
-    """A session's Map act, a step inside, opens the link its row was served, and closes.
+    """A cell's Map act, on its page, opens the link its row was served, and closes.
 
     Joel, 2026-12-05: "go from it to the web or a terminal (most likely a terminal) easily".
-    The link is the daemon's, whole, the session's address after the map's `#cell=`; the
-    check's stand-in for xdg-open writes each link it's asked to open, a line each. Its
-    drawer's line of acts leaves Map to the step inside: a fifth act there took a second line
-    from the drawer's prose, where its turn is read (Y2YBTS, 2026-12-05).
+    The link is the daemon's, whole, the cell's address after the map's `#cell=`; the
+    check's stand-in for xdg-open writes each link it's asked to open, a line each. An
+    orchestrator is a cell as any other, so its page holds the same act.
     """
-    before = opened_before()
-    found(shell, "listening quest", "Listening Quest")
-    # Waited for whole, since the drawer follows the row found once the letters rest, and the
-    # orchestration's is out until then.
-    shell.launcher_until(
-        lambda shown: shown["drawer"]["acts"] == ["Go To", "\u21b5 Talk", "Pause", "Close"]
-    )
-    shell.step_in("ctrl-bracketright")
-    shell.launcher_until(lambda shown: "Map" in shown["rows"])
-    shell.down_to("Map")
-    shell.send_key("ret")
-    shell.launcher_until(lambda shown: not shown["open"])
-    assert opened_since(before) == [f"{MAP}#cell=LISTEN"]
-
-
-def test_an_orchestrations_map_is_a_row_inside_it_that_opens_its_place_there(
-    shell: Shell,
-) -> None:
-    """Inside an orchestration Map is a row among its acts, served as a link the row opens.
-
-    Its drawer names what's inside it but Map, so its acts lie as they did
-    (test_an_orchestrators_acts_split_evenly_none_alone_on_a_line).
-    """
-    before = opened_before()
-    opened(shell)
-    lined = ["\u21b5 Talk", "Go To", "Pause", "Stop", "Close", FOLD]
-    shell.launcher_until(lambda shown: shown["drawer"]["acts"] == lined)
-    shell.step_in("ctrl-bracketright")
-    shell.launcher_until(lambda shown: shown["rows"][:3] == ["Talk", "Go To", "Map"])
-    shell.down_to("Map")
-    shell.send_key("ret")
-    shell.launcher_until(lambda shown: not shown["open"])
-    assert opened_since(before) == [f"{MAP}#cell=BOSSES"]
-
-
-def test_a_folded_sessions_drawer_leaves_its_map_to_the_step_inside(shell: Shell) -> None:
-    """A session in its orchestration's fold names no Map on its drawer's line; its step does.
-
-    Its row there is the daemon's, its acts named on its drawer as they're served, so the line
-    leaves Map out by the one rule a session's own row does (SessionRow.lined). Return there
-    does what it did before the map was offered, the first of its acts, and the drawer's mark
-    is on that one: the daemon serves its Map last, since Go To and Talk are left out there
-    and Map, which follows Talk, would lead.
-    """
-    names = into_the_fold(shell)
-    shell.down_to(names[0])
-    shell.launcher_until(rested_on(names[0]))
-    shell.launcher_until(lambda shown: shown["drawer"]["acts"] == ["\u21b5 Pause", "Close"])
-    returns = shell.showing()["selected"]["told"][:1]
-    assert returns == ["\u21b5 pause"], f"Return on a session in the fold: {returns}"
-    shell.step_in("ctrl-bracketright")
-    shell.launcher_until(lambda shown: "Map" in shown["rows"] and "Pause" in shown["rows"])
+    for name, address in (("Listening Quest", "LISTEN"), (ORCHESTRATING, "BOSSES")):
+        before = opened_before()
+        into_page(shell, name)
+        shell.down_to("Map")
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: not shown["open"])
+        assert opened_since(before) == [f"{MAP}#cell={address}"]
 
 
 def test_talk_to_opens_a_sessions_talk_empty_and_sends_nothing_until_joel_does(
@@ -613,8 +640,9 @@ def test_talk_to_opens_a_sessions_talk_empty_and_sends_nothing_until_joel_does(
 
     A cell on the realm's map asks it (XUBK2E, 2026-11-15 [2b5c927a]): it lands where Return
     on the session's row does, and words after the address are never typed in, so a page can't
-    say anything for Joel. An address no session has is said as one the launcher hasn't, and
-    opens nothing. Whom each word names is tests/talk-to.qml's.
+    say anything for Joel. An address no session has may be a network's name, which only the
+    agents daemon can tell, so the answer says it was asked, and once the daemon says none is
+    called that, nothing opens. Whom each word names is tests/talk-to.qml's.
     """
     inbox = STEER / "LISTEN"
     steered = set(inbox.glob("*.json"))
@@ -630,8 +658,20 @@ def test_talk_to_opens_a_sessions_talk_empty_and_sends_nothing_until_joel_does(
         assert (shown["typed"], shown["mode"]) == ("", "insert"), shown
         shell.close_launcher()
     assert set(inbox.glob("*.json")) == steered, sorted(inbox.glob("*.json"))
+    since = shell.mark()
     did = followed(shell, "talkTo", "GONE42", quiet=False)
-    assert did == {"error": "the launcher has nothing called GONE42"}, did
+    assert did == {
+        "done": False,
+        "said": "asked Agents whether a network is called GONE42",
+    }, did
+    # The answer is the daemon's, a round trip on, and the shell's line says it came.
+    shell.launcher_until(
+        lambda shown: (
+            'Agents knows no network called "GONE42"' in launcher_on_niri.logged_since(shell, since)
+            and not shown["open"]
+        )
+    )
+    time.sleep(LINK_QUIET)
     assert not shell.showing()["open"], shell.showing()
 
 
@@ -641,8 +681,8 @@ def listed_afresh(shown: Json) -> bool:
         not shown["asking"]
         and shown["held"] == ["agents"]
         and shown["typed"] == ""
-        and shown["rows"][:2] == ["Orchestrating Quest", "Closed"]
-        and (shown["selected"] or {}).get("name") == "Orchestrating Quest"
+        and shown["rows"] == TOP
+        and (shown["selected"] or {}).get("name") == TOP[0]
     )
 
 
@@ -679,7 +719,7 @@ def test_a_links_ask_searches_nothing_of_agents_until_joel_steps_out(shell: Shel
     shell.launcher_until(
         lambda shown: (
             shown["held"] == ["agents"]
-            and (shown["selected"] or {}).get("name") not in (None, "Orchestrating Quest")
+            and (shown["selected"] or {}).get("name") not in (None, TOP[0])
         )
     )
     shell.close_launcher()
@@ -827,7 +867,9 @@ def test_a_way_back_is_one_key_or_none(shell: Shell) -> None:
     steps = [one.get("step") for one in again]
     assert steps == ["\u2192 Network"], f"Ctrl+O back to words that step in again: {again}"
     shell.close_launcher()
-    into_orchestration(shell)
+    opened(shell)
+    shell.step_in("ctrl-bracketright")
+    shell.launcher_until(lambda shown: shown["held"] == ["agents", "Cells"])
     before = len(launcher_on_niri.keys_presented_settled(shell))
     shell.normal()
     with shell.told("key framed Ctrl+t"):
@@ -835,7 +877,7 @@ def test_a_way_back_is_one_key_or_none(shell: Shell) -> None:
     shell.launcher_until(lambda shown: shown["held"] == ["agents"])
     tagged = launcher_on_niri.keys_presented_settled(shell)[before:]
     keys = [(one.get("step"), (one.get("listed") or 0) > 0) for one in tagged]
-    assert keys == [("", True)], f"Ctrl+T back from the orchestration: {tagged}"
+    assert keys == [("", True)], f"Ctrl+T back from Cells: {tagged}"
     shell.step_in("ctrl-bracketright")
     jumped_back(shell)
     shell.launcher_until(lambda shown: shown["held"] == ["agents"])
@@ -921,9 +963,7 @@ def test_a_talks_words_come_back_after_the_shell_starts_again(shell: Shell) -> N
     they're written. What each change keeps, and when sent words go, is tests/drafts.qml's.
     """
     words = "is the harbour light lit"
-    found(shell, "listening quest", "Listening Quest")
-    shell.send_key("ret")
-    shell.launcher_until(lambda shown: shown["asking"])
+    talk_opened(shell)
     shell.send_chars(words)
     shell.launcher_until(lambda shown: shown["typed"] == words)
     caret = shell.showing()["caret"]
@@ -933,9 +973,7 @@ def test_a_talks_words_come_back_after_the_shell_starts_again(shell: Shell) -> N
         assert time.monotonic() < deadline, f"his words were never kept in {shells}"
         time.sleep(0.05)
     shell.restart()
-    found(shell, "listening quest", "Listening Quest")
-    shell.send_key("ret")
-    shell.launcher_until(lambda shown: shown["asking"])
+    talk_opened(shell)
     shown = shell.showing()
     assert (shown["typed"], shown["caret"]) == (words, caret), shown
     # Emptied, the field keeps nothing for the next time it opens.
@@ -952,9 +990,7 @@ def test_a_talk_left_in_normal_opens_typing_after_its_last_letter(shell: Shell) 
     or kept where normal rests ("xhi") each types somewhere else. Where each caret is kept is
     modules/quickshell/tests/query-keys.qml's.
     """
-    found(shell, "listening quest", "Listening Quest")
-    shell.send_key("ret")
-    shell.launcher_until(lambda shown: shown["asking"])
+    talk_opened(shell)
     try:
         shell.send_chars("hi")
         shell.launcher_until(lambda shown: shown["typed"] == "hi")
@@ -979,9 +1015,7 @@ def test_a_talk_left_after_i_opens_typing_where_i_took_it(shell: Shell) -> None:
     starts again with the talk open, as at a switch, since a shutting launcher leaves insert
     through normal and keeps Escape's caret again.
     """
-    found(shell, "listening quest", "Listening Quest")
-    shell.send_key("ret")
-    shell.launcher_until(lambda shown: shown["asking"])
+    talk_opened(shell)
     try:
         shell.send_chars("hi")
         shell.launcher_until(lambda shown: shown["typed"] == "hi")
@@ -1009,9 +1043,7 @@ def test_a_talk_left_from_its_start_opens_typing_at_its_start(shell: Shell) -> N
     where insert was as Escape came (Prompt.qml's insertLeft, set before the mode moves) tells
     the start from one past it; kept from the caret alone, x lands after the h ("hxi").
     """
-    found(shell, "listening quest", "Listening Quest")
-    shell.send_key("ret")
-    shell.launcher_until(lambda shown: shown["asking"])
+    talk_opened(shell)
     try:
         shell.send_chars("hi")
         shell.launcher_until(lambda shown: shown["typed"] == "hi")
@@ -1052,8 +1084,12 @@ def drafted_carets(words: str) -> list[int]:
 
 
 def talk_opened(shell: Shell) -> None:
-    """Open Listening Quest's talk again from a shut launcher, typing as it opens."""
-    found(shell, "listening quest", "Listening Quest")
+    """Open Listening Quest's talk from a shut launcher, typing as it opens: Talk on its page.
+
+    A cell's Return goes to it, so its talk is the Talk its page holds among its acts.
+    """
+    into_page(shell, "Listening Quest")
+    shell.down_to("Talk")
     shell.send_key("ret")
     shell.launcher_until(lambda shown: shown["asking"])
 
@@ -1070,6 +1106,34 @@ def talk_cleared(shell: Shell) -> None:
         shell.send_key("right")
     shell.send_key("ctrl-u")
     shell.launcher_until(lambda shown: shown["typed"] == "")
+
+
+def read_whole(shell: Shell, words: str, answer: str, shoot: Callable[[str], None]) -> None:
+    """Pick the newest talk under Talk's field, and hold that its drawer says it whole.
+
+    Under the field his words keep two lines and its answer a few. Picked by j in normal,
+    the talk is read whole in its drawer, named for the cell it's with, his words and how it
+    went, which the step into a session's talks was for before its page held them (B3QV1X,
+    07e46468).
+    """
+    shell.normal()
+    shell.send_chars("j")
+    shell.launcher_until(
+        lambda shown: (
+            shown["talkPicked"] == 0
+            and (shown["drawer"] or {}).get("shown")
+            and shown["drawer"]["facts"] == ["You Said", "How It Went"]
+        )
+    )
+    read = shell.showing()["drawer"]
+    assert read["title"] == "Listening Quest", read
+    assert [words, answer] == [value for value in read["values"] if value], read
+    shoot("talk-read")
+    # k from the newest lets it go, and its drawer with it.
+    shell.send_chars("k")
+    shell.launcher_until(
+        lambda shown: shown["talkPicked"] == -1 and not (shown["drawer"] or {}).get("shown")
+    )
 
 
 @pytest.mark.usefixtures("at_shots_scale")
@@ -1095,8 +1159,7 @@ def test_a_talk_shows_under_its_field_sent_then_waiting_then_answered(
         return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
     try:
-        found(shell, "listening quest", "Listening Quest")
-        shell.send_key("ret")
+        talk_opened(shell)
         shell.launcher_until(lambda shown: shown["asking"] and shown["talks"] == [])
         card = shell.showing()["card"]
         assert card["foot"] - card["top"] == card["drawn"], card
@@ -1139,6 +1202,7 @@ def test_a_talk_shows_under_its_field_sent_then_waiting_then_answered(
         while '"stage":"read"' not in talk.read_text():
             assert time.monotonic() < deadline, talk.read_text()
             time.sleep(0.1)
+        read_whole(shell, words, answer, shoot)
     finally:
         if talk is not None:
             talk.unlink(missing_ok=True)
@@ -1171,135 +1235,97 @@ def shown_after_return(shell: Shell, since: int) -> None:
     logging.getLogger(__name__).info("words given were shown %s ms after Return", took[1])
 
 
-def test_a_sessions_drawer_names_the_repo_its_record_says_over_its_folder(shell: Shell) -> None:
-    """The drawer's eyebrow says the repo a record names, not the folder it works in."""
-    found(shell, "listening quest", "Listening Quest")
-    shell.launcher_until(
-        lambda shown: (
-            (shown["drawer"] or {}).get("eyebrow", "").startswith("LISTEN \u00b7 core.nix \u00b7")
-        )
-    )
+def acts_named(drawer: Json) -> list[str]:
+    """Give the acts a cell's drawer names, Return's first by its mark and never a step."""
+    acts = [str(act) for act in drawer["acts"]]
+    assert acts[:1] == ["\u21b5 Go To"], f"a cell's drawer doesn't lead with Return's act: {drawer}"
+    assert "Talk" in acts, f"a cell's drawer names no Talk: {drawer}"
+    steps = [act for act in acts if "verb:" in act or act == "Read the Details"]
+    assert not steps, f"a cell's drawer names a step among its acts: {drawer}"
+    return acts
 
 
-def test_a_session_past_80_percent_full_says_so_first_and_its_drawer_its_figures(
+def test_a_cell_found_by_typing_draws_the_drawer_served_for_it_and_its_line_of_acts(
     shell: Shell,
 ) -> None:
-    """Past 80% of its context, a row says how full before how it stands, in the warning's hue."""
+    """A cell found by typing draws the drawer the daemon serves for it, naming its acts there.
+
+    No watch serves a drawer for a cell that isn't shown, and a cell found is met where Cells
+    isn't watched, from home as from Agents, so its drawer is asked as its row is first drawn
+    and comes a round trip on. Its acts are its page's rows, a Ctrl+] away, and its drawer
+    names those its row serves by their words, Return's first, as a session's did, found by
+    typing or listed under Cells (B3QV1X, 2026-12-14: nothing he could read is lost). What
+    it says is the daemon's to say (modules/agents' cell_page.rs): here only that it's drawn,
+    its figure beside the fact that has one.
+    """
     usage_dated_today("LISTEN")
-    row = found(shell, "listening quest", "Listening Quest")
-    # Found by typing, whom it's under leads, before what's its own.
-    assert row["side"].endswith(" \u00b7 84% full \u00b7 listening"), row
-    assert row["hue"] == "warning", row
-    # Its drawer's glance gives its last turn and how full its context is, the figures that
-    # move as it works, and folds the rest under z a by gen_ai's names (VKCF3Z, 2b03e43c).
-    moving = ["Last Turn", "Context"]
-    folded = ["Model", "Turns Today", "Tokens", "Cache"]
-    shell.launcher_until(
-        lambda shown: (
-            [fact for fact in shown["drawer"]["facts"] if fact in moving] == moving
-            and shown["drawer"]["nerd"][: len(folded)] == folded
+
+    def drawn(name: str, facts: list[str]) -> Callable[[Json], bool]:
+        return lambda shown: (
+            bool((shown["drawer"] or {}).get("shown"))
+            and shown["drawer"]["title"] == name
+            and shown["drawer"]["facts"][: len(facts)] == facts
         )
-    )
+
+    found(shell, "listening quest", "Listening Quest")
+    shell.launcher_until(drawn("Listening Quest", ["Last Turn", "Context"]))
+    drawer = shell.showing()["drawer"]
+    # Its eyebrow is its address, then its machine where one is known.
+    assert drawer["eyebrow"].split(" \u00b7 ")[0] == "LISTEN", drawer
+    assert "Pause" in acts_named(drawer), drawer
     # Context alone draws a figure beside its value, Meter's stroke of how full.
     shell.launcher_until(lambda shown: drawn_figures(shown) == {"Context": "stroke"})
-    # Once spend-watch says how its day went, its spend today carries its hours as a
-    # spark, and what rebuilding its context cost follows, with no key pressed.
-    day = {"graph": {"shape": "spark", "values": [0, 0.4, 1]}, "rebuilt": "$1.20"}
-    spent = {"sessions": {"s-listen": "$4.20"}, "sessionsToday": {"s-listen": day}}
-    SPEND.write_text(json.dumps({"v": 2, "agentsToday": "$214", **spent}))
-    try:
-        shell.launcher_until(
-            lambda shown: (
-                drawn_figures(shown) == {"Context": "stroke", "Spent Today": "spark"}
-                and "Context Rebuilt" in shown["drawer"]["nerd"]
-            )
-        )
-    finally:
-        SPEND.write_text(json.dumps({"v": 2, "agentsToday": "$214"}))
-
-
-def shown_first(drawer: Json) -> list[str]:
-    """Give the facts a drawer's first screen shows, each laid above its foot.
-
-    Its more line counts what runs below its words as well as its facts, so the facts are
-    read by where each is laid rather than by that count.
-    """
-    facts = cast("list[str]", drawer["facts"])
-    lines = cast("list[float]", drawer["lines"]["facts"])
-    foot = cast("float", drawer["foot"])
-    return [fact for fact, line in zip(facts, lines, strict=True) if line < foot]
-
-
-@pytest.mark.usefixtures("at_shots_scale")
-def test_a_sessions_drawer_glances_at_six_facts_at_most_and_folds_the_rest(
-    shell: Shell, shoot: Callable[[str], None]
-) -> None:
-    """Its glance says its last turn and how full, all on its first screen, its quest's prose under.
-
-    How it stands is its row's, so with no step it says no Doing. What its quest is about
-    is the drawer's prose, not a fact, since it runs long (VKCF3Z, a2101591), and leaves out
-    the title the drawer already says, drawn whole rather than cut, since z a opens the fold
-    rather than reading on (VKCF3Z, e3bb38e5). Its glance holds six facts at most, in
-    VKCF3Z's order (2b03e43c); the rest, its quest and machine among them, is folded under
-    z a after its figures, so none is lost.
-    """
-    usage_dated_today("LISTEN")
-    found(shell, "listening quest", "Listening Quest")
-    glance = ["Last Turn", "Context"]
-    # Its figures folded too, so a drawer from before its usage was laid again isn't read.
-    shell.launcher_until(
-        lambda shown: (
-            shown["drawer"]["shown"]
-            and shown["drawer"]["facts"] == glance
-            and "Cache" in shown["drawer"]["nerd"]
-        )
-    )
-    drawer = shell.showing()["drawer"]
-    assert shown_first(drawer) == glance, f"its first screen hides some: {drawer}"
-    summary = WORKS_ON.removeprefix("Listening Quest: ")
-    assert drawer["body"] == summary, drawer
-    assert drawer["bodyDrawn"] == summary, drawer
-    unfolded(shell, shoot, "agents-drawer-glance")
-    nerd = drawer["nerd"]
-    assert "Doing" not in nerd, drawer
-    assert nerd.index("Quest") > nerd.index("Cache"), drawer
-    # Nor does its row's note, under the same title; found by typing, whom it's under leads.
-    note = shell.showing()["selected"]["note"]
-    assert note == f"under BOSSES \u00b7 {summary}", note
-    # One that says where it stands leads its glance with its own three lines, what it does,
-    # what it waits on and what it landed last, each in its words on its first screen. The
-    # landing it recorded is folded under z a where its own words took its place, so the
-    # change it names is never lost.
+    # One that says where it stands leads with its own three lines, as the daemon orders them.
     found(shell, "paused quest", "Paused Quest")
-    stands = ["Doing", "Waiting On", "Last Landing"]
+    shell.launcher_until(drawn("Paused Quest", ["Doing", "Waiting On", "Last Landing"]))
+    assert "Resume" in acts_named(shell.showing()["drawer"]), shell.showing()["drawer"]
+    shell.close_launcher()
+    opened(shell)
+    shell.step_in()
+    shell.down_to("Quiet")
+    shell.step_in()
     shell.launcher_until(
         lambda shown: (
-            shown["drawer"]["shown"]
-            and shown["drawer"]["facts"][:3] == stands
-            and "Last Landing" in shown["drawer"]["nerd"]
+            shown["held"] == ["agents", "Cells", "Quiet"]
+            and drawn("Listening Quest", ["Last Turn", "Context"])(shown)
         )
     )
-    stood = shell.showing()["drawer"]
-    assert shown_first(stood)[:3] == stands, f"its first screen hides where it stands: {stood}"
-    # Each as it's drawn, by its name, its words before when it said them.
-    drawn = dict(zip(stood["drawnFacts"], stood["values"], strict=True))
-    parts = [str(drawn.get(name)).split(" \u00b7 ") for name in stands]
-    lines = [text["text"] for text in STRIP.values()]
-    assert [said[0] for said in parts] == lines, f"its own words are not its glance's: {stood}"
-    whens = [said[1:] for said in parts]
-    timed = all(len(when) == 1 and any(digit.isdigit() for digit in when[0]) for when in whens)
-    assert timed, f"a line of its own is drawn without when it said it: {whens}"
+    assert "Pause" in acts_named(shell.showing()["drawer"]), shell.showing()["drawer"]
 
 
-def test_za_shows_a_sessions_fold_above_its_more_line_its_prose_giving_way(shell: Shell) -> None:
+def test_za_shows_a_cells_fold_above_its_more_line_its_prose_giving_way(shell: Shell) -> None:
     """Opened by z a, the fold's line and its first bit stand above the more line.
 
-    A session's prose runs past its card, so opened, the fold would stand under it, out of
+    A cell's prose runs past its card, so opened, the fold would stand under it, out of
     sight, and z a would change nothing seen. The prose gives up whole lines from its end for
     the fold instead, its rest counted under the more line (VKCF3Z, bfdad751).
+
+    Its session says no usage here, so its drawer leads with no facts of a turn: under those
+    and the two lines of a cell's acts the card kept none of the prose, which the drawer
+    allows, and the fade of the last line kept had nothing to stand on.
     """
+    record = laid_record("LISTEN")
+    laid_whole(
+        "LISTEN",
+        {
+            **{key: value for key, value in record.items() if key != "usage"},
+            "at": datetime.now(UTC).isoformat(),
+        },
+    )
+    try:
+        the_fold_opens_above_the_more_line(shell)
+    finally:
+        laid_whole("LISTEN", {**record, "at": datetime.now(UTC).isoformat()})
+
+
+def the_fold_opens_above_the_more_line(shell: Shell) -> None:
+    """Open Listening Quest's fold by z a and hold where its prose and its bits stand."""
     found(shell, "listening quest", "Listening Quest")
-    shell.launcher_until(lambda shown: shown["drawer"]["shown"] and shown["drawer"]["nerd"])
+    shell.launcher_until(
+        lambda shown: (
+            shown["drawer"]["shown"] and shown["drawer"]["nerd"] and not shown["drawer"]["facts"]
+        )
+    )
     shell.normal()
     shell.send_chars("za")
 
@@ -1362,12 +1388,11 @@ def drawn_figures(shown: dict[str, Any]) -> dict[str, str]:
     }
 
 
-def test_a_paused_sessions_glyph_is_never_drawn_in_a_live_ones_colour(shell: Shell) -> None:
+def test_a_paused_cells_glyph_is_never_drawn_in_a_live_ones_colour(shell: Shell) -> None:
     """A paused row's glyph is muted, never the listening row's colour (#2052)."""
-    # Both only wait under the orchestrator, so they're drawn inside its fold.
-    into_orchestration(shell)
-    shell.down_to("1 listening, 1 paused")
-    shell.step_in()
+    # Found together by the word their quests share, so one list draws both.
+    opened(shell)
+    shell.type_in("quest")
     names = ("Listening Quest", "Paused Quest")
     shell.launcher_until(lambda shown: all(name in shown["rows"] for name in names))
     laid = json.loads(shell.as_account(shell.ipc("laidOut")))
@@ -1381,55 +1406,86 @@ def test_a_paused_sessions_glyph_is_never_drawn_in_a_live_ones_colour(shell: She
     assert inks["Paused Quest"] != inks["Listening Quest"], f"paused looks live: {inks}"
 
 
-def test_a_sessions_drawer_lists_its_acts_and_arrows_past_it_make_none_of_its_rows(
+def test_a_part_that_does_nothing_wears_its_mark_as_quietly_as_those_beside_it(
     shell: Shell,
 ) -> None:
-    """A session's drawer lists only its acts, and moving between sessions makes no rows.
+    """Footprint's Traffic, which nothing reads yet, is never the one colour on its page.
 
-    Listing them by making the row's verbs made its facts and acts as rows, about nine for each
-    arrow resting on a session, 891 in a held arrow's turns (keeps-up, 2026-11-12), and named
-    each fact as an act. The sessions are inside their orchestration's fold.
+    It says only "…" and holds no act, so it is no act to wear a hue: its mark is muted as
+    Queue's is, which holds more (B3QV1X, 2026-12-14).
     """
-    names = into_the_fold(shell)
-    shell.down_to(names[0])
+    opened(shell)
+    shell.down_to("Footprint")
+    shell.step_in()
+    names = ("Traffic", "Queue")
+    shell.launcher_until(
+        lambda shown: (
+            shown["held"] == ["agents", "Footprint"]
+            and all(name in shown["rows"] for name in names)
+        )
+    )
+    laid = json.loads(shell.as_account(shell.ipc("laidOut")))
+    marks = {
+        name: row["words"][0]["ink"]
+        for row in laid["rows"]
+        for name in names
+        if row["reads"].startswith(f"{name} · ")
+    }
+    assert set(marks) == set(names), laid["rows"]
+    assert marks["Traffic"] == marks["Queue"], f"Traffic alone wears a colour: {marks}"
+
+
+def two_found(shell: Shell) -> tuple[str, str]:
+    """Find the cells by the word their quests share, and give the first two the daemon found.
+
+    The word finds Quests too, Agents' own part, which typing there still finds, so the
+    first cell is selected before its name is given.
+    """
+
+    def cells(shown: Json) -> list[str]:
+        return [name for name in cast("list[str]", shown["rows"]) if name != "Quests"]
+
+    opened(shell)
+    shell.type_in("quest")
+    shell.launcher_until(lambda shown: shown["held"] == ["agents"] and len(cells(shown)) > 1)
+    rows = cells(shell.showing())
+    shell.down_to(rows[0])
+    return rows[0], rows[1]
+
+
+def rested_on(name: str) -> Callable[[Json], bool]:
+    """Test that the cell named is selected, its own drawer out."""
+    return lambda shown: (
+        (shown["selected"] or {}).get("name") == name
+        and bool((shown["drawer"] or {}).get("shown"))
+        and (shown["drawer"] or {}).get("title") == name
+    )
+
+
+def test_arrows_between_two_cells_found_make_none_of_agents_rows(shell: Shell) -> None:
+    """Arrows between two cells found, each drawing its drawer, make none of Agents' rows.
+
+    Listing a session's acts by making its row's verbs made its facts and acts as rows, about
+    nine for each arrow resting on a session, 891 in a held arrow's turns (keeps-up,
+    2026-11-12). A cell's drawer names its acts by their words, making none of them, and a
+    drawer come for a cell found makes the door to its page again, never its row.
+    """
+    names = two_found(shell)
+    # Each drawer has come before the count: a cell found asks for its own as it's first drawn.
     shell.launcher_until(rested_on(names[0]))
-    acts = shell.showing()["drawer"]["acts"]
-    # Inside its orchestration a session needing nothing of Joel isn't talked to there
-    # (VKCF3Z, 3a742b67), so Return's act leads whichever the daemon serves first.
-    assert acts[0].startswith("\u21b5 "), acts
-    assert not {"Quest", "Address"} & {act.split(" ")[-1] for act in acts}, acts
+    for key, name in (("down", names[1]), ("up", names[0])):
+        shell.send_key(key)
+        shell.launcher_until(rested_on(name))
     before = made_by_agents(shell)
     for _ in range(ARROWS_PAST):
         for key, name in (("down", names[1]), ("up", names[0])):
             shell.send_key(key)
             shell.launcher_until(rested_on(name))
     made = made_by_agents(shell) - before
-    assert made == 0, f"arrows between two sessions made {made} of Agents' rows"
+    assert made == 0, f"arrows between two cells found made {made} of Agents' rows"
 
 
-# The fold's sessions, in the order it lists them.
-FOLDED = ("Listening Quest", "Paused Quest")
-
-
-def into_the_fold(shell: Shell) -> tuple[str, str]:
-    """Step into the orchestration's fold, and give its sessions' names once both are listed."""
-    into_orchestration(shell)
-    shell.down_to(FOLD)
-    shell.step_in()
-    shell.launcher_until(lambda shown: all(name in shown["rows"] for name in FOLDED))
-    return FOLDED
-
-
-def rested_on(name: str) -> Callable[[Json], bool]:
-    """Test that the session named is selected, its drawer out and listing its acts."""
-    return lambda shown: (
-        (shown["selected"] or {}).get("name") == name
-        and bool((shown["drawer"] or {}).get("shown"))
-        and bool((shown["drawer"] or {}).get("acts"))
-    )
-
-
-def test_a_sessions_drawer_beside_the_one_drawn_comes_with_its_key(shell: Shell) -> None:
+def test_a_found_cells_drawer_beside_the_one_drawn_comes_with_its_key(shell: Shell) -> None:
     """A key to the session beside the one drawn finds its drawer held, drawn with the key.
 
     Agents watched a session's drawer only once it was drawn, so an arrow to a session's row
@@ -1442,10 +1498,7 @@ def test_a_sessions_drawer_beside_the_one_drawn_comes_with_its_key(shell: Shell)
     # in the key's frame whether its row was watched ahead or not. Started again, the shell
     # holds none, as on the first walk after a switch.
     shell.restart()
-    names = into_the_fold(shell)
-    rows = cast("list[str]", shell.showing()["rows"])
-    assert rows.index(names[1]) == rows.index(names[0]) + 1, f"the fold's rows: {rows}"
-    shell.down_to(names[0])
+    names = two_found(shell)
     shell.launcher_until(rested_on(names[0]))
     # Room for Paused's drawer, watched ahead as Listening's is drawn, to come before the arrow,
     # since nothing reports it held. On main it's watched only once drawn, so no wait holds it.
@@ -1466,12 +1519,103 @@ def test_a_sessions_drawer_beside_the_one_drawn_comes_with_its_key(shell: Shell)
     assert not short, f"{names[1]}'s row was drawn before its drawer: {short}"
 
 
-def test_a_paused_sessions_return_lands_on_resume_and_a_second_sends_it(shell: Shell) -> None:
-    """A paused session's Return lands on Resume, which changes how it stands; a second resumes."""
+def test_every_act_a_sessions_row_held_stands_on_its_cells_page_by_how_it_stands(
+    shell: Shell,
+) -> None:
+    """Each act today's row of a session held is on its cell's page, as its standing allows.
+
+    A session's row held its acts a step in and on its drawer's line; the places hold them
+    on its cell's page, so none is lost with the tree (B3QV1X: nothing he could read before
+    is lost; the seam's "Where Today's Acts Go"). One that listens is paused or parked, one
+    paused resumed, one busy paused or stopped, each closed; one parked is only woken,
+    which its own case holds. Carry Home is offered only on a cell another machine holds,
+    which no node here has, so the fixture's stand-in holds it (mycelium-places.qml).
+    """
+    for name, theirs in (
+        ("Listening Quest", ["Pause", "Park", "Close"]),
+        ("Paused Quest", ["Resume", "Close"]),
+        (ORCHESTRATING, ["Pause", "Stop", "Close"]),
+    ):
+        rows = into_page(shell, name)
+        acts = [*ALWAYS, *theirs]
+        assert rows[-len(acts) :] == acts, (name, rows)
+        # Each is worded, none a row drawn blank for want of its word.
+        assert "" not in rows, (name, rows)
+        shell.close_launcher()
+
+
+def test_a_listening_cells_park_on_its_page_lands_on_return_and_a_second_sends_it(
+    shell: Shell,
+) -> None:
+    """Park on a listening cell's page lands on Return, and a second Return parks it.
+
+    Parking ends its program to give back its memory until a message or a key wakes it, so
+    it's never done by the Return that found it. The node parks it by a steer, as it pauses
+    one, and the page stays held, as after any ask a daemon serves, so its rows show what
+    became of it. It's laid here and taken away after, since a cell parked stands dormant for every
+    case after this one.
+    """
+    lay("DROWSY", "Drowsy Quest", {"state": "listening", "busy": False})
+    inbox = STEER / "DROWSY"
+    try:
+        rows = into_page(shell, "Drowsy Quest")
+        assert rows[-len(ACTS) :] == ACTS, rows
+        shell.down_to("Park")
+        row = shell.showing()["selected"]
+        assert row["told"][:1] == ["\u21b5 park"], row
+        shell.send_key("ret")
+        shell.launcher_until(
+            lambda shown: (
+                shown["mode"] == "normal"
+                and (shown["selected"] or {}).get("told", [])[:1] == ["\u21b5 park"]
+                and not shown["landedFresh"]
+            )
+        )
+        assert not any(inbox.glob("*.json")), "the first Return parked the session"
+        shell.send_key("ret")
+        deadline = time.monotonic() + 10
+        while not any(inbox.glob("*.json")):
+            assert time.monotonic() < deadline, "nothing reached the listening session's inbox"
+            time.sleep(0.1)
+        told = [json.loads(one.read_text()) for one in inbox.glob("*.json")]
+        assert [(one["act"], one["from"]) for one in told] == [("park", "joel")], told
+        assert shell.showing()["held"] == ["agents", "Cells", "Drowsy Quest"], shell.showing()
+        # The page offers Park until the node has parked it, which this one never does, and
+        # each Return more on it steered the cell again (a council, 2026-12-14): two more,
+        # a landing and a send where the line was put away, reach its inbox as nothing.
+        for _ in range(2):
+            shell.send_key("ret")
+            shell.launcher_until(lambda shown: not shown["landedFresh"])
+        # Room for a steer a Return sent to reach the inbox, since nothing says none was sent.
+        time.sleep(PAST_A_ROUND_TRIP)
+        parks = sorted(one.name for one in inbox.glob("*.json"))
+        assert len(parks) == 1, f"a Return more on Park steered it again: {parks}"
+        assert (shell.showing()["selected"] or {}).get("name") == "Park", shell.showing()
+    finally:
+        for one in inbox.glob("*.json"):
+            one.unlink()
+        (PRESENCE / "drowsy.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-drowsy")
+
+
+def test_a_paused_cells_resume_on_its_page_lands_on_return_and_a_second_sends_it(
+    shell: Shell,
+) -> None:
+    """A paused cell's Return goes to it; Resume on its page lands, and a second Return resumes.
+
+    The page stays held after, as after any ask a daemon serves.
+    """
     row = found(shell, "paused quest", "Paused Quest")
-    assert row["verb"] == "resume", row
-    # From the find its foot names the act Return leads to, though the first
-    # press only lands: no Return hint is the glyph alone (VKCF3Z, 2026-11-07).
+    assert row["verb"] == "go to", row
+    shell.close_launcher()
+    rows = into_page(shell, "Paused Quest")
+    assert "Resume" in rows, rows
+    assert "Pause" not in rows, rows
+    shell.down_to("Resume")
+    row = shell.showing()["selected"]
+    # Its foot names the act Return leads to, though the first press only lands: no Return
+    # hint is the glyph alone (VKCF3Z, 2026-11-07).
     assert row["told"][:1] == ["\u21b5 resume"], row
     assert "\u21b5" not in row["told"], row
     shell.send_key("ret")
@@ -1485,7 +1629,6 @@ def test_a_paused_sessions_return_lands_on_resume_and_a_second_sends_it(shell: S
         )
     )
     shell.send_key("ret")
-    shell.launcher_until(lambda shown: not shown["open"])
     inbox = STEER / "PAUSED"
     deadline = time.monotonic() + 10
     while not any(inbox.glob("*.json")):
@@ -1493,6 +1636,8 @@ def test_a_paused_sessions_return_lands_on_resume_and_a_second_sends_it(shell: S
         time.sleep(0.1)
     told = [json.loads(one.read_text()) for one in inbox.glob("*.json")]
     assert [one["act"] for one in told] == ["resume"], told
+    assert shell.showing()["held"] == ["agents", "Cells", "Paused Quest"], shell.showing()
+    shell.close_launcher()
     # A line told from anywhere, naming the quest, says who hears it before it's sent, then
     # reaches that session's inbox as a talk does.
     asked = {"ask": "tell", "window": None, "quest": "QEST-20261107-PAUSED"}
@@ -1507,26 +1652,9 @@ def test_a_paused_sessions_return_lands_on_resume_and_a_second_sends_it(shell: S
     assert [one["text"] for one in talks if "text" in one] == ["how goes it?"], talks
 
 
-def test_a_sessions_drawer_marks_return_on_the_act_return_does(shell: Shell) -> None:
-    """Each session's drawer marks Return on the act its Return does, whatever its state.
-
-    The drawer marked the first of the shell's own acts, Talk or Go To, while Return did the
-    daemon's act for its state, Resume for one paused (2026-11-19), so the drawer said one act
-    and Return did another; Joel answers a session in any state with one Return.
-    """
-    for typed, name, act in (("paused quest", "Paused Quest", "Resume"),
-                             ("listening quest", "Listening Quest", "Talk")):  # fmt: skip
-        row = found(shell, typed, name)
-        shell.launcher_until(rested_on(name))
-        acts = shell.showing()["drawer"]["acts"]
-        marked = [one for one in acts if one.startswith("\u21b5 ")]
-        assert marked == [f"\u21b5 {act}"], (row["verb"], acts)
-        shell.close_launcher()
-
-
 def test_a_sessions_stop_is_an_ending_return_writes_and_a_second_steers(shell: Shell) -> None:
     """Return on Stop writes :interrupt rather than stopping; a second steers a stop, unasked."""
-    into_orchestration(shell)
+    into_page(shell, ORCHESTRATING)
     shell.down_to("Stop")
     inbox = STEER / "BOSSES"
 
@@ -1556,7 +1684,7 @@ def test_a_sessions_stop_is_an_ending_return_writes_and_a_second_steers(shell: S
 def test_a_sessions_close_asks_saying_what_stays_and_return_steers_it_closed(
     shell: Shell,
 ) -> None:
-    """Close, last among a session's acts, asks what it leaves, and Return steers it a close.
+    """Close, last on a cell's page, asks what it leaves, and Return steers it a close.
 
     The ask is answered as an armed row is (Joel, 2026-11-13): a Return more does it, its foot
     saying so, and any other key, y among them, lets it go without reaching the line.
@@ -1566,9 +1694,8 @@ def test_a_sessions_close_asks_saying_what_stays_and_return_steers_it_closed(
     while its keys kept KeyTimes', that Return would read as early for as long as the ask
     stands, and nothing would be steered.
     """
-    into_orchestration(shell)
-    rows = shell.showing()["rows"]
-    assert rows[: rows.index(FOLD)][-1:] == ["Close"], rows
+    rows = into_page(shell, ORCHESTRATING)
+    assert rows[-1:] == ["Close"], rows
     shell.down_to("Close")
     inbox = STEER / "BOSSES"
 
@@ -1891,17 +2018,6 @@ def in_for_you(shell: Shell) -> None:
     shell.launcher_until(lambda shown: shown["held"] == ["now", "For You"])
 
 
-def test_an_orchestrations_waiting_sessions_fold_into_one_row_return_steps_into(
-    shell: Shell,
-) -> None:
-    """Those only waiting fold into one row saying each state it holds; Return steps in to them."""
-    into_orchestration(shell)
-    shell.down_to("1 listening, 1 paused")
-    assert shell.showing()["selected"]["told"][:1] == ["\u21b5 open"], shell.showing()
-    shell.step_in()
-    shell.launcher_until(lambda shown: shown["rows"][:2] == ["Listening Quest", "Paused Quest"])
-
-
 def unfolded(shell: Shell, shoot: Callable[[str], None], name: str) -> None:
     """Shoot a drawer as it stands, then with its fold opened on za, and fold it again.
 
@@ -1919,22 +2035,29 @@ def unfolded(shell: Shell, shoot: Callable[[str], None], name: str) -> None:
 
 
 @pytest.mark.usefixtures("at_shots_scale")
-def test_agents_top_level_is_the_rows_its_daemon_serves_ready(
+def test_agents_opens_on_the_places_its_daemon_serves_and_a_cells_drawer_is_worded(
     shell: Shell, shoot: Callable[[str], None]
 ) -> None:
-    """Agents opens on the orchestration rows the agents daemon serves as agents-top.
+    """Agents opens on the places the agents daemon serves, drawn as served, never laid out.
 
-    The shell draws them as served rather than laying them out (VKCF3Z, 3a742b67).
+    The shell holds no tree of sessions: each row and what its side says is the daemon's
+    (modules/agents/contract), and a cell's drawer is its session's, worded as it's served.
     """
     opened(shell)
-    row = shell.showing()["selected"]
-    # The daemon says how its sessions stand together; the tree said only its own state.
-    assert row["side"] == "1 of 3 working", row
-    assert row["told"][:1] == ["\u21b5 talk"], row
+    # The daemon says how its cells stand together, at the side of the place holding them.
+    shell.launcher_until(
+        lambda shown: (
+            shown["selected"]["name"] == "Cells" and "1 moving" in shown["selected"]["side"]
+        )
+    )
+    assert shell.showing()["selected"]["told"][:1] == ["\u21b5 open"], shell.showing()
+    shoot("agents-places")
+    shell.close_launcher()
+    found(shell, "orchestrating quest", ORCHESTRATING)
 
-    # Its drawer is its session's, worded as every session's is: the daemon
-    # serves that eyebrow as items and its facts as labels and values, which
-    # read as a ready row's drew "[object" over blank facts.
+    # Its drawer is worded as every drawer is: the daemon serves its eyebrow as
+    # a text and its facts by name, which read as another form drew "[object"
+    # over blank facts.
     def worded(shown: Json) -> bool:
         drawer = shown["drawer"]
         return (
@@ -1950,23 +2073,6 @@ def test_agents_top_level_is_the_rows_its_daemon_serves_ready(
     unfolded(shell, shoot, "agents-drawer-orchestrator")
 
 
-def test_an_orchestrators_acts_split_evenly_none_alone_on_a_line(shell: Shell) -> None:
-    """Acts too wide for one line split evenly over two, none alone on one.
-
-    The orchestrator's five acts left Close alone under the other four at 288 pixels, a wrap
-    as gross as any (VKCF3Z, 448f6cc6).
-    """
-    opened(shell)
-    shell.launcher_until(lambda shown: shown["drawer"]["shown"] and shown["drawer"]["acts"])
-    drawer = shell.showing()["drawer"]
-    laid = cast("list[int]", drawer["actsLaid"])
-    assert sum(laid) == len(drawer["acts"]), f"its acts aren't all laid: {drawer}"
-    # Its step into its sessions, last, is too wide to share a line with
-    # Close, so it stands alone; the five before it split evenly over two,
-    # Return's act leading the longer.
-    assert laid == [3, 2, 1], f"its acts aren't split evenly, one alone only as it must: {drawer}"
-
-
 def test_an_identifier_in_a_fold_is_never_broken_its_name_standing_above_it(shell: Shell) -> None:
     """A quest's id too wide for the fold's value column stands whole under its name.
 
@@ -1974,7 +2080,7 @@ def test_an_identifier_in_a_fold_is_never_broken_its_name_standing_above_it(shel
     broke at its hyphen; it stands under its name at the full measure instead, as the
     glance's facts do (VKCF3Z, bfdad751).
     """
-    opened(shell)
+    found(shell, "orchestrating quest", ORCHESTRATING)
     shell.launcher_until(
         lambda shown: shown["drawer"]["shown"] and "Quest" in shown["drawer"]["nerd"]
     )
@@ -1989,53 +2095,59 @@ def test_an_identifier_in_a_fold_is_never_broken_its_name_standing_above_it(shel
     assert bits["Quest"] == {"lines": 1, "under": True}, f"its quest's id breaks: {bits}"
 
 
-def test_a_session_whose_folder_is_gone_says_so_before_return_and_is_forgotten(
-    shell: Shell,
-) -> None:
-    """One to reopen whose folder is gone says so on its row and holds only Forget It.
-
-    Reopen Them All counts what it will reopen, the other alone, rather than a notice saying
-    after that one wasn't (VKCF3Z, 2026-11-07).
-    """
+def into_ended(shell: Shell) -> None:
+    """Open Agents and step into Cells and then its Ended, where the sessions to reopen are."""
     opened(shell)
-    shell.down_to("Sessions to Reopen")
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: shown["held"] == ["agents", "Cells"] and "Ended" in shown["rows"]
+    )
+    shell.down_to("Ended")
     shell.step_in()
     shell.launcher_until(
         lambda shown: (
-            shown["rows"] == ["Reopen Them All", "Harbour", "Given Back", "Not Now"]
-            and (shown["selected"] or {}).get("side") == "1 of 2 \u00b7 1 folder gone"
+            shown["held"] == ["agents", "Cells", "Ended"]
+            and shown["rows"][:1] == ["Reopen Them All"]
         )
+    )
+
+
+def test_a_session_whose_folder_is_gone_says_so_before_return_and_is_forgotten(
+    shell: Shell,
+) -> None:
+    """One to reopen whose folder is gone says so on its row, and its Return forgets it.
+
+    It's listed among the ended cells with those there are to reopen, saying its folder is
+    gone where the others say theirs, rather than a notice saying after that it wasn't
+    reopened (VKCF3Z, 2026-11-07).
+    """
+    into_ended(shell)
+    assert shell.showing()["rows"][:3] == ["Reopen Them All", "Harbour", "Given Back"], (
+        shell.showing()
     )
     shell.down_to("Given Back")
     row = shell.showing()["selected"]
-    gone = (row["side"], row["alerts"], row["hue"])
-    assert gone == ("~/trees/given-back is gone", True, "alert"), row
-    # The count of what failed wears the ink the row that failed says it in,
-    # and "1 of 2" the side's own.
-    words = [w for r in json.loads(shell.as_account(shell.ipc("laidOut")))["rows"]
-             for w in r["words"]]  # fmt: skip
-    alert = next(w["ink"] for w in words if w["text"] == "~/trees/given-back is gone")
-    count = next(w["styled"] for w in words if w["text"] == "1 of 2 \u00b7 1 folder gone")
-    assert f'<font color="{alert}">1 folder gone</font>' in count, (alert, count)
-    assert count.startswith("1 of 2 "), count
-    # It holds no Reopen: Return steps in, to Forget It alone.
-    assert row["told"][:1] == ["\u21b5 open"], row
-    shell.step_in()
-    shell.launcher_until(lambda shown: shown["rows"] == ["Forget It"])
-    # Forgetting ends what's offered, so Return writes :forget, which runs at once on a
-    # session whose folder has gone, since it couldn't be reopened anyway.
+    assert (row["side"], row["hue"]) == ("~/trees/given-back is gone", "alert"), row
+    # It holds no Reopen: its Return forgets it, which ends what's offered, so the foot
+    # says the line Return writes rather than an act it does.
+    assert row["told"][:1] == ["\u21b5 :forget"], row
+    shell.normal()
     shell.send_key("ret")
     shell.launcher_until(
         lambda shown: (shown["command"] or {}).get("line") == "forget" and not shown["linedFresh"]
     )
+    # The line run asks nothing first: one whose folder is gone can't be reopened anyway,
+    # so the daemon serves its Forget It as costing nothing, as today's row of it does.
     shell.send_key("ret")
-    shell.launcher_until(lambda shown: not shown["open"])
+    # The daemon forgets it and says its row gone, which stands dimmed where it left
+    # until the place is left, so the rows under the cursor don't move.
+    given = "row:lens/standing/ended:reopen:01b3-given"
+    shell.launcher_until(lambda shown: gone_from(shown, given))
+    shell.close_launcher()
     # Forgotten, it's no longer offered, and the harness's record is as it wrote it.
-    opened(shell)
-    shell.down_to("Sessions to Reopen")
-    assert shell.showing()["selected"]["side"] == "1 session", shell.showing()
-    shell.step_in()
-    shell.launcher_until(lambda shown: shown["rows"] == ["Reopen Them All", "Harbour", "Not Now"])
+    into_ended(shell)
+    shell.launcher_until(lambda shown: "Given Back" not in shown["rows"])
+    assert "Harbour" in shell.showing()["rows"], shell.showing()
     kept = [one["id"] for one in json.loads(RESTORE.read_text())["sessions"]]
     assert kept == ["01b2-harbour", "01b3-given"], kept
 
@@ -2057,15 +2169,15 @@ def test_the_sessions_to_reopen_are_a_thing_to_do_in_for_you_not_a_row_of_nows(
     shell.launcher_until(lambda shown: shown["rows"][:1] == ["Reopen Them All"])
 
 
-def test_agents_says_how_its_sessions_stand_together_at_home_and_found_by_name(
+def test_agents_says_how_its_cells_stand_together_at_home_and_found_by_name(
     shell: Shell,
 ) -> None:
-    """Home's Agents row and the row "agents" finds say "1 working \u00b7 $214 today" at the right.
+    """Home's Agents row and the row "agents" finds say "1 of 3 moving" at the right.
 
-    At home, as everywhere a place's row stands, nothing is said after its name, how its sessions
-    stand together is said at its right, and they're named in its drawer (VKCF3Z, dae7fb67).
+    At home, as everywhere a place's row stands, nothing is said after its name, and how its
+    cells stand together is said at its right, in the words the agents daemon serves for home.
     """
-    together = "1 working \u00b7 $214 today"
+    together = "1 of 3 moving"
     shell.close_launcher()
     shell.as_account(shell.ipc("toggle"))
     shell.launcher_ready()
@@ -2079,9 +2191,6 @@ def test_agents_says_how_its_sessions_stand_together_at_home_and_found_by_name(
     shell.type_in("agents", selecting="Agents")
     row = shell.showing()["selected"]
     assert (row["name"], row["side"]) == ("Agents", together), row
-    # spend-watch's next sum reaches the open row, with no key pressed.
-    SPEND.write_text(json.dumps({"v": 2, "agentsToday": "$215"}))
-    shell.launcher_until(lambda shown: shown["selected"]["side"] == "1 working \u00b7 $215 today")
     shell.step_in()
     shell.launcher_until(lambda shown: shown["held"] == ["agents"])
 
@@ -2156,8 +2265,8 @@ def test_an_answered_talk_is_counted_at_home_until_joel_reads_it_in_its_drawer(
         # Backspace below, for as long as the test takes to type the letter again.
         opened(shell)
         shell.type_in("listening questx")
-        # The answer says when it came after it, as a landing does.
-        answered = f"{answer} \u00b7 Wed 11 Nov, 21:01"
+        # The answer says when it came after it, a moment as every place's row words one.
+        answered = f"{answer} \u00b7 11 Nov 21:01"
 
         def answering(shown: Json) -> bool:
             drawer = cast("Json", shown["drawer"] or {})
@@ -2189,10 +2298,11 @@ def test_no_words_however_long_leave_their_room_or_lie_on_anothers(shell: Shell)
     A talk Joel sent with what he was looking at attached ran its lines down over the rows,
     and its words leftward over the row's name and out of the card (Joel at 19:00 on
     2026-11-15: "somehting like this should never be possible"). So each step from the
-    session down to its talk's parts, with the path, the rows, their sides and the drawer
-    filled with long words and a word too long for any line, asks the launcher which words
-    broke out (Contained.js), and none may. Where words are drawn needs no system service,
-    so it's proven here rather than in a VM (docs/testing.md, The Pyramid).
+    cell found down to its Talk, with the path, the rows, their sides, the drawer and the
+    talks under the field filled with long words and a word too long for any line, asks the
+    launcher which words broke out (Contained.js), and none may. Where words are drawn needs
+    no system service, so it's proven here rather than in a VM (docs/testing.md, The
+    Pyramid).
     """
     unbroken = "whydidthewindowjumpwheneverynameranon" * 4
     asked = (
@@ -2220,22 +2330,15 @@ def test_no_words_however_long_leave_their_room_or_lie_on_anothers(shell: Shell)
     try:
         found(shell, "listening quest", "Listening Quest")
         shell.launcher_until(lambda shown: bool(shown["drawer"]))
-        none_broke_out("the session found, its drawer out")
+        none_broke_out("the cell found, its drawer out")
         shell.step_in("ctrl-bracketright")
-        shell.launcher_until(
-            lambda shown: any(row.startswith("why did the launcher") for row in shown["rows"])
-        )
-        name = next(
-            row for row in shell.showing()["rows"] if row.startswith("why did the launcher")
-        )
-        none_broke_out("inside the session")
-        shell.down_to(name)
-        none_broke_out("its talk selected, its drawer out")
-        shell.step_in()
-        shell.launcher_until(lambda shown: shown["rows"][:2] == ["You Said", "How It Went"])
-        none_broke_out("its parts, what Joel said selected")
-        shell.down_to("How It Went")
-        none_broke_out("its parts, how it went selected")
+        shell.launcher_until(lambda shown: shown["held"] == ["agents", "Cells", "Listening Quest"])
+        none_broke_out("its page")
+        shell.down_to("Talk")
+        none_broke_out("its page, Talk selected")
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: shown["asking"])
+        none_broke_out("its Talk, what was said under the field")
     finally:
         talk.unlink()
 
@@ -2293,22 +2396,85 @@ def framed(shell: Shell, deadline: float, where: str) -> None:
             time.sleep(launcher_on_niri.POLL)
 
 
-def test_a_closed_orchestrator_stands_dimmed_at_the_trees_end_the_last_live_first(
+# Networks as the agents daemon lists them: each shape of network under its heading, those
+# with nothing moving folded under one row that says how many rest there.
+NETWORKS = ["Repositories", "At Rest", "Groups", "At Rest", "Orchestrations", "At Rest"]
+HEADINGS = {"Repositories", "Groups", "Orchestrations"}
+# How many steps hold a network's page: Agents, Networks, then the page.
+NETWORK_PAGE_DEEP = 3
+# The shapes, in the order their headings stand.
+SHAPES = ("repository", "group", "orchestration")
+
+
+def at_rest(shape: str) -> str:
+    """Give the key of the row folding a shape's networks at rest."""
+    return f"row:networks:rest:{shape}"
+
+
+def on_key(key: str) -> Callable[[Json], bool]:
+    """Give whether the launcher's selection is the row with this key."""
+    return lambda shown: (shown["selected"] or {}).get("is") == key
+
+
+def into_networks(shell: Shell) -> None:
+    """Open Agents and step into Networks, resting on its first row, never a heading."""
+    opened(shell)
+    shell.down_to("Networks")
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: (
+            shown["held"] == ["agents", "Networks"]
+            and shown["rows"] == NETWORKS
+            and on_key(at_rest("repository"))(shown)
+        )
+    )
+
+
+def into_rest(shell: Shell, shape: str, first: str) -> None:
+    """Step from Agents into the networks of a shape at rest, once `first` leads them."""
+    into_networks(shell)
+    shell.normal()
+    # One j a shape, each waited for, so none is pressed on a row the last hasn't reached.
+    for passed in SHAPES[1 : SHAPES.index(shape) + 1]:
+        shell.send_chars("j")
+        shell.launcher_until(on_key(at_rest(passed)))
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: (
+            shown["held"] == ["agents", "Networks", "At Rest"] and shown["rows"][:1] == [first]
+        )
+    )
+
+
+def test_a_closed_orchestrator_stands_dimmed_among_the_orchestrations_at_rest(
     shell: Shell,
 ) -> None:
-    """The closed are one row after every live one, holding the last live first, dimmed.
+    """The closed stand after every live orchestration at rest, dimmed, the last live first.
 
-    Return on one reopens it (VKCF3Z, 3a742b67: "Closed is one row at the end").
+    Return on one reopens it (VKCF3Z, 3a742b67: "Closed is one row at the end"): they are
+    networks nothing moves in, so Orchestrations' At Rest holds them. A step into one shows
+    its act and then what he said to it, each talk read whole in its drawer as one picked
+    under Talk's field is, so nothing he said to one closed waits on reopening it (B3QV1X,
+    3eb1d1e1).
     """
+    asked, answer = "is the lamp trimmed?", "Trimmed at dusk, and the oil is topped up."
+    replies = STEER / "LAMPLT" / "replies"
+    replies.mkdir(parents=True, exist_ok=True)
+    talk = replies / "talk-1794414593809.jsonl"
+    lines = [
+        {"stage": "delivered", "at": "2026-11-11T21:00:00.000Z", "session": "s-lamplt",
+         "from": "joel", "text": asked},
+        {"stage": "replied", "at": "2026-11-11T21:01:00.000Z", "text": answer},
+        {"stage": "read", "at": "2026-11-11T21:02:00.000Z"},
+    ]  # fmt: skip
+    talk.write_text("".join(json.dumps(line) + "\n" for line in lines))
     # Lamplight's orchestration spent today; Beacon's spent nothing.
     family = {"all": "$14.20", "own": "$3.10", "under": "$11.10"}
     SPEND.write_text(
         json.dumps({"v": 2, "agentsToday": "$214", "families": {"QEST-20261107-LAMPLT": family}})
     )
-    opened(shell)
-    shell.down_to("Closed")
-    shell.step_in()
-    shell.launcher_until(lambda shown: shown["rows"][:2] == ["Lamplight", "Beacon"])
+    into_rest(shell, "orchestration", "BOSSES")
+    assert shell.showing()["rows"] == ["BOSSES", "Lamplight", "Beacon"], shell.showing()
     shell.down_to("Lamplight")
     shell.launcher_until(lambda shown: shown["selected"]["side"] == "closed \u00b7 $14.20 in all")
     row = shell.showing()["selected"]
@@ -2319,13 +2485,45 @@ def test_a_closed_orchestrator_stands_dimmed_at_the_trees_end_the_last_live_firs
     )
     assert row["told"][:1] == ["\u21b5 reopen"], row
     shell.down_to("Beacon")
-    assert shell.showing()["selected"]["side"] == "closed", shell.showing()["selected"]
-    # Its acts: Reopen, then its talks, of which it has none.
+    beacon = shell.showing()["selected"]
+    assert (beacon["side"], beacon["told"][:1]) == ("closed", ["\u21b5 reopen"]), beacon
+    try:
+        shell.down_to("Lamplight")
+        shell.step_in("ctrl-bracketright")
+        shell.launcher_until(lambda shown: shown["rows"] == ["Reopen", asked])
+        shell.down_to(asked)
+        shell.launcher_until(
+            lambda shown: (
+                (shown["drawer"] or {}).get("shown")
+                and shown["drawer"]["facts"] == ["You Said", "How It Went"]
+            )
+        )
+        read = shell.showing()["drawer"]
+        assert [asked, answer] == [value for value in read["values"] if value], read
+    finally:
+        talk.unlink(missing_ok=True)
+
+
+def test_a_closed_orchestrator_is_found_by_its_name_in_agents_and_at_home(shell: Shell) -> None:
+    """A closed orchestrator is found by its name where a cell is, its Return reopening it.
+
+    No cell holds one closed, so with the tree of sessions gone only Orchestrations' At Rest
+    listed it, three steps in, where today's rows found it by its name from home (nothing he
+    could read before is lost, B3QV1X's rule). Cells' search finds it as the row Networks
+    rests, and a step into it there shows its act as a step into it at rest does.
+    """
+    row = found(shell, "lamplight", "Lamplight")
+    assert (row["hue"], row["verb"], row["told"][:1]) == ("muted", "reopen", ["\u21b5 reopen"]), row
+    assert row["side"].startswith("closed"), row
     shell.step_in("ctrl-bracketright")
-    shell.launcher_until(lambda shown: shown["rows"] == ["Reopen"])
-
-
-HEADINGS = {"Repositories", "Quests", "Groups", "Machines"}
+    shell.launcher_until(lambda shown: shown["rows"][:1] == ["Reopen"])
+    shell.close_launcher()
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.type_in("lamplight", selecting="Lamplight")
+    shell.launcher_until(lambda shown: shown["selected"]["verb"] == "reopen")
+    assert shell.showing()["selected"]["side"].startswith("closed"), shell.showing()["selected"]
+    shell.close_launcher()
 
 
 def presented_after(shell: Shell, key: str) -> int:
@@ -2342,22 +2540,20 @@ def presented_after(shell: Shell, key: str) -> int:
 
 
 @pytest.mark.usefixtures("at_shots_scale")
-def test_networks_is_one_row_after_the_tree_its_kinds_under_headings_never_selected(
+def test_networks_lists_each_shape_under_its_heading_never_selected_those_at_rest_folded(
     shell: Shell, shoot: Callable[[str], None]
 ) -> None:
-    """One Networks row after the tree steps into every other network, under its kind's heading.
+    """Networks lists each shape of network under its heading, those at rest behind one row.
 
-    A heading is never selected: the selection lands on the first network, j and k step over
+    A heading is never selected: the selection lands on the first row, j and k step over
     headings, and the gutter numbers only the rows (VKCF3Z, e1eb0ebe; Y2YBTS, fc1b8044).
     """
     opened(shell)
     shell.down_to("Networks")
     took = presented_after(shell, "ret")
     logging.getLogger(__name__).info("LAB the step into Networks was presented %s ms on", took)
-    shell.launcher_until(
-        lambda shown: shown["rows"][:4] == ["Repositories", "core.nix", "Groups", "harbour"]
-    )
-    assert shell.showing()["selected"]["name"] == "core.nix", shell.showing()
+    shell.launcher_until(lambda shown: shown["rows"] == NETWORKS)
+    shell.launcher_until(on_key(at_rest("repository")))
     shoot("agents-networks")
     # The gutter numbers the rows in view and no heading, one to the last: all of them while
     # they fit, as at 1, and fewer on a screen at 2, where the card holds three rows' room.
@@ -2369,47 +2565,51 @@ def test_networks_is_one_row_after_the_tree_its_kinds_under_headings_never_selec
     assert len(numbered) == len(rows) if whole else len(numbered) < len(rows), shown
     shell.normal()
     shell.send_chars("j")
-    shell.launcher_until(lambda shown: shown["selected"]["name"] == "harbour")
+    shell.launcher_until(on_key(at_rest("group")))
     shoot("agents-networks-stepped")
     shell.send_chars("k")
-    shell.launcher_until(lambda shown: shown["selected"]["name"] == "core.nix")
-    # G lands on the last network, the list scrolled so the Machines heading shows above it.
+    shell.launcher_until(on_key(at_rest("repository")))
+    # G lands on the last row, the list scrolled so its heading shows above it.
     shell.send_chars("G")
-    shell.launcher_until(lambda shown: shown["selected"]["name"] == "machines")
+    shell.launcher_until(on_key(at_rest("orchestration")))
     shoot("agents-networks-scrolled")
     shell.send_chars("gg")
-    shell.launcher_until(lambda shown: shown["selected"]["name"] == "core.nix")
-    # Return on a network steps into its cells, each its session's own row.
+    shell.launcher_until(on_key(at_rest("repository")))
+    assert shell.showing()["selected"]["side"] == "1 network \u00b7 2 cells", shell.showing()
+    # Return on the fold lists the networks at rest, and on one of them opens its page: how
+    # it stands by each part, then what names it.
     shell.step_in()
-    shell.launcher_until(lambda shown: sorted(shown["rows"]) == ["Listening Quest", "Paused Quest"])
+    shell.launcher_until(lambda shown: shown["rows"] == ["core.nix"])
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: (
+            shown["held"] == ["agents", "Networks", "At Rest", "core.nix"]
+            and shown["rows"] == NETWORK_PAGE
+        )
+    )
+    # Its Cells lists each cell of it that stands some way, those at rest behind their fold.
+    shell.step_in()
+    shell.launcher_until(lambda shown: shown["rows"] == ["Paused Quest", "At Rest"])
+    shell.down_to("At Rest")
+    shell.step_in()
+    shell.launcher_until(lambda shown: "Listening Quest" in shown["rows"])
     shell.close_launcher()
 
 
-# A network's drawer's glance, in VKCF3Z's order, what none says left out (e1eb0ebe).
-NETWORK_GLANCE = [
-    "Standing",
-    "Spent Today",
-    "Busiest",
-    "Machines",
-    "Branched From",
-    "Last Changed",
-]
+# A network's drawer's glance, the parts its page opens with, and that page's rows whole.
+NETWORK_GLANCE = ["Cells", "Networks", "Machines", "AI Spend", "Footprint", "Health", "Landed"]
+NETWORK_PAGE = [*NETWORK_GLANCE, "Name", "Shape", "Last Changed", "Map"]
 
 
-def test_a_networks_drawer_glances_in_its_order_and_y_copies_its_short_name(
+def test_a_networks_drawer_glances_in_its_order_and_its_page_copies_its_short_name(
     shell: Shell,
 ) -> None:
-    """A network's drawer says how it stands and when it changed, and y copies its short name.
+    """A network's drawer says how it stands by each part, and its page copies its short name.
 
     It's served in ready-rows' own drawer shape, so it's drawn as any ready-rows drawer is,
-    titled by its row's name, its short name folded under z a (VKCF3Z, e1eb0ebe).
+    titled by its row's name and saying what shape of network it is (VKCF3Z, e1eb0ebe).
     """
-    opened(shell)
-    shell.down_to("Networks")
-    shell.step_in()
-    shell.launcher_until(lambda shown: shown["selected"]["name"] == "core.nix")
-    shell.normal()
-    shell.send_chars("j")
+    into_rest(shell, "group", "harbour")
     shell.launcher_until(
         lambda shown: (
             shown["selected"]["name"] == "harbour"
@@ -2418,10 +2618,13 @@ def test_a_networks_drawer_glances_in_its_order_and_y_copies_its_short_name(
         )
     )
     drawer = shell.showing()["drawer"]
-    facts = cast("list[str]", drawer["facts"])
-    assert facts == [fact for fact in NETWORK_GLANCE if fact in facts], drawer
-    assert {"Standing", "Last Changed"} <= set(facts), drawer
-    assert "Short Name" in drawer["nerd"], drawer
+    assert drawer["eyebrow"] == "group", drawer
+    assert drawer["facts"] == NETWORK_GLANCE, drawer
+    shell.step_in()
+    shell.launcher_until(lambda shown: shown["rows"] == NETWORK_PAGE)
+    shell.down_to("Name")
+    row = shell.showing()["selected"]
+    assert (row["side"], row["verb"]) == ("harbour", "copy"), row
     since = shell.mark()
     shell.send_chars("yy")
     shell.reported("yanked 1", lambda rest: rest == "", since)
@@ -2476,7 +2679,7 @@ def at_twice(shell: Shell) -> Iterator[None]:
 
 
 # The rows Networks rests on as it's stepped into, each numbered and neither cut.
-TOP_ROWS = ("core.nix", "harbour")
+TOP_ROWS = (at_rest("repository"), at_rest("group"))
 
 
 @pytest.mark.usefixtures("at_twice")
@@ -2486,12 +2689,10 @@ def test_networks_never_rests_with_a_row_or_a_heading_cut(shell: Shell) -> None:
     A view rests on a row's top and draws only what's wholly in it, a heading only with its
     first row (VKCF3Z, c09d8222), and the gutter numbers only the rows it draws. A row is whole
     when what it draws fits: its ground selected, its words otherwise (VKCF3Z, 889f9a7d), so
-    harbour, whose words fit above the foot though its ground wouldn't, is drawn at the top.
+    the second, whose words fit above the foot though its ground wouldn't, is drawn at the
+    top.
     """
-    opened(shell)
-    shell.down_to("Networks")
-    shell.step_in()
-    shell.launcher_until(lambda shown: shown["selected"]["name"] == "core.nix")
+    into_networks(shell)
     shell.normal()
     # Read once it rests on its two rows, so a frame caught as the step in lays them out isn't
     # what's asserted. The three it rested on in the net's failures were a card kept from the
@@ -2503,16 +2704,16 @@ def test_networks_never_rests_with_a_row_or_a_heading_cut(shell: Shell) -> None:
         )
     )
     top = shell.showing()
-    # core.nix and harbour, each numbered, neither cut.
+    # The first two, each numbered, neither cut.
     assert top["drawnRows"] == len(top["gutter"]["numbers"]) == len(TOP_ROWS), top
-    assert [name for name in top["rows"] if name in TOP_ROWS] == list(TOP_ROWS), top
     assert top["cut"] == [], top
-    steps = [("j", "harbour"), ("j", "machines"), ("k", "harbour"), ("k", "core.nix")]
-    for key, name in [*steps, ("G", "machines"), ("gg", "core.nix")]:
+    last = at_rest("orchestration")
+    steps = [("j", TOP_ROWS[1]), ("j", last), ("k", TOP_ROWS[1]), ("k", TOP_ROWS[0])]
+    for key, row in [*steps, ("G", last), ("gg", TOP_ROWS[0])]:
 
-        def rested(shown: Json, name: str = name) -> bool:
+        def rested(shown: Json, row: str = row) -> bool:
             return bool(
-                shown["selected"]["name"] == name
+                shown["selected"]["is"] == row
                 and shown["cut"] == []
                 and shown["restsOnARow"]
                 and len(shown["gutter"]["numbers"]) == shown["drawnRows"]
@@ -2528,11 +2729,15 @@ def test_talk_to_a_network_opens_agents_saying_once_it_has_no_one_lead(shell: Sh
     """TalkTo and a network's name opens Agents, its foot saying it didn't talk, and why.
 
     A network has no one lead to say anything to (VKCF3Z, e1eb0ebe), so nothing asks for words.
-    Core.nix's network is among the rows the Networks row holds, not the tree's (KP0L6A,
-    2fed5a19), and is found there all the same.
+    The shell holds no list of every network, so the link is told only that Agents was asked
+    whether one is called so (the seam's A Network by Its Name), and Agents opens once the
+    daemon says there is.
     """
     did = followed(shell, "talkTo", "repo.core-nix")
-    assert did == {"done": False, "said": "didn't talk: a network has no one lead"}, did
+    assert did == {
+        "done": False,
+        "said": "asked Agents whether a network is called repo.core-nix",
+    }, did
     shell.launcher_until(
         lambda shown: (
             shown["open"]
@@ -2545,31 +2750,102 @@ def test_talk_to_a_network_opens_agents_saying_once_it_has_no_one_lead(shell: Sh
     shell.close_launcher()
 
 
-def test_network_opens_on_its_row_in_networks_selected_and_on_nothing_none_has(
+def test_network_opens_networks_for_one_the_realm_has_and_nothing_for_one_it_hasnt(
     shell: Shell,
 ) -> None:
-    """Network and a network's name opens Agents' Networks, that network's row selected.
+    """Network and a network's name opens its page under Networks, and Networks for a name none has.
 
-    A mycelium: link to a network on the realm's map asks it (XUBK2E, 2026-11-15 [2b5c927a]),
-    landing where a step into Networks and a walk down to it would. Only the first word names
-    one; a name no network has is said as one the launcher hasn't, and opens nothing.
+    A mycelium: link to a network on the realm's map asks it (XUBK2E, 2026-11-15 [2b5c927a]).
+    The shell holds no list of every network, so it asks the daemon whether one is called so
+    (the seam's A Network by Its Name) and the link is told only that it asked; the walk
+    comes a round trip on, to the network's page under Networks, whether Networks lists it
+    or keeps it at rest behind its shape's fold, and - climbs out to Networks, onto the row
+    it came by, which stands there while Networks is held. Only the first word names one.
+    A name no network has opens Networks with the foot saying it lists none so called, in
+    Networks' own words, never the name, which a page chose, so the click never goes
+    nowhere unsaid (B3QV1X, 2026-12-14 [f1a88955]).
     """
-
-    def on(name: str) -> Callable[[Json], bool]:
-        return lambda shown: (
-            shown["open"]
-            and shown["held"] == ["agents", "Networks"]
-            and (shown["selected"] or {}).get("name") == name
+    for said, name in (("repo.core-nix", "repo.core-nix"), ("harbour go", "harbour")):
+        did = followed(shell, "network", said, quiet=False)
+        assert did == {
+            "done": False,
+            "said": f"asked Agents whether a network is called {name}",
+        }, did
+        shell.launcher_until(
+            lambda shown: bool(
+                shown["open"]
+                and len(shown["held"]) == NETWORK_PAGE_DEEP
+                and shown["held"][:2] == ["agents", "Networks"]
+                and shown["rows"]
+            )
         )
+        # What a link opened drops every key for a moment, which starts as it opens.
+        time.sleep(LINK_QUIET)
+        shell.normal()
+        shell.send_chars("-")
 
-    for said, name in (("repo.core-nix", "core.nix"), ("machines go", "machines")):
-        did = followed(shell, "network", said)
-        assert did["done"], did
-        shell.launcher_until(on(name))
+        def climbed(shown: Json, name: str = name) -> bool:
+            """Say whether Networks is held on the row the link came by, its own rows after."""
+            selected = shown["selected"] or {}
+            others = [row for row in shown["rows"] if row != selected.get("name")]
+            return bool(
+                shown["held"] == ["agents", "Networks"]
+                and selected.get("is") == f"network:{name}"
+                and others == NETWORKS
+            )
+
+        shell.launcher_until(climbed)
         shell.close_launcher()
+    since = shell.mark()
     did = followed(shell, "network", "repo.gone", quiet=False)
-    assert did == {"error": "the launcher has nothing called repo.gone"}, did
-    assert not shell.showing()["open"], shell.showing()
+    assert did == {
+        "done": False,
+        "said": "asked Agents whether a network is called repo.gone",
+    }, did
+    # The answer is the daemon's, a round trip on, and the shell's line says it came.
+    shell.launcher_until(
+        lambda shown: (
+            "Agents knows no network called" in launcher_on_niri.logged_since(shell, since)
+            and shown["open"]
+            and shown["held"] == ["agents", "Networks"]
+            # The foot keeps each phrase whole with no-break spaces.
+            and "no node of yours says a network by that name"
+            in " ".join(shown["saying"]).replace("\xa0", " ")
+            and "repo.gone" not in " ".join(shown["saying"])
+        )
+    )
+    shell.close_launcher()
+
+
+def at_place(held: list[str]) -> Callable[[Json], bool]:
+    """Give whether the launcher is open on the place these steps hold."""
+    return lambda shown: bool(shown["open"] and shown["held"] == held)
+
+
+def test_place_opens_the_place_of_agents_a_link_names_and_nothing_for_none(
+    shell: Shell,
+) -> None:
+    """Place and what a link says after its scheme opens that place of Agents, stepped into.
+
+    A page points at where a thing is read whole: Agents itself, Health or Footprint, and a
+    cell's page, which Talk's link to the cell never opened (the seam's What the Shell Does;
+    mycelium-link's own cases hold what a link may say). A place nothing here has is said as
+    one the launcher hasn't, and opens nothing.
+    """
+    for said, held in (
+        ("/", ["agents"]),
+        ("health", ["agents", "Health"]),
+        ("footprint", ["agents", "Footprint"]),
+        ("cell/LISTEN/page", ["agents", "Cells", "Listening Quest"]),
+    ):
+        did = followed(shell, "place", said)
+        assert did["done"], did
+        shell.launcher_until(at_place(held))
+        shell.close_launcher()
+    for said in ("cell/GONE01/page", "spend", "cell/LISTEN"):
+        did = followed(shell, "place", said, quiet=False)
+        assert did == {"error": f"the launcher has nothing called {said}"}, did
+        assert not shell.showing()["open"], shell.showing()
 
 
 def test_machine_opens_on_its_row_in_machines_selected_and_on_nothing_none_has(
@@ -3473,64 +3749,53 @@ def emptied_and_put_away(shell: Shell) -> None:
     shell.close_launcher()
 
 
-def test_recent_holds_the_sessions_closed_this_boot_after_landed_and_before_start(
-    shell: Shell,
-) -> None:
-    """Recent holds a session closed this boot, never one to reopen; Return reopens it."""
-    # When it closed, as its row would say it before any of Recent is made, since a run begun
-    # before midnight reads it after, saying its day too (XY9H5C, 1b5eff6c).
-    before = closed_side("CLOSED")
-    opened(shell)
-    shell.launcher_until(lambda shown: "Recent" in shown["rows"])
+def test_ended_holds_a_session_closed_this_boot_after_those_to_reopen(shell: Shell) -> None:
+    """Cells' Ended holds a session closed this boot after the last boot's; Return reopens it.
+
+    One list where the tree had two, Sessions to Reopen and Recent: the last boot's first,
+    each by its folder, then the cells ended since, each a cell's own row with its drawer.
+    """
+    into_ended(shell)
+    shell.launcher_until(lambda shown: "Closed Quest" in shown["rows"])
     rows = shell.showing()["rows"]
-    assert rows.index("Landed") < rows.index("Recent") < rows.index("Start a Session"), rows
-    shell.down_to("Recent")
-    # Nothing after Recent's name, how many at its right, and its sessions in its drawer, a
-    # place's (VKCF3Z, dafc2199).
-    recent = shell.showing()["selected"]
-    assert (recent["count"], recent["side"]) == ("", "1"), recent
-    shell.launcher_until(
-        lambda shown: (
-            (shown["drawer"]["eyebrow"], shown["drawer"]["body"]) == ("place", "Closed Quest")
-        )
-    )
-    shell.step_in()
-    # Only the one closed: the last boot's are Sessions to Reopen's, and the closed
-    # orchestrators stand at the tree's end.
-    shell.launcher_until(lambda shown: shown["rows"] == ["Closed Quest"])
-    # By its time alone only on the day it closed: as before the row was made, or as now,
-    # should the day turn in between.
+    assert rows.index("Harbour") < rows.index("Closed Quest"), rows
+    shell.down_to("Closed Quest")
     row = shell.showing()["selected"]
-    assert row["side"] in {before, closed_side("CLOSED")}, row
-    # Its note never says its name again, but where it ran.
-    assert row["note"].endswith("\u00b7 tidepool"), row
+    # Its side says it ended and, once that was a while ago, when.
+    assert (row["is"], row["side"].split(" \u00b7 ")[0]) == ("cell:CLOSED", "ended"), row
     assert (row["verb"], row["told"][:1]) == ("reopen", ["\u21b5 reopen"]), row
-
-
-def drawers_in(shell: Shell, path: str) -> dict[str, Json]:
-    """Give each row a place lists by its name, with the drawer it shows, as the shell says."""
-    asked = f"qs -p {shell.folder} ipc call -- launcher drawers {shlex.quote(path)}"
-    rows = cast("list[Json]", json.loads(shell.as_account(asked)).get("rows", []))
-    return {str(row.get("name")): cast("Json", row.get("drawer") or {}) for row in rows}
+    shell.launcher_until(rested_on("Closed Quest"))
 
 
 def test_each_of_agents_places_says_what_it_holds_in_a_drawer(shell: Shell) -> None:
-    """Landed, Recent, Start a Session and the rest each have a drawer saying what they hold.
+    """Cells, Landed and Start New Work each have a drawer saying what they hold.
 
     Every row has a drawer giving a little more than its line (Joel, 2026-11-11 22:00), a
-    place's saying what it holds even while it holds nothing, as Windows' does. AI Spend's Start
-    the Watch shows only while the watch is down, so spend-served.qml beside this holds its case.
+    place's saying what it holds even while it holds nothing, as Windows' does. A part the
+    daemon serves has one only while it has more to say than its row does (B3QV1X's
+    ruling, 2026-12-14), which here is Cells while a cell needs him: it names who. It's
+    served apart from its row and watched only while the cursor is beside it, since its
+    counts move on every read, so it's read where it's drawn, under a cursor a key put on
+    it. AI Spend's says what the spend watch reads, which nothing here runs, so
+    spend-served.qml beside this holds its case.
     """
-    opened(shell)
-    shell.launcher_until(lambda shown: "Start a Session" in shown["rows"])
-    places = ("Landed", "Recent", "Start a Session", "Quests", "Queue", "Runs", "AI Spend")
-    drawers = drawers_in(shell, "\u203aagents")
-    bare = [
-        name
-        for name in places
-        if not (drawers.get(name, {}).get("body") or drawers.get(name, {}).get("facts"))
-    ]
-    assert bare == [], {name: drawers.get(name) for name in bare}
+    wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
+    lay("ASKING", "Asking Quest", {"state": "listening", "busy": False, "wants": wants})
+    try:
+        opened(shell)
+        shell.normal()
+        for name in ("Landed", "Start New Work"):
+            shell.down_to(name)
+            shell.launcher_until(rested_on(name))
+            shell.launcher_until(
+                lambda shown: bool(shown["drawer"].get("body") or shown["drawer"].get("facts"))
+            )
+        shell.down_to("Cells")
+        shell.launcher_until(rested_on("Cells"))
+        shell.launcher_until(lambda shown: "Asking Quest" in shown["drawer"]["facts"])
+        shell.on_find()
+    finally:
+        (PRESENCE / "asking.json").unlink(missing_ok=True)
 
 
 def guard_holds(status: Path, holder: Json) -> None:
@@ -3679,26 +3944,37 @@ def test_a_session_waiting_on_joel_is_drawn_in_his_mark_not_the_agents(
     wants = {"kind": "approval", "since": datetime.now(UTC).isoformat(), "said": "May I?"}
     lay("ASKING", "Waiting Quest", {"state": "listening", "busy": False, "wants": wants})
     lay("IDLING", "Idle Quest", {"state": "listening", "busy": False})
-    names = ("Waiting Quest", "Idle Quest")
+
+    def mark_of(name: str) -> Json:
+        """Give the mark the row named wears as it's laid, a row's first word."""
+        laid = json.loads(shell.as_account(shell.ipc("laidOut")))
+        marks = [
+            row["words"][0]
+            for row in laid["rows"]
+            if any(word["text"] == name for word in row["words"])
+        ]
+        assert len(marks) == 1, laid["rows"]
+        return cast("Json", marks[0])
+
     try:
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: all(name in shown["rows"] for name in names))
+        # One that needs him leads Cells, ahead of any count stepped into; an idle one is
+        # listed with the quiet.
+        opened(shell)
+        shell.step_in()
+        shell.launcher_until(
+            lambda shown: shown["held"] == ["agents", "Cells"] and "Waiting Quest" in shown["rows"]
+        )
         shell.down_to("Waiting Quest")
         assert shell.showing()["selected"]["hue"] == "alert", shell.showing()["selected"]
-        laid = json.loads(shell.as_account(shell.ipc("laidOut")))
-        # A row's first word is its mark.
-        marks = {
-            name: row["words"][0]
-            for row in laid["rows"]
-            for name in names
-            if any(word["text"] == name for word in row["words"])
-        }
-        assert set(marks) == set(names), laid["rows"]
-        waiting, idle = marks["Waiting Quest"], marks["Idle Quest"]
+        waiting = mark_of("Waiting Quest")
+        shoot("launcher-agents-waiting-on-joel")
+        shell.down_to("Quiet")
+        shell.step_in()
+        shell.launcher_until(lambda shown: "Idle Quest" in shown["rows"])
+        idle = mark_of("Idle Quest")
+        marks = (waiting, idle)
         assert waiting["text"] != idle["text"], f"a waiting row wears the agent's mark: {marks}"
         assert waiting["ink"] != idle["ink"], f"a waiting row's mark is a live one's ink: {marks}"
-        shoot("launcher-agents-waiting-on-joel")
     finally:
         # Gone first, so a launcher that won't close still leaves no asking session for the
         # cases after.
@@ -4451,14 +4727,14 @@ def sortings_taken(shell: Shell) -> int:
 
 
 def test_a_shut_launcher_makes_no_agents_rows_as_a_session_comes_and_lands(shell: Shell) -> None:
-    """Shut, a session arriving with a landing makes no row of Agents'; opened, it's there.
+    """Shut, a session arriving with a landing makes no row of Agents'; opened, it's found.
 
     Joel's shut launcher made 312 of Agents' rows in 240 s that nobody saw, and each burst is
-    what his openings wait behind (2026-11-10).
+    what his openings wait behind (2026-11-10). Shut, the shell watches only what home's row
+    says of the agents, so a cell's row is made as its name is typed or its list stepped into.
     """
     shell.launcher_closed()
-    # Warming wraps every session's row shut, a new one's too, so it fell inside this count as
-    # an arrival's rows (`agent:ARRIVE shut` made from warmNext, 2026-11-13).
+    # Warming makes Landed's rows shut, so it's waited out, outside this count.
     launcher_on_niri.warmed(shell)
     made_settled(shell)
     before = made_by_agents(shell)
@@ -4473,45 +4749,13 @@ def test_a_shut_launcher_makes_no_agents_rows_as_a_session_comes_and_lands(shell
     assert made == 0, (
         f"the shut launcher made {made} of Agents' rows as a session arrived: {made_lately(shell)}"
     )
-    shell.as_account(shell.ipc("collection", "agents"))
-    shell.launcher_ready()
-    shell.launcher_until(lambda shown: "Arriving Quest" in shown["rows"])
-    shell.launcher_until(lambda shown: "Landed" in shown["rows"])
+    in_agents(shell)
+    shell.type_in("arriving quest", selecting="Arriving Quest")
+    shell.close_launcher()
+    in_agents(shell)
     shell.down_to("Landed")
     shell.step_in()
     shell.launcher_until(lambda shown: "Arrived" in shown["rows"])
-
-
-def test_a_step_into_agents_from_home_makes_its_rows_once(shell: Shell) -> None:
-    """A step into Agents by arrow, a session moved since it was last shown, makes its rows once.
-
-    Home makes none of Agents' rows with nothing typed, since Agents says what it holds itself,
-    so the step makes them before it's held. Held, Agents found them moved from what it said
-    when last wanted, and the launcher made them again before the step's frame: each of Joel's
-    steps into Agents by \u2193 and Return waited 16 to 25 ms for its frame, where other steps
-    as long waited a median 2 (his journal, 2026-11-19 and 20).
-    """
-    shell.launcher_closed()
-    arrived_shut(shell, lambda: lay("STEPIN", "Stepped Into Quest", {"state": "listening"}))
-    shell.as_account(shell.ipc("toggle"))
-    shell.launcher_ready()
-    shell.down_to("Agents")
-    # Return comes once the arrow's frames are drawn, as Joel's hand comes after his arrow.
-    assert shell.held_still(), "the launcher never held still after the arrow"
-    since = shell.mark()
-    shell.step_in()
-    shell.launcher_until(lambda shown: "Stepped Into Quest" in shown["rows"])
-    # The step's frame and any made after it are drawn before what they said is read.
-    assert shell.held_still(), "the launcher never held still after the step"
-    said, _ = shell.said_since(since)
-    again = [line for line in said if line.startswith("act moved in agents")]
-    assert not again, f"the step into Agents made its rows again: {again}"
-    # A precondition, not the claim: Agents did say its rows moved as the step was held, so
-    # the case stands where Joel's steps did rather than passing on a change never said.
-    assert "agents said only what its step read" in said, f"Agents said no change: {said}"
-    # Only the step's own change is let by: one Agents says once it's held still shows.
-    lay("AFTERSTEP", "After the Step Quest", {"state": "listening"})
-    shell.launcher_until(lambda shown: "After the Step Quest" in shown["rows"])
 
 
 def arrived_shut(shell: Shell, arrive: Callable[[], None]) -> None:
@@ -4550,11 +4794,11 @@ def agents_lines(shell: Shell) -> int:
 
 
 def daemon_says(said: str) -> None:
-    """Wait until the agents daemon tells a watch of its own, told at once, Agents' summary."""
+    """Wait until the agents daemon tells a watch of its own, told at once, what home says."""
     with socket.socket(socket.AF_UNIX) as rows:
         rows.settimeout(10)
         rows.connect(str(ROWS))
-        rows.sendall(b'{"id": 1, "ask": "watch", "kind": "summary"}\n')
+        rows.sendall(b'{"id": 1, "ask": "watch", "kind": "summary", "place": "mycelium"}\n')
         lines = rows.makefile()
         while True:
             told = json.loads(lines.readline())
@@ -4566,53 +4810,34 @@ def daemon_says(said: str) -> None:
 def test_a_shut_launcher_hears_agents_rows_once_a_pace_and_opening_is_told_at_once(
     shell: Shell,
 ) -> None:
-    """Shut, a change to Agents' rows isn't told the shell at once; opened, it's told it at once.
+    """Shut, a change to how the cells stand isn't told the shell at once; opened, it is.
 
     A spend side ticking or a session turning to listen moved a row about every three seconds,
     each line waking Joel's shut shell for nothing it showed (RO9YDD, 21 lines in 60 s on
-    2026-11-11), so the shut launcher paces its watch at ten seconds.
+    2026-11-11), so the shut launcher paces its watches at ten seconds: the one record home's
+    row says, and the rows For You reads. A cell here turns to work, which moves both.
     """
     shell.launcher_closed()
+    listening = laid_record("LISTEN")
     before = agents_lines(shell)
-    SPEND.write_text(json.dumps({"v": 2, "agentsToday": "$216"}))
-    daemon_says("$216 today")
-    # The span measured, for a line told at once to reach the shell, not a wait for it.
-    time.sleep(1)
-    heard = agents_lines(shell) - before
-    assert heard == 0, f"the shut shell heard {heard} lines of Agents' rows within a second"
-    shell.as_account(shell.ipc("toggle"))
-    shell.launcher_ready()
-    shell.launcher_until(
-        lambda shown: any(
-            thing["is"] == "collection:agents" and thing["reads"].endswith("$216 today")
-            for thing in shown["things"]
-        ),
-        timedelta(seconds=5),
-    )
-
-
-def test_the_first_letter_typed_at_home_makes_no_rows_after_one_arrived_while_shut(
-    shell: Shell,
-) -> None:
-    """A session arriving while the launcher's shut is wrapped as it opens, so typing makes none.
-
-    Its coming moves every row after it, but only in order, so they keep their wraps; its own rows
-    are made the frame after home is drawn, not by the letter. Joel's first letter once made 176 to
-    185 rows, 11 to 17 ms of letters that took 56 to 81 (RCTRF8, 2026-11-12), and then the arriving
-    one's five. That home makes no row unseen while things change is vm-desktop-launcher-keeps-up's
-    to prove, by its own count; opening here warms Agents, which that count leaves out.
-    """
-    shell.launcher_closed()
-    arrived_shut(
-        shell, lambda: lay("TIDEPL", "Tidepool Quest", {"state": "listening", "busy": False})
-    )
-    shell.as_account(shell.ipc("toggle"))
-    shell.launcher_ready()
-    made_settled(shell)
-    opened = made_by_agents(shell)
-    shell.type_in("tidepool", selecting="Tidepool Quest")
-    made = made_by_agents(shell) - opened
-    assert made == 0, f"typing at home made {made} of Agents' rows: {made_lately(shell)}"
+    try:
+        at = datetime.now(UTC).isoformat()
+        laid_whole("LISTEN", {**listening, "busy": True, "state": "busy", "at": at})
+        daemon_says("2 of ")
+        # The span measured, for a line told at once to reach the shell, not a wait for it.
+        time.sleep(1)
+        heard = agents_lines(shell) - before
+        assert heard == 0, f"the shut shell heard {heard} lines of the agents within a second"
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        shell.launcher_until(
+            lambda shown: "2 of " in agents_at_home(shell) and bool(shown["open"]),
+            timedelta(seconds=5),
+        )
+    finally:
+        laid_whole("LISTEN", {**listening, "at": datetime.now(UTC).isoformat()})
+        daemon_says("1 of ")
+        shell.close_launcher()
 
 
 def shells_day() -> str:
@@ -4808,9 +5033,10 @@ def said_over(shell: Shell) -> Iterator[str]:
         outputs = json.loads(shell.as_account("niri msg --json outputs"))
         scaled(shell, dict.fromkeys(outputs, os.environ["SHOTS_SCALE"]))
     lay("VOID", "Void Quest", {"state": "listening", "standsAtTop": {"name": "The Void"}})
-    # Only that Agents has heard of the void, whatever else earlier cases laid beside it.
-    shell.as_account(shell.ipc("collection", "agents"))
-    shell.launcher_ready()
+    # Only that Agents has heard of the void, which leads Cells' rows, whatever else earlier
+    # cases laid beside it.
+    opened(shell)
+    shell.step_in()
     shell.launcher_until(lambda shown: "The Void" in shown["rows"])
     shell.close_launcher()
     # A pi window's title as the windows daemon names it, without pi's letter leading it,
@@ -5200,6 +5426,16 @@ def test_super_s_line_shows_every_answer_to_two_lines_and_whom_each_waits_on(
     shell.launcher_until(lambda shown: not shown["line"]["up"])
 
 
+def on_the_void(shell: Shell) -> None:
+    """Open Agents and rest on The Void, which leads Cells."""
+    in_agents(shell)
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: shown["held"] == ["agents", "Cells"] and "The Void" in shown["rows"]
+    )
+    shell.down_to("The Void")
+
+
 def test_return_on_the_void_in_agents_opens_super_s_line_over_the_window_left(
     shell: Shell, said_over: str
 ) -> None:
@@ -5209,10 +5445,7 @@ def test_return_on_the_void_in_agents_opens_super_s_line_over_the_window_left(
     It, The Void's Return, puts the launcher away and brings the line up, its talk kept and
     the window under it attached, rather than asking in the launcher's own field.
     """
-    shell.as_account(shell.ipc("collection", "agents"))
-    shell.launcher_ready()
-    shell.launcher_until(lambda shown: "The Void" in shown["rows"])
-    shell.down_to("The Void")
+    on_the_void(shell)
     shell.send_key("ret")
     shell.launcher_until(
         lambda shown: not shown["open"] and shown["line"]["up"] and shown["line"]["keys"]
@@ -5710,37 +5943,36 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
 def test_the_voids_drawer_names_its_acts_and_nothing_said_to_it(
     shell: Shell, shoot: Callable[[str], None]
 ) -> None:
-    """The Void's drawer names its own acts on their line, and none of what Joel said to it.
+    """The Void's drawer names its acts and none of what Joel said to it, which its page holds.
 
     A row that steps into rows has its drawer name what's inside it, and inside the Void are
     its acts and then every line he said to it, so its line of acts ran on into twenty of
-    them with no gap, reading as the drawer's own words (WCJQSG's ruling [d769b455]). What
-    he said is inside, a step in, and the line names its acts alone.
+    them with no gap, reading as the drawer's own words (WCJQSG's ruling [d769b455]). A
+    cell's acts are rows of its page now, and what he said stands under Talk there, so the
+    drawer names the acts its row serves, by their words, and none of what he said.
     """
     said = "is the drawer's gap there?"
     # At a minute no other case lays a line at, so no other's answers stand under it.
     laid = talk_laid(datetime.now().astimezone() - timedelta(minutes=5), said)
 
-    def on_the_void() -> None:
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: "The Void" in shown["rows"])
-        shell.down_to("The Void")
-
     try:
         # Something he said is inside first, his line here or an earlier case's, or a
         # drawer read before the daemon served any would name none whatever the drawer did.
-        on_the_void()
+        on_the_void(shell)
         shell.step_in("ctrl-bracketright")
         inside = {"Talk", "Go To", "Map", "Pause", "Close"}
         shell.launcher_until(lambda shown: set(shown["rows"]) > inside)
         shell.close_launcher()
-        on_the_void()
-        shell.launcher_until(lambda shown: shown["drawer"]["shown"] and shown["drawer"]["acts"])
-        acts = shell.showing()["drawer"]["acts"]
-        assert acts == ["\u21b5 Talk", "Go To", "Pause", "Close"], (
-            f"the Void's drawer names more than its acts, or other than them: {acts}"
+        on_the_void(shell)
+        shell.launcher_until(lambda shown: shown["drawer"]["shown"])
+        drawer = shell.showing()["drawer"]
+        assert drawer["title"] == "The Void", drawer
+        acts = [str(act) for act in drawer["acts"]]
+        assert acts[:1] == ["\u21b5 Talk"], (
+            f"the Void's drawer doesn't lead with its Talk: {drawer}"
         )
+        assert len(acts) < len(inside) + 3, f"the Void's drawer names more than its acts: {drawer}"
+        assert said not in json.dumps(drawer), f"the Void's drawer says a line of his: {drawer}"
         shoot("void-drawer")
         shell.close_launcher()
     finally:
@@ -6453,6 +6685,18 @@ def in_agents(shell: Shell) -> None:
     shell.launcher_until(lambda shown: shown["held"] == ["agents"])
 
 
+def on_carried(shell: Shell, today: str) -> None:
+    """Open Agents and rest on Health's Carried, once it says how many were carried today."""
+    in_agents(shell)
+    shell.down_to("Health")
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: shown["held"] == ["agents", "Health"] and "Carried" in shown["rows"]
+    )
+    shell.down_to("Carried")
+    shell.launcher_until(lambda shown: (shown["selected"] or {}).get("side") == today)
+
+
 @pytest.fixture
 def carried() -> Iterator[None]:
     """Keep two carries for one case: Listening Quest's arrived here, Paused Quest's to go.
@@ -6479,11 +6723,8 @@ def test_carried_lists_each_carry_newest_first_and_carries_an_arrived_one_back_i
     offering no Carry Back, and Carry Back says so in place while the node is asked (DCU5J4,
     items 1 and 2).
     """
-    in_agents(shell)
-    shell.launcher_until(lambda shown: "Carried" in shown["rows"])
-    shell.down_to("Carried")
-    # The group counts ordered and carrying as one, on their way.
-    assert shell.showing()["selected"]["side"] == "1 on its way \u00b7 1 arrived", shell.showing()
+    # Health's check counts the day's carries, on their way or arrived.
+    on_carried(shell, "2 today")
     took = presented_after(shell, "ret")
     logging.getLogger(__name__).info("LAB the step into Carried was presented %s ms on", took)
     shell.launcher_until(lambda shown: shown["rows"][:2] == ["Paused Quest", "Listening Quest"])
@@ -6550,7 +6791,7 @@ def quest_listed(quest: Json) -> str:
 def test_a_carry_asks_nothing_so_it_stays_out_of_for_you_and_goes_by_its_quest(
     shell: Shell,
 ) -> None:
-    """A carry under way is in Agents' Carried by its quest's title, and never in For You.
+    """A carry under way is in Health's Carried by its quest's title, and never in For You.
 
     It asks nothing of Joel: five in To Read read "A Session on Its Way" hours after they went
     (Joel, 2026-11-23 21:52: "how does it provide me with anything useful?"). A carried
@@ -6567,13 +6808,14 @@ def test_a_carry_asks_nothing_so_it_stays_out_of_for_you_and_goes_by_its_quest(
         )
         # Served first, so a For You holding them is For You's own miss: these two, not the
         # case before's, which the node may not yet have read gone.
-        in_agents(shell)
-        shell.launcher_until(lambda shown: "Carried" in shown["rows"])
-        shell.down_to("Carried")
-        shell.launcher_until(lambda shown: shown["selected"]["side"] == "2 on their way")
+        on_carried(shell, "2 today")
+        # Carried still holds the case before's two, and is watched again only as it's stepped
+        # into, so the answer a frame after the step is the place being made, as it ships: the
+        # bound, off for every other case, is set far out, and theirs never stand dimmed above.
+        shell.as_account(shell.ipc("makingWithin", "600000"))
         shell.step_in()
         # Afloat Quest's session runs nowhere yet, so only its quest names its carry.
-        shell.launcher_until(lambda shown: shown["rows"][:2] == ["Paused Quest", "Afloat Quest"])
+        shell.launcher_until(lambda shown: shown["rows"] == ["Paused Quest", "Afloat Quest"])
         shell.close_launcher()
         in_for_you(shell)
         rows = for_you_made(shell)
@@ -6585,6 +6827,7 @@ def test_a_carry_asks_nothing_so_it_stays_out_of_for_you_and_goes_by_its_quest(
         carries = {"Afloat Quest", "A Session on Its Way"} & set(rows)
         assert not carries, f"a carry stood in For You: {rows}"
     finally:
+        shell.as_account(shell.ipc("makingWithin", "0"))
         CARRIES.unlink(missing_ok=True)
         laid = (WORKFLOW / "quests.json").with_suffix(".tmp")
         laid.write_text(before)
@@ -6638,43 +6881,53 @@ def test_a_landing_read_finds_each_landings_session_in_one_look(shell: Shell) ->
     )
 
 
-def test_a_parked_sessions_return_lands_on_wake_and_a_second_asks_the_wake(shell: Shell) -> None:
-    """A parked session's Return lands on Wake, its drawer marking it; a second asks the wake.
+def on_wake(shell: Shell, name: str) -> int:
+    """Find a parked cell, step into its page and land on its Wake, and give a mark of then.
 
-    Joel answers a session in any state with one Return (his ask of 19 November). A parked
-    session stands apart from the fixture's, so it's laid here and taken away after, leaving
-    every other case's rows as they were. It's parked as pi parks one, its process gone and
-    its mark laid, so the node holds it parked and the launcher waits for it to wake. Only its
-    holder wakes it, and no holder keeps this one, so the node refuses the wake. It's fenced,
-    and the shell brings no fenced session back by itself, so the launcher says why on its
-    foot at once, its row reading parked again rather than woken.
+    Found by typing, it stands dormant and its Return goes to it. Its page's last row is Wake,
+    which changes what runs, so Return from the find only lands on it (Launcher.qml's lands).
+    """
+    row = found(shell, name.lower(), name)
+    assert (row["verb"], row["side"]) == ("go to", "dormant"), row
+    shell.step_in("ctrl-bracketright")
+    shell.launcher_until(
+        lambda shown: shown["held"] == ["agents", "Cells", name] and shown["rows"][-1:] == ["Wake"]
+    )
+    # Park stands on a cell that listens, and never beside Wake.
+    assert "Park" not in shell.showing()["rows"], shell.showing()["rows"]
+    shell.down_to("Wake")
+    assert shell.showing()["selected"]["told"][:1] == ["\u21b5 wake"], shell.showing()["selected"]
+    first = shell.mark()
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: (
+            shown["mode"] == "normal"
+            and (shown["selected"] or {}).get("told", [])[:1] == ["\u21b5 wake"]
+            and not shown["landedFresh"]
+        )
+    )
+    return first
+
+
+def test_a_parked_cells_page_holds_wake_which_a_return_lands_on_and_a_second_asks(
+    shell: Shell,
+) -> None:
+    """Wake is a row of a parked cell's page: a Return lands on it, and a second asks the wake.
+
+    A parked cell stands dormant and is gone to by Return, which wakes one asleep in its
+    window; Wake is its page's last row, where Park stands on one that listens (the seam's
+    "Where Today's Acts Go"). A parked session stands apart from the fixture's, so it's laid
+    here and taken away after, leaving every other case's rows as they were. It's parked as
+    pi parks one, its process gone and its mark laid, so the node holds it parked and the
+    launcher waits for it to wake. Only its holder wakes it, and no holder keeps this one, so
+    the node refuses the wake. It's fenced, and the shell brings no fenced session back by
+    itself, so the launcher says why on its foot at once, Wake still its page's row.
     """
     PARKS.mkdir(parents=True, exist_ok=True)
     (PARKS / "s-parked.json").write_text("{}")
     lay("PARKED", "Parked Quest", {"state": "parked", "fence": "fence"}, closed=True)
     try:
-        # It's listed beside the fixture's rows, so Agents is opened on it here, not by opened.
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: "Parked Quest" in shown["rows"])
-        shell.type_in("parked quest", selecting="Parked Quest")
-        row = cast("Json", shell.showing()["selected"])
-        assert row["verb"] == "wake", row
-        assert row["told"][:1] == ["\u21b5 wake"], row
-        asleep = row["side"]
-        shell.launcher_until(rested_on("Parked Quest"))
-        acts = shell.showing()["drawer"]["acts"]
-        marked = [one for one in acts if one.startswith("\u21b5 ")]
-        assert marked == ["\u21b5 Wake"], acts
-        first = shell.mark()
-        shell.send_key("ret")
-        shell.launcher_until(
-            lambda shown: (
-                shown["mode"] == "normal"
-                and (shown["selected"] or {}).get("told", [])[:1] == ["\u21b5 wake"]
-                and not shown["landedFresh"]
-            )
-        )
+        first = on_wake(shell, "Parked Quest")
         # A wake asked is said as becoming in the same call that asks it, before anything is
         # drawn (Agents' wakeNow), so none said by now shows the first Return only landed.
         landed, second = shell.said_since(first)
@@ -6702,7 +6955,7 @@ def test_a_parked_sessions_return_lands_on_wake_and_a_second_asks_the_wake(shell
             lambda shown: (
                 any(unheld in said.replace("\u00a0", " ") for said in shown["saying"])
                 and not any("PARKED" in said for said in shown["saying"])
-                and (shown["selected"] or {}).get("side") == asleep
+                and (shown["selected"] or {}).get("name") == "Wake"
             )
         )
         # The second Return asked the one wake: one becoming, one refusal.
@@ -6731,23 +6984,7 @@ def test_a_wake_left_asleep_for_its_fence_is_taken_back_at_once_by_its_name(
     (PARKS / "s-unsaid.json").write_text("{}")
     lay("UNSAID", "Unsaid Quest", {"state": "parked"}, closed=True)
     try:
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: "Unsaid Quest" in shown["rows"])
-        shell.type_in("unsaid quest", selecting="Unsaid Quest")
-        row = cast("Json", shell.showing()["selected"])
-        assert row["verb"] == "wake", row
-        asleep = row["side"]
-        shell.launcher_until(rested_on("Unsaid Quest"))
-        first = shell.mark()
-        shell.send_key("ret")
-        shell.launcher_until(
-            lambda shown: (
-                shown["mode"] == "normal"
-                and (shown["selected"] or {}).get("told", [])[:1] == ["\u21b5 wake"]
-                and not shown["landedFresh"]
-            )
-        )
+        first = on_wake(shell, "Unsaid Quest")
         shell.send_key("ret")
         shell.reported(
             "left UNSAID asleep, ",
@@ -6766,7 +7003,7 @@ def test_a_wake_left_asleep_for_its_fence_is_taken_back_at_once_by_its_name(
                 any("Unsaid Quest" in said.replace("\u00a0", " ") for said in shown["saying"])
                 and any(sandbox in said.replace("\u00a0", " ") for said in shown["saying"])
                 and not any("UNSAID" in said for said in shown["saying"])
-                and (shown["selected"] or {}).get("side") == asleep
+                and (shown["selected"] or {}).get("name") == "Wake"
             )
         )
     finally:
@@ -6820,10 +7057,7 @@ def test_a_drawer_reads_an_answer_only_once_it_leads_with_it(shell: Shell) -> No
         # The daemon holds the answer, unread, before any stay is weighed.
         shell.launcher_until(lambda _: "answer" in agents_at_home(shell))
         shell.close_launcher()
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: "Folding Quest" in shown["rows"])
-        shell.type_in("folds", selecting="Folding Quest")
+        found(shell, "folding", "Folding Quest")
         shell.launcher_until(
             lambda shown: drawn(shown) == (True, ["Needs You For"], LONG_ASK_DRAWN)
         )
@@ -6856,8 +7090,10 @@ def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(
 ) -> None:
     """A session asking Joel a question is gone to, where it asks, on one Return.
 
-    Its Return is Go To, marked so in its drawer, and what it asked is its row's note, in sight
-    before he presses it, so he knows what he's going to answer. This one runs in no window the
+    Its Return is Go To, said so on its foot, and what it asked is its row's note, in sight
+    before he presses it, so he knows what he's going to answer: found by typing, and listed
+    in Cells among those that need him. Its drawer leads with what it needs him for, no fact
+    between that and its ask. This one runs in no window the
     sandbox can reach, so Go To says so on the next opening, which shows Return did go to it;
     raising a window is the desktop VM tests'. What it says is drawn inside the room the
     foot has for it: by a long name it ran over the facts at its left and past the card's
@@ -6866,19 +7102,31 @@ def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(
     wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
     lay("ASKING", "Asking Quest", {"state": "listening", "busy": False, "wants": wants})
     try:
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
+        # Listed in Cells, where those that need him stand under how the rest stand.
+        opened(shell)
+        shell.step_in()
         shell.launcher_until(lambda shown: "Asking Quest" in shown["rows"])
-        shell.type_in("asking quest", selecting="Asking Quest")
-        row = cast("Json", shell.showing()["selected"])
+        shell.down_to("Asking Quest")
+        listed = cast("Json", shell.showing()["selected"])
+        assert (listed["verb"], listed["note"], listed["hue"]) == (
+            "go to",
+            "Which way?",
+            "alert",
+        ), listed
+        shell.close_launcher()
+        row = found(shell, "asking quest", "Asking Quest")
         assert row["verb"] == "go to", row
         assert row["told"][:1] == ["\u21b5 go to"], row
         assert row["note"] == "Which way?", f"the question is out of sight: {row}"
         shell.launcher_until(rested_on("Asking Quest"))
         shown = shell.showing()
-        marked = [one for one in shown["drawer"]["acts"] if one.startswith("\u21b5 ")]
-        assert marked == ["\u21b5 Go To"], shown["drawer"]
+        assert shown["drawer"]["facts"][:1] == ["Needs You For"], shown["drawer"]
         assert shown["selected"]["note"] == "Which way?", shown["selected"]
+        # Its drawer's line says the Return its foot does, where it named the answer the
+        # daemon leads its acts with, which a question with nothing to pick has none of here.
+        named = acts_named(shown["drawer"])
+        assert named[:1] == ["\u21b5 Go To"], named
+        assert "Answer" not in named, named
         # In sight: drawn on its row, whole, not only held in the row's data.
         laid = json.loads(shell.as_account(shell.ipc("laidOut")))["rows"]
         asked = [
@@ -6970,11 +7218,8 @@ def test_a_session_asking_at_length_says_all_of_it_in_its_drawer(shell: Shell) -
         )
 
     try:
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: LONG_NAME in shown["rows"])
-        # By its address, so whatever else the run left in Agents, the row is this session's.
-        shell.type_in("atlength", selecting=LONG_NAME)
+        # By its name's first words, which no other cell the run left in Agents begins with.
+        found(shell, "a quest of its own whose name", LONG_NAME)
         shell.launcher_until(asks_at_rest)
         drawer = shell.showing()["drawer"]
         drawn = str(drawer["bodyDrawn"])
@@ -7115,17 +7360,13 @@ def test_dd_on_a_sessions_ask_in_for_you_puts_it_off_until_it_asks_anew(shell: S
             lambda shown: shown["held"] == ["now", "For You"] and gone_from(shown, fold)
         )
         shell.close_launcher()
-        # The same ask laid again, its quest only named anew, stays out: Agents lists the
+        # The same ask laid again, its quest only named anew, stays out: Agents finds the
         # new name, so the shell has heard it, and For You holds no Agents.
         lay("LEAVES", "Leaving Still Quest", {"state": "listening", "busy": False, "wants": wants})
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: "Leaving Still Quest" in shown["rows"])
         # A put-off has no undo, so one put off by a slip is still found: typing finds its
         # session in Agents, whose row still says what it asks, its Return going to it as
         # an asking session's does, though it shouts for him no longer.
-        shell.type_in("leaving still", selecting="Leaving Still Quest")
-        slipped = cast("Json", shell.showing()["selected"])
+        slipped = found(shell, "leaving still", "Leaving Still Quest")
         assert (slipped["note"], slipped["verb"]) == ("May I ship it?", "go to"), slipped
         shell.close_launcher()
         in_for_you(shell)
@@ -7268,22 +7509,6 @@ def test_dd_on_agents_in_for_you_takes_the_row_out_until_a_session_asks_anew(she
         heard_leave(shell, "OUTONE", "OUTTWO", "OUTMORE")
 
 
-def agents_stand(shell: Shell, went: set[str], began: str) -> int:
-    """Wait until Agents lists `began` among its sessions, none of `went` there; say where."""
-
-    def among_sessions(shown: Json) -> int:
-        listed = [one["is"] for one in shown["things"]]
-        others = [at for at, one in enumerate(listed) if not one.startswith("agent:")]
-        at = listed.index(began) if began in listed else len(listed)
-        return at if at < min(others, default=len(listed)) else -1
-
-    def as_it_stands(shown: Json) -> bool:
-        return among_sessions(shown) >= 0 and not any(one["is"] in went for one in shown["things"])
-
-    shell.launcher_until(as_it_stands)
-    return among_sessions(shell.showing())
-
-
 def node_holds(session: str) -> None:
     """Wait until the realm's node holds `session`, one begun while Agents was shut."""
     deadline = time.monotonic() + 10
@@ -7303,23 +7528,15 @@ def catching_up_ends(shell: Shell, every: tuple[str, ...]) -> None:
     heard_leave(shell, *every)
 
 
-def test_agents_opened_lists_sessions_as_they_stand_not_as_they_were_shut(shell: Shell) -> None:
-    """Agents opened just after sessions ended and one began lists them as they stand.
+def test_a_cell_ending_under_his_eyes_dims_where_it_stood_among_cells(shell: Shell) -> None:
+    """A cell ending while Cells is open, no key pressed, dims where it stood.
 
-    Shut, the shell hears Agents' rows only once a pace, so an opening draws what it held and
-    catches up once its frame is drawn. Held still as a change under his eyes is, the ended
-    stood dimmed among the sessions and the one begun came last, below Start New Work, until
-    his next key (the launcher's lead, 2026-12-07). The catching up is the place still being
-    made: it lists the one begun among the sessions with the ended gone. The catching up
-    comes in more than one change (the daemon tells what the watch held back, then what it
-    makes as it hears the launcher open), so one more ending inside the bound, no key
-    pressed, goes too: taken once, the first change spent it and a session ended in the
-    last second stood dimmed. A session ending past that half second, with Agents open
-    and no key pressed, still dims where it stood.
+    A place stepped into is watched from that step, so it lists its cells as they stand; one
+    ending past the half second an opening catches up in is a change under his eyes, held
+    still where it was rather than closing the list up under his cursor (the launcher's
+    lead, 2026-12-07). That the top of Agents holds still is no case's: its eight rows
+    never come or go.
     """
-    went = ("WENTONE", "WENTTWO", "WENTMORE")
-    last = "WENTLAST"
-    every = (*went, last, "CAMENEW")
     since = datetime.now(UTC).isoformat()
     asks = {"kind": "question", "since": since, "said": "Which now?"}
     # The harness switched the making off as the shell started; asked by nobody, the shell
@@ -7329,30 +7546,21 @@ def test_agents_opened_lists_sessions_as_they_stand_not_as_they_were_shut(shell:
     # judges a time, so the bound, off for every other case, is set far out; Steady's own
     # cases hold it.
     shell.as_account(shell.ipc("makingWithin", "600000"))
-    for address in (*went, last):
-        lay(address, f"{address.title()} Quest", {"state": "listening", "busy": False})
+    # It asks, so it leads Cells, where the step into Cells lists it.
+    lay("CAMENEW", "Came New Quest", {"state": "listening", "busy": False, "wants": asks})
     try:
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        theirs = {f"agent:{address}" for address in went}
-        shell.launcher_until(
-            lambda shown: theirs <= {one["is"] for one in shown["things"] if not one["gone"]}
-        )
-        shell.close_launcher()
-        # Shut, and inside one pace: three end and one begins.
-        for address in went:
-            (PRESENCE / f"{address.lower()}.json").unlink()
-        for address in went:
-            left_the_node(f"s-{address.lower()}")
-        lay("CAMENEW", "Came New Quest", {"state": "listening", "busy": False, "wants": asks})
         node_holds("session:s-camenew")
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        agents_stand(shell, theirs, "agent:CAMENEW")
-        # One more ends, a later change inside the bound and no key pressed: it goes too.
-        (PRESENCE / f"{last.lower()}.json").unlink()
-        left_the_node(f"s-{last.lower()}")
-        at = agents_stand(shell, {*theirs, f"agent:{last}"}, "agent:CAMENEW")
+        opened(shell)
+        shell.step_in()
+
+        def listed(shown: Json) -> int:
+            keys = [one["is"] for one in shown["things"] if not one["gone"]]
+            return keys.index("cell:CAMENEW") if "cell:CAMENEW" in keys else -1
+
+        shell.launcher_until(
+            lambda shown: shown["held"] == ["agents", "Cells"] and listed(shown) >= 0
+        )
+        at = [one["is"] for one in shell.showing()["things"]].index("cell:CAMENEW")
         # It ends now, open, no key pressed and past the bound, which this builder's far one
         # stands in for by coming down to a millisecond: a change under his eyes, dimmed
         # where it stood. Not off, which holds still whatever the launcher goes by: at a
@@ -7362,45 +7570,13 @@ def test_agents_opened_lists_sessions_as_they_stand_not_as_they_were_shut(shell:
         (PRESENCE / "camenew.json").unlink()
         shell.launcher_until(
             lambda shown: (
-                shown["things"][at]["is"] == "agent:CAMENEW" and shown["things"][at]["gone"]
+                len(shown["things"]) > at
+                and shown["things"][at]["is"] == "cell:CAMENEW"
+                and shown["things"][at]["gone"]
             )
         )
     finally:
-        catching_up_ends(shell, every)
-
-
-def test_agents_opened_keeps_a_cursor_nobody_moved_on_its_first_row(shell: Shell) -> None:
-    """Agents catching up with its opening leaves a cursor no key has moved on the first row.
-
-    An opening rests the cursor on the first row of what the shell held. Said afresh as the
-    place catches up, the rows took their own order and the cursor followed the row it stood
-    on, so where a session had begun asking while Agents was shut, or the one shown first had
-    stopped, the cursor and the view went down the list with the row that had been first: to
-    row 150 of 309 in three of the net's nine runs of the desktop's held arrow (2026-12-08),
-    and on his desk Agents opened and a blink later stood mid-list on a session he never
-    chose. Nobody chose the first row either, so the cursor stays on it, whichever session
-    stands there now.
-    """
-    every = ("CAMEFIRST",)
-    since = datetime.now(UTC).isoformat()
-    asks = {"kind": "question", "since": since, "said": "Which now?"}
-    # Far out, as the case above sets it and for its reason: no case here judges a time.
-    shell.as_account(shell.ipc("makingWithin", "600000"))
-    try:
-        # Shut, and inside one pace: a session begins that asks, so it stands above every other.
-        lay("CAMEFIRST", "Came First Quest", {"state": "listening", "busy": False, "wants": asks})
-        node_holds("session:s-camefirst")
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: shown["things"][0]["is"] == "agent:CAMEFIRST")
-        shown = shell.showing()
-        on = (shown["selected"] or {}).get("is")
-        assert shown["current"] == 0, (
-            f"the cursor no key moved went to row {shown['current']}, {on},"
-            f" of {[one['is'] for one in shown['things']]}"
-        )
-    finally:
-        catching_up_ends(shell, every)
+        catching_up_ends(shell, ("CAMENEW",))
 
 
 def no_words_come_back(shell: Shell, drawn: Callable[[Json], bool], why: str) -> None:
@@ -7559,9 +7735,7 @@ def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
     inbox.mkdir(parents=True, exist_ok=True)
     steered = set(inbox.glob("*.json"))
     try:
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: "Choosing Quest" in shown["rows"])
+        found(shell, "choosing", "Choosing Quest")
         shell.close_launcher()
         did = followed(shell, "talkTo", "CHOOSE")
         assert did["done"], did
@@ -7624,126 +7798,46 @@ def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
         left_the_node("s-choose")
 
 
-# The sessions that come while the launcher's shut, more than a frame wraps, each named for a
-# tree so a word typed finds one alone.
-GROVES = (
-    "Alder",
-    "Birch",
-    "Cedar",
-    "Dogwood",
-    "Elm",
-    "Fir",
-    "Ginkgo",
-    "Hazel",
-    "Ironwood",
-    "Juniper",
-)
-
-
-# How many openings may wrap what the one before left before one owes nothing.
-OPENINGS_TRIED = 4
-
-
-def ended_at_home(ended: list[str]) -> Callable[[str], bool]:
-    """Give what keeps a run's last report where it ended with home standing, passing a left one.
-
-    A run still turning as its launcher shut ends a turn later and says it was left, which
-    may be after the next opening's mark. That one is an earlier opening's: an opening that
-    stays at home ends its own otherwise, or takes up the one still turning.
-    """
-
-    def kept(rest: str) -> bool:
-        if rest.endswith(" and left"):
-            return False
-        ended.append(rest)
-        return True
-
-    return kept
-
-
-def test_an_opening_at_home_says_its_wrapping_ended_though_it_owed_no_row(shell: Shell) -> None:
-    """An opening at home tells a case its run of wrapping ended, whatever it wrapped.
-
-    A case that holds an arrow at home counts the rows made for nobody only once the opening's
-    own share of Agents' rows is over (vm-desktop-launcher-keeps-up), and waits for that on
-    this report rather than on a time. So it comes for every opening at home: opened again
-    with nothing moved since, one owes no row and still says its run ended, as none of none.
-    An opening before it may wrap what the one before left, so a few are tried.
-    """
-    ended: list[str] = []
-    shell.launcher_closed()
-    launcher_on_niri.warmed(shell)
-    for _ in range(OPENINGS_TRIED):
-        since = shell.mark()
-        shell.as_account(shell.ipc("toggle"))
-        try:
-            shell.launcher_ready()
-            shell.reported("agents wrapped ahead: ", ended_at_home(ended), since)
-        finally:
-            shell.close_launcher()
-        if ended[-1].startswith("none of 0 "):
-            break
-    assert ended[-1].startswith("none of 0 "), f"every opening owed rows: {ended}"
-
-
-def test_the_first_opening_at_home_after_a_start_owes_none_of_agents_rows(shell: Shell) -> None:
-    """The first opening at home after the shell starts finds the top level's rows made.
-
-    The top level's rows are read only at home, so nothing made them until an opening there,
-    which makes eight a frame: after each switch the first opening made every one, all 141 of
-    the keys lab's over its first 18 frames, in the longest stall of each first opening still
-    slow once the foot's verbs were weighed ahead (9 of 70, 2026-12-09). The shell makes them
-    as it starts, the launcher shut, and says how many once none is left, so this waits on
-    that report and on no time, and the opening after it owes none.
-    """
-    ended: list[str] = []
-    shell.launcher_closed()
-    since = shell.mark()
-    shell.restart()
-    launcher_on_niri.warmed(shell)
-    shell.reported("top rows made as the shell started: ", lambda rest: int(rest) > 0, since)
-    since = shell.mark()
-    shell.as_account(shell.ipc("toggle"))
-    try:
-        shell.launcher_ready()
-        shell.reported("agents wrapped ahead: ", ended_at_home(ended), since)
-    finally:
-        shell.close_launcher()
-    assert ended[-1].startswith("none of 0 "), f"the first opening owed Agents' rows: {ended}"
-
-
-def test_agents_top_rows_are_made_ahead_only_once_the_nodes_sessions_are_heard(
+def test_cells_found_by_typing_follow_the_cells_as_they_come_and_change(
     shell: Shell,
 ) -> None:
-    """The top level's rows are made ahead only once the shell has heard the node's sessions.
+    """Cells found by typing follow the cells with no key: one come since, one changed since.
 
-    A session's row takes what its Return does from its session as the row is made, so one
-    made before the shell heard the node's sessions kept the daemon's own Go To, which does
-    nothing, until the daemon told the row again (the round on #9114). The node is held
-    stopped as the shell starts, the agents daemon serving what it held, so the shell warms
-    with no session heard; the rows are said made only once the node goes on, after the mark,
-    which this waits on and on no time.
+    The tree of sessions matched what the shell held, so a session that came or changed
+    while words stood typed was found and read as it stood at once. The daemon finds a
+    cell now, and it was asked once for each word typed: a cell the node heard a second
+    after its name was typed was never found («Nothing answers to "choosing"» for thirty
+    seconds, 2026-12-14), and one found kept the side it was found with however it stood
+    since. Its words are asked again as the cells change, what was found standing
+    meanwhile, so the cursor keeps its row.
     """
-    shell.launcher_closed()
-    with launcher_on_niri.stopped(NODE_RAN[-1]):
-        shell.restart()
-        launcher_on_niri.warmed(shell)
-        since = shell.mark()
-    shell.reported("top rows made as the shell started: ", lambda rest: int(rest) > 0, since)
+    try:
+        opened(shell)
+        shell.type_in("drifting")
+        shell.launcher_until(lambda shown: shown["typed"] == "drifting" and not shown["rows"])
+        lay("DRIFT", "Drifting Quest", {"state": "listening", "busy": False})
+
+        def reads(side: str) -> Callable[[Json], bool]:
+            return lambda shown: (
+                shown["typed"] == "drifting"
+                and shown["rows"] == ["Drifting Quest"]
+                and (shown["selected"] or {}).get("name") == "Drifting Quest"
+                and str(shown["selected"]["side"]).startswith(side)
+            )
+
+        shell.launcher_until(reads("quiet"))
+        lay("DRIFT", "Drifting Quest", {"state": "busy", "busy": True})
+        shell.launcher_until(reads("moving"))
+    finally:
+        (PRESENCE / "drift.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-drift")
 
 
 def stepped_into_its_acts(shell: Shell, name: str) -> None:
-    """Open Agents and step into the acts of the row named, as the right arrow does.
-
-    The row is reached by arrows: typed for, a session is found among the tree's rows, which
-    were never the daemon's; and Return on a row at the top talks to it.
-    """
-    shell.as_account(shell.ipc("collection", "agents"))
-    shell.launcher_ready()
-    shell.launcher_until(lambda shown: name in shown["rows"])
-    shell.down_to(name)
-    shell.step_in("ctrl-bracketright")
-    shell.launcher_until(lambda shown: "Go To" in shown["rows"])
+    """Open Agents, find the cell named and step into its page, where its acts stand."""
+    rows = into_page(shell, name)
+    assert "Go To" in rows, f"{name}'s page offers no Go To: {rows}"
 
 
 def journal_says(shell: Shell, since: int, words: str) -> None:
@@ -7771,7 +7865,7 @@ def walked_go_to_unheard_stays_shut(shell: Shell, name: str, address: str) -> No
     own line says who heard, so a report of a Go To that did nothing reads why.
     """
     since = shell.mark()
-    asked = json.dumps({"steps": ["Agents", name, "Go To"], "sure": True})
+    asked = json.dumps({"steps": ["Agents", "Cells", name, "Go To"], "sure": True})
     did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
     assert did.get("done"), f"a Go To walked from outside wasn't answered done: {did}"
     journal_says(shell, since, "run once the launcher was gone, was refused as it ran")
@@ -7846,7 +7940,7 @@ def late_walk_says_nothing_where_he_opened(shell: Shell, name: str, address: str
     A walk is a program's, so its word goes to its walk, answered by then, and the journal:
     nothing is said on a launcher he has up, and nothing kept for an opening of his.
     """
-    asked = json.dumps({"steps": ["Agents", name, "Go To"], "sure": True})
+    asked = json.dumps({"steps": ["Agents", "Cells", name, "Go To"], "sure": True})
     with one_row_held(shell):
         since = shell.mark()
         did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
@@ -7908,29 +8002,26 @@ def late_go_tos_reach_who_hears(shell: Shell, name: str, address: str) -> None:
     late_go_to_waits_out_a_links_launcher(shell, name, address)
 
 
-def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_session(
+def test_a_cells_page_made_before_the_sessions_were_heard_goes_to_its_session(
     shell: Shell,
 ) -> None:
-    """Go To on a session's row an opening made before its session was heard goes to it.
+    """Go To on a cell's page an opening made before its session was heard goes to it.
 
     The row took the daemon's own Go To as it was made, which does nothing, and nothing made
     it again once the sessions were heard (the round on #9124); made again as they were, a
     row he had stepped into by then still held the dead one (the round on #9133). The node
-    is held stopped as the shell starts and Agents is opened and stepped into the row, so
-    its acts are made with no session heard. Pressed then, its Go To has nowhere to go and
-    says so on Agents, as a session not heard yet and never as one that has ended, which
-    nothing has said (the round on #9154). Stepped into again and left there, once the node
-    goes on the
-    sessions are said heard, which this waits on and on no time, and the same Go To, made
-    before, goes to the session: it runs in no window the sandbox can reach, so Go To says
-    so on the next opening, which shows the key did go to it.
+    is held stopped as the shell starts and Agents is opened and stepped into the cell's
+    page, so its acts are made with no session heard. Pressed then, its Go To has nowhere
+    to go and says so on Agents, as a session not heard yet and never as one that has ended,
+    which nothing has said (the round on #9154). Stepped into again and left there, once the
+    node goes on the sessions are said heard, which this waits on and on no time, and the
+    same Go To, made before, goes to the session: it runs in no window the sandbox can
+    reach, so Go To says so on the next opening, which shows the key did go to it.
     """
     wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Early?"}
     lay("EARLYQ", "Early Quest", {"state": "listening", "busy": False, "wants": wants})
     try:
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: "Early Quest" in shown["rows"])
+        found(shell, "early quest", "Early Quest")
         shell.close_launcher()
         with launcher_on_niri.stopped(NODE_RAN[-1]):
             shell.restart()
@@ -7968,7 +8059,7 @@ def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_se
             stepped_into_its_acts(shell, "Early Quest")
             since = shell.mark()
         shell.reported(
-            "top rows let go as the sessions were heard: ", lambda rest: int(rest) > 0, since
+            "rows let go as the sessions were heard: ", lambda rest: int(rest) > 0, since
         )
         shell.down_to("Go To")
         shell.send_key("ret")
@@ -7984,161 +8075,6 @@ def test_a_top_row_an_opening_made_before_the_sessions_were_heard_goes_to_its_se
         (PRESENCE / "earlyq.json").unlink(missing_ok=True)
         shell.close_launcher()
         left_the_node("s-earlyq")
-
-
-def wrap_quiet_for(shell: Shell, ms: int) -> str:
-    """Set how long after a key a run at home gives way, 0 for the shell's own, and say it."""
-    call = f"qs -p {shell.folder} ipc call agents wrapQuietFor {ms}"
-    return shell.as_account(call).strip()
-
-
-# A quiet no case outlasts, in milliseconds: an hour.
-QUIET_HELD = 3_600_000
-# The shell's own quiet, in milliseconds (WrapAhead.js's QUIET), which it begins with.
-QUIET_OWN = 250
-# How the shell says each, with the keys it counts: its own any key, one held open those since.
-SAID_HELD = f"{QUIET_HELD} ms of keys since"
-SAID_OWN = f"{QUIET_OWN} ms of any key"
-
-
-def wrapped_of(ended: str) -> tuple[int, int]:
-    """Give how many rows a run's last report says it wrapped, and of how many owed."""
-    said = ended.split()
-    shares = sum(int(share.split("@")[0]) for share in said if "@" in share)
-    return shares, int(said[said.index("of") + 1])
-
-
-def test_an_openings_wrapping_at_home_gives_way_to_an_arrow_the_launcher_timed(
-    shell: Shell,
-) -> None:
-    """A run of wrapping at home makes no row after an arrow just heard, and all it owed after.
-
-    An arrow held as home opens shared its frames with the opening's wrapping, eight rows a
-    turn (vm-desktop-launcher-keeps-up, 2026-12-05). Whether a key was just heard is read in
-    the view, from the launcher's own clock, where the offscreen check has a stand-in. So the
-    quiet is held open here, no time judged, and held open it counts only keys heard since.
-    A session comes while the launcher is shut, and the opening after, no key heard since the
-    quiet was held, wraps its rows and gives no turn away: the keys before count for nothing.
-    One arrow is pressed there, and the launcher is shut by no key. Another session comes, and
-    the opening after gives its first turn away and says so, on that arrow alone, makes no row
-    of Agents' while the quiet holds, and only with it set back wraps what it owed and ends,
-    saying it gave turns to keys.
-    """
-    ended: list[str] = []
-    listening: Json = {"state": "listening", "busy": False}
-    shell.launcher_closed()
-    launcher_on_niri.warmed(shell)
-    try:
-        arrived_shut(shell, partial(lay, "BROOK", "Brook Quest", listening))
-        held = wrap_quiet_for(shell, QUIET_HELD)
-        assert held == f"quiet for {SAID_HELD}, from {SAID_OWN}", (
-            f"the shell didn't begin with its own quiet, or didn't hold it open: {held}"
-        )
-        since = shell.mark()
-        shell.as_account(shell.ipc("toggle"))
-        try:
-            shell.launcher_ready()
-            shell.reported("agents wrapped ahead: ", ended_at_home(ended), since)
-            rows = shell.showing()["rows"]
-            assert len(rows) > 1, f"home has no row to arrow down to: {rows}"
-            shell.down_to(rows[1])
-        finally:
-            shell.as_account(shell.ipc("toggle"))
-            shell.launcher_closed()
-        arrived_shut(shell, partial(lay, "CREEK", "Creek Quest", listening))
-        made, since = made_by_agents(shell), shell.mark()
-        shell.as_account(shell.ipc("toggle"))
-        try:
-            shell.launcher_ready()
-            shell.reported("agents wrapping gave a turn to a key", lambda rest: rest == "", since)
-            made_settled(shell)
-            under = made_by_agents(shell) - made
-            assert under == 0, f"{under} of Agents' rows were made under it: {made_lately(shell)}"
-            # Marked again, so the run's end is one that came once the quiet was set back.
-            since = shell.mark()
-            back = wrap_quiet_for(shell, 0)
-            assert back == f"quiet for {SAID_OWN}, from {SAID_HELD}", (
-                f"the quiet wasn't set back to the shell's own: {back}"
-            )
-            shell.reported("agents wrapped ahead: ", ended_at_home(ended), since)
-        finally:
-            shell.close_launcher()
-    finally:
-        wrap_quiet_for(shell, 0)
-        for name in ("brook", "creek"):
-            (PRESENCE / f"{name}.json").unlink(missing_ok=True)
-            left_the_node(f"s-{name}")
-    assert " given to keys" not in ended[0], f"a key from before the hold counted: {ended}"
-    assert wrapped_of(ended[0])[0] > 0, f"the opening with no key since wrapped no row: {ended}"
-    assert " given to keys" in ended[1], f"the run gave no turn to the arrow: {ended}"
-    wrapped, owed = wrapped_of(ended[1])
-    assert wrapped >= owed > 0, f"the run left rows owed once the quiet was set back: {ended}"
-
-
-def test_sessions_come_while_shut_are_wrapped_a_few_a_frame_once_home_is_drawn(
-    shell: Shell,
-) -> None:
-    """Ten sessions arriving while the launcher's shut are wrapped eight rows a frame as it opens.
-
-    Wrapped all in the one frame after home was drawn, the rows that moved while it was shut held
-    20 to 86 ms of eight of Joel's openings (his journal, 2026-12-03 and 04). The shell says each
-    frame's count and the frame it ran in once the last is wrapped, as `8@101 8@102 4@103 of 20
-    at most 8 drawn`, so this holds counts and no time: every share but the last what a frame
-    takes, each in a frame of its own after the one before, or on the fallback's timer where no
-    frame came, which shows only its count; and the word typed after them makes no row. Its last
-    word is how the launcher stood as its opening asked: home is kept here and fills once its
-    frame is drawn, so the run is asked as one drawn already, with the fallback beside its first
-    turn, the frame after a fill being one niri may not send. Last in the file, and its sessions
-    taken away again, so no other case counts them.
-    """
-    frames: list[str] = []
-
-    def came(nth: int) -> None:
-        lay(f"GROVE{nth}", f"{GROVES[nth]} Grove Quest", {"state": "listening", "busy": False})
-
-    def wrapped(said: str) -> bool:
-        frames.extend(said.split())
-        return True
-
-    shell.launcher_closed()
-    launcher_on_niri.warmed(shell)
-    try:
-        for nth in range(len(GROVES)):
-            arrived_shut(shell, partial(came, nth))
-        since = shell.mark()
-        shell.as_account(shell.ipc("toggle"))
-        shell.launcher_ready()
-        shell.reported("agents wrapped ahead: ", wrapped, since)
-        assert "left" not in frames, f"the frames stopped at home with rows owed: {frames}"
-        shares = [share.split("@") for share in frames if "@" in share]
-        counts, most = [int(count) for count, _ in shares], int(frames[frames.index("most") + 1])
-        assert sum(counts) >= len(GROVES), f"the frames wrapped fewer rows than came: {frames}"
-        assert len(counts) > 1, f"every row was wrapped in one frame: {frames}"
-        assert all(count == most for count in counts[:-1]), (
-            f"a share before the last wrapped other than {most} rows: {frames}"
-        )
-        assert 0 < counts[-1] <= most, f"the last share wrapped too many: {frames}"
-        # A share run by neither a frame nor the fallback says "?", as one run inside another's
-        # turn would.
-        assert all(at == "timer" or at.isdigit() for _, at in shares), (
-            f"a share ran outside any frame: {frames}"
-        )
-        # The word after the most a turn takes, whatever the run says past it of turns it gave
-        # to a key.
-        stood = frames[frames.index("most") + 2]
-        assert stood == "drawn", f"a kept opening's run wasn't asked as one drawn: {frames}"
-        drawn = [int(at) for _, at in shares if at != "timer"]
-        assert drawn == sorted(set(drawn)), f"two shares ran in one frame: {frames}"
-        made_settled(shell)
-        opened = made_by_agents(shell)
-        shell.type_in("juniper", selecting="Juniper Grove Quest")
-        made = made_by_agents(shell) - opened
-        assert made == 0, f"typing at home made {made} of Agents' rows: {made_lately(shell)}"
-    finally:
-        shell.close_launcher()
-        for nth in range(len(GROVES)):
-            (PRESENCE / f"grove{nth}.json").unlink(missing_ok=True)
-            left_the_node(f"s-grove{nth}")
 
 
 def test_dd_on_sessions_to_reopen_in_for_you_puts_the_last_boots_off(shell: Shell) -> None:
@@ -8162,3 +8098,67 @@ def test_dd_on_sessions_to_reopen_in_for_you_puts_the_last_boots_off(shell: Shel
         assert "Sessions to Reopen" not in shell.showing()["rows"], shell.showing()["rows"]
     finally:
         shell.close_launcher()
+
+
+# How many cells make the daemon's answer to a search come after its key was listed: it
+# answered among 5,000 in 160 to 400 ms on a build machine, where a key waits 8.
+MANY_CELLS = 2000
+
+
+def test_an_answer_come_late_takes_the_place_of_the_cells_that_stood_for_it(shell: Shell) -> None:
+    """A cell's name typed among thousands lists that cell, its answer come after its key.
+
+    While an answer is asked, the cells the words before found that still hold the letters
+    stand for it. Among 5,000 cells the answer came 235 ms after the last key, and was taken
+    in place, under the fifty «lat 49» had found: «lat 4999» stood on Lat 4901 Quest for as
+    long as it stayed typed, the one cell asked for never listed (a hand run, 2026-12-14).
+    At home, where Agents has one row, the best of what stood stayed dimmed under the cursor
+    with the cell asked for below it, so Return went nowhere: «lat 1998» among 2,000 led
+    with Lat 1990 Quest. The tree of sessions matched what the shell held, so it listed what
+    was typed at once. After the case above, since the cells laid here stay as ended ones
+    for the rest of the run.
+    """
+    last = f"Lat {MANY_CELLS - 1:04d} Quest"
+    words = last.removesuffix(" Quest").lower()
+    try:
+        for at in range(MANY_CELLS):
+            lay(f"LAT{at:04d}", f"Lat {at:04d} Quest", {"state": "listening", "busy": False})
+        deadline = time.monotonic() + 60
+        while (
+            rows_answer({"ask": "search", "place": "cells", "words": "lat"}).get("found")
+            != MANY_CELLS
+        ):
+            assert time.monotonic() < deadline, f"the daemon never found {MANY_CELLS} cells"
+            time.sleep(0.5)
+        opened(shell)
+        since = shell.mark()
+        shell.type_in(words, selecting=last)
+        shell.launcher_until(lambda shown: shown["typed"] == words and shown["rows"] == [last])
+        # Come inside the key's wait, an answer was listed by the key itself, and this
+        # held nothing of what a late one does. Some letter's answer came late, then, not
+        # the last's by name: the whole name finds one cell, which a builder at rest answers
+        # inside the eight milliseconds its list waits, while its first letters find fifty.
+        journal_says(shell, since, f'agents answered "{words[:2]}')
+        shell.close_launcher()
+        # A key at a time, so each letter's answer finds the last one's best standing.
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        since = shell.mark()
+        for letter in words:
+            shell.send_chars(letter)
+        shell.launcher_until(
+            lambda shown: (
+                shown["typed"] == words
+                and shown["rows"] == [last]
+                and shown["selected"]["name"] == last
+            )
+        )
+        journal_says(shell, since, f'agents answered "{words[:2]}')
+    finally:
+        for at in range(MANY_CELLS):
+            (PRESENCE / f"lat{at:04d}.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        deadline = time.monotonic() + 60
+        while any(key.startswith("session:s-lat") for key in held_by_node()):
+            assert time.monotonic() < deadline, "the node still holds the cells laid"
+            time.sleep(0.5)

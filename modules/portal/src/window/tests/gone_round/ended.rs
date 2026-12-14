@@ -1,0 +1,384 @@
+//! A buffer whose session ends while he is on another: what the row
+//! under the line says of it, what the journal is told of it and
+//! of a buffer taken off the list, and how the line counts it
+//! until he has looked at it.
+
+use std::os::unix::net::UnixDatagram;
+
+use super::super::*;
+
+/// A window on the gate, the lanes its second buffer and the rooms
+/// its third, and the journal it tells from here on.
+fn on_the_gate_of_three(test: &str) -> (Opened, UnixDatagram) {
+    let mut opened = opened_in("echo ready; sleep 30", (60, 15));
+    opened.until("ready");
+    let lanes = says("NEARBY", "lanes Are Woven", "quiet");
+    node_says(&mut opened, &[lanes, says("ROOMS1", "Rooms Link", "quiet")]);
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    buffered(&mut opened, &["NEARBY", "ROOMS1"]);
+    let (heard, journal, _folder) = journal::tests::listening(test);
+    opened.window.journal = journal;
+    (opened, heard)
+}
+
+/// What the journal was told of buffers since it was last read, an
+/// entry each, whole.
+fn told(heard: &UnixDatagram) -> Vec<String> {
+    let entries = std::iter::from_fn(|| journal::tests::next(heard));
+    let of_buffers = |entry: &String| entry.starts_with("MESSAGE=buffer ");
+    entries.filter(of_buffers).collect()
+}
+
+/// An entry of the buffer of `number` at `address`, called `name`,
+/// as the journal keeps `how` it went with it.
+fn entry(number: u32, (address, name): (&str, &str), how: &str) -> String {
+    format!(
+        "MESSAGE=buffer {number} {address} ({name}): {how}\nPRIORITY=6\n\
+         SYSLOG_IDENTIFIER=portal\nPORTAL_CELL={address}\nPORTAL_NAME={name}\n\
+         PORTAL_BUFFER={number}\nPORTAL_BECAME={how}\n"
+    )
+}
+
+/// Hears the node let go the cells at `addresses`.
+fn lets_go(opened: &mut Opened, addresses: &[&str]) {
+    let cells: Vec<String> = addresses.iter().map(|at| format!("cell:{at}")).collect();
+    let gone = Told::Node(Heard::Answer(json!({ "gone": cells })));
+    opened.window.hear(gone).expect("it hears");
+    node_says(opened, &[]);
+}
+
+/// Hears the node say the sessions at `addresses` ended.
+fn says_ended(opened: &mut Opened, addresses: &[&str]) {
+    let ended = |address: &&str| {
+        json!({"key": format!("session:{address}"), "kind": "session", "state": "ended",
+            "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z"})
+    };
+    let states = addresses.iter().map(ended).collect();
+    let heard = Told::Reach(Answered::States(Some(states)));
+    opened.window.hear(heard).expect("it hears");
+}
+
+#[test]
+fn a_buffer_whose_session_ends_while_he_is_on_another_is_said_once_and_journalled() {
+    let (mut opened, heard) = on_the_gate_of_three("buffer-ended");
+    let (lanes, rooms) = (("NEARBY", "lanes Are Woven"), ("ROOMS1", "Rooms Link"));
+    let ended = "its session ended";
+    // The rooms end while a note of his stands, which stays: the
+    // journal alone is told.
+    let his = vec!["a note of his".to_owned()];
+    opened.window.modes.note = Some(his.clone());
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    assert_eq!(
+        opened.window.modes.note,
+        Some(his),
+        "his note was written over"
+    );
+    assert_eq!(told(&heard), [entry(3, rooms, ended)], "the rooms' end");
+    // He is on the gate still as the lanes end: the row under the
+    // line says which, and what says more of it. The rooms' end is
+    // an old one by now.
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    lets_go(&mut opened, &["NEARBY"]);
+    says_ended(&mut opened, &["ROOMS1", "NEARBY"]);
+    notes(&opened, &["lanes Are Woven ended", ":b 2 says what it was"]);
+    assert_eq!(told(&heard), [entry(2, lanes, ended)], "the lanes' end");
+    // Said again by the node, neither is said again.
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    says_ended(&mut opened, &["ROOMS1", "NEARBY"]);
+    assert_eq!(opened.window.modes.note, None, "an end said twice");
+    assert_eq!(told(&heard), [""; 0], "an end journalled twice");
+    // Which buffer left the list is read in the journal too.
+    runs(&mut opened, "bd 2");
+    let off = entry(2, lanes, "taken off the list");
+    assert_eq!(told(&heard), [off], "the lanes taken off the list");
+}
+
+#[test]
+fn buffers_whose_sessions_end_together_are_said_by_how_many() {
+    let (mut opened, heard) = on_the_gate_of_three("buffers-ended");
+    lets_go(&mut opened, &["NEARBY", "ROOMS1"]);
+    says_ended(&mut opened, &["NEARBY", "ROOMS1"]);
+    notes(&opened, &["2 buffers ended", ":ls lists them"]);
+    let (lanes, rooms) = (("NEARBY", "lanes Are Woven"), ("ROOMS1", "Rooms Link"));
+    let ended = "its session ended";
+    let each = [entry(2, lanes, ended), entry(3, rooms, ended)];
+    assert_eq!(told(&heard), each, "each end, by its number");
+}
+
+/// Hears the node say the session at `address` ended and what it
+/// does about bringing it back, as it says of every session of a
+/// machine that started again.
+fn says_returning(opened: &mut Opened, address: &str, returning: &str) {
+    let state = json!({"key": format!("session:{address}"), "kind": "session",
+        "state": "ended", "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z",
+        "returning": {"state": returning}});
+    let heard = Told::Reach(Answered::States(Some(vec![state])));
+    opened.window.hear(heard).expect("it hears");
+}
+
+/// A machine that starts again ends every session it ran, and its
+/// node says of each that it ended and that it is brought back. He
+/// starts his machines again at every update: said and counted as
+/// ended, every buffer of his would be, each time, minutes before
+/// it came back.
+#[test]
+fn a_session_the_node_brings_back_is_no_end_until_the_node_lets_it_go() {
+    let (mut opened, heard) = on_the_gate_of_three("buffer-returns");
+    opened.window.theme = marked();
+    let rooms = ("ROOMS1", "Rooms Link");
+    lets_go(&mut opened, &["ROOMS1"]);
+    for returning in ["waits", "asked"] {
+        says_returning(&mut opened, "ROOMS1", returning);
+        let note = &opened.window.modes.note;
+        assert_eq!(*note, None, "one that {returning} said ended");
+        assert_eq!(told(&heard), [""; 0], "one that {returning} journalled");
+        assert_eq!(counted(&mut opened), "", "one that {returning} counted");
+    }
+    // The node keeps it no more: now it has ended, and is said so.
+    says_returning(&mut opened, "ROOMS1", "let-go");
+    notes(&opened, &["Rooms Link ended", ":b 3 says what it was"]);
+    let ended = [entry(3, rooms, "its session ended")];
+    assert_eq!(told(&heard), ended, "the end of one let go");
+    assert_eq!(counted(&mut opened), "# 1", "one let go");
+}
+
+/// The window's theme with a mark for what stopped, which the
+/// count of ended buffers wears.
+fn marked() -> Theme {
+    let marks = [
+        ("separator", "\u{b7}"),
+        ("waitsOnJoel", "W"),
+        ("stopped", "#"),
+    ];
+    Theme::of(&[], &marks)
+}
+
+/// What the line counts of ended buffers once no note stands in
+/// the counts' place, from its mark on; nothing where it counts
+/// none.
+fn counted(opened: &mut Opened) -> String {
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let rows = opened.rows();
+    let line = &rows[rows.len() - 2];
+    let count = line.split_once('#').map(|(_, count)| format!("#{count}"));
+    count.unwrap_or_default()
+}
+
+#[test]
+fn an_ended_buffer_is_counted_on_the_line_until_he_looks_at_it_or_takes_it_off() {
+    let (mut opened, _heard) = on_the_gate_of_three("buffer-counted");
+    opened.window.theme = marked();
+    assert_eq!(counted(&mut opened), "", "none ended and one is counted");
+    lets_go(&mut opened, &["NEARBY", "ROOMS1"]);
+    says_ended(&mut opened, &["NEARBY", "ROOMS1"]);
+    assert_eq!(counted(&mut opened), "# 2", "the two that ended");
+    // He asks for the rooms and is told what they were: that is
+    // his look at them.
+    runs(&mut opened, "b 3");
+    assert_eq!(counted(&mut opened), "# 1", "one he has looked at since");
+    // Said ended again by the node, neither is a new end.
+    says_ended(&mut opened, &["NEARBY", "ROOMS1"]);
+    assert_eq!(counted(&mut opened), "# 1", "an old end counted anew");
+    // The lanes leave the list, and the count with them.
+    runs(&mut opened, "bd 2");
+    assert_eq!(counted(&mut opened), "", "a buffer off the list counted");
+}
+
+#[test]
+fn a_session_that_begins_again_is_counted_no_more_and_anew_at_its_next_end() {
+    let (mut opened, _heard) = on_the_gate_of_three("buffer-begun-again");
+    opened.window.theme = marked();
+    let rooms = || says("ROOMS1", "Rooms Link", "quiet");
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    assert_eq!(counted(&mut opened), "# 1", "the rooms' end");
+    // The node holds the rooms again: nothing ended that stands.
+    node_says(&mut opened, &[rooms()]);
+    assert_eq!(counted(&mut opened), "", "one that began again");
+    // Its next end he looks at, and the one after is news again.
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    runs(&mut opened, "b 3");
+    assert_eq!(counted(&mut opened), "", "an end he has looked at");
+    node_says(&mut opened, &[rooms()]);
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    assert_eq!(counted(&mut opened), "# 1", "an end after his look");
+}
+
+#[test]
+fn a_buffer_he_was_on_as_its_session_ended_is_not_counted() {
+    let mut opened = on_rooms_that_end_with(0);
+    opened.window.theme = marked();
+    let closed = naming::its_join_ends_for_good(&mut opened);
+    assert_eq!(closed, None, "the window closed as its join ended");
+    opened.until("opening Gate on a Room");
+    let asked = opened.asked();
+    assert!(asked.contains(&"join GATE01".to_owned()), "{asked:?}");
+    opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+    opened.until("the gate again");
+    // The window said the rooms ended as it turned from them: the
+    // node's word of it after is of an end he watched, said on no
+    // row again.
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    let said = opened.window.modes.note.clone();
+    assert_eq!(said, None, "an end he watched is said again");
+    let became = opened
+        .window
+        .buffers
+        .was("ROOMS1")
+        .and_then(|was| was.became);
+    assert!(became.is_some(), "the node's word of its end wasn't taken");
+    assert_eq!(counted(&mut opened), "", "an end he watched is counted");
+}
+
+/// The list shows which ended and says of none what it was: his
+/// coming to it is no look at any. Return on a row asks for that
+/// buffer as its number does.
+#[test]
+fn the_list_alone_is_no_look_and_return_on_an_ended_buffers_row_is_one() {
+    let (mut opened, _heard) = on_the_gate_of_three("buffer-listed");
+    opened.window.theme = marked();
+    lets_go(&mut opened, &["NEARBY", "ROOMS1"]);
+    says_ended(&mut opened, &["NEARBY", "ROOMS1"]);
+    runs(&mut opened, "ls");
+    assert_eq!(counted(&mut opened), "# 2", "the list alone was a look");
+    runs(&mut opened, "ls");
+    opened.type_in("jj");
+    opened.press(KeyCode::Enter, KeyModifiers::NONE);
+    let said = opened.window.modes.note.clone().unwrap_or_default();
+    assert_eq!(said[..1], ["no cell: Rooms Link"], "Return on its row");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(counted(&mut opened), "# 1", "Return on its row is no look");
+}
+
+/// The sessions a machine's restart ends and its node then won't
+/// bring back are the ones he most needs told of, and the line
+/// says of each why the node holds none: asking for one is his
+/// look at it, as at any that ended.
+#[test]
+fn asking_for_a_buffer_the_node_won_t_bring_back_is_his_look_at_it() {
+    for (returning, why) in [("let-go", "let go"), ("failed", "not brought back")] {
+        let journal = format!("buffer-{returning}");
+        let (mut opened, _heard) = on_the_gate_of_three(&journal);
+        opened.window.theme = marked();
+        lets_go(&mut opened, &["ROOMS1"]);
+        says_returning(&mut opened, "ROOMS1", returning);
+        assert_eq!(counted(&mut opened), "# 1", "one the node {why}");
+        runs(&mut opened, "b 3");
+        let said = opened.window.modes.note.clone().unwrap_or_default();
+        assert_eq!(said[..2], ["no cell: Rooms Link", why], "what it was");
+        assert_eq!(counted(&mut opened), "", "his look at one {why}");
+    }
+}
+
+/// The window waits a minute for a session to begin again before
+/// it turns from its buffer, and the node may say the end inside
+/// that minute: he is on the buffer still, watching it.
+#[test]
+fn an_end_the_node_says_while_the_window_waits_on_it_is_one_he_watched() {
+    let mut opened = on_rooms_that_end_with(0);
+    opened.window.theme = marked();
+    naming::its_join_ends(&mut opened);
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    let counts = opened.window.unlooked();
+    assert_eq!(counts, 0, "an end he is watching is counted");
+    let closed = woken_at(&mut opened, Instant::now() + Duration::from_secs(60));
+    assert_eq!(closed, None, "the window closed as its wait ended");
+    opened.until("opening Gate on a Room");
+    opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+    opened.until("the gate again");
+    says_ended(&mut opened, &["ROOMS1"]);
+    assert_eq!(counted(&mut opened), "", "an end he watched is counted");
+}
+
+/// A buffer asked for while its node is just back is waited for,
+/// and what the window says of it once the wait is given up comes
+/// at no key of his, who may not be looking: the count stands
+/// until a key of his is answered with what the buffer was.
+#[test]
+fn what_the_window_says_late_of_a_buffer_he_asked_for_is_no_look_of_his() {
+    let (mut opened, _heard) = on_the_gate_of_three("buffer-said-late");
+    opened.window.theme = marked();
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    let gate = says("GATE01", "Gate on a Room", "quiet");
+    let back = |opened: &mut Opened| {
+        let holds = Heard::Answer(json!({"records": [&gate]}));
+        opened.window.hear(Told::Node(holds)).expect("it hears");
+    };
+    // The node is started again, and holds the gate alone.
+    let silent = Told::Node(Heard::Silent);
+    opened.window.hear(silent).expect("it hears");
+    back(&mut opened);
+    runs(&mut opened, "b 3");
+    notes(&opened, &["Rooms Link isn't up yet", "opens when it is"]);
+    // Five minutes on the wait is given up, and the line says why
+    // the buffer has no cell, unasked.
+    opened.window.clock = || NOW + 300;
+    back(&mut opened);
+    let said = opened.window.modes.note.clone().unwrap_or_default();
+    assert_eq!(said[..1], ["no cell: Rooms Link"], "the wait given up");
+    assert_eq!(counted(&mut opened), "# 1", "a row at no key of his");
+    runs(&mut opened, "b 3");
+    assert_eq!(counted(&mut opened), "", "his asking, answered");
+}
+
+/// A step to the next buffer asks for it as its number does, and
+/// is answered with what it was where the node says it let it go,
+/// though the node is just back and the rest are waited for.
+#[test]
+fn a_step_to_a_buffer_the_node_let_go_is_his_look_at_it() {
+    let (mut opened, _heard) = on_the_gate_of_three("buffer-stepped-to");
+    opened.window.theme = marked();
+    lets_go(&mut opened, &["NEARBY", "ROOMS1"]);
+    let silent = Told::Node(Heard::Silent);
+    opened.window.hear(silent).expect("it hears");
+    let gate = says("GATE01", "Gate on a Room", "quiet");
+    let holds = Heard::Answer(json!({"records": [&gate]}));
+    opened.window.hear(Told::Node(holds)).expect("it hears");
+    says_returning(&mut opened, "NEARBY", "let-go");
+    assert_eq!(counted(&mut opened), "# 1", "one the node let go");
+    opened.type_in("]b");
+    let said = opened.window.modes.note.clone().unwrap_or_default();
+    let was = ["no cell: lanes Are Woven", "let go"];
+    assert_eq!(said[..2], was, "what the step is answered");
+    assert_eq!(counted(&mut opened), "", "his step to one let go");
+}
+
+#[test]
+fn a_look_at_an_ended_buffer_is_kept_for_the_realms_next_window() {
+    let state = State::of("buffer-looked");
+    let on_the_gate = || {
+        let opens = Opens {
+            theme: marked(),
+            last: state.last("work"),
+            ..opens_on("echo ready; sleep 30", Came::Named)
+        };
+        let mut opened = window_on(opens, (60, 15));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened
+    };
+    let mut opened = on_the_gate();
+    let lanes = says("NEARBY", "lanes Are Woven", "quiet");
+    node_says(&mut opened, &[lanes, says("ROOMS1", "Rooms Link", "quiet")]);
+    buffered(&mut opened, &["NEARBY", "ROOMS1"]);
+    lets_go(&mut opened, &["NEARBY", "ROOMS1"]);
+    says_ended(&mut opened, &["NEARBY", "ROOMS1"]);
+    runs(&mut opened, "b 3");
+    assert_eq!(counted(&mut opened), "# 1", "one he has looked at since");
+    drop(opened);
+    // The realm's next window reads both ends where the list is
+    // kept, and which of them he has looked at beside it.
+    let mut next = on_the_gate();
+    node_says(&mut next, &[]);
+    assert_eq!(counted(&mut next), "# 1", "a look the next window lost");
+    // What the node first answers it forgets no look that stands.
+    says_ended(&mut next, &["NEARBY", "ROOMS1"]);
+    assert_eq!(counted(&mut next), "# 1", "a look its first answer lost");
+}

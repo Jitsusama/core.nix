@@ -19,6 +19,30 @@ it("an empty kind, once told, still lets the network be drawn", () => {
   assert.deepEqual(networkOf(watched, kinds)?.concerns, []);
 });
 
+it("the consoles away come last on first, one with no time last, and hold back no drawing", () => {
+  const away = (end: string, name: string, since: number | null) => ({
+    key: `away:mac:${end}`,
+    kind: "away",
+    id: `mac:${end}`,
+    name,
+    since,
+  });
+  const these = [away("60", "Old", null), ...records, away("61", "Switch", NOW - DAY)];
+  assert.deepEqual(
+    networkFrom(these).away.map(({ name, since }) => [name, since]),
+    [
+      ["Switch", NOW - DAY],
+      ["<b>Deck</b>", NOW - 2 * DAY],
+      ["Old", undefined],
+    ],
+  );
+  // Told the kinds a daemon from before consoles away tells, not the page's own list, so a
+  // page that came to wait on them is caught.
+  const { watched, kinds } = told(records.filter((record) => record.kind !== "away"));
+  assert.ok(!kinds.has("away"), "the daemon from before told consoles away");
+  assert.deepEqual(networkOf(watched, kinds)?.away, [], "the house waited on consoles away");
+});
+
 it("concerns come worst first by their rank, not in the order a watch hears them", () => {
   // A watch hears records by key, so the house is told here last record first.
   assert.deepEqual(

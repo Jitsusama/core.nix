@@ -43,8 +43,29 @@ onLinux {
   # heading with the lines that carry it on, cut where it runs long; lists
   # an ended quest by its id alone and counts an ended document's lines
   # apart; lists apart each quest that ended in the last three weeks, the
-  # last to end first and no more than a pass lists, with when it ended
-  # and every line it left unticked, an ended document's among them;
+  # last to end first, however many, in no more parts than a pass lays,
+  # with when it ended and every line it left unticked, an ended
+  # document's among them;
+  # puts a quest's end at what a pass first found while its README
+  # stands, or is written again saying what it said with no document of
+  # the quest written since, so one laid again, sat on, left, noted in
+  # or put under another ends none again, and one that leaves another
+  # line, another status or title, or whose documents were written
+  # since, ends anew, on the day of a sitting as on another; weighs an
+  # end held through a sitting for a document written since at every
+  # pass, a folder of them moved in whole and one that can't be listed
+  # among them, and no file that goes by no document's name or is dated
+  # ahead by hand; puts one
+  # that names another day, or that no pass kept, no later than that day
+  # unless the last pass saw it open, with a status or with none; puts
+  # one dated ahead at when the system last changed its file, and keeps
+  # that, keeps no end found under a clock set behind its file's
+  # times and says so once a pass, and lets go at the next write of one
+  # kept under a clock set ahead unless a pass under a right clock ran
+  # between; lets go of the end of a quest whose folder is gone; reads the
+  # documents of every quest that ended lately; reads every open quest before
+  # a dear document of one that ended; counts what a late pass didn't read
+  # of one that ended;
   # names a quest by its folder whatever its README claims; says of
   # a quest that keeps its documents home, by any word or by front matter
   # that can't be read, only how much it leaves open; withholds a title,
@@ -73,7 +94,9 @@ onLinux {
     pkgs.runCommandLocal "open-quests-lists-what-each-quest-leaves-open"
       { nativeBuildInputs = [ pkgs.python3 ]; }
       ''
-        python3 ${./tests/open-quests-test.py} ${pkgs.callPackage ./package.nix { }}/bin/open-quests
+        python3 ${./tests/open-quests-test.py} \
+          ${pkgs.callPackage ./package.nix { }}/bin/open-quests \
+          ${lib.getExe' pkgs.libfaketime "faketime"}
         touch $out
       '';
 

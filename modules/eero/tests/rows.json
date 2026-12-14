@@ -1,6 +1,71 @@
 [
   {
     "drawer": {
+      "eyebrow": "Study · Wi-Fi",
+      "eyebrowNames": true,
+      "facts": [
+        {
+          "as": "moment",
+          "at": 1794087507000,
+          "name": "Last Active",
+          "said": "{time}"
+        },
+        {
+          "name": "Kind",
+          "said": "game console · Valve · Steam Deck · AzureWave Technology Inc."
+        },
+        {
+          "name": "Node",
+          "said": "Study · eero Pro 6"
+        },
+        {
+          "name": "Band",
+          "said": "5 GHz"
+        },
+        {
+          "as": "moment",
+          "at": 1793754935000,
+          "name": "First Seen",
+          "said": "{time}"
+        }
+      ],
+      "inside": [
+        {
+          "as": "moment",
+          "at": 1794087507000,
+          "name": "Last Active",
+          "said": "{time}"
+        },
+        {
+          "name": "Kind",
+          "said": "game console · Valve · Steam Deck · AzureWave Technology Inc."
+        },
+        {
+          "name": "Node",
+          "said": "Study · eero Pro 6"
+        },
+        {
+          "name": "Band",
+          "said": "5 GHz"
+        },
+        {
+          "name": "Hardware Address",
+          "said": "02:00:00:00:00:18"
+        },
+        {
+          "as": "moment",
+          "at": 1793754935000,
+          "name": "First Seen",
+          "said": "{time}"
+        }
+      ],
+      "title": "game console 2"
+    },
+    "key": "drawer:eero:away:02:00:00:00:00:18",
+    "kind": "drawer"
+  },
+  {
+    "drawer": {
       "eyebrow": "on Den · Wi-Fi",
       "eyebrowNames": true,
       "facts": [
@@ -5284,6 +5349,7 @@
       "glyph": "gamepad",
       "hue": "machine",
       "depth": 1,
+      "drawer": "drawer:eero:away:02:00:00:00:00:18",
       "side": [
         {
           "said": "away"
@@ -5292,7 +5358,7 @@
       "note": [
         {
           "at": 1794087507000,
-          "as": "came",
+          "as": "moment",
           "said": "last on {time}"
         },
         {

@@ -105,11 +105,11 @@ QtObject {
     function trots(expect, played, both) {
         const all = both.map(frame => frame.puppy);
         const waits = played.beats[0];
-        expect("its trot in at the cat's hurry, 891 cells at 80 a second",
-            waits.ends - waits.begins, 11137.5);
+        expect("its trot in at the cat's hurry, 891 cells at 60 a second",
+            waits.ends - waits.begins, 14850);
         const near = Puppy.visit(Seated.sat({ column: { left: 92, top: 30, width: 48 } }));
         expect("a short way at an amble, never quicker than the cat's",
-            near.beats[0].ends - near.beats[0].begins, 31 / 40 * 1000);
+            near.beats[0].ends - near.beats[0].begins, 31 / 24 * 1000);
         expect("in whole cells",
             all.every(puppy => puppy !== null && Number.isInteger(puppy.x)), true);
         const order = ["puppyWalkingA", "puppyWalkingC", "puppyWalkingB", "puppyWalkingD"];

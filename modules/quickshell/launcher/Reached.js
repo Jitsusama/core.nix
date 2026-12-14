@@ -98,6 +98,39 @@ function refused(told) {
     return told.find(why => why !== "") ?? "";
 }
 
+// What a walk is answered of an act offered for his own Return, `said`
+// its path's names: that it is ready for it, and, where the act `takes`
+// words, that Return asks him for them, since Return on such a row only
+// asks; and where the walk `gave` words, that they were not kept, so no
+// asker reads a reply it drafted as waiting on one key (a council,
+// 2026-12-14).
+function offeredSaid(said, takes, gave) {
+    return `${said}, ready for Return${takes ? ", which asks him for its words" : ""}`
+        + (gave ? "; the words given were not kept" : "");
+}
+
+// What a walk is answered of an act not offered because no question of
+// his to Ask waits on it (awaited): shut, an offer opened his launcher by
+// itself on a row a program chose, and over one he was in it took his
+// place and stood under a Return he meant for another row (two councils,
+// 2026-12-14). It ends, after a middle dot, by the call that works, as
+// every refusal of a walk does: a terminal's do, which asks him before
+// such an act where it has a terminal to ask on.
+function offeredUnasked(said) {
+    return `${said}: it is done only at his own Return on its row, so it wasn't offered`
+        + " \u00b7 from a terminal, `launcher do` asks him before it";
+}
+
+// Whether Ask, at this `stage` of its question (launcher/Ask.qml), is
+// asked and not yet answered: the only time a walk's offer comes, over
+// the launcher he asked in, since Ask's own tool makes the walk he asked
+// for. The stage says a question waits, not who walks, so any program's
+// walk is offered then, and it stands until the question settles or the
+// launcher shuts, wherever in the launcher he has gone since.
+function awaited(stage) {
+    return stage === "asking" || stage === "answering";
+}
+
 // Who hears that an act did nothing, as the launcher `stands`, in its
 // one order, since a walk is asked before what is up (Launcher.qml's
 // hearsNothing; Y2YBTS, 2026-12-10 [1c1cdd1f]): an act asked from

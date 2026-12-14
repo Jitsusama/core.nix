@@ -44,6 +44,10 @@ pub const PLACE: &str = "cell";
 /// The start of a cell's drawer's key, ahead of its address.
 pub const DRAWER: &str = "drawer:cell:";
 
+/// What ends the key of the drawer of Plan's row on a cell's page, after
+/// its address: no address holds a colon, so it is no cell's own.
+const PLAN: &str = ":plan";
+
 /// How many of the cells it talks with, of the cells it started and of
 /// the networks holding it, the page lists at the most.
 pub const LISTED_MOST: usize = 12;
@@ -254,6 +258,36 @@ impl<'a> Page<'_, 'a> {
         ]
     }
 
+    /// What its record says it is doing, by the field of `doing`, where
+    /// it says anything.
+    fn doing(&self, field: &str) -> Option<&str> {
+        let said = self.presence().pointer(&format!("/doing/{field}"));
+        said.and_then(Value::as_str).filter(|said| !said.is_empty())
+    }
+
+    /// Plan's row under Work: the plan's id, the next item of it as its
+    /// note, and a drawer to peek at where its record says what it last
+    /// chose, the newest line of its quest's Journey.
+    fn planned(&self) -> Value {
+        let mut row = self.figure(
+            Some("work"),
+            "plan",
+            "plan",
+            Says::words(self.doing("plan").unwrap_or("")),
+        );
+        if let Some(next) = self.doing("next") {
+            let next = self.words().agents.fill("next", &[("item", next)]);
+            row["note"] = json!([{ "said": next }]);
+        }
+        if self.doing("chose").is_some() {
+            row["drawer"] = json!(format!("{DRAWER}{}{PLAN}", self.session().address()));
+            if let Some(acts) = row["acts"].as_array_mut() {
+                acts.insert(0, json!({"key": "verb:details", "step": "drawer"}));
+            }
+        }
+        row
+    }
+
     /// Work: its quest, what it's for, its plan, the item it's on, what
     /// it works on and where, and its runs in the machine's queue.
     fn work(&self) -> Vec<Value> {
@@ -264,8 +298,6 @@ impl<'a> Page<'_, 'a> {
         let title = session.quest_title();
         let on = presence["worksOn"].as_str().unwrap_or("");
         let about = drawer::about(on, &[&*title]);
-        let plan = presence.pointer("/doing/plan").and_then(Value::as_str);
-        let next = presence.pointer("/doing/next").and_then(Value::as_str);
         // The item it is on, as its record numbers it: no record says
         // how many a plan has or how many are done, which its quest's
         // own place reads from the plan.
@@ -273,9 +305,12 @@ impl<'a> Page<'_, 'a> {
         let item = item.map(|item| item.to_string()).unwrap_or_default();
         let tree = presence["trees"].get(0);
         let repository = tree.and_then(|tree| tree["repo"].as_str()).unwrap_or("");
-        // A tree names its repository as Code keys it (`github:owner/name`,
-        // or `local:` and a folder), which the step keeps whole.
-        let short = repository.rsplit(['/', ':']).next().unwrap_or("");
+        // A tree names its repository by the harness's key
+        // (`github:owner/name`, or `local:` and a folder's name), which
+        // the step keeps whole. Its short name is cut by the one rule a
+        // network of a repository is matched to one by, so a folder's
+        // name keeps a colon in it.
+        let short = crate::network_repository::named(repository);
         let branch = tree.and_then(|tree| tree["branch"].as_str()).unwrap_or("");
         let jobs: Vec<&Value> = (self.realm.known.jobs.iter())
             .filter(|job| {
@@ -320,10 +355,6 @@ impl<'a> Page<'_, 'a> {
             row["acts"][1]["copy"] = json!(id);
             row
         };
-        let mut planned = figure("plan", "plan", Says::words(plan.unwrap_or("")));
-        if let Some(next) = next.filter(|next| !next.is_empty()) {
-            planned["note"] = json!([{"said": words.agents.fill("next", &[("item", next)])}]);
-        }
         let lives = if repository.is_empty() {
             figure("repository", "repo", Says::words(""))
         } else {
@@ -339,7 +370,7 @@ impl<'a> Page<'_, 'a> {
             self.part(PART, PART, side),
             quest,
             figure("mission", "mission", Says::words(mission::purpose(session))),
-            planned,
+            self.planned(),
             figure("item", "item", Says::words(item)),
             figure("working-on", "works", Says::words(about)),
             lives,
@@ -487,16 +518,26 @@ impl<'a> Page<'_, 'a> {
         // cell and reads as him in no spelling, and `made_by` and a
         // presence are a session's own writing.
         let session = self.session();
-        let other =
-            |by: &&str| shaped(by) && !session.addresses().any(|own| own.eq_ignore_ascii_case(by));
+        // The cell itself is the address it goes by, and no other it
+        // lists: a presence is its session's own writing, so were a
+        // listed address its own it could un-say who started it by
+        // listing them.
+        let own = |by: &str| session.address().eq_ignore_ascii_case(by);
+        let other = |by: &&str| shaped(by) && !own(by);
         let his = |by: &&str| {
             ["joel", "person"]
                 .iter()
                 .any(|he| he.eq_ignore_ascii_case(by))
         };
         // A cell by its row's name; an address no cell goes by as an
-        // address is said, in capitals.
-        let cell = |by: &str| match self.realm.cell(by) {
+        // address is said, in capitals. The realm finds a cell by an
+        // address it only lists too, which names nobody here: whoever
+        // lists another's address would else be said to have started.
+        let goes_by = |by: &str| {
+            let found = self.realm.cell(by);
+            found.filter(|cell| cell.session.address().eq_ignore_ascii_case(by))
+        };
+        let cell = |by: &str| match goes_by(by) {
             Some(cell) => {
                 let row = cell_row::row(self.realm, cell, &self.place, None);
                 Says::words(row["name"].as_str().unwrap_or(by))
@@ -505,10 +546,22 @@ impl<'a> Page<'_, 'a> {
         };
         let booked = &session.0["started_by"];
         let booked = booked.as_str().or_else(|| booked["address"].as_str());
+        // The cell itself asking is none, as the node's own record of a
+        // cell drops an asker that names it, and sessions of one quest
+        // share an address, so one may truly start another. Any other
+        // word there the page can name nobody from (an address past
+        // this crate's twelve letters, a shape or a spelling a later
+        // node writes) names nobody. The node's own reader takes such
+        // a word as none, which costs it nothing; here none would let
+        // the session's own claim of an orchestrator stand in for a
+        // word of the node's, so it is held apart.
         let read = &session.0["asked_by"];
         let he = read.as_str() == Some("person");
-        let asker = read["cell"].as_str().filter(other);
-        let leads = Some(session.led_by()).filter(|by| !he && other(by) && !his(by));
+        let asking = (read.as_object().filter(|said| said.len() == 1))
+            .and_then(|said| said.get("cell")?.as_str());
+        let asker = asking.filter(other);
+        let unnamed = !read.is_null() && !he && !asking.is_some_and(own);
+        let leads = Some(session.led_by()).filter(|by| !he && !unnamed && other(by) && !his(by));
         let by = match booked.filter(other).or(asker).or(leads) {
             Some(by) => cell(by),
             None if he => Says::words(words.agents.word("you")),
@@ -859,7 +912,10 @@ fn led(realm: &Realm, address: &str) -> Option<ready::Made> {
 }
 
 /// A fact of the session's drawer as the mycelium's places say one: its
-/// name and what it says, the rest as it was.
+/// name and what it says, the rest as it was. One that says when, as an
+/// answer does when it came, says it after its words as a place's item
+/// says a time: `{time}` where the shell words it, as a moment, so when
+/// it came is still read where today's drawer said it.
 fn fact(mut fact: Value) -> Value {
     if let Some(said) = fact.as_object_mut() {
         for (old, new) in [("label", "name"), ("value", "said")] {
@@ -867,13 +923,41 @@ fn fact(mut fact: Value) -> Value {
                 said.insert(new.to_owned(), held);
             }
         }
+        if let Some(at) = said.remove("at").and_then(|time| time["at"].as_i64()) {
+            let words = said.get("said").and_then(Value::as_str).unwrap_or("");
+            let timed = if words.is_empty() {
+                "{time}".to_owned()
+            } else {
+                format!("{words} \u{b7} {{time}}")
+            };
+            said.insert("said".to_owned(), json!(timed));
+            said.insert("at".to_owned(), json!(at));
+            said.insert("as".to_owned(), json!("moment"));
+        }
     }
     fact
+}
+
+/// The drawer of Plan's row on the page of the cell at `address`: what
+/// it last chose, the newest line of its quest's Journey, which the row
+/// has no room for. None where its record says none.
+fn plan_drawer(realm: &Realm, address: &str) -> Option<Value> {
+    let cell = (realm.cell(address)).filter(|cell| cell.session.address() == address)?;
+    let chose = cell.session.presence()?.pointer("/doing/chose")?.as_str()?;
+    let names = &realm.inputs.words.names;
+    let fact = json!({"name": names.word("journey"), "said": chose, "words": true});
+    let drawer = json!({"title": names.word("plan"), "facts": [fact]});
+    (!chose.is_empty()).then(
+        || json!({"key": format!("{DRAWER}{address}{PLAN}"), "kind": "drawer", "drawer": drawer}),
+    )
 }
 
 /// The drawer of the cell at `address`: its session's drawer as today's
 /// rows make it, under the cell's key, saying where it runs.
 pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
+    if let Some(address) = address.strip_suffix(PLAN) {
+        return plan_drawer(realm, address);
+    }
     // By the address its key is made of alone, as its page is.
     let cell = (realm.cell(address)).filter(|cell| cell.session.address() == address)?;
     let inputs = realm.inputs;
@@ -917,10 +1001,15 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
     {
         facts.push(json!({"name": waits, "said": held}));
     }
-    let machine = cell.session.machine();
-    if !machine.is_empty() {
-        drawn["eyebrow"] = json!(words.cells.fill("cell", &[("machine", machine)]));
-    }
+    // The eyebrow is the word he calls the cell by, then where it runs:
+    // its address alone where no machine is known.
+    let (address, machine) = (cell.session.address(), cell.session.machine());
+    let eyebrow = [address, machine].map(|said| json!({"said": said}));
+    let eyebrow = eyebrow.iter().filter(|part| part["said"] != "");
+    drawn["eyebrow"] = json!(Tally::said(&eyebrow.cloned().collect::<Vec<_>>()));
+    // Both are names from the world, which the shell sets as written
+    // where told so, and in capitals otherwise.
+    drawn["eyebrowNames"] = json!(true);
     let key = format!("{DRAWER}{}", cell.session.address());
     Some(json!({"key": key, "kind": "drawer", "drawer": drawn}))
 }

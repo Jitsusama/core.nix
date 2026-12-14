@@ -87,7 +87,10 @@ fn lines(shared: &Shared<Memory>) -> Vec<(String, String)> {
 fn asked(source: &str, number: u64) -> (String, String) {
     (
         format!("{source}@skiff"),
-        format!("{source}: your person's review is asked on jsama/tern#{number}"),
+        format!(
+            "ground: claimed by {QUEST}\n{source}: your person's review is asked on \
+             jsama/tern#{number}"
+        ),
     )
 }
 

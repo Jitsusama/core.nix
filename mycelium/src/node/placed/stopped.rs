@@ -2,9 +2,7 @@
 //! for a start that only its being stopped keeps off, by one asking
 //! of its provider that every such start shares.
 
-use std::sync::Arc;
-
-use tokio::sync::{Notify, watch};
+use tokio::sync::watch;
 
 use super::super::{
     Admits, Asker, LINKED_WITHIN, STARTED_AGAIN, Shared, StartedAgain, standing, still_asked,
@@ -138,7 +136,9 @@ impl<S: Store> Shared<S> {
     /// on to a make. It runs apart from the start that began it, so an
     /// asker that gives up neither ends the program as it starts the
     /// machine nor leaves one started undialled: once it ends well the
-    /// node's loop is told to dial `made`, once. An asking that ended
+    /// node's loop is told to dial `made`, once, or it is left to what
+    /// keeps it linked still or to a dial of it on its way
+    /// ([`Shared::dial_started`]). An asking that ended
     /// well stands until its machine links, whoever waited on it and
     /// though none did ([`Self::let_go_once_linked`]): one stopped
     /// after that is asked for anew, however lately. A machine that
@@ -213,7 +213,8 @@ impl<S: Store> Shared<S> {
         inner
             .starting_again
             .insert(made.machine.clone(), going.clone());
-        let (to_dial, mut made) = (self.to_dial.clone(), made.clone());
+        (inner.makers.asking).insert(made.machine.clone(), made.place.clone());
+        let mut made = made.clone();
         let (node, its) = (self.clone(), going.clone());
         tokio::spawn(async move {
             let machine = made.machine.clone();
@@ -222,13 +223,23 @@ impl<S: Store> Shared<S> {
                  asked to start it again for {asker}"
             );
             let answer = made::start_again(&provider, &made.place, &asker).await;
+            let said = node.started_meanwhile(&made);
             match &answer {
                 Ok(()) => {
                     said!("{machine} was started again by its provider");
                     made.provider = provider;
-                    // Nothing is told on this Notify, so it is never let go
-                    // as unwanted. The loop runs as long as the node answers.
-                    let _ = to_dial.send((made, Arc::new(Notify::new())));
+                    node.dial_started(made);
+                }
+                // Its maker said it started while this was asked, so it
+                // runs, whatever its provider answered here.
+                Err(refused) if said => {
+                    said!(
+                        "{machine} wasn't started again ({}), but its maker said it started \
+                         meanwhile, so it is dialled",
+                        refused.escape_debug()
+                    );
+                    made.provider = provider;
+                    node.dial_started(made);
                 }
                 // Quoted, since they are its provider's words.
                 Err(refused) => {
@@ -284,6 +295,7 @@ impl<S: Store> Shared<S> {
         let stands = inner.starting_again.get(machine);
         if stands.is_some_and(|stands| stands.same_channel(rode)) {
             inner.starting_again.remove(machine);
+            inner.makers.asking.remove(machine);
         }
     }
 }

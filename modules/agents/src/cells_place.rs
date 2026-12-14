@@ -237,7 +237,15 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
     let first = rows.is_empty();
     rows.extend(spaced(counts(&tally, realm), first));
     let side = side(&tally, realm);
-    let head = json!({"said": Tally::said(&side), "graph": tally.strip()});
+    let mut head = json!({"said": Tally::said(&side), "graph": tally.strip()});
+    // A cell found by typing is listed in none of these rows unless it
+    // needs him, is starred or was lately with him, so nothing here would
+    // tell the shell that such a cell reads otherwise now. The headline
+    // says when what the realm is made from last moved, and the shell asks
+    // its standing search again when that differs. No word, never drawn.
+    if realm.inputs.heard_at > 0 {
+        head["moved"] = json!(realm.inputs.heard_at);
+    }
     Some(Made {
         rows,
         beside: vec![ready::head(PLACE, &head)],
@@ -254,7 +262,130 @@ fn spaced(mut group: Vec<Value>, first: bool) -> Vec<Value> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Instant;
+
+    use serde_json::{Value, json};
+
+    use crate::arrangement::Still;
     use crate::contract;
+    use crate::floor::Floor;
+    use crate::inputs::Inputs;
+    use crate::sources::Heard;
+
+    // A found cell outside Cells' rows that gained `usage` moved no
+    // record of the place, so the shell kept its found row as first
+    // answered until the next letter typed.
+    #[test]
+    fn the_headline_says_when_what_was_heard_moved_and_not_when_a_time_came_due() {
+        let folder = std::env::temp_dir().join("agents-cells-say-moved");
+        let paths = crate::sources::tests::paths_in(&folder);
+        let mut inputs = contract::inputs();
+        let (mut still, now, ms) = (Still::default(), Instant::now(), contract::now_ms());
+        let made = |inputs: &Inputs| contract::made_of(inputs, super::PLACE, &[]);
+        let moved = |inputs: &Inputs| made(inputs)["head:cells"]["head"]["moved"].clone();
+        let rows = |inputs: &Inputs| {
+            let mut rows = made(inputs);
+            rows.remove("head:cells");
+            rows
+        };
+        let mut turn = |inputs: &mut Inputs, said: Vec<Heard>, at: i64| {
+            inputs.weighed(said, (&mut still, &mut Floor::default()), &paths, (now, at))
+        };
+        // Inputs never made owe a making whatever the moment, so they
+        // are settled first and the minute below is what comes due.
+        let _ = turn(&mut inputs, Vec::new(), ms);
+        let before = (moved(&inputs), rows(&inputs));
+        assert_eq!(before.0, json!(ms), "as the realm was heard");
+        let soon = turn(&mut inputs, Vec::new(), ms + 59_000);
+        assert_eq!(soon, None, "within the minute nothing is due");
+        // A minute on with nothing heard the rows are made again, and
+        // nothing a found row says moved.
+        let due = turn(&mut inputs, Vec::new(), ms + 60_000);
+        assert_eq!((due.is_some(), moved(&inputs)), (true, before.0.clone()));
+        // Light the Beacon, in none of Cells' rows, says how full it is.
+        let mut beacon: Value = contract::realm()["session"]["s-lamp02"].clone();
+        beacon["key"] = json!("session:s-lamp02");
+        beacon["presence"]["usage"] = json!({"context": {"used": 840_000, "limit": 1_000_000}});
+        let heard = Heard::Sessions(json!({ "changed": [beacon] }));
+        let _ = turn(&mut inputs, vec![heard], ms + 61_000);
+        assert_eq!(
+            (moved(&inputs), rows(&inputs) == before.1),
+            (json!(ms + 61_000), true),
+            "the stamp moves though no row of the place does"
+        );
+        // A search wakes the loop as word that no file landed. Were that
+        // to stamp, the shell's asking again would itself move the stamp,
+        // and the two would ask each other without end.
+        let _ = turn(&mut inputs, vec![Heard::Files(Vec::new())], ms + 61_500);
+        assert_eq!(
+            moved(&inputs),
+            json!(ms + 61_000),
+            "a search's wake stamps nothing"
+        );
+        // A screen share beginning takes today's spend off a cell's row,
+        // and a found row is answered once, so only a search asked again
+        // would take it off that one.
+        let _ = turn(&mut inputs, vec![Heard::Sharing(true)], ms + 62_000);
+        assert_eq!(moved(&inputs), json!(ms + 62_000), "and as a share begins");
+        // Two things heard in one millisecond, or across a clock stepped
+        // back, are two stamps: it is read only for whether it differs.
+        let _ = turn(&mut inputs, vec![Heard::Sharing(false)], ms + 62_000);
+        assert_eq!(moved(&inputs), json!(ms + 62_001), "later than the last");
+        let _ = turn(&mut inputs, vec![Heard::Sharing(true)], ms);
+        assert_eq!(
+            moved(&inputs),
+            json!(ms + 62_002),
+            "whatever the clock says"
+        );
+    }
+
+    #[test]
+    fn the_headline_says_no_stamp_before_anything_was_heard() {
+        let mut inputs = contract::inputs();
+        inputs.heard_at = 0;
+        let made = contract::made_of(&inputs, super::PLACE, &[]);
+        assert_eq!(
+            made["head:cells"]["head"].get("moved"),
+            None,
+            "which the shell reads as not moved"
+        );
+    }
+
+    // The stamp tells nothing of a standing that changes by the clock
+    // alone, as an ask he put off needing him again does. The shell asks
+    // a standing search again when a row of Cells moves too, and such a
+    // change always moves one: a count, and the row of one needing him.
+    #[test]
+    fn a_standing_that_changes_by_the_clock_alone_moves_rows_of_cells_and_no_stamp() {
+        let mut inputs = contract::inputs();
+        let ms = contract::now_ms();
+        let now = u128::try_from(ms).expect("a moment after 1970");
+        let _ = (inputs.put_off).put("LAMP01 approval 2026-12-14T11:56:00.000Z", "", now);
+        let made = |at: i64| contract::made_at(&inputs, super::PLACE, &[], at);
+        // His press holds for an hour.
+        let (held, ended) = (made(ms), made(ms + 3_600_001));
+        let stamp = |made: &std::collections::BTreeMap<String, Value>| {
+            made["head:cells"]["head"]["moved"].clone()
+        };
+        let quiet = |made: &std::collections::BTreeMap<String, Value>| {
+            made["row:cells:count:quiet"]["row"]["side"].clone()
+        };
+        let needs = "row:cells:cell:LAMP01";
+        assert_eq!(
+            (stamp(&held), stamp(&ended)),
+            (json!(ms), json!(ms)),
+            "nothing was heard, so the stamp stands"
+        );
+        assert_eq!(
+            (
+                held.contains_key(needs),
+                &ended[needs]["row"]["held"]["standing"]
+            ),
+            (false, &json!("needs")),
+            "its row joins those needing him"
+        );
+        assert_ne!(quiet(&held), quiet(&ended), "and the count it left moves");
+    }
 
     #[test]
     fn cells_is_made_as_the_contract_writes_it() {

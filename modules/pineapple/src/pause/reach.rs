@@ -9,8 +9,8 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::system::Runs;
-use super::words::{self, says};
-use super::{Plan, couldnt, file_of, one_line, quoted};
+use super::words::{self, assigned, says};
+use super::{Plan, couldnt, file_of, one_line};
 
 /// A machine in a realm, as a stop asks it: `realm` none for mycelium's
 /// own default.
@@ -649,11 +649,7 @@ pub fn script(said: &Value, act: &str, realm: Option<&str>, sent: u64) -> String
         ("told", ANSWER_TOLD.to_string()),
         ("within", TURN.to_string()),
     ];
-    let named: Vec<String> = named
-        .iter()
-        .map(|(name, value)| format!("{name}={}", quoted(value)))
-        .collect();
-    format!("{}\n{SCRIPT}", named.join("\n"))
+    assigned(&named, SCRIPT)
 }
 
 /// The moment now, in milliseconds: as this machine's clock reads,

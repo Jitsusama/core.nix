@@ -8,10 +8,20 @@ What `../wire.rs` keeps apart from itself for its length:
   socket is asked of them and answers by the word they are to have.
 - `asked.rs`: who asked a start, as the node that counted it says
   it, and how those words are read.
+- `bid.rs`: what the person bids on a change, as a surface asks the
+  node to keep it.
+- `entries.rs`: what is asked of a session's entries and of a recall,
+  for this machine and for the machine at a link's other end, and
+  what a node says of the entries as its reader says them.
+- `fork.rs`: a session to fork and the session forked, as a socket
+  is asked for one and answers it.
 - `hypha.rs`: a quest as the node that holds it answers an ask for
   it, one document of it as that answer says it, whole, kept or a
   piece, the ask for a piece, and who asked over a link.
 - `joined.rs`: what a join says of itself to its machine's node.
+- `made_said.rs`: what the program that made a machine says it did
+  to it, stopped, started or released, and what the node answers it
+  kept of the word.
 - `none_joined.rs`: what a start says of the terminals that ever
   joined the session it brings in, and how that word is read.
 - `ran.rs`: what a run says as it goes.
@@ -22,8 +32,12 @@ What `../wire.rs` keeps apart from itself for its length:
   for it.
 - `started.rs`: a program started held, as a node answers the start
   that began it.
+- `starts_act.rs`: what a node's book of starts is asked to do.
 - `taking.rs`: the starts a carry would ask, as a node is asked
   whether it would take them.
+- `tell.rs`: a steer as a socket is asked for it, which is the
+  session it is for, what is said to it, and what its asker says of
+  the asking.
 - `tests/`: cases of `../wire.rs` kept apart from it for its length.
 - `typed.rs`: what a session asking a start says the person typed
   to it, and how that word is read.

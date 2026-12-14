@@ -107,16 +107,16 @@ QtObject {
                 Marks.pressing([{ letters: 4, waited: true }])],
             [3, 1, 0, 0]);
 
-        // A drawing 24 square whose ink stands 22 rows on the ground line,
-        // from one column to another.
-        const drawing = (left, right) => Array.from({ length: 24 }, (_, y) => y < 2
-            ? ".".repeat(24)
-            : ".".repeat(left) + "#".repeat(right - left + 1) + ".".repeat(23 - right));
-        const wide = drawing(2, 21);
-        const slim = drawing(6, 17);
+        // A drawing in the animals' square of 32 whose ink stands 22 rows
+        // on the ground line, from one column to another.
+        const drawing = (left, right) => Array.from({ length: 32 }, (_, y) => y < 10
+            ? ".".repeat(32)
+            : ".".repeat(left) + "#".repeat(right - left + 1) + ".".repeat(31 - right));
+        const wide = drawing(6, 25);
+        const slim = drawing(10, 21);
         expect("a drawing's ink is from its first inked column to its last",
             [Marks.inked(wide), Marks.inked(slim), Marks.inked(["....", "...."])],
-            [{ left: 2, right: 21 }, { left: 6, right: 17 }, { left: -1, right: -1 }]);
+            [{ left: 6, right: 25 }, { left: 10, right: 21 }, { left: -1, right: -1 }]);
         const stood = (mark, kind, order, rows, tone) => ({ mark: mark, kind: kind, order: order,
             rows: rows, tone: tone ?? "strong" });
         // Two facts drawn as one thing stand once: a share and a recording
@@ -186,13 +186,16 @@ QtObject {
             order: 1, tone: "strong", app: "", piece: piece }, null, true);
         const out = held({ now: true, arrives: true, letters: 1 });
         const asking = held({ arrives: true, letters: 2, waited: true, noticed: ["mail"] });
+        const drawn = Marks.heldAs({ mark: "moon", kind: "wants", piece: {} }, ["ab"], true);
         expect("a piece that needs him now lies through his typing, as the margin hands it on",
-            [[out.as, out.now, out.arrives], shows(Marks.settled(nothing, [out], false)),
-                [asking.now, asking.waited, asking.noticed],
+            [[out.as, out.now, out.arrives, out.letters],
+                shows(Marks.settled(nothing, [out], false)),
+                [asking.now, asking.waited, asking.noticed, asking.letters],
                 shows(Marks.settled(nothing, [asking], false)),
-                Marks.heldAs({ kind: "wants", piece: {} }, null, false).as],
-            [["letter", true, true], [[], [], 1, false], [false, true, ["mail"]],
-                [[], [], 1, false], ""]);
+                Marks.heldAs({ kind: "wants", piece: {} }, null, false).as,
+                [drawn.as, drawn.rows, drawn.now]],
+            [["letter", true, true, 1], [[], [], 1, false], [false, true, ["mail"], 2],
+                [[], [], 1, false], "", ["thing", ["ab"], false]]);
         const rung = fact("tokens", "letter", { now: true });
         const eased = fact("tokens", "letter");
         expect("one that stops pressing and is a letter still stays where it lies",
@@ -223,31 +226,32 @@ QtObject {
                 fact("forYou", "letter", { letters: 1, noticed: ["battery"] })], true)),
             [["low"], [], 0, false]);
 
-        // Where they stand: a whole screen pixel to each of a drawing's at
-        // 1.5 and at 2, the last one's ink a step inside the windows' edge,
-        // each before it four pixels off, ink to ink, all on one ground
-        // line two pixels above the windows' top.
+        // Where they stand, at the cat's own size in the theme's gap of
+        // 32: a whole screen pixel to each of a drawing's at 1.5 and two
+        // at 2, the last one's ink a step inside the windows' edge, each
+        // before it four pixels off, ink to ink, all on one ground line,
+        // two pixels above the windows' top where the gap has them.
         const row = [stood("quiet", "leftOn", 57, slim), stood("camera", "onAir", 85, wide)];
-        const at = ratio => ({ across: 1000, gap: 24, inside: 8, ratio: ratio });
+        const at = ratio => ({ across: 1000, gap: 32, inside: 8, ratio: ratio });
         const places = laid => laid.placed.map(one => [one.thing.mark, one.x, one.y]);
         let laid = Marks.laid(row, at(1.5));
         expect("at 1.5 a drawing's pixel is one of the screen's", laid.pixel, 1 / 1.5);
         expect("at 1.5 the camera's ink ends 8 inside the edge, and the moon 4 pixels before it",
-            places(laid), [["quiet", 1410 / 1.5, 10 / 1.5], ["camera", 1430 / 1.5, 10 / 1.5]]);
-        expect("at 1.5 the row reaches 56 from the screen's right", laid.reaches, 56);
+            places(laid), [["quiet", 1394 / 1.5, 14 / 1.5], ["camera", 1414 / 1.5, 14 / 1.5]]);
+        expect("at 1.5 the row reaches 64 from the screen's right", laid.reaches, 64);
         laid = Marks.laid(row, at(2));
-        expect("at 2 a drawing's pixel is one of the screen's", laid.pixel, 0.5);
-        expect("at 2 they stand on the same ground, whole pixels",
-            places(laid), [["quiet", 947, 11], ["camera", 957, 11]]);
-        expect("at 2 the row reaches 50", laid.reaches, 50);
+        expect("at 2 a drawing's pixel is two of the screen's", laid.pixel, 1);
+        expect("at 2 they stand on the windows' top, the square as tall as the gap",
+            places(laid), [["quiet", 914, 0], ["camera", 934, 0]]);
+        expect("at 2 the row reaches 76", laid.reaches, 76);
         laid = Marks.laid(row, at(1));
         expect("at 1 a thing is as tall as the gap, with no air to stand on",
             [laid.pixel, laid.placed[1].y], [1, 0]);
         expect("nothing stands, nothing is placed and nothing reached",
-            Marks.laid([], at(2)), { pixel: 0.5, placed: [], reaches: 0 });
+            Marks.laid([], at(2)), { pixel: 1, placed: [], reaches: 0 });
         expect("a screen with no width yet has nothing placed on it, so none is said drawn",
             Marks.laid(row, Object.assign(at(2), { across: 0 })),
-            { pixel: 0.5, placed: [], reaches: 0 });
+            { pixel: 1, placed: [], reaches: 0 });
         expect("the row is as wide as its inks and the four pixels between each",
             [Marks.across(row), Marks.across([row[0]]), Marks.across([])], [36, 12, 0]);
 

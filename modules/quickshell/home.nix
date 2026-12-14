@@ -73,9 +73,9 @@ let
   # The shades the margin's animals are drawn in, by the letter a drawing
   # names each with (modules/theme/animals.nix), for Theme.tone: the voice
   # itself, and the voice mixed toward the theme's darkest colour for its
-  # shade and its outline, and toward its lightest for its light and its
-  # highlight, so the cat is one hue in a few shades whatever the theme's
-  # voice is. The darkest is what the deepest surface is in a dark theme
+  # shade, its deeper shade and its outline, and toward its lightest for
+  # its light and its highlight, with the lightest itself for a glint, so
+  # the cat is one hue in eight shades whatever the theme's voice is. The darkest is what the deepest surface is in a dark theme
   # and what strong text is in a light one, and the lightest the other way
   # about; the eyes and nose are the darkest itself. The weights are by
   # eye, on Osaka Jade and Flexoki Light at the screen's own size: an
@@ -90,8 +90,10 @@ let
       shades = base: {
         "#" = base;
         "=" = mix 0.68 base darkest;
+        "-" = mix 0.52 base darkest;
         "+" = mix 0.45 lightest base;
         "'" = mix 0.85 lightest base;
+        "w" = lightest;
       };
       outline = mix 0.38 colours.voice darkest;
     in
@@ -1116,11 +1118,14 @@ in
       doesn't wait for his pause. It sounds as it would were its card shown, by
       its sender's level and the rest as before, so no bell goes with the
       card. At a card or urgent, the arrival line shows cards as far as
-      that, and what's playing for its moment. At the history no notice
-      is told of at all, a critical one included: none lays a letter or
-      is counted. Where no card is drawn, a notice its sender asked not
-      to be kept is kept all the same where it's critical or sounds,
-      since nothing else would say it.
+      that, and what's playing for its moment. At the history none lays
+      a letter or is counted, a critical one included, though one that's
+      addressed to him sounds as before. Where the machine alone keeps
+      a card from being drawn, a notice its sender asked not to be kept
+      is kept all the same where it's critical or sounds, which writes
+      it to disk and lists it in History once read, since nothing else
+      would say it; one its sender's own level keeps from the screen
+      passes unkept as it did.
     '';
   };
 

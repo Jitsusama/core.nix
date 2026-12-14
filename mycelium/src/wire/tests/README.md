@@ -2,6 +2,10 @@
 
 What `../../wire.rs`'s cases keep apart from themselves for its length:
 
+- `asker.rs`: which session asked a start, by its id, as the start
+  says it among who asked it, written back as it was read. And that
+  a start the person asked says none; and that one said as no id,
+  or twice, costs the start that word alone.
 - `behind.rs`: that the person is behind the session that asks a
   start, as a start and a sprout say it and the socket reads it and
   writes it back. And that who asked a start goes unsaid without
@@ -14,10 +18,24 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   who is behind its asker twice, or as no yes or no, is none at
   all, as is a sprout that names its surface twice or as no text,
   where one that names it as nothing names none.
+- `bid.rs`: what a surface asks as the person bids on a change:
+  read as asked and written back the same; no ask with a field left
+  out, with its person or its instant named, or in a mode this node
+  doesn't know. And the bidding the node answers: what the bid said
+  by the same names, its person and its instant with it, written as
+  read.
 - `folders.rs`: what a node says of the folders it keeps, as the
   socket reads its answer and writes it back.
+- `made_said.rs`: a maker's word of a machine it made and the
+  node's answer to it, as the socket reads each and writes it back,
+  and a word that is none of the three refused.
 - `senses.rs`: what a machine asks to be told of what its cells
   sense, and what a place that is no cell asks to sense of the node,
   as the socket writes each ask and reads it back.
+- `steer.rs`: which surface asks a steer, as the socket reads the
+  ask and its answer and writes each back: a key its reader doesn't
+  know is passed over in both, a surface said is written back as it
+  was read, one named as nothing is none, and one said as no text,
+  or twice, is no request.
 - `watch.rs`: what a watch asks, as the socket reads the ask and
   writes it back.

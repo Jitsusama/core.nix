@@ -104,6 +104,15 @@ export interface QuestState {
 	/** The loaded quest's priority bucket. */
 	questPriority: QuestPriority | null;
 	/**
+	 * The quest this session concluded or retired itself, while it is
+	 * still loaded and still sealed, so the session's end can say it
+	 * ended itself rather than name the rule that ends every session of
+	 * a sealed quest. Kept in memory alone: a session restarted between
+	 * its seal and its end names the rule, as one whose quest another
+	 * session sealed does.
+	 */
+	sealedHere?: string;
+	/**
 	 * The loaded quest's verification command, or null when it
 	 * declares none. Mirrored from the quest frontmatter so the
 	 * verification workflow can read it from this session entry

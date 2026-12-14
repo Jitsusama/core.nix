@@ -17,7 +17,7 @@ use test_pace::Timed;
 
 use super::{
     AGAIN, Advertised, Heard, INSTANCES, Needs, Pairable, ROUNDS, TXT_ROUNDS, ask, gather,
-    question, read_name,
+    question, read_name, read_until, waited_past,
 };
 
 /// The accessory's address in these cases.
@@ -522,7 +522,8 @@ fn an_srv_sent_again_each_round_holds_the_ask_no_longer_than_the_first() {
     // The accessory answers every instance each round with its SRV and
     // never its TXT, from round `first`, for more rounds than any ask.
     let srv = Some((srv_of("Living Room", 37995), HALL));
-    for first in 0..ROUNDS {
+    let held: [usize; ROUNDS] = [4, 4, 5, 6];
+    for (first, sends) in held.into_iter().enumerate() {
         let mut script = vec![None; first];
         for _ in first..ROUNDS + TXT_ROUNDS + 4 {
             script.extend([srv.clone(), None]);
@@ -533,7 +534,7 @@ fn an_srv_sent_again_each_round_holds_the_ask_no_longer_than_the_first() {
                 answer.map(|advertised| advertised.pairable).ok(),
                 sent.len()
             ),
-            (Some(Pairable::Untold), [4, 4, 5, 6][first]),
+            (Some(Pairable::Untold), sends),
             "an SRV first in round {first} and sent again held the ask otherwise"
         );
     }
@@ -586,16 +587,15 @@ fn a_flood_of_junk_from_the_accessorys_address_ends_the_ask_on_time() {
     // A flood that kept stretching the rounds would hold the ask until
     // it stopped, ten seconds on; an ask on time ends after its rounds,
     // which take their whole time under junk, given two rounds more for
-    // the reads and wake-ups between them. A socket's read timeout may
-    // wake a few milliseconds short of its deadline, so the floor allows
-    // as much.
+    // the reads and wake-ups between them. A read the kernel wakes short
+    // of its round's deadline waits out the rest, so the floor is the
+    // rounds' whole time.
     const FLOOD: Duration = Duration::from_secs(10);
-    const SHORT: Duration = Duration::from_millis(5);
-    // A datagram a millisecond through the rounds' two seconds, even
-    // with every sleep stretched tenfold by a loaded machine.
-    const FLOODED: usize = 100;
     let rounds = AGAIN * u32::try_from(ROUNDS).expect("a few rounds");
     let idle = rounds + AGAIN * 2;
+    // A datagram a millisecond through the rounds, even with every sleep
+    // stretched twentyfold by a loaded machine.
+    let flooded = usize::try_from(rounds.as_millis() / 20).expect("a count");
     let responder = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("a loopback port");
     responder
         .set_read_timeout(Some(FLOOD))
@@ -630,19 +630,21 @@ fn a_flood_of_junk_from_the_accessorys_address_ends_the_ask_on_time() {
         Some(io::ErrorKind::TimedOut),
         "a flood of junk ended the ask otherwise than unanswered: {answer:?}"
     );
-    assert!(
-        sent >= FLOODED && outlasted,
-        "the flood sent {sent} datagrams and outlasted the ask: {outlasted}, \
-         so the case didn't flood the whole ask"
-    );
-    assert!(
-        took + SHORT >= rounds,
-        "the ask ended in {took:?}, short of its rounds' time, so it didn't wait them out"
-    );
+    // Judged before the flood's own figures: a flood that ran its whole
+    // ten seconds and ended first is what a stretched ask looks like.
     assert!(
         on_time,
         "a flood stretched the ask's rounds: {}",
         timed.said(idle)
+    );
+    assert!(
+        sent >= flooded && outlasted,
+        "the flood sent {sent} datagrams and outlasted the ask: {outlasted}, \
+         so the case didn't flood the whole ask"
+    );
+    assert!(
+        took >= rounds,
+        "the ask ended in {took:?}, short of its rounds' time, so it didn't wait them out"
     );
 }
 
@@ -758,5 +760,37 @@ fn a_name_is_read_as_written_up_to_dnss_255_bytes() {
         read_name(&long(62), 0),
         None,
         "a name of 256 bytes was read"
+    );
+}
+
+#[test]
+fn a_read_timed_out_or_broken_off_is_waited_past_and_any_other_failure_isnt() {
+    for (kind, past) in [
+        (io::ErrorKind::WouldBlock, true),
+        (io::ErrorKind::TimedOut, true),
+        (io::ErrorKind::Interrupted, true),
+        (io::ErrorKind::ConnectionRefused, false),
+    ] {
+        assert_eq!(
+            waited_past(kind),
+            past,
+            "a read failing with {kind:?} was read otherwise"
+        );
+    }
+}
+
+#[test]
+fn a_round_whose_reads_are_each_woken_at_once_ends_at_its_deadline() {
+    // A socket that never waits stands for a kernel waking every read at
+    // once, so the round's loop, not one read, holds it to `until`.
+    let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("a socket of ours binds");
+    socket
+        .set_nonblocking(true)
+        .expect("a socket of ours stops waiting");
+    let until = Instant::now() + Duration::from_millis(50);
+    let read = read_until(&socket, &mut [0; 64], until);
+    assert!(
+        matches!(read, Ok(None)) && Instant::now() >= until,
+        "a read woken short ended its round early, or heard something: {read:?}"
     );
 }

@@ -1,22 +1,11 @@
 .pragma library
 .import "Sprouting.js" as Sprouting
 
-// Starts Stopped, the row Agents' top level shows first while Joel has
-// stopped agents starting sessions (modules/agents/src/starts_stopped.rs):
-// how its Return goes, and who may lift the stop, held here so
+// Starts Stopped, which Health's Starts says while Joel has stopped
+// agents starting sessions (modules/agents/src/starts_stopped.rs): which
+// act lifts the stop and who may, held here so
 // modules/quickshell/tests/starts-stopped.qml reaches them in Qt's own
-// engine.
-
-// Whether the row's Return steps in among its acts rather than doing the
-// first: the daemon serves a look at its drawer first, so Return lifts no
-// stop Joel meant, and a launcher with no drawer to step into drops that
-// step (ReadyRows.qml's actsOf), which would leave Let Them Start first.
-// Any other row's Return is as made.
-function stepsIn(row, launcher) {
-    return row?.kind === "starts-stopped"
-        && (row.acts ?? [])[0]?.step === "drawer"
-        && typeof launcher?.intoDrawer !== "function";
-}
+// engine. Starts steps in to it, so no Return on the row lifts a stop.
 
 // Whether `one` is Let Them Start, the act that lifts the stop.
 function lifts(one) {
@@ -31,4 +20,14 @@ function lifts(one) {
 // alone. It fails closed, as a sprout does (Sprouting.fromJoel).
 function mayLift(launcher) {
     return Sprouting.fromJoel(launcher);
+}
+
+// An ask as one of Agents' places sends it, or null where it lifts the
+// stop and isn't Joel's own Return's. It is read of the ask itself as it
+// is sent, so no lift rests on its act's key being the one `lifts` knows
+// or on Agents having made its row: an act that reached the rows' own
+// making would be sent whole for a walk (a council on the daemon's row,
+// 2026-12-14).
+function sent(ask, launcher) {
+    return ask?.ask === "let-them-start" && !mayLift(launcher) ? null : ask;
 }

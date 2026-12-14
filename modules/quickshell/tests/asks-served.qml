@@ -19,6 +19,8 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "launcher" as Launcher
+import "launcher/Catalogue.js" as Catalogue
+import "launcher/Reached.js" as Reached
 
 PlaceCase {
     id: root
@@ -61,6 +63,15 @@ PlaceCase {
         stderr: SplitParser {
             onRead: line => console.warn(`secret-asks serve: ${line}`)
         }
+    }
+
+    // The key language's commands by their whole names, each with its flags,
+    // as the shell's Options.commands holds them, which the check writes
+    // beside this file.
+    FileView {
+        id: commands
+        path: `${Quickshell.shellDir}/commands.json`
+        blockLoading: true
     }
 
     // What the stand-in loginctl says of the session's lock.
@@ -137,6 +148,31 @@ PlaceCase {
             "releases");
         same("r refuses, and Release It is Return's alone",
             row.verbs().map(one => one.actKey), ["", "r"]);
+        // What a walk from outside reads before every other ground
+        // (launcher/Reached.js's hisAlone): the ask's own row does on Return the
+        // yes its Release It does, so each says it refuses a walk itself, and is
+        // run and withheld rather than offered on his screen; a no says nothing
+        // of the kind. The row was left unmarked, and so offered (a council,
+        // 2026-12-14).
+        same("the ask's row and its Release It refuse a walk themselves, and Refuse It doesn't",
+            [(row.returns ?? row).refusesWalks === true].concat(
+                row.verbs().map(one => one.refusesWalks === true)),
+            [true, true, false]);
+        // The rule itself, asked of the served rows as the launcher's walk asks
+        // it (Launcher.qml's onlyHis), each under the command its words name:
+        // the mark was held here and the rule over made-up rows, so the two
+        // met only by spelling one read alike (a council, 2026-12-14).
+        const table = JSON.parse(commands.text());
+        const his = (one, id) => Reached.hisAlone(one,
+            Catalogue.named(Words.of(id).command, "", table), { table, off: false });
+        same("by the rule a walk asks, the row and Release It run, and Refuse It is his alone",
+            [his(row, "verb:release"), his(row.verbs()[0], "verb:release"),
+                his(row.verbs()[1], "verb:refuse")], [false, false, true]);
+        same("and it is the mark that leaves the row to run: without it, it is his alone",
+            his(Object.assign({}, row, { refusesWalks: false }), "verb:release"), true);
+        same("the row For You holds of each ask carries the mark too",
+            asks.forYou.map(one => (one.row.returns ?? one.row).refusesWalks === true),
+            [true, true]);
         root.launcher.cataloguing = true;
         row.run();
         root.launcher.cataloguing = false;

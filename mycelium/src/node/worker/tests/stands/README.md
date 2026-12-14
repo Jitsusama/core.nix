@@ -160,6 +160,10 @@ helpers:
   living hold's command names; a seat that refused its carry and runs
   here again is forgotten; and the first look of all seats none kept
   as having left.
+- `steered.rs`: a steer asked of a worker machine's own node for
+  a session parked there: each wakes it through the wake file the
+  presence its node keeps names, and a park dated before now
+  leaves it asleep.
 - `unsaid.rs`: a seat whose program hung up and that nothing in
   its hold said again, told once a close to its hold's starter and
   owner and the orchestrator it named: at five minutes in a hold

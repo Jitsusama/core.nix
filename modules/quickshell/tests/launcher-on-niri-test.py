@@ -3854,6 +3854,7 @@ def test_super_n_lists_the_notices_on_screen_on_the_one_in_front_and_return_acts
     landing chose it. One rested off the screen is Desktop's alone, never among those on
     screen, which come in the order the line takes them. It searches only there, and - climbs
     back onto Now, where Desktop stands while no notice is critical. Again, Super+N closes.
+    Drawn from what was kept and filled in after, its line turns to normal once.
     """
     with shell.told("rests Plover"):
         shell.as_account("notify-send --expire-time=1000 'Plover' 'rested off the screen'")
@@ -3874,6 +3875,7 @@ def test_super_n_lists_the_notices_on_screen_on_the_one_in_front_and_return_acts
     launcher_on_niri.warmed(shell)
     shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
     searches = launcher_on_niri.searched(shell)
+    turned = shell.showing()["turned"]
     since = shell.mark()
     shell.take_notices()
     shell.launcher_ready()
@@ -3889,10 +3891,26 @@ def test_super_n_lists_the_notices_on_screen_on_the_one_in_front_and_return_acts
     # lands: searching home and For You first held all of Joel's Super+N openings past 50 ms.
     searched = launcher_on_niri.searched(shell) - searches
     assert searched == 1, f"Super+N searched {searched} times to open on the notices"
+    # Its line turns to normal once, as it lands, and its fill turns it no more: taking the
+    # find again as it filled and landing in normal after, it turned three times, each turn
+    # working the foot out anew and the one to the find every row's keys (Joel's Super+N,
+    # 2026-12-14).
+    shell.launcher_until(lambda shown: not shown["opening"] and not shown["finding"])
+    filled = shell.showing()
+    turns = filled["turned"] - turned
+    assert (filled["mode"], turns) == ("normal", 1), (
+        f"Super+N's line stood in {filled['mode']} having turned {turns} times, not once"
+    )
     # The steps it takes are the opening's, timed in its line, never again as steps of their own:
     # each of Joel's "\u2192 On Screen" lines timed its opening's frame a second time, the
     # slowest place in his journal (2026-11-14, 16:00 to 22:30).
     said = opening_said(shell, since)
+    # The turn count holds the fill only where the card was drawn from what was kept: opened
+    # whole, the line turns once as well, with no fill to turn it again. Read once the opening
+    # is timed, when its record is the last (a council, 2026-12-14).
+    timed = json.loads(shell.as_account(shell.ipc("openings")))[-1]
+    whole = [line for line in said.splitlines() if " opened whole, as " in line]
+    assert timed.get("kept"), f"Super+N wasn't drawn from what was kept: {whole or timed}"
     stepped = [line for line in said.splitlines() if '"\u2192 ' in line]
     assert stepped == [], f"Super+N's opening was timed again as a step: {stepped}"
     # Passed through, Now is listed as - climbs back onto it, Desktop among its rows.

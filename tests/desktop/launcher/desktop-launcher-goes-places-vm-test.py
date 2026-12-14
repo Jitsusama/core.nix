@@ -21,7 +21,6 @@ import pytest
 from desktop_session import (
     LAUNCHER_OPEN,
     STARTING,
-    lighthouse_listed,
     margin_spares,
     repeating,
     retry,
@@ -801,10 +800,15 @@ def test_lag_stands_in_its_place_until_its_first_ten_seconds_then_says_them(
         desktop.as_account("systemctl --user start lag-watch.service")
 
 
-def test_the_launchers_catalogue_opens_places_does_actions_and_offers_what_ends_something(
+def test_the_launchers_catalogue_opens_places_does_actions_and_never_what_ends_something(
     desktop: Desktop,
 ) -> None:
-    """The launcher's catalogue opens places, does actions and offers what ends something."""
+    """The launcher's catalogue opens places and does actions, and never what ends something.
+
+    Such an act is his own Return's alone, offered only while a question of his to Ask waits
+    on it. Here none does, so a run of it is refused and the launcher stays shut: offered
+    from shut, it opened by itself on a row a program chose (a council, 2026-12-14).
+    """
     machine = desktop.machine
     closed = desktop.in_session(LAUNCHER_OPEN)
     held = "systemd-inhibit --list --no-pager | grep -F 'Keep Awake'"
@@ -836,27 +840,22 @@ def test_the_launchers_catalogue_opens_places_does_actions_and_offers_what_ends_
     ), sizes
     assert not (keys := [e for e in entries if "keyboard:key:" in e["id"]]), keys
     # A collection's own rows are listed, as a step into it shows them:
-    # Agents' tree, a closed orchestrator inside the Closed row at its end,
-    # as the agents daemon serves the top level. Waited for by its place,
-    # since a program's name holds the word too.
-    lighthouse_listed(desktop)
-    closed_in = "Agents \u203a Closed"
+    # Agents' parts, as the agents daemon serves its top, each a place. A
+    # session is no row of that top, so none is listed: it's found by
+    # typing in Agents. Waited for, since they come once its daemon answers.
+    parts = ["Cells", "Networks", "Machines", "Footprint", "Health"]
     retry(
-        lambda _: any(e["words"] == "Lighthouse" and e["in"] == closed_in for e in listed()),
+        lambda _: all(
+            any(e["words"] == part and e["in"] == "Agents" for e in listed()) for part in parts
+        ),
         timeout=dt.timedelta(seconds=10),
     )
-    # Run, it does what its Return does, going to its window or opening it
-    # again where it's closed (#1069), so the launcher doesn't open on it.
-    lighthouse = one(listed(), "Lighthouse", closed_in)
-    assert lighthouse["kind"] == "action", lighthouse
-    # How the reopening came out is told at the next opening until a key, so it settles here,
-    # where this subtest's own openings and their keys spend it. Left to land late, it was told
-    # as Home opened and stood over the foot it reads before any key (twice on 2026-11-18).
-    # Either way will do: the reopening itself is the sessions test's. It's held 30 s for the
-    # session to start (Sessions.startsWithin), so the wait is longer.
-    with settled(desktop, "orchestrator:TESTQA", dt.timedelta(seconds=60)):
-        assert (outcome := ran(lighthouse))["done"], outcome
-        machine.fail(closed)
+    # Run, one opens there, as any place does, on what the daemon serves of it.
+    cells = one(listed(), "Cells", "Agents")
+    assert cells["kind"] == "place", cells
+    assert ran(cells) == {"done": True, "said": "opened Agents \u203a Cells"}
+    desktop.launcher_until(lambda shown: shown["open"] and shown["held"] == ["agents", "Cells"])
+    desktop.close_launcher()
     # A place opens there.
     assert ran(one(entries, "Power", "Machine")) == {
         "done": True,
@@ -864,18 +863,14 @@ def test_the_launchers_catalogue_opens_places_does_actions_and_offers_what_ends_
     }
     desktop.launcher_until(lambda shown: shown["open"] and shown["path"] == ["Machine", "Power"])
     desktop.close_launcher()
-    # One that ends something is shown ready, never done.
+    # One that ends something is neither done nor shown: the run answers once the launcher
+    # has done all it does of it, so one read says it stayed shut.
     reboot = one(entries, "Reboot", "Machine \u203a Power")
     assert reboot["disruptive"], reboot
-    assert (outcome := ran(reboot))["offered"], outcome
-    desktop.launcher_until(
-        lambda shown: (
-            shown["path"] == ["Machine", "Power"]
-            and (shown["selected"] or {}).get("name") == "Reboot"
-        )
-    )
-    desktop.close_launcher()
-    # A harmless one is done at once, and once it ends something, offered.
+    outcome = ran(reboot)
+    assert (outcome.get("done"), outcome.get("offered")) == (False, None), outcome
+    assert not desktop.showing()["open"], f"the run opened his launcher by itself: {outcome}"
+    # A harmless one is done at once, and once it ends something, refused the same way.
     awake = one(entries, "Keep Awake", "Machine")
     assert not awake["disruptive"], awake
     # Its outcome settles here, so the release's wait below can't be met by this one's. Either
@@ -887,14 +882,15 @@ def test_the_launchers_catalogue_opens_places_does_actions_and_offers_what_ends_
     # On, it keeps its name (VKCF3Z, 99c7bc98), and letting it sleep ends something.
     sleep = one(listed(), "Keep Awake", "Machine")
     assert sleep["id"] == awake["id"], "its id changed with its state"
-    assert (outcome := ran(sleep))["offered"], outcome
-    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Keep Awake")
-    desktop.land()
-    # The last act here, so it settles before the close, where a word it's told is spent.
+    outcome = ran(sleep)
+    assert (outcome.get("done"), outcome.get("offered")) == (False, None), outcome
+    assert not desktop.showing()["open"], f"the run opened his launcher by itself: {outcome}"
+    machine.succeed(f"{held} | grep -qw idle")
+    # A terminal's do, sure, lets it sleep, so the steps after find nothing held awake.
+    walked = json.dumps({"steps": ["Machine", "Keep Awake"], "sure": True})
     with settled(desktop, "session:awake", dt.timedelta(seconds=30)):
-        machine.send_key("ret")
+        desktop.as_account(f"qs ipc call launcher doing {shlex.quote(walked)}")
         machine.wait_until_fails(held, timeout=dt.timedelta(seconds=10))
-    desktop.close_launcher()
     # One not there says so.
     assert "error" in ran({"id": "nothing:here"})
 

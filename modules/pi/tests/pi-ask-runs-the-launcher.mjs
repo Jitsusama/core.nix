@@ -118,9 +118,12 @@ assert.equal(
   await said({ action: "run", id: "category:computer›setting:brightness", arg: "40" }),
   "Done: Brightness at 40%",
 );
+// What the launcher says of an offered row is passed on whole and nothing is
+// added about what Return does: of an act taking words the launcher says
+// Return asks for them, and that words given were not kept.
 assert.match(
   await said({ action: "run", id: "category:computer›category:energy›session:Reboot" }),
-  /^Not done yet: .*a row \(Reboot\?\) and Return does it/u,
+  /^Not done yet: .*a row for Return: Reboot\?\.$/u,
 );
 assert.equal(await said({ action: "run", id: "nothing" }), "Not done: no entry by that id");
 // One the launcher ran and was refused, as a yes to a secret ask withheld

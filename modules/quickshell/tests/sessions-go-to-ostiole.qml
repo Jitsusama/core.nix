@@ -1,0 +1,239 @@
+pragma ComponentBehavior: Bound
+// Drives Go To to each of its four ends (modules/quickshell/Sessions.qml's
+// goTo; the seam's Go To, modules/agents/contract), with the machine's node
+// and niri stood in, the ostioles' own files laid under the runtime folder
+// as two that run would lay them, and a program standing in for `ostiole
+// --to PID ADDRESS` (tests/stand-ins/ostiole-asked.sh), which ends as the
+// cell's name says: 0 for one it shows, 69 where none answered, 77 where
+// it refused, and 64 for any ask but one of the ostiole used last. A cell
+// with a window of its own on this desk is raised there; else the ostiole
+// already on it is raised unasked, or the one used last is turned to it
+// and raised; else a cell this desk holds opens its own window, and one
+// that runs on another machine a new ostiole, or its bare join where no
+// Ostiole is installed. It exits 0 once that holds, and otherwise 1,
+// saying what didn't.
+import qs
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import "Expect.js" as Expect
+import "go-to-cases.js" as GoToCases
+import "Ostioles.js" as Ostioles
+
+ShellRoot {
+    id: root
+
+    // The Ostiole's entry as the launcher would read it, its program the
+    // stand-in's.
+    readonly property var entry: [Quickshell.env("OSTIOLE_STANDS_IN"), "--hold"]
+
+    // The desk's windows as the windows daemon tells of them: two terminals
+    // of his with an ostiole in each, 51's used after 50's, and a third
+    // used after both that no ostiole says it runs in.
+    function desk(id, pid, order) {
+        return { key: `window:${id}`, id, pid, opened: "kitty", workspace: 40, column: id,
+            down: 1, order };
+    }
+    readonly property var terminals: [desk(50, 500, 5), desk(51, 600, 9), desk(52, 700, 20)]
+    function keep(windows) {
+        const kept = Object.create(null);
+        for (const window of windows)
+            kept[window.key] = window;
+        Sessions.windowsKept = kept;
+        const listed = Object.assign({}, Niri.windows);
+        for (const window of windows)
+            listed[window.id] = { id: window.id, pid: window.pid, workspace_id: 40,
+                opened: window.opened, layout: { pos_in_scrolling_layout: [window.id, 1] } };
+        Niri.windows = listed;
+        Niri.revision += 1;
+    }
+
+    function find(address) {
+        return Sessions.running.find(session => session.address === address);
+    }
+    // The sessions the node holds, none with a window here, each named for
+    // how the Ostiole's stand-in ends when asked to turn a window to it.
+    readonly property var sessions: {
+        const here = Sessions.machine;
+        return [GoToCases.held(here, "s-turned", "TURNSHOWN"),
+            GoToCases.away(here, "s-lately", "LATELY"),
+            GoToCases.held(here, "s-held", "HELDNONE"),
+            GoToCases.hosted(here, "s-hosted", "HOSTREFUSED"),
+            GoToCases.away(here, "s-away", "AWAYNONE"),
+            GoToCases.held(here, "s-untied", "UNTIEDSHOWN"),
+            GoToCases.away(here, "s-bare", "BARESHOWN")];
+    }
+
+    function raises(since) {
+        return Niri.acts.slice(since).filter(act => act.FocusWindow)
+            .map(act => act.FocusWindow.id);
+    }
+    function opens(since) {
+        return Niri.acts.slice(since).filter(act => act.OpenNextWindowOn)
+            .map(act => act.OpenNextWindowOn.app_id);
+    }
+
+    // Each Go To in turn: `sets` lays what it stands on, and `ends` says
+    // whether its end has come, given what niri was asked since the press.
+    readonly property var steps: [
+        { address: "TURNSHOWN", path: "a cell held here, with the ostiole used last showing it",
+            ends: (raised, spawned) => raised.join() === "51" && spawned.length === 0 },
+        { address: "LATELY", path: "a cell an ostiole is on already, though not the one used last",
+            ends: (raised, spawned) => raised.join() === "50" && spawned.length === 0 },
+        { address: "HELDNONE", path: "a cell held here that no ostiole answered for",
+            ends: (raised, spawned, opened) => spawned.length === 1 && opened.length === 1
+                && spawned[0].includes(`/pi-sessions/kitty.sock ${opened[0]} `)
+                && !spawned[0].includes(root.entry[0]) && raised.length === 0 },
+        { address: "HOSTREFUSED", path: "a cell pi's host runs here that the ostiole refused",
+            ends: (raised, spawned, opened) => {
+                if (spawned.length !== 1 || opened.length !== 1)
+                    return false;
+                root.viewer = opened[0];
+                return opened[0].startsWith("pi-hosted.") && !spawned[0].includes(root.entry[0]);
+            } },
+        { address: "HOSTREFUSED", path: "that cell again, its own window open by then",
+            sets: () => {
+                const window = { id: 60, pid: 800, workspace_id: 41, opened: root.viewer,
+                    layout: { pos_in_scrolling_layout: [1, 1] } };
+                Niri.windows = Object.assign({}, Niri.windows, { "60": window });
+                Niri.revision += 1;
+                Niri.windowOpenedOrChanged(window);
+            },
+            atOnce: true,
+            ends: (raised, spawned) => raised.join() === "60" && spawned.length === 0 },
+        { address: "AWAYNONE", path: "a cell on another machine that no ostiole answered for",
+            ends: (raised, spawned, opened) => spawned.length === 1 && opened.length === 1
+                && spawned[0].endsWith(` ${root.entry.join(" ")} -- AWAYNONE`)
+                && Sessions.aPortalsName(opened[0]) && raised.length === 0 },
+        { address: "UNTIEDSHOWN", path: "a cell held here with no ostiole in any window listed",
+            sets: () => root.keep([root.terminals[2]]),
+            ends: (raised, spawned, opened) => spawned.length === 1 && opened.length === 1
+                && !spawned[0].includes(root.entry[0]) && raised.length === 0 },
+        { address: "BARESHOWN", path: "a cell on another machine with no Ostiole installed",
+            sets: () => {
+                root.keep(root.terminals);
+                Sessions.portalWords = [];
+            },
+            atOnce: true,
+            ends: (raised, spawned) => spawned.length === 1 && raised.length === 0
+                && spawned[0].endsWith(" ssh -t -- elsewhere mycelium attach s-bare") }
+    ]
+    property int step: -1
+    // The viewer niri was told HOSTREFUSED's window opens as.
+    property string viewer: ""
+    // How much niri had been asked as the step's Go To was pressed, and
+    // when that was.
+    property var pressed: null
+
+    // Which ostiole is chosen, by the files and windows alone.
+    function chosen() {
+        const running = Ostioles.open("9001 500 LATELY\n9002 600 -\n9003 a line of no ostiole\n"
+            + "9004 - AFLOAT\n9005 900 REEF\n9006 900 SHOAL\n9007 950 ATOLL\n\n");
+        Expect.expect("only a line an ostiole in a terminal writes is one's",
+            running.map(one => `${one.pid}:${one.kitty}:${one.cell}`).join()
+            === "9001:500:LATELY,9002:600:,9005:900:REEF,9006:900:SHOAL,9007:950:ATOLL",
+            JSON.stringify(running));
+        const window = (id, pid, opened, on, order) =>
+            ({ id, pid: String(pid), opened, on, order });
+        const plain = [window(50, 500, "kitty", "", 5), window(51, 600, "kitty", "", 9),
+            window(52, 700, "kitty", "", 20)];
+        const said = one => one === null ? "none" : `${one.pid} ${one.window} ${one.shows}`;
+        Expect.expect("the ostiole used last is chosen, never a later window with none in it",
+            said(Ostioles.chosen(running, plain, "QUAY")) === "9002 51 false",
+            said(Ostioles.chosen(running, plain, "QUAY")));
+        Expect.expect("one already on the cell is chosen ahead of it",
+            said(Ostioles.chosen(running, plain, "LATELY")) === "9001 50 true",
+            said(Ostioles.chosen(running, plain, "LATELY")));
+        // The sessions' kitty, 900, draws two the launcher opened, on REEF
+        // and on SHOAL, and a session's own window; 950 draws one opened on
+        // MOLE, turned to ATOLL since; 500 draws a second window.
+        const mixed = [window(70, 900, "pi-session.0a", "REEF", 30),
+            window(71, 900, "pi-session.0b", "SHOAL", 40), window(72, 900, "pi-session.7", "", 50),
+            window(73, 950, "pi-session.0c", "MOLE", 45), window(50, 500, "kitty", "", 60),
+            window(53, 500, "kitty", "", 61)];
+        Expect.expect("of one terminal's, each is told by the cell it opened on and still shows",
+            said(Ostioles.chosen(running, mixed.slice(0, 3), "QUAY")) === "9006 71 false"
+            && said(Ostioles.chosen(running, mixed.slice(0, 3), "REEF")) === "9005 70 true",
+            said(Ostioles.chosen(running, mixed.slice(0, 3), "QUAY")));
+        Expect.expect("a terminal's one launcher-opened window is its ostiole's wherever it turned",
+            said(Ostioles.chosen(running, mixed.slice(0, 4), "QUAY")) === "9007 73 false"
+            && said(Ostioles.chosen(running, mixed.slice(0, 4), "ATOLL")) === "9007 73 true",
+            said(Ostioles.chosen(running, mixed.slice(0, 4), "QUAY")));
+        Expect.expect("a terminal of his that draws two windows names neither",
+            said(Ostioles.chosen(running, mixed.slice(4), "QUAY")) === "none",
+            said(Ostioles.chosen(running, mixed.slice(4), "QUAY")));
+        Expect.expect("and with no ostiole running none is chosen",
+            said(Ostioles.chosen([], plain, "QUAY")) === "none",
+            said(Ostioles.chosen([], plain, "QUAY")));
+    }
+
+    function press(one) {
+        (one.sets ?? (() => {}))();
+        pressed = { acts: Niri.acts.length, spawns: Niri.spawns.length, at: Date.now() };
+        const went = Sessions.goTo(find(one.address));
+        Expect.expect(`Go To on ${one.path} went`, went === true, String(went));
+        if (one.atOnce === true)
+            Expect.expect(`${one.path} is answered at once, no ostiole asked`, ended(one),
+                said());
+    }
+    function ended(one) {
+        return one.ends(raises(pressed.acts), Niri.spawns.slice(pressed.spawns),
+            opens(pressed.acts)) === true;
+    }
+    function said() {
+        return JSON.stringify([Niri.acts.slice(pressed.acts), Niri.spawns.slice(pressed.spawns)]);
+    }
+
+    function check() {
+        try {
+            if (step < 0) {
+                if (!sessions.every(one => find(one.presence.addresses[0])))
+                    return;
+                chosen();
+                Sessions.portalWords = entry;
+                keep(terminals);
+                step = 0;
+                press(steps[step]);
+                return;
+            }
+            const one = steps[step];
+            if (!ended(one)) {
+                // An ostiole is given its five seconds and no more.
+                Expect.expect(`${one.path} ended as Go To ends it`, Date.now() - pressed.at < 10000,
+                    said());
+                return;
+            }
+            step += 1;
+            if (step === steps.length) {
+                console.log("go to ends in the ostiole used last");
+                Qt.exit(0);
+                return;
+            }
+            press(steps[step]);
+        } catch (error) {
+            Expect.fail(error.message);
+        }
+    }
+
+    // The machine's node, stood in, holding the cells Go To is pressed on.
+    GoToNode {
+        sessions: root.sessions
+    }
+
+    // A Go To that never ends is said by the path it was pressed on.
+    Timer {
+        running: true
+        interval: 50000
+        onTriggered: {
+            const at = root.steps[root.step]?.path ?? "the node's sessions";
+            Expect.fail(`${at} never came: ${JSON.stringify([Niri.acts, Niri.spawns])}`);
+        }
+    }
+
+    Timer {
+        running: true
+        repeat: true
+        interval: 100
+        onTriggered: root.check()
+    }
+}

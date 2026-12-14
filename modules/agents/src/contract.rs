@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 
 use crate::desk::Desk;
+use crate::heads::{Headline, Stands};
 use crate::inputs::Inputs;
 use crate::ready::{Ready, Watched};
 use crate::realm::Realm;
@@ -77,6 +78,8 @@ fn inputs_of(realm: &Value) -> Inputs {
         restore: realm.get("restore").cloned(),
         spend: realm.get("spend").cloned(),
         budgets: realm.get("budgets").cloned(),
+        // Heard at the moment the contract's rows are made at.
+        heard_at: realm["now"].as_i64().unwrap_or(0),
         ..Inputs::default()
     };
     inputs.landings.took(&records(realm, "landing"));
@@ -99,9 +102,18 @@ fn inputs_of(realm: &Value) -> Inputs {
     let receptors = measured.receptors.get_or_insert_default();
     receptors.took(&records(realm, "receptor"));
     // Cadence's headlines as its watch serves them while Health shows,
-    // and open work's count as its file holds it.
-    measured.spec = realm["cadence"].get("spec").cloned();
-    measured.asked = realm["cadence"].get("asked").cloned();
+    // each standing through the second its reading says, and open
+    // work's count as its file holds it.
+    let headline = |place: &str| {
+        let stands = Stands::by(realm["cadence"]["read"].get(place));
+        let served = realm["cadence"].get(place).cloned()?;
+        Some(Headline {
+            head: served,
+            stands,
+        })
+    };
+    measured.spec = headline("spec");
+    measured.asked = headline("asked");
     measured.open_work = realm.get("open_work").cloned();
     measured.told_holds = held("hold");
     measured.told_slices = held("slice");
@@ -144,8 +156,13 @@ pub fn made(place: &str, keys: &[&str]) -> BTreeMap<String, Value> {
 /// The same, of the realm as `inputs` say it: the contract's, but for
 /// what a case changed of it.
 pub fn made_of(inputs: &Inputs, place: &str, keys: &[&str]) -> BTreeMap<String, Value> {
+    made_at(inputs, place, keys, now_ms())
+}
+
+/// The same, made at the moment `now`: the realm's own, but for a case
+/// of what changes by the clock alone.
+pub fn made_at(inputs: &Inputs, place: &str, keys: &[&str], now: i64) -> BTreeMap<String, Value> {
     let (desk, named) = (desk(), named());
-    let now = now_ms();
     let mut watched = Watched::default();
     watched.add(place.to_owned());
     for key in keys {
@@ -181,7 +198,8 @@ fn graphed<'a>(record: &'a Value, found: &mut Vec<&'a Value>) {
 /// Fails unless what the contract writes of `place` is what a shell can
 /// draw, which no row brought to the file from what the daemon makes
 /// holds by being the same: a graph's values are shares, none under
-/// nothing or over one, and no two rows share a place in the order.
+/// nothing or over one, a part has its mark, and no two rows share a
+/// place in the order.
 fn sound(place: &str, written: &BTreeMap<String, Value>) {
     let mut orders = BTreeMap::new();
     for (key, record) in written {
@@ -193,6 +211,14 @@ fn sound(place: &str, written: &BTreeMap<String, Value>) {
                 .is_some_and(|share| (0.0..=1.0).contains(&share))
         });
         assert!(shares, "{key} draws a graph of values that aren't shares");
+        let part = record["row"]["kind"] == "part";
+        assert!(
+            !part
+                || record["row"]["glyph"]
+                    .as_str()
+                    .is_some_and(|mark| !mark.is_empty()),
+            "{key} is a part with no mark"
+        );
         if let Some(order) = record["row"]["order"].as_i64() {
             let before = orders.insert(order, key);
             assert_eq!(before, None, "{key} shares its order in {place}");

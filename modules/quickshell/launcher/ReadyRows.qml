@@ -60,8 +60,8 @@ Scope {
     // says the share withholds a yes; by default that it wants Joel's own key press.
     property var whyWithheld: null
     // Whether an act refuses a walk from outside itself, `(act)` to true, as Asks withholds a
-    // yes in its own words; such an act is left to run for a walk and be told, never offered
-    // (Reached.js's hisAlone). By default none does.
+    // yes in its own words; such an act, and a row whose Return does it, is left to run for
+    // a walk and be told, never offered (Reached.js's hisAlone). By default none does.
     property var walkWithheld: null
     // The keys of rows the place is about to draw more of, its selected row's, so the daemon
     // reads their drawers and inside rows only while they're ahead (ready-rows.md's Notes).
@@ -401,6 +401,9 @@ Scope {
         // connection stood in for that notes nothing gives no time.
         const notes = over === null && typeof link?.noting === "function";
         const placing = notes ? link.noting() : -1;
+        // The rows its readers make as they're told, before this returns, are the telling's
+        // and no key's, so its provider counts them apart (its tally's `told`).
+        const madeBefore = maker?.tally?.rows ?? 0;
         const said = [];
         const dropped = [];
         const moved = {};
@@ -452,9 +455,13 @@ Scope {
         keys = Ready.placed(keys, held, said, dropped);
         placings += 1;
         // What was found was found among the rows before, so it's asked
-        // again of these, unless none of them moved (Found.reranks).
-        if ((found.words !== null || foundKept.size > 0)
-                && Found.reranks(before, keys, said.concat(dropped)))
+        // again of these, unless none of them moved (Found.reranks). A
+        // search that finds among more than these keeps what it found
+        // while it's asked again (`foundMoved`).
+        const rerank = Found.reranks(before, keys, said.concat(dropped));
+        if (findsApart && rerank)
+            foundMoved();
+        else if (rerank && (found.words !== null || foundKept.size > 0))
             letFoundGo();
         if (notes)
             link.noted("placing", placing);
@@ -463,6 +470,8 @@ Scope {
         aheadSoon();
         if (notes)
             link.noted("telling", telling);
+        if (maker?.tally)
+            maker.tally.told += maker.tally.rows - madeBefore;
     }
 
     // The row the record of `key` holds, as served or typed for, or null.
@@ -608,6 +617,17 @@ Scope {
     // row (`foundMade`) and let go with the answer.
     property var found: Found.foundOf(null, null)
     readonly property var foundMade: ({})
+    // Whether the search finds among more than the rows the watch serves, as Cells' finds
+    // among every cell while its watch serves how many stand each way. Those rows moving
+    // then says the things searched changed, never that what was found is wrong: let go,
+    // as a search among the watch's own rows is, the cells found went from under the
+    // cursor at every cell's turn. So what was found stands while its words are asked
+    // again, quietly, and the answer is drawn only where it differs (`foundAfresh`).
+    property bool findsApart: false
+    // How that asking again stands, kept in place: whether an ask is out, whether the rows
+    // moved since it was made, so it's made once more as it's answered, and whether they
+    // moved under a key's own ask, whose answer may then be older than the change.
+    readonly property var afresh: ({ out: false, again: false, under: false })
     // The last few answers that aren't `found`, by their words: one `found` gave way to, and
     // one that came with nothing asked. Words searched that one of them answered take it
     // (`foundTakes`) rather than ask again, so typing back over what was typed lists at once,
@@ -921,6 +941,54 @@ Scope {
         lostTwice = "";
         searchAsks.unasked = null;
         searchesEnded += 1;
+        afresh.again = false;
+        afresh.under = false;
+    }
+
+    // The things a search apart finds among changed (`findsApart`): the answers kept beside
+    // what's found are let go, found among them as they were, and what's found is asked
+    // again, once a key's own ask still out is answered where there is one.
+    function foundMoved() {
+        foundKept.clear();
+        if (asking !== "")
+            afresh.under = true;
+        else
+            foundAfresh();
+    }
+
+    // The words found asked again with nothing said of it, no key waiting on the answer:
+    // one ask out at a time, a change come meanwhile asking once more as it's answered,
+    // since the daemon answers a search apart from what it tells of its rows, so an
+    // answer can be older than a change told before it. The answer takes what's found
+    // only where it differs and its words are still the ones found, and is then said as
+    // any answer is, so the place lists again; nothing stands kept of the one it follows.
+    function foundAfresh() {
+        if (found.words === null || !link)
+            return;
+        if (afresh.out) {
+            afresh.again = true;
+            return;
+        }
+        const words = found.words;
+        const most = searchAsks.most;
+        const ending = searchesEnded;
+        const ask = { ask: "search", place: ready.place, words: words };
+        afresh.out = true;
+        afresh.again = false;
+        link.find(most > 0 ? Object.assign(ask, { most: most }) : ask, answer => {
+            afresh.out = false;
+            const stands = ending === searchesEnded && found.words === words;
+            const one = stands && answer && !answer.error
+                ? Found.foundOf(words, answer) : null;
+            if (one !== null && !Found.same(found, one)) {
+                for (const key of Object.keys(foundMade))
+                    delete foundMade[key];
+                found = one;
+                searched(words);
+            }
+            if (afresh.again)
+                foundAfresh();
+        });
     }
 
     // What was found let go, as rows moving under it ask it again, with the answers kept
@@ -1024,6 +1092,11 @@ Scope {
         }
         foundTakes(one);
         searched(words);
+        // Rows that moved while this was asked may have moved after it was answered.
+        if (afresh.under) {
+            afresh.under = false;
+            foundAfresh();
+        }
     }
 
     // What the daemon made of words typed inside a step (ready-rows.md's within), read by
@@ -1243,6 +1316,11 @@ Scope {
     // A key whose row is served by neither the watch nor the answer is
     // passed over, said once.
     function foundRows(answer) {
+        return foundKeyed(answer).map(one => one.row);
+    }
+    // The same rows, each with the key it was served by, which a row keyed as its thing
+    // doesn't say itself.
+    function foundKeyed(answer) {
         const out = [];
         for (const key of answer.keys) {
             const record = Found.foundRecord(answer, held, key);
@@ -1255,7 +1333,7 @@ Scope {
                 row = foundMade[key];
             }
             if (row !== null) {
-                out.push(row);
+                out.push({ key: key, row: row });
             } else if (!(key in unserved)) {
                 unserved[key] = true;
                 // Quoted, as a drawer's row is, since a search's key is a daemon's.
@@ -1264,6 +1342,13 @@ Scope {
             }
         }
         return out;
+    }
+
+    // The key a row names its drawer by where it's served apart, the row the watch serves or
+    // one a search found; "" where it names none, or holds its own.
+    function drawerNamed(key) {
+        const drawer = Ready.rowOf(Found.foundRecord(found, held, key))?.drawer;
+        return typeof drawer === "string" ? drawer : "";
     }
 
     // The words a time is said in, the launcher's own for each form (words.json's field.times),
@@ -1358,7 +1443,11 @@ Scope {
             verb: verbOf(first),
             run: ofActs.run,
             actsOnly: !insideAfterActs && Beneath.actsOnly(acts, row.actsOnly)
-        }, Ready.leaving(first), firstOwn ? { returns: firstOwn } : {},
+        }, Ready.leaving(first), firstOwn ? { returns: firstOwn }
+            // Return does the first act served, so the row refuses a walk where that act's
+            // own row does (actRow): unmarked, an ask's row was offered on his screen for
+            // the yes its Release It refused (a council, 2026-12-14).
+            : { refusesWalks: refusesWalk(first) },
             // Return's act asking for words asks the first in the field, the row its chip.
             firstOwn || Forms.fieldsOf(first).length === 0 ? {}
                 : fieldOf(key, first, 0, first.ask, row.name ?? ""),
@@ -1643,10 +1732,17 @@ Scope {
             copies: Ready.actForm(one) === "copy"
                 ? () => Ready.copyOf(one, Date.now(), timeWords) : undefined,
             alone: Forms.copyAsked(one),
-            refusesWalks: typeof walkWithheld === "function" && walkWithheld(one) === true,
+            refusesWalks: refusesWalk(one),
             undo: Ready.actForm(one.undo) === "ask" ? () => act(key, one.undo) : undefined,
             run: () => act(key, one)
         }, Confirm.asking(one), Words.ending(one.key), worded, asks));
+    }
+
+    // Whether a served act refuses a walk from outside itself, as its place says
+    // (walkWithheld): read of Return's act before every other ground a walk is held by
+    // (launcher/Reached.js's hisAlone), so only true itself says so.
+    function refusesWalk(one) {
+        return typeof walkWithheld === "function" && walkWithheld(one) === true;
     }
 
     // Does an act the row of `key` serves: copies its words, opens its link
@@ -1696,9 +1792,28 @@ Scope {
         case "ask":
             if (Ready.closes(one))
                 shut(key, one);
-            else
+            else if (asksAgain(key, one))
                 asked(key, one);
         }
+    }
+
+    // Whether Return on a row's act is asked once for the row as it's served: a Return more
+    // sends nothing until the daemon serves that row anew, which says the act stands to be
+    // done again, or the ask is refused, or goes unanswered as long as a hold waits. For a
+    // place whose acts take a moment to show: a cell parked is offered Park until its page
+    // is told again, and each Return until then steered it once more (a council,
+    // 2026-12-14). Off elsewhere, where a level stepped by a held key is asked each time.
+    // An ask the place makes itself, as its Talk does with his words, is never held back.
+    property bool asksOnce: false
+    readonly property var askedOnce: ({})
+    // How long an ask is waited on where no launcher says how long it holds a row becoming.
+    readonly property int answeredWithin: 5000
+    function asksAgain(key, one) {
+        const was = askedOnce[`${key}\n${one.key}`];
+        if (!asksOnce || was === undefined || was.row !== served(key))
+            return true;
+        const waits = maker?.launcher?.becomingWithin ?? answeredWithin;
+        return !was.answered && Date.now() - was.at >= waits;
     }
 
     // An act as its lines in the journal say it: by its key with reports on, and
@@ -1918,17 +2033,26 @@ Scope {
         const becomesKey = into?.key ?? key;
         const shown = into ? KeysServed.keyMade(into, becomesKey, ready.servedBy)
             : KeysServed.keyMade(row, key, ready.servedBy);
-        let answered = false;
+        // The row as it was served when asked, which says whether a Return more asks again
+        // (asksAgain), and whether the ask was answered.
+        const once = { row: row, at: Date.now(), answered: false };
+        const act = `${key}\n${one.key}`;
+        askedOnce[act] = once;
+        const notDone = why => {
+            if (askedOnce[act] === once)
+                delete askedOnce[act];
+            maker?.refused(shown, why);
+        };
         const becomes = into ? ready.make(into, becomesKey) : rowAt(key);
-        const how = one.becomes ? undefined : { done: () => answered };
+        const how = one.becomes ? undefined : { done: () => once.answered };
         maker?.becomes(shown, becomes, toldName(key), one.ask.act ?? verbOf(one), how);
         const words = Words.field.becoming ?? {};
         const send = ask => link.ask(ask, answer => {
             const why = Ready.refusal(answer, words);
             if (why === "")
-                answered = true;
+                once.answered = true;
             else
-                maker?.refused(shown, why);
+                notDone(why);
         });
         if (one.token !== true) {
             send(ask);
@@ -1940,7 +2064,7 @@ Scope {
         Quickshell.activationToken(token => {
             const tokened = Forms.tokened(Object.assign({}, one, { ask: ask }), token);
             if (tokened === null)
-                maker?.refused(shown, words.couldNot ?? "");
+                notDone(words.couldNot ?? "");
             else
                 send(tokened);
         });

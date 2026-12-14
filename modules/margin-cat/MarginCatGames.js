@@ -11,6 +11,7 @@
 .pragma library
 .import "MarginCat.js" as MarginCat
 .import "MarginCatFalls.js" as Falls
+.import "MarginCatPosed.js" as Posed
 .import "MarginCatWays.js" as Ways
 
 // How long each of its beats lasts, in ms at the theme's pace: the yarn
@@ -350,7 +351,7 @@ function frame(playing, t) {
     const c = playing.cell;
     const p = (t - beat.begins) / (beat.ends - beat.begins);
     const along = track.from + (track.to - track.from) * rolled(p);
-    const x = Ways.onCells(along, track.from, track.to, c);
+    const x = Posed.onCells(along, track.from, track.to, c);
     const moving = track.to !== track.from;
     const fastest = (2 * Math.abs(track.to - track.from)) / (beat.ends - beat.begins);
     const every = Math.max(TURNS_EVERY * c, Math.ceil((fastest * HOLDS) / c) * c);

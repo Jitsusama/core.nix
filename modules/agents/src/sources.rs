@@ -293,7 +293,7 @@ impl Inputs {
     /// a row: windows come to rest where they were kept, or a write tried
     /// again that fails as it did, move none, and the rows were made
     /// whole at each all the same.
-    pub fn keep_when_still(&mut self, still: &mut Still, paths: &Paths, now: Instant) -> bool {
+    fn keep_when_still(&mut self, still: &mut Still, paths: &Paths, now: Instant) -> bool {
         let mut moved = false;
         if still.due(now) {
             let was = (self.arrangement.clone(), self.unwritten.clone());
@@ -322,8 +322,12 @@ impl Inputs {
     /// The loop's own weighing, the floor told of the making it lets
     /// run, here so that it's run as the loop runs it. The loop asks it
     /// of the places (watching.rs's `weighed`), which answer their
-    /// searches with it, so nothing outside the crate can weigh a turn
-    /// and leave a search waiting.
+    /// searches with it. No function here that takes what was heard
+    /// into the inputs is open to the binary (this, `heard_all`,
+    /// `hear`, `hear_sessions`, `sessions_stand`,
+    /// `keep_when_still`), so its loop has that one to call. The
+    /// inputs' own fields stay open, so this narrows the road and
+    /// proves nothing: no case runs the binary's loop.
     pub(crate) fn weighed(
         &mut self,
         said: Vec<Heard>,
@@ -338,7 +342,7 @@ impl Inputs {
     /// Takes everything said at `at` (now, and the wall's milliseconds)
     /// into the inputs, saying whether the rows are to be made again, and
     /// the most any of it lifts of the floor between makings (floor.rs).
-    pub fn heard_all(
+    fn heard_all(
         &mut self,
         said: Vec<Heard>,
         still: &mut Still,
@@ -366,6 +370,11 @@ impl Inputs {
             }
             moved |= heard;
         }
+        // Only what was heard changes what a place is made from: windows
+        // gone still and a time come due, weighed below, change none of it.
+        if moved {
+            self.stamp(ms);
+        }
         moved |= self.keep_when_still(still, paths, now);
         // The wait's clock stops in a sleep, but the sessions said again
         // on waking weigh the wall's.
@@ -377,13 +386,22 @@ impl Inputs {
         (moved, lift)
     }
 
+    /// Says that what a place is made from changed at `ms`, the wall's
+    /// milliseconds: later than the stamp held, whatever the clock says.
+    /// It is read only for whether it differs, and two changes in one
+    /// millisecond, or a clock stepped back onto a moment already said,
+    /// would otherwise leave it as it was.
+    pub(crate) fn stamp(&mut self, ms: i64) {
+        self.heard_at = ms.max(self.heard_at.saturating_add(1));
+    }
+
     /// Takes the node's answer of its sessions, heard at `ms`, the wall's
     /// milliseconds, saying whether a row may have moved by it. The sessions
     /// are taken first, so the words that join each and until when each was
     /// in reach (ride.rs's `reached_still`) are kept of what it says now:
     /// one it marks out of reach is stamped no later than it was last
     /// heard in reach.
-    pub fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> bool {
+    fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> bool {
         let moved = self.sessions.took_moving(answer);
         let heard = || self.sessions.records().map(|(_, one)| Session(one));
         self.joined = crate::joels::joined_still(&self.joined, heard());
@@ -402,7 +420,7 @@ impl Inputs {
     /// stamped at that answer a session never out of reach read as gone
     /// for the time between. Its answering again stamps nothing: the
     /// answer behind it does.
-    pub fn sessions_stand(&mut self, stood: &Stands, ms: i64) -> bool {
+    fn sessions_stand(&mut self, stood: &Stands, ms: i64) -> bool {
         if matches!(stood, Stands::Away(_)) {
             let heard = self.sessions.records().map(|(_, one)| Session(one));
             self.reached = crate::ride::reached_still(&self.reached, heard, ms);
@@ -414,7 +432,7 @@ impl Inputs {
     /// saying whether anything the rows read may have moved: a watch's
     /// answer only once a record reads otherwise, and a session said again
     /// only when it moved by more than when it was said.
-    pub fn hear(&mut self, heard: Heard, paths: &Paths) -> bool {
+    fn hear(&mut self, heard: Heard, paths: &Paths) -> bool {
         let watched = |held: &mut Held, answer: &Value| !held.took(answer).is_empty();
         match heard {
             Heard::Sessions(answer) => {

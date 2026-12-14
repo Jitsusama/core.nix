@@ -5,7 +5,8 @@
 // Catalogue.js by this file as the shell's folder holds them, with the key
 // language's commands as commands.json and Agents' words and On's as
 // agents.json and on.json, and tests/lib's Beside.js and Expect.js, and
-// runs `qml walked.qml` offscreen, after catalogue.qml beside it. Each case is a promise pi-ask's tool leans on:
+// runs `qml walked.qml` offscreen, after catalogue.qml beside it. Each
+// case is a promise pi-ask's tool leans on:
 // a place asked open is said opened only where the walk got, an act is his
 // own Return's alone by the one rule both walks from outside ask
 // (hisAlone), weighed by its cost as d weighs it (Operators.js) under the
@@ -156,6 +157,8 @@ QtObject {
         // and of Return's act alike, as the launcher's own ask is.
         expect("a row marked sure, its Return's act plain, is his alone",
             his({ name: "Tide", sure: true, returns: { run: does } }, "open"), true);
+        expect("so is a plain row whose Return's act is marked sure",
+            his({ name: "Tide", returns: { sure: true, run: does } }, "open"), true);
         expect("so is a row the launcher asks before, its Return's act plain",
             his({ name: "Tide", confirm: true, returns: { run: does } }, "open"), true);
         // What a walk ends or starts is read of the command, whatever the
@@ -180,6 +183,14 @@ QtObject {
             [{ gone: true }, { figure: true }, { heldBy: "an organisation" }]
                 .map(more => his(Object.assign({ run: does }, more), "disconnect")),
             [false, false, false]);
+        // A command the language doesn't name has no flags to read, so
+        // what the act's own words mark an ending holds it, whatever it
+        // takes or holds, as a daemon's act under a verb of its own does.
+        expect("an act its words mark an ending is his alone under a command unnamed",
+            [his({ run: does, given: does, act: "ending" }, "ebb"),
+                his({ run: does, ends: "clear", verbs: () => [] }, "ebb"),
+                his({ run: does }, "ebb")],
+            [true, true, false]);
         expect("an ending act under the row holding it is his alone",
             his({ name: "Tide", returns: { run: does, undo: does } }, "disconnect"), true);
         // The command is the one the vocabulary names the act's key by,
@@ -223,6 +234,42 @@ QtObject {
         expect("one only told late isn't refused", Reached.refused([""]), "");
         expect("two refusals say the first", Reached.refused(["", "couldn't", "no answer"]),
             "couldn't");
+        // What a walk is answered of an act offered for his own Return.
+        // Return on one taking words only asks him for them, and the
+        // walk's own are not kept: said ready for Return and no more, an
+        // asker read a reply it drafted as waiting on one key (a council,
+        // 2026-12-14).
+        expect("an act offered is said ready for his Return",
+            Reached.offeredSaid("Home \u203a Speed Test", false, false),
+            "Home \u203a Speed Test, ready for Return");
+        expect("one taking words says Return asks him for them",
+            Reached.offeredSaid("Mail \u203a Reply", true, false),
+            "Mail \u203a Reply, ready for Return, which asks him for its words");
+        expect("and that the words a walk gave were not kept",
+            Reached.offeredSaid("Mail \u203a Reply", true, true),
+            "Mail \u203a Reply, ready for Return, which asks him for its words; "
+                + "the words given were not kept");
+        expect("words given to one that takes none are said not kept too",
+            Reached.offeredSaid("Home \u203a Speed Test", false, true),
+            "Home \u203a Speed Test, ready for Return; the words given were not kept");
+        // Where his own Ask doesn't wait on it, an act is not offered, shut
+        // or open, and the walk is told the call that works, as every
+        // refusal of a walk ends.
+        const unasked = Reached.offeredUnasked("Home \u203a Speed Test");
+        expect("an act his Ask didn't ask for names its act and why it wasn't offered",
+            unasked.split(" \u00b7 ")[0],
+            "Home \u203a Speed Test: it is done only at his own Return on its row, "
+                + "so it wasn't offered");
+        expect("and ends, after a middle dot, by the call that works",
+            unasked.split(" \u00b7 ").slice(1),
+            ["from a terminal, `launcher do` asks him before it"]);
+        // While his own Ask answers, an offer comes over the launcher he
+        // asked in and waits in, Ask's tool making the walk for him; at
+        // any other stage of Ask's nothing is offered.
+        expect("an offer comes only while Ask answers",
+            ["", "asking", "answering", "answered", "stopped", "failed"]
+                .map(stage => Reached.awaited(stage)),
+            [false, true, true, false, false, false]);
         // Who hears that an act did nothing: a walk before what is up, a
         // launcher up or opening before his talk line, and shut last.
         const standing = flags => Reached.heard(Object.assign({ walking: false, late: false,

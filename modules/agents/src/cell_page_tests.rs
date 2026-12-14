@@ -8,7 +8,32 @@ use crate::contract;
 
 #[test]
 fn a_cells_page_is_made_as_the_contract_writes_it() {
-    contract::holds("cell/TIDE01", &["drawer:cell:TIDE01"]);
+    let drawers = ["drawer:cell:TIDE01", "drawer:cell:TIDE01:plan"];
+    contract::holds("cell/TIDE01", &drawers);
+}
+
+// It read «on heron · cell», the kind of thing he knew he had opened and
+// not the address he would type to reach it.
+#[test]
+fn a_drawers_eyebrow_is_its_address_then_its_machine_as_written_or_its_address_alone() {
+    const DRAWN: &str = "drawer:cell:TIDE01";
+    let eyebrow = |inputs: &crate::inputs::Inputs| {
+        let drawn = contract::made_of(inputs, "cell/TIDE01", &[DRAWN])[DRAWN]["drawer"].clone();
+        (drawn["eyebrow"].clone(), drawn["eyebrowNames"].clone())
+    };
+    assert_eq!(
+        eyebrow(&contract::inputs()),
+        (json!("TIDE01 \u{b7} heron"), json!(true)),
+        "two names from the world, which the shell sets as written"
+    );
+    let nowhere = contract::inputs_but(|realm| {
+        realm["session"]["s-tide01"]["machine"] = Value::Null;
+    });
+    assert_eq!(
+        eyebrow(&nowhere),
+        (json!("TIDE01"), json!(true)),
+        "its address alone where no machine is known, with no dot left over"
+    );
 }
 
 #[test]
@@ -207,27 +232,130 @@ fn who_started_a_cell_is_the_cell_its_record_names_else_him_else_its_orchestrato
          presence saying person names nobody; and the node's reading, of him or of a cell, \
          stands over what the presence names"
     );
+}
+
+#[test]
+fn a_cell_the_node_read_asking_is_named_and_one_that_cant_be_names_nobody() {
     let tide = |change: &dyn Fn(&mut Value)| {
         let inputs = contract::inputs_but(|realm| change(&mut realm["session"]["s-tide01"]));
         let page = contract::made_of(&inputs, "cell/TIDE01", &[]);
         page["row:cell/TIDE01:started-by"]["row"]["side"][0]["said"].clone()
     };
+    // Each asked of Tide Tables with its presence claiming Keep the
+    // Lamp Lit as its orchestrator, so what an asker falls to shows.
+    let asked = |asker: Value, more: &dyn Fn(&mut Value)| {
+        tide(&|one| {
+            one["asked_by"] = asker.clone();
+            one["presence"]["orchestratedBy"] = json!("LAMP01");
+            more(one);
+        })
+    };
+    let as_is = |_: &mut Value| {};
     assert_eq!(
         (
-            tide(&|one| one["presence"]["addresses"] = json!(["TIDE01", "joel"])),
             tide(&|one| one["started_by"] = json!("REEF02")),
-            tide(&|one| one["asked_by"] = json!({"cell": "tide01"})),
-            tide(&|one| one["asked_by"] = Value::Null),
+            asked(json!({"cell": "KELP01"}), &|one| one["started_by"] =
+                json!("REEF02")),
+            asked(json!({"cell": "KELP01"}), &as_is),
         ),
         (
-            json!("you"),
             json!("Reef Survey"),
-            json!("\u{2026}"),
-            json!("\u{2026}")
+            json!("Reef Survey"),
+            json!("Kelp Count")
         ),
-        "a presence that lists his name as its own address doesn't un-say him; a cell the \
-         book names is said over him; the node reading the cell itself asking names \
-         nobody; and where the node says no asker, as of one brought back, none is said"
+        "a cell the book names is said over him, and over another cell the node read \
+         asking; and the cell the node read asking is said over the orchestrator the \
+         presence claims"
+    );
+    let unnamed = [
+        json!({"cell": "ABCDEFGHIJKLM"}),
+        json!({"cell": "REEF02", "machine": "kestrel"}),
+        json!({"cell": 7}),
+        json!("Person"),
+        json!(["cell", "REEF02"]),
+    ];
+    for asker in unnamed {
+        assert_eq!(
+            asked(asker.clone(), &as_is),
+            json!("\u{2026}"),
+            "an asker the node said that the page can name nobody from ({asker}), one past \
+             an address's length or of a shape or spelling a later node writes, names \
+             nobody: the presence's orchestrator doesn't stand in for the node's word"
+        );
+    }
+    assert_eq!(
+        (
+            asked(json!({"cell": "tide01"}), &as_is),
+            asked(Value::Null, &as_is),
+        ),
+        (json!("Keep the Lamp Lit"), json!("Keep the Lamp Lit")),
+        "the cell itself asking is none, as sessions of one quest share an address; that \
+         and no asker at all, as of a cell brought back, fall to the orchestrator the \
+         presence names"
+    );
+}
+
+#[test]
+fn listing_an_address_among_its_own_un_says_nobody_and_names_nobody() {
+    // Tide Tables lists `listed` after its own address and claims Keep
+    // the Lamp Lit as its orchestrator; Kelp Count lists Old Tide's too.
+    let by = |listed: &'static str, change: &dyn Fn(&mut Value)| {
+        let inputs = contract::inputs_but(|realm| {
+            let lists = |own: &str| json!([own, listed]);
+            realm["session"]["s-kelp01"]["presence"]["addresses"] = lists("KELP01");
+            let tide = &mut realm["session"]["s-tide01"];
+            tide["presence"]["addresses"] = lists("TIDE01");
+            tide["presence"]["orchestratedBy"] = json!("LAMP01");
+            tide["asked_by"] = Value::Null;
+            change(tide);
+        });
+        let page = contract::made_of(&inputs, "cell/TIDE01", &[]);
+        page["row:cell/TIDE01:started-by"]["row"]["side"][0]["said"].clone()
+    };
+    assert_eq!(
+        (
+            by("joel", &|one| one["asked_by"] = json!("person")),
+            by("REEF02", &|one| one["asked_by"] = json!({"cell": "REEF02"})),
+            by("REEF02", &|one| one["started_by"] = json!("REEF02")),
+        ),
+        (json!("you"), json!("Reef Survey"), json!("Reef Survey")),
+        "a session can't un-say him, the cell that asked for it or the one its book names \
+         by listing that name among its own addresses"
+    );
+    assert_eq!(
+        (
+            by("OLDT01", &|one| one["asked_by"] = json!({"cell": "OLDT01"})),
+            by("OLDT01", &|one| one["started_by"] = json!("OLDT01")),
+        ),
+        (json!("OLDT01"), json!("OLDT01")),
+        "a starter no cell goes by is said as its address though sessions list it: neither \
+         the lister's claimed orchestrator nor another that lists it stands in"
+    );
+}
+
+#[test]
+fn a_repositorys_short_name_is_what_follows_the_last_slash_past_its_keys_place() {
+    let short = |key: &str| {
+        let inputs = contract::inputs_but(|realm| {
+            realm["session"]["s-tide01"]["presence"]["trees"][0]["repo"] = json!(key);
+        });
+        let page = contract::made_of(&inputs, "cell/TIDE01", &[]);
+        page["row:cell/TIDE01:repository"]["row"]["side"][0]["said"].clone()
+    };
+    assert_eq!(
+        (
+            short("github:joel/kelp"),
+            short("local:tide:tables"),
+            short("local:tables"),
+            short("kelp")
+        ),
+        (
+            json!("kelp"),
+            json!("tide:tables"),
+            json!("tables"),
+            json!("kelp")
+        ),
+        "a folder's name keeps a colon in it, as the network of that repository is matched"
     );
 }
 
@@ -236,7 +364,7 @@ fn a_pages_headline_says_what_its_cells_row_does_how_full_first() {
     let head = contract::made("cell/KELP01", &[])["head:cell/KELP01"]["head"]["said"].clone();
     assert_eq!(
         head,
-        json!("84% full \u{b7} answered \u{b7} quiet"),
+        json!("84% full \u{b7} answered \u{b7} quiet \u{b7} $3.00"),
         "the words its row says at its right wherever it is listed, in their order"
     );
 }
@@ -327,7 +455,7 @@ fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
         (
             &json!([{"said": "past its time"}, {"as": "lasted", "at": until}]),
             &json!([{"said": "stuck", "hue": "warning", "keep": 2},
-                {"as": "lasted", "at": until}])
+                {"as": "lasted", "at": until}, {"said": "$7.88", "keep": 1}])
         ),
         "its row says so and since when, in words that stand, and never the job's label"
     );
@@ -429,13 +557,21 @@ fn a_drawer_leads_with_what_he_asked_and_its_answer_and_names_one_unread() {
     };
     let talk = [
         (json!("You Asked"), json!("is the kelp bed charted?")),
-        (json!("Its Answer"), json!("Yes, to the north mark.")),
+        (
+            json!("Its Answer"),
+            json!("Yes, to the north mark. \u{b7} {time}"),
+        ),
     ];
     let unread = drawn(&contract::inputs());
     assert_eq!(
         led(&unread),
         talk,
         "what he asked and its answer lead its facts"
+    );
+    assert_eq!(
+        (&unread["facts"][1]["as"], &unread["facts"][1]["at"]),
+        (&json!("moment"), &json!(1_797_249_120_000_i64)),
+        "and the answer says when it came, for the shell to word"
     );
     assert_eq!(
         unread["reads"], "talk-1797249000000",
@@ -477,7 +613,7 @@ fn a_talk_still_on_its_way_says_how_far_it_has_come_on_its_row_and_in_its_drawer
         led,
         [
             (&json!("You Asked"), &json!("is the kelp bed charted?")),
-            (&json!("How It Went"), &json!("reading"))
+            (&json!("How It Went"), &json!("reading \u{b7} {time}"))
         ],
         "what he asked leads its facts with how far it has come: {drawer}"
     );
@@ -490,6 +626,42 @@ fn a_talk_still_on_its_way_says_how_far_it_has_come_on_its_row_and_in_its_drawer
         row["side"][1],
         json!({"said": "reading", "keep": 3}),
         "its row says the stage ahead of how it stands, so what he said is seen to have landed"
+    );
+}
+
+#[test]
+fn what_a_cell_last_chose_is_peeked_at_from_its_plan() {
+    const DRAWN: &str = "drawer:cell:TIDE01:plan";
+    let page = contract::made("cell/TIDE01", &[DRAWN]);
+    let plan = &page["row:cell/TIDE01:plan"]["row"];
+    assert_eq!(
+        (&plan["drawer"], &plan["acts"][0]),
+        (
+            &json!(DRAWN),
+            &json!({"key": "verb:details", "step": "drawer"})
+        ),
+        "Plan's row names its drawer and is peeked at first"
+    );
+    assert_eq!(
+        page[DRAWN]["drawer"],
+        json!({"title": "Plan", "facts": [{"name": "Journey", "words": true,
+            "said": "Take the tide gauge's readings over the almanac's"}]}),
+        "which says the newest line of its quest's Journey"
+    );
+    let unsaid = contract::inputs_but(|realm| {
+        let doing = &mut realm["session"]["s-tide01"]["presence"]["doing"];
+        doing
+            .as_object_mut()
+            .expect("it says what it does")
+            .remove("chose");
+    });
+    let page = contract::made_of(&unsaid, "cell/TIDE01", &[DRAWN]);
+    let plan = &page["row:cell/TIDE01:plan"]["row"];
+    assert!(
+        !page.contains_key(DRAWN)
+            && plan.get("drawer").is_none()
+            && plan["acts"][0]["key"] == "verb:copy",
+        "a record that says no choice has no drawer to peek at: {plan}"
     );
 }
 

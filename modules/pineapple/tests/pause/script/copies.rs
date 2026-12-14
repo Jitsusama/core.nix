@@ -34,6 +34,9 @@ const ENDS: &str = "#!/bin/sh\nkill -SIG \"$PPID\"\nTHEN\n";
 const STOPPED: &str = "pineapple: stopped by a signal\n";
 
 /// A realm no file's name takes as it is, and a shell reads as more.
+/// Its slash is what holds that a realm goes as a file's name takes
+/// it: the rest is one word to a shell either way, as each of a
+/// run's words is.
 const ODD: &str = "it's $(: >\"$HOME/ran\") a/b";
 
 /// The real rename, as a script's line.
@@ -105,6 +108,8 @@ fn renaming(home: &Path, runs: usize) -> usize {
 #[test]
 fn two_runs_of_a_copys_script_at_once_each_put_it_whole_and_leave_nothing_beside_it() {
     let rows = [
+        // The one case that holds the shell's number in the name: with
+        // none, these two would write one file between them.
         ("script copy twice at once", [None, None], ["", ""]),
         (
             "script copy in two realms at once",
@@ -172,6 +177,34 @@ fn two_runs_of_a_copys_script_at_once_each_put_it_whole_and_leave_nothing_beside
         );
         let _ = fs::remove_dir_all(&home);
     }
+}
+
+#[test]
+fn a_copys_script_writes_a_record_a_shell_could_change_as_it_is() {
+    let home = scratch("script copy odd record");
+    bare_with(&home, &format!("#!/bin/sh\n{}\n", real()));
+    let mut record = heard("slack:C1:1.000000");
+    // A break, backslashes an echo may read, marks a printf fills
+    // in, and commands a shell would run.
+    record["words"] =
+        serde_json::json!("one\ntwo \\n \\c %s %d -n $(: >\"$HOME/ran\") `: >\"$HOME/ran\"` it's");
+    let given = carry::script("slack-C1-1.000000", &record, "listener", None);
+
+    let (ended, said) = bare(&home, &given);
+
+    let mut copy = record.clone();
+    copy["carried_from"] = serde_json::json!("listener");
+    let stops = home.join(".local/state/pineapple/stops");
+    let kept = fs::read_to_string(stops.join("slack-C1-1.000000.json")).ok();
+    assert_eq!(
+        (ended, said.as_str(), kept, home.join("ran").exists()),
+        (Some(0), BEGUN, Some(format!("{copy}\n")), false),
+        "a record whose words hold a line's break, backslashes, a printf's \
+         marks and a shell's commands is written to the letter, as one word \
+         the script prints and nothing reads: a message from Slack holds any \
+         of them"
+    );
+    let _ = fs::remove_dir_all(&home);
 }
 
 #[test]

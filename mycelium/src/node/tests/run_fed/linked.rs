@@ -315,10 +315,15 @@ async fn a_piece_no_far_end_said_it_takes_is_none_of_the_count_a_record_ends_wit
 // said it takes one: it is counted then, whatever becomes of it past
 // the link. Kestrel's node here is the case's own, which answers the
 // run as running, so kestrel's end of the link says that word, and
-// reads the piece that end hands it and nothing after. No command
-// reads a byte, and the record its asker's hang-up ends counts four.
+// reads each piece that end hands it and starts no command. Its
+// asker gives a second piece only once the first was handed on, so
+// a count made once for a run and not for each piece would say
+// four: the record its asker's hang-up ends counts eight. The case
+// that feeds a run across the link whole fails by such a count as
+// well, among all it holds; this one holds the count alone, so its
+// name says what broke.
 #[tokio::test]
-async fn a_piece_the_far_end_said_it_takes_is_counted_though_no_command_reads_it() {
+async fn each_piece_the_far_end_said_it_takes_is_counted_as_it_goes_on_to_the_link() {
     use tokio::io::AsyncWriteExt as _;
 
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -326,10 +331,16 @@ async fn a_piece_the_far_end_said_it_takes_is_counted_though_no_command_reads_it
     let ask = json!({"Run": fed_run_of("kestrel", "cat", 10)});
     let (handed, hands) = std::sync::mpsc::channel::<()>();
     let said = said_of(&near_socket, (ask, "kestrel"), move |asker| {
-        asker.feeds(b"four");
-        // Only once kestrel's node was handed the piece, so it had
-        // gone on from skiff's node to the link.
-        (hands.recv_timeout(PATIENCE)).expect("kestrel's node is handed the piece");
+        for (which, piece) in [("first", b"four"), ("second", b"more")] {
+            asker.feeds(piece);
+            // Only once kestrel's node was handed the piece, so it had
+            // gone on from skiff's node to the link.
+            let handed = hands.recv_timeout(PATIENCE);
+            assert!(
+                handed.is_ok(),
+                "wanted kestrel's node handed the {which} piece: {handed:?}"
+            );
+        }
         (asker.says.shutdown(std::net::Shutdown::Write)).expect("it hangs up");
     });
     let holds = async {
@@ -341,18 +352,19 @@ async fn a_piece_the_far_end_said_it_takes_is_counted_though_no_command_reads_it
             answered.is_ok(),
             "wanted the run answered as running: {answered:?}"
         );
-        let line = tokio::time::timeout(PATIENCE, lines.next_line()).await;
-        let line = line
-            .expect("kestrel's end hands a piece on in time")
-            .expect("a line is read")
-            .unwrap_or_default();
-        let piece: Value = serde_json::from_str(&line).expect("a piece in JSON");
-        assert_eq!(
-            piece,
-            json!({"Piece": STANDARD.encode(b"four")}),
-            "wanted the piece its asker gave handed to kestrel's node"
-        );
-        handed.send(()).expect("the asker waits on this");
+        for (which, given) in [("first", b"four"), ("second", b"more")] {
+            let line = tokio::time::timeout(PATIENCE, lines.next_line()).await;
+            let Ok(Ok(Some(line))) = line else {
+                panic!("wanted kestrel's end to hand the {which} piece on in time: {line:?}")
+            };
+            let piece: Value = serde_json::from_str(&line).expect("a piece in JSON");
+            assert_eq!(
+                piece,
+                json!({"Piece": STANDARD.encode(given)}),
+                "wanted the {which} piece its asker gave handed to kestrel's node, in its turn"
+            );
+            handed.send(()).expect("the asker waits on this");
+        }
         // Held open, with no piece more read, until the case ends.
         lines
     };
@@ -369,8 +381,8 @@ async fn a_piece_the_far_end_said_it_takes_is_counted_though_no_command_reads_it
     );
     assert_eq!(
         ended["input"],
-        json!(4),
-        "wanted the piece that went on to the link counted, no command having read it: {ended}"
+        json!(8),
+        "wanted each piece that went on to the link counted, four bytes and four: {ended}"
     );
     let (stop_near, near) = near;
     drop(stop_near);

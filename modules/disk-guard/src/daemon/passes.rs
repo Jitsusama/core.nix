@@ -7,7 +7,7 @@ use super::relist::row_after;
 use super::spacing::{in_a_row, spacing_ended};
 use super::status::{Passing, Status};
 use super::{Aim, Guard, Rest, Watched, aim};
-use crate::band::{Band, Thresholds};
+use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
 use crate::config::Source;
 use crate::decide::{Decision, Fill};
@@ -256,7 +256,8 @@ impl Guard {
                     rest,
                     backing: crate::pool::backed_by(path),
                     reach: None,
-                    passed_since: false,
+                    measured_since: false,
+                    left: None,
                 }
             });
             seen.insert(device, watched);
@@ -723,7 +724,8 @@ impl Guard {
         if let Err(error) = self.journal.write(&line) {
             say!("disk-guard: journalling a pass: {error}");
         }
-        self.remember(LastPass::of(&report, began, path, end, failing).gave_way(way.as_ref()));
+        let last = LastPass::of(&report, began, path, end, failing).gave_way(way.as_ref());
+        self.remember(last, report.space);
         // After the pass's own line, and told of rather than returned when
         // refused, as a full disk's journal does: the pass has done its
         // work, so they cost it neither its record nor the rest of the step.
@@ -733,13 +735,11 @@ impl Guard {
 
     /// Keeps `last` as the last pass, at work no longer, and as the one
     /// that failed where it did; a later pass on that disk that freed
-    /// some, or found it better than filling, ends what failed.
-    fn remember(&mut self, last: LastPass) {
+    /// some, or found it better than filling, ends what failed. Its
+    /// disk is left as `left`, the last measure the pass made, found it.
+    fn remember(&mut self, last: LastPass, left: Option<Space>) {
         self.started.remove(&last.path);
-        let here = |disk: &&mut Watched| disk.path == last.path;
-        for disk in self.watched.values_mut().filter(here) {
-            disk.passed_since = true;
-        }
+        last.leaves_its_disk(&mut self.watched, &self.config.bands, left);
         self.failed = last.leaves(self.failed.take());
         self.last = Some(last);
     }

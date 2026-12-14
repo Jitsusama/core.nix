@@ -28,7 +28,7 @@ fn a_carry_gains_only_the_doors_here_accepts_for_that_machine() {
     assert_eq!(
         firm(
             Some(Kind::None),
-            Some(&here),
+            skiff(&here),
             "tern",
             Some(&tokens),
             &Guarded::of(&[])
@@ -39,14 +39,14 @@ fn a_carry_gains_only_the_doors_here_accepts_for_that_machine() {
     assert_eq!(
         firm(
             Some(Kind::None),
-            Some(&here),
+            skiff(&here),
             "wren",
             Some(&named("wren", tokens.clone())),
             &Guarded::of(&[])
         ),
         Err(
-            "wren's unfenced session opens secrets tokens, which here's doesn't, so the \
-                 session would land looser there"
+            "wren's unfenced session opens secrets tokens, which skiff's doesn't, so the \
+                 session would land looser"
                 .to_owned()
         ),
         "what is accepted for tern is accepted for no other machine"
@@ -55,14 +55,14 @@ fn a_carry_gains_only_the_doors_here_accepts_for_that_machine() {
     assert_eq!(
         firm(
             Some(Kind::None),
-            Some(&here),
+            skiff(&here),
             "tern",
             Some(&more),
             &Guarded::of(&[])
         ),
         Err(
-            "tern's unfenced session opens builders big and secrets cloud, which here's \
-                 doesn't, so the session would land looser there"
+            "tern's unfenced session opens builders big and secrets cloud, which skiff's \
+                 doesn't, so the session would land looser"
                 .to_owned()
         ),
         "any door beyond what is accepted still refuses, named alone"
@@ -119,11 +119,46 @@ fn an_agent_is_offered_only_machines_on_ground_as_firm() {
             (
                 "tern",
                 "tern refuses: tern's strictly fenced session opens builders big, which \
-                     here's doesn't, so the session would land looser there"
+                     kestrel's doesn't, so the session would land looser"
                     .to_owned()
             ),
         ],
         "each machine on looser ground refuses, saying why"
+    );
+}
+
+#[test]
+fn a_refusal_of_looser_ground_names_the_machine_that_judged() {
+    let wide = tern(
+        Some(strict(doors(&["remote", "big"], &[], &[]))),
+        Readiness::Ready,
+    );
+    let said = |here: &Declared| -> Vec<String> {
+        looser(
+            Kind::Strict,
+            Some(here),
+            "osprey",
+            std::slice::from_ref(&wide),
+        )
+        .iter()
+        .map(|miss| placement::said(std::slice::from_ref(miss)))
+        .collect()
+    };
+    assert_eq!(
+        said(&here()),
+        [
+            "tern refuses: tern's strictly fenced session opens builders big, which osprey's \
+          doesn't, so the session would land looser"
+        ],
+        "the doors that are wider are said with the machine whose own are not"
+    );
+    assert_eq!(
+        said(&declaring(None)),
+        [
+            "tern refuses: osprey declares no strictly fenced session, so tern's can't be \
+          judged against it"
+        ],
+        "a machine that judges and declares no such fence is named as well"
     );
 }
 

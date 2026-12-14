@@ -17,6 +17,12 @@
 //! as his editor's does. Escape lets a key that waits go and says
 //! nothing.
 //!
+//! `o` and `O` are apart: his editor says they change nothing in
+//! a terminal's buffer, and here they begin typing, as each of
+//! its keys that begins typing on a line does (modes.rs). Over a
+//! selection `O` still says it changes nothing, where his
+//! editor's goes to the selection's other end.
+//!
 //! `p` and `P` are apart: over a terminal his editor's put changes
 //! no text, it types the register into what runs there, a count
 //! before it that often. Here the register is the clipboard where
@@ -50,7 +56,7 @@ use super::{Does, Modes};
 const UNCHANGED: &str = "E21: Cannot make changes, 'modifiable' is off";
 
 /// Vim's keys that change the text with no key after them.
-const ALONE: &str = "xXDCsSoOJu~RU&";
+const ALONE: &str = "xXDCsSOJu~RU&";
 
 /// Vim's operators that change what they work on.
 const OPERATORS: &str = "dc<>=";

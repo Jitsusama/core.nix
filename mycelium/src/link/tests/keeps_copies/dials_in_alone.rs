@@ -539,7 +539,7 @@ async fn sessions_an_earlier_link_kept_of_the_machine_that_dials_in_are_let_go_a
 #[tokio::test]
 async fn a_worker_says_it_sends_the_machine_that_dials_in_no_line_though_a_person_works_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = dir.path().join("room");
+    let machine = dir.path().join("worker");
     let skiff = Memory::default();
     told_dials_in(&skiff, "tern");
     let keyed = membership::KeepsCopies(Proven {

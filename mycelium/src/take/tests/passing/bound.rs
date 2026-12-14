@@ -370,7 +370,7 @@ async fn a_word_kept_as_no_plain_file_sends_a_build_no_further() {
 
 #[tokio::test]
 async fn a_word_kept_that_no_take_is_asked_with_sends_a_build_no_further() {
-    let many: Vec<String> = (0..65).map(|number| format!("room-{number}")).collect();
+    let many: Vec<String> = (0..65).map(|number| format!("rook-{number}")).collect();
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
     let named: &[&str] = &["wren", "os\u{202e}prey"];
     let cases = [
@@ -515,7 +515,7 @@ fn a_link_let_go_takes_the_machines_a_take_named_with_it() {
 #[test]
 fn machines_named_up_to_the_most_and_a_name_at_its_longest_are_no_cause_to_refuse() {
     let path = a_build().path;
-    let many: Vec<String> = (0..64).map(|number| format!("room-{number}")).collect();
+    let many: Vec<String> = (0..64).map(|number| format!("rook-{number}")).collect();
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
     let longest = "r".repeat(64);
     let spelled: &[&str] = &[longest.as_str(), "a-b_c.d", "Wren9"];

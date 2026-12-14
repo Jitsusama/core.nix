@@ -385,12 +385,14 @@ fn the_worst_of_several_disks_is_told_by_its_name() {
 fn room_made_when_nearly_full_says_how_much_and_that_nothing_is_needed() {
     let before = status(&[("/", Band::NearlyFull, 60)], None);
     // Its first measure found the disk nearly full, which is the worst
-    // any of its own did: the status holds it as it is since.
+    // any of its own did. The step that ran it leaves the disk in the
+    // status as the pass's last measure found it, so what is told free
+    // is the room there is once the pass has cleared.
     let made = LastPass {
         measured: Some(Band::NearlyFull),
         ..pass(1.0, Band::NearlyFull, "reached", 140)
     };
-    let reached = status(&[("/", Band::Healthy, 200)], Some(made));
+    let reached = status(&[("/", Band::Healthy, 200)], Some(made.clone()));
     let notice = shown(change(&before, &reached));
     assert_eq!(notice.summary, "Made room on the disk");
     assert_eq!(
@@ -398,6 +400,18 @@ fn room_made_when_nearly_full_says_how_much_and_that_nothing_is_needed() {
         "Cleared 140.0 GiB of builds and caches; 200.0 GiB free now. Nothing is needed from you."
     );
     assert_eq!(notice.urgency, Urgency::Normal);
+    // The step after measures the disk healthy, and what was told of
+    // it goes, whether the desktop heard of the pass or not.
+    let later = Status {
+        remeasured: true,
+        ..status(&[("/", Band::Healthy, 200)], Some(made))
+    };
+    assert_eq!(
+        (change(&reached, &later), change(&before, &later)),
+        (Some(Change::Withdraw), Some(Change::Withdraw)),
+        "a disk measured healthy since its pass made room kept a notice, or was told of \
+         again"
+    );
 }
 
 // On 23 November a pass reaching for room cleared for 15 hours while the

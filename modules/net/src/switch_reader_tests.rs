@@ -9,7 +9,21 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 
-const PASSWORD: &str = "a test password & more";
+pub(super) const PASSWORD: &str = "a test password & more";
+
+/// The hardware address the stand-in switch answers from, with a letter
+/// in it, so its case can differ.
+pub(super) const MAC: &str = "02:00:00:00:00:3a";
+
+/// The hardware address of a box at the switch's address that isn't it.
+pub(super) const ANOTHER: &str = "02:00:00:00:00:99";
+
+/// At home: the switch's address answers from the hardware address the
+/// switch last served its status from.
+const HOME: Here<'static> = Here {
+    known: Kept::Is(MAC),
+    there: |_| Some(MAC.to_owned()),
+};
 
 /// A stand-in switch on a loopback port: it serves the contract's pages
 /// once signed in with `PASSWORD`, and the sign-in form until then, and
@@ -17,13 +31,13 @@ const PASSWORD: &str = "a test password & more";
 /// it reads a request in one read and hangs up on one whose body hasn't
 /// come with it: the reader's sign-in, sent as headers then body, was
 /// closed without a reply every time on 15 Nov.
-fn switch_on_loopback(signed_in: bool) -> (String, Arc<Mutex<Vec<String>>>) {
+pub(super) fn switch_on_loopback(signed_in: bool) -> (String, Arc<Mutex<Vec<String>>>) {
     stand_in(signed_in, Behaves::Well)
 }
 
 /// How the stand-in's web server behaves.
 #[derive(Clone, Copy, PartialEq)]
-enum Behaves {
+pub(super) enum Behaves {
     Well,
     /// It closes about one connection in three without a reply, at
     /// random but the same each run, before acting on what was asked, as
@@ -36,6 +50,9 @@ enum Behaves {
     /// It starts the session, then closes the sign-in's connection
     /// without a reply.
     SilentlyOverTheSignIn,
+    /// It closes the sign-in's connection without a reply and starts no
+    /// session, so a round tries again.
+    IgnoresTheSignIn,
     /// Signed out, it serves System Info as its sign-in form but closes
     /// every other page's connection without a reply, as the real switch
     /// was read doing for 16 rounds from 03:10 on 17 Nov.
@@ -82,12 +99,13 @@ impl Behaves {
             Behaves::Well
             | Behaves::Flakily
             | Behaves::SlowlyOverTheSignIn
-            | Behaves::SilentlyOverTheSignIn => false,
+            | Behaves::SilentlyOverTheSignIn
+            | Behaves::IgnoresTheSignIn => false,
         }
     }
 }
 
-fn stand_in(signed_in: bool, behaves: Behaves) -> (String, Arc<Mutex<Vec<String>>>) {
+pub(super) fn stand_in(signed_in: bool, behaves: Behaves) -> (String, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
     let address = listener.local_addr().expect("its address").to_string();
     let heard = Arc::new(Mutex::new(Vec::new()));
@@ -141,6 +159,9 @@ fn stand_in(signed_in: bool, behaves: Behaves) -> (String, Arc<Mutex<Vec<String>
                 continue;
             }
             kept.lock().expect("the log").push(request);
+            if path == "/logon.cgi" && behaves == Behaves::IgnoresTheSignIn {
+                continue;
+            }
             if path == "/logon.cgi" {
                 session = body.contains("password=a+test+password+%26+more");
                 match behaves {
@@ -169,7 +190,7 @@ fn stand_in(signed_in: bool, behaves: Behaves) -> (String, Arc<Mutex<Vec<String>
     (address, heard)
 }
 
-fn signed_in(heard: &Arc<Mutex<Vec<String>>>) -> usize {
+pub(super) fn signed_in(heard: &Arc<Mutex<Vec<String>>>) -> usize {
     heard
         .lock()
         .expect("the log")
@@ -178,15 +199,33 @@ fn signed_in(heard: &Arc<Mutex<Vec<String>>>) -> usize {
         .count()
 }
 
+/// The sign-ins the stand-in heard, whole, cut short or hung up on, once
+/// it has answered one more page: it takes one connection at a time, so a
+/// sign-in sent before is logged by then, where its log read at once
+/// could be read before its thread logged it, and a password sent would
+/// pass for one withheld. A stand-in that doesn't answer fails the test.
+pub(super) fn signed_in_by_now(address: &str, heard: &Arc<Mutex<Vec<String>>>) -> usize {
+    let _page = agent()
+        .get(format!("http://{address}/SystemInfoRpm.htm"))
+        .call()
+        .expect("the stand-in answers one more page");
+    heard
+        .lock()
+        .expect("the log")
+        .iter()
+        .filter(|request| request.contains("POST /logon.cgi"))
+        .count()
+}
+
 /// A round with the reader's own patience, as most tests read one.
-fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Report {
-    super::round(agent, address, password, now, &PATIENCE)
+pub(super) fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Report {
+    super::round(agent, address, password, now, &PATIENCE, &HOME)
 }
 
 /// Patience a test can sit through: a round of a second, its pauses a
 /// few milliseconds, so a switch that keeps hanging up is given up on
 /// quickly.
-const QUICK: Patience = Patience {
+pub(super) const QUICK: Patience = Patience {
     pause: Duration::from_millis(1),
     longest: Duration::from_millis(4),
     round: Duration::from_secs(1),
@@ -317,7 +356,7 @@ fn a_refused_password_on_a_switch_that_hangs_up_reads_as_signed_out() {
 fn a_signed_in_switch_that_hangs_up_on_a_later_page_is_never_signed_in_to() {
     let (address, heard) = stand_in(true, Behaves::HangsUpOnPortStatistics);
     let started = Instant::now();
-    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK);
+    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK, &HOME);
     assert!(
         started.elapsed() < QUICK.round + PAGE,
         "a round that kept being hung up on took {:?}",
@@ -336,16 +375,24 @@ fn a_signed_in_switch_that_hangs_up_on_a_later_page_is_never_signed_in_to() {
              reply"
         )
     );
-    assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
+    assert_eq!(
+        signed_in_by_now(&address, &heard),
+        0,
+        "it signed in over a live session"
+    );
 }
 
 #[test]
 fn a_switch_that_hangs_up_past_five_tries_is_asked_until_it_answers() {
     let (address, heard) = stand_in(true, Behaves::HangsUpAtFirst(TRIES * 2));
-    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK);
+    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK, &HOME);
     assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
     assert_eq!(report.status.map(|status| status.ports.len()), Some(8));
-    assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
+    assert_eq!(
+        signed_in_by_now(&address, &heard),
+        0,
+        "it signed in over a live session"
+    );
 }
 
 #[test]
@@ -360,7 +407,7 @@ fn a_switch_whose_pages_each_hang_up_for_a_while_shares_one_rounds_time() {
     };
     let burst = Duration::from_secs(2);
     let (address, heard) = stand_in(true, Behaves::HangsUpOnEachPageFor(burst));
-    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &patience);
+    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &patience, &HOME);
     assert_eq!(
         report.state,
         SourceState::Unreachable,
@@ -371,7 +418,11 @@ fn a_switch_whose_pages_each_hang_up_for_a_while_shares_one_rounds_time() {
         report.reason.as_deref(),
         Some("its Port Setting page didn't answer: it closed the connection without a reply")
     );
-    assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
+    assert_eq!(
+        signed_in_by_now(&address, &heard),
+        0,
+        "it signed in over a live session"
+    );
 }
 
 #[test]
@@ -387,7 +438,7 @@ fn a_read_after_a_sign_in_shares_the_rounds_time_with_the_read_before_it() {
     let burst = Duration::from_secs(2);
     let (address, heard) = stand_in(false, Behaves::HangsUpAWhileThenSignedIn(burst));
     let started = Instant::now();
-    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &patience);
+    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &patience, &HOME);
     let took = started.elapsed();
     assert!(
         took < patience.round + burst / 2,

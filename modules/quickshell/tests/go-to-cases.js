@@ -1,0 +1,47 @@
+// The sessions the cases of Go To give the machine's node, as its records
+// tell of them, shared by sessions-go-to-focuses.qml and
+// sessions-go-to-ostiole.qml: one pi's host runs here, one running on
+// another machine, and one here the realm's holder keeps, none with a window
+// on this desk. Each is laid on `machine`, the name the shell knows its own
+// machine by, and the node's stand-in beside them
+// (stand-ins/go-to-node.qml) answers with them.
+.pragma library
+
+function record(machine, id, fields) {
+    return Object.assign({ key: `session:${id}`, kind: "session", heard: Date.now(), id,
+        state: "idle", standing: "running", here: true, machine,
+        at: new Date().toISOString(), window: null, held: null }, fields);
+}
+
+// A session pi's host runs here, as the node tells of it.
+function hosted(machine, id, address) {
+    return record(machine, id, {
+        attach: ["mycelium", "--realm", "harbour", "attach", "--host",
+            "harbour-background", "--session", id],
+        presence: { session: id, addresses: [address],
+            owner: { pid: 4100, startedAt: 17, bootId: "b1", startTicks: 7,
+                session: id, host: "harbour-background" },
+            hosted: { host: "harbour-background", conversation: id } } });
+}
+
+// A session running on another machine, joined by the node's words.
+function away(machine, id, address) {
+    return record(machine, id, { state: "busy", here: false, machine: "elsewhere",
+        reachable: true, attach: ["ssh", "-t", "--", "elsewhere", "mycelium", "attach", id],
+        presence: { session: id, addresses: [address] } });
+}
+
+// A session here that the realm's holder keeps, with no window.
+function held(machine, id, address) {
+    return record(machine, id, { held: id, presence: { session: id, addresses: [address] } });
+}
+
+// What the node answers an ask over the daemon interface: the sessions to a
+// watch of them, nothing to a watch of anything else, and that it runs to
+// the rest.
+function answered(ask, sessions) {
+    if (ask.ask === "watch") {
+        return { id: ask.id, records: ask.kind === "session" ? sessions : [] };
+    }
+    return { id: ask.id, version: 1, domain: "node", state: "running" };
+}

@@ -944,6 +944,48 @@ fn status_says_which_commands_wont_run_and_why() {
     );
 }
 
+// Who writes going unread switches the guard's last resort off, and
+// only its journal said so, once, hours before anybody asked.
+#[test]
+fn status_says_who_writes_has_gone_unread_and_that_none_is_frozen() {
+    let machine = Machine::new();
+    let at = wall() - 5.0;
+    let why = "/proc/700/stat: Too many open files (os error 24)";
+    // A guard that freezes nobody promised a freeze it never makes;
+    // a status from before the word of it is read as one that freezes.
+    for (freezes, costs) in [
+        (r#", "freezes": true"#, "freezes no writer"),
+        (r#", "freezes": false"#, "names the writers it last saw"),
+        ("", "freezes no writer"),
+    ] {
+        write_file(
+            &machine.env.status,
+            &format!(
+                r#"{{ "version": 2, "heartbeat": {at}, "filesystems": [],
+                     "writers_unread": {{ "since": {}, "why": "{why}"{freezes} }} }}"#,
+                at - 7200.0
+            ),
+        );
+        let (code, out, _) = machine.run("status");
+        let begins = "  Who writes hasn't read reliably for 2 h";
+        let ends = format!("({why}): a step that can't read them {costs}.");
+        assert!(
+            code == 0 && out.contains(begins) && out.contains(&ends),
+            "status ended {code} without who writes unread, for how long and why, and that \
+             a step without them {costs}: {out}"
+        );
+    }
+    write_file(
+        &machine.env.status,
+        &format!(r#"{{ "version": 2, "heartbeat": {at}, "filesystems": [] }}"#),
+    );
+    let (code, out, _) = machine.run("status");
+    assert!(
+        code == 0 && !out.contains("unread"),
+        "status ended {code} saying who writes is unread of a guard that says no such thing: {out}"
+    );
+}
+
 // Its sentences ran to 200 characters and its paths to 120, so in a
 // narrow terminal every line folded back to column 0 and the guards'
 // blocks no longer read as theirs.
@@ -966,11 +1008,18 @@ fn status_fits_a_narrow_terminal_without_folding() {
                           "total": 1_073_741_824_000_u64, "forecast": 7200.0 }],
         "cleared": [{ "at": at, "says": format!("Cleared {path} (16.0 KiB of files).") }],
         "holders_at": at, "holders": [{ "bytes": 1, "says": held }],
+        "writers_unread": { "since": at - 7200.0, "freezes": true,
+                            "why": "/proc/700/stat: Too many open files (os error 24)" },
     });
     write_file(&machine.env.status, &status.to_string());
     for cells in [60, 100] {
         let (code, out, _) = machine.run_in("status", Room::Cells(cells));
         assert_eq!(code, 0);
+        let words = out.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            words.contains("(os error 24)): a step that can't read them freezes no writer."),
+            "at {cells} columns, who writes unread isn't said whole in\n{out}"
+        );
         for line in out.lines() {
             assert!(
                 layout::width(line) <= cells,

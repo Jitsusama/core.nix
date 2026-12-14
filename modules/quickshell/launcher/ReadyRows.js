@@ -134,16 +134,16 @@ function timeSaid(time, now, said) {
 }
 
 // An item of a side, a fact's value or a note: its words, or its time
-// worded, put in its words' {time} where they hold one, as "since {time}".
+// worded, put in its words' last {time} where they hold one, as "since
+// {time}": the daemon's own comes after words that may be a cell's.
 function itemSaid(item, now, said) {
     if (!timed(item)) {
         return String(item?.said ?? "");
     }
     const time = timeSaid(item, now, said);
     const words = item.said;
-    return typeof words === "string" && words.includes("{time}") && time !== ""
-        ? words.replace("{time}", time)
-        : time;
+    const at = typeof words === "string" && time !== "" ? words.lastIndexOf("{time}") : -1;
+    return at < 0 ? time : words.slice(0, at) + time + words.slice(at + "{time}".length);
 }
 
 // A row's note as the shell says it: words of the daemon's, or one item or
@@ -212,25 +212,25 @@ function drawerOf(drawer, now, said) {
         facts: (drawer.facts ?? []).map(fact => factOf(fact, now, said)),
         body: drawer.body ?? ""
     };
+    // A bit folded behind za that names itself as a fact does, by `name`, is
+    // one, its time worded; one served by `label` is drawn as it came.
+    const folded = bit => bit.name === undefined ? bit : factOf(bit, now, said);
     // What a drawer shows and the eyebrow's parts each pass through only
-    // where served: a preview's path and size, never its bytes; parts
-    // that, where given, are drawn over the eyebrow's one text; and, as
-    // Drawer.qml reads a notice's, a body styled where it carries markup
-    // or links, and its picture; and the raw bits folded behind za.
+    // where served: a preview's path and size, never its bytes; parts drawn
+    // over the eyebrow's one text; and, as Drawer.qml reads a notice's, a
+    // body styled where it carries markup or links, and its picture.
     for (const field of ["eyebrow", "preview", "eyebrowItems", "styled", "picture", "nerd"]) {
         if (drawer[field] !== undefined && drawer[field] !== null) {
-            drawn[field] = drawer[field];
+            drawn[field] = field === "nerd" ? drawer.nerd.map(folded) : drawer[field];
         }
     }
-    // An eyebrow that names something from the world, a budget's, set as
-    // it's written rather than in the launcher's capitals.
-    if (drawer.eyebrowNames === true) {
-        drawn.eyebrowNames = true;
-    }
-    // A body that's prose, a Slack message's, set as every drawer's
-    // sentences are (Drawer's `prose`), only where the daemon says so.
-    if (drawer.prose === true) {
-        drawn.prose = true;
+    // An eyebrow that names something from the world, a budget's, is set as
+    // written, a body that's prose is every drawer's sentences (Drawer's `prose`), and one
+    // asking him is shown `whole` or under a `wholeTitle`: each only where the daemon says so.
+    for (const flag of ["eyebrowNames", "prose", "whole", "wholeTitle"]) {
+        if (drawer[flag] === true) {
+            drawn[flag] = true;
+        }
     }
     return drawn;
 }

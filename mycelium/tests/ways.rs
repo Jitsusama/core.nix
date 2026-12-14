@@ -185,7 +185,7 @@ fn a_node_holds_no_more_than_256_ways() {
     let home = home.path();
     let ways = kept_in(home);
     for one in 0..300 {
-        let machine = format!("room{one:03}");
+        let machine = format!("rook{one:03}");
         let address = format!("10.0.{}.{}", one / 200, one % 200 + 1);
         let said = SignedDuration::from_mins(1);
         heard(&ways, &machine, &way(&machine, &address), &machine, said);
@@ -1707,7 +1707,7 @@ fn a_way_under_the_makers_name_is_let_go_unsaid_where_no_more_are_held() {
     assert_eq!(kept(home, &ways.join("osprey")), own, "its own word");
     // Kestrel's own and osprey's are held, and 254 more fill it.
     for one in 0..254 {
-        let machine = format!("room{one:03}");
+        let machine = format!("rook{one:03}");
         let address = format!("10.0.{}.{}", one / 200, one % 200 + 1);
         heard(&ways, &machine, &way(&machine, &address), &machine, minute);
     }

@@ -1,4 +1,4 @@
-// Starts Stopped's Return and Let Them Start, run in Qt's own JavaScript
+// Starts Stopped's Let Them Start, run in Qt's own JavaScript
 // engine, the one the shell runs them in. The
 // `starts-stopped-lifts-only-on-joels-return` check copies
 // modules/quickshell/launcher/StartsStopped.js, launcher/Sprouting.js and
@@ -17,19 +17,6 @@ QtObject {
         acts: [{ key: "verb:details", step: "drawer" }, letStart] })
 
     function cases() {
-        // Return steps in, so one Return never lifts the stop.
-        Expect.same("its Return steps in where the drawer's step is dropped",
-            StartsStopped.stepsIn(stood, {}), true);
-        Expect.same("and where there's no launcher to say",
-            StartsStopped.stepsIn(stood, null), true);
-        Expect.same("a launcher stepping into drawers takes the drawer's step itself",
-            StartsStopped.stepsIn(stood, { intoDrawer: () => {} }), false);
-        Expect.same("served with no look first, it isn't remade",
-            StartsStopped.stepsIn({ kind: "starts-stopped", acts: [letStart] }, {}), false);
-        Expect.same("any other row's Return is as made",
-            StartsStopped.stepsIn({ kind: "network", acts: stood.acts }, {}), false);
-        Expect.same("nor is no row", StartsStopped.stepsIn(null, {}), false);
-
         // Which act lifts it.
         Expect.same("Let Them Start lifts the stop", StartsStopped.lifts(letStart), true);
         Expect.same("a look at its drawer doesn't", StartsStopped.lifts(stood.acts[0]), false);
@@ -46,5 +33,16 @@ QtObject {
         Expect.same("no launcher lifts nothing", StartsStopped.mayLift(null), false);
         Expect.same("a launcher that doesn't say it isn't walked lifts nothing",
             StartsStopped.mayLift({}), false);
+
+        // The lift is held at the send too, by its ask, whatever key carried it.
+        const his = { cataloguing: false, walking: false };
+        const walk = { cataloguing: false, walking: true };
+        Expect.same("his Return's lift is sent as asked",
+            StartsStopped.sent(letStart.ask, his), letStart.ask);
+        Expect.same("a walk's lift is not sent, under any act's key",
+            [StartsStopped.sent(letStart.ask, walk), StartsStopped.sent(letStart.ask, null)],
+            [null, null]);
+        Expect.same("any other ask is sent for a walk as asked",
+            StartsStopped.sent({ ask: "pause" }, walk), { ask: "pause" });
     }
 }

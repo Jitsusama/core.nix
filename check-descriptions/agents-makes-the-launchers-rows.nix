@@ -1,15 +1,15 @@
 ''
   the agents daemon says how each pi session stands, its acts and what Return does, its place
   on the realm's map among them only where it was told of a map, as a link whole that asks
-  the daemon nothing, an orchestration's a row inside it, and the carry that brings its quest
+  the daemon nothing, and the carry that brings its quest
   home only where it runs on another machine in reach with a session here to name this one,
   as the node's own ask for the shell to send, lays
   sessions under their orchestrators with the waiting folded, and words each row's side, each
   drawer, what matters first, where it stands leading in the three lines it pins, each with
   when it said it, on one line and cut where its writer cut none, a landing newer than its
   own line said in its place, the step and the landing its own words took the place of
-  folded, a landing with no words taking no place, and the sessions
-  together as the launcher's vocabulary says them; a post a session made in his name is
+  folded and a landing with no words taking no place, each as the launcher's
+  vocabulary says it; a post a session made in his name is
   listed as one for all it posted on a change, as it was said last, never waits in To Try
   and opens the change where that names a page; a review a session approved for him
   is listed with the one ask that takes it back, never waits in To Try, is taken back by
@@ -87,7 +87,11 @@
   each found cell's row, by its name before what names it before what it works on, its
   late answer dropped once its asker gave up, waking the loop as nobody's doing and
   answered as the loop weighs what it heard, ahead of the making it owes, and at five
-  thousand cells costing under half of one making of the rows; and the top
+  thousand cells costing under half of one making of the rows, Cells' headline saying
+  when something heard, or a star given or taken, last moved what it is made from,
+  each time later than the last, and not when a time came due or a search woke the
+  loop, a standing that changes by the clock alone moving a row of Cells instead,
+  so a search that stands is asked again; and the top
   of the mycelium is eight rows
   however many cells there are, made as the contract writes them but for the parts
   nothing reads yet, which say so and keep their rows, a part's drawer served only
@@ -101,7 +105,8 @@
   those it started listed likewise under a heading of their own, the most urgent first,
   and a quest of no id's shape copied, stepped in to and reopened nowhere, its
   drawer leading with what he asked and its answer and naming one unread to read,
-  which its row says first until he has; only a cell that listens in reach is
+  which its row says first until he has, what it last chose peeked at from its
+  plan where its record says so; only a cell that listens in reach is
   offered Park, after Pause, and a park steers the node with when it was asked and
   nothing more, one with an ask open for him offered none; the
   contract's graphs draw shares and no two of a place's rows share an order; the ended
@@ -129,11 +134,20 @@
   them, a repository's network naming its repository by the key its cells' trees
   say where they name one the mesh spells as the network is named and none where
   two are spelled alike, this machine first with the idle and those out of reach
-  folded and each machine saying how many cells it holds as a number, nine checks
+  folded and each machine saying how many cells it holds as a number, what the
+  rented machines cost said in spend-watch's own figures on Machines, a machine's
+  page and Footprint's disk, each amount as about, a machine's by its name alone,
+  the idle's summed over those still running, its notes only in Machines' drawer,
+  no figure of it, nor ever a zero, where its last sample is over an hour old or
+  unread or it holds no hour or a watch on hold wrote none, Rent said there as unread
+  over those notes, and nothing of it where
+  spend-watch holds none or the screen is shared, nine checks
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own
-  headlines say, watched only while Health or Agents' top is on screen, with open
+  headlines say, watched only while Health or Agents' top is on screen, the row
+  that lets starts begin again standing under Starts with its drawer while they are
+  stopped and at no other time, a look its first act, with open
   work's count of what should be moving summed into Asked For, one whose source is
   silent or too old or that a node away last said saying so in its row, all well
   said of none whose every part wasn't read, a hold or a measure summed only where
@@ -159,7 +173,10 @@
   went by a live one's address says neither, the unread lead Lately newest first
   and one with no time last, Home leaves the
   count out at none, a cell in line says its place where another says it is
-  moving, one at or past four-fifths of its context says how full first, and the
+  moving, one at or past four-fifths of its context says how full first, each
+  ends with what it spent today where spend-watch says so and the screen isn't shared,
+  the costliest lens saying it once and the heaviest after what the cell holds, a cell's
+  drawer's eyebrow is its address and then its machine, as written, and the
   bounds at a thousand and five thousand cells are held
   with one cell in ten holding an answer he hasn't read
 ''
