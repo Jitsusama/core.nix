@@ -1,6 +1,7 @@
 //! Cases of posted.rs: what a landing's post is served as, and how Landed
 //! lists it: asking nothing, opening the change it was made on, and one
-//! for all its session posted on a change.
+//! for all its session posted on a change. What its drawer says of it is in
+//! facts.rs.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -9,6 +10,8 @@ use crate::carried::Carried;
 use crate::landed::{Reading, drawn, landed};
 use crate::row::Words;
 use crate::session::Session;
+
+mod facts;
 
 /// When the first post was said, and a later one.
 const AT: &str = "2026-12-14T05:12:00.000Z";
