@@ -63,7 +63,9 @@ clear above it.
   `popovertarget="keys"`, so it shows and goes with no script, and `?` and
   F1 toggle it (`keys.ts`), once for each press however long a key is
   held. Nothing is dimmed or laid out again, and nothing takes focus or
-  wears a ring nobody chose.
+  wears a ring nobody chose. A browser from before popovers shows no
+  list; the page's own keys answer there as they do everywhere, and so
+  does a look's switch a document wrote outside its list.
 - **The page's keys carry on under it.** A key the page answers, pressed
   with the list up, puts the list away and acts: it is the key looked up.
   A key the page doesn't answer leaves the list up. Escape puts the list

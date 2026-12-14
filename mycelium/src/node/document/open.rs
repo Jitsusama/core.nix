@@ -257,7 +257,7 @@ pub(super) fn summary(text: &str) -> Option<String> {
 /// more. It says so too where the record names fewer documents than
 /// the quest holds, and where one it names couldn't be read, which
 /// fails no view: the rest is said. The sessions that hold the quest
-/// are the node's to say ([`super::Shared::hypha`]).
+/// are the node's to say ([`crate::node::Shared::hypha`]).
 pub(super) fn view(
     folder: &fs::File,
     readme: fs::File,

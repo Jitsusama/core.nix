@@ -129,6 +129,25 @@ pub fn withdraw(key: &str, approval: &Value, lives: bool) -> Option<Value> {
         .then(|| json!({"ask": WITHDRAW, "landing": key}))
 }
 
+/// `approval` as the record of the landing `key` serves it, with what
+/// can still be done about it: the ask that takes it back while one can
+/// be sent. It says nothing of why none can: a session that no longer
+/// `lives` here may have ended, be on a machine out of reach, or not be
+/// heard yet since the daemon began, and the three aren't told apart.
+pub fn offered(key: &str, mut approval: Value, lives: bool) -> Value {
+    if let Some(ask) = withdraw(key, &approval, lives) {
+        approval["withdraw"] = ask;
+    }
+    approval
+}
+
+/// The page of the change `approval` is of, where it names one a
+/// browser opens, for a landing that names no page of its own.
+pub fn page(approval: &Value) -> Option<&str> {
+    let change = approval["change"].as_str()?;
+    change.starts_with("https://").then_some(change)
+}
+
 /// The node's ask for his Withdraw `said`, or why it isn't asked, and
 /// none for any other ask. The landing is found among `landings` by its
 /// key, and the session that approved by `routes`, at `now_ms`.

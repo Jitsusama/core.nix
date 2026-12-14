@@ -747,13 +747,13 @@ async fn a_machine_whose_node_owns_its_sessions_presence_takes_its_links_relay_a
     let group = "0::/user.slice/user-1000.slice/session-4.scope\n";
     fs::write(own.join("cgroup"), group).expect("its group");
     let session = json!({
-        "session": "s-seat", "addresses": ["SEAT01"], "groups": [],
+        "session": "s-held", "addresses": ["HELD01"], "groups": [],
         "state": "working", "at": "2026-12-06T14:36:00Z", "fence": "none",
     });
     // Written as the worker socket writes it, the node naming itself its
     // owner, and read into what the node judges, as its loop reads it.
     (link.store)
-        .put_own_presence("s-seat", &session)
+        .put_own_presence("s-held", &session)
         .expect("the node writes its seat's presence");
     link.read_sessions();
 

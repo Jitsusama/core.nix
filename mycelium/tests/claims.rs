@@ -145,7 +145,7 @@ fn a_tree_may_go_only_where_each_session_that_claims_it_ended_past_the_grace() {
     claimed(&claims, "g-unanswered", &["0c9a"]);
     claimed(&claims, "h-fresh", &["0c55"]);
     claimed(&claims, "i-no-rule", &["0c56"]);
-    claimed(&claims, "j-seat", &["0c57"]);
+    claimed(&claims, "j-held", &["0c57"]);
     claimed(&claims, "k-later-rule", &["0c58"]);
     claimed(&claims, "l-no-time", &["0c59"]);
     claimed(&claims, "m-own-alone", &["0c5a"]);
@@ -174,7 +174,7 @@ fn a_tree_may_go_only_where_each_session_that_claims_it_ended_past_the_grace() {
             ("g-unanswered.json", "kept", "unknown"),
             ("h-fresh.json", "kept", "grace"),
             ("i-no-rule.json", "kept", "unjudged"),
-            ("j-seat.json", "kept", "seat"),
+            ("j-held.json", "kept", "seat"),
             ("k-later-rule.json", "kept", "rules"),
             ("l-no-time.json", "kept", "unjudged"),
             ("m-own-alone.json", "lesser", "lesser"),
@@ -351,7 +351,7 @@ fn an_end_by_fewer_rules_is_said_apart_from_a_kept_tree_and_a_free_one() {
     tree("b-runs-too", "/trees/b", &["0c5a", "0c51"]);
     tree("c-fresh", "/trees/c", &["0c6a"]);
     tree("d-no-time", "/trees/d", &["0c6b"]);
-    tree("e-seat-too", "/trees/e", &["0c57", "0c5a"]);
+    tree("e-held-too", "/trees/e", &["0c57", "0c5a"]);
     tree("f-rules-too", "/trees/f", &["0c5a", "0c58"]);
     tree("g-same", "/trees/g", &["0c5a"]);
     tree("h-same-ended", "/trees/g/", &["0c54"]);

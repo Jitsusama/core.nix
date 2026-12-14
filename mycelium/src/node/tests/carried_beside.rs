@@ -524,28 +524,28 @@ async fn a_node_remembers_why_it_left_64_carries_and_paces_the_rest_by_their_cau
     let machine = skiff_given_a_session(dir.path(), &store).await;
     for number in 0..64 {
         assert_eq!(
-            machine.beside_left_said(&format!("SEAT{number:02}"), "several"),
+            machine.beside_left_said(&format!("HELD{number:02}"), "several"),
             Some(0),
             "each of the first 64 is said as it comes"
         );
     }
     assert_eq!(
-        machine.beside_left_said("SEAT64", "several"),
+        machine.beside_left_said("HELD64", "several"),
         Some(0),
         "the first past them is said, under no address"
     );
     assert_eq!(
-        machine.beside_left_said("SEAT65", "several"),
+        machine.beside_left_said("HELD65", "several"),
         None,
         "and the next of that cause goes unsaid with it"
     );
     assert_eq!(
-        machine.beside_left_said("SEAT66", "asker"),
+        machine.beside_left_said("HELD66", "asker"),
         Some(0),
         "another cause past them is said by itself"
     );
     assert_eq!(
-        machine.beside_left_said("SEAT00", "several"),
+        machine.beside_left_said("HELD00", "several"),
         None,
         "and a seat it remembers is paced as it was"
     );
@@ -553,12 +553,12 @@ async fn a_node_remembers_why_it_left_64_carries_and_paces_the_rest_by_their_cau
     tokio::time::advance(Duration::from_secs(601)).await;
     tokio::time::resume();
     assert_eq!(
-        machine.beside_left_said("SEAT67", "several"),
+        machine.beside_left_said("HELD67", "several"),
         Some(0),
         "ten minutes on the old are let go, and a new seat has a place of its own"
     );
     assert_eq!(
-        machine.beside_left_said("SEAT67", "several"),
+        machine.beside_left_said("HELD67", "several"),
         None,
         "by which it is paced from there"
     );

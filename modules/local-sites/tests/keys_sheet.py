@@ -5,10 +5,11 @@ keys.ts shows it and puts it away, so a page's live test reads its own list by w
 the page served beside a stand-in for its daemon, as its check names both; the page read live
 and its list shown with "?", in a tab a test is given and that is closed after it; the list
 found up or away; a finger held in place of a pointer; a browser that draws its scrollbars,
-as a desk's does; what a reader of the screen is told; how well one ink reads on another; and
-MEASURED, what a list that is up is measured by. The machines' page's two tests of its list
-read it through this (modules/system/site/tests/keys-live-test.py at rest, and
-keys-in-use-live-test.py pressed, held and walked by Tab).
+as a desk's does; a browser from before popovers, stood in for; what a reader of the screen
+is told; how well one ink reads on another; and MEASURED, what a list that is up is
+measured by. The machines' page's two tests of its list read it through this
+(modules/system/site/tests/keys-live-test.py at rest, and keys-in-use-live-test.py pressed,
+held and walked by Tab).
 """
 
 import json
@@ -37,6 +38,21 @@ SHORT = (390, 300)
 # The windows the list is read in most: a tiled half, the whole laptop, a browser's window on
 # it, a desk's screen and a phone, each a width and a height.
 HIS_SIZES = [(1408, 820), (700, 820), (1260, 790), (1440, 900), (390, 844)]
+# What a browser from before popovers makes of the list, as a script to run before a page's
+# own: it has no way to show one, and a selector asking whether one is up is one it can't
+# read, so the asking throws.
+BEFORE_POPOVERS = """(() => {
+  for (const way of ["togglePopover", "showPopover", "hidePopover"]) {
+    Reflect.deleteProperty(HTMLElement.prototype, way);
+  }
+  const matches = Element.prototype.matches;
+  Element.prototype.matches = function (selector) {
+    if (selector.includes(":popover-open")) {
+      throw new SyntaxError(`'${selector}' is not a valid selector`);
+    }
+    return matches.call(this, selector);
+  };
+})()"""
 # What the list is measured by, in pixels from the window's top left. A box of words is where
 # their letters are, which a label's own box, a whole line or more, says nothing of.
 MEASURED = """() => {
