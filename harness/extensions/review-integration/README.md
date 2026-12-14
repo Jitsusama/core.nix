@@ -102,11 +102,13 @@ holds a line of theirs, typed in its window or said to it from
 their launcher, or where its node says they asked its start, at
 their own machine or through a cell they were joined to, or that
 the session which asked its start said they were behind it. A
-session they are behind says so with each start it makes
-(`mesh_sprout`), so one started for their work posts as the one
-that started it may, and may start another the same way; it is
-that session's word about itself, and the record of a post names
-the cell that said it. Then a
+session that holds a line of theirs, or whose start they asked
+themselves, says so with each start it makes (`mesh_sprout`), so
+one started for their work posts as the one that started it may.
+The word goes that one start and no further: a session started on
+it says nothing with a start of its own. It is the asking
+session's word about itself, and the record of a post names the
+cell that said it. Then a
 review, a remark, a reply and a reaction all go, on any author's
 change, with no draft shown first and no word typed for it: what
 they asked for is the session's to read, as it reads everything

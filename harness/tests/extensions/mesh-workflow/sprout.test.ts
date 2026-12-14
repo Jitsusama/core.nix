@@ -4,6 +4,7 @@
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sproutFrom } from "../../../extensions/mesh-workflow/tools/sprout.ts";
@@ -581,7 +582,12 @@ describe("mesh_sprout", () => {
 	// The tool itself, since what decides how it asks is the session's
 	// own environment: a node reached through the worker socket.
 	it("asks as a worker's session where its node is reached through the worker socket", async () => {
-		vi.stubEnv(WORKER_SOCKET_VARIABLE, "/run/mycelium/worker.sock");
+		// A path nothing listens at, so the case asks no node of the
+		// machine that runs it who is behind the session.
+		vi.stubEnv(
+			WORKER_SOCKET_VARIABLE,
+			join(tmpdir(), "no-node", "worker.sock"),
+		);
 
 		const { text, args } = await called(SPROUTED, {
 			words: "build the reef",

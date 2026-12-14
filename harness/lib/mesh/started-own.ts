@@ -41,8 +41,9 @@
  * that beside the hold that asked. How many of the person's windows
  * were joined to that hold is not asked here: a session they are
  * behind works on for them after they have left it. It is worth
- * least: a session's word about itself, read from its own log, and
- * one started on it may say the same of a start it asks.
+ * least: a session's word about itself, read from its own log. One
+ * started on it says nothing of a start it asks
+ * (lib/internal/session/person-behind.ts).
  */
 
 import { setTimeout as delay } from "node:timers/promises";
