@@ -98,6 +98,9 @@ pub struct Allowance {
     pub standing: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nearest: Option<f64>,
+    /// When a share runs out before it resets, at the rate it climbed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runs_out: Option<crate::share_out::RunsOut>,
     /// Each of its facts as a person reads them, for the launcher's
     /// drawer, which formats nothing itself.
     pub said: AllowanceSaid,
@@ -500,6 +503,7 @@ fn allowances(
             at: None,
             standing: String::new(),
             nearest: None,
+            runs_out: None,
             said: AllowanceSaid {
                 window: window_length(declared.window_hours),
                 warns: warns(declared.unit, declared.allowance, declared.warn),
@@ -575,6 +579,7 @@ fn allowance(picture: &Picture, config: &Config, view: &CapView) -> Allowance {
         at: fed.then(|| crate::time::rfc3339(cap.at)),
         standing,
         nearest,
+        runs_out: crate::share_out::said(view, &picture.zone, picture.now),
         said,
     }
 }
@@ -730,7 +735,7 @@ mod tests {
     use crate::history::History;
     use crate::logs::{Cost, Event, Kind, Tokens, Turn};
 
-    const NOW: f64 = 1_791_988_200.0; // 2026-10-14T14:30:00Z, a Wednesday
+    pub(super) const NOW: f64 = 1_791_988_200.0; // 2026-10-14T14:30:00Z, a Wednesday
 
     #[test]
     fn a_budget_s_words_never_say_what_a_window_s_name_never_says() {
@@ -755,7 +760,7 @@ mod tests {
         }
     }
 
-    fn config() -> Config {
+    pub(super) fn config() -> Config {
         serde_json::from_value(serde_json::json!({
             "sessions": "/none", "runs": "/none", "registry": "/none", "quests": "/none",
             "state": "/none", "zone": "UTC",
@@ -803,7 +808,7 @@ mod tests {
             .unwrap();
     }
 
-    fn history() -> History {
+    pub(super) fn history() -> History {
         let history = History::memory();
         turn(&history, "me", "anthropic", "", 18_400.0);
         turn(&history, "team", "anthropic", "delta", 310.0);
@@ -819,7 +824,7 @@ mod tests {
         history
     }
 
-    fn standing_now(session: Option<&str>) -> Standing {
+    pub(super) fn standing_now(session: Option<&str>) -> Standing {
         let config = config();
         let picture = Picture::read(&history(), &config, NOW).unwrap();
         standing(&picture, &config, session)
@@ -1039,17 +1044,8 @@ mod tests {
             "$12 today \u{b7} $60 in 7 days \u{b7} $80 this month"
         );
     }
-
-    // A session's spend is one amount, all of it, under the budget it
-    // drew on last, as pi's footer and /budget say it.
-    #[test]
-    fn a_session_says_its_spend_under_its_budget() {
-        let standing = standing_now(Some("team"));
-        let session = standing.session.as_ref().unwrap();
-        assert_eq!(session.budget.as_deref(), Some("delta"));
-        assert_eq!(session.spent.shown, "$310");
-        assert_eq!(standing.sessions["plan"], "claude");
-        let json = serde_json::to_value(&standing).unwrap();
-        assert_eq!(json["session"]["spent"]["dollars"], 310.0);
-    }
 }
+
+#[cfg(test)]
+#[path = "standing_out_tests.rs"]
+mod out_tests;
