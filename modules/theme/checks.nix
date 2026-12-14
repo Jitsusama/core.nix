@@ -84,24 +84,11 @@ let
     + lib.optionalString (catWays.faults != [ ]) (
       ", which wanted " + lib.concatStringsSep ", " catWays.faults
     );
-  # Where the puppy's feet and tail are in its drawings (animals.nix), for
-  # the pairs' walk's rule: it's drawn 24 square in the middle of a square
-  # of 32, eight rows clear above it and four columns either side, so its
-  # legs and the outline under them are the bottom 7 rows, the fore pair
-  # and its outline keep to the 19 columns at the left, 15 of its own, and
-  # the hind pair to the rest, and its tail sways within the top 13 rows'
-  # last 10 columns, 5 by 6 of its own.
-  puppyShape = {
-    legs = 7;
-    fore = 19;
-    tail = {
-      rows = 13;
-      columns = 10;
-    };
-  };
-  # And the cat's, whose walk is drawn whole: her legs and the outline
-  # under them are the bottom 6 rows of her 32. Nothing of her is asked to
-  # hold still, so her fore pair's columns and her tail's box are unread.
+  # Where the cat's feet are in her drawings (animals.nix), and the
+  # puppy's, drawn at her size on her legs: each one's walk is drawn
+  # whole, and its legs and the outline under them are the bottom 6 rows
+  # of its 32. Nothing of either is asked to hold still, so a fore pair's
+  # columns and a tail's box are unread.
   catShape = {
     legs = 6;
     fore = null;
@@ -117,25 +104,36 @@ let
     stride
     "${stride}On"
   ]) catWalk;
-  # Her gallop as her code turns it: the drawings RUNNING lists in
-  # modules/margin-cat/MarginCatRuns.js, read from its one line there, so
-  # the gallop's check holds the drawings she runs in rather than a copy.
-  # Only that line as it's written is read, quoted words with a comma and
-  # a space between; written any other way, or twice, it reads as no
-  # gallop, which the check refuses as it would one undrawn.
-  catGallop =
+  # The words one line of the cat's code lists: those between `opens` and
+  # `closes` on the one line of `file` written so, quoted words with a
+  # comma and a space between. Only that line as it's written is read;
+  # written any other way, or twice, it reads as none, which a check
+  # refuses as it would drawings undrawn.
+  listedIn =
+    file: opens: closes:
     let
       listed = lib.concatMap (
         line:
         let
-          found = builtins.match ''const RUNNING = \[(("[A-Za-z]+"(, )?)+)];'' line;
+          found = builtins.match ''${opens}(("[A-Za-z]+"(, )?)+)${closes}'' line;
         in
         lib.optional (found != null) (lib.head found)
-      ) (lib.splitString "\n" (builtins.readFile ../margin-cat/MarginCatRuns.js));
+      ) (lib.splitString "\n" (builtins.readFile file));
     in
     lib.optionals (lib.length listed == 1) (
       map (lib.replaceStrings [ "\"" ] [ "" ]) (lib.splitString ", " (lib.head listed))
     );
+  # Her gallop as her code turns it: the drawings RUNNING lists in
+  # modules/margin-cat/MarginCatRuns.js, read from its one line there, so
+  # the gallop's check holds the drawings she runs in rather than a copy.
+  catGallop = listedIn ../margin-cat/MarginCatRuns.js ''const RUNNING = \['' "];";
+  # The puppy's trot as its code turns it: the eight drawings TROTS lists
+  # in modules/margin-cat/MarginCatPuppy.js, each named there by its
+  # stride's letters after `puppyTrotting`, read from that one line.
+  puppyTrot = map (stride: "puppyTrotting${stride}") (
+    listedIn ../margin-cat/MarginCatPuppy.js ''const TROTS = \[''
+      '']\.map\(on => "puppyTrotting" \+ on\);''
+  );
   # The pose rules, and the reader of the cat's walk, each shown refusing
   # what it's for as well as passing, for the two checks that say so.
   refusals = import ./pose-refusals.nix { inherit lib poseFaults posesOf; };
@@ -158,6 +156,7 @@ let
     "licking"
     "lookingAbout"
     "lookingOut"
+    "lookingOver"
     "pouncing"
     "runningA"
     "runningB"
@@ -188,12 +187,37 @@ let
   puppyPoses = [
     "puppyBowing"
     "puppyCarrying"
+    "puppyCarryingA"
+    "puppyCarryingAOn"
+    "puppyCarryingB"
+    "puppyCarryingBOn"
+    "puppyCarryingC"
+    "puppyCarryingCOn"
+    "puppyCarryingD"
+    "puppyCarryingDOn"
+    "puppyCarryingFacing"
+    "puppyCrouchingA"
+    "puppyCrouchingB"
+    "puppyCrouchingC"
+    "puppyLoweringA"
+    "puppyLoweringB"
+    "puppyNosingA"
+    "puppyNosingB"
+    "puppyPlayBowing"
+    "puppySettling"
     "puppySitting"
+    "puppyStanding"
+    "puppyTrottingA"
+    "puppyTrottingAOn"
+    "puppyTrottingB"
+    "puppyTrottingBOn"
+    "puppyTrottingC"
+    "puppyTrottingCOn"
+    "puppyTrottingD"
+    "puppyTrottingDOn"
     "puppyWaiting"
-    "puppyWalkingA"
-    "puppyWalkingB"
-    "puppyWalkingC"
-    "puppyWalkingD"
+    "puppyWaitingPerked"
+    "puppyWaitingWag"
   ];
   yarnDrawings = [
     "yarn"
@@ -389,32 +413,33 @@ in
 
   # Every pose of the margin's puppy reads as the same puppy (readsAsOne),
   # held to its own sitting, as the cat's are to the cat's, its poses every
-  # mark named or meant for it as well (posesOf), its bow named as the
-  # cat's leap is, so it's said undrawn if taken out. Its strides are drawn
-  # for the cat's walk, so they're the cat's, read from the cat's code and
-  # each named for the puppy, as runningA would be puppyRunningA, rather
-  # than a copy that could drift.
-  every-puppy-pose-reads-as-one-puppy =
-    let
-      asPuppy =
-        pose:
-        "puppy"
-        + lib.toUpper (builtins.substring 0 1 pose)
-        + builtins.substring 1 (lib.stringLength pose) pose;
-    in
-    readsAsOne {
-      check = "every-puppy-pose-reads-as-one-puppy";
-      animal = "puppy";
-      sitting = "puppySitting";
-      walkedFrom = catWalkedFrom;
-      strides = map asPuppy catWalk;
-      meant = "the margin's puppy, in one of its own poses";
-      named = "puppy";
-      also = [ "puppyBowing" ];
-      inherit (puppyShape) legs fore tail;
-      whole = false;
-      within = 15;
-    };
+  # mark named or meant for it as well (posesOf), its bows named as the
+  # cat's leap is, so each is said undrawn if taken out. Its strides are
+  # its trot's eight drawings, read from the code that turns them
+  # (puppyTrot) rather than a copy that could drift, and held to the rule
+  # the cat's walk is, drawn whole: each moves its feet from the one
+  # before and what's above them too (Joel, 2026-12-14, of its old walk:
+  # "the puppy while walking looks like shit").
+  every-puppy-pose-reads-as-one-puppy = readsAsOne {
+    check = "every-puppy-pose-reads-as-one-puppy";
+    animal = "puppy";
+    sitting = "puppySitting";
+    walkedFrom = "TROTS in modules/margin-cat/MarginCatPuppy.js";
+    strides = puppyTrot;
+    meant = "the margin's puppy, in one of its own poses";
+    named = "puppy";
+    also = [
+      "puppyBowing"
+      "puppyPlayBowing"
+    ];
+    inherit (catShape) legs fore tail;
+    whole = true;
+    # Its sitting faces him, where its trot is the same puppy in profile
+    # with a letter's room under its chin, a fifth more lit, and the two
+    # drawings the ledge still bows and carries in are a quarter less,
+    # 24 square until the ledge takes up the carry drawn at its size.
+    within = 40;
+  };
 
   # The pose rules refuse what they're for: the cat's own strides out of
   # order, alone, with a pair never stepping, a pair stepping twice

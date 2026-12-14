@@ -54,11 +54,12 @@ walk in from the screen's right edge still passes under them on its way to
 its seat, drawn beneath them.
 
 The theme's checks read its walk too: `modules/theme/walk-read.nix` reads
-the frozen `WALKS` and `STRIDING` in `MarginCatWays.js`, and the cat's and
-the puppy's pose checks hold their strides to it. A change to `WALKS`'s
-strides fails both until each animal's are drawn for it, a pair of feet a
-step and each pair in its turn, and a gait added to `STRIDING` by a list
-other than `WALKS` fails them until `walk-read.nix` reads it. The reader
+the frozen `WALKS` and `STRIDING` in `MarginCatWays.js`, and the cat's
+pose check holds her strides to it. A change to `WALKS`'s strides fails it
+until hers are drawn for it, and a gait added to `STRIDING` by a list
+other than `WALKS` fails it until `walk-read.nix` reads it. The puppy's
+check reads its trot the same way, from the one line of `TROTS` in
+`MarginCatPuppy.js`, which stays as it's written. The reader
 takes the walk from those two declarations alone, and fails the file if
 either is declared twice or `WALKS` is named anywhere else; a gait the
 code strides by outside `STRIDING` passes unseen, as do the forms its
@@ -532,7 +533,8 @@ once rather than fading.
   niri carried it"
 - Held by `margin-cat-plays-on-niri-test.py`:
   "test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden"
-- Held by `margin-cat-puppy.qml`: "a new drawing each three cells it covers, in the cat's order"
+- Held by `margin-cat-puppy.qml`: "a new drawing each three cells it covers, its trot's eight in
+  order"
 - Held by `margin-cat-games.qml`: "and the puppy a few times, 20 minutes apart at the least,
   unevenly"
 - Owed since 2026-11-12: the puppy answering his pointer as the cat does, for "engage with my
@@ -873,6 +875,18 @@ to lie fades. The puppy's visit at play waits while the puppy is on duty,
 since there is one puppy, and one called to its duty mid-visit fades where
 it played and comes up beside her with the letter.
 
+Its visit at play keeps its way in and out, since her play stays, and the walk
+he said this of is gone: four drawings on legs a pixel thick, 24 pixels square
+beside a cat of 32. It trots in eight drawings at her size and in her shades,
+each fore leg going with the hind leg across from it, its trunk dipping as a
+pair lands, its head nodding, its ear flopping and its tail wagging, so no part
+of it is carried stiff, which the theme's check holds each drawing to
+(`every-puppy-pose-reads-as-one-puppy`). It stops on all four paws, bows to her
+with its fore legs out and its rump high, and sits square to him as she
+answers. Her yarn and her string are drawn at her size too, a third bigger
+than they were. Whether the trot looks right now, his eye says on his own
+screen.
+
 - Held by `margin-cat-letters.qml`: "its coming under a second and a half, and it never
   walks in or out"
 - Held by `margin-cat-letters.qml`: "bowing, it stands where it sits, its nose at the
@@ -891,9 +905,11 @@ it played and comes up beside her with the letter.
   from the other side"
 - Held by `margin-cat-scenes.qml`: "the other way where its letters lie, or the corner's things
   stand"
-- Owed since 2026-12-14: the puppy's visit at play still trots in and back out on the
-  walking drawings he said this of; whether it comes up from behind the edge there too,
-  or its walk is drawn again, is not ruled.
+- Held by `margin-cat-puppy.qml`: "its trot all eight drawings"
+- Held by `margin-cat-puppy.qml`: "arriving in a whole stride, the one before its stand,
+  however far it came"
+- Held by `margin-cat-puppy.qml`: "and stops two cells short of the cat, standing, as the cat
+  notices it"
 - Owed since 2026-12-14: a case of the view's wiring, that a puppy called to its duty
   mid-visit ends the visit and hands the scene its next beat, and that her yarn lying
   where the row comes to lie fades; both are `MarginCatScreen.qml`'s, which needs

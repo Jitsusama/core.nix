@@ -3933,9 +3933,13 @@ What each studio round settled, newest first, with the reason.
   size; his words now ask for finer, so that reading is replaced. Its
   ways, paces and plays are counted in cells of two of its pixels, 16 to
   its length where there were 12, and its paces were set again for them.
-  The puppy, the yarn and the string keep their 24 square drawings,
-  standing in the middle of a square of 32, until they're drawn again at
-  its size; the puppy waiting beside a letter is the first that is. The
+  The puppy, the yarn and the string are drawn again at its size, a
+  pixel of theirs a pixel of its own: the puppy sitting, waiting,
+  standing, bowing to play and trotting in eight drawings, the ball of
+  yarn and the string a third bigger than they were. Only the two
+  drawings the ledge's puppy bows and carries in keep their 24 square,
+  standing in the middle of a square of 32, until the ledge takes up
+  the carry drawn at its size. The
   launcher's empty places show the same cat: sitting by an empty list,
   reading by a find that found nothing and asleep in a tray where nothing
   waits for him, in her 32 square drawings and shades and at her size in
