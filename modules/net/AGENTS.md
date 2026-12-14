@@ -202,18 +202,31 @@ the service to look at, and eero's devices stay as last read.
   a television, with its model, whether it's on or in standby, and the
   name it was given on its own screen, which stands for eero's unless
   Joel nicknamed it there. A TV that answers on is asked which app is
-  on its screen, by the same pages `apps` reads (below): those on screen
-  or running at the last look first, so a minute showing the same app
-  costs an ask or two, and every app net knows only when none of them
-  is on it. Its block then carries `app`, the app's id and name; none
-  while it shows an input or its home screen, while it's silent or in
-  standby, or while the last record took this machine as away. A TV heard once is remembered while the
-  daemon runs: a minute it's silent, or answers as something else, keeps
-  its name, role and model and says it isn't answering as a TV. A TV
+  on its screen, by the same pages `apps` reads (below), only where its
+  answer's `wifiMac` is the hardware address eero lists it by and it
+  was asked at an IPv4 address, so a box at its address on another
+  network, or one given its address since, is asked nothing; a cabled
+  TV that says only its Wi-Fi address isn't looked at. Those on screen
+  or running at the last look go first, so a minute showing the same
+  app costs an ask or two. The first look after it wakes asks after
+  every app net knows, which says the apps it has; each look after asks
+  after only those, so a minute on an input costs one ask an app it
+  has, and an app installed while it stays on is found once it next
+  wakes. A look asks four at a time and starts no ask past five
+  seconds. A 404 says it hasn't the app; any other status is a refusal,
+  which fails the look rather than reading as an input. Its block then
+  carries `app`, the app's id and name; none while it shows an input or
+  its home screen, while it's silent or in standby, while the last
+  record took this machine as away, or in a minute its look failed,
+  which keeps the last look for the next and is said once a cause. A TV
+  heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
+  across restarts, written only when a TV says something new: a minute
+  it's silent, or answers as something else, keeps its name, role and
+  model and says it isn't answering as a TV. A TV
   asleep stays on eero's list but goes silent, so silence leaves the
   source answering, with the time it last answered, across a suspend
-  too; a daemon starting while every TV sleeps names no TV source until
-  one answers. Only an answer that isn't a
+  too; a daemon starting while every TV sleeps names the source, with
+  no time read, only for a TV a daemon before it heard. Only an answer that isn't a
   TV's (another page, an error status, a redirect or a page past 64 KB),
   while no TV answers as one, makes it unreachable. A TV switched off
   leaves eero's list of devices on, so it isn't asked; it's forgotten
