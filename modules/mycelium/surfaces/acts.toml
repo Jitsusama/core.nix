@@ -195,7 +195,7 @@ holds = ["purpose: forage?.purpose", "keptRows(forage?.documents"]
 # to it, and its plan with what is next in it.
 [act.launcher.has]
 file = "modules/agents/src/cell_page.rs"
-holds = ['figure("plan", "plan"', 'fill("next"']
+holds = ['self.doing("plan")', 'fill("next"']
 
 [[act]]
 name = "hold"
