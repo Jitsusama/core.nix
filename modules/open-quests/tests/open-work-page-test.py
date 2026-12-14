@@ -33,7 +33,8 @@ AHEAD = 10 * 60
 # The last second of 2019, before any record came.
 TOO_EARLY = 1_577_836_799
 ENDS = "End of the record.\n"
-RECORD = f"OPEN WORK WITH NO LIVE OWNER: 49 items in 19 quests\n\n  1. What you type in\n{ENDS}"
+COUNTED = "OPEN WORK WITH NO LIVE OWNER: 49 items in 19 quests"
+RECORD = f"{COUNTED}\n\n  1. What you type in\n{ENDS}"
 NOT_WHOLE = "it does not end as a whole record does"
 UNWRITTEN = "open-work-page: the page can't be written: "
 LAID = "4 lines laid as a page\n"
@@ -87,12 +88,22 @@ class Sent:
         """Give the file a pass writes the record's count in."""
         return self.root / "count.json"
 
-    def counted(self) -> tuple[int | None, bool]:
-        """Give the count a pass wrote and whether it said the record stopped, dated by now."""
+    def told(self) -> tuple[int | None, int | None, bool]:
+        """Give a pass's count, its driving or active, and whether it stopped, dated by now."""
         told = json.loads(self.count.read_text())
-        assert sorted(told) == ["heartbeat", "items", "stopped"]
+        assert sorted(told) == ["active", "heartbeat", "items", "stopped"]
         assert 0 <= time.time() - told["heartbeat"] < LONGEST, "the count isn't dated at its pass"
-        return told["items"], told["stopped"]
+        return told["items"], told["active"], told["stopped"]
+
+    def counted(self) -> tuple[int | None, bool]:
+        """Give the count a pass wrote and whether it said the record stopped."""
+        items, _, stopped = self.told()
+        return items, stopped
+
+    def moving(self) -> tuple[int | None, int | None]:
+        """Give the count a pass wrote, and how many of it are driving or active."""
+        items, active, _ = self.told()
+        return items, active
 
     def came(self, words: str | bytes, at: int = CAME) -> None:
         """Lay a record as it comes, at the time the cases know unless another is given."""
@@ -587,6 +598,72 @@ def no_folder_for_the_page_is_a_failure_that_says_so(sent: Sent) -> None:
     assert gone.stderr.count(f"({sent.page.parent} is not there: {made})") == 1
 
 
+def a_second_line_that_counts_the_driving_or_active_among_them_is_said(sent: Sent) -> None:
+    # A record that writes no such line is counted as it was, and says none of them.
+    sent.came(RECORD)
+    assert sent.run().returncode == 0
+    assert sent.moving() == (49, None)
+    # None, one, some and all of them are each a count.
+    for among, active in (
+        ("0 items in 0 quests", 0),
+        ("1 item in 1 quest", 1),
+        ("19 items in 3 quests", 19),
+        ("49 items in 19 quests", 49),
+    ):
+        sent.came(f"{COUNTED}\nDRIVING OR ACTIVE AMONG THEM: {among}\n\n  1. A line\n{ENDS}")
+        assert sent.run().returncode == 0
+        assert sent.moving() == (49, active), f"{among!r} was not said"
+        assert f"{COUNTED}\nDRIVING OR ACTIVE AMONG THEM: {among}\n" in sent.page.read_text()
+
+
+def a_second_line_that_is_no_such_count_gives_none_and_keeps_the_first(sent: Sent) -> None:
+    lines = (
+        "DRIVING OR ACTIVE: 19 items in 3 quests",
+        "DRIVING OR ACTIVE AMONG THEM: 19 items",
+        "DRIVING OR ACTIVE AMONG THEM: 1 9 items in 3 quests",
+        "DRIVING OR ACTIVE AMONG THEM: -19 items in 3 quests",
+        "DRIVING OR ACTIVE AMONG THEM: 19.5 items in 3 quests",
+        "DRIVING OR ACTIVE AMONG THEM: \u0661\u0669 items in 3 quests",
+        "DRIVING OR ACTIVE AMONG THEM: 1234567890 items in 3 quests",
+        "DRIVING OR ACTIVE AMONG THEM: 19 items in 3 quests, about",
+        " DRIVING OR ACTIVE AMONG THEM: 19 items in 3 quests",
+        # A part past its whole is no part of it.
+        "DRIVING OR ACTIVE AMONG THEM: 50 items in 19 quests",
+        "",
+    )
+    for line in lines:
+        sent.came(f"{COUNTED}\n{line}\nDRIVING OR ACTIVE AMONG THEM: 19 items in 3 quests\n{ENDS}")
+        assert sent.run().returncode == 0
+        assert sent.moving() == (49, None), f"{line!r} was said"
+
+
+def no_part_is_said_of_a_record_that_gives_no_count(sent: Sent) -> None:
+    among = "DRIVING OR ACTIVE AMONG THEM: 19 items in 3 quests"
+    # A first line that is no count leaves the second unread, whatever it says.
+    sent.came(f"OPEN WORK: 49 items in 19 quests\n{among}\n{ENDS}")
+    assert sent.run().returncode == 0
+    assert sent.moving() == (None, None)
+    # A record that ends at its first line says that line's count and no part of it.
+    sent.came(f"{COUNTED}\n{ENDS}")
+    assert sent.run().returncode == 0
+    assert sent.moving() == (49, None)
+    # One turned away says neither, though the one kept and shown beside it counts both.
+    sent.came(f"{COUNTED}\n{among}\n{ENDS}")
+    assert sent.run().returncode == 0
+    assert sent.moving() == (49, 19)
+    sent.came(f"{COUNTED}\n{among}\n")
+    assert sent.run().returncode == 1
+    assert sent.moving() == (None, None)
+    # One that stopped coming says neither figure.
+    sent.came(f"{COUNTED}\n{among}\n{ENDS}", at=int(time.time()) - STOPPED - 60)
+    assert sent.run().returncode == 0
+    assert (sent.moving(), sent.counted()) == ((None, None), (None, True))
+    # One whole and in time says both again.
+    sent.came(f"{COUNTED}\n{among}\n{ENDS}")
+    assert sent.run().returncode == 0
+    assert sent.moving() == (49, 19)
+
+
 def main() -> None:
     """Run every case against the program named, each over a folder of its own."""
     cases = [
@@ -605,6 +682,9 @@ def main() -> None:
         a_record_the_page_shows_with_no_word_against_it_is_counted,
         a_record_that_stopped_or_was_turned_away_is_not_counted,
         a_first_line_that_is_no_count_of_open_work_gives_none,
+        a_second_line_that_counts_the_driving_or_active_among_them_is_said,
+        a_second_line_that_is_no_such_count_gives_none_and_keeps_the_first,
+        no_part_is_said_of_a_record_that_gives_no_count,
         a_count_that_cant_be_written_fails_the_pass,
         a_record_that_cant_be_kept_is_laid_and_fails_the_pass,
         a_record_unkept_and_a_count_unwritten_are_both_said,
