@@ -339,7 +339,7 @@ fn an_app_the_tv_doesnt_say_it_has_is_sent_nothing_and_worth_trying_again_only_i
         (
             "a name net doesn't list beside one refused, as at each ask",
             "Tubi",
-            unsure_by("it refused to say: 503"),
+            unsure_by("it refused to say: 401"),
             Unacted::Unnamed(0),
         ),
         (
@@ -441,7 +441,25 @@ fn a_close_of_an_app_found_idle_waits_only_on_its_other_ids_unheard() {
         (
             "one refused, as at each ask",
             "netflix",
-            idle(NETFLIX, "it refused to say: 500", &[]),
+            idle(NETFLIX, "it refused to say: 403", &[]),
+            Ok(Ended::Already),
+        ),
+        (
+            "one put off by a busy TV",
+            "netflix",
+            idle(NETFLIX, "it refused to say: 503", &[]),
+            untold(),
+        ),
+        (
+            "one put off to later",
+            "netflix",
+            idle(NETFLIX, "it refused to say: 429", &[]),
+            untold(),
+        ),
+        (
+            "one timed out, the app named by its own id spaced out",
+            " 11101200001 ",
+            idle(NETFLIX, "timed out", &[]),
             Ok(Ended::Already),
         ),
         (

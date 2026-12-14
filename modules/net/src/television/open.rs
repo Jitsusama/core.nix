@@ -216,17 +216,28 @@ fn one_app(several: &[&App]) -> Result<App, Vec<String>> {
     }
 }
 
-/// The ids `sweep` didn't hear of at all: those left unasked, and those
-/// whose ask failed before the TV answered. One the TV refused to say
-/// of, or answered with a page no app's, is answered so at each ask, so
-/// waiting on it would never end.
+/// The ids `sweep` didn't hear of: those left unasked, and those whose
+/// ask failed or was put off. One the TV refused to say of by a 4xx, bar
+/// a 429, or answered with a page no app's, is answered so at each ask,
+/// so it isn't waited on; a 5xx or a 429 is a TV busy, as one just woken
+/// may be, and is.
 fn unheard(sweep: &Sweep) -> impl Iterator<Item = &str> {
     sweep
         .unsure
         .iter()
-        .filter(|(_, why)| why != OTHERWISE && !why.starts_with(REFUSED))
+        .filter(|(_, why)| !said_alike(why))
         .map(|(id, _)| id.as_str())
         .chain(sweep.unasked.iter().map(String::as_str))
+}
+
+/// Whether `why`, a sweep's reason for an id unsaid, is an answer the TV
+/// gives at each ask: a page no app's, or a 4xx other than a 429.
+fn said_alike(why: &str) -> bool {
+    let status = why
+        .strip_prefix(REFUSED)
+        .and_then(|rest| rest.strip_prefix(": "))
+        .and_then(|status| status.parse::<u16>().ok());
+    why == OTHERWISE || status.is_some_and(|status| (400..500).contains(&status) && status != 429)
 }
 
 /// How many of the ids `sweep` didn't hear of `word` may name. A word
@@ -731,7 +742,7 @@ fn unnamed(device: &Device, word: &str, unsure: usize) -> Failure {
     let (exit, why) = if unsure > 0 {
         (
             Exit::TryAgain,
-            format!("{looked}, and {unsure} of the ids it may be went unheard"),
+            format!("{looked}, and {unsure} of the ids it may be went unanswered"),
         )
     } else {
         (Exit::NotFound, looked.to_owned())

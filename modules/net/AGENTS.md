@@ -435,9 +435,12 @@ act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `hea
   above, so only an id it owns to is sent. Ids `apps.txt` lists under
   one name are one app's, so the one on screen, else running, else the
   first is taken; two apps of one name otherwise are refused, naming
-  each id. An id is unheard where its ask timed out or failed, or was
-  left unasked, but not where the TV refused to say or gave a page no
-  app's, as it answers so at each ask. A close of an app named by its
+  each id. An id is unheard where its ask timed out, failed or was put
+  off by a 5xx or a 429, as a TV just woken may be busy, or was left
+  unasked; not where the TV refused to say by another 4xx or gave a
+  page no app's, as it answers so at each ask. An id the TV hangs on,
+  or a TV too slow for the whole list, may leave one unheard at each
+  try. A close of an app named by its
   name and found idle exits `TryAgain` while another of its ids went
   unheard, as that one may be the app running; an open goes by the id
   found, and an app named by its id is that id alone. A word not found
