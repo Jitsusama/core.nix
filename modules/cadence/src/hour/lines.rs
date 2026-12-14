@@ -78,6 +78,9 @@ fn line(m: &Measure) -> String {
 /// first, never judged: his rule on landings passes those over, so here
 /// is where a session none of whose landings say is seen. Its measure
 /// sums the rest in a line of its own, so every line it holds is shown.
+/// So is each run past the bound by a session on work named for it,
+/// with the work's name, never judged: it is left out of his rule's
+/// count, so here is where it is seen.
 /// So is what is
 /// behind his open pains once their count
 /// is judged, each on a line of its own and none counted away, since
@@ -94,7 +97,7 @@ fn behind(m: &Measure) -> Vec<String> {
         return m.behind.iter().map(|line| format!("  {line}")).collect();
     }
     let pains = m.key == PAINS_OPEN && m.target.is_some();
-    if m.key == to_see::UNSAID && !m.behind.is_empty() {
+    if [to_see::UNSAID, to_see::named::KEY].contains(&m.key.as_str()) && !m.behind.is_empty() {
         return vec![format!("  {}", m.behind.join("; "))];
     }
     let named_within =
@@ -421,6 +424,20 @@ mod tests {
             ],
             "the sessions whose landings his rule passed over went off the card, or \
              the sum of the rest was counted away as one more"
+        );
+        // A run on named work is said so too, with the work's name.
+        let run = ["4 in a row by NAMED01, on the words split: a#4, a#3, a#2 and 1 more"];
+        let mut named = measure(Class::Ship, 4.0, &run);
+        named.key = to_see::named::KEY.to_owned();
+        named.says = "landings in a row on named work".to_owned();
+        named.target = None;
+        assert_eq!(
+            shown_lines(Class::Ship, &[&named]),
+            [
+                "· landings in a row on named work: 4, unjudged",
+                "  4 in a row by NAMED01, on the words split: a#4, a#3, a#2 and 1 more",
+            ],
+            "the run of a session on named work went off the card, or without its work"
         );
         // Unread, it counts none and holds nothing behind it.
         let mut unread = crate::hour::measures::unread(unsaid, "no folder");

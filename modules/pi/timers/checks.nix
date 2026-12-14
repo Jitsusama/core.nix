@@ -18,23 +18,37 @@
 onLinux {
   # The harness's measure runs each morning in the background, catching up
   # on a morning slept through, with the store's node, and only where the
-  # harness is installed; a Mac, with no systemd, gets none.
+  # harness is installed; a Mac, with no systemd, gets none. It gives its
+  # logs' pages back at 4 GiB and ends at 5 GiB with no swap, or after
+  # half an hour; its node is told its heap, since node reads the unit's
+  # marks as the machine's memory and would halve it; and it starts at
+  # seven past, within ten seconds, between the fifth-minute marks.
   pi-measures-each-day-in-the-background =
     let
       home = account workstation;
       mac = account macWorkstation;
       service = home.systemd.user.services.pi-measure;
       timer = home.systemd.user.timers.pi-measure.Timer;
+      wanted = home.systemd.user.timers.pi-measure.Install.WantedBy;
       # home-manager keeps a unit's settings as lists.
       first = value: lib.head (lib.toList value);
     in
     holds "pi-measures-each-day-in-the-background"
-      "pi's measure runs outside background.slice, not every day, misses a morning slept through, runs a node off the PATH, fails where the harness isn't installed, or reaches a Mac."
+      "pi's measure runs outside background.slice, not every day, misses a morning slept through, runs a node off the PATH, fails where the harness isn't installed, reaches a Mac, holds more than 4 GiB without giving pages back or 5 GiB at all, may swap, may run past half an hour, leaves node to size its heap from the unit's marks, isn't started by the timers' target, or may start on a fifth minute."
       (
         service.Service.Slice == "background.slice"
+        && service.Service.MemoryHigh == "4G"
+        && service.Service.MemoryMax == "5G"
+        && service.Service.MemorySwapMax == 0
+        && service.Service.TimeoutStartSec == "30min"
         && timer.Persistent
-        && lib.hasPrefix "*-*-* " (first timer.OnCalendar)
-        && lib.hasPrefix "${lib.getExe pkgs.nodejs} " (first service.Service.ExecStart)
+        && first timer.OnCalendar == "*-*-* 06:07:00"
+        && timer.AccuracySec == "10s"
+        && !(timer ? RandomizedDelaySec)
+        && lib.elem "timers.target" wanted
+        && lib.hasPrefix "${lib.getExe pkgs.nodejs} --max-old-space-size=3584 " (
+          first service.Service.ExecStart
+        )
         && lib.hasSuffix "/scripts/measure.ts" (first service.Unit.ConditionPathExists)
         && !(mac.systemd.user.services ? pi-measure)
       );

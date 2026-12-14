@@ -8,8 +8,8 @@
 //! (src/sources/sony.rs), each only at the receiver's own address and
 //! never following a redirect, a printer's four status pages
 //! (src/sources/hp.rs), an Apple TV's and a TV's own page, the app on a
-//! TV's screen, asked four at a time, a second each and five seconds in
-//! all (src/television/apps.rs), and each `HomeKit` accessory paired with
+//! TV's screen, asked four at a time, a second each and none started past
+//! five seconds (src/television/apps.rs), and each `HomeKit` accessory paired with
 //! this machine, over the session its pairing verifies
 //! (src/homekit/heard.rs). The switch
 //! it reads from its reader's report, never from the switch itself, since
@@ -339,9 +339,17 @@ impl KeptTvs {
         );
         // No file holds no TV: none heard yet. One that can't be read
         // costs only the names of TVs asleep at this start, and is
-        // written anew, or said as failing, at the next TV heard.
-        let kept = fs::read_to_string(file.file()).unwrap_or_default();
-        let tvs = samsung::recalled(&kept);
+        // written anew, or said as failing, at the first keep.
+        let text = fs::read_to_string(file.file()).ok();
+        let tvs = samsung::recalled(text.as_deref().unwrap_or_default());
+        // The file as it stands, so one holding what recalled refused is
+        // written anew at the first keep rather than kept as it was; and
+        // where there's none, the TVs as they'd be written, so a start
+        // with no TV heard writes no file until a TV says something.
+        let kept = match text {
+            Some(text) => text,
+            None => serde_json::to_string(&tvs).unwrap_or_default(),
+        };
         (KeptTvs { file, kept }, tvs)
     }
 
@@ -444,3 +452,7 @@ fn read_receiver(agent: &Agent, address: &str) -> Result<sony::Answers, String> 
     answers.insert("description".into(), description);
     Ok(answers)
 }
+
+#[cfg(test)]
+#[path = "daemon_tests.rs"]
+mod tests;

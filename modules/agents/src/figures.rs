@@ -44,13 +44,15 @@ fn number(value: Option<&Value>) -> f64 {
 
 /// How full a session's context is, as a whole percent of its window,
 /// from its record's `usage.context` ({ used, limit }), the harness's
-/// count of what the next turn sends; 0 where it isn't said.
+/// count of what the next turn sends; 0 where it isn't said, and never
+/// past 100, since a usage is the session's own writing and a row says
+/// this figure before all else.
 pub fn fullness(usage: Option<&Value>) -> f64 {
     let context = usage.and_then(|usage| usage.get("context"));
     let used = number(context.and_then(|context| context.get("used")));
     let limit = number(context.and_then(|context| context.get("limit")));
     if limit > 0.0 && used > 0.0 {
-        (used / limit * 100.0).floor()
+        (used / limit * 100.0).floor().min(100.0)
     } else {
         0.0
     }
@@ -289,7 +291,10 @@ mod tests {
     fn past_four_fifths_a_row_says_how_full() {
         let cases = [
             (json!(842), json!(1000), "84% full"),
+            (json!(800), json!(1000), "80% full"),
             (json!(799), json!(1000), ""),
+            (json!(5), json!(1), "100% full"),
+            (json!(1e300), json!(1e-300), "100% full"),
             (Value::Null, json!(200_000), ""),
             (json!(5), json!(0), ""),
         ];

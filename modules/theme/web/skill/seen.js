@@ -39,10 +39,15 @@
     // it; a dialog that stays is one, so nothing round it is asked. That
     // part is done here, on the layer round the heading the key reaches,
     // and only when the page let the key through. Which layer was shown
-    // last can't be read from a page, so another one up beside the list is
-    // named and nothing is closed. It answers with what keeps the list up,
-    // "" where nothing seen here does; a page that hides its own list on
-    // the key has done so by then.
+    // last can't be read from a page, so another one up beside the list,
+    // in a shadow root too, is named and nothing is closed. A sheet round
+    // the list is taken as shown before it, as a page shows one: a real
+    // Escape then closes the list whatever the sheet is, and naming a
+    // sheet that stays would fail each such page for the one that shows
+    // its sheet after the list in it, which is passed. A closed shadow
+    // root isn't seen, nor a watcher the page made itself. It answers with
+    // what keeps the list up, "" where nothing seen here does; a page that
+    // hides its own list on the key has done so by then.
     escaped: (heading) => {
       const key = { key: "Escape", code: "Escape", keyCode: 27, which: 27 };
       const heard = (document.activeElement ?? document.body).dispatchEvent(
@@ -71,7 +76,16 @@
           ? 'its dialog is closedby="none", which no Escape closes: leave closedby out'
           : "its dialog isn't modal, which no Escape closes: open it by showModal()";
       }
-      const beside = [...document.querySelectorAll(layers)].some(
+      const up = (root) => {
+        const found = [...root.querySelectorAll(layers)];
+        for (const element of root.querySelectorAll("*")) {
+          if (element.shadowRoot !== null) {
+            found.push(...up(element.shadowRoot));
+          }
+        }
+        return found;
+      };
+      const beside = up(document).some(
         (layer) => !(passed(layer) || layer.contains(heading)),
       );
       if (beside) {

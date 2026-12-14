@@ -8614,6 +8614,7 @@ fn sprout(
         quest: asked.quest,
         unattended: asked.unattended.into(),
         once: None,
+        surface: None,
     };
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
@@ -8868,8 +8869,7 @@ fn taken_as(asked: &mut Sprout, took: Option<&str>) {
 /// with none too, and goes to the node as it was said: only that it
 /// is asked so is said here, and the repository is answered, as a
 /// place says what its checkout fetches from, for what is said where
-/// the node refuses it ([`refused_by`]). Any other sprout answers
-/// none.
+/// the node refuses it ([`refused_by`]). Any other sprout answers none.
 fn with_none(
     asked: &mut Sprout,
     judged: &mycelium::sprout::Sprouted,

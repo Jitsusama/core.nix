@@ -38,6 +38,8 @@ use crate::wire::By;
 
 pub mod one;
 mod persons;
+pub(super) mod surface;
+mod unit;
 
 pub use persons::{agents_own, persons_own, persons_own_or_agents, unnamed};
 
@@ -3676,15 +3678,7 @@ fn forebears(pid: i32, process: impl Fn(i32) -> Option<(String, i32)>) -> Told {
 /// the unit's own name, or none for any other.
 fn agents_unit(cgroup: &str) -> Option<String> {
     cgroup.lines().find_map(|line| {
-        // Control groups v2 tell one line, its hierarchy 0 and no
-        // controllers named: `0::<path>`.
-        let path = line.strip_prefix("0::")?;
-        let (_, below) = path.split_once(".service/").filter(|(manager, _)| {
-            manager
-                .rsplit('/')
-                .next()
-                .is_some_and(|unit| unit.starts_with("user@"))
-        })?;
+        let below = unit::below_manager(line)?;
         AGENTS_UNITS
             .iter()
             .any(|unit| below.starts_with(unit))

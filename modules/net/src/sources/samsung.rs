@@ -77,12 +77,14 @@ pub type Heard = BTreeMap<String, Answer>;
 
 /// The TVs a daemon before this one heard, from what it kept as `text`,
 /// so one asleep through an update keeps the name and role it had rather
-/// than waiting to wake for them. Only answers that are still a TV's are
-/// taken; a file that won't read is none, which the next TV heard
-/// writes anew.
+/// than waiting to wake for them. Only answers that are still a TV's,
+/// giving the hardware address they're kept under, are taken; a file
+/// that won't read is none, which the next TV heard writes anew.
 pub fn recalled(text: &str) -> Heard {
     let mut heard: Heard = serde_json::from_str(text).unwrap_or_default();
-    heard.retain(|_, answer| television(String::new(), answer).is_ok());
+    heard.retain(|mac, answer| {
+        television(String::new(), answer).is_ok() && answered_by(answer, mac)
+    });
     heard
 }
 
@@ -230,11 +232,15 @@ fn on(eero: &Value) -> impl Iterator<Item = (&str, Option<&str>)> {
         })
 }
 
-/// What `mac` answered this minute, beside its last answer as a TV; an
-/// answer that is a TV's becomes the one remembered.
+/// What `mac` answered this minute, beside its last answer as a TV. What
+/// `mac`'s box answered, kept as the TV's last answer where it's a
+/// TV's page giving `mac` as its own hardware address, so a stranger at
+/// its address while this machine is on another network is never kept in
+/// its place, nor makes a box that isn't a TV one.
 fn remember(heard: &mut Heard, mac: String, reply: Reply) -> Asked {
     if let Reply::Page(said) = &reply
         && television(String::new(), said).is_ok()
+        && answered_by(said, &mac)
     {
         heard.insert(mac.clone(), said.clone());
     }

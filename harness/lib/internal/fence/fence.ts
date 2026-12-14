@@ -102,7 +102,6 @@ import { renderNodeArgs } from "./fence-gpu.ts";
 import { FENCE_HIDDEN, hiddenHome, machineHidden } from "./fence-hidden.ts";
 import {
 	cachesWithin,
-	READ_ONLY,
 	REPOSITORY_HOMES,
 	readOnlyEntry,
 	readOnlyPaths,
@@ -114,6 +113,7 @@ import { inOthersFolder, type OwnFolders, ownArgs } from "./fence-own.ts";
 import { mountsOf, pinnedAbove } from "./fence-pins.ts";
 import { keptQuestLockArgs, questLockArgs } from "./fence-quest-locks.ts";
 import { pastQuestTempLink, questTempArgs } from "./fence-quest-temp.ts";
+import { READ_ONLY } from "./fence-read-only.ts";
 import { namedHomeHolds, remakeNamedHomes } from "./fence-repository-homes.ts";
 import { tempCacheArgs, tempCodeCaches } from "./fence-temp-caches.ts";
 import { workerSocketRule } from "./fence-worker-socket.ts";
