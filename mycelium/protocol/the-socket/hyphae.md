@@ -401,8 +401,9 @@ keeps the sessions that named its hold while this node held their
 presences, eight at the most (The Socket, of `starts.jsonl`), so a
 session a worker machine's node carried on to another machine is
 found by the start that began it; one this node held no presence
-of in that hold, and a ninth of a hold, are found by no start
-here. And a session's id is its presence's own word, which no
+of in that hold, one let go for a later session of the hold, and
+a ninth of a hold whose eight are each present, are found by no
+start here. And a session's id is its presence's own word, which no
 node proves: a session in a hold this book has no start of, that
 says the id of a session the book brought in or back, or keeps for
 a hold, is answered `Yes`. Where the

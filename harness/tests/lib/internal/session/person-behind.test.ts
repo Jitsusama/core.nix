@@ -8,7 +8,9 @@ import { type Host, installHost } from "../../../../lib/core/session/host.ts";
 import { automatedText } from "../../../../lib/internal/automated.ts";
 import {
 	personBehind,
+	personSpokeAfter,
 	personSpokeIn,
+	personsNewestLine,
 	startHandedFor,
 } from "../../../../lib/internal/session/person-behind.ts";
 import type { PersonAsked } from "../../../../lib/mesh/started-own.ts";
@@ -33,6 +35,26 @@ const rolled = (carried: Record<string, unknown>) => ({
 	customType: "session-rollover",
 	data: { parentSession: "/logs/old.jsonl", parentLeaf: "leaf-1", carried },
 });
+
+/** A pi host's own launch line, as its command line holds it. */
+const LAUNCH = '{"packageDir":"/opt/pi","stateDir":"/state"}';
+
+/** Run `read` as a pi host's process, its command line holding {@link LAUNCH}. */
+const inHost = (read: () => void): void => {
+	const uninstall = installHost({
+		kind: "pi-durable",
+		key: "work-background",
+		owner: { pid: process.pid, startedAt: 1 },
+	} as unknown as Host);
+	const argv = process.argv;
+	process.argv = [...argv.slice(0, 2), LAUNCH];
+	try {
+		read();
+	} finally {
+		process.argv = argv;
+		uninstall();
+	}
+};
 
 /** A session of its own, so no case reads what another kept. */
 let sessions = 0;
@@ -147,27 +169,29 @@ describe("what a start writes to its log of what it was handed", () => {
 	// each hosted log kept it as a start's first words, which plain pi's
 	// log never held, and the host's cases beside plain pi failed on it.
 	it("is a start that handed nothing in a pi host, whatever the host's own command line holds", () => {
-		const launch = '{"packageDir":"/opt/pi","stateDir":"/state"}';
-		const uninstall = installHost({
-			kind: "pi-durable",
-			key: "work-background",
-			owner: { pid: process.pid, startedAt: 1 },
-		} as unknown as Host);
-		const argv = process.argv;
-		process.argv = [...argv.slice(0, 2), launch];
-		try {
+		inHost(() => {
 			expect([startHandedFor([]), startHandedFor([said("hello")])]).toEqual([
 				{ files: false, later: [] },
 				undefined,
 			]);
 			expect(
-				personSpokeIn([said(launch)]),
+				personSpokeIn([said(LAUNCH)]),
 				"a line that reads as the host's launch line is still a line",
 			).toBe(true);
-		} finally {
-			process.argv = argv;
-			uninstall();
-		}
+		});
+	});
+
+	// An approval says the line of theirs it went on, and one they took
+	// back is given again once they write: both read a hosted log as the
+	// gate does, where the host's own launch line handed nothing.
+	it("reads a line like a pi host's launch line as the person's newest, and as written since", () => {
+		inHost(() => {
+			expect(personsNewestLine([said(LAUNCH)])).toBe(LAUNCH);
+			expect(
+				personSpokeAfter([said(LAUNCH)], 0),
+				"a line written after the log's start",
+			).toBe(true);
+		});
 	});
 });
 

@@ -228,12 +228,12 @@ async fn linked_to_a_kestrel_the_case_answers(dir: &Path) -> (PathBuf, Running, 
 }
 
 // A record ends with the bytes that went on from its node, and a
-// piece goes on to a link only against the far end's word that it
-// takes one. Kestrel's node here is a socket the case holds, which
-// reads the run's ask and answers nothing, so kestrel's end of the
-// link never says that word: the piece its asker gave waits at
-// skiff's node, and the record its asker's hang-up ends counts none
-// of it.
+// piece goes on to a link this node dialled only against the far
+// end's word that it takes one. Kestrel's node here is a socket the
+// case holds, which reads the run's ask and answers nothing, so
+// kestrel's end of the link never says that word: the piece its
+// asker gave waits at skiff's node, and the record its asker's
+// hang-up ends counts none of it.
 #[tokio::test]
 async fn a_piece_no_far_end_said_it_takes_is_none_of_the_count_a_record_ends_with() {
     use tokio::io::AsyncBufReadExt as _;

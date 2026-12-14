@@ -50,8 +50,9 @@ areas sharing one would hide one from a reader:
   both nodes, stopped there where its asker or the link goes before
   its input ended, and refused, its link handed nothing, where that
   machine dialled this node and its link here carries no input. A
-  piece that waits at the node, no far end having said it takes
-  one, is none of the count its record ends with.
+  piece that waits at the node, the far end of a link it dialled
+  having said no word that it takes one, is none of the count its
+  record ends with.
   `run_fed/waited.rs` holds the wait on a fed run's asker, for as
   long as it comes further and no longer than a ceiling on the
   whole, and the cases of that wait by itself.
