@@ -552,8 +552,12 @@ mod tests {
         r#"didn't read as one, and is quoted nowhere"}"#,
     );
 
-    /// A line the node reads with the word or without it no better.
-    const NEVER_READ: &str = r#"{"Err": "not a request: unknown field `needs`, expected `words`"}"#;
+    /// A line the node reads with the word or without it no better, as
+    /// it answers the first ask and then the second.
+    const NEVER_READ: [&str; 2] = [
+        r#"{"Err": "not a request: unknown field `surface`, expected `words`"}"#,
+        r#"{"Err": "not a request: unknown field `needs`, expected `words`"}"#,
+    ];
 
     /// Another machine's refusal as the node passes it on, its name ahead.
     const QUOTED: &str =
@@ -607,17 +611,45 @@ mod tests {
 
     #[test]
     fn a_line_the_node_reads_neither_way_is_its_answer_and_told_of_nowhere() {
-        let (socket, stood) = nodes("neither", vec![NEVER_READ, NEVER_READ]);
+        let (socket, stood) = nodes("neither", NEVER_READ.to_vec());
+        // Held to first: an answer in the first refusal's words asked once,
+        // and the stand-in below would wait on an ask that never comes.
         let why = "not a request: unknown field `needs`, expected `words`";
         assert_eq!(
             told_of(&socket),
             (unsprouted(why), 0),
-            "the node's words, and no line saying it reads no surface, which isn't known"
+            "the second ask's words, and no line saying it reads no surface, which isn't known"
+        );
+        let _ = sent(&socket, stood);
+    }
+
+    #[test]
+    fn what_the_node_makes_of_the_sprout_without_its_surface_is_the_answer() {
+        let judged = r#"{"Refused": {"code": "needs_folder", "why": "say where it works"}}"#;
+        let mut refused = unsprouted("say where it works");
+        refused["error"]["refusal"] = json!("needs_folder");
+        let (socket, stood) = nodes("judged", vec![BEFORE, judged]);
+        assert_eq!(
+            told_of(&socket),
+            (refused, 1),
+            "a refusal its judging made: the node read the line, so the journal is told"
+        );
+        let _ = sent(&socket, stood);
+        // The start is there for a third ask that must not come.
+        let (socket, stood) = nodes("then-hung", vec![BEFORE, "", STARTED]);
+        assert_eq!(
+            told_of(&socket),
+            (silent(), 0),
+            "a hang-up: nothing is known of what the node reads, and it isn't asked again"
+        );
+        assert!(
+            asked(&socket, &json!("the case's own"), PATIENCE).is_ok(),
+            "the stand-in answered the case's line"
         );
         assert_eq!(
-            sent(&socket, stood).len(),
-            2,
-            "asked with the word and without it"
+            sent(&socket, stood).last(),
+            Some(&json!("the case's own")),
+            "the line after the two asks is the case's"
         );
     }
 

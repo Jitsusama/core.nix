@@ -39,6 +39,8 @@ let
   # The slice the daemon's unit runs in, which is part of what names it to
   # the node.
   slice = "background.slice";
+  # The link the system keeps to the daemon's program for the account.
+  link = "/etc/profiles/per-user/${config.home.username}/bin/${package.meta.mainProgram}";
   # Whether this account's mycelium takes what proves a surface: one may
   # be imported that doesn't, or none.
   proves = (options.jitsusama.mycelium or { }) ? provesSurfaces;
@@ -171,11 +173,15 @@ in
     # goes on starting it by its store path.
     home.packages = [ package ];
 
+    # Said as a default, so a machine that names its own, or null to
+    # prove none, has its say with no clash.
     jitsusama = lib.optionalAttrs proves {
-      mycelium.provesSurfaces = lib.mkIf (osConfig.home-manager.useUserPackages or false) {
-        unit = "${slice}/agents.service";
-        program = "/etc/profiles/per-user/${config.home.username}/bin/${package.meta.mainProgram}";
-      };
+      mycelium.provesSurfaces = lib.mkIf (osConfig.home-manager.useUserPackages or false) (
+        lib.mkDefault {
+          unit = "${slice}/agents.service";
+          program = link;
+        }
+      );
     };
   };
 }

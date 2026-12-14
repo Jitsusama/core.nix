@@ -147,10 +147,11 @@ onLinux {
       service = home.systemd.user.services.agents;
       socket = home.systemd.user.sockets.agents;
       # What the realm's node proves the daemon by: its unit, and its
-      # program by the link only root writes, which is there only with
-      # the daemon's package among the account's.
+      # program by the link only root writes, which leads to what the unit
+      # runs only where the very package the unit starts is among the
+      # account's.
       proved = home.jitsusama.mycelium.provesSurfaces;
-      linked = lib.any (one: (one.meta.mainProgram or null) == "agents") home.home.packages;
+      linked = lib.any (one: lib.hasPrefix "@${one}/bin/agents " started) home.home.packages;
       # The same account on a machine that declares itself, which is where
       # the node reads it.
       declaring = account (bareNixos [
@@ -163,16 +164,24 @@ onLinux {
           };
         }
       ]);
-      declared = builtins.fromJSON declaring.xdg.configFile."mycelium/declared.json".text;
-      # And where the system links no packages for the account, so no link
-      # only root writes names the program.
-      unlinked = account (bareNixos [
+      # Read with its store paths forgotten, as fromJSON takes no text
+      # built from one and a declaration may name some.
+      declared = builtins.fromJSON (
+        builtins.unsafeDiscardStringContext declaring.xdg.configFile."mycelium/declared.json".text
+      );
+      # And an account told nothing of how its system links packages, as a
+      # home that no system holds is, so no link only root writes is known
+      # to name the program.
+      untold = account (bareNixos [
         self.nixosModules.workstation
         self.nixosModules.graphical
-        {
-          home-manager.useUserPackages = lib.mkForce false;
-          home-manager.users.someone.jitsusama.mycelium.realm = "harbour";
-        }
+        (
+          { config, ... }:
+          {
+            home-manager.extraSpecialArgs.osConfig = removeAttrs config [ "home-manager" ];
+            home-manager.users.someone.jitsusama.mycelium.realm = "harbour";
+          }
+        )
       ]);
       # Home Manager keeps a unit's ExecStart as a list of its lines.
       started = lib.concatStringsSep " " (lib.toList service.Service.ExecStart);
@@ -242,6 +251,6 @@ onLinux {
         && !lib.hasPrefix builtins.storeDir proved.program
         && linked
         && declared.proves_surfaces == { inherit (proved) unit program; }
-        && unlinked.jitsusama.mycelium.provesSurfaces == null
+        && untold.jitsusama.mycelium.provesSurfaces == null
       );
 }
