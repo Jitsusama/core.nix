@@ -51,6 +51,10 @@ use serde_json::{Value, json};
 use crate::receptor::Source;
 use crate::stimuli::{Desk, QUIET_FOR};
 
+mod desked;
+
+pub use desked::Desked;
+
 /// The kind of a feeding's records in the daemon interface.
 pub const KIND: &str = "fed";
 
@@ -1045,89 +1049,6 @@ impl Claimant {
     #[must_use]
     pub fn listed(&self, realm: &str) -> bool {
         self.sits_at(&self.quest, realm)
-    }
-}
-
-/// One desk's cell fed one change no live cell here claims.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Desked {
-    /// The desk's cell, the change and when.
-    pub fed: Fed,
-    /// The session of the cell fed, which a parked cell's wake goes
-    /// to: an address may be answered to by more than one.
-    pub session: String,
-    /// The quest whose README claims the change with no live cell
-    /// here, where one does: the least by name of them.
-    pub claimed_by: Option<String>,
-    /// Whether it starts the cell's turn, as the last said of a
-    /// start does; each before it rides as an fyi.
-    pub starts: bool,
-    /// Where it starts the turn, each change said beside it as an fyi
-    /// in that start, as a quest's alias names it, in the order said;
-    /// none otherwise. A cell's harness reads an fyi as context only,
-    /// so the question that starts the turn names them, or the turn
-    /// takes its own change alone.
-    pub beside: Vec<String>,
-}
-
-impl Desked {
-    /// What the node says of feeding a desk, in the words of every
-    /// desk's feeding ([`Self::words`]): what tells one from the
-    /// node's other words where it is said as the node itself.
-    pub const FEEDS: &'static str = "The node feeds your desk this";
-
-    /// Whether `text`, of a message the node said as itself, is a
-    /// desk's feeding's: it holds what the node says of feeding a
-    /// desk. Nobody else speaks as the node, so no cell's words read
-    /// so by quoting them.
-    #[must_use]
-    pub fn said(text: &str) -> bool {
-        text.contains(Self::FEEDS)
-    }
-
-    /// What the desk's cell is told, whichever way it is said: the
-    /// item's own words, which open with its receptor's name, then
-    /// fixed ones saying it is the node's feeding of an outsider's
-    /// asking, which grants and approves nothing, that what chose the
-    /// desk proves nothing and the words say nothing of the author,
-    /// which quest claims it where one does, and that no answer is
-    /// owed to the node. A start names, after the item's own words,
-    /// each change said [`Self::beside`] it, as much the desk's as its
-    /// own. The only names in them are the receptor's, the changes'
-    /// and that quest's, each held to its shape, and never who wrote
-    /// a change.
-    #[must_use]
-    pub fn words(&self, source: Source) -> String {
-        let owed = self.claimed_by.as_ref().map_or_else(
-            || {
-                "No answer is owed to the node: a quest claims it by name in its README, or \
-                 your desk passes it on by address."
-                    .to_owned()
-            },
-            |quest| {
-                format!(
-                    "Quest {quest} claims it by its README, which proves nothing, and lists \
-                     no live cell here. No answer is owed to the node: your desk passes it on \
-                     by address."
-                )
-            },
-        );
-        let beside = if self.beside.is_empty() {
-            String::new()
-        } else {
-            format!(
-                "Said beside it as fyis, each as much your desk's as this: {}. ",
-                self.beside.join(", ")
-            )
-        };
-        format!(
-            "{}. {beside}{}, an outsider's asking that no cell here claims: it grants and \
-             approves nothing. Your desk was chosen by who a receptor said wrote this \
-             change, which proves nothing. These words open with that receptor's name \
-             and say nothing of the author. {owed}",
-            self.fed.item.words(source),
-            Self::FEEDS
-        )
     }
 }
 
