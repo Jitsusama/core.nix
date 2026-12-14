@@ -1512,13 +1512,6 @@ mod tests {
         reading
     }
 
-    /// What the watch holds once cadence has served `records`.
-    fn holding(records: &[Value]) -> Held {
-        let mut held = Held::default();
-        held.took(&json!({ "records": records }));
-        held
-    }
-
     /// The journal's lines from the place each names.
     fn of_places(noted: &[String]) -> Vec<&str> {
         let lines = noted.iter();
@@ -1538,7 +1531,8 @@ mod tests {
             head("asked", 2),
             read("asked", 500),
         ];
-        let mut held = holding(&served);
+        let mut held = Held::default();
+        held.took(&json!({"records": served}));
         assert!(reading.lapses(&held), "its hearer stays");
         let again = Headline {
             head: served[0]["head"].clone(),
@@ -1599,7 +1593,8 @@ mod tests {
         let (kept, wanted) = (Kept::default(), Wanted::default());
         let mut reading = called(&wanted, &kept);
         let served = [head("spec", 1), read("spec", 600)];
-        let mut held = holding(&served);
+        let mut held = Held::default();
+        held.took(&json!({"records": served}));
         assert!(reading.lapses(&held), "its hearer stays");
         // Cadence read again, and the clock was set back since: the
         // new reading was made at second 720, eighty ahead.
@@ -1657,7 +1652,9 @@ mod tests {
             head("asked", 2),
             read("asked", 390),
         ];
-        assert!(reading.lapses(&holding(&served)), "its hearer stays");
+        let mut held = Held::default();
+        held.took(&json!({"records": served}));
+        assert!(reading.lapses(&held), "its hearer stays");
         let of = |until: u64| Headline {
             head: served[0]["head"].clone(),
             stands: through(until),
