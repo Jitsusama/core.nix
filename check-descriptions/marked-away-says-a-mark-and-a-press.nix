@@ -41,7 +41,9 @@
   mark said since, is a refusal with the door's line, and only a program that failed and a
   door gone let the same coming back ask again, never a 2 the door says under its name,
   a minute after
-  its ask, then two, four and so on, an hour at most; and what the journal says of that
+  the minute its ask ended in began, then two, four and so on, an hour at most, the count
+  of those kept for one coming back and begun anew for another; and what the journal
+  says of that
   names his keys and never a press, and says that the ask was made bare where say-back's
-  line of that stands on stderr and only there
+  line of that stands on stderr, under another line of say-back's too, and only there
 ''

@@ -158,17 +158,29 @@ function bare(err) {
     return String(err ?? "").split("\n").some(one => BARE.test(one.trim())) ? BARELY : "";
 }
 
-// From when the same coming back may ask again, its ask at `asked`
-// having been the `tries`th in a row to end so: a minute on, then two,
-// four, and so on to an hour at most. Timed from the ask and not from
-// its end, a tick's ask was asked again two ticks on and not one; and
-// with a minute between each, a door broken for good was started, and
-// the journal told so, at every minute he typed (a council,
-// 2026-12-14).
+// From when the same coming back may ask again, its ask having ended
+// at `ended`, the `tries`th in a row to end so: a minute on from the
+// start of the minute it ended in, then two, four, and so on to an
+// hour at most. With a minute between each, a door broken for good
+// was started, and the journal told so, at every minute he typed (a
+// council, 2026-12-14). It runs from the minute's start so that the
+// tick after a tick's ask asks again however soon in its minute it
+// is handled: run from the ask to the millisecond, that tick asked
+// only where it was handled no sooner than the last, and run from
+// the ask at all, a door slower to fail than it was left was asked
+// again the moment it ended (a council, 2026-12-14).
 const AGAIN_AT_MOST = 60 * MINUTE;
-function leftTo(asked, tries) {
+function leftTo(ended, tries) {
     const doubled = MINUTE * 2 ** (Math.max(tries, 1) - 1);
-    return asked + Math.min(AGAIN_AT_MOST, doubled);
+    return Math.floor(ended / MINUTE) * MINUTE + Math.min(AGAIN_AT_MOST, doubled);
+}
+
+// How many asks in a row ended so (`tries`) as his keys, back in use
+// since `since`, ask again: counted on for the coming back last asked
+// for (`asked`), and from none for another, whose first failure is
+// left a minute as any first is.
+function tried(tries, since, asked) {
+    return since === asked ? tries : 0;
 }
 
 // Since when his keys have been back in use, where at `now` that says
