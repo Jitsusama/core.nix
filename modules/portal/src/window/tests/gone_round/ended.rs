@@ -303,20 +303,108 @@ fn an_end_the_node_says_while_the_window_waits_on_it_is_one_he_watched() {
     assert_eq!(counted(&mut opened), "", "an end he watched is counted");
 }
 
-/// A session that begins again too late for the window's wait is
-/// held by its node again all the same, and its next end comes
-/// while he is on another buffer: the window turned from that
-/// buffer once, and this end is still none he watched.
-#[test]
-fn a_session_that_began_again_late_and_ends_behind_him_is_said_and_counted() {
+/// A clock that stands a minute into 2027.
+fn a_minute_in() -> i64 {
+    crate::cells::seconds("2027-01-01T00:01:00Z").unwrap_or_default()
+}
+
+/// A window by that clock that turned to the gate from the second
+/// of its buffers, whose session ended as 2027 began and did not
+/// begin again inside the window's minute; the line's counts are
+/// marked.
+fn turned_from_one_that_ended() -> Opened {
     let mut opened = on_rooms_that_end_with(0);
     opened.window.theme = marked();
+    opened.window.clock = a_minute_in;
     let closed = naming::its_join_ends_for_good(&mut opened);
     assert_eq!(closed, None, "the window closed as its join ended");
     opened.until("opening Gate on a Room");
     opened.hears_joined("GATE01", "echo the gate again; sleep 30");
     opened.until("the gate again");
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    opened
+}
+
+/// The end he watched is the one the node puts no more than half
+/// a minute past the end of the join the window turned from, by
+/// this machine's clock: a second more and it is another end.
+#[test]
+fn an_end_is_the_one_he_watched_up_to_thirty_seconds_past_its_join_s_end() {
+    for (second, counts) in [("30", ""), ("31", "# 1")] {
+        let mut opened = turned_from_one_that_ended();
+        lets_go(&mut opened, &["ROOMS1"]);
+        let at = format!("2027-01-01T00:00:{second}.000Z");
+        says_ended_at(&mut opened, &["ROOMS1"], &at);
+        let counted = counted(&mut opened);
+        assert_eq!(counted, counts, "an end {second} s past its join's");
+    }
+}
+
+/// A join that ends by his own word to close its cell is waited
+/// for by nothing, and the window turns from it at once: the end
+/// he watched is still the one the node puts no more than half a
+/// minute past that, by this machine's clock.
+#[test]
+fn an_end_by_his_word_is_the_one_he_watched_up_to_thirty_seconds_past_it() {
+    for (second, counts) in [("30", ""), ("31", "# 1")] {
+        let mut opened = on_rooms_that_end_with(0);
+        opened.window.theme = marked();
+        opened.window.clock = a_minute_in;
+        naming::closes_the_rooms_he_is_on(&mut opened);
+        opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+        opened.until("the gate again");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        lets_go(&mut opened, &["ROOMS1"]);
+        let at = format!("2027-01-01T00:01:{second}.000Z");
+        says_ended_at(&mut opened, &["ROOMS1"], &at);
+        let counted = counted(&mut opened);
+        assert_eq!(counted, counts, "an end {second} s past his word");
+    }
+}
+
+/// A buffer the window turned from as its session ended is none
+/// it turns to again. One he has opened himself since is as any
+/// other: the session beside it that ends is waited for, where a
+/// window with no buffer to turn to would end with it.
+#[test]
+fn a_buffer_he_opens_again_is_one_the_window_may_turn_to() {
+    let mut opened = turned_from_one_that_ended();
+    opened.asked();
+    runs(&mut opened, "b 2");
+    asked_for_and_shown(&mut opened, "ROOMS1");
+    runs(&mut opened, "b 1");
+    let asked = opened.asked();
+    assert_eq!(asked, ["join GATE01"], "the gate wasn't asked for");
+    opened.hears_joined("GATE01", "echo the gate thrice; read -r go; exit 0");
+    opened.until("the gate thrice");
+    opened.window.joined.write(b"\n".to_vec());
+    let (_, ended) = opened.until("Gate on a Room ended");
+    assert_eq!(ended, None, "it had no buffer left to turn to");
+}
+
+/// The row said that the session ended as the wait for it began.
+/// Once a key of his has cleared that, the node's word of the
+/// same end is said on no row again, and is none to count.
+#[test]
+fn an_end_said_as_its_wait_began_is_said_on_no_row_again() {
+    let mut opened = on_rooms_that_end_with(0);
+    naming::its_join_ends(&mut opened);
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(opened.window.modes.note, None, "Escape left a note");
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    let said = opened.window.modes.note.clone();
+    assert_eq!(said, None, "an end he is watching, said again");
+    assert_eq!(opened.window.unlooked(), 0, "and counted");
+}
+
+/// A session that begins again too late for the window's wait is
+/// held by its node again all the same, and its next end comes
+/// while he is on another buffer: the window turned from that
+/// buffer once, and this end is still none he watched.
+#[test]
+fn a_session_that_began_again_late_and_ends_behind_him_is_said_and_counted() {
+    let mut opened = turned_from_one_that_ended();
     // The node held that cell throughout, its session begun
     // again, and lets it go years after the window turned.
     lets_go(&mut opened, &["ROOMS1"]);
