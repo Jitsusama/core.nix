@@ -27740,8 +27740,8 @@ mod tests {
     mod stands_asked;
     // And a machine that holds this one off for a while.
     mod held_off;
-    // Kept apart for the same reason: a machine that keeps which one
-    // made it.
+    // And steers that wake no session, then a machine that keeps its maker.
+    mod left_asleep;
     mod makers;
     // And the machines made for agents, asked of by either word.
     mod agent_machines;
