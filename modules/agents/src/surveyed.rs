@@ -744,51 +744,6 @@ mod tests {
     }
 
     #[test]
-    fn the_tops_machines_drawer_says_rent_today_and_this_month_and_folds_its_notes() {
-        let records = made(
-            &contract::inputs(),
-            &["mycelium", "drawer:mycelium:machines"],
-        );
-        let row = &keyed(&records, "row:mycelium:machines")["row"];
-        assert_eq!(
-            row["side"][2],
-            json!({"said": "about $4.94 an hour", "keep": 0}),
-            "the row says the realm's rate last, in spend-watch's own words"
-        );
-        assert_eq!(row["drawer"], json!("drawer:mycelium:machines"));
-        let drawer = &keyed(&records, "drawer:mycelium:machines")["drawer"];
-        assert_eq!(
-            drawer["facts"],
-            json!([
-                {"name": "Machines",
-                    "said": "5 hold cells \u{b7} 37% of 400 cores \u{b7} about $4.94 an hour"},
-                {"name": "Rent Today", "said": "about $72"},
-                {"name": "Rent This Month", "said": "about $1,404"},
-            ]),
-            "the drawer says what the row has no room for"
-        );
-        let note = |said: &str| json!({"name": "Note", "said": said, "words": true});
-        assert_eq!(
-            drawer["nerd"],
-            json!([
-                note(
-                    "Priced by a table of rates and not read from a bill, so every figure is about."
-                ),
-                note(
-                    "A machine that started or stopped between two samples counts half that span."
-                ),
-            ]),
-            "what the figures leave out is folded away, each note whole and on no row"
-        );
-        let homes = made(&contract::inputs(), &["summary:mycelium"]);
-        let summary = &keyed(&homes, "summary:mycelium")["summary"]["drawer"]["facts"];
-        assert!(
-            !summary.to_string().contains("Rent"),
-            "Home's says the rate once, in Machines' own line: {summary}"
-        );
-    }
-
-    #[test]
     fn notes_alone_earn_machines_its_drawer_on_the_top() {
         let inputs = contract::inputs_but(|realm| {
             realm["spend"]["rent"]["said"] = json!({"rate": "", "today": "", "month": ""});
@@ -881,11 +836,6 @@ mod tests {
             "drawer:machine:heron",
             "footprint",
         ];
-        let fresh = said(&contract::inputs(), &places);
-        assert!(
-            fresh.contains("about $4.94 an hour"),
-            "read now, it is said"
-        );
         let stale = contract::inputs_but(|realm| {
             realm["spend"]["rent"]["seen"] = json!("2026-12-14T10:59:59Z");
         });
@@ -897,10 +847,9 @@ mod tests {
         let mut shared = contract::inputs();
         shared.sharing = true;
         // Stale, Machines' drawer is made, and is where a figure would hide.
-        let lapsed = said(
-            &stale,
-            &[&places[..], &["drawer:mycelium:machines"]].concat(),
-        );
+        let whole = [&places[..], &["drawer:mycelium:machines"]].concat();
+        let fresh = said(&contract::inputs(), &whole);
+        let lapsed = said(&stale, &whole);
         let figures = [
             "about $",
             "an hour",
@@ -912,8 +861,22 @@ mod tests {
         ];
         for figure in figures {
             assert!(
+                fresh.contains(figure),
+                "read now, {figure} is said: {fresh}"
+            );
+            assert!(
                 !lapsed.contains(figure),
                 "stale, nothing says {figure}: {lapsed}"
+            );
+        }
+        // A lent machine's own row says its cost unread, never its cells'
+        // spend alone, which would read as a machine that costs nothing.
+        for (why, inputs) in [("stale", &stale), ("absent", &absent)] {
+            let page = made(inputs, &["machine/heron"]);
+            assert_eq!(
+                keyed(&page, "row:machine/heron:spend")["row"]["side"][0],
+                json!({"said": "\u{2026}", "keep": 3}),
+                "{why}, a lent machine's rent reads unread"
             );
         }
         let cases = [("absent", absent), ("shared", shared)];

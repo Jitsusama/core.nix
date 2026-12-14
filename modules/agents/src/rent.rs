@@ -72,11 +72,15 @@ impl<'a> Rent<'a> {
     /// What spend-watch says its figures leave out, where it holds
     /// rent that is no reading of now: the notes alone, which say why
     /// while spend-watch still runs, and none where it holds no rent
-    /// at all.
+    /// at all. A watch on hold that writes no rent is one built before
+    /// rent was marked unread, so its rent is unread too and it has no
+    /// note to give (modules/spend-watch/AGENTS.md, Rent).
     #[must_use]
     pub fn lapsed(spend: Option<&Value>, now_ms: i64) -> Option<Vec<String>> {
-        let rent = held(spend)?;
-        (!of_now(rent, now_ms)).then(|| notes(rent))
+        match held(spend) {
+            Some(rent) => (!of_now(rent, now_ms)).then(|| notes(rent)),
+            None => spend.is_some_and(on_hold).then(Vec::new),
+        }
     }
 
     /// One of the whole's figures in spend-watch's own words, where it
@@ -123,6 +127,14 @@ impl<'a> Rent<'a> {
 /// The rent `spend` holds, spend-watch's collection, where it holds any.
 fn held(spend: Option<&Value>) -> Option<&Value> {
     spend?.get("rent").filter(|rent| rent.is_object())
+}
+
+/// Whether `spend` is the collection a spend-watch on hold writes: its
+/// findings hold the one line keyed `held`
+/// (modules/spend-watch/src/collection.rs).
+fn on_hold(spend: &Value) -> bool {
+    let findings = spend["findings"].as_array();
+    findings.is_some_and(|said| said.iter().any(|one| one["key"] == "held"))
 }
 
 /// Whether `rent`'s last sample is within the hour of `now_ms`, and
@@ -221,7 +233,7 @@ mod tests {
             "over an hour old, as a watch that stopped leaves it; further ahead than two \
              clocks differ; no sample read; a time that doesn't read"
         );
-        let stamped = json!({"rent": {"seen": NOW}});
+        let stamped = json!({"rent": {"seen": NOW, "hours": [4.94]}});
         assert!(
             Rent::read(Some(&stamped), NOW).is_none() && Rent::read(None, NOW).is_none(),
             "a count where spend-watch writes a time is no time, and no file is no rent"
@@ -252,6 +264,41 @@ mod tests {
         assert!(
             Rent::read(Some(&marked), NOW).is_some(),
             "only the mark as spend-watch writes it, a true, says so"
+        );
+        // Rent as spend-watch writes it on hold and where its hours can't
+        // be summed (modules/spend-watch/src/rent_kept.rs's `none_read`).
+        let unsummed = json!({"rent": {
+            "unread": true, "rate": null, "today": 0.0, "month": 0.0, "hours": [],
+            "machines": {}, "loose": 0.0, "seen": "", "from": "",
+            "said": {"rate": "", "today": "", "month": ""},
+            "notes": ["spend-watch is on hold while a newer one keeps its history."],
+        }});
+        assert_eq!(
+            (
+                Rent::read(Some(&unsummed), NOW).is_some(),
+                lapsed(&unsummed)
+            ),
+            (
+                false,
+                Some(vec![
+                    "spend-watch is on hold while a newer one keeps its history.".to_owned()
+                ])
+            ),
+            "unread rent as spend-watch writes it is no figure, and its note says why"
+        );
+        // A watch from before the mark writes no rent on hold: only its
+        // one finding says it holds.
+        let on_hold = json!({"findings": [{"key": "held", "name": "Watch on hold"}]});
+        let renting_none = json!({"findings": [{"key": "cap", "name": "Day's cap"}]});
+        assert_eq!(
+            [
+                lapsed(&on_hold),
+                lapsed(&renting_none),
+                lapsed(&json!({"today": "$612"}))
+            ],
+            [Some(Vec::new()), None, None],
+            "a watch on hold that writes no rent holds it unread, with no note; one that \
+             passes and writes none rents nothing"
         );
         for hours in [json!([]), json!(null), json!(4.94)] {
             let mut bare = spend("2026-12-14T11:48:10Z");

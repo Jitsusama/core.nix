@@ -404,7 +404,7 @@ Eight rows of kind `part`, ids `cells`, `networks`, `machines`, `spend`,
 | Cells          | how many need him (alert; left out at none), moving, live           | strip: the cells by standing            |
 | Networks       | how many have a cell moving, of how many                            | strip: networks by worst standing       |
 | Machines       | how many hold cells, the busy share of the ready cores, their rent  | bar: the busy share                     |
-| AI Spend       | today's sum of model calls and rent, against the usual, a budget    | spark: the last twenty hours            |
+| AI Spend       | today's sum of model calls, against the usual, a budget             | spark: the last twenty hours            |
 | Footprint      | cores busy, disk held, traffic a day                                | spark: cores busy, twenty readings      |
 | Health         | "all well", else the two worst checks and how many more             | strip: a reading a check, when not well |
 | Landed         | how many today                                                      | spark: landings a day, twenty days      |
@@ -779,10 +779,16 @@ now, no
 figure of it is said anywhere, and never a zero: Machines on the top
 then gives the fact Rent saying "…", to its drawer and to Home's, and
 folds spend-watch's notes under it in its own drawer as `nerd`; they
-say why while spend-watch still runs. Where the collection holds no
-rent, or the screen is shared, nothing of it is said at all; a
-spend-watch built before it marked rent unread writes none on hold,
-and so reads as holding none.
+say why while spend-watch still runs. A spend-watch built before it
+marked rent unread writes none on hold, which only its one finding,
+keyed `held`, tells: that is rent unread too, with no note to fold.
+Where the collection holds no rent otherwise, or the screen is shared,
+no word of rent is said at all, and a lent machine's AI Spend still
+opens on "…", what it costs being unread. The same old build writes
+none on a pass whose hours it can't sum, which no row tells, and so
+reads as renting nothing.
+AI Spend's own day holds none of rent: spend-watch sums rent beside the
+bill, and it joins no budget.
 Every amount is said as about, to the cent under ten dollars, and one
 under half a cent is not said.
 
