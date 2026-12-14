@@ -538,51 +538,58 @@ mod tests {
     #[test]
     fn a_headline_is_read_only_within_the_seconds_cadence_says_its_reading_stands() {
         let mut inputs = contract::inputs();
+        // Open work unread, so Asked For says what cadence counts alone.
+        inputs.measured.open_work = None;
         let said = |inputs: &crate::inputs::Inputs| {
             let records = made(inputs, &["health"]);
-            let mut rows = records.iter();
-            let row = rows.find(|record| record["key"] == "row:health:spec");
-            row.expect("Spec has its row")["row"]["side"][0]["said"].clone()
+            ["spec", "asked"].map(|check| {
+                let key = format!("row:health:{check}");
+                let mut rows = records.iter();
+                let row = rows.find(|record| record["key"] == key.as_str());
+                row.expect("the check has its row")["row"]["side"][0]["said"].clone()
+            })
         };
         let this_second = u64::try_from(contract::now_ms() / 1000);
         let this_second = this_second.expect("the realm's moment is past the epoch");
         let span = |made: u64, until: u64| Stands::Span { made, until };
-        let spec = json!({"key": "head:spec", "said": "2 out", "out": 2, "unread": false});
-        for (stands, reads, why) in [
+        let heads = [
             (
-                span(this_second - 60, this_second),
-                "2 out of spec",
-                "its last second",
+                "spec",
+                json!({"key": "head:spec", "said": "2 out", "out": 2, "unread": false}),
             ),
             (
+                "asked",
+                json!({"key": "head:asked", "open": 7, "off": 4, "unread": false}),
+            ),
+        ];
+        let read = ["2 out of spec", "4 with no one on it"];
+        for (stands, reads, why) in [
+            (span(this_second - 60, this_second), true, "its last second"),
+            (
                 span(this_second, this_second + 60),
-                "2 out of spec",
+                true,
                 "its first second",
             ),
             (
                 span(this_second - 60, this_second - 1),
-                "\u{2026}",
-                "a second past it",
+                false,
+                "a second past",
             ),
-            (
-                span(this_second + 1, this_second + 60),
-                "\u{2026}",
-                "made ahead of this clock",
-            ),
-            (Stands::Never, "\u{2026}", "served with no reading"),
-            (Stands::Watched, "2 out of spec", "an older cadence's"),
+            (span(this_second + 1, this_second + 60), false, "made ahead"),
+            (Stands::Never, false, "served with no reading"),
+            (Stands::Watched, true, "an older cadence's"),
         ] {
-            let told = Headline {
-                head: spec.clone(),
-                stands,
-            };
-            let told = Told::Cadence(Said::Head("spec", Some(told)));
-            inputs.measured.hear(told, Instant::now());
+            for (place, head) in &heads {
+                let head = head.clone();
+                let told = Said::Head(place, Some(Headline { head, stands }));
+                inputs.measured.hear(Told::Cadence(told), Instant::now());
+            }
             assert_eq!(
                 said(&inputs),
-                json!(reads),
+                read.map(|read| json!(if reads { read } else { "\u{2026}" })),
                 "a headline is a reading of now, its watch held, only from the second its \
-                 reading was made through the second it stands until: {why}"
+                 reading was made through the second it stands until, Spec's and Asked \
+                 For's alike: {why}"
             );
         }
     }

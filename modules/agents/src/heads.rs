@@ -305,7 +305,10 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
                     }
                 }
                 Next::Nothing => {}
-                Next::Older(_) if self.reads => return Ended::Older,
+                // An older cadence refuses the watch itself, before any
+                // answer: one that has answered this watch keeps the
+                // kind, and its refusal is no leave to read undated.
+                Next::Older(_) if self.reads && !answered => return Ended::Older,
                 // Asked for its headlines alone, a kind it doesn't keep
                 // is a refusal as any other.
                 Next::Older(why) | Next::End(why) => return Ended::Broke(why),
@@ -374,7 +377,8 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
             (self.journal)(&format!(
                 "agents: cadence-spec at {socket} serves no record of when its headlines \
                  were read, so Health's Spec and what cadence counts in Asked For are taken \
-                 as readings of now for as long as its watch is held"
+                 as readings of now for as long as its watch is held; one brought up to \
+                 date is read by those records from its next watch"
             ));
         }
     }
@@ -513,17 +517,17 @@ mod tests {
     }
 
     /// Cadence's record of when `place`'s headline was read, standing
-    /// through the second `until` as Spec's does, six minutes and ten
-    /// seconds from its making.
+    /// through the second `until` as Spec's does, six minutes and
+    /// twenty seconds from its making.
     fn read(place: &str, until: u64) -> Value {
         let key = format!("read:{place}");
         json!({"key": key, "kind": "read", "read": {"key": key, "place": place,
-            "made": until - 370, "until": until}})
+            "made": until - 380, "until": until}})
     }
 
     /// How long a headline stands beside the record [`read`] makes.
     fn through(until: u64) -> Stands {
-        let made = until - 370;
+        let made = until - 380;
         Stands::Span { made, until }
     }
 
@@ -1073,11 +1077,36 @@ mod tests {
         };
         let read = standing(through(900));
         assert_eq!(
-            [529_999, 530_000, 900_999, 901_000, -1].map(|now_ms| read.of_now(now_ms).is_some()),
-            [false, true, true, false, false],
+            [519_999, 520_000, 900_999, 901_000].map(|now_ms| read.of_now(now_ms).is_some()),
+            [false, true, true, false],
             "from the second it was made through the whole of the second cadence says, by \
-             this daemon's clock: not before it, as a clock set back since reads, not a \
-             second past it, and not by a clock behind the epoch"
+             this daemon's clock: not before it, as a clock set back since reads, and not \
+             a second past it"
+        );
+        let unmade = Stands::Span { made: 0, until: 0 };
+        assert_eq!(
+            [0, -1].map(|now_ms| standing(unmade).of_now(now_ms).is_some()),
+            [true, false],
+            "a clock behind the epoch is no second, the epoch's own least of all"
+        );
+        let by = |read: Value| Stands::by(Some(&read));
+        assert_eq!(
+            [
+                by(json!({"made": 5, "until": 9})),
+                by(json!({"made": 5})),
+                by(json!({"made": 5, "until": 9.5})),
+                by(json!({"made": -5, "until": 9})),
+                Stands::by(None),
+            ],
+            [
+                Stands::Span { made: 5, until: 9 },
+                Stands::Never,
+                Stands::Never,
+                Stands::Never,
+                Stands::Never
+            ],
+            "a reading stands by its two whole seconds, and one that says either as \
+             anything else, or isn't there, stands at no time"
         );
         assert_eq!(
             standing(Stands::Never).of_now(0),
@@ -1136,7 +1165,12 @@ mod tests {
         ] {
             sent(&mut cadence, &answer);
         }
-        let gone_unread = |one: &Said| matches!(one, Said::Head("spec", Some(told)) if told.head["unread"] == true);
+        let gone_unread = |one: &Said| {
+            let Said::Head("spec", Some(served)) = one else {
+                return false;
+            };
+            served.head["unread"] == true
+        };
         let (ended, said) = watched_reading(lines, gone_unread);
         assert_eq!(ended, Ended::Gone, "held until its hearer goes");
         assert_eq!(
@@ -1197,7 +1231,9 @@ mod tests {
 
     #[test]
     fn an_older_cadence_is_asked_for_its_headlines_alone_and_read_while_its_watch_is_held() {
-        let stood = followed("older", PACE, SOCKET);
+        // At the follower's own pace: nothing here waits one out, and a
+        // short one would have a loaded machine's stall said unanswered.
+        let stood = followed("older", holds::PACE, SOCKET);
         shown(&stood.shows);
         let (mut answering, asks) = accepted(&stood.cadence);
         let mut asks = asks.lines();
@@ -1229,6 +1265,53 @@ mod tests {
         assert!(
             line.contains("serves no record of when its headlines were read"),
             "which says what it can't tell: {line}"
+        );
+    }
+
+    #[test]
+    fn an_older_cadence_is_said_once_and_asked_for_its_readings_again_at_each_watch() {
+        let noted = std::cell::RefCell::new(Vec::new());
+        let shows = Wanted::default();
+        let note = |line: &str| noted.borrow_mut().push(line.to_owned());
+        let mut follower = follower(&shows, |_| true, note);
+        follower.undated();
+        // Its headlines alone answered: still the older one.
+        follower.answers();
+        follower.undated();
+        follower.reads = true;
+        follower.answers();
+        follower.undated();
+        drop(follower);
+        let noted = noted.into_inner();
+        assert_eq!(
+            noted.len(),
+            2,
+            "said once while its watches serve headlines alone, and again only after a \
+             watch that served the readings: {noted:?}"
+        );
+        let stood = followed("older-again", PACE, SOCKET);
+        shown(&stood.shows);
+        let unknown = json!({"id": 2, "error": {"code": "unknown-kind"}});
+        let mut kinds = Vec::new();
+        for older in [true, false, false] {
+            let (mut answering, asks) = accepted(&stood.cadence);
+            let watch = asks.lines().nth(1).expect("a watch").expect("its line");
+            let watch: Value = serde_json::from_str(&watch).expect("a watch in JSON");
+            kinds.push(watch["kind"].clone());
+            if older {
+                writeln!(answering, "{unknown}").expect("the watch refused");
+            }
+            // Dropped here, the watch ends as cadence hanging up.
+        }
+        assert_eq!(
+            kinds,
+            [
+                json!(["head", "read"]),
+                json!("head"),
+                json!(["head", "read"])
+            ],
+            "refused, its headlines alone are asked for at once; the watch after that \
+             names the readings again, so a cadence brought up to date is read by them"
         );
     }
 }

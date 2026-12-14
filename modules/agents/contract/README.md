@@ -1020,8 +1020,9 @@ whose `until` is the last second, by the clock on the wall, that
 cadence itself lets that reading stand. A headline is a reading of now
 only where it says `unread` is false, its `read:<place>` came with it
 and the daemon's own clock is at or after that record's `made` and at
-or before its `until`, judged each time a place is made; otherwise its
-check says "…". So one a hung
+or before its `until`, judged each time a place is made; otherwise it
+is no reading, so Spec says "…" and Asked For says what open work
+alone counts, or "…" where that is unread or says none. So one a hung
 cadence-spec stopped renewing, its socket still open, or one from
 before the machine slept, turns unread once its `until` has passed:
 minutes, the span cadence gives a reading with its deadlines and a
@@ -1029,8 +1030,11 @@ few seconds of slack, taken as cadence-spec writes it and worked out
 nowhere here. A cadence-spec from before it served that kind refuses a watch
 that names it; its headlines alone are then watched, and each is read
 as it stands for as long as the watch is held, which the journal is
-told once. A clock set back leaves both seconds ahead, so the
-headline is unread until cadence-spec reads again.
+told once. A clock set back past a reading's making leaves both
+seconds ahead, so the headline is unread until cadence-spec reads
+again or the clock reaches that second; set back by less, the reading
+stands that much longer than cadence meant. A reading that lapses
+while the watch is held is said nowhere in the journal.
 
 Why the watch isn't read is said in the daemon's journal, once for
 each cause and once as it answers again: cadence not there, its
