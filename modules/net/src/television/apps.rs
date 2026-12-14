@@ -412,7 +412,8 @@ fn asked_in_turn<'a>(
 /// looks are a few asks. Otherwise the apps the TV said it has are asked,
 /// but those the first round heard of; or, at the first look and the
 /// `RESWEEP`th since, every one net knows, which says which it has, as
-/// at each look a power of two since the TV first said it has none.
+/// at each look a power of two since the TV first said it has none, or
+/// while it owns to none and holds only a cut-short sweep's asks.
 /// So a TV showing an input asks after its own apps each minute, not
 /// after every app net knows. An app the TV didn't say either way, in
 /// time or at all, is kept among its own and asked again, in the second
@@ -464,6 +465,10 @@ fn looked_by<'a>(
             };
             (again, next)
         }
+        // One owning to no app, holding only a cut-short sweep's asks, is
+        // swept whole at the same doubling gaps, so a TV that timed out on
+        // one just after it woke is found within minutes, not the hour.
+        Some(_) if !last.owned && next < RESWEEP && next.is_power_of_two() => (ids.to_vec(), next),
         Some(installed) if next < RESWEEP => {
             let has = |id: &&str| installed.iter().any(|one| one == id);
             (ids.iter().copied().filter(has).collect::<Vec<_>>(), next)
@@ -542,7 +547,7 @@ impl Screens {
     /// Asks each TV in `televisions` that answered this minute as itself,
     /// saying it's on, which app is on its screen, through `look`, and
     /// sets it as the TV's app; answers the lines to say of it. While the
-    /// round is met as `away` (the daemon's `Hearing::round`), whatever
+    /// round is met as `away` (the daemon's `Home::round`), whatever
     /// answers at a TV's address is a stranger's, so none is asked and every screen is
     /// forgotten. A TV in standby, silent, gone, or answering with
     /// another's hardware address is asked nothing and forgotten, so the
@@ -551,9 +556,10 @@ impl Screens {
     /// keeps its last look, so the next asks after the same apps first.
     /// Where it keeps apps as its own, the look counts toward the hourly
     /// sweep, so a TV that says nothing of those few is asked after every
-    /// one within the hour; where it owned to none, a failed look isn't
-    /// counted, since that count is when it's next swept, and a look
-    /// failing at a doubling would spend the sweep until the next.
+    /// one within the hour, as does one holding a cut-short sweep's asks;
+    /// where it owned to none and holds none, a failed look isn't counted,
+    /// since that count is when it's next swept, and a look failing at a
+    /// doubling would spend the sweep until the next.
     pub fn look(
         &mut self,
         televisions: &mut [samsung::Asked],

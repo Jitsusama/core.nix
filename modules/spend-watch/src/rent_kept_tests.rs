@@ -134,7 +134,9 @@ fn rent_is_summed_from_the_spans_between_samples() {
 
 // Two samples more than an hour apart say nothing of what ran between
 // them: the span counts nothing and is said as minutes unseen, and a
-// list last read over an hour ago says no rate now.
+// list last read over an hour ago says no rate now. Each machine of
+// it goes on saying its own rate, under the stamp of that last list,
+// which is the one handle a reader of a machine's rate has on it.
 #[test]
 fn a_gap_past_an_hour_counts_nothing_and_is_said() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -148,6 +150,12 @@ fn a_gap_past_an_hour_counts_nothing_and_is_said() {
         (rent.rate, round(rent.today), rent.said.rate.as_str()),
         (None, 0.583, ""),
         "a span past an hour was counted, or a list long unread said a rate now"
+    );
+    let own: Vec<f64> = rent.machines.values().map(|one| one.rate).collect();
+    assert_eq!(
+        (own, rent.seen.as_str()),
+        (vec![3.0], "2026-10-14T13:00:00Z"),
+        "a list long unread didn't go on saying each machine's own rate under its stamp"
     );
     let said = rent.notes.join(" ");
     assert!(
