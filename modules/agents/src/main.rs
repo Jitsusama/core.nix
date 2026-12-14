@@ -549,7 +549,8 @@ fn follow_files(paths: &Paths, to: mpsc::Sender<Heard>) -> Result<(), Failure> {
 
 /// What the daemon's socket answers by, as `serve` wires `answers`: what
 /// serves its own asks, unpressed, with the places' among them, what
-/// keeps the places' own (asks.rs), and the answers a press is given.
+/// keeps the places' own (asks.rs), and the answers a press is given,
+/// each keeping whom he spoke to.
 fn answered_by(
     answers: Answers,
     (kept, node): (&Path, Option<&Path>),
@@ -558,7 +559,8 @@ fn answered_by(
     let unpressed = Arc::clone(&answers);
     let own: Own = Box::new(move |said| unpressed(said, None));
     let (shared, asks) = asks::shared(DOMAIN, own, (kept, node), to);
-    (shared, asks, answers)
+    let pressed = asks.pressing(answers);
+    (shared, asks, pressed)
 }
 
 /// Serves the rows until the sources it hears from are gone.

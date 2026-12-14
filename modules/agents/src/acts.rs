@@ -202,9 +202,15 @@ fn pressed(socket: &Path, steer: &Value, surface: &str) -> Result<Value, Missed>
         "surface": surface}});
     writeln!(stream, "{ask}").map_err(unsent)?;
     let mut line = String::new();
-    BufReader::new(stream)
+    let read = BufReader::new(stream)
         .read_line(&mut line)
         .map_err(unanswered)?;
+    if read == 0 {
+        return Err(unanswered(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "it hung up before answering",
+        )));
+    }
     let reply: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
     if let Some(why) = reply["Err"].as_str() {
         return Ok(json!({"error": {"code": "refused", "message": why}}));
