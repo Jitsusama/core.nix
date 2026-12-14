@@ -1,15 +1,14 @@
 //! What keeps a rest honest once links rest: a rest goes with the way
 //! that waited on it, none is taken while something is asked of its
 //! machine, and a start that names a machine at rest dials it though
-//! its link also ended lately. VTE40Q's rows on the head that lets
-//! links rest (b3aa3ba7). And what a way in said its machine rests
-//! by goes with the way as it is taken out, though the way's words
-//! have moved since it began.
+//! its link also ended lately. And what a way in said its machine
+//! rests by goes with the way as it is taken out, though the way's
+//! words have moved since it began.
 
 use super::rests_more::{MACHINES, linking};
 use super::*;
 
-/// Why the node lets a link rest, as the row's rest is asked.
+/// Why the node lets a link rest, as these cases ask one.
 const WHY: &str = "nothing is on it, and a room beside names it";
 
 /// How often the log of this test's thread says `line`.
@@ -59,6 +58,15 @@ fn kept_way(dir: &Path) -> Way {
     }
 }
 
+/// Waits for a way's next dial, told on `dials`, as long as a test
+/// waits.
+async fn a_dial(dials: &mut mpsc::UnboundedReceiver<tokio::time::Instant>) {
+    let dial = tokio::time::timeout(PATIENCE, dials.recv()).await;
+    let said = crate::lines::said();
+    let came = matches!(dial, Ok(Some(_)));
+    assert!(came, "the way dials in time: {dial:?}, its log: {said:?}");
+}
+
 /// Waits until `holds`, as long as a test waits.
 async fn until_it(holds: impl Fn() -> bool, what: &str) {
     let waiting = async {
@@ -81,7 +89,7 @@ async fn until_it(holds: impl Fn() -> bool, what: &str) {
 async fn a_rest_goes_with_the_way_that_waited_on_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut way = kept_way(dir.path());
-    way.dials.recv().await.expect("the link is dialled");
+    a_dial(&mut way.dials).await;
     assert!(way.at_rest.ask("wren", WHY), "its rest is asked");
     let at_rest = way.at_rest.clone();
     until_it(
@@ -113,7 +121,7 @@ async fn a_rest_goes_with_the_way_that_waited_on_it() {
 async fn a_rest_asked_as_something_is_asked_of_the_machine_drops_no_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut way = kept_way(dir.path());
-    way.dials.recv().await.expect("the link is dialled");
+    a_dial(&mut way.dials).await;
     let asked = way.at_rest.asked_of("wren");
 
     assert!(way.at_rest.ask("wren", WHY), "its rest is asked");
@@ -245,7 +253,7 @@ async fn a_way_taken_out_as_its_machine_rests_forgets_the_rest_though_its_words_
         Whose::Given(named),
         || false,
     ));
-    dials.recv().await.expect("the link is dialled");
+    a_dial(&mut dials).await;
     rest_kept(&refusals()).await;
 
     moved.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -255,7 +263,7 @@ async fn a_way_taken_out_as_its_machine_rests_forgets_the_rest_though_its_words_
         .expect("named no more, its link ends")
         .expect("the link's task ends well");
 
-    assert!(matches!(ended, Linked::Unnamed), "as one nothing names");
+    assert_eq!(ended, Linked::Unnamed, "as one nothing names");
     assert_eq!(
         refusals().rested(&["into-wren".to_owned()]),
         None,
