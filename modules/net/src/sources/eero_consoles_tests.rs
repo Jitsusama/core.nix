@@ -27,22 +27,32 @@ fn dock_off_at(last: &str, at: &str) -> Value {
 const LATER: u64 = 1_794_087_507;
 const EARLIER: u64 = LATER - 5 * 86_400;
 
+/// The ids and times of the consoles listed off, and the addresses of
+/// the one on.
+type Folded = (Vec<(String, Option<u64>)>, Vec<String>);
+
 /// What eero's record reads as with a console named `Switch` docked
-/// since `joined`, where eero says, and `off` its rows off: the ids and
-/// times of the consoles listed off, and the docked console's addresses.
-fn docked_since(joined: Option<&str>, off: Value) -> (Vec<(String, Option<u64>)>, Vec<String>) {
-    let mut record = beside_a_switch_off("Switch", "game_console", true);
+/// since `joined`, where eero says, and `off` its rows off.
+fn docked_since(joined: Option<&str>, off: Value) -> Folded {
+    on_since(("Switch", "game_console", true), joined, off)
+}
+
+/// What eero's record reads as with a device on of a name and eero's
+/// kind, by a wire where it says so, since `joined`, and `off` the rows
+/// off.
+fn on_since((name, kind, wired): (&str, &str, bool), joined: Option<&str>, off: Value) -> Folded {
+    let mut record = beside_a_switch_off(name, kind, wired);
     record["devices"][0]["first_active"] = json!(joined);
     record["devices_off"] = off;
     let heard = read(Ok(record), 1_794_092_100, Some(0));
-    let docked = heard.devices.iter().find(|device| device.name == "Switch");
+    let on = heard.devices.iter().find(|device| device.name == name);
     (
         heard
             .offline
             .iter()
             .map(|off| (off.id.clone(), off.since))
             .collect(),
-        docked.map(|device| device.macs.clone()).unwrap_or_default(),
+        on.map(|device| device.macs.clone()).unwrap_or_default(),
     )
 }
 
@@ -115,10 +125,16 @@ fn a_docked_console_takes_the_wifi_address_last_on_latest_before_it_joined() {
             (vec![], docked("1d")),
         ),
         (
-            "a dock last on after it joined, taken as its own",
-            Some("2026-11-02T21:40:00Z"),
+            "a dock last on before it joined, taken as its own",
+            Some("2026-11-07T21:40:00Z"),
             json!([dock_off_at("1e", "2026-11-07T21:38:27.775Z")]),
             (vec![], docked("1e")),
+        ),
+        (
+            "a dock last on past ten minutes after it joined, a second's on a wire beside it",
+            Some("2026-11-02T21:40:00Z"),
+            json!([dock_off_at("1e", "2026-11-07T21:38:27.775Z")]),
+            (vec![off("1e", Some(LATER))], vec![switch_mac("01")]),
         ),
     ] {
         assert_eq!(
@@ -126,6 +142,41 @@ fn a_docked_console_takes_the_wifi_address_last_on_latest_before_it_joined() {
             want,
             "{case}: the docked console took another's address, or the one off was said \
              by another's time"
+        );
+    }
+}
+
+#[test]
+fn a_dock_off_goes_whenever_to_a_console_on_wifi_of_its_name_and_to_nothing_else_on() {
+    // A Steam Deck's Wi-Fi may stay joined while it's docked, so its dock
+    // is last on days after its Wi-Fi joined; only its name and kind tie
+    // the dock to it.
+    let kept_off = vec![(format!("mac:{}", switch_mac("1e")), Some(LATER))];
+    for (case, name, kind, want) in [
+        (
+            "a console of its name",
+            "Switch",
+            "game_console",
+            (vec![], vec![switch_mac("01"), switch_mac("1e")]),
+        ),
+        (
+            "a phone of its name",
+            "Switch",
+            "phone",
+            (kept_off.clone(), vec![switch_mac("01")]),
+        ),
+        (
+            "a console of another name",
+            "Switch 2",
+            "game_console",
+            (kept_off.clone(), vec![switch_mac("01")]),
+        ),
+    ] {
+        let dock = json!([dock_off_at("1e", "2026-11-07T21:38:27.775Z")]);
+        assert_eq!(
+            on_since((name, kind, false), Some("2026-11-02T21:40:00Z"), dock),
+            want,
+            "{case} on Wi-Fi took a dock off that isn't its, or left its own listed"
         );
     }
 }

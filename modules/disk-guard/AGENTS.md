@@ -622,7 +622,9 @@ or launchd, and [`home.nix`][2] the account's.
   its pass cleared it, and a writer was frozen at the step whose
   pass had brought its disk out of critically full, which that
   measure now spares it. The next step's measure moves from the
-  band the pass left. A pass counts among its measures the one it
+  band the pass left, and a step that can't measure the disk keeps
+  what the pass left until one can, so the writer stays spared. A
+  pass counts among its measures the one it
   begins by and the one after its last batch, so a pass that takes
   nothing still says what it found; a pass that is stopped, as one
   that gives way is, makes no measure after its last batch, since a

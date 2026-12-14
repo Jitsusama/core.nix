@@ -47,22 +47,25 @@ pub struct LastPass {
 
 impl Watched {
     /// Its room and its band as the status says them: as a pass of
-    /// this step left them where one measured, or as last said where
-    /// the step's measure failed, and as the step measured them
-    /// otherwise. None where nothing measured it.
+    /// this step left them where one measured, and as the step
+    /// measured them otherwise. None of a disk the step couldn't
+    /// measure, which is said as last measured (`told_by`).
     pub(in crate::daemon) fn as_left(&self) -> Option<(Space, Band)> {
-        self.left.or_else(|| Some((self.space?, self.band)))
+        let stepped = (self.space?, self.band);
+        Some(self.left.unwrap_or(stepped))
     }
 
-    /// The band a step's measure moves from: the one a pass of the
-    /// last step left, the newer and the one the status said, or the
-    /// last step's own. What that pass left is spent with this.
-    pub(in crate::daemon) fn moves_from(&mut self) -> Band {
+    /// Spends what a pass left for the band a step's measure moves
+    /// from: the one that pass left, the newer and the one the status
+    /// said, or the last step's own where none left one.
+    pub(in crate::daemon) fn spend_left(&mut self) -> Band {
         self.left.take().map_or(self.band, |(_, band)| band)
     }
 
-    /// Whether a pass of this step left it out of critically full, so
-    /// that nobody is frozen for it at this step.
+    /// Whether the last pass to measure it left it out of critically
+    /// full, so that nobody is frozen for it: at that pass's step, and
+    /// at each after it that can't measure the disk, whose band is
+    /// from before the pass.
     pub(in crate::daemon) fn left_eased(&self) -> bool {
         self.left
             .is_some_and(|(_, band)| band < Band::CriticallyFull)

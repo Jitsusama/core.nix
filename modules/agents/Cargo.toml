@@ -20,7 +20,7 @@ inotify = { version = "0.11", default-features = false }
 # own uid, so only the shell starts new work (src/asker.rs).
 libc = "0.2"
 # Dollars said as spend-watch says them, so a network's sum of its
-# sessions' spend reads as each of them does (src/network_drawer.rs), and
+# cells' spend reads as each of them does (src/network_page.rs), and
 # times sent as the shell words them.
 ready-rows = { path = "../ready-rows" }
 serde = { version = "1", features = ["derive"] }

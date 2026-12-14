@@ -376,6 +376,9 @@ export async function sealLoadedQuest(
 	if (!result.ok) {
 		return refuse(`${result.guidance}${told ? ` ${told}` : ""}`);
 	}
+	// Only a seal this session wrote is its own: one that found the quest
+	// sealed on disk already changed nothing, and another session sealed it.
+	if (result.changed && questId) state.sealedHere = questId;
 	// Cascade the seal so the quest leaves nothing live behind: drop
 	// the priority to the least prominent bucket and seal every
 	// still-active document to the same terminal stage. Drop the

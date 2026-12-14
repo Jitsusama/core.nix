@@ -287,25 +287,54 @@ fn unknown(dir: &Path) -> (Renting, History) {
     (renting, history)
 }
 
-// A file begun again is begun once: the pass that begins it keeps how
-// its last line opens, so the next knows the file, takes nothing and
-// writes nothing. It guards against a history a pass leaves as it
-// found it, which would begin the file again every pass, and against
-// one that counts again what the last sample counted.
+/// A pass and what it told the journal, the samples' path said as
+/// `samples`.
+fn told(history: &History, renting: &Renting) -> (Result<usize, String>, Vec<String>) {
+    let path = renting.samples.display().to_string();
+    let mut said = Vec::new();
+    let mut journal = |line: String| said.push(line.replace(&path, "samples"));
+    let counted = took(history, renting, NOW, MOST, &mut journal);
+    (counted, said)
+}
+
+/// What a pass says as it forgets where a reading had stopped, `place`
+/// bytes in: `what` became of the file, what comes `next`, and what is
+/// `counted` again.
+fn left(what: &str, place: u64, next: &str, counted: &str) -> Vec<String> {
+    let stopped = format!("where its reading had stopped {place} bytes in");
+    vec![format!("samples {what}, {stopped}: {next}; {counted}")]
+}
+
+const AGAIN: (&str, &str) = (
+    "is read again from its start",
+    "it was cut short or written anew, or the history doesn't know it",
+);
+const STANDS: &str = "no sample at or before the last one counted is counted again";
+const UNREAD: &str = "no last sample counted reads, so any span counted before is counted again";
+const NEVER: &str = "no sample was counted before, so none is counted again";
+
+// A file begun again is begun once, and said once: the pass that
+// begins it tells the journal where its reading had stopped and that
+// the last sample counted keeps what was counted from counting again,
+// and keeps how its last line opens, so the next knows the file, says
+// nothing, takes nothing and writes nothing.
 #[test]
-fn a_file_begun_again_is_known_at_the_next_pass_and_written_of_no_more() {
+fn a_file_begun_again_is_said_once_and_known_at_the_next_pass() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let (renting, history) = unknown(dir.path());
-    let again = take(&history, &renting, NOW, MOST);
-    let opens = history
-        .meta(LINE)
-        .is_some_and(|opening| !opening.is_empty());
+    let again = told(&history, &renting);
     let (began, wrote) = (history.meta(ANEW), history.written());
-    let next = take(&history, &renting, NOW, MOST);
+    let next = told(&history, &renting);
     assert_eq!(
-        (again, opens, next, history.written() - wrote),
-        (Ok(1), true, Ok(0), 0),
-        "a file begun again wasn't known at the next pass, which took or wrote something"
+        (again, next, history.written() - wrote),
+        (
+            (Ok(1), left(AGAIN.0, 2 * a_line(), AGAIN.1, STANDS)),
+            (Ok(0), Vec::new()),
+            0
+        ),
+        "a file begun again wasn't said so once, with where its reading had stopped and \
+         that nothing is counted again, or wasn't known at the next pass, which said, \
+         took or wrote something"
     );
     assert_eq!(
         (history.meta(ANEW), round(month(&history, &renting))),
@@ -317,53 +346,98 @@ fn a_file_begun_again_is_known_at_the_next_pass_and_written_of_no_more() {
 
 // What keeps a file begun again from counting twice is the last sample
 // counted, and nothing kept of the file. So a history that knows no
-// file and holds no last sample that reads counts the file's spans
-// again: three samples, two spans, over the one counted before. That
-// is said, once, by the pass that begins the file again, with where
-// its reading had stopped; the pass after says nothing, the place
-// forgotten. A file never read past its start is begun without a
-// word, as every pass before a first line begins it.
+// file and holds a last sample that doesn't read, as no sample at all
+// or as one whose stamp is no time, counts the file's spans again:
+// three samples, two spans, over the one counted before. The pass
+// that begins the file says so, once, by what it reads of the history
+// itself; the pass after says nothing, the place forgotten.
 #[test]
-fn a_file_begun_again_with_no_last_sample_counts_its_spans_again_and_says_so() {
+fn a_file_begun_again_under_a_last_sample_that_does_not_read_says_what_is_counted_again() {
+    let read = |unstamped: bool| {
+        let dir = tempfile::tempdir().expect("a folder is made");
+        let (renting, history) = unknown(dir.path());
+        let kept = history.meta(LAST).expect("a last sample is kept");
+        let mut last: serde_json::Value = serde_json::from_str(&kept).expect("it is JSON");
+        last["at"] = "no stamp".into();
+        let last = if unstamped {
+            last.to_string()
+        } else {
+            "not a sample".to_owned()
+        };
+        history.set_meta(LAST, &last).expect("it is kept");
+        let again = told(&history, &renting);
+        (again, told(&history, &renting), month(&history, &renting))
+    };
+    let counted_again = (
+        (Ok(2), left(AGAIN.0, 2 * a_line(), AGAIN.1, UNREAD)),
+        (Ok(0), Vec::new()),
+        2.625,
+    );
+    assert_eq!(
+        [read(true), read(false)],
+        [counted_again.clone(), counted_again],
+        "under a last sample that doesn't read, a file begun again didn't count its \
+         spans again, or the pass didn't say so once"
+    );
+}
+
+// A file gone, or emptied, has the place its reading stopped at
+// forgotten too, and the pass that forgets it says so, once, where
+// both were silent: come back as it was under a last sample that
+// doesn't read, its spans would be counted again with no word of it
+// anywhere. A file whose lines never read keeps no last sample, so
+// nothing of it was counted and the pass that begins it again says
+// that, where it said a second count. One never read past its start
+// is begun without a word, as every pass before a first line begins
+// it.
+#[test]
+fn a_file_gone_or_emptied_or_never_counted_is_said_as_it_is() {
     let dir = tempfile::tempdir().expect("a folder is made");
-    let (renting, history) = unknown(dir.path());
-    history.set_meta(LAST, "not a sample").expect("it is kept");
-    let mut file = std::fs::File::open(&renting.samples).expect("the samples open");
-    let length = 3 * a_line();
-    let mut begun = || place::resumed(&history, &mut file, length, false, &renting.samples);
-    let said = format!(
-        "{} is read again from its start, where its reading had stopped {} bytes in: it \
-         was cut short or written anew, or the history doesn't know it; no last sample \
-         counted reads, so the spans it holds are counted again",
-        renting.samples.display(),
-        2 * a_line()
-    );
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    let first = told(&history, &renting);
+    add(&renting.samples, b"not a sample\nnor this\n");
+    let unread = (told(&history, &renting), history.meta(LAST));
+    std::fs::write(&renting.samples, lines(&[70.0, 55.0])).expect("the samples are written");
+    let never = told(&history, &renting);
     assert_eq!(
-        (begun(), begun()),
-        (Ok((0, Some(said))), Ok((0, None))),
-        "a file read before and begun again wasn't said so once, with where its reading \
-         had stopped and that its spans are counted again"
-    );
-    assert_eq!(
+        (first, unread, never),
         (
-            take(&history, &renting, NOW, MOST),
-            round(month(&history, &renting))
+            (Ok(0), Vec::new()),
+            ((Ok(0), Vec::new()), None),
+            (Ok(1), left(AGAIN.0, 22, AGAIN.1, NEVER))
         ),
-        (Ok(2), 2.625),
-        "with no last sample that reads, a file begun again didn't count its spans again"
+        "a file never read past its start was said, or one whose lines never read was \
+         said to be counted again"
     );
-    let told = |place, marked| place::begun_again(place, marked, Path::new("samples"));
-    let marked = told(Some(7), true).unwrap_or_default();
-    assert!(
-        marked.starts_with("samples is read again from its start")
-            && marked.ends_with("; no sample at or before the last one counted is counted again"),
-        "a file begun again under a last sample that reads said its spans counted again, \
-         or nothing: {marked}"
+    std::fs::write(&renting.samples, "").expect("the samples are emptied");
+    let emptied = [told(&history, &renting), told(&history, &renting)];
+    add(&renting.samples, lines(&[70.0, 55.0]).as_bytes());
+    let back = told(&history, &renting);
+    std::fs::remove_file(&renting.samples).expect("the samples are taken away");
+    let gone = [told(&history, &renting), told(&history, &renting)];
+    let empty = left(
+        "is empty",
+        2 * a_line(),
+        "what it gains is read from its start",
+        STANDS,
     );
+    let away = left(
+        "is gone",
+        2 * a_line(),
+        "if it comes back it is read from its start",
+        STANDS,
+    );
+    let quiet = (Ok(0), Vec::new());
     assert_eq!(
-        [told(None, false), told(Some(0), true)],
-        [None, None],
-        "a file never read past its start was said to be read again"
+        (emptied, back, gone),
+        (
+            [(Ok(0), empty), quiet.clone()],
+            quiet.clone(),
+            [(Ok(0), away), quiet]
+        ),
+        "a file emptied or gone wasn't said so once, with where its reading had stopped, \
+         or was said again at the pass after"
     );
 }
 
@@ -397,6 +471,44 @@ fn a_file_ending_on_a_blank_line_is_known_by_the_last_line_that_says_something()
         (Ok(1), Some("1".to_owned()), Some(anew.len().to_string())),
         "a file written anew with a line ending where the old one's blank line stood was \
          taken for the old one: its first line went unread and unsaid"
+    );
+}
+
+// A blank line taken on a pass of its own moves where the reading
+// stopped and nothing of what the file is known by: the pass before
+// it kept how the last line that says something opens, and a blank
+// line says no more of the file than a newline. Kept in its place, it
+// made the file one known by a newline again, a pass later than the
+// case above (round 000411, F7).
+#[test]
+fn a_blank_line_taken_alone_leaves_the_file_known_by_the_line_before_it() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    let two = lines(&[70.0, 55.0]);
+    add(&renting.samples, two.as_bytes());
+    let first = take(&history, &renting, NOW, MOST);
+    let known = (history.meta(LINE), history.meta(LINE_AT));
+    add(&renting.samples, b"\n");
+    let blank = take(&history, &renting, NOW, MOST);
+    assert_eq!(
+        (
+            (first, blank),
+            (history.meta(LINE), history.meta(LINE_AT)),
+            history.meta(READ)
+        ),
+        ((Ok(1), Ok(0)), known, Some((two.len() + 1).to_string())),
+        "a blank line taken alone moved what the file is known by, or didn't move where \
+         its reading stopped"
+    );
+    let anew = format!("{}\n{}", "x".repeat(two.len()), line(40.0, "RUNNING"));
+    std::fs::write(&renting.samples, &anew).expect("the samples are written anew");
+    let again = take(&history, &renting, NOW, MOST);
+    assert_eq!(
+        (again, history.meta(LINES_UNREAD), history.meta(ANEW)),
+        (Ok(1), Some("1".to_owned()), Some(anew.len().to_string())),
+        "a file written anew with a line ending where the old one's lone blank line \
+         stood was taken for the old one: its first line went unread and unsaid"
     );
 }
 

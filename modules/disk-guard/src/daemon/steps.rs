@@ -278,7 +278,7 @@ impl Guard {
                 continue;
             };
             let thresholds = Thresholds::new(&self.config.bands, space.total);
-            watched.band = thresholds.band(&space, watched.moves_from());
+            watched.band = thresholds.band(&space, watched.spend_left());
             self.delete_rest.measured(store, device, watched.band);
             watched.fill.observe(tick.monotonic, space.free);
             (watched.space, watched.measured_since) = (Some(space), true);

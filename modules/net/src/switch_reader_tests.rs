@@ -199,16 +199,22 @@ pub(super) fn signed_in(heard: &Arc<Mutex<Vec<String>>>) -> usize {
         .count()
 }
 
-/// The sign-ins the stand-in heard, once it has answered one more page:
-/// it takes one connection at a time, so a sign-in sent before is logged
-/// by then, where its log read at once could be read before its thread
-/// logged it, and a password sent would pass for one withheld.
+/// The sign-ins the stand-in heard, whole, cut short or hung up on, once
+/// it has answered one more page: it takes one connection at a time, so a
+/// sign-in sent before is logged by then, where its log read at once
+/// could be read before its thread logged it, and a password sent would
+/// pass for one withheld. A stand-in that doesn't answer fails the test.
 pub(super) fn signed_in_by_now(address: &str, heard: &Arc<Mutex<Vec<String>>>) -> usize {
-    // Only that the stand-in has come to it matters, not what it answers.
-    let _ = agent()
+    let _page = agent()
         .get(format!("http://{address}/SystemInfoRpm.htm"))
-        .call();
-    signed_in(heard)
+        .call()
+        .expect("the stand-in answers one more page");
+    heard
+        .lock()
+        .expect("the log")
+        .iter()
+        .filter(|request| request.contains("POST /logon.cgi"))
+        .count()
 }
 
 /// A round with the reader's own patience, as most tests read one.

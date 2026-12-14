@@ -35,11 +35,11 @@ impl Watched {
 
     /// Takes a step's measure of it that failed at `tick` with `error`.
     /// The step's band stands and it has no room to judge by; what the
-    /// status last said of it is kept as left, the newest thing known.
-    /// Said as it begins and a day on, and not at every step, which
-    /// come five seconds apart.
+    /// status last said of it is kept as left, the newest thing known,
+    /// through every step that fails. Said as it begins and a day on,
+    /// and not at every step, which come five seconds apart.
     fn wont_measure(&mut self, tick: &Tick, error: &io::Error) {
-        (self.left, self.space) = (self.as_left(), None);
+        (self.left, self.space) = (self.as_left().or(self.left), None);
         let path = self.path.display();
         let held = "it is held in the band it was last measured in";
         match self.unmeasured.failed(tick, &error.to_string()) {
@@ -72,12 +72,11 @@ impl Watched {
     /// measured. None where nothing ever measured it, which leaves no
     /// room to say.
     pub(super) fn told_by(&self) -> Option<((Space, Band), Option<Unmeasured>)> {
-        let left = self.as_left()?;
-        if self.space.is_some() {
-            return Some((left, None));
+        if let Some(told) = self.as_left() {
+            return Some((told, None));
         }
         let (since, why) = self.unmeasured.unread()?;
         let why = why.to_owned();
-        Some((left, Some(Unmeasured { since, why })))
+        Some((self.left?, Some(Unmeasured { since, why })))
     }
 }

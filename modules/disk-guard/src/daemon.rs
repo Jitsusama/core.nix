@@ -94,9 +94,11 @@ struct Watched {
     /// which the status says. `band` and `space` stay the step's:
     /// every pass of a step is judged, rested and gives way by the
     /// one measure, so none takes another's leavings for where the
-    /// step began. The next step's measure moves from this band. A
-    /// step whose measure fails keeps here what was last said of it,
-    /// so the status says the disk as last measured and not nothing.
+    /// step began. The next step to measure it moves from this band
+    /// and spends it; one that can't measure it keeps here what the
+    /// status last said of it, the newest known, so a writer that
+    /// pass spared stays spared and the status says the disk as last
+    /// measured, and not nothing.
     left: Option<(Space, Band)>,
     /// Its measure as one that fails, for as long as it does.
     unmeasured: outage::Outage,

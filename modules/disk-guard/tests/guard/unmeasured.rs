@@ -47,7 +47,10 @@ fn a_disk_a_step_cant_measure_stays_in_the_status_as_it_was_last_measured() {
     let (mut guard, free) = watching(&home);
     guard.step(&at(start, 0.0), &CALM).unwrap();
     free.store(0, Ordering::Relaxed);
+    // Two steps that can't: the second has no room of the first's to
+    // keep, and holds what the first kept.
     guard.step(&at(start, 5.0), &CALM).unwrap();
+    guard.step(&at(start, 10.0), &CALM).unwrap();
     let status = home.status();
     let disk = &status["filesystems"][0];
     let says = " can't be measured; it was nearly full, with 10.0 MiB free when last measured.";
@@ -69,11 +72,11 @@ fn a_disk_a_step_cant_measure_stays_in_the_status_as_it_was_last_measured() {
             true,
             true
         ),
-        "a nearly full disk a step couldn't measure isn't in the status as it was last \
-         measured, said as unmeasured since that step and why: {status}"
+        "a nearly full disk two steps couldn't measure isn't in the status as it was last \
+         measured, said as unmeasured since the first of them and why: {status}"
     );
     free.store(60, Ordering::Relaxed);
-    guard.step(&at(start, 10.0), &CALM).unwrap();
+    guard.step(&at(start, 15.0), &CALM).unwrap();
     let status = home.status();
     let disk = &status["filesystems"][0];
     assert_eq!(
@@ -125,7 +128,8 @@ fn a_disk_unmeasured_after_its_pass_stays_as_the_pass_left_it() {
             Some(room(60).free),
             Some(start + 5.0)
         ),
-        "a disk its pass cleared, at a step that couldn't measure it, isn't in the status          as the pass left it and said as unmeasured: {status}"
+        "a disk its pass cleared, at a step that couldn't measure it, isn't in the status \
+         as the pass left it and said as unmeasured: {status}"
     );
 }
 

@@ -91,6 +91,11 @@ def test_with_the_credential_it_signs_in_once_and_reads_every_port(
     assert sign_ins(machines, values) == 1
     kept = reader.succeed(f"cat {KEPT}").strip()
     assert kept == hardware_address(machines["switch"]), kept
+    # Started again with its address kept and no neighbour heard, as after a boot at home, it
+    # reads the session's status from the box the table lists once its pages are read.
+    reader.succeed("ip neigh flush dev eth1", f"rm -f {REPORT}", "systemctl restart net-switch")
+    report(reader, "answering")
+    assert sign_ins(machines, values) == 1
 
 
 def test_joels_account_reads_the_report_but_not_the_password(reader: BaseMachine) -> None:
@@ -133,8 +138,9 @@ def test_another_box_at_the_switchs_address_is_never_sent_the_password(
     read = report(reader, "unreachable")
     assert read["reason"] == (
         f"its address answers from {ANOTHER}, not the switch's {kept}, so its password wasn't"
-        " sent; a switch replaced at home is learned anew once its kept hardware address is"
-        " removed there: removed elsewhere, its password goes to whatever answers at its address"
+        " sent; removed away from home, the file keeping its hardware address sends its password"
+        " to whatever answers at its address, so a switch replaced at home is learned anew by"
+        " removing it there"
     ), read
     assert sign_ins(machines, values) == 0
 

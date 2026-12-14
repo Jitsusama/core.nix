@@ -4,6 +4,7 @@
 
 use crate::daemon::{CALM, Home, Manager, tick, wall};
 use crate::giving_way_steps::{resting, room};
+use disk_guard::band::Space;
 use disk_guard::clock::Tick;
 use std::fs;
 use std::sync::Arc;
@@ -54,7 +55,7 @@ fn a_pass_that_made_room_leaves_its_disk_in_the_status_as_it_last_measured_it() 
 #[test]
 fn no_writer_is_frozen_for_a_disk_the_steps_own_pass_brought_out_of_critically_full() {
     let told = |left: u64| {
-        let (after_pass, _) = stepped(left);
+        let (after_pass, _) = stepped(left, Some(room(14)));
         let disk = &after_pass["filesystems"][0];
         (
             after_pass["last"]["end"].as_str().map(str::to_owned),
@@ -82,7 +83,14 @@ fn no_writer_is_frozen_for_a_disk_the_steps_own_pass_brought_out_of_critically_f
          it, with its writer frozen where that is critically full and not where it is \
          nearly full"
     );
-    let (after_pass, after_step) = stepped(12);
+    // Critically full ends a mebibyte past where it starts, at 5 of
+    // the 100: 5.5 free is nearly full from the band the pass left,
+    // and critically full still from the step's before it.
+    let within = Space {
+        free: room(11).free / 2,
+        ..room(11)
+    };
+    let (after_pass, after_step) = stepped(12, Some(within));
     let body = after_pass["notice"]["body"].as_str();
     assert!(
         body.is_some_and(|body| body.contains("but only 12.0 MiB is free")),
@@ -90,23 +98,44 @@ fn no_writer_is_frozen_for_a_disk_the_steps_own_pass_brought_out_of_critically_f
          than as the pass left it: {after_pass}"
     );
     // The step after measures the disk itself, and its measure is the
-    // one the status then holds.
+    // one the status then holds, in a band moved from the pass's.
+    let disk = &after_step["filesystems"][0];
     assert_eq!(
         (
             after_step["remeasured"].as_bool(),
-            after_step["filesystems"][0]["free"].as_u64(),
+            disk["free"].as_u64(),
+            disk["band"].as_str(),
             after_step["frozen"].as_array().map(Vec::len)
         ),
-        (Some(true), Some(room(14).free), Some(0)),
-        "a step didn't measure the disk after its pass, or froze a writer for a disk \
-         nearly full: {after_step}"
+        (Some(true), Some(within.free), Some("nearly-full"), Some(0)),
+        "a step didn't measure the disk after its pass, or its band didn't move from the \
+         one the pass left, or a writer was frozen for a disk nearly full: {after_step}"
+    );
+}
+
+// A step that can't measure the disk has only the band from before
+// the pass to judge by: what the pass left is kept until a step
+// measures again, so the writer it spared isn't frozen a step later
+// on the older word, and the one it didn't spare stays frozen.
+#[test]
+fn a_writer_a_pass_spared_stays_spared_at_a_step_that_cant_measure_its_disk() {
+    let frozen = |left: u64| {
+        let (_, unmeasured) = stepped(left, None);
+        unmeasured["frozen"].as_array().map(Vec::len)
+    };
+    assert_eq!(
+        (frozen(12), frozen(4)),
+        (Some(0), Some(1)),
+        "at a step that couldn't measure the disk, a writer is frozen though the pass \
+         before left it nearly full, or thawed though that pass left it critically full"
     );
 }
 
 /// The status after the step whose pass, clearing all it may of a
 /// critically full disk a writer fills, leaves it `left` MiB of 100
-/// free, and after the step that follows, which measures 14.
-fn stepped(left: u64) -> (serde_json::Value, serde_json::Value) {
+/// free, and after the step that follows, which measures `then`, or
+/// can't measure where that is none.
+fn stepped(left: u64, then: Option<Space>) -> (serde_json::Value, serde_json::Value) {
     let home = Home::new();
     let manager = Manager::default();
     let mut guard = home.guard(resting(&home));
@@ -114,14 +143,11 @@ fn stepped(left: u64) -> (serde_json::Value, serde_json::Value) {
     let found = Arc::new(AtomicU64::new(10));
     let (read, out) = (Arc::clone(&found), home.root.join("scratch/one/out"));
     // What a step is to find, until the cold entry has gone: then what
-    // its pass left, at the step it went in.
-    guard.measure_with(Arc::new(move |_| {
-        let step = read.load(Ordering::Relaxed);
-        Ok(room(if step == 3 && !out.exists() {
-            left
-        } else {
-            step
-        }))
+    // its pass left, at the step it went in. None stands for `then`.
+    guard.measure_with(Arc::new(move |_| match read.load(Ordering::Relaxed) {
+        0 => then.ok_or_else(|| std::io::Error::other("no room read")),
+        3 if !out.exists() => Ok(room(left)),
+        step => Ok(room(step)),
     }));
     let me = unsafe { libc::geteuid() };
     let app = format!("/user.slice/user-{me}.slice/user@{me}.service/app.slice/app-dd.scope");
@@ -154,7 +180,7 @@ fn stepped(left: u64) -> (serde_json::Value, serde_json::Value) {
     guard.step(&half_minutes(1.0), &CALM).unwrap();
     let after_pass = home.status();
     home.writer(700, &app, 4 << 30);
-    found.store(14, Ordering::Relaxed);
+    found.store(0, Ordering::Relaxed);
     guard.step(&half_minutes(2.0), &CALM).unwrap();
     (after_pass, home.status())
 }
