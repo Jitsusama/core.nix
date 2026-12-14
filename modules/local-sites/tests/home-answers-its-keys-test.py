@@ -6,12 +6,15 @@ web kit mounted where every site reads them, so a theme or font it can't reach
 there is logged. In headless Chromium j and k, and the arrows, step its cursor
 from site to site and hold it at the ends, g twice (and not once) and G go to
 the first and the last, Return opens the site the cursor is on and coming back
-up from it finds the cursor on it, ? and F1 open
-its list of keys and Escape closes it, its head shows one "?" and no key or
-switch, a key tapped in the list that "?" opens closes it and steps, the kit's
-script opens the list where the browser has no command for it,
-the arrows on the theme switch choose a look and leave the cursor where it was,
-and the look chosen holds on the next visit. Its mark is drawn in each look's
+up from it finds the cursor on it, ? and F1 show
+its list of keys and Escape puts it away, its head shows one "?" and no key or
+switch, a key pressed with the list up puts it away and steps, the head's "?"
+shows the list and puts it away, the list takes no focus and rings nothing as
+it comes, is set in the reader's own size of type on the home and on a page to
+read, Tab reaches the look, where the arrows choose one and leave the cursor
+where it was, and the look chosen holds on the next visit. A document placed
+with a list of keys written by hand, a dialog, and no sheet of the kit's but
+its switch's, is shown the kit's card in its place. Its mark is drawn in each look's
 own tint from the kit. It passes the web-design skill's page checks at a
 phone's width and a desk's in both looks, which wait for a face still on its
 way before they measure, and anything it logs fails it. A
@@ -70,6 +73,69 @@ DOCUMENT = """<!doctype html>
 </body>
 </html>
 """
+# A document placed before the kit drew every list of keys: its list a dialog
+# written by hand, opened by the browser's command, with a row for the list's
+# own key and g written twice, and of the kit's sheets only the switch's.
+PLACED = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Egret</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../kit/theme.css">
+<link rel="stylesheet" href="../kit/base.css">
+<link rel="stylesheet" href="/local-sites/kit/switch.css">
+<script type="module" src="/local-sites/kit/document.js"></script>
+</head>
+<body>
+<header>
+<button type="button" class="help" aria-haspopup="dialog" commandfor="keys"
+  command="show-modal">?</button>
+</header>
+<main>
+<section class="part"><h2>First</h2></section>
+<section class="part"><h2>Second</h2></section>
+</main>
+<dialog class="keypanel" id="keys" aria-labelledby="keys-h">
+  <h2 id="keys-h">Keys</h2>
+  <dl>
+    <div><dt><kbd>j</kbd></dt><dd>Next part</dd></div>
+    <div><dt><kbd>g</kbd> <kbd>g</kbd></dt><dd>Top</dd></div>
+    <div><dt><kbd>?</kbd></dt><dd>Show or hide this list; Escape closes it</dd></div>
+  </dl>
+  <h3>Look</h3>
+  <div class="switch" role="radiogroup" aria-label="Theme">
+    <label title="Light"><input type="radio" name="theme" value="light">Light</label>
+    <label title="Match System"><input type="radio" name="theme" value="system" checked>
+      System</label>
+    <label title="Dark"><input type="radio" name="theme" value="dark">Dark</label>
+  </div>
+  <form method="dialog"><button type="submit">Close</button></form>
+</dialog>
+</body>
+</html>
+"""
+# How the list of keys is drawn, and what it holds: its tag, whether the browser
+# shows it as a popover, where it stands, its size of type, each key it names,
+# each look it says, and what takes focus in it or is ringed.
+CARD = """() => {
+  const list = document.getElementById("keys");
+  const drawn = getComputedStyle(list);
+  return {
+    tag: list.localName,
+    popover: list.matches(":popover-open"),
+    position: drawn.position,
+    foot: innerHeight - list.getBoundingClientRect().bottom,
+    px: Number.parseFloat(drawn.fontSize),
+    keys: [...list.querySelectorAll("dt")].map((key) => key.textContent.trim()),
+    looks: [...list.querySelectorAll(".switch label")].map((look) => look.textContent.trim()),
+    closes: list.querySelectorAll("form, button").length,
+    holds: list.contains(document.activeElement),
+    ringed: list.querySelectorAll(":focus-visible").length,
+  };
+}"""
+# The reader's own size of type, which the list is set in on every page, in px.
+MEDIUM = 16
 # The name of the site whose link says it's the cursor.
 CURSOR = '.sites a[aria-current="true"] .name'
 # Longer than the kit's 600 ms for a second g to count as the pair.
@@ -106,6 +172,8 @@ def home(tmp_path: Path) -> Iterator[str]:
             )
         (documents / "heron").mkdir()
         (documents / "heron" / "index.html").write_text(DOCUMENT)
+        (documents / "egret").mkdir()
+        (documents / "egret" / "index.html").write_text(PLACED)
         sources = Path(os.environ["HOME_SOURCES"])
         theme = Path(os.environ["WEB_KIT"]) / "theme.css"
         subprocess.run([sys.executable, sources / "home.py", sources, documents, theme], check=True)
@@ -155,26 +223,65 @@ def test_the_head_shows_one_question_mark_and_no_keys_or_switch(tab: Page) -> No
     expect(head.locator("button.help"), 'the head shows no one "?"').to_have_text("?")
 
 
-def test_a_key_tapped_in_the_list_closes_it_and_steps(tab: Page) -> None:
-    """The head's "?" opens the list of keys, and a tap on its j closes it and steps."""
+def test_a_key_pressed_with_the_list_up_puts_it_away_and_steps(tab: Page) -> None:
+    """The key looked up is pressed with the list still up: the list goes and the key acts."""
     keys = tab.locator("#keys")
-    tab.locator(".page-head button.help").click()
-    expect(keys, "the head's \"?\" didn't open the list of keys").to_be_visible()
-    keys.locator("dt kbd", has_text="j").click()
-    expect(keys, "a tap on j left the list of keys open over the step").to_be_hidden()
-    expect(tab.locator(CURSOR), "a tap on j left the cursor").to_have_text(NAMES[1])
+    tab.keyboard.press("?")
+    expect(keys, "? didn't show the list of keys").to_be_visible()
+    tab.keyboard.press("j")
+    expect(keys, "j left the list of keys up over the step").to_be_hidden()
+    expect(tab.locator(CURSOR), "j under the list left the cursor").to_have_text(NAMES[1])
 
 
-def test_the_question_mark_opens_the_list_where_the_browser_has_no_command(tab: Page) -> None:
-    """A browser from before the invoker commands leaves the press to the kit's script."""
-    # Such a browser has no commandForElement and does nothing with the attributes,
-    # so the page is visited again without the one and its "?" loses the other.
-    tab.add_init_script("delete HTMLButtonElement.prototype.commandForElement")
-    tab.goto(tab.url)
-    control = tab.locator(".page-head button.help")
-    control.evaluate('control => control.removeAttribute("command")')
+def test_the_heads_question_mark_shows_the_list_and_puts_it_away(tab: Page) -> None:
+    """The head's "?" is the browser's own way to the list, for a reader with no keyboard."""
+    keys, control = tab.locator("#keys"), tab.locator(".page-head button.help")
     control.click()
-    expect(tab.locator("#keys"), "the kit's script didn't open the list of keys").to_be_visible()
+    expect(keys, "the head's \"?\" didn't show the list of keys").to_be_visible()
+    control.click()
+    expect(keys, 'the head\'s "?" pressed again left the list up').to_be_hidden()
+
+
+def test_the_list_takes_no_focus_and_rings_nothing_as_it_comes(tab: Page) -> None:
+    """The cursor's site keeps focus under the list, set in the reader's own size of type."""
+    pressing(tab, "j", NAMES[1])
+    tab.keyboard.press("?")
+    expect(tab.locator("#keys"), "? didn't show the list of keys").to_be_visible()
+    said = tab.evaluate(CARD)
+    assert not said["holds"], "the list took focus as it came"
+    assert said["ringed"] == 0, f"the list rings {said['ringed']} things nobody chose"
+    here = tab.locator('.sites a[aria-current="true"]')
+    expect(here, "focus left the cursor's site as the list came").to_be_focused()
+    assert said["px"] == MEDIUM, f"the home's list is set in {said['px']} px"
+
+
+def test_a_placed_documents_own_dialog_is_shown_as_the_kits_card(
+    browser: Browser, home: str
+) -> None:
+    """A document never built again is given the card every page shows, by the kit's script."""
+    opened = Opened(browser, f"{home}egret/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        keys = page.locator("#keys")
+        page.keyboard.press("?")
+        expect(keys, "? didn't show the placed document's list of keys").to_be_visible()
+        said = page.evaluate(CARD)
+        assert said["tag"] == "div", f"the list is still the document's own {said['tag']}"
+        assert said["popover"], "the list isn't shown as the browser shows a popover"
+        assert said["keys"] == ["j", "gg"], f"the card names {said['keys']}"
+        assert said["looks"] == ["Light", "System", "Dark"], f"the look says {said['looks']}"
+        assert said["closes"] == 0, "the card kept the dialog's way out"
+        # The card's own sheet came with the switch's, all of the kit's this document links.
+        assert said["position"] == "fixed", f"the card stands {said['position']} in the page"
+        assert 0 < said["foot"] < said["px"] * 2, f"the card ends {said['foot']} px over the foot"
+        assert said["px"] == MEDIUM, f"a page to read's list is set in {said['px']} px"
+        page.keyboard.press("j")
+        expect(keys, "j left the list of keys up").to_be_hidden()
+        expect(page.locator(".part h2:focus"), "j under the list didn't step").to_have_count(1)
+        page.locator("button.help").click()
+        expect(keys, "the document's own \"?\" doesn't show the card").to_be_visible()
+    finally:
+        opened.close()
 
 
 def test_a_documents_keys_answer_a_tap_under_a_hero(browser: Browser, home: str) -> None:
@@ -221,22 +328,24 @@ def test_coming_up_from_a_site_puts_the_cursor_on_the_site_left(tab: Page, home:
     pressing(tab, "k", NAMES[1])
 
 
-def test_question_mark_and_f1_open_the_keys_and_escape_closes_them(tab: Page) -> None:
-    """? and F1 each open the list of keys, Escape closes it."""
+def test_question_mark_and_f1_show_the_keys_and_escape_puts_them_away(tab: Page) -> None:
+    """? and F1 each show the list of keys, Escape puts it away."""
     keys = tab.locator("#keys")
     for key in ["?", "F1"]:
         tab.keyboard.press(key)
-        expect(keys, f"{key} didn't open the list of keys").to_be_visible()
+        expect(keys, f"{key} didn't show the list of keys").to_be_visible()
         tab.keyboard.press("Escape")
-        expect(keys, f"Escape didn't close the list {key} opened").to_be_hidden()
+        expect(keys, f"Escape left up the list {key} showed").to_be_hidden()
 
 
 def test_the_arrows_on_the_switch_choose_a_look_and_leave_the_cursor(tab: Page) -> None:
-    """On the switch in the list of keys the arrows are its own, a look kept to the next visit."""
+    """Tab reaches the look, where the arrows are its own, a look kept to the next visit."""
     pressing(tab, "j", NAMES[1])
     tab.keyboard.press("?")
+    tab.keyboard.press("Tab")
+    worn = tab.locator('#keys .switch input[value="system"]')
+    expect(worn, "Tab with the list up didn't reach the look worn").to_be_focused()
     # Down is the cursor's key too, so only the switch's taking it keeps the cursor.
-    tab.locator('#keys .switch input[value="system"]').focus()
     tab.keyboard.press("ArrowDown")
     root = tab.locator("html")
     expect(root, "the arrow didn't choose the dark look").to_have_attribute("data-theme", "dark")

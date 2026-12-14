@@ -115,25 +115,28 @@ draws them as one outline.
   web-design skill's page checks. It is
   `system-site-reads-live`.
 - `keys-live-test.py` reads the same page's list of keys in a headless
-  browser, which the kit draws once for every redrawn page, so this
-  page's stands for all five: a quiet sheet on the page's ground over
-  the page dimmed, each key and its meaning on one line in two columns
-  at a desk and a phone, its name and headings quiet and apart, its way
-  out the Esc key in its corner, its rows scrolling inside it, a press
-  outside it closing it, the list itself holding focus while it is open,
-  with nothing in it ringed until Tab goes in and focus back where it
-  was once it closes, and a row fading into the ground as it goes under
-  the list's name. `system-site-reads-live` runs it too.
+  browser, which the kit draws once for every page, so this page's
+  stands for them all: a card low in the window and centred, cloudy on
+  the theme's deepest ground under one hairline, the page behind neither
+  dimmed nor made to wait; a small share of the window at each size it
+  is read in; nothing behind it moving as it comes, in a browser whose
+  scrollbars take room; focus left where it was and nothing ringed,
+  however it is shown; each key and its meaning on one line in the
+  reader's own size of type; its groups side by side while every meaning
+  keeps one line and under one another once they wouldn't; the look its
+  last line, three words, a whole target each under a finger; its rows
+  scrolling inside it in a short window; each ink read on its ground by
+  both measures of contrast; what it does for a reader who asks for less
+  transparency, forced colours or less motion; its keys shown with no
+  script; and what a reader of the screen is told.
+  `system-site-reads-live` runs it too.
 - `keys-in-use-live-test.py` reads that list in use, in the same
-  browser: a press closing it only where it began and ended off the
-  sheet, so one begun beside the sheet and let go on it leaves it open,
-  under a pointer and under a finger, whose tap beside the sheet alone
-  closes it; the list rested once as "?" opens it, so focus moved before
-  the browser says it opened is kept; a row scrolled under the list's
-  name painted out and fading back across the sheet's width, read off
-  the browser's own paint; and a key Tab brings into sight standing
-  below that band, the keys made pressed by the kit's own script, since
-  this page presses none. `system-site-reads-live` runs it too. Both
+  browser: a key of the page's pressed with the list up putting it away
+  and acting, one the page doesn't answer leaving it up, "?" held down
+  showing it once, Escape putting it away and doing nothing else, a
+  press beside it putting it away and one on it not, and Tab reaching
+  the look worn, where an arrow wears another, then putting the list
+  away with focus back. `system-site-reads-live` runs it too. Both
   read the list by `modules/local-sites/tests/keys_sheet.py`.
 - `system.json` is that stand-in's records, under test names.
 

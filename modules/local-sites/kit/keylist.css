@@ -1,0 +1,301 @@
+/* The list of keys a page shows on "?": a card low in the window, as the
+   desktop's map of the keyboard and Vim's list of keys sit, cloudy over
+   the page it belongs to. The browser shows it as a popover
+   (keylist.ts), so the page under it stays as it was: nothing is dimmed,
+   nothing is laid out again, focus stays where it was and the page's keys
+   carry on. It is as wide as its words and never wider than the window
+   less an em either side, and stands an em and a half above the window's
+   foot.
+
+   It is one size on every page, a page to read or an interface to work
+   in: the reader's own size of type, with the kit's rungs counted in it
+   and not in the page's, whose type is a quarter larger on a page to
+   read.
+
+   The kit's build ends three served sheets with it (kit.sh): each head's,
+   which a page links one of, and switch.css, which is all of the kit's
+   sheets that a document placed before the card was drawn links, so
+   that document is sent the card too and is built again for nothing. */
+.keylist {
+  --tie: 0.25em;
+  --mark: 0.5em;
+  --apart: 0.75em;
+  --items: 1em;
+  --inset: 1.5em;
+  --frames: 2em;
+  /* A label's ink: the theme's soft ink, lifted halfway to its words' so
+     that it reads on the oldest page's palette too (APCA Lc 60 at least,
+     measured on every page that draws the card). */
+  --label: color-mix(in oklab, var(--muted), var(--text));
+  position: fixed;
+  /* Low in the window, and clear of what a page pins to the window's foot,
+     where it says how tall that stands (--keys-clear): the map's one line
+     does, and the card's edge would strike through its words. */
+  inset: auto 0 calc(var(--inset) + var(--keys-clear, 0px));
+  flex-direction: column;
+  gap: var(--apart);
+  inline-size: fit-content;
+  max-inline-size: calc(100% - 2 * var(--items));
+  max-block-size: calc(100% - 2 * var(--inset) - var(--keys-clear, 0px));
+  margin: 0 auto;
+  padding: var(--apart) var(--items);
+  overflow: visible;
+  border: var(--border) solid var(--edge, var(--rule));
+  border-radius: var(--radius);
+  background: var(--deepest, var(--background));
+  box-shadow:
+    0 1px 2px color-mix(in oklab, var(--shadow) 20%, transparent),
+    0 8px 24px color-mix(in oklab, var(--shadow) 25%, transparent);
+  color: var(--text);
+  font: var(--words-weight) medium / 1.4 var(--serif);
+  letter-spacing: normal;
+  text-align: start;
+  text-transform: none;
+  opacity: 0;
+  transition:
+    opacity var(--leave) var(--ease),
+    overlay var(--leave) allow-discrete,
+    display var(--leave) allow-discrete;
+}
+
+/* It rises half an em as it comes and only fades as it goes, each in the
+   theme's own time, and does neither for a reader who asks for less. */
+.keylist:popover-open {
+  display: flex;
+  opacity: 1;
+  animation: keylist-comes var(--arrive) var(--ease);
+}
+
+@keyframes keylist-comes {
+  from {
+    opacity: 0;
+    translate: 0 var(--mark);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .keylist {
+    transition: none;
+  }
+
+  .keylist:popover-open {
+    animation: none;
+  }
+}
+
+/* Cloudy, mostly opaque, hinting at what is beneath: the theme's deepest
+   ground at nine tenths over the page blurred, as the desktop's floating
+   surfaces are. A browser that blurs nothing, and a reader who asks for
+   less to show through, are given the ground whole. */
+@supports (backdrop-filter: blur(12px)) {
+  .keylist {
+    background: color-mix(in oklab, var(--deepest, var(--background)) 90%, transparent);
+    backdrop-filter: blur(12px);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .keylist {
+      background: var(--deepest, var(--background));
+      backdrop-filter: none;
+    }
+  }
+}
+
+/* A browser from before popovers would show the card for good, low in
+   every window, so there it is left out: the page's keys still answer. */
+@supports not selector(:popover-open) {
+  .keylist {
+    display: none;
+  }
+}
+
+/* What the card is headed, and what is said to a reader of the screen as
+   a key shows it (keylist.ts), are heard and never drawn. */
+.keylist > h2,
+.keylist-said {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The keys, a column to each group, the groups side by side while every
+   meaning keeps one line. Only they scroll in a window too short for
+   them, so the look below them is always in sight. */
+.keylist > .groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--apart) var(--frames);
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.keylist h3 {
+  --soft: var(--voice-soft);
+  --wonk: var(--voice-wonk);
+  margin: 0;
+  color: var(--label);
+  font: italic var(--voice-weight) 1em / 1.4 var(--voice-face);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* A row is its key and then its meaning, on one line. */
+.keylist dl {
+  margin: 0;
+  padding: 0;
+}
+
+.keylist dl > div {
+  display: flex;
+  gap: var(--apart);
+}
+
+.keylist dt {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mark);
+}
+
+.keylist :is(dt, dd) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+}
+
+/* Each group's keys share one column and its meanings the next, so the
+   ink lines up: a row is then no box of its own, only a key and its
+   meaning in the group's two columns. The label stands over the two and
+   outside them: a label wider than its keys would widen their column. A
+   browser that can't take a box out of the layout keeps each row a line
+   of its own, as above.
+
+   Where the groups would not stand side by side with every meaning on
+   one line (keylist.ts says so as the card is laid out), they stand
+   under one another, all sharing the two columns, and the card is as
+   wide as its widest row. A group is then no box either, so what parts
+   it from the group above is room over its first line. A label takes no
+   part in the columns' widths, and has the card's whole width to stand
+   in. */
+@supports (display: contents) {
+  .keylist dl {
+    display: grid;
+    grid-template-columns: max-content auto;
+    gap: 0 var(--apart);
+  }
+
+  .keylist dl > div {
+    display: contents;
+  }
+
+  .keylist.stacked > .groups {
+    display: grid;
+    grid-template-columns: max-content auto;
+    gap: 0 var(--apart);
+  }
+
+  .keylist.stacked :is(section, dl) {
+    display: contents;
+  }
+
+  .keylist.stacked section + section > h3,
+  .keylist.stacked section + section:not(:has(> h3)) > dl > div:first-child > * {
+    margin-block-start: var(--apart);
+  }
+
+  .keylist.stacked .groups h3 {
+    grid-column: 1 / -1;
+    inline-size: 0;
+    min-inline-size: 100%;
+  }
+}
+
+/* A key is the strongest ink, in the keys' own face, and nothing else: no
+   cap and no edge, the same on every page. The page's tint can't carry
+   it: on two of the pages it reads too faintly at this size. */
+.keylist kbd {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--strong);
+  font-family: var(--mono);
+  font-size: max(0.85em, 12px);
+  font-style: normal;
+  font-weight: 500;
+}
+
+/* The look, the card's last line: its name, then three words, the one
+   worn said in the strongest ink over a rule in the page's tint. */
+.keylist > .look {
+  display: flex;
+  align-items: baseline;
+  gap: var(--apart);
+}
+
+.keylist .switch {
+  display: flex;
+  gap: var(--items);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.keylist .switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.keylist .switch label {
+  position: relative;
+  display: inline;
+  inline-size: auto;
+  block-size: auto;
+  border: 0;
+  border-radius: 0;
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* A whole target round each word, reaching halfway to the next, that
+   draws nothing and moves nothing. */
+.keylist .switch label::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--target, 44px) - 1lh) / -2) calc(var(--items) / -2);
+}
+
+.keylist .switch label:hover {
+  color: var(--strong);
+}
+
+.keylist .switch label:has(:checked) {
+  color: var(--strong);
+  text-decoration: underline var(--tint, currentcolor);
+  text-decoration-thickness: var(--border);
+  text-underline-offset: 0.3em;
+}
+
+.keylist .switch label:has(:focus-visible) {
+  border-radius: var(--radius);
+  outline: var(--ring, 2px) solid var(--accent);
+  outline-offset: var(--ring, 2px);
+}
+
+/* Under a finger the words stand further apart, so each target is wider
+   than it is tall and none reaches its neighbour's word. */
+@media (hover: none) and (pointer: coarse) {
+  .keylist .switch {
+    gap: var(--inset);
+  }
+
+  .keylist .switch label::after {
+    inset-inline: calc(var(--inset) / -2);
+  }
+}

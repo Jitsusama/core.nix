@@ -15,17 +15,20 @@ a site's compiled imports land.
 | `home.ts`     | the home's cursor over the sites, its keys and its switch     |
 | `keyed.ts`    | a list drawn by record key, so an update touches only its rows |
 | `known.ts`    | how a keyed list knows a focused control again in its new drawing |
-| `keys.ts`     | the keys a page answers, its list of them on `?`, where focus rests in it, shut by a press outside |
+| `keys.ts`     | the keys a page answers, and its list of them shown on `?`    |
+| `keylist.ts`  | what every list of keys ends with and how its groups stand    |
+| `placed.ts`   | a placed document's own list of keys, given the kit's card    |
 | `outline.ts`  | an outline's rows: each found, the cursor's marked, one opening in place |
 | `records.ts`  | a daemon's records, held as its watch tells them              |
 | `status.ts`   | the line saying how live a page is and since when             |
-| `steps.ts`    | stepping a cursor, gg's two presses and keys pressed by tap   |
+| `steps.ts`    | stepping a cursor, gg's two presses and an older line's keys pressed by tap |
 | `theme.ts`    | the theme switch, on real radios, and the look it keeps       |
 | `walk.ts`     | an outline's walk: its cursor, what is open, its steps, keys and drawing |
-| `switch.css`  | the switch's styles                                           |
+| `switch.css`  | the switch's styles, for a document placed with its own       |
+| `keylist.css` | the card every page's list of keys is drawn as                |
 | `head.css`    | the first head a page opens with                              |
-| `quiet-head.css` | a redrawn page's head, its foot and its list of keys       |
-| `panel.css`   | what both end with: the keys' list and an empty place's words |
+| `quiet-head.css` | a redrawn page's head and its foot                         |
+| `panel.css`   | what both heads end with: an empty place's words              |
 | `sprig.svg`   | the sprig the redrawn head masks a way home and a cursor with |
 | `ask.css`     | the ask row's styles                                          |
 | `tests/`      | each of them tried against a stand-in socket and clock        |
@@ -42,32 +45,69 @@ a selector as a browser's does; the walk's two walk `walked.ts`, a page
 drawing those rows as the walk says they stand. Node runs them as the kit
 builds.
 
-## Where Focus Rests in an Open List of Keys
+## The List of Keys
 
-A redrawn page's list of keys is opened to be read, so while it is open the
-list itself holds focus and nothing in it wears the ring. The page asks for
-that in its markup, `<dialog class="keypanel" id="keys" autofocus>`, and
-`keys.ts` does it, once for each opening: as it opens the list on `?`, and
-when the browser says it opened the list itself, at a press of the head's
-Keys. The browser says the same of a list `?` opened, a task later, and that
-list is left as it then stands, so a Tab or a scroll made in between is
-kept. Firefox reads the attribute on a dialog without help; Chromium gives
-focus to the list's first control whatever the list asks, and scrolls the
-list to it, so the script also puts the list back at its top. The sheet
-draws no ring of its own (`quiet-head.css`): it is modal, and its edge says
-where focus is.
+Every page writes its keys and nothing else, one
+`<div class="keylist" id="keys" popover>` holding a `<div class="groups">`
+of `<section>`s, each a `<dl>` of rows under an `<h3>` or none, and the
+kit draws the rest once for all of them: `keylist.css` the card, low in
+the window and centred, cloudy over the page it belongs to and as wide as
+its words; `keylist.ts` the look as its last line, its name for a reader
+of the screen, and how its groups stand. The card is one size on every
+page, the reader's own size of type, whatever size the page reads at. A
+page that pins something to the window's foot, as the map does its one
+line, says how tall it stands in `--keys-clear`, and the card stands
+clear above it.
 
-Tab goes from the list to its first control, which is ringed as any is,
-and a key Tab brings into sight is scrolled to below the band the list's
-name stands on, never under it: the sheet's scroll padding is the band's
-height. Shift+Tab is the browser's to answer, as it is from the first
-control of any modal dialog: Chromium leaves the page at it, and comes in
-at the list's last control at the next. Escape, `?` and a press outside
-close the list, and focus goes back to what held it. A press is outside
-where it both began and ended off the sheet: one let go on the sheet, or
-dragged off it, closes nothing. A list that doesn't ask, as the home's
-and a document's, keeps the browser's choice. `heads-are-the-kits` reads
-every redrawn page's markup for the attribute, and every page Biome lets
+- **The browser shows it**, as a popover: the head's control says
+  `popovertarget="keys"`, so it shows and goes with no script, and `?` and
+  F1 toggle it (`keys.ts`), once for each press however long a key is
+  held. Nothing is dimmed or laid out again, and nothing takes focus or
+  wears a ring nobody chose.
+- **The page's keys carry on under it.** A key the page answers, pressed
+  with the list up, puts the list away and acts: it is the key looked up.
+  A key the page doesn't answer leaves the list up. Escape puts the list
+  away and does nothing else, so a page whose own Escape lets go of
+  something never hears that one. A press beside the card puts it away.
+- **The look is two keys from anywhere.** Tab with the list up goes to
+  the look worn, where the arrows wear another; Tab or Shift+Tab from
+  there puts the list away, and focus is back where it was.
+- **Its shape follows its words.** The groups stand side by side while
+  every meaning keeps one line, and under one another once they wouldn't,
+  then sharing one column of keys in a card as wide as its widest row. It
+  is never wider than the window less an em either side, nor taller than
+  the window less an em and a half above and below: its rows then scroll
+  inside it, the look still in sight.
+- **It says no key every list answers.** No row is spent on `?` or F1,
+  nor on Escape putting the list away (a page whose Escape does something
+  of its own says that), and the card has no name drawn and no way out
+  to press. A key
+  pressed twice is one keycap, `gg`; two keys on a row are two things, in
+  the order their meaning says them.
+- **A reader of the screen** finds a region named Keys, is told once,
+  politely, that a key showed it (a press on the control says so itself,
+  as any button that shows something does), and hears nothing as it goes.
+  The line that tells stands only while a list a key showed is up, so a
+  page at rest keeps the one line that speaks which it wrote.
+- **A reader who asks for less** is given the ground whole, with no blur,
+  for less transparency; the card's edge under forced colours; and no
+  rise or fade for less motion. Under a finger each look is a whole
+  target that reaches no neighbour's word.
+- **A look worn moves nothing.** The root keeps a scrollbar's room, and a
+  root first restyled reads the window's width anew, so `theme.ts` reads a
+  layout and restyles the root once as the page starts, and the first look
+  worn finds the page already where it rests.
+- **With no script** the control still shows the keys. The look is drawn
+  by the script that makes it act, so none is shown that would do nothing.
+
+A document placed before the card was drawn wrote its list by hand, a
+`<dialog id="keys">` with a sheet of its own, and is never built again:
+`placed.ts`, which only `document.ts` asks for, gives its rows to a card
+in the dialog's place as the document loads, and `kit.sh` ends
+`switch.css`, the one sheet of the kit's such a document links, with the
+card's. `heads-are-the-kits` reads every redrawn page's markup for the
+card and for nothing the kit draws, and the machines' page's two live
+tests measure it and use it (`modules/system/site/tests/`).
 bear it for anything else that would take focus as the page loads.
 
 ## A Page Drawn as an Outline
