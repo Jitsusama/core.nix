@@ -123,8 +123,8 @@ in
     # else, which stalled other work each morning. Node reads those two
     # marks as the machine's memory and would allow itself a heap of
     # about 2 GiB, which is what a morning's run holds, so its heap is
-    # said: 3 GiB, under the first mark, so that a run that outgrows it
-    # ends on node's own word. What else it can't give back has no swap
+    # said: 3.5 GiB, over the largest morning read and under the first
+    # mark, so that a run that outgrows it ends on node's own word. What else it can't give back has no swap
     # to hide in and ends it at 5 GiB; between the marks a run is only
     # slowed, so half an hour ends that. A run ended any of these ways
     # writes no report for its morning, and the next reads the same
@@ -136,7 +136,7 @@ in
       };
       Service = {
         Type = "oneshot";
-        ExecStart = "${lib.getExe pkgs.nodejs} --max-old-space-size=3072 ${measure}";
+        ExecStart = "${lib.getExe pkgs.nodejs} --max-old-space-size=3584 ${measure}";
         Slice = "background.slice";
         MemoryHigh = "4G";
         MemoryMax = "5G";
