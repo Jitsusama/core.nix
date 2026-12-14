@@ -157,12 +157,13 @@ failed=0
 # (SEEN) where that is no row of the help's: a number the door alone
 # chose.
 left() {
-  local status=0
+  local status=0 reaped
   : > "$log"
   PATH=$work/bin:$PATH LOG=$log BEFORE=$before MARK=$XDG_RUNTIME_DIR/someone-at-the-machine \
     OUT=$work/out ERR=$work/err "$work/bin/${REAPER:-reaper}" "$say_back" "$@" \
     2> "$work/reaped" || status=$?
-  if [ "$(cat "$work/reaped")" = stopped ]; then
+  reaped=$(cat "$work/reaped")
+  if [ "$reaped" = stopped ]; then
     echo "stopped itself, $status"
   elif [ -s "$work/reaped" ]; then
     echo "ended by a signal, $status"

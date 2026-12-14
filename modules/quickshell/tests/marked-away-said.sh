@@ -283,7 +283,7 @@ held="launcher: his keys say he's back, but this machine's node hasn't answered,
 held="$held isn't asked over a mark that may have been said again: Say You're Back takes it off"
 # What is written beside the exit of an ask of his keys that say-back
 # made bare, the door taking no mark's time.
-bare="(the door takes no mark's time, so it was asked as a press asks)"
+barely="(the door takes no mark's time, so it was asked as a press asks)"
 if ! diff said - > differs << LINES; then
 $end 20: nothing was marked: nobody is there
 launcher: said back at the desk: marked here at 2026-12-12T21:00:00.000Z
@@ -309,7 +309,7 @@ $keys 20: nothing was marked: nobody is there$told
 $keys 23: nothing was marked: nobody is at the keys$told
 $keys 22: nothing was marked: a mark said since stands$told
 $keys 2 by a fault: pi-here: that time is none this door knows$told; stdout: on the other stream
-launcher: said back by keys in use ten minutes $bare: marked here at 2026-12-14T04:29:00.000Z
+launcher: said back by keys in use ten minutes $barely: marked here at 2026-12-14T04:29:00.000Z
 $keys 69: this machine's pi has no door for a press yet: tell a session
 launcher: said back by keys in use ten minutes: marked here at 2026-12-14T03:50:00.000Z$told
 $end 20: nothing was marked: asked by a press
