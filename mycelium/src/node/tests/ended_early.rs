@@ -154,6 +154,25 @@ async fn a_sprout_whose_program_ended_is_told_the_last_line_it_drew_alone() {
     );
 }
 
+// A holder cuts each line it keeps at 200 characters, and a file under
+// a hold's id may be written by another hand, so the node holds the
+// line it tells to that bound itself, counted in characters.
+#[tokio::test]
+async fn a_last_line_past_a_holders_bound_is_told_cut_at_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let long = "\u{e9}".repeat(outcome::LINE_MOST + 100);
+    let (held, why) = refused(dir.path(), |held| ended(held, &[long.as_str()])).await;
+    assert_eq!(
+        why,
+        format!(
+            "{}{ELSEWHERE}; its last line: \"{}\"",
+            exited(&held),
+            "\u{e9}".repeat(outcome::LINE_MOST)
+        ),
+        "the line told is the first 200 characters of the one kept, and no more"
+    );
+}
+
 // A line is a program's words, so it is said in quotes with each
 // letter that would end the line written as its escape and a quote in
 // it escaped, and never runs into the node's own sentence. A letter

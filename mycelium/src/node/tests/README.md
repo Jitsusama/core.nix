@@ -1014,7 +1014,8 @@ areas sharing one would hide one from a reader:
   session of it was present is told of the one last line that program
   drew. The last line alone, in quotes after a lead of the node's own,
   after what its asker can do; a quote and each unseen letter in it
-  escaped; no line where a key was typed in the hold, where the
+  escaped, and the line cut at the 200 characters a holder keeps of
+  one; no line where a key was typed in the hold, where the
   program was ended as asked, where its file says the hold began
   before the start was asked or says no instant, where the start's
   patience is spent, or where it drew nothing; under a name, after
