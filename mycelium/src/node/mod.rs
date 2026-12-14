@@ -11161,7 +11161,7 @@ impl<S: Store> Shared<S> {
             &twice,
         );
         let events = (self.judgements).set(placing, presences, (judged, lines), &last);
-        self.ends.heard(reading.whole && !reading.left_out);
+        self.heard_judged(&reading, || within.state.sessions());
         // Said while the sessions it set are still held, so a look
         // at what a room's seats are owed reads them with this
         // judgement's word and no other's.

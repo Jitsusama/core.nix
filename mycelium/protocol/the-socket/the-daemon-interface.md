@@ -76,10 +76,16 @@ again. `carry-stuck` is a session whose carry this node ordered and
 judges stuck: `since` is the moment the carry counted so, `of` is
 how it stands, as the carry's own record says it, and it stands
 over `gone`. The key is in `told`, and `hello` names it among a
-session's `live` fields. It is laid on the record alone: no field of
-`Sessions`'s answer and no frame of a link carries it, so another
-machine's record of the session says none, and a node from before
-this word says none of any.
+session's `live` fields. A record of a session another machine runs
+says `stuck` as that machine's node said it, whole, words this node
+doesn't know among them, where the store keeps that word beside the
+session's presence; what this node itself finds of the session
+stands over it. No field of `Sessions`'s answer carries the key and
+no frame of a link carries it, so another machine's record of the
+session says none; a node from before this word says none of any. A
+word of more than 1024 bytes from another machine is not kept: the
+session's presence stands without it, and the log says so once while
+it stays so.
 Its `told` is a digest of what a shut launcher reads of the record, so
 a change whose records carry no new `told` tells a shut one nothing it
 reads. Of its `presence` the digest holds these fields and no other:
