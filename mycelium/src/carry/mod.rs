@@ -8169,7 +8169,7 @@ mod tests {
         // a minute and more, so the words name it beside a carry.
         let words = "BUSY01's done file is held by another carry, which starts it where it \
                      goes or fails saying so, or by skiff's node as it brings that session \
-                     back here, so this carry goes no further";
+                     back, so this carry goes no further";
         assert!(said.contains(words), "{words}: {said}");
     }
 
