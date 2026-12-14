@@ -13,6 +13,11 @@ that file grows no further:
 - `landing.rs`: what a session says it landed, a change merged, an
   item of its plan done, an approving review it posted on another's
   change or what else it posted on one, as its record keeps it.
+- `stuck.rs`: that a session is stuck, as its record says it: why,
+  in one of a closed set of words, since when, whose word it is and
+  what it is stuck on. A node lays it on the record of a session it
+  finds so; it is no field of a session, so neither an answer that
+  lists sessions nor a link's frames carry it.
 - `want.rs`: what a session waits on its person for, as its presence
   says it: the want, its id and its marks, and what its ask may be
   answered by, each word past the want's own read leniently and held
