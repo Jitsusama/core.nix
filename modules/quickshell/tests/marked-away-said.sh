@@ -291,7 +291,8 @@ barely="(the door takes no mark's time, so it was asked as a press asks)"
 # back that stands, after the mark, where the door may yet be asked.
 # Each lay that sets the clock back is named above what it left
 # (\$lay, then the name the test said): a tick finding it and a key
-# leave the line, and the seven lays beside them leave none. A lay
+# leave the line, and so does a coming back left to ask again after
+# a door that failed; the seven lays beside them leave none. A lay
 # that only starts before the time the one before it last read is of
 # another coming back, and leaves none either.
 behind="launcher: the clock reads behind where it was last read, so the minutes his keys"
@@ -335,8 +336,16 @@ $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys 20: nothing was marked: nobody is there$told
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$end 2 by a fault: pi-here: back takes nothing after it; stdout: on the other stream
+$end 69: this machine's pi has no door for a press yet: tell a session
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $end 20: nothing was marked: asked between
+$end 20: nothing was marked: asked before his keys
+$keys 20: nothing was marked: asked before his keys$told
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$lay a coming back left to ask again
+$behind
+$keys 20: nothing was marked: asked after a set back$told
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
