@@ -1,7 +1,7 @@
 //! What the person bids on a change, as a surface asks the node to
 //! keep it.
 
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 use crate::record::bidding::Mode;
 
@@ -17,7 +17,8 @@ use crate::record::bidding::Mode;
 /// isn't 1 to 64 letters, and a surface that isn't one word of
 /// lowercase letters, 32 at most, or that it can't prove asks it. A
 /// node that knows no such ask refuses it whole, as any it can't read.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Bid {
     /// The change, by its address as the review tools name it, whole
     /// and as the row the person bid on gave it.
@@ -30,10 +31,4 @@ pub struct Bid {
     /// Which of the person's surfaces asks it, in one word, such as
     /// `launcher`.
     pub surface: String,
-}
-
-impl<'de> Deserialize<'de> for Bid {
-    fn deserialize<D: Deserializer<'de>>(_: D) -> Result<Self, D::Error> {
-        todo!()
-    }
 }
