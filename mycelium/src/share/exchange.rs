@@ -16285,6 +16285,7 @@ mod tests {
     mod passed_by_no_longer;
     mod readme_refused;
     mod refused_once;
+    mod reopened_files;
     mod reopened_here;
     mod watcher_asked;
     mod watcher_failed;
