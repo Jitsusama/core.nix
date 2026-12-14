@@ -141,10 +141,10 @@ fn a_tv_says_the_app_on_its_screen_under_its_power() {
         note.starts_with(&format!("Netflix{DOT}")),
         "its note doesn't open with the app on its screen: {note}"
     );
-    let none = joined(&row(&tv("on"), TV)["note"]);
+    let bare = joined(&row(&tv("on"), TV)["note"]);
     assert!(
-        !none.contains("Netflix"),
-        "a TV showing no app net knows says one: {none}"
+        !bare.contains("Netflix"),
+        "a TV showing no app net knows says one: {bare}"
     );
     let quiet = row(&showing(false), TV);
     let note = joined(&quiet["note"]);
