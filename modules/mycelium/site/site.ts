@@ -77,10 +77,11 @@ const back = (): void => (outlined() ? tree : map).focus({ preventScroll: true }
 
 const placing = new Placing(() => draw());
 // How the map is seen (seeing.ts). The scale of the view's steps goes where a press or a
-// key on it says, as plus and minus do.
+// key on it says, as plus and minus do. What is found is worked out where a draw reads it,
+// not at each ask of the pointer's or a glide's.
 const seeing = new Seeing(
   { map, ways: [nearWay, farWay], scale: element("#scale", HTMLElement), stage, placing, pointer },
-  () => ({ now, web, open, cursor, found: foundOf(), outlined: outlined() }),
+  () => ({ now, web, open, cursor, found: foundOf, outlined: outlined() }),
   (by) => nearer(by > 1, true, by),
 );
 const { hands } = seeing;
