@@ -2798,7 +2798,7 @@ impl Places {
     /// When a ledger can't be read or kept, or the quests shared
     /// can't be listed: a fault of this machine's own files, which
     /// may name them. The quest's ledger may stand kept by then.
-    pub fn offer_for_a_seat(
+    pub fn offer_for_a_session(
         &self,
         id: &str,
         maker: &str,
@@ -2855,7 +2855,7 @@ impl Places {
                  them to the machine that made it, so {id} isn't shared"
             )));
         }
-        let (above, unread) = self.above_named(id, |at| self.seat_named_above(at));
+        let (above, unread) = self.above_named(id, |at| self.session_named_above(at));
         if let Some((at, error)) = unread {
             return Ok(Err(format!(
                 "{id} isn't shared, since the README of {at} can't be read: {error}"
@@ -2876,7 +2876,7 @@ impl Places {
     }
 
     /// The quest the README of quest `at` names above it, read for a
-    /// seat's ask ([`Self::offer_for_a_seat`]) as
+    /// seat's ask ([`Self::offer_for_a_session`]) as
     /// [`Self::named_above`] reads it for any other. Each README,
     /// and the record that holds it, is a seat's to lay, and the
     /// turn seats' asks wait in is held as it is read. So the record
@@ -2890,7 +2890,7 @@ impl Places {
     /// When the record is no folder as it is opened, or the README
     /// is there and is no plain file, runs past that bound or can't
     /// be read.
-    fn seat_named_above(&self, at: &str) -> io::Result<Option<String>> {
+    fn session_named_above(&self, at: &str) -> io::Result<Option<String>> {
         let record = plain::folder(&self.record(at))
             .map_err(|error| io::Error::other(format!("its record can't be opened: {error}")))?;
         let readme = plain::text_in(&record, "README.md", README_MOST)?;
@@ -2898,7 +2898,7 @@ impl Places {
     }
 
     /// Whether quest `id`'s handover may go with it at a seat's ask
-    /// ([`Self::offer_for_a_seat`]), and else why not: none is
+    /// ([`Self::offer_for_a_session`]), and else why not: none is
     /// there, or it is a folder of the quest's scratch and no link
     /// to one, which may be named ([`Self::scratch_fits`]). A seat
     /// lays what it likes there: a link would lead this node to a
@@ -3381,7 +3381,7 @@ const TAKEN_UP: &[u8] = b"taken\n";
 /// The most that is read of a README, in bytes: a session writes
 /// it, and the turn every seat's ask waits in, or its quest's
 /// ledger, is held while it is read. A seat's ask refuses one that
-/// holds more ([`Places::seat_named_above`]); a look reads one that
+/// holds more ([`Places::session_named_above`]); a look reads one that
 /// holds more by these first bytes ([`readme_at`]), as the node's
 /// other readers of a README's front matter do.
 const README_MOST: u64 = 1 << 20;
