@@ -55,6 +55,19 @@ fn lets_go(address: &str) -> Heard {
     Heard::Answer(json!({"gone": [format!("cell:{address}")]}))
 }
 
+/// Hears the node answer that the machine of the cell at `address`
+/// isn't reached, which joins nothing now and may yet.
+fn hears_unreached(opened: &mut Opened, address: &str) {
+    let cell = cells::at(&opened.window.held, address).expect("it's held");
+    let unreached = Failure::new(
+        Exit::Unavailable,
+        format!("{address}'s machine isn't answering"),
+    );
+    let told = Told::Reach(Answered::Words(Box::new(cell), Err(unreached)));
+    let ended = opened.window.hear(told).expect("it hears");
+    assert_eq!(ended, None, "a machine not reached ended the window");
+}
+
 /// Holds the window to having ended as a join that ended with
 /// `code` ends one.
 fn went_with(ended: Option<&Ended>, code: i32) {
@@ -124,14 +137,14 @@ fn a_join_that_had_run_and_failed_is_made_again_for_a_minute_before_the_window_e
         "a join that failed was journalled as {lost:?}"
     );
     // The node is asked of its cell, and of no other buffer; one
-    // with nothing to join it by is asked again a second on.
+    // whose machine isn't reached is asked again a second on.
     let ended = Instant::now();
     let asks = woken_at(&mut opened, ended + Duration::from_secs(1));
     assert_eq!(asks, None, "the wait for a join ended the window");
     assert_eq!(opened.asked(), ["join ROOMS1"], "its cell wasn't asked for");
-    opened.hears_refused("ROOMS1");
+    hears_unreached(&mut opened, "ROOMS1");
     let asks = woken_at(&mut opened, ended + Duration::from_secs(2));
-    assert_eq!(asks, None, "a join refused ended the window");
+    assert_eq!(asks, None, "a machine not reached ended the window");
     assert_eq!(opened.asked(), ["join ROOMS1"], "it wasn't asked for again");
     // A join made again that fails is no end of the window.
     opened.hears_joined("ROOMS1", "echo no way there; exit 7");
@@ -273,4 +286,29 @@ fn a_buffer_just_turned_to_whose_join_fails_ends_the_window_however_long_the_las
         }
     };
     went_with(Some(&ended), 7);
+}
+
+#[test]
+fn a_node_just_back_that_says_nothing_joins_a_cell_is_asked_again() {
+    // A node back from a restart may not yet hold what keeps a
+    // session: what it says then is no word that the session ended.
+    let mut opened = alone_on_a_gate_that_ends_with(1);
+    node_tells(&mut opened, Heard::Silent);
+    its_join_is_lost(&mut opened, "Gate on a Room");
+    let gate = says("GATE01", "Gate on a Room", "moving");
+    node_says(&mut opened, &[gate]);
+    let ended = Instant::now();
+    let asks = woken_at(&mut opened, ended + Duration::from_secs(1));
+    assert_eq!(asks, None, "the wait for a join ended the window");
+    assert_eq!(opened.asked(), ["join GATE01"], "its cell wasn't asked for");
+    opened.hears_refused("GATE01");
+    let asks = woken_at(&mut opened, ended + Duration::from_secs(2));
+    assert_eq!(asks, None, "a node just back ended the window");
+    assert_eq!(opened.asked(), ["join GATE01"], "it wasn't asked for again");
+    // Words that join it come after all: its refusal is forgotten.
+    opened.hears_joined("GATE01", "echo the gate anew; sleep 30");
+    opened.until("the gate anew");
+    let lasted = ended + Duration::from_secs(13);
+    assert_eq!(woken_at(&mut opened, lasted), None, "it ended once joined");
+    notes(&opened, &["joined Gate on a Room again"]);
 }
