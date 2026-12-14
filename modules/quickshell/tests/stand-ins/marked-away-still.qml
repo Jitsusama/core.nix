@@ -1,7 +1,8 @@
 // What the shell keeps of his keys (Still.qml), for the Marked Away
-// piece's cases (tests/marked-away.qml): no key since the shell started,
-// as a shell that has seen no stillness says it, until a case says
-// otherwise. A case that says the machine slept (`asleep`) has the
+// piece's cases (tests/marked-away.qml): him here by a coming back that
+// bears no time, as a shell holds until it has read what the one before
+// it kept, which his keys say nothing by, until a case says otherwise.
+// A case that says the machine slept (`asleep`) has the
 // weighing forget keys in use, once, as the shell's own does over a
 // line gone unsaid.
 pragma Singleton
