@@ -64,3 +64,36 @@ async fn a_start_its_own_node_counted_tells_of_no_asker_without_a_surface_it_pro
         );
     }
 }
+
+// A session begun from the launcher acts for the person with no
+// line typed only where its node says the person asked its start,
+// which a node says of a start it counted by a surface it proved. A
+// node that proved the launcher asked keeps that on the start's
+// line, and the session reads it with who asked and the hash of its
+// seed, naming no machine, since no other node said so.
+#[tokio::test]
+async fn a_session_is_told_the_surface_its_own_node_proved_asked_its_start() {
+    let asked = the_persons(Some(json!("launcher")));
+    assert_eq!(
+        told_asked(kept_saying(&asked, None)).await,
+        asked,
+        "wanted who asked with the surface, and no machine named"
+    );
+}
+
+// The same start relayed to another machine by the node that made
+// it: that node proved the surface, and the session is told it with
+// the machine that said so.
+#[tokio::test]
+async fn a_session_is_told_the_surface_its_makers_node_proved_and_which_machine_said_so() {
+    let asked = the_persons(Some(json!("launcher")));
+    let mut wanted = asked.clone();
+    if let Some(wanted) = wanted.as_object_mut() {
+        wanted.insert("from".to_owned(), json!("kestrel"));
+    }
+    assert_eq!(
+        told_asked(kept_saying(&asked, Some("kestrel"))).await,
+        wanted,
+        "wanted the surface beside who asked and the machine that said so"
+    );
+}

@@ -492,3 +492,34 @@ async fn a_unit_found_whose_name_holds_a_letter_that_draws_nothing_is_said_with_
         "wanted the letter that draws nothing said as its escape"
     );
 }
+
+// The session a launcher's sprout begins asks its node who asked its
+// start, and is answered from the book. So the node that proved the
+// launcher asked keeps the word on the start's line, beside who
+// asked and the hash of the seed the session is handed.
+#[tokio::test]
+async fn a_sprout_whose_surface_is_proved_keeps_the_word_on_its_starts_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    let kept = kept_of(&skiff, &dir, Some("launcher")).await;
+    let [asked] = &kept[..] else {
+        panic!("wanted one line keeping who asked: {kept:?}");
+    };
+    assert_eq!(
+        asked.get("surface"),
+        Some(&json!("launcher")),
+        "wanted the surface proved kept on the line: {asked}"
+    );
+    assert_eq!(
+        asked.get("by"),
+        Some(&json!("person")),
+        "wanted who asked beside it: {asked}"
+    );
+    let hashed = asked.get("words").and_then(Value::as_str).map(str::len);
+    assert_eq!(
+        hashed,
+        Some(64),
+        "wanted the hash of its seed beside it: {asked}"
+    );
+}

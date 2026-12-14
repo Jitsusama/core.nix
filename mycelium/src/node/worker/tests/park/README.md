@@ -21,7 +21,9 @@ The tests of a hold that named its next program, past those in
   start, told beside who started it as the book's line keeps it. A
   start its own node counted tells of no asker without a surface
   that node proved: not for who asked alone, for a surface in no
-  word of one or for one said of a cell's ask.
+  word of one or for one said of a cell's ask. One whose line keeps
+  a surface is told who asked with it, naming no machine where its
+  own node proved it and its maker's machine where that node did.
 - `unattended.rs`: whether nobody attends a hold's session, told
   beside who started it as the book's line of the newest start of
   that hold keeps it, an agent's or the person's, and left out where

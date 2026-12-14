@@ -656,7 +656,10 @@ areas sharing one would hide one from a reader:
   reads for itself as its maker's, whoever works there, and of no
   other; one it can't read costs the start that word alone. One
   that says no hash of a seed is kept of a cell's start whose
-  asker said the person is behind it.
+  asker said the person is behind it. The surface its maker's node
+  says asked is kept beside who asked, of the person's ask and as
+  one word of a surface, and costs the line that word alone said
+  any other way.
   And the fence a start its maker relays begins in, the one it
   declares: a sprout on a machine whose agent fence opens a forge,
   on one that says nothing of its strict fence and on one that keeps

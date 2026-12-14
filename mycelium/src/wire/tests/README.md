@@ -9,7 +9,8 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   said with no hash of a start that hands no seed where its asker
   said who is; and that a start itself says that word. And which
   surface asked: unsaid of a cell's ask, in no word of one, twice
-  or under a key no build knows, the rest standing.
+  or under a key no build knows, the rest standing; and written as
+  read of the person's ask.
 - `folders.rs`: what a node says of the folders it keeps, as the
   socket reads its answer and writes it back.
 - `senses.rs`: what a machine asks to be told of what its cells

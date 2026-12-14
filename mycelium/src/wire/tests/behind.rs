@@ -287,3 +287,22 @@ fn a_surface_said_of_a_cells_ask_in_no_word_twice_or_misnamed_is_unsaid_and_the_
         );
     }
 }
+
+// The launcher's start is the person's own, and a session it begins
+// may act on that only where a node proved the launcher asked. The
+// node that counted the start says the surface it proved beside who
+// asked, and the socket reads it and writes it back.
+#[test]
+fn a_start_says_which_surface_its_counting_node_proved_asked_it() {
+    let written = written_of(&the_persons(r#","surface":"launcher""#));
+    assert_eq!(
+        written.get("surface"),
+        Some(&json!("launcher")),
+        "wanted the surface written as it was read: {written}"
+    );
+    assert_eq!(
+        written.get("by"),
+        Some(&json!("person")),
+        "wanted who asked beside it: {written}"
+    );
+}
