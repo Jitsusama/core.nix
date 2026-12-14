@@ -5,6 +5,7 @@
 
 import { hosted } from "../../../lib/core/session/index.ts";
 import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
+import { restMirrors } from "../../../lib/internal/files/mirrors-running.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { contextUsageOf } from "../../../lib/internal/session/context-usage.ts";
 import { isPersonText } from "../../../lib/internal/session/driven.ts";
@@ -131,12 +132,15 @@ export function onRuns(
 		if (!m.peer || typeof carry?.carried !== "object" || !carry.carried) {
 			return;
 		}
-		// That the person wrote in it goes too: the fresh log holds none
-		// of their words, and this presence may be gone by its start.
+		// That the person wrote in it goes too, and when: the fresh log
+		// holds none of their words, and this presence may be gone by its
+		// start.
+		const spoken = m.presences.of(m.peer.session)?.spoken_at;
 		(carry.carried as Record<string, unknown>)[CARRY_NAME] = {
 			session: m.peer.session,
 			...startedSoFar(m),
 			...(m.peer.driven ? { driven: true } : {}),
+			...(spoken ? { spoken_at: spoken } : {}),
 		};
 	});
 
@@ -145,7 +149,7 @@ export function onRuns(
 	m.pi.on("input", async (event) => {
 		// As the log is read at start: a launcher talk or an RPC client's
 		// prompt is a person's too.
-		if (isPersonText(event.text)) m.peer?.setDriven();
+		if (isPersonText(event.text)) m.peer?.setDriven(Date.now());
 		// His first line may make the window his own (own-window.ts).
 		ownWindowNow(m);
 		if (event.source === "interactive") {
@@ -295,6 +299,8 @@ export function onRuns(
 		m.waitClock = undefined;
 		clearInterval(m.settleClock);
 		m.settleClock = undefined;
+		// A check under way is its session's command: it ends with it.
+		m.settleWatch?.own?.end();
 		if (reloading(event)) {
 			// Its heavy work runs on through a reload, as its jobs do, so its
 			// leases stay and the runtime the reload starts releases them.
@@ -380,6 +386,10 @@ export function onRuns(
 		// What a host still had on its way lands before the session goes:
 		// its presence marked ended and its leases released (85PKB2).
 		m.presences.settle();
+		// Its last read of presence is above: every folder mirror in the
+		// process is put down, so a copy of the harness a reload leaves
+		// behind holds no watch, which would hold it in memory for a minute.
+		restMirrors();
 		m.board.settle();
 		// Last, so the ended presence above goes to the node before the link
 		// hangs up; the next load, a reload's or another session's, opens its own.

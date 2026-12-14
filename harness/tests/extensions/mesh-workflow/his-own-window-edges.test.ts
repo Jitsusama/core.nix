@@ -162,13 +162,32 @@ describe("a seat whose log rolled over", () => {
 		},
 	);
 
+	it("says across its next roll when he last wrote", async () => {
+		const wrote = "2020-05-01T09:30:00.000Z";
+		const { emit } = await startSession({}, window, [
+			{ ...user("fix the lock"), timestamp: wrote },
+		]);
+		const carry = { carried: {} as Record<string, unknown> };
+
+		emit(ROLLOVER_CARRY, carry);
+
+		expect(carry.carried[MESH_CARRY]).toMatchObject({ spoken_at: wrote });
+	});
+
 	it("is driven from its start by its roll's word, no presence of the old log left", async () => {
+		const wrote = "2020-05-01T09:30:00.000Z";
 		const { sent } = await startSession({}, window, [
-			rolled({ session: "a-log-long-gone", started: false, driven: true }),
+			rolled({
+				session: "a-log-long-gone",
+				started: false,
+				driven: true,
+				spoken_at: wrote,
+			}),
 		]);
 
 		const presences = createPresences(join(fixture.paths.mesh, "presence"));
 		expect(presences.of(session)?.driven, "said in its presence").toBe(true);
+		expect(presences.of(session)?.spoken_at, "and when").toBe(wrote);
 		fromElsewhere({ intent: "question", to: ["@7M6JKG"], text });
 		await until("it is handed over", () => handed(sent, text).length === 1);
 		expect(handed(sent, text)[0]?.options).toEqual({ triggerTurn: false });

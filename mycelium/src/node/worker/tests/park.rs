@@ -19,7 +19,7 @@ use super::super::super::Shared;
 use super::super::Holdings;
 use super::asker::{asked, present};
 use super::leases::refuses;
-use super::reads::{client_with, room, room_below, started};
+use super::reads::{client_with, room_below, started, worker_machine};
 use crate::node::ended::seats;
 use crate::node::starts::Kept;
 use crate::store::memory::Memory;
@@ -35,13 +35,13 @@ const TAKEN: &str = "can't be told from one that took its number since";
 #[tokio::test]
 async fn a_machines_session_marks_its_hold_parked_through_the_node() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let machine = worker_machine(dir.path(), None);
     let held = dir.path().join("held");
     let mark = crate::hold::parked(&held, "5e551011");
     let others = crate::hold::parked(&held, "b0b0d1ce");
     let parking = json!({"ParkOwn": {}});
 
-    let first = client_with(&room, &Holdings::default());
+    let first = client_with(&machine, &Holdings::default());
     let (_, parked) = asked(first, parking.clone()).await;
     assert_eq!(parked, json!({"Ok": "Parked"}), "its own hold is marked");
     let written = fs::read(&mark).expect("the mark its holder reads");
@@ -53,7 +53,7 @@ async fn a_machines_session_marks_its_hold_parked_through_the_node() {
     // Asked again while the mark stands, it is answered the same, and
     // of its asker's own hold whatever the ask goes on to say.
     let naming = json!({"ParkOwn": {"held": "b0b0d1ce"}});
-    let (_, parked) = asked(client_with(&room, &Holdings::default()), naming).await;
+    let (_, parked) = asked(client_with(&machine, &Holdings::default()), naming).await;
     assert_eq!(
         parked,
         json!({"Ok": "Parked"}),
@@ -64,7 +64,7 @@ async fn a_machines_session_marks_its_hold_parked_through_the_node() {
     // A seat asks on the connection that holds its presence, which
     // goes on after. Its holder took the mark away as the run ended.
     fs::remove_file(&mark).expect("the mark is taken away");
-    let session = present(&room, &Holdings::default(), "01c3").await;
+    let session = present(&machine, &Holdings::default(), "01c3").await;
     let (session, parked) = asked(session, parking.clone()).await;
     assert_eq!(parked, json!({"Ok": "Parked"}), "asked after a presence");
     assert!(mark.exists(), "it is marked again");
@@ -75,7 +75,7 @@ async fn a_machines_session_marks_its_hold_parked_through_the_node() {
     // counts none it can't take away, as a folder there.
     fs::remove_file(&mark).expect("the mark is taken away");
     fs::create_dir(&mark).expect("a folder stands in its place");
-    let (_, refused) = asked(client_with(&room, &Holdings::default()), parking).await;
+    let (_, refused) = asked(client_with(&machine, &Holdings::default()), parking).await;
     assert!(
         refuses(&refused, "5e551011 couldn't be marked parked: "),
         "no mark is written: {refused}"
@@ -87,10 +87,10 @@ async fn a_machines_session_marks_its_hold_parked_through_the_node() {
 #[tokio::test]
 async fn a_process_in_no_hold_marks_none_parked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room_below(dir.path(), None, None);
+    let machine = room_below(dir.path(), None, None);
     let held = dir.path().join("held");
     let (_, refused) = asked(
-        client_with(&room, &Holdings::default()),
+        client_with(&machine, &Holdings::default()),
         json!({"ParkOwn": {}}),
     )
     .await;
@@ -112,9 +112,9 @@ async fn a_process_in_no_hold_marks_none_parked() {
 #[tokio::test]
 async fn a_process_that_took_an_askers_number_marks_no_hold_parked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let machine = worker_machine(dir.path(), None);
     let mark = crate::hold::parked(&dir.path().join("held"), "5e551011");
-    let client = client_with(&room, &Holdings::default());
+    let client = client_with(&machine, &Holdings::default());
     // The node has read who connected once its task waits on a line,
     // which one yield runs it to on this runtime's one thread.
     tokio::task::yield_now().await;
@@ -124,7 +124,7 @@ async fn a_process_that_took_an_askers_number_marks_no_hold_parked() {
         refuses(&refused, TAKEN),
         "another process by then: {refused}"
     );
-    let session = present(&room, &Holdings::default(), "01c3").await;
+    let session = present(&machine, &Holdings::default(), "01c3").await;
     started(dir.path(), 502);
     let (_, refused) = asked(session, json!({"ParkOwn": {}})).await;
     assert!(
@@ -139,16 +139,16 @@ const AT: i64 = 1_795_000_000_000;
 
 /// Keeps `line` in `room`'s book as a start that went ahead on
 /// `machine`, held there as `held`.
-fn booked(room: &Shared<Memory>, line: Value, machine: &str, held: &str) {
+fn booked(shared: &Shared<Memory>, line: Value, machine: &str, held: &str) {
     let kept: Kept = serde_json::from_value(line).expect("a start as the book keeps it");
-    let admitted = room.starts.admit(kept).expect("it may start");
+    let admitted = shared.starts.admit(kept).expect("it may start");
     let landed = Ok((machine.to_owned(), held.to_owned()));
-    room.starts.keep(admitted, landed, 0);
+    shared.starts.keep(admitted, landed, 0);
 }
 
-/// What `room` answers a connection that asks who started its hold.
-async fn told(room: &Shared<Memory>) -> Value {
-    let client = client_with(room, &Holdings::default());
+/// What `machine` answers a connection that asks who started its hold.
+async fn told(machine: &Shared<Memory>) -> Value {
+    let client = client_with(machine, &Holdings::default());
     asked(client, json!({"StartedOwn": {}})).await.1
 }
 
@@ -159,21 +159,25 @@ async fn told(room: &Shared<Memory>) -> Value {
 #[tokio::test]
 async fn a_machines_session_is_told_which_cell_its_nodes_book_says_started_its_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let machine = worker_machine(dir.path(), None);
     let unknown = json!({"Ok": {"StartedOwn": {"held": "5e551011", "by": "unknown"}}});
-    assert_eq!(told(&room).await, unknown, "the book holds no start of it");
+    assert_eq!(
+        told(&machine).await,
+        unknown,
+        "the book holds no start of it"
+    );
 
     // A start another machine holds under its id says nothing of it,
     // nor does one this machine holds under another id.
     let by_osprey = json!({"at": AT, "by": {"Agent": "strict"}, "started_by": "OSPREY"});
-    booked(&room, by_osprey.clone(), "tern", "5e551011");
-    booked(&room, by_osprey.clone(), "skiff", "b0b0d1ce");
-    assert_eq!(told(&room).await, unknown, "neither is its own start");
+    booked(&machine, by_osprey.clone(), "tern", "5e551011");
+    booked(&machine, by_osprey.clone(), "skiff", "b0b0d1ce");
+    assert_eq!(told(&machine).await, unknown, "neither is its own start");
 
     // A cell's sprout here: the cell the book counted it toward.
     let mut sprout = by_osprey;
     sprout["sprouted_from"] = json!("b0b0d1ce");
-    booked(&room, sprout, "skiff", "5e551011");
+    booked(&machine, sprout, "skiff", "5e551011");
     let by_cell = |cell: &str, at: i64| {
         json!({"Ok": {"StartedOwn": {
             "held": "5e551011",
@@ -181,7 +185,11 @@ async fn a_machines_session_is_told_which_cell_its_nodes_book_says_started_its_h
             "at": at,
         }}})
     };
-    assert_eq!(told(&room).await, by_cell("OSPREY", AT), "as the book says");
+    assert_eq!(
+        told(&machine).await,
+        by_cell("OSPREY", AT),
+        "as the book says"
+    );
 
     // The newest start under its id is the one it runs in, and one
     // relayed here says the machine that relayed it.
@@ -191,13 +199,13 @@ async fn a_machines_session_is_told_which_cell_its_nodes_book_says_started_its_h
         "started_by": "HERON1",
         "relayed_from": "kestrel",
     });
-    booked(&room, relayed, "skiff", "5e551011");
+    booked(&machine, relayed, "skiff", "5e551011");
     let mut by_heron = by_cell("HERON1", AT + 5);
     by_heron["Ok"]["StartedOwn"]["relayed_from"] = json!("kestrel");
-    assert_eq!(told(&room).await, by_heron, "the newest, and its relay");
+    assert_eq!(told(&machine).await, by_heron, "the newest, and its relay");
 
     // Asked on the connection that holds its presence, which goes on.
-    let session = present(&room, &Holdings::default(), "01c3").await;
+    let session = present(&machine, &Holdings::default(), "01c3").await;
     let (session, after) = asked(session, json!({"StartedOwn": {"held": "b0b0d1ce"}})).await;
     assert_eq!(after, by_heron, "its own hold's, whatever the ask says");
     let (_, tidies) = asked(session, json!({"Tidies": {}})).await;
@@ -225,8 +233,8 @@ async fn a_machines_node_says_of_no_start_that_the_person_asked_it() {
         (unclaimed, None),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), None);
-        booked(&room, line.clone(), "skiff", "5e551011");
+        let machine = worker_machine(dir.path(), None);
+        booked(&machine, line.clone(), "skiff", "5e551011");
         let mut unknown = json!({"Ok": {"StartedOwn": {
             "held": "5e551011",
             "by": "unknown",
@@ -235,7 +243,7 @@ async fn a_machines_node_says_of_no_start_that_the_person_asked_it() {
         if let Some(from) = from {
             unknown["Ok"]["StartedOwn"]["relayed_from"] = json!(from);
         }
-        assert_eq!(told(&room).await, unknown, "of {line}");
+        assert_eq!(told(&machine).await, unknown, "of {line}");
     }
 }
 
@@ -259,7 +267,7 @@ async fn a_machines_session_is_told_who_its_makers_node_said_asked_its_start() {
     let mut told_asked = asked.clone();
     told_asked["from"] = json!("kestrel");
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let relaying = room(dir.path(), None);
+    let relaying = worker_machine(dir.path(), None);
     booked(&relaying, relayed.clone(), "skiff", "5e551011");
     assert_eq!(
         told(&relaying).await,
@@ -276,7 +284,7 @@ async fn a_machines_session_is_told_who_its_makers_node_said_asked_its_start() {
     let mut unrelayed = relayed;
     unrelayed["relayed_from"] = Value::Null;
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let naming_none = room(dir.path(), None);
+    let naming_none = worker_machine(dir.path(), None);
     booked(&naming_none, unrelayed, "skiff", "5e551011");
     assert_eq!(
         told(&naming_none).await,
@@ -296,7 +304,7 @@ async fn a_machines_session_is_told_who_its_makers_node_said_asked_its_start() {
 #[tokio::test]
 async fn a_session_in_a_hold_that_named_its_next_program_is_told_of_no_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = room(dir.path(), Some("\"fence\""));
+    let session = worker_machine(dir.path(), Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
     session.named_own("b0b0d1ce");
     let first = told(&session).await;
@@ -343,12 +351,12 @@ fn of_no_asker() -> Value {
     }}})
 }
 
-/// Seats `session` in `room`'s hold 5e551011, `hosted` or not, as a
+/// Seats `session` in `machine`'s hold 5e551011, `hosted` or not, as a
 /// look does that finds it there while the hold's command names it;
 /// its seats are kept in no file from here on, where the fixture's
 /// names one that can't be written.
-fn seated(room: &mut Shared<Memory>, session: &str, hosted: bool) {
-    room.seats = Arc::new(seats::Seats::keeping_in(None, false));
+fn seated(machine: &mut Shared<Memory>, session: &str, hosted: bool) {
+    machine.seats = Arc::new(seats::Seats::keeping_in(None, false));
     let command = ["pi", "--session", session].map(str::to_owned);
     let found = seats::Found {
         session,
@@ -362,11 +370,12 @@ fn seated(room: &mut Shared<Memory>, session: &str, hosted: bool) {
         command: &command,
         since: "2026-12-09T00:00:00Z",
     };
-    room.seats
+    machine
+        .seats
         .look(&[found], &[hold], &[], jiff::Timestamp::now())
         .expect("a look");
     assert!(
-        room.seats.sits(session, "5e551011"),
+        machine.seats.sits(session, "5e551011"),
         "{session} sits in the hold"
     );
 }
@@ -411,7 +420,7 @@ async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker(
         ),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut seat = room(dir.path(), Some("\"fence\""));
+        let mut seat = worker_machine(dir.path(), Some("\"fence\""));
         booked(&seat, vouched(), "skiff", "5e551011");
         if let Some((session, hosted)) = session_of {
             seated(&mut seat, session, hosted);
@@ -447,7 +456,7 @@ async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker(
 #[tokio::test]
 async fn a_seat_that_names_its_own_session_again_is_still_told_who_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut session = room(dir.path(), Some("\"fence\""));
+    let mut session = worker_machine(dir.path(), Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
     seated(&mut session, "01a1", false);
     let before = told(&session).await;
@@ -519,7 +528,7 @@ async fn each_flag_of_a_model_said_twice_leaves_its_hold_told_of_no_asker() {
         ]);
         for command in [beside, apart] {
             let dir = tempfile::tempdir().expect("a temporary folder");
-            let mut session = room(dir.path(), Some("\"fence\""));
+            let mut session = worker_machine(dir.path(), Some("\"fence\""));
             booked(&session, vouched(), "skiff", "5e551011");
             seated(&mut session, "01a1", false);
             let before = told(&session).await;
@@ -549,7 +558,7 @@ async fn each_flag_of_a_model_said_twice_leaves_its_hold_told_of_no_asker() {
 #[tokio::test]
 async fn a_naming_of_a_session_seated_in_another_hold_leaves_it_told_of_no_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut seat = room(dir.path(), Some("\"fence\""));
+    let mut seat = worker_machine(dir.path(), Some("\"fence\""));
     booked(&seat, vouched(), "skiff", "5e551011");
     seat.seats = Arc::new(seats::Seats::keeping_in(None, false));
     let command = ["pi", "--session", "01b2"].map(str::to_owned);
@@ -598,7 +607,7 @@ async fn a_naming_of_a_session_seated_in_another_hold_leaves_it_told_of_no_asker
 #[tokio::test]
 async fn a_naming_refused_as_no_command_of_pis_leaves_its_hold_told_of_no_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = room(dir.path(), Some("\"fence\""));
+    let session = worker_machine(dir.path(), Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
     let naming = json!({"AgainOwn": {"command": ["bash"]}});
     let (_, refused) = asked(client_with(&session, &Holdings::default()), naming).await;
@@ -621,7 +630,7 @@ async fn a_naming_refused_as_no_command_of_pis_leaves_its_hold_told_of_no_asker(
 #[tokio::test]
 async fn a_naming_taken_back_leaves_its_hold_told_of_no_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = room(dir.path(), Some("\"fence\""));
+    let session = worker_machine(dir.path(), Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
     let naming = json!({"AgainOwn": {"command": ["pi", "--session", "01a2-ab"]}});
     let (_, named) = asked(client_with(&session, &Holdings::default()), naming).await;
@@ -647,7 +656,7 @@ async fn a_naming_taken_back_leaves_its_hold_told_of_no_asker() {
 #[tokio::test]
 async fn a_naming_refused_before_its_hold_is_found_takes_no_asker_from_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = room(dir.path(), Some("\"fence\""));
+    let session = worker_machine(dir.path(), Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
     let before = told(&session).await;
     assert_eq!(
@@ -679,7 +688,7 @@ async fn a_naming_refused_before_its_hold_is_found_takes_no_asker_from_it() {
 #[tokio::test]
 async fn a_node_whose_sessions_cant_be_read_tells_no_session_who_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut unread = room(dir.path(), None);
+    let mut unread = worker_machine(dir.path(), None);
     let folder = dir.path().join("seats-unread.jsonl");
     fs::create_dir(&folder).expect("a folder where the seats are kept");
     unread.seats = Arc::new(seats::kept_in(&folder));
@@ -705,8 +714,8 @@ async fn a_process_in_no_hold_or_another_by_then_is_told_of_no_start() {
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
-    let client = client_with(&room, &Holdings::default());
+    let machine = worker_machine(dir.path(), None);
+    let client = client_with(&machine, &Holdings::default());
     // The node has read who connected once its task waits on a line,
     // which one yield runs it to on this runtime's one thread.
     tokio::task::yield_now().await;
@@ -727,27 +736,27 @@ async fn a_process_in_no_hold_or_another_by_then_is_told_of_no_start() {
 async fn a_machines_session_reads_the_record_of_its_own_hold_and_no_others() {
     for said in [None, Some("\"fence\""), Some("\"strict\"")] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), said);
+        let machine = worker_machine(dir.path(), said);
         let kept = crate::hold::held(&dir.path().join("held"));
         assert!(kept.len() > 1, "another hold stands beside its own");
         let own = kept.iter().find(|one| one.id == "5e551011");
         let own = serde_json::to_value(own.expect("its own hold's record")).expect("as JSON");
         let record = json!({"Ok": {"HeldOwn": own}});
 
-        let client = client_with(&room, &Holdings::default());
+        let client = client_with(&machine, &Holdings::default());
         let (_, read) = asked(client, json!({"HeldOwn": {}})).await;
         assert_eq!(read, record, "its own hold's, as its holder keeps it");
 
         // Its own, whatever the ask goes on to say.
         let naming = json!({"HeldOwn": {"held": "b0b0d1ce"}});
-        let (_, read) = asked(client_with(&room, &Holdings::default()), naming).await;
+        let (_, read) = asked(client_with(&machine, &Holdings::default()), naming).await;
         assert_eq!(read, record, "never another's, in the fence {said:?}");
     }
 
     // Asked on the connection that holds its presence, which goes on.
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
-    let session = present(&room, &Holdings::default(), "01c3").await;
+    let machine = worker_machine(dir.path(), None);
+    let session = present(&machine, &Holdings::default(), "01c3").await;
     let (session, read) = asked(session, json!({"HeldOwn": {}})).await;
     assert_eq!(read["Ok"]["HeldOwn"]["id"], "5e551011", "its own: {read}");
     let (_, tidies) = asked(session, json!({"Tidies": {}})).await;
@@ -768,8 +777,8 @@ async fn a_process_in_no_hold_or_another_by_then_reads_no_record() {
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
-    let client = client_with(&room, &Holdings::default());
+    let machine = worker_machine(dir.path(), None);
+    let client = client_with(&machine, &Holdings::default());
     // The node has read who connected once its task waits on a line,
     // which one yield runs it to on this runtime's one thread.
     tokio::task::yield_now().await;

@@ -126,3 +126,50 @@ impl Exchange {
         Ok(())
     }
 }
+
+/// What a look says of the quests `shares` holds, as told, and of
+/// the quests in `reached`, which the other end reaches and isn't
+/// served: the machines given each.
+pub(super) fn shares_said(
+    shares: &BTreeMap<String, Told>,
+    reached: &BTreeMap<String, BTreeSet<String>>,
+) -> Say {
+    Say::Shares {
+        quests: shares.keys().cloned().collect(),
+        scratch: shares
+            .iter()
+            .filter(|(_, told)| !told.folders.is_empty())
+            .map(|(id, told)| (id.clone(), told.folders.clone()))
+            .collect(),
+        clones: shares
+            .iter()
+            .filter(|(_, told)| !told.clones.is_empty())
+            .map(|(id, told)| (id.clone(), told.clones.clone()))
+            .collect(),
+        ended: shares
+            .iter()
+            .filter(|(_, told)| told.ended)
+            .map(|(id, _)| id.clone())
+            .collect(),
+        above: shares
+            .iter()
+            .filter(|(_, told)| told.above)
+            .map(|(id, _)| id.clone())
+            .collect(),
+        given: shares
+            .iter()
+            .filter(|(_, told)| !told.given.is_empty())
+            .map(|(id, told)| (id.clone(), told.given.clone()))
+            .chain(
+                reached
+                    .iter()
+                    .map(|(id, names)| (id.clone(), names.clone())),
+            )
+            .collect(),
+        reaches: shares
+            .iter()
+            .filter(|(_, told)| !told.reaches.is_empty())
+            .map(|(id, told)| (id.clone(), told.reaches.clone()))
+            .collect(),
+    }
+}

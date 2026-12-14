@@ -33,7 +33,7 @@ fn remember(home: &Home, change: impl FnOnce(&mut Memory)) {
 }
 
 /// Where the filesystem holding `path` is mounted, as the guard names it.
-fn mount(path: &Path) -> PathBuf {
+pub(crate) fn mount(path: &Path) -> PathBuf {
     let mut mount = fs::canonicalize(path).unwrap();
     let device = pool(&mount).unwrap();
     while let Some(above) = mount.parent() {
@@ -48,7 +48,7 @@ fn mount(path: &Path) -> PathBuf {
 /// Two folders on filesystems of their own, a tmpfs and the build's disk,
 /// the first on the one whose device sorts first, as the guard passes
 /// them.
-fn two_disks() -> (tempfile::TempDir, tempfile::TempDir) {
+pub(crate) fn two_disks() -> (tempfile::TempDir, tempfile::TempDir) {
     let shm = tempfile::tempdir_in("/dev/shm").unwrap();
     let target = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let (on_shm, on_target) = (pool(shm.path()).unwrap(), pool(target.path()).unwrap());

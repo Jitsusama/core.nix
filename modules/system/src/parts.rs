@@ -160,22 +160,37 @@ pub fn network(net: &Answer) -> Part {
     };
     let mut worst = Health::Good;
     let mut words = Vec::new();
-    let silent: Vec<&str> = said
+    // A source net says is carrying, a switch whose own pages are silent
+    // while every cable through it holds at full speed, takes nothing from
+    // the network: it's said quietly, and is an outage again only once
+    // net sees a cable through it drop or slow.
+    let (carrying, silent): (Vec<&Value>, Vec<&Value>) = said
         .get("sources")
         .and_then(Value::as_array)
         .map(|sources| {
             sources
                 .iter()
                 .filter(|source| source.get("state").and_then(Value::as_str) != Some("answering"))
-                .filter_map(|source| source.get("name").and_then(Value::as_str))
-                .collect()
+                .partition(|source| source.get("carrying").and_then(Value::as_bool) == Some(true))
         })
         .unwrap_or_default();
+    let (carrying, silent) = (named(&carrying), named(&silent));
     if !silent.is_empty() {
         worst = Health::Bad;
         let isnt = if silent.len() == 1 { "isn't" } else { "aren't" };
         words.push(format!("{} {isnt} answering", and(&silent)));
     }
+    let quiet = (!carrying.is_empty()).then(|| {
+        let (carries, its, doesnt) = if carrying.len() == 1 {
+            ("carries", "its own page", "doesn't")
+        } else {
+            ("carry", "their own pages", "don't")
+        };
+        format!(
+            "{} {carries} traffic, though {its} {doesnt} answer",
+            and(&carrying)
+        )
+    });
     let looks: Vec<&str> = said
         .get("concerns")
         .and_then(Value::as_array)
@@ -207,6 +222,9 @@ pub fn network(net: &Answer) -> Part {
         .and_then(Value::as_array)
         .map_or(0, Vec::len);
     let holds = count(devices as u64, "device", "devices");
+    // Said after every look and before the count, and never on the side,
+    // which holds only what's worth a look.
+    words.extend(quiet);
     words.push(holds.clone());
     Part {
         name: "network",
@@ -349,6 +367,14 @@ fn count(n: u64, one: &str, many: &str) -> String {
 }
 
 /// Words joined as a sentence lists them: a, b and c.
+/// The names of net's sources, as it gives them.
+fn named<'a>(sources: &[&'a Value]) -> Vec<&'a str> {
+    sources
+        .iter()
+        .filter_map(|source| source.get("name").and_then(Value::as_str))
+        .collect()
+}
+
 fn and(words: &[&str]) -> String {
     match words {
         [] => String::new(),
@@ -584,6 +610,33 @@ mod tests {
             "modem isn't answering. The modem's downstream channel 16 has lost 878. 3 devices.",
             "a silent source and a look are each a sentence"
         );
+    }
+
+    #[test]
+    fn a_carrying_switch_is_said_quietly_and_takes_nothing_from_the_network() {
+        let mut said = net(&[("eero", "answering"), ("switch", "unreachable")], &[]);
+        said["sources"][1]["carrying"] = json!(true);
+        let part = network(&Ok(said));
+        assert_eq!(
+            part.health,
+            Health::Good,
+            "a switch whose cables hold at full speed isn't an outage"
+        );
+        assert_eq!(
+            part.says,
+            "switch carries traffic, though its own page doesn't answer. 3 devices."
+        );
+        assert!(part.side.is_empty(), "a quiet note isn't worth a look");
+    }
+
+    #[test]
+    fn a_switch_no_longer_carrying_is_bad_again() {
+        let part = network(&Ok(net(
+            &[("eero", "answering"), ("switch", "unreachable")],
+            &[],
+        )));
+        assert_eq!(part.health, Health::Bad);
+        assert_eq!(part.says, "switch isn't answering. 3 devices.");
     }
 
     #[test]

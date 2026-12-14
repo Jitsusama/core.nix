@@ -46,18 +46,18 @@ impl Asked {
     }
 }
 
-/// Asks `room` the run `asked` as this process, as the worker socket
+/// Asks `machine` the run `asked` as this process, as the worker socket
 /// reads one on a connection of its own.
-fn asks(room: &Shared<Memory>, asked: Value) -> Asked {
+fn asks(machine: &Shared<Memory>, asked: Value) -> Asked {
     let asked: Running = serde_json::from_value(asked).expect("a run as the socket reads one");
     let pid = i32::try_from(std::process::id()).expect("a process id");
-    let client = (pid, crate::node::started_at(Some(pid), &room.processes));
+    let client = (pid, crate::node::started_at(Some(pid), &machine.processes));
     let (ours, theirs) = UnixStream::pair().expect("a pair of sockets");
     let (reading, writing) = theirs.into_split();
-    let room = room.clone();
+    let machine = machine.clone();
     tokio::spawn(async move {
         run(
-            &room,
+            &machine,
             client,
             asked,
             BufReader::new(reading).lines(),
@@ -72,10 +72,10 @@ fn asks(room: &Shared<Memory>, asked: Value) -> Asked {
     }
 }
 
-/// Why `room` refuses the run `asked` of it by this process: its one
+/// Why `machine` refuses the run `asked` of it by this process: its one
 /// line, after which the connection ends.
-async fn refused(room: &Shared<Memory>, asked: Value) -> String {
-    let mut asking = asks(room, asked);
+async fn refused(machine: &Shared<Memory>, asked: Value) -> String {
+    let mut asking = asks(machine, asked);
     let said = asking.next().await.expect("an answer");
     let why = said["Err"]
         .as_str()
@@ -85,9 +85,9 @@ async fn refused(room: &Shared<Memory>, asked: Value) -> String {
     why
 }
 
-/// A run of `true` on `room`, as the worker socket reads one.
-fn on(room: &str) -> Value {
-    json!({"on": room, "command": ["true"]})
+/// A run of `true` on `machine`, as the worker socket reads one.
+fn on(machine: &str) -> Value {
+    json!({"on": machine, "command": ["true"]})
 }
 
 /// Each run `runs` holds, as its room was asked it.
@@ -106,18 +106,18 @@ fn asked_of(runs: &Mutex<Vec<(Run, mpsc::Sender<Ran>)>>) -> Vec<Run> {
 #[tokio::test]
 async fn a_session_runs_a_command_on_a_machine_beside_its_own_for_the_quest_its_presence_says() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
     let said = vec![Ran::Out("cmFuCg==".to_owned()), Ran::Exited(3)];
-    let tern = room.asks.running_as("tern", said);
-    let kestrel = room.asks.running_as("kestrel", Vec::new());
+    let tern = machine.asks.running_as("tern", said);
+    let kestrel = machine.asks.running_as("kestrel", Vec::new());
     // Pi's own record of the session names another quest: on a room a
     // fenced shell may write it, so no run asked here reads it.
-    let records = &room.runs.trees.sessions;
+    let records = &machine.runs.trees.sessions;
     fs::create_dir_all(records).expect("pi's records");
     let other = json!({"sessionId": "01a1", "quest": "QEST-20261117-OTHERS"});
     fs::write(records.join("01a1.json"), other.to_string()).expect("pi's record");
     let before = crate::lines::said().len();
-    let mut asking = asks(&room, json!({"on": "tern", "command": ["echo", "ran"]}));
+    let mut asking = asks(&machine, json!({"on": "tern", "command": ["echo", "ran"]}));
     assert_eq!(
         asking.next().await,
         Some(json!({"Ok": {"Running": {"machine": "tern"}}})),
@@ -167,7 +167,7 @@ async fn a_session_runs_a_command_on_a_machine_beside_its_own_for_the_quest_its_
         crate::lines::said()[before..].contains(&asks_it),
         "the log says who asked, where and for which quest"
     );
-    let kept = fs::read_to_string(&room.runs.journal).expect("the record of runs");
+    let kept = fs::read_to_string(&machine.runs.journal).expect("the record of runs");
     let begun: Value = kept
         .lines()
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
@@ -191,11 +191,11 @@ async fn a_session_runs_a_command_on_a_machine_beside_its_own_for_the_quest_its_
 // placed. Named its own room, it is told what does run a command
 // there: its session, itself.
 #[tokio::test]
-async fn a_run_names_a_room_beside_this_one_and_no_other_machine() {
+async fn a_run_names_a_worker_machine_beside_this_one_and_no_other_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.running_as("tern", Vec::new());
-    let kestrel = room.asks.running_as("kestrel", Vec::new());
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.running_as("tern", Vec::new());
+    let kestrel = skiff.asks.running_as("kestrel", Vec::new());
     for (machine, lacks) in [
         (
             "skiff",
@@ -213,7 +213,7 @@ async fn a_run_names_a_room_beside_this_one_and_no_other_machine() {
         ("wren", "no link here reaches it now"),
     ] {
         assert_eq!(
-            refused(&room, on(machine)).await,
+            refused(&skiff, on(machine)).await,
             format!(
                 "{machine:?} is no room beside skiff that a run here may name, since {lacks}, \
                  so 5e551011 runs nothing there: it could be tern"
@@ -222,10 +222,10 @@ async fn a_run_names_a_room_beside_this_one_and_no_other_machine() {
     }
     // A machine that keeps none as having made it is no room: one it
     // made would take its run as its maker's.
-    let mut unshared = room.clone();
+    let mut unshared = skiff.clone();
     unshared.shares = None;
     fs::remove_file(dir.path().join("state").join("made-by")).expect("its maker's record goes");
-    for unmade in [&room, &unshared] {
+    for unmade in [&skiff, &unshared] {
         assert_eq!(
             refused(unmade, on("tern")).await,
             "skiff keeps no machine as having made it, so it is no room and none stands \
@@ -238,7 +238,7 @@ async fn a_run_names_a_room_beside_this_one_and_no_other_machine() {
         "no machine is asked a run by any of them"
     );
     assert!(
-        !room.runs.journal.exists(),
+        !skiff.runs.journal.exists(),
         "nor placed: the record of runs keeps none"
     );
 }
@@ -256,22 +256,22 @@ async fn a_run_names_a_room_beside_this_one_and_no_other_machine() {
 #[tokio::test]
 async fn a_run_names_a_machine_on_that_machines_own_word_of_its_maker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    declares_a_worker(&room);
-    let tern = room.asks.running_as("tern", vec![Ran::Exited(0)]);
-    says(&room, "tern", Attended::ByAPerson);
-    says_made_by(&room, "tern", &json!("heron"));
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    declares_a_worker(&machine);
+    let tern = machine.asks.running_as("tern", vec![Ran::Exited(0)]);
+    says(&machine, "tern", Attended::ByAPerson);
+    says_made_by(&machine, "tern", &json!("heron"));
     assert_eq!(
-        refused(&room, on("tern")).await,
+        refused(&machine, on("tern")).await,
         "\"tern\" is no room beside skiff that a run here may name, since its node says a \
          person works there, and what the machine that made this one said of those beside \
          it names it under no quest this machine is served or reaches, and its node says \
          \"heron\" made it, where \"kestrel\" made this one, so 5e551011 runs nothing \
          there: no such room is in reach",
     );
-    says_made_by(&room, "tern", &json!(null));
+    says_made_by(&machine, "tern", &json!(null));
     assert_eq!(
-        refused(&room, on("tern")).await,
+        refused(&machine, on("tern")).await,
         "\"tern\" is no room beside skiff that a run here may name, since its node says a \
          person works there, and what the machine that made this one said of those beside \
          it names it under no quest this machine is served or reaches, nor does its node \
@@ -280,11 +280,11 @@ async fn a_run_names_a_machine_on_that_machines_own_word_of_its_maker() {
     );
     assert!(asked_of(&tern).is_empty(), "tern is asked no run");
     assert!(
-        !room.runs.journal.exists(),
+        !machine.runs.journal.exists(),
         "nor placed: the record of runs keeps none"
     );
-    says_made_by(&room, "tern", &json!("kestrel"));
-    let mut asking = asks(&room, on("tern"));
+    says_made_by(&machine, "tern", &json!("kestrel"));
+    let mut asking = asks(&machine, on("tern"));
     assert_eq!(
         asking.next().await,
         Some(json!({"Ok": {"Running": {"machine": "tern"}}})),
@@ -294,9 +294,9 @@ async fn a_run_names_a_machine_on_that_machines_own_word_of_its_maker() {
     assert_eq!(asked_of(&tern).len(), 1, "tern is asked the one run");
     // And on the word of the machine that made skiff, as it was
     // before, its node saying nothing of its maker.
-    says_made_by(&room, "tern", &json!(null));
+    says_made_by(&machine, "tern", &json!(null));
     maker_said(dir.path(), "tern", "given");
-    let mut asking = asks(&room, on("tern"));
+    let mut asking = asks(&machine, on("tern"));
     assert_eq!(
         asking.next().await,
         Some(json!({"Ok": {"Running": {"machine": "tern"}}})),
@@ -312,8 +312,8 @@ async fn a_run_names_a_machine_on_that_machines_own_word_of_its_maker() {
 #[tokio::test]
 async fn a_run_is_asked_only_by_the_one_session_in_its_hold_that_says_a_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.running_as("tern", Vec::new());
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let tern = machine.asks.running_as("tern", Vec::new());
     let owned = |session: &str, address: &str| {
         let mut own = presence(session, address);
         own["owner"] = json!({"pid": P4242});
@@ -324,26 +324,30 @@ async fn a_run_is_asked_only_by_the_one_session_in_its_hold_that_says_a_quest() 
         .as_object_mut()
         .expect("a presence")
         .remove("quest");
-    room.store.start_here("01a1", questless, true);
-    room.read_sessions();
+    machine.store.start_here("01a1", questless, true);
+    machine.read_sessions();
     assert_eq!(
-        refused(&room, on("tern")).await,
+        refused(&machine, on("tern")).await,
         "4UHC5Q in 5e551011 says no quest it works on, and a run asked of a room beside \
          skiff names the quest its session works on, so it asks no run"
     );
     let mut unfit = owned("01a1", "4UHC5Q");
     unfit["quest"] = json!("../QEST-20261106-KP0L6A");
-    room.store.start_here("01a1", unfit, true);
-    room.read_sessions();
+    machine.store.start_here("01a1", unfit, true);
+    machine.read_sessions();
     assert_eq!(
-        refused(&room, on("tern")).await,
+        refused(&machine, on("tern")).await,
         "4UHC5Q in 5e551011 says it works on what is no quest's id, so it asks no run"
     );
-    room.store.start_here("01a1", owned("01a1", "4UHC5Q"), true);
-    room.store.start_here("01a2", owned("01a2", "4UHC5R"), true);
-    room.read_sessions();
+    machine
+        .store
+        .start_here("01a1", owned("01a1", "4UHC5Q"), true);
+    machine
+        .store
+        .start_here("01a2", owned("01a2", "4UHC5R"), true);
+    machine.read_sessions();
     assert_eq!(
-        refused(&room, on("tern")).await,
+        refused(&machine, on("tern")).await,
         "more than one session is listed in 5e551011, so whose run it is can't be told"
     );
     // One that lists no name is no session of this machine's; one
@@ -351,16 +355,16 @@ async fn a_run_is_asked_only_by_the_one_session_in_its_hold_that_says_a_quest() 
     for session in ["01a1", "01a2"] {
         let mut unnamed = owned(session, "4UHC5Q");
         unnamed["addresses"] = json!([]);
-        room.store.start_here(session, unnamed, true);
+        machine.store.start_here(session, unnamed, true);
     }
-    room.read_sessions();
+    machine.read_sessions();
     assert_eq!(
-        refused(&room, on("tern")).await,
+        refused(&machine, on("tern")).await,
         "no session is listed in 5e551011, so no cell is there to ask a run"
     );
     assert!(asked_of(&tern).is_empty(), "tern is asked nothing");
     assert!(
-        !room.runs.journal.exists(),
+        !machine.runs.journal.exists(),
         "and nothing was placed: the record of runs keeps none"
     );
 }
@@ -371,14 +375,14 @@ async fn a_run_is_asked_only_by_the_one_session_in_its_hold_that_says_a_quest() 
 #[tokio::test]
 async fn a_process_below_no_hold_of_the_nodes_asks_no_run() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.running_as("tern", Vec::new());
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let tern = machine.asks.running_as("tern", Vec::new());
     // The kernel's word of this process, as its stand-in keeps it: a
     // child of the first process, and of no program a hold keeps.
     let own = dir.path().join("proc").join(std::process::id().to_string());
     fs::write(own.join("status"), "Name:\tpi\nPPid:\t1\n").expect("its status is written");
     assert_eq!(
-        refused(&room, on("tern")).await,
+        refused(&machine, on("tern")).await,
         "this process runs in no hold here"
     );
     assert!(asked_of(&tern).is_empty(), "tern is asked nothing");
@@ -395,12 +399,12 @@ async fn a_process_below_no_hold_of_the_nodes_asks_no_run() {
 async fn a_run_is_asked_only_from_a_hold_its_machines_node_says_it_started_looser_than_strict() {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.running_as("tern", vec![Ran::Exited(0)]);
-    let said = room.held.join("5e551011.fenced");
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let tern = machine.asks.running_as("tern", vec![Ran::Exited(0)]);
+    let said = machine.held.join("5e551011.fenced");
     let none = "so 5e551011 asks no run on a room beside skiff: only a hold its node says it \
                 started looser than strict asks one";
-    let mut home = room.clone();
+    let mut home = machine.clone();
     home.starts_apart = false;
     assert_eq!(
         refused(&home, on("tern")).await,
@@ -412,29 +416,29 @@ async fn a_run_is_asked_only_from_a_hold_its_machines_node_says_it_started_loose
     );
     fs::remove_file(&said).expect("what said its fence goes");
     assert_eq!(
-        refused(&room, on("tern")).await,
+        refused(&machine, on("tern")).await,
         format!("this node said no fence it started 5e551011 in, {none}")
     );
     fs::write(&said, "\"fence\"").expect("a fence anyone may say");
     fs::set_permissions(&said, fs::Permissions::from_mode(0o666)).expect("open to all");
-    let unsure = refused(&room, on("tern")).await;
+    let unsure = refused(&machine, on("tern")).await;
     assert!(
         unsure.starts_with("what says the fence 5e551011 started in isn't this node's word")
             && unsure.ends_with(none),
         "a word another could write is no word of the node's: {unsure}"
     );
     fs::remove_file(&said).expect("what said its fence goes");
-    crate::hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
+    crate::hold::say_fenced(&machine.held, "5e551011", Kind::Strict).expect("said strict");
     // A machine that is no room beside is asked, and nothing says so.
     assert_eq!(
-        refused(&room, on("gull")).await,
+        refused(&machine, on("gull")).await,
         format!("this node says 5e551011 runs strictly fenced, {none}"),
         "a strict hold is told nothing of the machines here"
     );
     assert!(asked_of(&tern).is_empty(), "tern is asked none of them");
     fs::remove_file(&said).expect("what said its fence goes");
-    crate::hold::say_fenced(&room.held, "5e551011", Kind::None).expect("said unfenced");
-    let mut asking = asks(&room, on("tern"));
+    crate::hold::say_fenced(&machine.held, "5e551011", Kind::None).expect("said unfenced");
+    let mut asking = asks(&machine, on("tern"));
     while asking.next().await.is_some() {}
     assert_eq!(
         asked_of(&tern).last().expect("tern is asked it").by,
@@ -449,10 +453,10 @@ async fn a_run_is_asked_only_from_a_hold_its_machines_node_says_it_started_loose
 #[tokio::test]
 async fn a_run_that_ends_by_itself_ends_its_askers_connection() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.running_as("tern", vec![Ran::Exited(0)]);
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let tern = machine.asks.running_as("tern", vec![Ran::Exited(0)]);
     for nth in 1..=5 {
-        let mut asking = asks(&room, on("tern"));
+        let mut asking = asks(&machine, on("tern"));
         assert_eq!(
             asking.next().await,
             Some(json!({"Ok": {"Running": {"machine": "tern"}}})),
@@ -467,22 +471,22 @@ async fn a_run_that_ends_by_itself_ends_its_askers_connection() {
 #[tokio::test]
 async fn a_run_takes_a_command_of_eight_kibibytes_at_most_and_not_of_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.running_as("tern", vec![Ran::Exited(0)]);
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let tern = machine.asks.running_as("tern", vec![Ran::Exited(0)]);
     let long = |bytes: usize| json!({"on": "tern", "command": ["echo", "x".repeat(bytes - 5)]});
     let too_long = "a run's command may be 8192 bytes at most, its words joined by spaces, so nothing \
          was asked";
-    assert_eq!(refused(&room, long(8193)).await, too_long);
+    assert_eq!(refused(&machine, long(8193)).await, too_long);
     // Council 000034 (F1): words of nothing count as the space between
     // them, so no number of them passes.
     let empty = json!({"on": "tern", "command": vec![""; 8194]});
-    assert_eq!(refused(&room, empty).await, too_long);
+    assert_eq!(refused(&machine, empty).await, too_long);
     assert_eq!(
-        refused(&room, json!({"on": "tern", "command": []})).await,
+        refused(&machine, json!({"on": "tern", "command": []})).await,
         "nothing to run: name a command"
     );
     assert!(asked_of(&tern).is_empty(), "tern is asked neither");
-    let mut asking = asks(&room, long(8192));
+    let mut asking = asks(&machine, long(8192));
     assert_eq!(
         asking.next().await,
         Some(json!({"Ok": {"Running": {"machine": "tern"}}})),
@@ -496,12 +500,12 @@ async fn a_run_takes_a_command_of_eight_kibibytes_at_most_and_not_of_none() {
 #[tokio::test]
 async fn an_asker_that_hangs_up_or_says_more_stops_its_run() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.running_as("tern", Vec::new());
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let tern = machine.asks.running_as("tern", Vec::new());
     let running = json!({"Ok": {"Running": {"machine": "tern"}}});
-    let mut hangs_up = asks(&room, on("tern"));
+    let mut hangs_up = asks(&machine, on("tern"));
     assert_eq!(hangs_up.next().await, Some(running.clone()));
-    let mut says_more = asks(&room, on("tern"));
+    let mut says_more = asks(&machine, on("tern"));
     assert_eq!(says_more.next().await, Some(running));
     let said: Vec<_> = {
         let runs = tern.lock().expect("what tern was asked");
@@ -579,11 +583,11 @@ async fn the_worker_socket_takes_a_run_as_a_connections_first_ask_with_nothing_a
 #[tokio::test]
 async fn a_hold_asks_a_fifth_run_beside_while_four_of_its_go() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.running_as("tern", Vec::new());
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let tern = machine.asks.running_as("tern", Vec::new());
     let mut going = Vec::new();
     for nth in 1..=5 {
-        let mut asking = asks(&room, on("tern"));
+        let mut asking = asks(&machine, on("tern"));
         assert_eq!(
             asking.next().await,
             Some(json!({"Ok": {"Running": {"machine": "tern"}}})),
@@ -593,7 +597,7 @@ async fn a_hold_asks_a_fifth_run_beside_while_four_of_its_go() {
     }
     assert_eq!(asked_of(&tern).len(), 5, "tern is asked each of the five");
     assert_eq!(
-        refused(&room, json!({"on": "tern", "command": []})).await,
+        refused(&machine, json!({"on": "tern", "command": []})).await,
         "nothing to run: name a command",
         "a run of nothing is refused for that still"
     );

@@ -11,7 +11,7 @@
 //! above, so no case here waits on a session's return.
 
 use super::super::carried_beside::as_its_links_end;
-use super::super::weighed::{asks_tern, refused, skiff_seated, untold};
+use super::super::weighed::{asks_tern, refused, skiff_given_a_session, untold};
 use super::*;
 
 /// The quest of the session that orders.
@@ -203,8 +203,8 @@ async fn an_agents_order_of_a_session_at_its_count_waits_by_its_own_name_and_min
 async fn a_programs_carry_of_a_session_at_its_count_waits_and_tells_the_session_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let end = as_its_links_end(dir.path(), &room);
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let end = as_its_links_end(dir.path(), &machine);
     let now = jiff::Timestamp::now();
     let first = ago(now, 50);
     came_back_from(&end, "01b2", &[first, ago(now, 40), ago(now, 30)]);

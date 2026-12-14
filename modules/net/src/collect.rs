@@ -1,15 +1,16 @@
 //! One record of the home network from what each source said: the modem,
 //! the switch, then eero's devices and links, in that order, so a reader
 //! always finds the same device in the same place, each receiver's,
-//! printer's, Apple TV's and television's own figures on eero's device
-//! for it; then
+//! printer's, Apple TV's, television's and thermostat's own figures on
+//! eero's device for it; then
 //! where it runs out of room (src/room.rs).
 
 use serde_json::Value;
 
-use crate::model::{self, Device, Kept, LinkState, Medium, Network, SCHEMA};
+use crate::homekit::heard;
+use crate::model::{self, Device, Kept, LinkState, Medium, Network, SCHEMA, SourceState};
 use crate::room;
-use crate::sources::{airplay, eero, hp, modem, samsung, sony, switch};
+use crate::sources::{airplay, eero, homekit, hp, modem, samsung, sony, switch};
 
 /// What each source said in one round of reads.
 pub struct Said {
@@ -29,6 +30,9 @@ pub struct Said {
     /// What each Samsung box eero lists that could be a TV answered, and
     /// its last answer as a TV.
     pub televisions: Vec<samsung::Asked>,
+    /// What each accessory paired with this machine said, and its last
+    /// reading.
+    pub thermostats: Vec<heard::Asked>,
 }
 
 /// One minute's record, each source carried over from the minutes `kept`
@@ -42,9 +46,13 @@ pub fn carried(said: Said, now: u64, kept: &mut Vec<Kept>) -> Network {
 }
 
 pub fn network(said: Said, now: u64) -> Network {
+    let wired_holds = said.eero.as_ref().is_ok_and(eero::wired_holds);
     let mut eero = eero::read(said.eero, now, said.eero_age);
     let (modem_source, modem) = modem::read(said.modem, now);
-    let (switch_source, switch) = switch::read(said.switch, now, said.switch_age);
+    let (mut switch_source, switch) = switch::read(said.switch, now, said.switch_age);
+    // A switch whose pages are silent still forwards while its cables
+    // hold, so it's said as carrying rather than as an outage.
+    switch_source.carrying = switch_source.state != SourceState::Answering && wired_holds;
     let (receiver_source, receivers) = sony::read(said.receivers, now);
     for found in receivers {
         hear_the_receiver(&mut eero.devices, found);
@@ -60,6 +68,10 @@ pub fn network(said: Said, now: u64) -> Network {
     let (television_source, televisions) = samsung::read(said.televisions, now);
     for found in televisions {
         hear_the_television(&mut eero.devices, found);
+    }
+    let (thermostat_source, thermostats) = homekit::read(said.thermostats, now);
+    for found in thermostats {
+        homekit::hear(&mut eero.devices, found);
     }
     if let Some(switch) = &switch {
         // eero lists the switch as a wired client by the same hardware
@@ -77,6 +89,7 @@ pub fn network(said: Said, now: u64) -> Network {
             .chain(printer_source)
             .chain(apple_tv_source)
             .chain(television_source)
+            .chain(thermostat_source)
             .collect(),
         devices: modem
             .into_iter()
@@ -250,6 +263,7 @@ mod tests {
             printers: vec![(hp::tests::MAC.into(), Ok(hp::tests::answers()))],
             apple_tvs: vec![(airplay::tests::MAC.into(), Ok(airplay::tests::answer()))],
             televisions: vec![samsung::tests::asked()],
+            thermostats: vec![homekit::tests::answering(NOW)],
         }
     }
 
@@ -613,6 +627,49 @@ mod tests {
     }
 
     #[test]
+    fn a_silent_switch_behind_cables_at_their_best_is_carrying() {
+        let said = Said {
+            switch: Err("it didn't answer".into()),
+            ..contract()
+        };
+        let network = network(said, NOW);
+        let switch = &network.sources[2];
+        assert_eq!(
+            switch.state,
+            SourceState::Unreachable,
+            "the switch answered"
+        );
+        assert!(
+            switch.carrying,
+            "the gateway's cable in holds at 1000 of 1000"
+        );
+    }
+
+    #[test]
+    fn a_silent_switch_behind_a_slowed_cable_isnt_carrying() {
+        let mut said = Said {
+            switch: Err("it didn't answer".into()),
+            ..contract()
+        };
+        if let Ok(eero) = &mut said.eero {
+            eero["nodes"][0]["ports"][1]["mbps"] = Value::from(100);
+        }
+        let network = network(said, NOW);
+        assert!(
+            !network.sources[2].carrying,
+            "the gateway's cable in runs at 100 of 1000"
+        );
+    }
+
+    #[test]
+    fn an_answering_switch_isnt_said_as_carrying() {
+        assert!(
+            !network(contract(), NOW).sources[2].carrying,
+            "carrying is only for a switch that doesn't answer"
+        );
+    }
+
+    #[test]
     fn a_source_that_didnt_answer_is_said_and_the_rest_kept() {
         let said = Said {
             modem: Err("timed out".into()),
@@ -649,6 +706,7 @@ mod tests {
             printers: Vec::new(),
             apple_tvs: Vec::new(),
             televisions: Vec::new(),
+            thermostats: Vec::new(),
             ..contract()
         };
         let network = network(said, NOW);

@@ -264,6 +264,10 @@ fn command_line(
 /// with its managers: it returns, rather than ending the process itself,
 /// so the kit ends it with the exit a failure names.
 fn daemon(managers: &str, words: Option<&str>) -> Result<(), Failure> {
+    // The engine of secret asks runs inside this daemon, and what
+    // either leaves unsaid is counted as one: the count is this
+    // daemon's to say.
+    secret_asks::aside::name("passwords");
     if !harden()? {
         // The shell went before it was told to end with it.
         return Ok(());
@@ -345,6 +349,11 @@ fn daemon(managers: &str, words: Option<&str>) -> Result<(), Failure> {
     if let Some(sign) = &sign {
         let _ = std::fs::remove_file(sign);
     }
+    // No later line will bring the count of what went unsaid with
+    // it, so the journal is told it now, where it takes it. A daemon
+    // that is killed says nothing on its way, and its count goes
+    // with it.
+    secret_asks::aside::standard_error().owed(&lock(&shared).journal);
     Ok(())
 }
 
@@ -1655,22 +1664,20 @@ fn type_in(shared: &Shared, id: &Value, key: &str, detail: Option<&str>, window:
         Err(std::sync::TryLockError::Poisoned(one)) => one.into_inner(),
         Err(std::sync::TryLockError::WouldBlock) => {
             // Said in the journal as every other refused type is.
-            let line = passwords::typing::journal_line(&title, "", "didn't type", TYPING_ALREADY);
-            secret_asks::reading::send(&journal, &line);
+            passwords::typing::tell(&journal, &title, "", "didn't type", TYPING_ALREADY);
             return error(id, "refused", TYPING_ALREADY);
         }
     };
-    let (answer, line) = match typed(shared, key, detail, window) {
+    let (answer, app, outcome, why) = match typed(shared, key, detail, window) {
         Ok((app, label)) => (
             json!({"id": id, "typed": true, "detail": label}),
-            passwords::typing::journal_line(&title, &app, "typed", ""),
+            app,
+            "typed",
+            String::new(),
         ),
-        Err((app, why)) => (
-            error(id, "refused", &why),
-            passwords::typing::journal_line(&title, &app, "didn't type", &why),
-        ),
+        Err((app, why)) => (error(id, "refused", &why), app, "didn't type", why),
     };
-    secret_asks::reading::send(&journal, &line);
+    passwords::typing::tell(&journal, &title, &app, outcome, &why);
     answer
 }
 

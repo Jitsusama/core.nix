@@ -209,7 +209,7 @@ fn answered_in(home: &Path, kept: &str, ask: u64) -> String {
 /// Kestrel's node, a room's, kept in `home`: it keeps tern's way at
 /// one address and wren's at another, and its file of SSH links names
 /// four machines, each a stand-in.
-fn room(home: &Path) -> Running {
+fn worker_machine(home: &Path) -> Running {
     // The machine at each address, as it says its name: the one the way
     // kept at that address names, one no way is kept for where a way is
     // kept at that address, one kept at another address, and one no
@@ -434,7 +434,7 @@ impl Log {
 fn a_machine_holds_what_a_line_of_its_ssh_file_reached_to_the_way_it_keeps() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
-    let _node = room(home);
+    let _node = worker_machine(home);
 
     let unproven = "a worker no pinned key proved to it";
     let named = answered(home, "192.0.2.7");
@@ -476,7 +476,7 @@ fn a_machine_holds_what_a_line_of_its_ssh_file_reached_to_the_way_it_keeps() {
 fn a_machine_answers_no_quest_to_one_a_line_reached_that_its_ways_speak_against() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
-    let _node = room(home);
+    let _node = worker_machine(home);
 
     let unproven = "only over a link that came in by";
     let named = beside(home, "192.0.2.7");
@@ -876,7 +876,7 @@ fn a_machine_keeps_what_a_far_end_said_unheld_once_it_is_held() {
 // the one held for as long as the first stood: up to a day (our
 // council on this, 000035: F8, F21 and F24).
 #[test]
-fn a_room_keeps_the_way_a_far_end_last_said_of_a_machine_while_unheld() {
+fn a_worker_machine_keeps_the_way_a_far_end_last_said_of_a_machine_while_unheld() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     furnished(home, &[("wren", "192.0.2.8")], &[("192.0.2.8", "skiff")]);
@@ -1177,7 +1177,7 @@ fn a_machine_holds_to_its_name_a_line_its_ways_file_names_by_its_makers_word() {
 // And where the way was heard from the very machine the name is,
 // over a link something held to that name.
 #[test]
-fn a_room_holds_to_its_name_a_line_its_ways_file_names_by_that_machines_own_word() {
+fn a_worker_machine_holds_to_its_name_a_line_its_ways_file_names_by_that_machines_own_word() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let there = [("192.0.2.10", "wren")];

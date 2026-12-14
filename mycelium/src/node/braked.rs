@@ -66,6 +66,7 @@ impl<S: Store> Shared<S> {
                         maker: maker.to_owned(),
                         realm: realm.clone(),
                         room: room.to_owned(),
+                        here: here.clone(),
                     };
                     acted(self.builds.links.clone(), lift, word).await
                 }
@@ -183,6 +184,10 @@ struct Word {
     realm: String,
     /// The room, as the command names it ([`typed`]).
     room: String,
+    /// The name the machine's node goes by, which what stands names it
+    /// by. It is kept beside the name as the command names it, which
+    /// is `MACHINE` wherever a command can't type the name as it is.
+    here: String,
 }
 
 /// Lays or lifts the mark as [`act`] does, away from the node's one
@@ -218,7 +223,7 @@ fn act(links: &Path, lift: bool, word: &Word) -> Result<Option<String>, String> 
     } else {
         laid(links, word)
     };
-    let stands = passed::stays(links);
+    let stands = passed::stays(links, &word.here);
     match (done, lift, stands) {
         (Ok(()), false, Some(stands)) => Ok(Some(stands)),
         (Ok(()), true, None) => Ok(None),
@@ -243,7 +248,9 @@ fn act(links: &Path, lift: bool, word: &Word) -> Result<Option<String>, String> 
 /// is a file, so a mark answered as standing stands after a power
 /// cut.
 fn laid(links: &Path, word: &Word) -> io::Result<()> {
-    let Word { maker, realm, room } = word;
+    let Word {
+        maker, realm, room, ..
+    } = word;
     std::fs::create_dir_all(links)?;
     let mark = links.join(passed::STAYS);
     let made = std::fs::OpenOptions::new()

@@ -438,6 +438,39 @@ describe("a peer's whole writes", () => {
 		expect(readFileSync(file, "utf8")).toBe("ended");
 	});
 
+	it("tell its writer a file once its latest lands, on the thread and off it, failing no write where the telling throws", async () => {
+		const file = join(dir, "a.json");
+		const held = heldWrites();
+		const onDisk = vi.fn(() => {
+			throw new Error("its reader threw");
+		});
+		const failed = vi.fn();
+		const writes = wholeWrites({ write: held.write, onDisk, failed });
+
+		writes.ask(file, "one");
+		writes.ask(file, "two");
+		expect(onDisk, "nothing told while one is out").not.toHaveBeenCalled();
+		writes.settle();
+		writes.now(file, null);
+		expect(onDisk.mock.calls, "each latest on the thread").toEqual([
+			[file, "two"],
+			[file, null],
+		]);
+
+		// The write that was out lands late, and the latest is written over it.
+		held.calls[0]?.go();
+		await vi.waitFor(() => {
+			expect(held.calls.length, "the latest written again").toBe(2);
+		});
+		held.calls[1]?.go();
+		await vi.waitFor(() => {
+			expect(onDisk.mock.calls.slice(2), "the latest, landed off it").toEqual([
+				[file, null],
+			]);
+		});
+		expect(failed, "a telling that threw failed none").not.toHaveBeenCalled();
+	});
+
 	// On a reload a conversation's old runtime settles and its new one
 	// writes the same files, while the old one's write may still be out.
 	it("write each file in one order for the process, whichever writer asks", async () => {

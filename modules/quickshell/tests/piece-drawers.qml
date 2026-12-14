@@ -294,15 +294,22 @@ QtObject {
             said: { eyebrow: "on this desktop \u00b7 marked away" },
             tells: {
                 off: "Tell a session.", unheard: "The node is quiet.",
-                press: "Say You're Back takes it off.", fault: "The launcher asked wrongly."
+                press: "Say You're Back takes it off. So do your keys.",
+                pressAlone: "Say You're Back takes it off.", fault: "The launcher asked wrongly."
             }
         };
         const body = state => Drawers.away(Object.assign({ since: "", unheard: false }, state),
             told).body;
-        expect("a mark whose press is offered says the press takes it off, and one with none "
-            + "the usual way",
-            [body({ offered: true }), body({ offered: false }), body({})],
-            ["Say You're Back takes it off.", "Tell a session.", "Tell a session."]);
+        // While the node is unheard his keys ask nothing, since the mark's
+        // time is then the last one read, and the drawer went on saying
+        // they take the mark off (a council, 2026-12-14).
+        expect("a mark whose press is offered says the press and his keys take it off, the "
+            + "press alone while the node is unheard, and one with none the usual way",
+            [body({ offered: true }), body({ offered: true, unheard: true }),
+                body({ offered: false }), body({})],
+            ["Say You're Back takes it off. So do your keys.",
+                "The node is quiet. Say You're Back takes it off.", "Tell a session.",
+                "Tell a session."]);
         const refused = { kind: "refused", line: "nothing was marked: nobody is there" };
         expect("a press refused says the door's line as a sentence where how it comes off "
             + "stood, after the node's; a door that said nothing leaves the usual way; a "

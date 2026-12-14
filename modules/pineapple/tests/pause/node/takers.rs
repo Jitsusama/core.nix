@@ -329,7 +329,10 @@ fn only_a_run_that_fails_there_forgets_a_machine_whichever_realm_it_failed_in() 
             "an act that fails in another realm says nothing of the machine's runs, \
              so it is asked its run at once where it is known, as after a run \
              that couldn't start here; a run that fails there, asked after its \
-             act, has its node asked first again in each ({folder}): {:?}",
+             act, has its node asked first again in each. Counted are the gives \
+             that failed at that look, two where a run couldn't start here, which \
+             holds back its own stop alone, then the acts asked in the realm the \
+             machine is known in and in the other ({folder}): {:?}",
             here.asked
         );
     }

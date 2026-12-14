@@ -1,11 +1,11 @@
-//! A build on trial that a room beside this one passes on.
+//! A build on trial that a machine beside this one passes on.
 //!
-//! One room at a time is each passing node's own rule, and two rooms
-//! may prove one build and pass it on at once. A room asked the very
-//! build it has on trial would, refused, let its asker go on to the
-//! next room while this one's trial may yet fail. So it answers that
+//! One machine at a time is each passing node's own rule, and two
+//! machines may prove one build and pass it on at once. A machine asked
+//! the very build it has on trial would, refused, let its asker go on
+//! to the next while this one's trial may yet fail. So it answers that
 //! the build is on trial, and the asker waits for its `taken` fact as
-//! it does for a room that restarts.
+//! it does for a machine that restarts.
 
 use super::*;
 
@@ -40,7 +40,7 @@ async fn a_machine_passed_the_build_it_has_on_trial_says_so_and_takes_nothing() 
     assert_eq!(tern.fact(), fact, "and the trial's fact is left as it was");
 
     // Another build waits as ever, passed on or not, and so does the
-    // build on trial where the machine that made the room asks it.
+    // build on trial where the machine that made this one asks it.
     let waits = |path: &Path| {
         Err(format!(
             "the build taken last, {}, hasn't proved itself yet, so {} waits: ask again once \

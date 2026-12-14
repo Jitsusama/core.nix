@@ -520,9 +520,6 @@ pub(super) fn give(
         };
         return at.iter().map(|_| Err(failed())).collect();
     };
-    // Made for the first machine that takes the run, and for no look
-    // that asks none: it holds the record whole.
-    let mut script = None;
     let unstarted = unstarted(mycelium);
     let mut answers = Vec::new();
     for (before, lot) in at.chunks(AT_ONCE).enumerate() {
@@ -534,12 +531,16 @@ pub(super) fn give(
             *sent = reach::now_from(runs, here.at).max(*sent);
         }
         let sent = *sent;
-        let mut run = |one: &Reached| {
-            let script = script.get_or_insert_with(|| match act {
-                Act::Keep(record) => super::script(name, record, here.host),
+        // Made for each machine that takes the run, naming the realm
+        // it is asked in, and for none asked the act alone: it holds
+        // the record whole.
+        let run = |one: &Reached| {
+            let realm = one.realm.as_deref();
+            let script = match act {
+                Act::Keep(record) => super::script(name, record, here.host, realm),
                 Act::End(..) => taken_away(name),
-            });
-            reach::run_there(&one.machine, one.realm.as_deref(), script.clone())
+            };
+            reach::run_there(&one.machine, realm, script)
         };
         // Whether each is asked the act, or, known to take the run,
         // that in the act's place.

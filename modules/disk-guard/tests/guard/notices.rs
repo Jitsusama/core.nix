@@ -41,7 +41,9 @@ fn pass(at: f64, band: Band, end: &str, freed: u64) -> LastPass {
         band,
         end: end.to_owned(),
         freed: freed * GIB,
+        unmeasured: 0,
         failing: None,
+        gave_way: None,
     }
 }
 
@@ -501,6 +503,106 @@ fn a_pass_that_ran_out_while_the_store_is_listed_again_asks_nothing_short_of_cri
     );
 }
 
+// A pass stopped or failed before its measure took what it took: its
+// notice says that, and a failing one's too. Such a pass ends stopped
+// or failed, and fails only where a try ran out of time.
+#[test]
+fn a_pass_that_took_without_measuring_isnt_said_to_have_cleared_nothing() {
+    let before = status(&[("/", Band::NearlyFull, 60)], None);
+    let took = |freed| LastPass {
+        unmeasured: GIB / 2,
+        ..pass(1.0, Band::NearlyFull, "stopped", freed)
+    };
+    let stopped = status(&[("/", Band::NearlyFull, 60)], Some(took(0)));
+    assert_eq!(
+        shown(change(&before, &stopped)).body,
+        "Took 512.0 MiB as listed, unmeasured, and only 60.0 GiB is free. The guard stopped. \
+         disk-guard journal says more."
+    );
+    let late = LastPass {
+        unmeasured: GIB / 2,
+        failing: Some(Failing {
+            tried: 2,
+            failed: 1,
+            timed_out: true,
+            last: "nix ran past 10 minutes".to_owned(),
+        }),
+        ..pass(2.0, Band::Filling, "stopped", 0)
+    };
+    let failing = status(&[("/", Band::Filling, 140)], Some(late));
+    assert_eq!(
+        standing(&failing).expect("a failing pass stands").body,
+        "Took 512.0 MiB as listed, unmeasured, with 140.0 GiB free: 1 of the 2 things the \
+         guard tried failed, one running out of time. The last said: nix ran past 10 minutes. \
+         disk-guard journal says more."
+    );
+    let measured = status(&[("/", Band::NearlyFull, 60)], Some(took(2)));
+    assert!(
+        shown(change(&before, &measured))
+            .body
+            .starts_with("Cleared 2.0 GiB, but only 60.0 GiB is free"),
+        "a pass that measured some said what it never measured in its place"
+    );
+}
+
+// A failure stands until a pass on its disk frees some by its own
+// measure or finds the disk better than filling. What a pass took and
+// never measured is the survey's figure of what went, and ends none.
+#[test]
+fn only_a_measured_freeing_or_a_better_band_ends_a_standing_failure() {
+    let refusal = refused(2.0);
+    let stands = Some(refusal.clone());
+    let stopped = |unmeasured| LastPass {
+        unmeasured,
+        ..pass(3.0, Band::Filling, "stopped", 0)
+    };
+    assert_eq!(
+        refusal.leaves(None),
+        stands,
+        "a failing pass wasn't kept as the failure"
+    );
+    assert_eq!(
+        stopped(GIB / 2).leaves(stands.clone()),
+        stands,
+        "a take never measured ended a failure"
+    );
+    assert_eq!(
+        stopped(0).leaves(stands.clone()),
+        stands,
+        "a pass that took nothing ended a failure"
+    );
+    assert_eq!(
+        pass(3.0, Band::Filling, "reached", 1).leaves(stands.clone()),
+        None,
+        "a pass that freed some left the failure standing"
+    );
+    assert_eq!(
+        pass(3.0, Band::Healthy, "exhausted", 0).leaves(stands.clone()),
+        None,
+        "a pass that found the disk healthy left the failure standing"
+    );
+    let elsewhere = LastPass {
+        path: PathBuf::from("/var/cache/builds"),
+        ..pass(3.0, Band::Filling, "reached", 33)
+    };
+    assert_eq!(
+        elsewhere.leaves(stands.clone()),
+        stands,
+        "a pass on another disk ended a failure"
+    );
+    let again = refused(5.0);
+    assert_eq!(
+        again.leaves(stands),
+        Some(again.clone()),
+        "a later failing pass didn't take the earlier one's place"
+    );
+    assert_eq!(
+        stopped(0).leaves(None),
+        None,
+        "a pass that didn't fail left a failure where none stood"
+    );
+}
+
 #[test]
 fn a_pass_that_stalled_waited_or_failed_says_so_plainly() {
     let before = status(&[("/", Band::NearlyFull, 60)], None);
@@ -573,5 +675,32 @@ fn the_notice_goes_once_no_disk_is_nearly_full() {
         change(&pressed, &calm),
         None,
         "nothing was shown for filling"
+    );
+}
+
+// A pass that gave way stopped as it is meant to, and its disk is due
+// again once what it gave way to is over: told as the guard's own stop,
+// with the journal to read, it stood for as long as a call kept the
+// next pass off.
+#[test]
+fn a_pass_that_gave_way_is_told_as_one_and_asks_nothing() {
+    let filling = |last| status(&[("/", Band::Filling, 250)], Some(last));
+    let hold = "the writers' hold /run/user/1000/calls-heard keeps";
+    let gave = LastPass {
+        gave_way: Some(hold.to_owned()),
+        ..pass(3.0, Band::Filling, "stopped", 0)
+    };
+    let told = standing(&filling(gave)).expect("a pass that gave way on a filling disk");
+    assert_eq!(
+        told.body,
+        format!(
+            "Nothing cleared, and only 250.0 GiB is free. The guard's pass gave way to {hold}, \
+             and takes this disk up again at its next pass; nothing is needed from you yet."
+        )
+    );
+    let cut = standing(&filling(pass(3.0, Band::Filling, "stopped", 0)));
+    assert!(
+        cut.is_some_and(|cut| cut.body.contains("The guard stopped.")),
+        "the guard's own stop was told as a pass that gave way"
     );
 }

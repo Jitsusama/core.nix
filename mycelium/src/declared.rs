@@ -29,7 +29,7 @@ mod raw;
 mod seal;
 mod trees;
 
-pub use keeper::kept;
+pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
 pub(crate) use seal::{sealed, trusted};

@@ -25,6 +25,16 @@ fn left(head: &str, base: &str, tip: &str, rc: &str) -> Left {
     }
 }
 
+/// What a main that holds no rules for a merged run says of one.
+fn unoffered() -> Result<String, merged::Unweighed> {
+    Err(merged::Unweighed::Unoffered)
+}
+
+/// What says of every base that it stands, and how.
+fn stood() -> impl Fn(&Based, bool) -> Result<String, String> {
+    |_, _| Ok("over a base whose harness/ is main's still".to_owned())
+}
+
 /// A change to each of `files`.
 fn change(files: &[&str]) -> Vec<String> {
     files.iter().map(|&file| file.to_owned()).collect()
@@ -84,15 +94,18 @@ fn a_twin_of_the_folder_a_top_node_modules_and_the_tops_attributes_have_no_pass(
                 HEAD,
                 &change(&["harness/a/b.ts", moves]),
                 Some(&good),
-                &|| Ok(()),
-                &|_| Ok(()),
+                (&|| Ok(()), &unoffered),
+                &stood(),
             ),
             judged(
                 HEAD,
                 &change(&["docs/net.md", moves]),
                 None,
-                &|| panic!("main was read for a head no pass lets by"),
-                &|_| panic!("a base was asked after for a head no pass lets by"),
+                (
+                    &|| panic!("main was read for a head no pass lets by"),
+                    &unoffered,
+                ),
+                &|_, _| panic!("a base was asked after for a head no pass lets by"),
             ),
         ];
         fs::remove_dir_all(&good).unwrap();
@@ -133,8 +146,11 @@ fn a_pass_read_here_is_held_to_what_git_says_of_main_in_the_repository_named() {
         kept("here-stale", &main, &old),
         kept("here-cut", &behind, &main),
     ];
-    let ask =
-        |head: &str, folder: &PathBuf| here(&repo, head, &main, &files, Some(folder.as_os_str()));
+    let ask = |head: &str, folder: &PathBuf| {
+        here(&repo, head, &main, &files, &|word| {
+            (word == FOLDER).then(|| folder.clone().into_os_string())
+        })
+    };
     let said = [
         ask(&main, &folders[0]),
         ask(&main, &folders[1]),
@@ -163,10 +179,14 @@ fn a_pass_read_here_is_held_to_what_git_says_of_main_in_the_repository_named() {
 fn a_run_at_the_head_that_ended_zero_with_no_tip_over_a_base_that_stands_is_its_pass() {
     assert_eq!(
         passed(HEAD, &left(HEAD, BASE, "none", "rc=0"), &|base| {
-            assert_eq!(base, BASE, "another base than the log's was asked after");
-            Ok(())
+            assert_eq!(
+                (base.name, base.unheld),
+                (BASE, false),
+                "another base than the log's was asked after, or as one held nothing"
+            );
+            Ok(String::new())
         }),
-        Ok(()),
+        Ok(String::new()),
         "a run at the head that ended 0 with no tip was no pass"
     );
 }
@@ -242,32 +262,39 @@ fn a_base_stands_while_mains_harness_is_its_own_and_not_once_main_moves_it() {
     let beside = commit(&repo, "c");
     fs::write(repo.join("harness/a/b.ts"), "b\n").unwrap();
     let moved = commit(&repo, "d");
+    let ask = |repo: &PathBuf, name: &str, main: &str| {
+        let based = Based { name, unheld: true };
+        unmoved(repo, &based, (main, main))
+    };
     let said = [
-        unmoved(&repo, &base, &beside),
-        unmoved(&repo, &before, &before),
-        unmoved(&repo, &base, &moved),
-        unmoved(&repo.join("harness/a"), &base, &moved),
-        unmoved(&repo, &before, &base),
-        unmoved(&repo, "0000000000000000000000000000000000000000", &base),
-        unmoved(&repo, &base, "0000000000000000000000000000000000000000"),
+        ask(&repo, &base, &beside),
+        ask(&repo, &before, &before),
+        ask(&repo, &base, &moved),
+        ask(&repo.join("harness/a"), &base, &moved),
+        ask(&repo, &before, &base),
+        ask(&repo, "0000000000000000000000000000000000000000", &base),
+        ask(&repo, &base, "0000000000000000000000000000000000000000"),
     ];
     fs::remove_dir_all(&repo).unwrap();
+    let still = Ok("over a base whose harness/ is main's still".to_owned());
     assert_eq!(
         said.get(..2),
-        Some(&[Ok(()), Ok(())][..]),
+        Some(&[still.clone(), still][..]),
         "a base whose harness main still has, or a tree with no harness on either side, \
          didn't stand"
     );
+    // No main here keeps a list, so none offers an early pass a reading.
     for (said, of) in said.iter().skip(2).zip([
-        "origin's main has moved harness/ since",
-        "origin's main has moved harness/ since",
-        "origin's main has moved harness/ since",
+        "so it is a pass over a harness main no longer has",
+        "so it is a pass over a harness main no longer has",
+        "so it is a pass over a harness main no longer has",
         "wasn't read here",
         "origin's main wasn't read for its harness/",
     ]) {
         assert!(
-            said.as_ref().is_err_and(|why| why.contains(of)),
-            "a base stood that should not, as {of}: {said:?}"
+            said.as_ref()
+                .is_err_and(|why| why.contains(of) && !why.contains("; nor does it")),
+            "a base stood that should not, as {of}, or was read as an early pass: {said:?}"
         );
     }
 }
@@ -279,8 +306,11 @@ fn a_head_that_moves_nothing_of_the_harnesss_is_asked_for_no_folder() {
             HEAD,
             &change(&["mycelium/src/main.rs"]),
             None,
-            &|| panic!("main was read for a head that asks for no gate"),
-            &|_| Ok(())
+            (
+                &|| panic!("main was read for a head that asks for no gate"),
+                &unoffered
+            ),
+            &stood()
         ),
         Ok(None),
         "a head that moves nothing the harness's gate judges was asked for a folder"
@@ -293,8 +323,8 @@ fn a_head_with_no_folder_named_is_told_how_a_pass_is_made_and_read() {
         HEAD,
         &change(&["harness/a/b.ts"]),
         None,
-        &|| Ok(()),
-        &|_| Ok(()),
+        (&|| Ok(()), &unoffered),
+        &stood(),
     )
     .expect_err("a head moving the harness merged with no folder named");
     for words in [
@@ -319,16 +349,21 @@ fn a_head_with_no_folder_named_is_told_how_a_pass_is_made_and_read() {
 fn a_pass_in_the_folder_named_is_told_and_another_is_refused_with_what_is_wrong() {
     let files = change(&["harness/a/b.ts"]);
     let good = folder("pass", &left(HEAD, BASE, "none", "rc=0"));
-    let told = judged(HEAD, &files, Some(&good), &|| Ok(()), &|_| Ok(()));
-    let stale = judged(HEAD, &files, Some(&good), &|| Ok(()), &|_| {
+    let unmoved: Since = (&|| Ok(()), &unoffered);
+    let told = judged(HEAD, &files, Some(&good), unmoved, &stood());
+    let stale = judged(HEAD, &files, Some(&good), unmoved, &|_, weighed| {
+        assert!(!weighed, "a base was asked after as a merged run's");
         Err("main moved".to_owned())
     });
     let cut = judged(
         HEAD,
         &files,
         Some(&good),
-        &|| Err("main moved it under the head".to_owned()),
-        &|_| panic!("a folder was read for a head main moved the harness under"),
+        (
+            &|| Err("main moved it under the head".to_owned()),
+            &unoffered,
+        ),
+        &|_, _| panic!("a folder was read for a head main moved the harness under"),
     );
     assert_eq!(
         cut,
@@ -340,15 +375,15 @@ fn a_pass_in_the_folder_named_is_told_and_another_is_refused_with_what_is_wrong(
         "a head main moved the harness under was told to run a gate, or let by"
     );
     let bad = folder("failed", &left(HEAD, BASE, "none", "rc=3"));
-    let refused = judged(HEAD, &files, Some(&bad), &|| Ok(()), &|_| Ok(()));
+    let refused = judged(HEAD, &files, Some(&bad), unmoved, &stood());
     // What the gate leaves of a run that failed: its end, and no log.
     let red = folder("red", &Left::default());
     fs::write(red.join("rc.txt"), "rc=3\n").expect("the folder's end wasn't written");
-    let failed = judged(HEAD, &files, Some(&red), &|| Ok(()), &|_| Ok(()));
+    let failed = judged(HEAD, &files, Some(&red), unmoved, &stood());
     let empty = folder("empty", &Left::default());
-    let unsaid = judged(HEAD, &files, Some(&empty), &|| Ok(()), &|_| Ok(()));
+    let unsaid = judged(HEAD, &files, Some(&empty), unmoved, &stood());
     fs::remove_dir_all(&empty).unwrap();
-    let gone = judged(HEAD, &files, Some(&empty), &|| Ok(()), &|_| Ok(()));
+    let gone = judged(HEAD, &files, Some(&empty), unmoved, &stood());
     fs::remove_dir_all(&good).unwrap();
     fs::remove_dir_all(&bad).unwrap();
     fs::remove_dir_all(&red).unwrap();
@@ -356,8 +391,10 @@ fn a_pass_in_the_folder_named_is_told_and_another_is_refused_with_what_is_wrong(
         .expect("a pass in the folder named was refused")
         .expect("a pass that stands wasn't told");
     assert!(
-        told.starts_with("the harness's gate passed at 19d3faf73563, over a base whose")
-            && told.ends_with("that main's copy of the gate ran is its writer's word"),
+        told.starts_with(
+            "the harness's gate passed at 19d3faf73563, over a base whose harness/ is \
+             main's still ("
+        ) && told.ends_with("that main's copy of the gate ran is its writer's word"),
         "the pass wasn't told with whose word the gate's copy is: {told}"
     );
     for (said, of) in [
@@ -434,18 +471,38 @@ fn main_is_the_heads_while_its_harness_is_what_the_head_left_and_not_once_it_mov
 }
 
 #[test]
+fn a_file_the_head_takes_into_the_harness_that_main_changed_outside_cuts_the_head_off() {
+    let repo = scratch("harness-edge");
+    let lines = "one\ntwo\nthree\nfour\nfive\nsix\n";
+    fs::write(repo.join("w.ts"), lines).unwrap();
+    fs::create_dir_all(repo.join("harness")).unwrap();
+    fs::write(repo.join("harness/b.ts"), "a\n").unwrap();
+    git_in(&repo, &["add", "w.ts", "harness"]);
+    commit(&repo, "a");
+    git_in(&repo, &["checkout", "-q", "-b", "head"]);
+    git_in(&repo, &["mv", "w.ts", "harness/w.ts"]);
+    let head = commit(&repo, "b");
+    git_in(&repo, &["checkout", "-q", "-"]);
+    fs::write(repo.join("w.ts"), format!("{lines}seven\n")).unwrap();
+    let main = commit(&repo, "c");
+    let said = uncut(&repo, &head, &main);
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.contains("a harness/ that isn't the head's own")),
+        "a head whose landed harness holds a line of main's no gate ran was let by: {said:?}"
+    );
+}
+
+#[test]
 fn an_empty_word_names_no_folder() {
     let repo = scratch("harness-empty-word");
     fs::write(repo.join("w"), "").unwrap();
     git_in(&repo, &["add", "w"]);
     let head = commit(&repo, "a");
-    let said = here(
-        &repo,
-        &head,
-        &head,
-        &change(&["harness/a/b.ts"]),
-        Some(OsStr::new("")),
-    );
+    let said = here(&repo, &head, &head, &change(&["harness/a/b.ts"]), &|_| {
+        Some(OsString::new())
+    });
     fs::remove_dir_all(&repo).unwrap();
     assert!(
         said.as_ref()

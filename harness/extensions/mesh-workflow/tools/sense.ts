@@ -92,7 +92,7 @@ import {
 	letPass,
 	READ_AGAIN_MS,
 } from "./sense-judged.ts";
-import { slackUnsensed } from "./sense-words.ts";
+import { refusedSaysRead, refusedWayOn } from "./sense-words.ts";
 
 /** What mesh_sense is called with. */
 export interface SenseParams {
@@ -333,7 +333,7 @@ async function want(
 			const units = made.said.startsWith("changes/") ? ` ${CHANGE_UNITS}` : "";
 			return refused(
 				record.state === "refused"
-					? `Not taken: the node refused ${made.said}${why}. Nothing is wanted of it now.${units}${slackUnsensed(made.said)}`
+					? `Not taken: the node refused ${made.said}${why}. Nothing is wanted of it now.${units}${refusedWayOn([record], at.peer.stewardedBy, " ")}`
 					: `Not taken: the node has ended ${made.said}${why}, so it says no more of it. Nothing is wanted of it now.`,
 			);
 		}
@@ -414,7 +414,7 @@ async function read(
 	see(sensing.state, records, true);
 	const passed = passedOver(tray.passed ?? 0);
 	return answer(
-		`${sensedText(senses, records, READ_CHARS)}${passed ? `\n\n${passed.trim()}` : ""}${heldBackWords(tray, sensing.state)}${beside}`,
+		`${sensedText(senses, records, READ_CHARS)}${passed ? `\n\n${passed.trim()}` : ""}${heldBackWords(tray, sensing.state)}${beside}${refusedWayOn(records, at.peer.stewardedBy)}`,
 		{ senses, records },
 	);
 }
@@ -474,7 +474,7 @@ function unread(tray: {
 /** What a wait says of the records that have word, as outside data. */
 function wordOf(records: readonly Sensed[], passed: number): Outcome {
 	return {
-		summary: `Word of ${count(records.length, "sense")} this cell wanted:\n${sensedText(records.map(wantOf), records, WAIT_CHARS)}${passedOver(passed)}`,
+		summary: `Word of ${count(records.length, "sense")} this cell wanted:\n${sensedText(records.map(wantOf), records, WAIT_CHARS)}${passedOver(passed)}${refusedSaysRead(records)}`,
 	};
 }
 
@@ -571,7 +571,7 @@ async function wordBy(
 	if (stood.length > 0 && stood.every((one) => one.state !== "taken")) {
 		// Refused or ended, a want is told nothing more.
 		return {
-			summary: `Nothing this cell wants word of can change any more, so nothing is waited on: drop each, and say anew what is still wanted.\n${sensedText(stood.map(wantOf), stood, WAIT_CHARS)}`,
+			summary: `Nothing this cell wants word of can change any more, so nothing is waited on: drop each, and say anew what is still wanted.\n${sensedText(stood.map(wantOf), stood, WAIT_CHARS)}${refusedSaysRead(stood)}`,
 		};
 	}
 	let after = standing.last ?? 0;

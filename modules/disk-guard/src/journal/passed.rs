@@ -3,6 +3,7 @@
 //! its file so neither passes 800 lines.
 
 use crate::band::Band;
+use crate::pace::Paced;
 use crate::pass::{Report, SessionKept, Spent};
 use serde_json::{Value, json};
 
@@ -23,7 +24,11 @@ use serde_json::{Value, json};
 /// seconds went beside its takes: how long its pacer `rested`, and
 /// how long it waited to settle before measuring and how many times
 /// (`batches`), since a pass on 11 December took one install in 568
-/// seconds and nothing said which held them. What it freed is what
+/// seconds and nothing said which held them; and what its pacer did,
+/// so a pace is judged from the rows: its `rests` and `unlinks`, how
+/// long of its resting it waited on a `strained` disk, and the middle
+/// and the slowest of its probe's syncs, each null where no sync
+/// answered. What it freed is what
 /// it measured: the listed size of what it took since it last
 /// measured and ended before measuring is `unmeasured`. How many its
 /// windows made `due` as it last planned stands beside how many it
@@ -32,7 +37,11 @@ use serde_json::{Value, json};
 /// session that lives, or none where it has nothing to say of that
 /// (`pass::left_for_sessions`): the log says so only as the count
 /// changes, so passes that left three and passes that left none read
-/// alike there until the next line.
+/// alike there until the next line. And what it gave way to
+/// (`gave_way`), where it ended for another disk grown short of room,
+/// a thaw or a writers' hold, by the disk, the writer or the file,
+/// and null where it ended for none: a `stopped` end said nothing of
+/// which, and how often a pass is cut so is counted from these rows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Passed {
     pub at: f64,
@@ -41,7 +50,7 @@ pub struct Passed {
     pub freed: u64,
     pub unmeasured: u64,
     pub seconds: f64,
-    pub rested: f64,
+    pub paced: Paced,
     pub settled: f64,
     pub batches: usize,
     pub why: &'static str,
@@ -53,6 +62,7 @@ pub struct Passed {
     pub survey_read: Option<u64>,
     pub whole_read: Option<u64>,
     pub left_for_sessions: Option<SessionKept>,
+    pub gave_way: Option<String>,
 }
 
 /// What a pass's row says that neither its report nor its seconds do:
@@ -69,6 +79,7 @@ pub struct Beside {
     pub survey_read: Option<u64>,
     pub whole_read: Option<u64>,
     pub left_for_sessions: Option<SessionKept>,
+    pub gave_way: Option<String>,
 }
 
 impl Passed {
@@ -84,9 +95,9 @@ impl Passed {
             freed: report.freed,
             unmeasured: report.unmeasured,
             seconds: spent.seconds,
-            rested: spent.rested,
+            paced: spent.paced,
             settled: report.settled,
-            batches: report.batches,
+            batches: report.settles,
             why: beside.why,
             offered: beside.offered,
             judged: report.actions.len(),
@@ -96,6 +107,7 @@ impl Passed {
             survey_read: beside.survey_read,
             whole_read: beside.whole_read,
             left_for_sessions: beside.left_for_sessions,
+            gave_way: beside.gave_way,
         }
     }
 
@@ -103,13 +115,20 @@ impl Passed {
         let left = self
             .left_for_sessions
             .map(|left| json!({ "builds": left.builds, "bytes": left.bytes, "roots": left.roots }));
+        let paced = self.paced;
+        let (sync_middle, sync_worst) = paced.synced.unzip();
+        // Only a sync feels strain, so with none answered it is unknown.
+        let strained = paced.synced.map(|_| paced.strained);
         json!({
             "event": "pass", "at": self.at, "band": self.band, "end": self.end,
             "freed": self.freed, "unmeasured": self.unmeasured, "seconds": self.seconds,
-            "rested": self.rested, "settled": self.settled, "batches": self.batches,
+            "rested": paced.rested, "strained": strained, "rests": paced.rests,
+            "unlinks": paced.unlinks, "sync_middle": sync_middle, "sync_worst": sync_worst,
+            "settled": self.settled, "batches": self.batches,
             "why": self.why, "offered": self.offered, "judged": self.judged, "due": self.due,
             "surveyed": self.surveyed, "read": self.read, "survey_read": self.survey_read,
             "whole_read": self.whole_read, "left_for_sessions": left,
+            "gave_way": self.gave_way,
         })
     }
 }

@@ -30,19 +30,19 @@ pub(super) enum Fails {
 /// `number`, dialled as SSH is: it starts no provider's program. Each
 /// dial tells `dialled` which room and when, and fails as `fails`
 /// says.
-struct Room {
+struct PlayedWorker {
     number: usize,
     dialled: mpsc::UnboundedSender<(usize, tokio::time::Instant)>,
     fails: Fails,
 }
 
-impl Room {
+impl PlayedWorker {
     fn name(&self) -> String {
         format!("room-{:02}", self.number)
     }
 }
 
-impl Dial for Room {
+impl Dial for PlayedWorker {
     fn describe(&self) -> String {
         format!("a way in to {}", self.name())
     }
@@ -141,8 +141,8 @@ impl Keeping {
     /// after `since`.
     pub(super) fn dialled(&mut self, since: tokio::time::Instant) -> Vec<(usize, Duration)> {
         let mut dialled = Vec::new();
-        while let Ok((room, at)) = self.dials.try_recv() {
-            dialled.push((room, at - since));
+        while let Ok((machine, at)) = self.dials.try_recv() {
+            dialled.push((machine, at - since));
         }
         dialled
     }
@@ -185,7 +185,7 @@ pub(super) fn keeping(ways: usize, fails: Fails, bringing: Bringing) -> Keeping 
         dir,
     };
     for number in 0..ways {
-        node.keep(Room {
+        node.keep(PlayedWorker {
             number,
             dialled: dialled.clone(),
             fails,
@@ -212,8 +212,8 @@ fn most_within(dialled: &[(usize, Duration)], within: Duration) -> usize {
 /// How often each room is among `dialled`.
 fn times_each(dialled: &[(usize, Duration)]) -> BTreeMap<usize, usize> {
     let mut times = BTreeMap::new();
-    for (room, _) in dialled {
-        *times.entry(*room).or_insert(0) += 1;
+    for (machine, _) in dialled {
+        *times.entry(*machine).or_insert(0) += 1;
     }
     times
 }
@@ -235,8 +235,8 @@ async fn a_node_that_starts_dials_its_ways_two_a_second_whatever_dials_them() {
         "no second of its first three minutes holds more than two dials begun"
     );
     let mut first = BTreeMap::new();
-    for (room, at) in &dialled {
-        first.entry(*room).or_insert(*at);
+    for (machine, at) in &dialled {
+        first.entry(*machine).or_insert(*at);
     }
     assert_eq!(first.len(), 55, "and every way is dialled");
     assert_eq!(
@@ -485,8 +485,8 @@ async fn dialled_again_after_a_drop(part: f64) -> Duration {
     );
     let wren = Reached::at("wren", &node.tells);
     node.keep(wren.clone());
-    for room in 0..54 {
-        node.keep(Reached::at(&format!("room-{room:02}"), &node.tells));
+    for machine in 0..54 {
+        node.keep(Reached::at(&format!("room-{machine:02}"), &node.tells));
     }
     tokio::time::timeout(PATIENCE, async {
         while node.store.admitted_at("wren").is_none() {
@@ -501,11 +501,11 @@ async fn dialled_again_after_a_drop(part: f64) -> Duration {
     wren.drops();
     let dropped = tokio::time::Instant::now();
     loop {
-        let (room, at) = tokio::time::timeout(Duration::from_secs(60), node.dials.recv())
+        let (machine, at) = tokio::time::timeout(Duration::from_secs(60), node.dials.recv())
             .await
             .expect("wren is dialled again")
             .expect("its ways are kept");
-        if room == WREN {
+        if machine == WREN {
             return at - dropped;
         }
     }

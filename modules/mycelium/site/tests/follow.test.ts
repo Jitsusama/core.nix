@@ -55,12 +55,25 @@ it("leaves the view as it is while the mark the keys are on is in sight", () => 
   for (const at of [
     { x: 720, y: 450 },
     { x: 8, y: 400 },
-    { x: 1436, y: 860 },
+    { x: 1436, y: 560 },
+    { x: 1350, y: 860 },
     { x: 700, y: 90 },
   ]) {
     assert.equal(holding(ground(), under(at)), NEAR, `a mark at ${at.x}, ${at.y} moved the view`);
   }
   assert.equal(holding(ground(WHOLE), { x: 700, y: 400 }), WHOLE, "the whole web holds every mark");
+});
+
+// The scale of the view's steps stands at a desk's right edge, over the foot's line, and the
+// ground clears under it: a mark there is one a person can't see.
+it("brings a mark out from under the scale of the view's steps, into the room every mark is brought to", () => {
+  const to = brought({ x: 1436, y: 700 }, { x: 1170, y: 700 }, "a mark under the scale");
+  assert.equal(to.z, NEAR.z, "as near as it was");
+  assert.equal(
+    clearedAt({ ...DESK, phone: true, width: 390 }, NEAR).length,
+    1,
+    "a phone draws no scale, and clears no ground for one",
+  );
 });
 
 it("moves the view sideways just far enough for a mark past an edge and its name's room", () => {
@@ -208,4 +221,33 @@ it("says the closest view in words, and says it otherwise at a repeat", () => {
   assert.equal(atClosest(first), "Still no closer.");
   assert.equal(atClosest(atClosest(first)), first, "a third press says the first's");
   assert.equal(atClosest("No cell needs you now."), first);
+});
+
+// Plus with a cell open moved nothing, said nothing and took what the foot last said away.
+it("says why plus goes no closer with a cell open, and says it otherwise at a repeat", () => {
+  const first = atClosest("", true);
+  assert.equal(first, "The map goes no closer while a cell is open.");
+  assert.equal(atClosest(first, true), "Still no closer while a cell is open.");
+  assert.equal(atClosest(atClosest(first, true), true), first, "a third press says the first's");
+  assert.notEqual(first, atClosest(""), "which is not what the closest view says");
+});
+
+// The follow a glide owed was taken whether or not the keys' mark was in sight before, so
+// a reading that landed in a step he made by hand, with that mark out of sight, pulled the
+// view to the keys.
+it("owes the keys a follow for what lands in a glide only where their mark was in sight as it began", async () => {
+  const follow = await import("../follow.ts");
+  const Owed = "Owed" in follow ? follow.Owed : undefined;
+  assert.ok(Owed, "nothing says what a glide owes the keys by where their mark was as it began");
+  const owed = new Owed();
+  owed.begins(false);
+  owed.lands();
+  assert.equal(owed.taken(), false, "a step by hand, the keys' mark out of sight, owes nothing");
+  owed.begins(true);
+  assert.equal(owed.taken(), false, "a glide nothing landed in owes nothing");
+  owed.lands();
+  assert.deepEqual([owed.taken(), owed.taken()], [true, false], "a follow owed is taken once");
+  owed.lands();
+  owed.begins(false);
+  assert.equal(owed.taken(), true, "a follow owed stands though another glide begins");
 });

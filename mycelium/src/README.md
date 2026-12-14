@@ -16,10 +16,12 @@ reader finds the file before reading any.
 - `client.rs`, `client/`: one ask of a node's socket, or a watch.
 - `daemon/`: the daemon interface the launcher and pi speak.
 - `served/`: files the node serves as kinds of that interface.
-- `lines.rs`: the lines a node says in its log, through `said!`.
+- `lines.rs`, `lines/`: the lines a node says in its log, through
+  `said!`, and the bound on those it says of asks it refuses.
 - `place.rs`, `place/`: where a node keeps things on its machine.
-- `stop.rs`, `open_files.rs`, `install.rs`: a process's own stop, its
-  limit on open files, and whether it still runs the installed build.
+- `stop.rs`, `open_files.rs`, `install.rs`, `install/`: a process's
+  own stop, its limit on open files, and whether it still runs the
+  installed build.
 - `main.rs`, `main/`: the command, and `lib.rs`: the crate's modules.
 
 ## What a Machine Is
@@ -62,13 +64,13 @@ reader finds the file before reading any.
 - `fork.rs`, `wake.rs`: a session forked, and a parked one woken.
 - `steer.rs`, `steer/`, `words.rs`: what the person says to a session.
 - `starts_of.rs`, `stop_kept.rs`: agents' starts and the person's
-  stops on a room.
+  stops on a worker machine.
 - `claims.rs`: which trees cut for sessions are still claimed.
 
 ## Between Machines
 
 - `link/`: two machines' stores kept as one, over any byte stream.
-- `ssh.rs`: what another machine's link key may run here.
+- `ssh.rs`, `ssh/`: what another machine's link key may run here.
 - `gate/`: the one program a worker may have this machine run.
 - `lend/`: a model call one machine lends another.
 - `hidden.rs`: a secret handed on and never said.

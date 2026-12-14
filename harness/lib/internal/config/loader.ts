@@ -2,8 +2,14 @@
  * Shared loader for the single package configuration file.
  */
 
-import { readFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import {
+	closeSync,
+	constants,
+	fstatSync,
+	openSync,
+	readFileSync,
+} from "node:fs";
+import { open } from "node:fs/promises";
 import { packageConfigPath } from "../paths.ts";
 import { isRecord } from "../record.ts";
 
@@ -12,6 +18,28 @@ const EMPTY_CONFIG: PackageConfig = { version: 1, sections: {} };
 
 /** The root's keys that are read. */
 const ROOT_KEYS = new Set(["version", "sections"]);
+
+/**
+ * How the file is opened: to read, and without waiting. A pipe laid
+ * where a config goes opens at once so, where a plain open would wait
+ * for its writer, and what opened is asked what it is before a byte is
+ * read, so nothing that has no end is read to its end.
+ */
+const WITHOUT_WAITING = constants.O_RDONLY | constants.O_NONBLOCK;
+
+/**
+ * Whether an open that wouldn't wait ended on a lease: one held on the
+ * file, which only a plain file takes and any process of its owner's
+ * may hold, ends that open at once for as long as it is held. The file
+ * is then opened waiting, as every read of it was before one went
+ * without, and the system lets that through once the lease is given up
+ * or its time runs out (45 seconds as Linux ships). Failing there
+ * instead would load a held lease as a config that can't be read,
+ * which readers that fall back to their defaults would take for one
+ * that names nothing.
+ */
+const leased = (error: unknown): boolean =>
+	isNodeError(error) && error.code === "EAGAIN";
 
 /** The validated package configuration envelope. */
 export interface PackageConfig {
@@ -50,10 +78,13 @@ export type ConfigLoadResult =
 			error: string;
 			/**
 			 * Which step failed: opening the file, reading it as JSON, or
-			 * its root's shape. For a reader that says how in words of its
-			 * own, since `error` may quote the file.
+			 * its root's shape; a file holding nothing, or blanks alone,
+			 * is told apart from one that isn't JSON, and what opened but
+			 * is no plain file (`kind`) from what didn't. For a reader that
+			 * says how in words of its own, since `error` may quote the
+			 * file.
 			 */
-			how?: "read" | "parse" | "envelope";
+			how?: "read" | "kind" | "empty" | "parse" | "envelope";
 			/** The system's code where opening failed, such as `EACCES`. */
 			code?: string;
 	  };
@@ -62,13 +93,21 @@ export type ConfigLoadResult =
 export async function loadPackageConfig(
 	path: string = packageConfigPath(),
 ): Promise<ConfigLoadResult> {
-	let text: string;
+	let text: string | undefined;
 	try {
-		text = await readFile(path, "utf8");
+		const file = await open(path, WITHOUT_WAITING).catch((error) => {
+			if (!leased(error)) throw error;
+			return open(path, constants.O_RDONLY);
+		});
+		try {
+			if ((await file.stat()).isFile()) text = await file.readFile("utf8");
+		} finally {
+			await file.close();
+		}
 	} catch (error) {
 		return unopened(path, error);
 	}
-	return configIn(text, path);
+	return text === undefined ? notPlain(path) : configIn(text, path);
 }
 
 /**
@@ -79,13 +118,38 @@ export async function loadPackageConfig(
 export function loadPackageConfigSync(
 	path: string = packageConfigPath(),
 ): ConfigLoadResult {
-	let text: string;
+	let text: string | undefined;
 	try {
-		text = readFileSync(path, "utf8");
+		const file = openedAtOnce(path);
+		try {
+			if (fstatSync(file).isFile()) text = readFileSync(file, "utf8");
+		} finally {
+			closeSync(file);
+		}
 	} catch (error) {
 		return unopened(path, error);
 	}
-	return configIn(text, path);
+	return text === undefined ? notPlain(path) : configIn(text, path);
+}
+
+/** The file opened in one step: without waiting, or waiting out a lease. */
+function openedAtOnce(path: string): number {
+	try {
+		return openSync(path, WITHOUT_WAITING);
+	} catch (error) {
+		if (!leased(error)) throw error;
+		return openSync(path, constants.O_RDONLY);
+	}
+}
+
+/** What a pipe, a folder or a device where the file goes loads as. */
+function notPlain(path: string): ConfigLoadResult {
+	return {
+		ok: false,
+		path,
+		error: `Could not read package config at ${path}: it isn't a plain file`,
+		how: "kind",
+	};
 }
 
 /** What a file that couldn't be opened loads as: empty where none is there. */
@@ -106,6 +170,14 @@ function unopened(path: string, error: unknown): ConfigLoadResult {
 
 /** The config `text` holds, as the file at `path` said it. */
 function configIn(text: string, path: string): ConfigLoadResult {
+	if (text.trim() === "") {
+		return {
+			ok: false,
+			path,
+			error: `Could not parse package config at ${path}: it holds nothing, where a config that names nothing holds {}`,
+			how: "empty",
+		};
+	}
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(text);

@@ -10,7 +10,7 @@ use std::fs;
 use std::time::Duration;
 
 use super::super::reads;
-use super::rouse::{kept, looked, more_parked, parked_room, timed};
+use super::rouse::{kept, looked, more_parked, parked_worker_machine, timed};
 use super::roused::{floor_kept, sent, started_again};
 use crate::node::Shared;
 use crate::store::memory::Memory;
@@ -37,8 +37,8 @@ fn floor_left(shared: &Shared<Memory>, back: i64) -> i64 {
 // minute was out, and slept on its line.
 #[tokio::test(start_paused = true)]
 async fn a_session_the_count_left_after_a_long_stop_is_woken_by_the_node_started_next() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let before = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let before = reads::worker_machine(dir.path(), None);
     let wakes = more_parked(&before, 7);
     before.read_sessions();
     looked(&before).await;
@@ -81,8 +81,8 @@ async fn a_session_the_count_left_after_a_long_stop_is_woken_by_the_node_started
 // settled, and a node started within that minute counts them.
 #[tokio::test(start_paused = true)]
 async fn the_count_of_sessions_woken_in_a_minute_outlasts_a_start() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let before = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let before = reads::worker_machine(dir.path(), None);
     let wakes = more_parked(&before, 7);
     before.read_sessions();
     looked(&before).await;
@@ -121,8 +121,8 @@ async fn the_count_of_sessions_woken_in_a_minute_outlasts_a_start() {
 // moves on, so a node started after reads the stop's lines no more.
 #[tokio::test(start_paused = true)]
 async fn a_floor_held_where_the_node_before_left_it_moves_on_as_the_first_minutes_end() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (before, _holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (before, _holdings) = parked_worker_machine(dir.path()).await;
     // The node before left its floor twenty minutes back. Two lines
     // landed for a seat that isn't here while none ran: one sent
     // five minutes before that floor, and one five minutes after.

@@ -3,7 +3,7 @@
 //! placed on a room that the room has yet to answer.
 
 use super::carried::{carried, handed};
-use super::rests_more::{ROOMS, linking, row};
+use super::rests_more::{MACHINES, linking, row};
 use super::*;
 
 // Council 000016 (F1), 9 December 2026: the marks under the node's
@@ -15,30 +15,30 @@ use super::*;
 #[tokio::test]
 async fn a_carry_asked_that_laid_no_mark_keeps_both_its_machines_till_it_is_answered() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _claims) = linking(dir.path(), &ROOMS);
-    for room in ["tern", "wren"] {
+    let (shared, _claims) = linking(dir.path(), &MACHINES);
+    for machine in ["tern", "wren"] {
         assert_eq!(
-            row(&shared, room)["rests"],
+            row(&shared, machine)["rests"],
             json!(true),
-            "{room} is past the ground, with nothing on it"
+            "{machine} is past the ground, with nothing on it"
         );
     }
 
     let asking = shared.tell_asking(("QEST-20261209-HARBOR", "tern", "wren"));
 
-    for room in ["tern", "wren"] {
+    for machine in ["tern", "wren"] {
         assert_eq!(
-            row(&shared, room)["keeps"],
+            row(&shared, machine)["keeps"],
             json!(["carries"]),
-            "{room} is named by a carry asked and not answered, though no mark says so"
+            "{machine} is named by a carry asked and not answered, though no mark says so"
         );
     }
     shared.asking_over(asking);
-    for room in ["tern", "wren"] {
+    for machine in ["tern", "wren"] {
         assert_eq!(
-            row(&shared, room)["rests"],
+            row(&shared, machine)["rests"],
             json!(true),
-            "{room} rests again once the carry is answered"
+            "{machine} rests again once the carry is answered"
         );
     }
 }
@@ -54,7 +54,7 @@ async fn a_carry_asked_that_laid_no_mark_keeps_both_its_machines_till_it_is_answ
 #[tokio::test]
 async fn a_carry_a_machine_answers_as_handed_to_its_node_is_told_on_and_keeps_its_machines() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _claims) = linking(dir.path(), &ROOMS);
+    let (shared, _claims) = linking(dir.path(), &MACHINES);
     let carry = ("QEST-20261209-HARBOR", "tern", "wren");
     let asking = shared.tell_asking(carry);
     let handed = json!({
@@ -87,11 +87,11 @@ async fn a_carry_a_machine_answers_as_handed_to_its_node_is_told_on_and_keeps_it
         ),
         "as the person's and not left, as its ask was told: {line}"
     );
-    for room in ["tern", "wren"] {
+    for machine in ["tern", "wren"] {
         assert_eq!(
-            row(&shared, room)["keeps"],
+            row(&shared, machine)["keeps"],
             json!(["carries"]),
-            "{room} is named by a carry its node carries on yet"
+            "{machine} is named by a carry its node carries on yet"
         );
     }
 }
@@ -101,9 +101,9 @@ async fn a_carry_a_machine_answers_as_handed_to_its_node_is_told_on_and_keeps_it
 // placed it and sent it over the very link judged. It is counted from
 // its placing.
 #[tokio::test]
-async fn a_run_placed_on_a_machine_keeps_it_before_the_room_answers() {
+async fn a_run_placed_on_a_machine_keeps_it_before_the_worker_machine_answers() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut shared, _claims) = linking(dir.path(), &ROOMS);
+    let (mut shared, _claims) = linking(dir.path(), &MACHINES);
     // Where the stand-in for the end of wren's link is kept.
     shared.node = dir.path().join("node");
     shared.runs = Arc::new(runs_of(&dir.path().join("node.sock")));

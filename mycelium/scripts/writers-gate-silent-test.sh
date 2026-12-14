@@ -5,9 +5,10 @@
 # ended and where each thread's state is kept, and the steps beside
 # it end as they would; a program the step started in a group of its
 # own is not ended; a step longer than the bound that is never as
-# long silent is left to end; and the bound can be named shorter and
-# never longer. The rest of the gate's cases are in
-# writers-gate-test.sh, which is long.
+# long silent is left to end; the bound can be named shorter and
+# never longer; and a watch on main that runs no step passes no head.
+# The rest of the gate's cases are in writers-gate-test.sh, which is
+# long.
 #
 #   writers-gate-silent-test.sh RUN
 set -euo pipefail
@@ -173,4 +174,22 @@ for asked in 601 0 ''; do
     failed=1
   fi
 done
+
+# A watch on main that ends in its last word and defines no `tests`
+# is whole as the run reads it, and is run as it stands. No head
+# passes under it: bash finds no such function at any step of tests,
+# so none ends 0, no test program says a result, and the run that
+# passed on the main before it is red.
+into "${work}/origin"
+printf '%s\n' "watch_held \"\${H}\"" > scripts/writers-gate-watched.sh
+git add scripts
+commit "a main whose watch of a step defines no tests" > /dev/null
+orders
+ran ''
+ends 1 "lib-build-rc=0 red-first-rc=0 rest-build-rc=0 " \
+  "a watch on main that defines no tests passes no head, and no step of tests ends"
+if [[ $(< "${work}/said") != *"tests: command not found"* ]]; then
+  echo "FAIL what bash said of the step it couldn't run is said: $(< "${work}/said")" >&2
+  failed=1
+fi
 finish

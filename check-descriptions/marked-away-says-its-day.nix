@@ -46,5 +46,35 @@
   press is his own Return
   alone, so one
   a walk from outside makes asks nothing of the door and tells the walk why, and one given
-  no launcher is written in the journal
+  no launcher is written in the journal; and with what the shell keeps of his keys and the
+  time a key is heard at stood in, a key asks the door with no press once his keys have
+  been back in use ten minutes after a stillness that ended since the mark was said, a
+  key heard in five minutes that follow one another, the five here each two after the
+  last, the door told the time of the mark they were read over, which a press
+  never tells it, the row saying it is asked and then
+  that he is said back, and asks nothing while they are still, in use from before the mark,
+  where a key came in only four minutes of twenty, in six minutes each nine after the last,
+  in five and then one six minutes on or nine, in four of the last ten with a fifth one
+  minute before them, in three and then two touches five and seven minutes on, in five
+  that follow one another before the tenth minute back, in nine and one more after a
+  clock set back as a tick found it, or in nine of ten at a locked screen, inside
+  those ten minutes, at a locked screen,
+  with no key come, over a mark with no time, over a time no mark stands by, while the
+  node that says the mark is unheard or while a
+  press is being asked, which stays his own; keys held back while the node is unheard are
+  written in the journal once for their coming back, and the drawer then says the press
+  alone takes the mark off; a door that refuses his keys is asked once for
+  each coming back, leaves the row as it was and the press offered, and is asked no more
+  by them after a press of his own then ends by a fault, one whose program
+  failed or that was gone as they asked is asked again by the same coming back a minute on
+  and no sooner, then two minutes after it failed again and not one, the look for a door
+  gone asked at once, one that found nobody at the keys, and one that found a mark said since,
+  each leave the row as it was with the press offered and are asked no more by that
+  coming back, and a machine that tells his keys
+  it keeps no mark is asked no more by them and offered no press; the minute's tick
+  reads keys in use with no key newly come and counts the minute a second before it stood
+  in, once, and none at a locked screen or with no key come, nor at a tick that finds the
+  machine slept, where the piece has the shell weigh the gap first and keys in use from
+  before it are forgotten, each such ask written in the journal in words of its own; that
+  the shell hears a key is not run here
 ''

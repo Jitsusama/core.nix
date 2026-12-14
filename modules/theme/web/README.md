@@ -16,11 +16,13 @@ What the theme module gives a website, on every machine:
   and `parts.css` here and for every live site's sheets (modules/local-sites), failing on a
   sheet esbuild can't read or warns on, or one still holding a comment.
 - `skill/`: the web-design skill, installed for every agent beside the
-  aesthetic skill. `SKILL.md` is short: how to think about a site and the
-  process for designing one, drawn from the five sites Joel is proud of,
+  aesthetic skill. `SKILL.md` is short: the five lines that settle a
+  page's situation and so its form, how to think about a site and the
+  process for designing one, drawn from the six sites Joel is proud of,
   with an index of the files beside it, each loaded when a step needs it:
-  `examples/` (each loved site taken apart, and what went wrong on 15
-  November), `language.md` (the design language), `rulings.md` (his
+  `situations.md` (each situation's form, with his words that made it),
+  `examples/` (each loved site taken apart, and what went wrong on the
+  three days he sent pages back), `language.md` (the design language), `rulings.md` (his
   verdicts), `interface.md`, `sites.md` (the local home and the kit) and
   `gates.md` (what must pass, at verification);
   `writing.md`, `craft.md` and `checks.md` are what it refers to, and
@@ -41,7 +43,8 @@ What the theme module gives a website, on every machine:
   Keys list; `first.js` a first screen that doesn't reach what
   explains the page, or spends room on a reader's way around it; and
   `rest.js` what an interface shows at rest that it shouldn't: a legend
-  on its working surface, a thing said twice in one window, a head past
+  on its working surface, which a foot that only wraps its status is
+  not, a thing said twice in one window, a head past
   the window's first quarter, a row off the title's left edge, a cursor
   drawn as a band, a boxed control and a drawn word over another.
   `seen.js` is run in the page before any of them: it holds the one

@@ -22,7 +22,7 @@
 //! that quest ([`Places::sibling_given`]), the word the room asked
 //! starts the seat by, so a carry it would refuse is refused here,
 //! before the seat is told and ends. The reason is held to what that
-//! room takes of one ([`crate::carry::seats_why_holds`]).
+//! room takes of one ([`crate::carry::sessions_why_holds`]).
 //!
 //! Nor is the seat proved by the owner its presence names: a room's
 //! node keeps each seat's presence itself and writes its own process
@@ -393,7 +393,7 @@ async fn judged<S: Store>(
 ) -> Reply {
     let Carrying { quest, to, why } = asked;
     let (quest, to, why) = (quest.clone(), to.clone(), why.clone());
-    if why.trim().is_empty() || !crate::carry::seats_why_holds(&why) {
+    if why.trim().is_empty() || !crate::carry::sessions_why_holds(&why) {
         return Err(
             "a seat's carry of itself says why in a line of 1024 bytes at most, with no \
              control or format character, so nothing was asked"
@@ -539,9 +539,9 @@ fn given<S: Store>(
 pub(in crate::node) fn seated_at_its_turn<S>(
     shared: &Shared<S>,
     holdings: &Holdings,
-    seat: (&str, &str),
+    session: (&str, &str),
 ) -> Result<Kind, String> {
-    seated(shared, holdings, seat)
+    seated(shared, holdings, session)
 }
 
 #[cfg(test)]
@@ -551,7 +551,7 @@ mod tests {
     // A seat asking in a loop would have its node keep a line, write a
     // steer and hold a thread for each ask, and tell its cell of each.
     #[test]
-    fn a_holds_seat_is_carried_one_at_a_time_and_told_once_a_minute() {
+    fn a_holds_session_is_carried_one_at_a_time_and_told_once_a_minute() {
         let folder = Path::new("/skiff/paced/held");
         // The holds are one process's, every test's among them, and
         // a look lets go each whose carry ended and whose seat was

@@ -10,7 +10,7 @@ use std::time::Duration;
 use super::super::{
     BACK_WITHIN, ForWhom, HELD_ELSEWHERE, HELD_HERE_WITHIN, JUDGED_WITHIN, Owned, STARTED_FROM,
     Shared, UNSTARTED_HERE, Vouched, WORD_GONE, answered, begins_again, declaring_at_least,
-    names_a_folder, seat_runs_in, stands,
+    names_a_folder, session_runs_in, stands,
 };
 use crate::carry::{easing, ground, through};
 use crate::hold;
@@ -417,14 +417,10 @@ impl<S: Store> Shared<S> {
     /// machine starts sessions with, judged on the way as `pi`.
     pub(in crate::node) fn as_declared(&self, command: &[String]) -> Vec<String> {
         let own = (self.brings_back.as_deref()).is_some_and(|back| back.command == command);
-        let agent = (own && command.first().is_some_and(|program| program == "pi"))
-            .then(|| crate::declared::kept(&self.declared))
-            .flatten()
-            .and_then(|declared| declared.agents.get(&self.realm).cloned());
-        match (agent, command) {
-            (Some(agent), [_, rest @ ..]) => {
-                std::iter::once(agent).chain(rest.iter().cloned()).collect()
-            }
+        match command {
+            [program, rest @ ..] if own && program == "pi" => std::iter::once(self.agent())
+                .chain(rest.iter().cloned())
+                .collect(),
             _ => command.to_vec(),
         }
     }
@@ -592,7 +588,7 @@ impl<S: Store> Shared<S> {
             .and_then(|kind| serde_json::from_value::<crate::declared::Kind>(kind.clone()).ok());
         let seen = self.fences.strictest(session)?;
         if let ForWhom::ASeat(_, started) = for_whom {
-            return Ok((Some(seat_runs_in(target, started, seen)), None));
+            return Ok((Some(session_runs_in(target, started, seen)), None));
         }
         let (shown, owned) = self.shown_owned(session).await?;
         let ran = ground::as_shown(claimed, shown.max(seen), address)?;

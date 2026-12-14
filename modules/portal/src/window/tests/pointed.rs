@@ -4,6 +4,8 @@ use super::pages::page_ended;
 use super::*;
 use crate::looks::whole::{Carried, Kept, Whole};
 
+mod asked;
+
 #[test]
 fn looks_lists_what_cells_point_him_at_and_return_says_what_one_points_at() {
     let mut opened = opened_in("echo ready; sleep 30", (80, 31));

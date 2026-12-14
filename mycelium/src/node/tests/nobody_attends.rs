@@ -15,7 +15,7 @@
 use super::super::worker::tests::{presence, worker_within};
 use super::begins_again::looks_and_begins_none;
 use super::begins_again::{asked, begun, booked_last, booted, judged, left_by_a_boot, line};
-use super::carries_itself::{listed, skiff_room};
+use super::carries_itself::{listed, skiff_worker_machine};
 use super::carry_failed::carried_on;
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
 use super::makers::{BESIDE, Keeps, MAKER, a_machine, declaring_none, relayed_as};
@@ -356,16 +356,16 @@ async fn a_carrys_line_keeps_that_nobody_attends_its_session_as_the_book_says_it
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
-        let room = skiff_room(dir.path(), &store);
-        booked_here(&room, &asked_just_now(unattended));
+        let machine = skiff_worker_machine(dir.path(), &store);
+        booked_here(&machine, &asked_just_now(unattended));
         store.start_here("01b2", presence("01b2", "7WRKR1"), true);
-        room.read_sessions();
+        machine.read_sessions();
         let target = Session {
             held: Some(HELD.to_owned()),
-            ..listed(&room, "01b2")
+            ..listed(&machine, "01b2")
         };
         let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
-        let judged = room.carry_judged_from_here(&target, "7WRKR1", &said, by, handed.clone());
+        let judged = machine.carry_judged_from_here(&target, "7WRKR1", &said, by, handed.clone());
         let line = judged.await.expect("the carry is judged").2;
         assert_eq!(
             line.get("unattended"),

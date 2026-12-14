@@ -1,0 +1,56 @@
+/* The scale of the view's steps, at the map's right edge: a plus, a tick
+   for each view a step by key comes to, the closest at its head, and a
+   minus, as every map says how near it is seen. It stands in the edge the
+   ground keeps clear of marks (zoom.ts holds its measures, and clears the
+   ground under it once the view is closer), over the foot's line. No box,
+   no fill and no button: each tick is a hair in the quiet ink, the one he
+   is at longer and in the page's ink, and each is a press as tall as a
+   pointer's target. Loaded last, after outline.css. */
+
+.scale {
+  position: absolute;
+  z-index: 1;
+  inset-block-end: 64px;
+  inset-inline-end: 0;
+  display: grid;
+  grid-auto-rows: 24px;
+  inline-size: 30px;
+  color: var(--muted);
+  font: 400 var(--step-small) / 1 var(--mono);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.scale > * {
+  display: grid;
+  place-items: center;
+  font: inherit;
+}
+
+.scale > i::before {
+  content: "";
+  inline-size: 9px;
+  border-block-start: 1px solid color-mix(in oklab, currentcolor 60%, transparent);
+}
+
+/* Where the pointer is, and the view he has: the tick longer, the second
+   in the page's own ink and a hair heavier. */
+.scale > i:hover::before {
+  inline-size: 15px;
+}
+
+.scale > i.at::before {
+  inline-size: 15px;
+  border-block-start: 1.5px solid var(--text);
+}
+
+.scale > span:hover {
+  color: var(--text);
+}
+
+/* A phone's two fingers pinch, and its edge has no room for a press. */
+@media (max-width: 40rem) {
+  .scale {
+    display: none;
+  }
+}

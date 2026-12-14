@@ -48,8 +48,8 @@ pub(super) fn asked_under(dir: &Path, table: &Value) -> Shared<Memory> {
     let mut shared = node(dir);
     shared.client = i32::try_from(std::process::id()).ok();
     shared.sensing.tray.opened(&opening(dir, table));
-    for room in ROOMS {
-        drop(shared.asks.taking_a_run(room));
+    for machine in ROOMS {
+        drop(shared.asks.taking_a_run(machine));
     }
     shared
 }
@@ -60,17 +60,17 @@ fn asks_of(shared: &Shared<Memory>, source: &str, units: &[&str], after: u64) ->
     asks_as(shared, "wren", source, units, after)
 }
 
-/// What `shared` answers `room`, asking of `units` of `source` after
-/// the count `after`.
+/// What `shared` answers `machine`, asking of `units` of `source`
+/// after the count `after`.
 pub(super) fn asks_as(
     shared: &Shared<Memory>,
-    room: &str,
+    machine: &str,
     source: &str,
     units: &[&str],
     after: u64,
 ) -> Reply {
-    shared.answer(Request::RoomSenses {
-        room: room.to_owned(),
+    shared.answer(Request::MachineSenses {
+        machine: machine.to_owned(),
         source: source.to_owned(),
         units: units.iter().map(|unit| (*unit).to_owned()).collect(),
         after,
@@ -84,21 +84,21 @@ pub(super) fn asks_as(
 /// wren asking of `units` of changes after `after`.
 fn told(shared: &Shared<Memory>, units: &[&str], after: u64) -> (Vec<Value>, u64, Vec<String>) {
     match asks_of(shared, "changes", units, after) {
-        Ok(Response::RoomSensed { lines, count, shut }) => (lines, count, shut),
+        Ok(Response::MachineSensed { lines, count, shut }) => (lines, count, shut),
         other => panic!("a room's ask is answered what it senses: {other:?}"),
     }
 }
 
-/// The lines of what `shared` answers `room` asking of `units` of
+/// The lines of what `shared` answers `machine` asking of `units` of
 /// changes after `after`.
 pub(super) fn told_to(
     shared: &Shared<Memory>,
-    room: &str,
+    machine: &str,
     units: &[&str],
     after: u64,
 ) -> Vec<Value> {
-    match asks_as(shared, room, "changes", units, after) {
-        Ok(Response::RoomSensed { lines, .. }) => lines,
+    match asks_as(shared, machine, "changes", units, after) {
+        Ok(Response::MachineSensed { lines, .. }) => lines,
         other => panic!("a room's ask is answered what it senses: {other:?}"),
     }
 }
@@ -202,7 +202,7 @@ async fn a_machine_is_told_each_unit_that_moved_after_its_count_lowest_first() {
 }
 
 #[tokio::test]
-async fn a_unit_this_machine_opens_to_no_room_is_said_shut_and_nothing_of_it_told() {
+async fn a_unit_this_machine_opens_to_no_worker_machine_is_said_shut_and_nothing_of_it_told() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;
@@ -329,7 +329,7 @@ async fn an_answer_is_cut_to_what_one_holds_and_says_the_count_to_ask_on_from() 
             "an answer and its line's end fit in 1 MiB, not {} bytes",
             written.len() + 1
         );
-        let Ok(Response::RoomSensed { lines, count, .. }) = answer else {
+        let Ok(Response::MachineSensed { lines, count, .. }) = answer else {
             panic!("an answer: {answer:?}");
         };
         if lines.is_empty() {
@@ -354,7 +354,7 @@ async fn an_answer_is_cut_to_what_one_holds_and_says_the_count_to_ask_on_from() 
 }
 
 #[tokio::test]
-async fn a_node_whose_tray_lanes_say_into_tells_no_room() {
+async fn a_node_whose_tray_lanes_say_into_tells_no_worker_machine() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     shared.sensing.tray.stand(&one(&[TERN]), 1_000);
@@ -421,7 +421,7 @@ async fn an_answer_is_cut_to_what_one_holds_with_the_units_it_says_shut() {
     let answer = asks_of(&shared, "changes", &asked, 0);
 
     let written = serde_json::to_string(&answer).expect("it is written").len() + 1;
-    let Ok(Response::RoomSensed { lines, count, shut }) = answer else {
+    let Ok(Response::MachineSensed { lines, count, shut }) = answer else {
         panic!("an answer: {answer:?}");
     };
     let next = lines[0].to_string().len() + 64;
@@ -466,7 +466,7 @@ async fn a_machine_is_told_of_a_source_the_table_says_as_of_changes() {
     let fields = json!({"latest": "1796497260.000300", "replies": "2", "state": "closed"});
     let line = [json!({"unit": thread, "fields": fields})];
     assert!(
-        matches!(&answer, Ok(Response::RoomSensed { lines, .. }) if lines[..] == line),
+        matches!(&answer, Ok(Response::MachineSensed { lines, .. }) if lines[..] == line),
         "a unit of a source the table says is told as the file at rest says it, and as \
          that source's own reader says a line, which holds no `ends` and every field \
          whole, one named state among them: {answer:?}"
@@ -491,7 +491,7 @@ async fn a_machine_is_told_of_a_source_the_table_says_as_of_changes() {
 }
 
 #[tokio::test]
-async fn a_unit_only_a_machine_asks_of_is_kept_as_it_is_said_and_told_to_the_room() {
+async fn a_unit_only_a_machine_asks_of_is_kept_as_it_is_said_and_told_to_the_worker_machine() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let tray = &shared.sensing.tray;
@@ -505,7 +505,7 @@ async fn a_unit_only_a_machine_asks_of_is_kept_as_it_is_said_and_told_to_the_roo
     let heron = asks_as(&shared, "heron", "changes", &[SKIFF, OSPREY], 0);
     let both = vec![OSPREY.to_owned(), SKIFF.to_owned()];
     assert!(
-        matches!(&heron, Ok(Response::RoomSensed { lines, shut, .. })
+        matches!(&heron, Ok(Response::MachineSensed { lines, shut, .. })
             if lines.is_empty() && *shut == both),
         "and skiff and osprey are answered shut to a room: {heron:?}"
     );
@@ -646,8 +646,8 @@ async fn the_machines_of_a_node_ask_of_4096_units_between_them_at_most() {
     let shared = asked_by_its_link(dir.path());
     let many: Vec<String> = (0..1024).map(|number| format!("{TERN}/{number}")).collect();
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
-    for room in ["wren", "heron", "dipper", "plover"] {
-        told_to(&shared, room, &many, 0);
+    for machine in ["wren", "heron", "dipper", "plover"] {
+        told_to(&shared, machine, &many, 0);
     }
     let past = format!("{TERN}/5000");
     let why = asks_as(&shared, "siskin", "changes", &[&past], 0).expect_err("one too many");

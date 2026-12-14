@@ -60,7 +60,7 @@ fn says_of_the_line(said: &[String]) -> bool {
 // whatever is put between the two after: it takes a machine booked
 // for the line's address, a room or not, and no other booked one.
 #[tokio::test]
-async fn what_a_carrys_line_lends_takes_no_room_another_booked() {
+async fn what_a_carrys_line_lends_takes_no_worker_machine_another_booked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
     let _stops = Stops(shared.stopped.clone());

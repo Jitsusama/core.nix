@@ -5,17 +5,17 @@
 // many of its steps are ticked; and last, said aside, a line each for who
 // made it, who it talks with and where it works, then how it stands, where
 // it asks nothing, and one line of facts. A receptor opens to the cells
-// that took what it heard, and a husk to the cells it made, since the node
-// holds nothing else of one. Decided from the web alone, apart from the
-// drawing, so each can be tried alone.
+// that took what it heard, with who listens to it said aside, and a husk
+// to the cells it made, since the node holds nothing else of one. Decided
+// from the web alone, apart from the drawing, so each can be tried alone.
 
 import { cellLink } from "../../local-sites/kit/cell.ts";
 import type { Document } from "./forage.ts";
 import { contextWords } from "./health.ts";
-import { repoName } from "./names.ts";
-import { type Mark, type Pair, talkOf, type Web } from "./web.ts";
+import { brief, cut, repoName } from "./names.ts";
+import { type Drawn, type Mark, type Pair, talkOf, type Web } from "./web.ts";
 import { age, dayClock } from "./when.ts";
-import { type Cell, NUMBER, plural, turnedWords } from "./words.ts";
+import { type Cell, NUMBER, plural, STANDING_WORD, turnedWords } from "./words.ts";
 
 /** What a row is of, which its mark draws. */
 type RowKind = "document" | "more" | "cell";
@@ -29,6 +29,9 @@ interface Row {
   readonly quoted?: true;
   /** The steps of a document, drawn as a strip of bars before what it says. */
   readonly strip?: Pick<Document, "ticked" | "steps">;
+  /** How a cell's mark is drawn, and whether what it says asks or tells of trouble. */
+  readonly drawn?: Drawn;
+  readonly tone?: Opened["tone"];
   /** Where pressing it goes, or nowhere for a row that only says. */
   readonly href: string | null;
 }
@@ -37,8 +40,13 @@ interface Row {
 interface Named {
   readonly name: string;
   readonly href: string;
-  /** What resting on it says: the folder a cell works in, said under its place too. */
+  /**
+   * What resting on it says: a cell's name whole, where the line cut it, and the folder a
+   * cell works in, said under its place too.
+   */
   readonly title?: string;
+  /** The tree a place is in, said after its name and a dot, part of the same press. */
+  readonly tree?: string;
 }
 
 /**
@@ -49,7 +57,7 @@ interface Named {
  */
 interface Aside {
   /** What it is of, which its mark draws. */
-  readonly kind: "made" | "talk" | "place";
+  readonly kind: "made" | "talk" | "heard" | "place";
   readonly lead: string;
   readonly named: readonly Named[];
   readonly rest: string;
@@ -130,6 +138,20 @@ function saysOf(cell: Cell): string {
   }
 }
 
+/**
+ * What a cell says in the few words `room` holds, as under its name on
+ * the map: its own words cut at a word's end, and the page's never cut,
+ * so where the page's phrase is longer than the room it is how the cell
+ * stands, in the one word the page has for that.
+ */
+function saysBriefly(cell: Cell, room: number): string {
+  const says = saysOf(cell);
+  if (says === cell.wants || says === cell.doing) {
+    return cut(says, room);
+  }
+  return says.length <= room ? says : STANDING_WORD[cell.standing];
+}
+
 /** The sum of a tie's two counts, each end's, where they are numbers. */
 function notes(counts: unknown): number {
   return Array.isArray(counts)
@@ -142,6 +164,14 @@ const MADE_LEAD = { made: "made by", asked: "asked for by", split: "split from" 
 
 /** How many of the cells one talks with are named before the rest are counted. */
 const TALK_NAMED = 2;
+
+/**
+ * How many characters of its name a cell is said aside in, cut at a word's
+ * end as the map cuts a name (names.ts): two of them stand on a line with
+ * what follows them, each as wide as the words it shows, so the line
+ * reads as a list and the room after a name is a word's and no more.
+ */
+const ASIDE_NAME = 20;
 
 /** A home folder, on Linux or a Mac, at the start of a path. */
 const HOME_FOLDER = /^\/(?:home|Users)\/[^/]+/u;
@@ -194,12 +224,12 @@ function placeAside(cell: Cell): Aside[] {
     return [];
   }
   const linked = repository.length <= LONGEST_KEY && LINKED_KEY.test(repository);
-  const tree = cell.branch === null ? "" : ` · ${treeName(cell.branch)}`;
   const place: Named = {
-    name: `${repoName(repository)}${tree}`,
+    name: repoName(repository),
     // The launcher takes a repository up by its whole key; Code's page is the way beside it.
     href: linked ? `mycelium:repository/${repository}` : codeAddress(repository),
     ...(cell.cwd === null ? {} : { title: tilde(cell.cwd) }),
+    ...(cell.branch === null ? {} : { tree: treeName(cell.branch) }),
   };
   return [{ kind: "place", lead: "", named: [place], rest: "", note: "" }];
 }
@@ -235,6 +265,32 @@ function restWords(named: number, more: number, maker: boolean): string {
   return `and ${NUMBER.format(more)} more`;
 }
 
+/** The cell `other` of `web` as a line said aside names it: cut short, leading to that cell. */
+function namedOf(web: Web, other: string): Named {
+  const mark = web.marks.get(other);
+  const whole = nameOf(mark);
+  // What a maker that has ended is called is the page's own words, which are never cut.
+  const name = mark?.cell ? brief(whole, ASIDE_NAME) : whole;
+  return { name, href: cellAddress(other), ...(name === whole ? {} : { title: whole }) };
+}
+
+/** The words that lead who listens to a receptor. */
+const HEARD_BY = "heard by";
+
+/**
+ * The line of who listens to the receptor at `id`, said aside as a cell's
+ * talk is: the first two by name, each leading to that cell, then how
+ * many more. Quiet and one line, since who listens stands for hours and
+ * what it fed, its rows, is what moved. None where no cell listens.
+ */
+function heardAside(web: Web, id: string): Aside[] {
+  const cells = web.hears.filter((each) => each.receptor === id).map((each) => each.cell);
+  const said = cells.slice(0, TALK_NAMED);
+  const rest = restWords(said.length, cells.length - said.length, false);
+  const named = said.map((cell) => namedOf(web, cell));
+  return cells.length === 0 ? [] : [{ kind: "heard", lead: HEARD_BY, named, rest, note: "" }];
+}
+
 /**
  * The lines of who made the cell at `id` and who it talks with: its two
  * strongest ties by name, each leading to that cell, then how many more,
@@ -243,10 +299,7 @@ function restWords(named: number, more: number, maker: boolean): string {
  */
 function talkAsides(web: Web, id: string): Aside[] {
   const asides: Aside[] = [];
-  const named = (mark: string): Named => ({
-    name: nameOf(web.marks.get(mark)),
-    href: cellAddress(mark),
-  });
+  const named = (other: string): Named => namedOf(web, other);
   const made = web.makings.find((each) => each.cell === id);
   if (made !== undefined) {
     const began = age(web.marks.get(id)?.cell?.since ?? null, web.at);
@@ -307,24 +360,35 @@ function keptRows(documents: readonly Document[]): Row[] {
     : rows;
 }
 
-/** Rows for the first few of `ids`, each a cell said as `says`, and a count of the rest. */
-function cellRows(web: Web, ids: readonly string[], says: string): Row[] {
-  const rows: Row[] = ids.slice(0, LISTED).map((id) => ({
-    kind: "cell",
-    what: nameOf(web.marks.get(id)),
-    says,
-    href: cellAddress(id),
-  }));
-  const more = ids.length - rows.length;
-  return more > 0 ? [...rows, { kind: "more", what: `${more} more`, says, href: null }] : rows;
-}
-
 /** Whether what `cell` says asks something of him, or tells of trouble. */
 function toneOf(cell: Cell): Opened["tone"] {
   if (cell.standing === "asks") {
     return "asks";
   }
   return cell.standing === "stuck" ? "alert" : "";
+}
+
+/**
+ * Rows for the first few of `ids`, and a count of the rest: each a cell as
+ * its row at rest in the outline is, wearing its own mark and saying what
+ * it does, in the ink of who must act where it asks. What ties them to the
+ * thing opened is said once, over them, not on each.
+ */
+function cellRows(web: Web, ids: readonly string[]): Row[] {
+  const rows: Row[] = ids.slice(0, LISTED).map((id) => {
+    const mark = web.marks.get(id);
+    const cell = mark?.cell ?? null;
+    return {
+      kind: "cell",
+      what: nameOf(mark),
+      says: cell === null ? "" : saysOf(cell),
+      href: cellAddress(id),
+      ...(mark === undefined ? {} : { drawn: mark.drawn }),
+      ...(cell === null ? {} : { tone: toneOf(cell) }),
+    };
+  });
+  const more = ids.length - rows.length;
+  return more > 0 ? [...rows, { kind: "more", what: `${more} more`, says: "", href: null }] : rows;
 }
 
 /**
@@ -382,6 +446,9 @@ function waysOf(cell: Cell): Way[] {
   return ways;
 }
 
+/** What a receptor's cells took, and since when the node tells of it. */
+const HEARD = "what it heard in the last ten minutes";
+
 /** What a thing opened says of a part it has nothing to say of. */
 const UNSAID = "";
 
@@ -411,7 +478,7 @@ function openedOf(web: Web, id: string): Opened | undefined {
       name: ENDED,
       says,
       stands: says,
-      rows: cellRows(web, made, "it made this"),
+      rows: cellRows(web, made),
       facts: [],
     };
   }
@@ -424,10 +491,9 @@ function openedOf(web: Web, id: string): Opened | undefined {
       name: cell.short,
       says,
       stands: says,
-      rows: cellRows(web, fed, "took what it heard"),
-      facts: [fed.length === 0 ? "no cell took what it heard in the last ten minutes" : ""].filter(
-        Boolean,
-      ),
+      rows: cellRows(web, fed),
+      asides: heardAside(web, id),
+      facts: [`${fed.length === 0 ? "no cell" : plural(fed.length, "cell")} took ${HEARD}`],
     };
   }
   const forage = web.forages.get(id);
@@ -449,4 +515,4 @@ function openedOf(web: Web, id: string): Opened | undefined {
 }
 
 export type { Aside, Opened, Row, RowKind, Way };
-export { cellAddress, codeAddress, openedOf, saysOf };
+export { cellAddress, codeAddress, openedOf, saysBriefly, saysOf };

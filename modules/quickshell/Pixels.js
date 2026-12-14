@@ -2,7 +2,7 @@
 // empty places' cat) is laid on a screen: as runs of inked cells, each cell
 // a whole number of the screen's own pixels, so its edges are as sharp at
 // 1.5 as at 2 rather than blurred across a pixel's split. Used by
-// PixelMark.qml.
+// PixelMark.qml, and by the margin's cat for its animals' shades.
 .pragma library
 
 // The inked cells of `rows`, each a string with # for ink, as runs along
@@ -20,6 +20,27 @@ function runs(rows) {
                 found.push({ x: start, y: line, across: x - start });
                 start = -1;
             }
+        }
+    });
+    return found;
+}
+
+// The inked cells of `rows` drawn in shades, the margin's animals', each
+// cell a letter naming its shade (Theme.tone) and . clear: as runs along
+// each row of one shade, where it starts, which row, how many cells across
+// and its shade's letter as `tone`.
+function toned(rows) {
+    const found = [];
+    rows.forEach((row, line) => {
+        let start = 0;
+        for (let x = 1; x <= row.length; x++) {
+            if (x < row.length && row[x] === row[start]) {
+                continue;
+            }
+            if (row[start] !== ".") {
+                found.push({ x: start, y: line, across: x - start, tone: row[start] });
+            }
+            start = x;
         }
     });
     return found;

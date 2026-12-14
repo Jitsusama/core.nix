@@ -4,7 +4,9 @@
 //! The folder's binding (`mycelium/AGENTS.md`) lets a head keep its
 //! writers' gate and its second step where main moves under it, and
 //! says what is still to run by which of the head's files main moved.
-//! None of them: nothing. Pages alone, `PROTOCOL.md`, a page under
+//! None of them: nothing, but where the two moved a line of the
+//! old-words list and its file between them (below). Pages alone,
+//! `PROTOCOL.md`, a page under
 //! `protocol/` or `RETRIES.md`: the two programs that read the
 //! pages, the pages' own cases and rumdl, on the merge's tree, and
 //! the library's tests
@@ -54,7 +56,9 @@
 //!
 //! The old-words list, a line a file that each names head lowers
 //! lines of, is read by its own lines too where its id moves, and
-//! asks the program that holds it to its files (`list.rs`).
+//! asks the program that holds it to its files (`list.rs`). So do
+//! a line of it and the file it counts that the head and main moved
+//! between them, one each, where no file is both's (`counted.rs`).
 //!
 //! Until 12 December 2026 a writer worked out which road it was, and
 //! made each id, by hand, and `ready` said nothing of it. It says
@@ -82,8 +86,11 @@ use std::path::{Path, PathBuf};
 
 use crate::state::short;
 
+mod counted;
 mod list;
 mod taker;
+
+pub use counted::Counted;
 
 #[cfg(test)]
 use taker::taking_by;
@@ -179,6 +186,10 @@ pub struct Under<'a> {
     pub moves: usize,
     /// Those of them main moved too.
     pub shared: &'a [Shared],
+    /// The files the old-words list counts that the head and main
+    /// took one half of each, the file or its line, where any: none
+    /// where the list is among `shared`, whose program that asks.
+    pub counted: Option<&'a Counted>,
     /// The tree git merges the two as, where it does with no
     /// conflict.
     pub tree: Option<&'a str>,
@@ -211,6 +222,13 @@ const NOTES_RUN: &str = "rumdl and `nix/tree.sh`, and nothing more, main having 
 /// another file.
 const NOTE_FIRST: &str = "rumdl and `nix/tree.sh`, a folder's note being among them, whose \
      name no Rust under mycelium/ holds beside an `include` macro; and, by the others, ";
+
+/// What is still to run last where main moved a folder's note and
+/// the old-words list alone.
+const NOTE_LAST: &str = "rumdl and `nix/tree.sh`, a folder's note being among them, whose \
+     name no Rust under mycelium/ holds beside an `include` macro, and nothing more; the \
+     landing line says that tree's id, the main it was made with and the sources \
+     program's counts";
 
 /// What is said of a note read by its own lines alone.
 const ALONE: &str = ", a folder's note's id made with `--unified=0` besides, of its own lines \
@@ -301,12 +319,18 @@ pub fn told(under: &Under) -> String {
     );
     let all = files(moves);
     if shared.is_empty() {
-        return format!(
-            "{opens} none of the {all} {head} moves under {JUDGED}, so main's moves ask \
-             nothing more of it: a gate and a second step that passed stand, and nothing is \
-             run again"
+        let none = format!("{opens} none of the {all} {head} moves under {JUDGED}");
+        return counted::alone(under.counted, tree).map_or_else(
+            || {
+                format!(
+                    "{none}, so main's moves ask nothing more of it: a gate and a second \
+                     step that passed stand, and nothing is run again"
+                )
+            },
+            |still| format!("{none}{still}"),
         );
     }
+    let counted = under.counted;
     let moved = format!(
         "{opens} {} of the {all} {head} moves under {JUDGED}",
         shared.len()
@@ -318,7 +342,7 @@ pub fn told(under: &Under) -> String {
             listed(shared.iter().map(|shared| named(&shared.file)))
         );
     };
-    if let Some(apart) = moved_id(&moved, tree, shared) {
+    if let Some(apart) = moved_id(&moved, tree, shared, counted) {
         return apart;
     }
     let ids = listed(shared.iter().map(|shared| {
@@ -342,25 +366,32 @@ pub fn told(under: &Under) -> String {
     // A note asks for no test and the list for one program: what the
     // head's other files main moved ask stands, and where there is
     // none, nothing but what reads a note or the list.
-    let noted = note_first(shared);
+    let noted = shared.iter().any(|shared| shared.note);
     let mut others = (shared.iter())
         .filter(|shared| !shared.note && !shared.list)
         .peekable();
-    let (noted, counted, run) = if others.peek().is_some() {
+    let rest = if others.peek().is_some() {
         let pages = others.all(|shared| page(&shared.file));
         let run = if pages { PAGES_RUN } else { CODE_RUN };
-        (noted, list::first(shared), run)
+        format!("{}{run}", note_first(shared))
+    } else if !noted {
+        String::new()
     } else if shared.iter().any(|shared| shared.list) {
-        (noted, "", list::RUN)
+        NOTE_LAST.to_owned()
     } else {
-        ("", "", NOTES_RUN)
+        NOTES_RUN.to_owned()
     };
+    // The list's program is said first and apart: no earlier tree
+    // spares its run, as one spares the others'.
+    let asked = list::run(shared, &rest).or_else(|| counted::run(counted, &rest));
+    let run = asked.unwrap_or_else(|| {
+        format!(", unless it ran on a merge's tree made since main last moved one of them: {rest}")
+    });
     format!(
         "{moved}; git merges the two with no conflict as the tree {tree}, and each file's \
          change reads the same over that merge as at the head ({ids}){alone}{listed_alone}, \
          so a gate and a second step that passed stand; still to run, on that tree, on a \
-         machine lent for builds, unless it ran on a merge's tree made since main last \
-         moved one of them: {noted}{counted}{run}"
+         machine lent for builds{run}"
     )
 }
 
@@ -381,8 +412,14 @@ fn apart(shared: &Shared) -> bool {
 /// What a head is told, after `moved`, where a shared file's id
 /// moved over the merge git made as `tree`: nothing where none did.
 /// A file of Rust whose own lines' id is the same both ways leaves
-/// the head to its owners' read; any other remakes it.
-fn moved_id(moved: &str, tree: &str, shared: &[Shared]) -> Option<String> {
+/// the head to its owners' read, which the list's program goes
+/// before where `counted` holds files; any other remakes it.
+fn moved_id(
+    moved: &str,
+    tree: &str,
+    shared: &[Shared],
+    counted: Option<&Counted>,
+) -> Option<String> {
     let named = |file: &str| super::plainly(file);
     // An id git gave none of over the merge is no line moved beside
     // the change, whatever the file's own lines read.
@@ -447,7 +484,12 @@ fn moved_id(moved: &str, tree: &str, shared: &[Shared]) -> Option<String> {
     }));
     // A note or the list among them asks its runs here as it does of
     // a head whose gate stands with no owner's read.
-    let noted = format!("{}{}", note_first(shared), list::first(shared));
+    let noted = format!(
+        "{}{}{}",
+        list::first(shared),
+        counted::first(counted),
+        note_first(shared)
+    );
     Some(format!(
         "{moved}; git merges the two with no conflict as the tree {tree}, where a Rust \
          file's id moved and its id made with `--unified=0`, of its own lines alone, is the \
@@ -562,10 +604,14 @@ pub(super) struct Meeting {
     /// Their merge base.
     pub base: String,
     /// The tree git merges the two as, where main moved a file of
-    /// the head's and the two merge with no conflict.
+    /// the head's, or [`Meeting::counted`] holds files, and the two
+    /// merge with no conflict.
     pub tree: Option<String>,
     /// The head's files main moved too, each with its ids.
     pub shared: Vec<Shared>,
+    /// The files the old-words list counts that the head and main
+    /// took one half of each, where any.
+    pub counted: Option<Counted>,
 }
 
 /// Whether a shared file's change stands over the merge as at the
@@ -603,7 +649,8 @@ pub(super) fn meet(
         .copied()
         .filter(|&file| since.contains(file))
         .collect();
-    let tree = if both.is_empty() {
+    let counted = counted::read(repo, (&base, commit, &main), moves, &since)?;
+    let tree = if both.is_empty() && counted.is_none() {
         None
     } else {
         merge_of(repo, &main, commit)?
@@ -661,6 +708,7 @@ pub(super) fn meet(
         base,
         tree,
         shared,
+        counted,
     })
 }
 
@@ -675,6 +723,7 @@ fn read(repo: &Path, commit: &str, main: &str, moves: &[&str]) -> Result<String,
         base: &met.base,
         moves: moves.len(),
         shared: &met.shared,
+        counted: met.counted.as_ref(),
         tree: met.tree.as_deref(),
     });
     Ok(match lays_a_taker(&met.repo, &met.base, commit, moves) {
@@ -709,6 +758,8 @@ pub fn here(repo: &Path, commit: &str, main: &str, files: &[String]) -> Option<S
 
 pub mod past;
 
+#[cfg(test)]
+mod counted_tests;
 #[cfg(test)]
 mod list_tests;
 #[cfg(test)]

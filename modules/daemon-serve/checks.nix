@@ -17,7 +17,9 @@ onLinux {
   # and each hang-up is said once on standard error, unless its writer ended;
   # one whose ask runs past the longest a line may hold is hung up on too;
   # an ask of the daemon's own is the daemon's to answer, one it doesn't
-  # know refused; and a record read on get is read as asked, never held.
+  # know refused; a record read on get is read as asked, never held; and
+  # a watch followed tells its holder and the journal as it goes away and
+  # as it answers again, the journal bounded by what its daemon does.
   daemon-serve-tells-each-watch-what-moved = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in daemon-serve, its tests included.
   daemon-serve-passes-clippy = passesClippy "daemon-serve-passes-clippy" (

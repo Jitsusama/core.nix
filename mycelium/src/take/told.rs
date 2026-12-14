@@ -166,7 +166,7 @@ pub fn handed((other, here): (&str, &str), take: &Take, refused: Option<&str>) -
 }
 
 /// What a node's log says as it restarts on the build `take` names,
-/// and of the room's mark where a room beside it passed the build on
+/// and of the machine's mark where one beside it passed the build on
 /// and `stays` says the mark holds all the same
 /// ([`super::passed::stays`]). The mark is read last just before the
 /// link is pointed, the read this names as each refusal names its

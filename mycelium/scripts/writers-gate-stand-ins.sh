@@ -4,7 +4,7 @@
 # gate-test-kit.sh has named ${work}: each keeps what it was asked
 # and answers as a case orders. With them, what each suite does to a
 # case's orders, a repository whose main the run can tell an address
-# by, and how a suite that keeps a run's end judges it.
+# by, and how a suite that keeps a run's end judges it and its log.
 
 : "${work:?Source gate-test-kit.sh before writers-gate-stand-ins.sh}"
 : "${failed:?Source gate-test-kit.sh before writers-gate-stand-ins.sh}"
@@ -59,10 +59,14 @@ said() {
 }
 # A build says the crate compiled, as cargo does of a tree it builds,
 # or what a case orders in its place, and ends as ordered. How cargo
-# was told to say its words is kept.
+# was told to say its words is kept, and what each name it takes a
+# compiler by, or what runs one, held as the build was asked.
 built() {
   echo "$1 quiet=${CARGO_TERM_QUIET:-unset} colour=${CARGO_TERM_COLOR:-unset}" \
     >> "${STUB}/cargo-told"
+  echo "$1 ${RUSTC:-none} ${RUSTC_WRAPPER:-none} ${RUSTC_WORKSPACE_WRAPPER:-none}" \
+    "${CARGO_BUILD_RUSTC:-none} ${CARGO_BUILD_RUSTC_WRAPPER:-none}" \
+    "${CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER:-none}" >> "${STUB}/cargo-by"
   said "$1-build" "   Compiling mycelium v0.1.0 (${PWD})"
   ordered "$1-build"
 }
@@ -120,17 +124,29 @@ ends() {
     failed=1
   fi
 }
-# Main's rule of a head's address, which the run reads from origin's
-# main: the copy beside this file, staged for the commit after.
+# Whether the last run's log holds the line named, whole, or doesn't.
+logged() {
+  local holds=$1 line=$2 why=$3 has=lacks
+  [[ $'\n'"${log}"$'\n' != *$'\n'"${line}"$'\n'* ]] || has=holds
+  if [[ ${has} != "${holds}" ]]; then
+    echo "FAIL ${why}: the log ${has} «${line}»: ${log}" >&2
+    failed=1
+  fi
+}
+# Main's rule of a head's address and its watch of a step of tests,
+# which the run reads from origin's main: the copies beside this
+# file, staged for the commit after.
 rule_beside=$(realpath "$(dirname "${BASH_SOURCE[0]}")")/writers-gate-address.sh
+watch_beside=${rule_beside%/*}/writers-gate-watched.sh
 rule_laid() {
   mkdir -p scripts
   cp "${rule_beside}" scripts/writers-gate-address.sh
-  git add scripts/writers-gate-address.sh
+  cp "${watch_beside}" scripts/writers-gate-watched.sh
+  git add scripts/writers-gate-address.sh scripts/writers-gate-watched.sh
 }
 # A repository made at the folder named and entered, its main holding
 # twenty commits, each under the kit's address, the first laying
-# that rule and the rest changing nothing: as many as the run asks
+# those two and the rest changing nothing: as many as the run asks
 # for before it tells which address main bears, so a case's own
 # commits are judged by it.
 seasoned_at() {

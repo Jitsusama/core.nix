@@ -7,21 +7,40 @@
 
 // The share of the gap the cat stands in, so a little of it is left above.
 const STANDS = 2 / 3;
-// How many cells its drawings are across and down (the theme's `pixels`).
-const CELLS = 8;
+// How many cells it is across and down. A cell is what its ways, paces and plays are counted in.
+const CELLS = 12;
+// How many of its drawing's pixels stand along a cell: its drawings are finer than its steps, 24
+// pixels across its 12 cells (the theme's `pixels`), so it has a face and shades where a pixel a
+// cell had neither (Joel, 2026-12-14: "higher fidelity pixel art").
+const FINE = 2;
 
-// How many of the screen's pixels each of the cat's cells takes, in a gap `gap` logical pixels deep
-// at `ratio` device pixels to one: whole ones, so it's as sharp at 1.5 as at 2, about two thirds of
-// the gap all told, and never none.
+// How many of the screen's pixels each of its drawing's pixels takes, in a gap `gap` logical
+// pixels deep at `ratio` device pixels to one: whole ones, so it's as sharp at 1.5 as at 2, about
+// two thirds of the gap all told, and never none. In the theme's gap of 24 that's one at 1.5,
+// where it stands 24 of the gap's 36, and one at 2, where it stands 24 of 48; at 1 it can be no
+// smaller than the gap itself.
+function pixel(gap, ratio) {
+    return Math.max(1, Math.round((gap * STANDS * ratio) / (CELLS * FINE)));
+}
+
+// How many of the screen's pixels each of its cells takes there: FINE of its drawing's.
 function cell(gap, ratio) {
-    return Math.max(1, Math.round((gap * STANDS * ratio) / CELLS));
+    return FINE * pixel(gap, ratio);
+}
+
+// The air under its feet, in logical pixels, for a cat `tall` whose cells are `step`, in a gap
+// `gap` deep: a cell, or what the gap has left over it where that's less, as at a scale of 1,
+// where it stands as tall as the gap and its outline alone parts its feet from the border.
+function air(gap, tall, step) {
+    return Math.max(0, Math.min(step, gap - tall));
 }
 
 // Where the cat sits, from `at`: the focused `column` ({ left, top, width } in the screen's logical
 // pixels, as niri says it will come to rest), the screen's width `across`, how many `marks` the
 // margin draws and each one's `cell`, and the cat's own size, `wide` by `tall`. It sits `air` above
-// the column's top edge, one of its own cells, since the focused border is near its hue in both
-// looks (1.19:1 in the light, 1.94:1 in the dark) and its feet would melt into it; over the middle
+// the column's top edge, one of its own cells where the gap has that (air), since the focused
+// border is near its hue in both looks (1.19:1 in the light, 1.94:1 in the dark) and its feet
+// would melt into it; over the middle
 // of what's seen of the column, never past the screen's edge. One that would land on the margin's
 // marks, centred on the screen, sits beside them on its column's side, half a cell off, since the
 // marks say what's true and the cat says nothing. A column whose gap above can't hold it and its
@@ -51,9 +70,11 @@ function sits(at) {
 }
 
 // How long the keys rest on another column before it sets off for it, in
-// ms, so tapping h and l along the columns never sets it walking (VKCF3Z's
-// spec: "When you rest on a column for two seconds, it trots over").
-const RESTS = 2000;
+// ms, so tapping h and l along the columns never sets it walking, and it's
+// after the window he stops on at once (Joel, 2026-12-14: "definitely
+// chasing after whichever window is active when switching"). It was two
+// seconds; its module's setting (home.nix's rests) says another.
+const RESTS = 300;
 
 // How long the keys' column may be nowhere before it goes too, in ms: longer
 // than niri takes between two events of one move, short of a glance.
@@ -430,25 +451,11 @@ function leansTo(across, size) {
     return across < size / 2 ? -1 : 1;
 }
 
-// The rows of the cat's head and neck, which a lean moves; below them it
-// sits on the seat's cells, whichever way it leans.
-const HEAD_ROWS = 5;
-
-// The cat leaning `way` (leansTo), in the theme's `pixels`: the pose leans to its right, toward its
-// tail. To its left, the same head and neck a cell left of sitting's, over sitting's own body and
-// tail, unmoved, so it never hops away from the hand (VKCF3Z, 10bacc58). Sitting's head is at its
-// drawing's left edge, so that one starts a cell out (leansOut).
+// The cat leaning `way` (leansTo), in the theme's `pixels`: to its right, toward its tail, or to
+// its left, each a drawing of its own with sitting's body and tail under the head, unmoved, so it
+// never hops away from the hand (VKCF3Z, 10bacc58).
 function leaning(way, pixels) {
-    if (way > 0) {
-        return pixels.leaning;
-    }
-    const head = row => `${row.slice(1)}..`;
-    return pixels.nothingHere.map((row, r) => r < HEAD_ROWS ? head(pixels.leaning[r]) : `.${row}`);
-}
-
-// How many cells left of where it sits its drawing leaning `way` begins.
-function leansOut(way) {
-    return way < 0 ? 1 : 0;
+    return way > 0 ? pixels.leaning : pixels.leaningLeft;
 }
 
 // A swat (VKCF3Z, 73c59942): a pointer crossing the cat on its way elsewhere, gone before a pet
@@ -467,21 +474,10 @@ function swats(crossed, since, asleep, roll) {
 }
 
 // The cat swatting `way` (leansTo), toward the side the pointer left by, in the theme's `pixels`:
-// batting's raised paw, beside its head on its tail's side. To its left, the same paw mirrored
-// beside sitting's head, over sitting's own body and tail, so only the paw moves; its drawing then
-// starts three cells out (swatsOut).
+// batting's raised paw, beside its head on its tail's side, or the same paw on its other side,
+// in the columns sitting keeps clear there, so only the paw moves.
 function swatting(way, pixels) {
-    if (way > 0) {
-        return pixels.batting;
-    }
-    const paw = row => row.slice(5).split("").reverse().join("");
-    return pixels.nothingHere.map((row, r) => r < HEAD_ROWS ? `${paw(pixels.batting[r])}${row}`
-        : `...${row}`);
-}
-
-// How many cells left of where it sits its drawing swatting `way` begins.
-function swatsOut(way) {
-    return way < 0 ? 3 : 0;
+    return way > 0 ? pixels.batting : pixels.battingLeft;
 }
 
 // How a companion at `at` looks, the yarn (MarginCatGames.js's frame) or

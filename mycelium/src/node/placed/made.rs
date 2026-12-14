@@ -9,7 +9,7 @@ use tokio::sync::Notify;
 use super::super::{
     Admits, Asker, Awaited, Away, Counts, LINKED_WITHIN, MADE, MADE_ANSWERED_WITHIN, PassOver,
     Screen, Shared, StartedAgain, asked_of_the_cloud, began_nowhere, declaring_at_least,
-    held_screen, held_there_already, lasting, let_go_unstarted, made_as_copies, name_made_room,
+    held_screen, held_there_already, lasting, let_go_unstarted, made_as_copies, name_made_machine,
     nothing_offered, passed_over_for, passes_over, past_room_within, rather_a_cutter, starts_in,
 };
 use crate::carry::ground;
@@ -345,7 +345,7 @@ impl<S: Store> Shared<S> {
                 .any(|one| one.machine == made.machine)
         };
         if started.is_ok() {
-            self.name_made_room_once_started(&made).await;
+            self.name_made_machine_once_started(&made).await;
         } else if !used() {
             if let_go_unstarted(&made) {
                 unwanted.notify_one();
@@ -360,15 +360,15 @@ impl<S: Store> Shared<S> {
         started
     }
 
-    /// Names `made` every agent's room, as [`name_made_room`] judges, once
+    /// Names `made` every agent's room, as [`name_made_machine`] judges, once
     /// the start it was made for has landed on it: named sooner, another
     /// agent's work could take the places its asker's start was made for,
     /// and a start that failed would let go a machine others sat on. The
     /// rooms file is rewritten under a lock that waits, so off the node's
     /// own threads.
-    async fn name_made_room_once_started(&self, made: &Made) {
+    async fn name_made_machine_once_started(&self, made: &Made) {
         let (book, made) = (self.book.clone(), made.clone());
-        let naming = tokio::task::spawn_blocking(move || name_made_room(&book, &made));
+        let naming = tokio::task::spawn_blocking(move || name_made_machine(&book, &made));
         if let Err(error) = naming.await {
             said!("naming a machine made a room ended early: {error}");
         }
@@ -393,14 +393,14 @@ impl<S: Store> Shared<S> {
     /// the offer's, say it takes the work, on ground as firm as here where
     /// an agent in the fence `fence` asks. Where it doesn't, the refusal
     /// says of the machine what `awaited` does. Linked, it is given
-    /// [`FED_WITHIN`] to be handed what its room says a session there
+    /// [`FED_WITHIN`] to be handed what its own record says a session there
     /// would lack and the work doesn't tolerate ([`Self::once_fed`]),
     /// and the refusal says so where that ran out or the machine went
-    /// away. Not waited for: a room whose node links before its harness
+    /// away. Not waited for: a machine whose node links before its harness
     /// has said anything of what it lacks. The time is this start's:
-    /// one asked meanwhile that the lack alone keeps off the room
+    /// one asked meanwhile that the lack alone keeps off the machine
     /// waits beside it for what is left ([`Self::waits_beside`]), and
-    /// any other is judged on what the room says then. `rode` says what
+    /// any other is judged on what the machine says then. `rode` says what
     /// the refusal says of the machine and, where it was started again,
     /// the asking this start waited on, which is spent once the machine
     /// links ([`Self::spent`]).
@@ -470,16 +470,16 @@ impl<S: Store> Shared<S> {
                         };
                         format!("{}, {then}: {said}{waited}", awaited.isnt)
                     }
-                    // What happened is the whole of why: the machine's
-                    // misses say what its room lacks, or of one gone
-                    // that the realm knows no machine.
+                    // What happened is the whole of why: the misses of
+                    // a machine still stopped say that it is, or of one
+                    // gone that the realm knows no machine.
                     Err(Away::Stopped) => format!(
-                        "{} as its room waited to be handed what it lacks, {then}",
+                        "{} as it waited to be handed what it lacks, {then}",
                         Away::Stopped.said()
                     ),
                     // Nothing becomes of a machine that left.
                     Err(Away::Left) => format!(
-                        "{} as its room waited to be handed what it lacks",
+                        "{} as it waited to be handed what it lacks",
                         Away::Left.said()
                     ),
                 };

@@ -16,29 +16,34 @@ use std::process::{Command, Stdio};
 use super::beside::{a_machine, sprouts};
 use super::*;
 
-/// Has `room` run its sessions as another account than this node's,
+/// Has `machine` run its sessions as another account than this node's,
 /// and, where `own` is given, declare it beside its way to cut a tree
 /// as the program that makes a sprout's own folder, written as its
 /// image writes it.
-fn runs_apart(room: &mut Shared<Memory>, own: Option<&Path>) {
+fn runs_apart(machine: &mut Shared<Memory>, own: Option<&Path>) {
     let node = rustix::process::geteuid().as_raw();
-    room.launches_as = Some(u32::MAX - 2 - node % 2);
-    declares_own(room, own);
+    machine.launches_as = Some(u32::MAX - 2 - node % 2);
+    declares_own(machine, own);
 }
 
-/// Has `room` declare `own`, where given, as [`runs_apart`] does.
-fn declares_own(room: &Shared<Memory>, own: Option<&Path>) {
+/// Has `machine` declare `own`, where given, as [`runs_apart`] does.
+fn declares_own(machine: &Shared<Memory>, own: Option<&Path>) {
     let mut said: Value =
-        serde_json::from_slice(&fs::read(&room.declared).expect("declared")).expect("JSON");
+        serde_json::from_slice(&fs::read(&machine.declared).expect("declared")).expect("JSON");
     if let Some(own) = own {
         said["trees"]["own"] = json!(own);
     }
-    fs::write(&room.declared, said.to_string()).expect("it declares again");
+    fs::write(&machine.declared, said.to_string()).expect("it declares again");
 }
 
-/// What a lane asked for with no repository is answered on `room`.
-async fn sprouts_none(room: &Shared<Memory>) -> Started {
-    match sprouts(room, json!({"words": ["plan the trip"], "folder": "none"})).await {
+/// What a lane asked for with no repository is answered on `machine`.
+async fn sprouts_none(machine: &Shared<Memory>) -> Started {
+    match sprouts(
+        machine,
+        json!({"words": ["plan the trip"], "folder": "none"}),
+    )
+    .await
+    {
         Ok(started) => started,
         Err(why) => panic!("a lane with no repository begins: {why}"),
     }
@@ -84,11 +89,11 @@ fn own_then_began(words: &[String], home: &Path, began: &Path) -> (bool, String,
 #[tokio::test]
 async fn a_machine_that_declares_how_has_a_lanes_own_folder_made_within_its_launcher() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, given, _) = a_machine(dir.path(), "skiff");
+    let (mut machine, given, _) = a_machine(dir.path(), "skiff");
     let own = dir.path().join("own");
-    runs_apart(&mut room, Some(&own));
+    runs_apart(&mut machine, Some(&own));
     let home = fs::canonicalize(dir.path().join("worker")).expect("the sessions' home");
-    let started = sprouts_none(&room).await;
+    let started = sprouts_none(&machine).await;
     assert_eq!(
         fs::read_dir(&home).expect("read").count(),
         0,
@@ -146,11 +151,11 @@ async fn a_machine_that_declares_how_has_a_lanes_own_folder_made_within_its_laun
 #[tokio::test]
 async fn an_own_folder_that_isnt_made_leaves_the_lane_to_begin_where_it_would_have() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, given, _) = a_machine(dir.path(), "skiff");
+    let (mut machine, given, _) = a_machine(dir.path(), "skiff");
     let own = dir.path().join("own");
-    runs_apart(&mut room, Some(&own));
+    runs_apart(&mut machine, Some(&own));
     let home = fs::canonicalize(dir.path().join("worker")).expect("the sessions' home");
-    sprouts_none(&room).await;
+    sprouts_none(&machine).await;
     let words = within(&given);
     assert_eq!(
         words.iter().rev().nth(2).map(String::as_str),
@@ -204,10 +209,10 @@ async fn an_own_folder_that_isnt_made_leaves_the_lane_to_begin_where_it_would_ha
 #[tokio::test]
 async fn a_machine_that_declares_none_begins_the_lane_in_its_sessions_home_as_before() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, given, cut) = a_machine(dir.path(), "skiff");
-    runs_apart(&mut room, None);
+    let (mut machine, given, cut) = a_machine(dir.path(), "skiff");
+    runs_apart(&mut machine, None);
     let home = dir.path().join("worker");
-    let started = sprouts_none(&room).await;
+    let started = sprouts_none(&machine).await;
     assert_eq!(started.folder, home, "in its sessions' home");
     assert_eq!(
         fs::read_dir(&home).expect("read").count(),
@@ -231,11 +236,11 @@ async fn a_machine_that_declares_none_begins_the_lane_in_its_sessions_home_as_be
 #[tokio::test]
 async fn a_node_whose_own_account_runs_its_sessions_makes_the_folder_itself() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_machine(dir.path(), "skiff");
+    let (machine, given, _) = a_machine(dir.path(), "skiff");
     let own = dir.path().join("own");
-    declares_own(&room, Some(&own));
+    declares_own(&machine, Some(&own));
     let home = dir.path().join("worker");
-    let started = sprouts_none(&room).await;
+    let started = sprouts_none(&machine).await;
     assert!(
         started
             .folder
@@ -259,11 +264,11 @@ async fn a_node_whose_own_account_runs_its_sessions_makes_the_folder_itself() {
 #[tokio::test]
 async fn a_lane_whose_own_folder_its_launcher_makes_is_answered_that_folder() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, given, _) = a_machine(dir.path(), "skiff");
+    let (mut machine, given, _) = a_machine(dir.path(), "skiff");
     let own = dir.path().join("own");
-    runs_apart(&mut room, Some(&own));
+    runs_apart(&mut machine, Some(&own));
     let home = dir.path().join("worker");
-    let started = sprouts_none(&room).await;
+    let started = sprouts_none(&machine).await;
     let words = within(&given);
     let name = words.last().expect("the sprout's name");
     assert_eq!(

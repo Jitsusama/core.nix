@@ -2,19 +2,31 @@
 //!
 //! A machine that hears another as a worker takes a line only from a
 //! sender that holds a presence through the link, and waits two
-//! minutes for one ([`super::waiting`]). A link sends its words ahead
-//! of its presences as it opens, and a room back from a start opens
-//! its link ahead of every seat: on 8 December 2026 one sent its home
-//! the lines thirteen seats had said before the stop, the seats came
+//! minutes for one ([`super::waiting`]). A link says a line as the
+//! store's watch tells of it, which may be ahead of the keep that
+//! says its sayer's presence, and a machine back from a start opens
+//! its link ahead of every session: one sent its home the lines
+//! thirteen sessions had said before the stop, the sessions came
 //! back over five minutes, and home let 54 lines go at its two. No
 //! link said one again, since each was counted as sent.
 //!
 //! So a link of a machine not known to be lasting remembers each
-//! line of its own sessions that went while no session answering to
-//! its sender lived there, by that sender, and says it again behind
-//! a presence it says of a session that does, once. The far end
-//! judges a line said again afresh: one it kept is answered unsaid,
-//! and one it let go is taken now its sender holds a presence.
+//! line of its own sessions that went while it stood by the
+//! presence of no session answering to its sender, having said
+//! none or said it ended, by that sender, whether or not one lived
+//! there, and says it again behind a presence it says of a session
+//! that does, once. The far end judges a line said again afresh:
+//! one it kept is answered unsaid, and one it let go is taken now
+//! its sender holds a presence. A line said under a name that,
+//! of its machine's living sessions as its store last read them,
+//! only ones the link leaves the other end untold of answer to,
+//! past the most a worker tells another, is not remembered: no
+//! presence of one is said while it is left so, and the line would
+//! take a place here for an hour. That is so of a worker heard
+//! as one. A line said while the other end has yet to say its
+//! machine, or is held by its reach, is remembered whoever
+//! answers to its name: that end's next word says which of them
+//! it is told.
 //!
 //! What is owed again goes [`A_KEEP`] a keep, as a day's reading
 //! back does and never as one burst at the node every room's link
@@ -37,9 +49,8 @@
 //! 000143). The hour runs from when the link sent the line and
 //! not from the time its id says: a room back from a stop of
 //! hours sends what its seats said before it, and each is owed
-//! again as its seat comes back, as on that 8 December (council
-//! 000144). One sent over a day back by its id is let go as
-//! before.
+//! again as its sayer comes back (council 000144). One sent over
+//! a day back by its id is let go as before.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
@@ -61,10 +72,10 @@ const LONGEST: usize = 64;
 /// of a day's reading back.
 pub(super) const A_KEEP: usize = 200;
 
-/// The lines a link sent while no session answering to their sender
-/// lived on its machine, by that sender in upper case, as names are
-/// matched, each by its id and with when it went; and those of
-/// them owed again, their sender's presence said since.
+/// The lines a link sent while it stood by the presence of no
+/// session answering to their sender, by that sender in upper case,
+/// as names are matched, each by its id and with when it went; and
+/// those of them owed again, their sender's presence said since.
 #[derive(Debug)]
 pub(super) struct Ahead {
     /// Each sender's lines, and when each went.

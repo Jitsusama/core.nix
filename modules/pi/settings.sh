@@ -12,15 +12,23 @@ pi-settings  put the settings declared for pi in pi's file
   Keeps every key pi wrote and gives the declared ones
   their values. A setting declared last time and not now
   goes, unless pi's file holds another value for it. A
-  file that isn't JSON is left for a person to look at.
-  Every switch runs it.
+  file that isn't one JSON object, as one that isn't
+  JSON, holds two or holds a list, is left for a person
+  to look at; one of blanks alone is written as an empty
+  one is. A file that is a link is written as a plain
+  file in the link's place, unless LINKS is left, which
+  leaves a link that leads somewhere for a person to
+  read, with no declared setting written. Every switch
+  runs it.
 
 EXAMPLES
   pi-settings ~/.pi/agent/settings.json
 
 EXIT
   0   done, or nothing to change
-  1   the file isn't JSON, so it's left as it is
+  1   the file isn't one JSON object, or is a link that
+      is left, so it's left as it is and nothing declared
+      is written
   64  asked wrongly
 EOF
   exit 0
@@ -40,10 +48,32 @@ file=$1
 # dropped it. A program that forgets nothing keeps no such record.
 ledger=$file.declared
 forgets=${FORGETS:-yes}
+# The write below lays a plain file in a link's place, holding what the
+# link's target said. A program told to leave links leaves that for a
+# person, who reads the target first. A link that leads nowhere holds
+# nothing to read, so it takes the plain file as it always did.
+if [ "${LINKS:-replaced}" = left ] && [ -L "$file" ] && [ -e "$file" ]; then
+  printf '%s\n' "pi-settings: $file is a link, so it's left as it is" \
+    "  and no declared setting was written. Read what it leads to, make it" \
+    "  a plain file here, then switch again." >&2
+  exit 1
+fi
 mkdir -p "$(dirname "$file")"
 current='{}'
 if [ -s "$file" ]; then
   current=$(cat "$file")
+  # A file of blanks alone holds nothing, as one of no bytes does: jq
+  # reads none from it and says so of nothing, so it would be left as
+  # it is, unsaid.
+  [[ $current =~ [^[:space:]] ]] || current='{}'
+fi
+# Asked before anything is made beside the file. jq merges each of two
+# objects and writes both, so a file of two would be written over as two
+# and said as done.
+if ! jq -se 'length == 1 and (.[0] | type == "object")' <<< "$current" > /dev/null 2>&1; then
+  printf '%s\n' "pi-settings: $file isn't one JSON object, so it's left as it is." \
+    "  Mend it by hand or move it aside, then switch again." >&2
+  exit 1
 fi
 before='{}'
 if [ "$forgets" = yes ] && [ -s "$ledger" ] &&
@@ -77,7 +107,8 @@ forget='
   | . * $now'
 if ! jq --slurpfile declared "$DECLARED" --argjson before "[$before]" "$forget" \
   <<< "$current" > "$merged"; then
-  echo "pi-settings: $file isn't JSON, so it's left as it is" >&2
+  printf '%s\n' "pi-settings: $file couldn't be merged with what is declared, so it's left" \
+    "  as it is. jq's line above says why; mend what it names, then switch again." >&2
   exit 1
 fi
 # The record first names what was declared and what is now, then pi's file

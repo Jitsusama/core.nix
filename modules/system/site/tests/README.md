@@ -114,6 +114,27 @@ draws them as one outline.
   state it was drawn in at a phone's width and a desk's, and the
   web-design skill's page checks. It is
   `system-site-reads-live`.
+- `keys-live-test.py` reads the same page's list of keys in a headless
+  browser, which the kit draws once for every redrawn page, so this
+  page's stands for all five: a quiet sheet on the page's ground over
+  the page dimmed, each key and its meaning on one line in two columns
+  at a desk and a phone, its name and headings quiet and apart, its way
+  out the Esc key in its corner, its rows scrolling inside it, a press
+  outside it closing it, the list itself holding focus while it is open,
+  with nothing in it ringed until Tab goes in and focus back where it
+  was once it closes, and a row fading into the ground as it goes under
+  the list's name. `system-site-reads-live` runs it too.
+- `keys-in-use-live-test.py` reads that list in use, in the same
+  browser: a press closing it only where it began and ended off the
+  sheet, so one begun beside the sheet and let go on it leaves it open,
+  under a pointer and under a finger, whose tap beside the sheet alone
+  closes it; the list rested once as "?" opens it, so focus moved before
+  the browser says it opened is kept; a row scrolled under the list's
+  name painted out and fading back across the sheet's width, read off
+  the browser's own paint; and a key Tab brings into sight standing
+  below that band, the keys made pressed by the kit's own script, since
+  this page presses none. `system-site-reads-live` runs it too. Both
+  read the list by `modules/local-sites/tests/keys_sheet.py`.
 - `system.json` is that stand-in's records, under test names.
 
 That the page and the daemon find each other on a real account is the VM

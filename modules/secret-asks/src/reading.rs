@@ -8,11 +8,13 @@
 //! day, yeses given faster than a line can be read, the same command
 //! asked again, and asks a minted token would have spared him.
 
+use std::os::fd::AsFd;
 use std::path::Path;
 
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
+use crate::aside::{self, Aside};
 use crate::ask::Ask;
 use crate::told;
 
@@ -22,7 +24,9 @@ pub const JOURNAL: &str = "/run/systemd/journal/socket";
 /// How an ask ended, as its line says it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    /// Joel said yes, and the value went to the command.
+    /// Joel said yes, and its release began. The reading is sent at
+    /// the yes, before the value is read: whether it reached the
+    /// command is the engine's own lines' to say.
     Released,
     /// A grant from Joel's yes to the same ask released it, with no row,
     /// so the gain from grants is counted as the asks he wasn't shown.
@@ -72,6 +76,13 @@ fn hashed(text: &str) -> String {
         })
 }
 
+/// The hash a reading says of a command, so a line that names the
+/// command cut can say the start of the same.
+#[must_use]
+pub fn argv_hash(argv: &[String]) -> String {
+    hashed(&json!(argv).to_string())
+}
+
 /// A quest's id as a field may carry it: an agent writes the ask, so
 /// anything but a plain id is said as unknown rather than let in, where
 /// a line break would start a field of its own.
@@ -93,7 +104,6 @@ fn plain(id: Option<&str>) -> &str {
 /// answered, as the launcher says, where it said.
 #[must_use]
 pub fn line(ask: &Ask, outcome: Outcome, shown_ms: Option<i64>) -> String {
-    let argv = json!(ask.argv).to_string();
     let quest = plain(ask.quest.as_ref().map(|(id, _)| id.as_str()));
     let id = plain(Some(&ask.id));
     let mut fields = vec![
@@ -103,7 +113,7 @@ pub fn line(ask: &Ask, outcome: Outcome, shown_ms: Option<i64>) -> String {
         ("ASK_ID", id.to_owned()),
         ("ASK_OUTCOME", outcome.name().to_owned()),
         ("ASK_ITEM_HASH", hashed(&ask.item)),
-        ("ASK_ARGV_HASH", hashed(&argv)),
+        ("ASK_ARGV_HASH", argv_hash(&ask.argv)),
         ("ASK_QUEST", quest.to_owned()),
         // Whether a minted token could have served instead is the asking
         // tool's to say; the experiment's checker can't tell.
@@ -127,31 +137,53 @@ pub fn line(ask: &Ask, outcome: Outcome, shown_ms: Option<i64>) -> String {
         })
 }
 
-/// Sends a line to journald at `journal`, saying on stderr where it can't,
-/// so a reading lost is seen rather than silent. It waits on nothing: a
-/// reading is sent with the asks held, and a journal that takes no
-/// more would hold them all.
+/// Sends a reading to journald at `journal`, saying on standard error
+/// where it can't, so a reading lost is seen rather than silent. It
+/// waits on nothing, the journal or standard error: a reading is sent
+/// with the asks held, and either that took no more would hold them
+/// all.
 pub fn send(journal: &Path, line: &str) {
-    if let Err(why) = told::send(journal, line) {
-        eprintln!("{}", lost(line, &why.to_string()));
+    send_by(journal, line, aside::standard_error());
+}
+
+/// As `send` does, with `aside` where standard error would be, so
+/// what a refused reading comes to can be read.
+pub fn send_by<W: AsFd>(journal: &Path, line: &str, aside: &Aside<W>) {
+    match told::send(journal, line) {
+        Ok(()) => aside.owed(journal),
+        Err(why) => aside.say(&lost(line, &why.to_string())),
     }
 }
 
-/// What standard error is told of `line`, which the journal didn't
-/// take for `why`: a warning with the line's own message, which for
-/// a reading is its ask and how it ended. A reading isn't sent again
-/// and health counts asks from readings alone, so said without them
-/// a day's count ran short with nothing to make it up from (a
-/// council, 2026-12-13). The fields beside the message stay unsaid:
-/// they are hashes and counts, of use only where they can be asked
-/// for by field.
+/// What standard error is told of the reading `line`, which the
+/// journal didn't take for `why`: its message, which is its ask and
+/// the reading's word for how it ended, and every field health
+/// counts from beside it. A reading isn't sent again and health
+/// counts asks from readings alone, so a day's counts run short by
+/// each one lost. Said with its message alone, an ask shown could be
+/// counted again by hand, and a yes given unread or an ask asked
+/// again could not: those are counted from how long it showed and
+/// from the two hashes (a council, 2026-12-13). Each such field is
+/// the engine's own to word: a hash, a count, or a plain word.
 #[must_use]
 pub fn lost(line: &str, why: &str) -> String {
     let message = line
         .lines()
         .find_map(|field| field.strip_prefix("MESSAGE="))
         .unwrap_or("a line with no message");
-    told::line(4, &format!("can't tell the journal of {message}: {why}"))
+    let beside = line
+        .lines()
+        .filter(|field| {
+            field.starts_with("ASK_")
+                && !field.starts_with("ASK_ID=")
+                && !field.starts_with("ASK_OUTCOME=")
+        })
+        .fold(String::new(), |mut said, field| {
+            said.push(' ');
+            said.push_str(field);
+            said
+        });
+    told::lost("secret-asks", message, &beside, why)
 }
 
 #[cfg(test)]
@@ -223,64 +255,6 @@ mod tests {
         assert!(
             there.contains("ASK_FROM=room-8\n"),
             "the machine isn't said: {there}"
-        );
-    }
-
-    #[test]
-    fn what_is_said_of_a_line_the_journal_didnt_take_holds_its_message_on_one_line() {
-        let reading = line(&ask(None), Outcome::Expired, None);
-        assert_eq!(
-            lost(&reading, "no room"),
-            "<4>secret-asks: can't tell the journal of 3f0c9e2a7b5d41e8a6c2f9d01b7e4a35 \
-             expired: no room",
-            "what is said of a reading the journal didn't take"
-        );
-        assert_eq!(
-            lost("PRIORITY=6\n", "no room\n<3>secret-asks: forged"),
-            "<4>secret-asks: can't tell the journal of a line with no message: no room \
-             <3>secret-asks: forged",
-            "what is said of a line with no message, for a reason with a line break in it"
-        );
-    }
-
-    #[test]
-    fn a_journal_that_takes_no_more_holds_no_line_up_and_refuses_it() {
-        // A reading is sent with the asks held. Sent as any datagram
-        // is, one to a journal whose socket was full waited there
-        // until the journal read, and every ask with it. Sent without
-        // waiting it is refused, which is what has it said elsewhere:
-        // a full journal that refused nothing would lose it unsaid (a
-        // council, 2026-12-13).
-        let folder = std::env::temp_dir().join(format!("secret-asks-full-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).expect("the folder is made");
-        let path = folder.join("journal.sock");
-        let unread =
-            std::os::unix::net::UnixDatagram::bind(&path).expect("the journal stand-in binds");
-        let (done, ended) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            // Far more than a socket nobody reads holds.
-            let refused = (0..1024)
-                .filter(|_| {
-                    told::send(&path, "MESSAGE=one more\n")
-                        .is_err_and(|why| why.kind() == std::io::ErrorKind::WouldBlock)
-                })
-                .count();
-            // Each door a line goes by, once the journal is full: a
-            // reading's, and the engine's own lines'.
-            send(&path, "MESSAGE=a reading\n");
-            told::say(&path, 6, "a line of the engine's own");
-            let _ = done.send(refused);
-        });
-        // A minute's bound only so sending that waits fails the case
-        // rather than never ending it: it takes no part in a pass.
-        let sent = ended.recv_timeout(std::time::Duration::from_secs(60));
-        drop(unread);
-        let _ = std::fs::remove_dir_all(&folder);
-        let refused = sent.expect("a line sent to a journal that takes no more waited on it");
-        assert!(
-            refused > 0,
-            "a journal that takes no more refused none of the 1024 lines sent it"
         );
     }
 

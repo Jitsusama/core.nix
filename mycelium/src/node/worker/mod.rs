@@ -251,6 +251,7 @@ pub(super) async fn serve<S: Store>(
             let _ = write(&mut writing, &own::named(&shared, client, &asked)).await;
         }
         Ok(Asked::StartedOwn {}) => own::tell_started(&shared, client, writing).await,
+        Ok(Asked::SproutedOwn(named)) => sprout::tell_own(&shared, client, &named, writing).await,
         Ok(Asked::Sprout(asked)) => {
             let reply = sprout::sprout(&shared, client, &asked)
                 .await
@@ -344,7 +345,11 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::HeldOwn {}) => own::held(self.shared, (self.pid, self.started)),
                     Ok(Asked::Stands(asked)) => stands::asked(self.shared, &asked),
                     Ok(
-                        Asked::Watch { .. } | Asked::Cells(_) | Asked::Hyphae(_) | Asked::Wanted(_),
+                        Asked::Watch { .. }
+                        | Asked::Cells(_)
+                        | Asked::Hyphae(_)
+                        | Asked::Wanted(_)
+                        | Asked::SproutedOwn(_),
                     ) => Err("a watch or a read is asked on a connection of its own".to_owned()),
                     Ok(Asked::Found(_) | Asked::Sensed(_) | Asked::SensedWithin(_)) => {
                         Err("what cells sense is asked on a connection of its own".to_owned())

@@ -412,7 +412,7 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
 /// with this machine's links again, so a sharing the person stopped
 /// stays stopped. Answers whether it gave the seat where `to` was
 /// given nothing of the quest, since only such a seat is taken back
-/// where the carry lands nowhere ([`seat_after`]); any other stands
+/// where the carry lands nowhere ([`session_after`]); any other stands
 /// whatever the carry comes to, and so does the carry's own once a
 /// person gives `to` the quest by any word, which rewrites its mark
 /// ([`Places::seated_for_a_carry`]). The carry is marked as asked
@@ -437,7 +437,7 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
 /// no gate it asks of the quest is answered, the quest being here by
 /// a worker's word alone. The carry's mark says where this ask made
 /// that one ([`Places::carry_began`]), so it goes with the seat the
-/// carry takes back ([`seat_after`]), and with a seat that couldn't
+/// carry takes back ([`session_after`]), and with a seat that couldn't
 /// be marked; one that stood before the ask is never its to take. Where the marks can't be looked at,
 /// nothing says by whose word the quest is here, so `to` is given
 /// no seat and no mark on a guess, and the log says so; the carry is
@@ -454,8 +454,8 @@ pub fn seat_for_asked(
     to: &crate::facts::Machine,
     guarded: &Guarded,
 ) -> Result<bool, String> {
-    let a_room = to.held_for == crate::facts::HeldFor::Agents;
-    if !(ground::kept_as_lent(to, guarded) || a_room) {
+    let a_machine = to.held_for == crate::facts::HeldFor::Agents;
+    if !(ground::kept_as_lent(to, guarded) || a_machine) {
         return Ok(false);
     }
     let to = &to.name[..];
@@ -501,7 +501,7 @@ pub fn seat_for_asked(
         shares.give_a_seat(to, quest)
     } else {
         let makes = begun && !shares.began(to, quest);
-        seat_marked(shares, (quest, from), to, makes)
+        session_marked(shares, (quest, from), to, makes)
     };
     drop(held);
     seated.map_err(|error| {
@@ -547,7 +547,7 @@ pub fn seat_for_asked(
 /// be marked leaves neither: no seat stands for them to speak of.
 /// A node stopped between that mark and the seat leaves it, and no
 /// start takes it away.
-fn seat_marked(
+fn session_marked(
     shares: &Places,
     (quest, from): (&str, &str),
     to: &str,
@@ -573,7 +573,7 @@ fn seat_marked(
 /// them answered by `from`'s node, owe the seat one of them gave
 /// (`owed`): where that one was refused or never answered, the seat
 /// is taken back or left and the answer says which for the person
-/// ([`seat_after`]); where it answered as done the seat stands and
+/// ([`session_after`]); where it answered as done the seat stands and
 /// nothing is said. The carry's mark as asked
 /// ([`Places::asking_a_carry`]) then goes, unless another ask of it
 /// is still out, since the person has their answer: after the seat
@@ -586,7 +586,7 @@ pub fn settled(
     to: &str,
     (owed, refused): (Owed, bool),
 ) -> Option<String> {
-    let said = refused.then(|| seat_after(shares, (quest, from), to, owed));
+    let said = refused.then(|| session_after(shares, (quest, from), to, owed));
     if owed != Owed::Beside
         && let Err(error) = shares.asked_no_more(to, quest)
     {
@@ -879,7 +879,7 @@ pub fn landed_nowhere(why: &str, quest: &str, to: &str) -> bool {
 
 /// What an ask of a carry that was refused or never answered owes the
 /// seat given for the carry, as the asks of that carry out at once
-/// found between them ([`seat_after`]).
+/// found between them ([`session_after`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Owed {
     /// Another ask of the same carry is still out, and settles the
@@ -916,7 +916,7 @@ pub enum Owed {
 /// which in the log, and answers it for the person, with how the
 /// seat is taken back by hand where the carry's own stands.
 #[must_use]
-pub fn seat_after(shares: &Places, (quest, from): (&str, &str), to: &str, owed: Owed) -> String {
+pub fn session_after(shares: &Places, (quest, from): (&str, &str), to: &str, owed: Owed) -> String {
     let by_hand = format!("`mycelium unshare {quest} --from {to}`");
     let seat = format!("{to}'s seat on {quest}, given for this carry,");
     let theirs = || {
@@ -3438,7 +3438,7 @@ mod tests {
         put_brought, refusals, refused, rest_failed, short_host, unstarted, untaken,
     };
     use crate::carry::cell::Brought;
-    use crate::carry::{Refused, Untaken, ground};
+    use crate::carry::{Refused, Untaken, ground, held_there};
     use crate::guarded::Guarded;
     use crate::placement::Placement;
     use crate::share::tree::content;
@@ -3720,7 +3720,7 @@ mod tests {
     // marked by that file's hash, so the earlier mark stands for
     // neither.
     #[test]
-    fn a_carry_made_again_marks_its_done_file_for_the_room_it_goes_to_then() {
+    fn a_carry_made_again_marks_its_done_file_for_the_worker_machine_it_goes_to_then() {
         let dir = tempfile::tempdir().expect("places");
         let marked = |hands: &super::Through| {
             let done = fs::read(hands.handover.join("s-harbor.done.json")).expect("its done file");
@@ -4091,13 +4091,13 @@ mod tests {
         // A folder where the listing would be kept.
         let marks = places.state.join("siblings").join("tern").join(quest);
         fs::create_dir_all(marks.join("asked-back.json")).expect("a folder in its place");
-        let room = facts::Machine {
+        let machine = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             ..facts::measure("tern", &facts::Sources::nowhere())
         };
 
-        let refused = listing_kept(&places, (quest, "tern"), Some(&room))
+        let refused = listing_kept(&places, (quest, "tern"), Some(&machine))
             .expect_err("a worker isn't asked where what the ask lists can't be kept");
         assert!(
             refused.contains("isn't asked back from tern")
@@ -4796,7 +4796,7 @@ mod tests {
     // a room a person took the quest back from gave it again with no
     // word that it had been taken back.
     #[test]
-    fn a_carry_to_a_room_its_quest_was_taken_back_from_says_so() {
+    fn a_carry_to_a_machine_its_quest_was_taken_back_from_says_so() {
         use super::{Hands, Places, Through};
         use crate::declared::Declared;
         use crate::facts;
@@ -5079,7 +5079,7 @@ mod tests {
     }
 
     #[test]
-    fn a_room_its_node_names_is_given_the_quest_its_carry_shares() {
+    fn a_machine_its_node_names_is_given_the_quest_its_carry_shares() {
         use super::{Hands, Places, Through};
         use crate::declared::Declared;
         use crate::facts;
@@ -5096,7 +5096,7 @@ mod tests {
         fs::create_dir_all(&notes).expect("a handover");
         fs::write(notes.join("s-busy01.done.json"), "{}").expect("a done file");
         // Lent by a provider's link, as a room is, and named by its node.
-        let room = facts::Machine {
+        let machine = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             declared: Some(Declared {
@@ -5105,7 +5105,7 @@ mod tests {
             }),
             ..facts::measure("osprey", &facts::Sources::nowhere())
         };
-        let machines = vec![facts::measure("skiff", &facts::Sources::nowhere()), room];
+        let machines = vec![facts::measure("skiff", &facts::Sources::nowhere()), machine];
         let mut hands = Through::new(
             dir.path().join("work.sock"),
             places.clone(),
@@ -5149,7 +5149,7 @@ mod tests {
     // as one of the person's own in the cloud and was given nothing,
     // and two workers' link says of a quest only what was given.
     #[test]
-    fn a_room_gives_the_room_beside_it_the_quest_its_carry_shares() {
+    fn a_machine_gives_the_machine_beside_it_the_quest_its_carry_shares() {
         use super::{Hands, Places, Through};
         use crate::declared::Declared;
         use crate::facts;
@@ -5287,7 +5287,7 @@ mod tests {
     // maker is no worker beside it. The maker's side of this was
     // wrong as first written here, and is held by the test above.
     #[test]
-    fn a_room_and_the_machine_that_made_it_share_as_before_the_gift_to_a_room_beside() {
+    fn a_worker_and_the_machine_that_made_it_share_as_before_the_gift_to_a_worker_beside() {
         use super::{Hands, Places, Through};
         use crate::declared::Declared;
         use crate::facts;
@@ -5566,7 +5566,7 @@ mod tests {
             home: dir.path().join("home"),
             state: dir.path().join("state"),
         };
-        let room = facts::Machine {
+        let machine = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             ..facts::measure("osprey", &facts::Sources::nowhere())
@@ -5587,8 +5587,8 @@ mod tests {
         // that began it, as any other room is, this leg fails.
         shared(harbour);
         places.give("osprey", harbour).expect("given to read");
-        let gave =
-            seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[])).expect("seated");
+        let gave = seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[]))
+            .expect("seated");
         assert!(
             format!("{gave:?}") == "false"
                 && places.given_a_seat("osprey", harbour)
@@ -5607,8 +5607,8 @@ mod tests {
             eprintln!("skipped: a folder locked 0o000 is looked into here, as it is by root");
             return;
         }
-        let gave = seat_for_asked(&places, (beacon, "tern"), &room, &Guarded::of(&[]));
-        let read = seat_for_asked(&places, (anchor, "tern"), &room, &Guarded::of(&[]));
+        let gave = seat_for_asked(&places, (beacon, "tern"), &machine, &Guarded::of(&[]));
+        let read = seat_for_asked(&places, (anchor, "tern"), &machine, &Guarded::of(&[]));
         fs::set_permissions(&plover, fs::Permissions::from_mode(0o755)).expect("unlocked");
         // By hand: with the marks looked at whatever the room was
         // given, this leg fails.
@@ -5644,7 +5644,7 @@ mod tests {
     // nowhere. The carry's seat is marked as its own, and is the
     // person's once they give the room the quest again by any word.
     #[test]
-    fn a_carry_asked_marks_the_seat_it_gives_as_its_own_until_a_person_gives_it() {
+    fn a_carry_asked_marks_the_session_it_gives_as_its_own_until_a_person_gives_it() {
         use super::{Places, seat_for_asked};
         use crate::facts;
         let dir = tempfile::tempdir().expect("places");
@@ -5654,7 +5654,7 @@ mod tests {
             home: dir.path().join("home"),
             state: dir.path().join("state"),
         };
-        let room = facts::Machine {
+        let machine = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             ..facts::measure("osprey", &facts::Sources::nowhere())
@@ -5665,7 +5665,7 @@ mod tests {
         let mark = || fs::read(places.state.join("given/osprey").join(harbour)).ok();
         let (carried, by_hand) = (b"seat for a carry\n".to_vec(), b"seat\n".to_vec());
         let seated = || {
-            let gave = seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[]));
+            let gave = seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[]));
             format!("{gave:?}")
         };
 
@@ -5724,7 +5724,7 @@ mod tests {
             home: dir.join("home"),
             state: dir.join("state"),
         };
-        let room = facts::Machine {
+        let machine = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             ..facts::measure("osprey", &facts::Sources::nowhere())
@@ -5734,7 +5734,7 @@ mod tests {
         let plover = places.state.join("begun").join("plover");
         fs::create_dir_all(&plover).expect("what a worker began");
         fs::write(plover.join(harbour), "").expect("its mark");
-        (places, room)
+        (places, machine)
     }
 
     // A row #1195 left: the mark a carry made of a room as beginning
@@ -5746,9 +5746,9 @@ mod tests {
     fn a_carry_asked_that_lands_nowhere_takes_back_the_begun_mark_it_made() {
         use super::{Owed, seat_for_asked, settled};
         let dir = tempfile::tempdir().expect("places");
-        let (places, room) = harbour_a_worker_began(dir.path());
+        let (places, machine) = harbour_a_worker_began(dir.path());
         let harbour = "QEST-20261115-HARBOR";
-        let asked = || seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[]));
+        let asked = || seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[]));
         // As the node settles a carry refused: by hand, with its mark
         // as asked taken before the seat is settled, each leg that
         // takes the begun mark fails.
@@ -5848,10 +5848,10 @@ mod tests {
     fn the_folders_a_carrys_marks_lay_in_stay_once_they_are_empty() {
         use super::{Owed, seat_for_asked, settled};
         let dir = tempfile::tempdir().expect("places");
-        let (places, room) = harbour_a_worker_began(dir.path());
+        let (places, machine) = harbour_a_worker_began(dir.path());
         let harbour = "QEST-20261115-HARBOR";
         assert_eq!(
-            seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[])),
+            seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[])),
             Ok(true)
         );
         let said = settled(&places, (harbour, "tern"), "osprey", (Owed::Nowhere, true));
@@ -5871,12 +5871,12 @@ mod tests {
     // are written and taken under one lock now, which each of these
     // must have to go on.
     #[test]
-    fn a_carry_asked_takes_back_its_seat_only_holding_the_gifts_as_a_persons_word_does() {
-        use super::{Owed, seat_after, seat_for_asked};
+    fn a_carry_asked_takes_back_its_session_only_holding_the_gifts_as_a_persons_word_does() {
+        use super::{Owed, seat_for_asked, session_after};
         let dir = tempfile::tempdir().expect("places");
-        let (places, room) = harbour_a_worker_began(dir.path());
+        let (places, machine) = harbour_a_worker_began(dir.path());
         let harbour = "QEST-20261115-HARBOR";
-        let gave = seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[]));
+        let gave = seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[]));
         assert_eq!(gave, Ok(true), "the carry's seat is given");
         let lock = places.state.join("given.lock");
         let held = fs::OpenOptions::new().create(true).append(true).open(&lock);
@@ -5890,7 +5890,7 @@ mod tests {
             eprintln!("skipped: a file locked 0o000 is opened here, as it is by root");
             return;
         }
-        let said = seat_after(&places, (harbour, "tern"), "osprey", Owed::Nowhere);
+        let said = session_after(&places, (harbour, "tern"), "osprey", Owed::Nowhere);
         let by_hand = [
             places.give_a_seat("osprey", harbour),
             places.give_to_write("osprey", harbour),
@@ -5926,11 +5926,11 @@ mod tests {
     fn gifts_another_holds_are_waited_on_a_while_and_no_mark_is_made_or_taken_meanwhile() {
         use rustix::fs::{FlockOperation, flock};
 
-        use super::{Owed, seat_after, seat_for_asked};
+        use super::{Owed, seat_for_asked, session_after};
         let dir = tempfile::tempdir().expect("places");
-        let (places, room) = harbour_a_worker_began(dir.path());
+        let (places, machine) = harbour_a_worker_began(dir.path());
         let harbour = "QEST-20261115-HARBOR";
-        let gave = seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[]));
+        let gave = seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[]));
         assert_eq!(gave, Ok(true), "the carry's seat is given");
         let lock = fs::File::open(places.state.join("given.lock")).expect("the lock is there");
         flock(&lock, FlockOperation::LockExclusive).expect("held as by another");
@@ -5939,7 +5939,7 @@ mod tests {
         let waits = std::thread::spawn(move || {
             crate::share::exchange::gifts_wait_here(Duration::from_millis(50));
             let began = std::time::Instant::now();
-            let said = seat_after(&there, (harbour, "tern"), "osprey", Owed::Nowhere);
+            let said = session_after(&there, (harbour, "tern"), "osprey", Owed::Nowhere);
             let waited = began.elapsed();
             let by_hand = [
                 there.give_a_seat("osprey", harbour).is_err(),
@@ -5997,7 +5997,7 @@ mod tests {
     fn a_node_started_on_a_carry_says_the_begun_mark_that_carry_left() {
         use super::{asked_as_stopped, seat_for_asked};
         let dir = tempfile::tempdir().expect("places");
-        let (places, room) = harbour_a_worker_began(dir.path());
+        let (places, machine) = harbour_a_worker_began(dir.path());
         let harbour = "QEST-20261115-HARBOR";
         let left = || {
             let said = crate::lines::said().into_iter();
@@ -6008,7 +6008,7 @@ mod tests {
         // By hand: with the carry's mark taken away unsaid, this leg
         // fails.
         assert_eq!(
-            seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[])),
+            seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[])),
             Ok(true)
         );
         asked_as_stopped(&places);
@@ -6027,7 +6027,7 @@ mod tests {
         // as the carry's, this leg fails.
         places.take_back("osprey", harbour).expect("taken back");
         assert_eq!(
-            seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[])),
+            seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[])),
             Ok(true)
         );
         asked_as_stopped(&places);
@@ -6042,7 +6042,7 @@ mod tests {
         places.take_back("osprey", harbour).expect("taken back");
         places.began_no_more("osprey", harbour).expect("taken away");
         assert_eq!(
-            seat_for_asked(&places, (harbour, "tern"), &room, &Guarded::of(&[])),
+            seat_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[])),
             Ok(true)
         );
         assert!(places.began("osprey", harbour), "the carry marks it again");
@@ -6072,7 +6072,7 @@ mod tests {
             home: dir.path().join("home"),
             state: dir.path().join("state"),
         };
-        let room = facts::Machine {
+        let machine = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             ..facts::measure("osprey", &facts::Sources::nowhere())
@@ -6083,7 +6083,7 @@ mod tests {
         };
         // The carry is asked whatever the seat comes to.
         let seated = |quest: &str| {
-            seat_for_asked(&places, (quest, "tern"), &room, &Guarded::of(&[])).expect("asked");
+            seat_for_asked(&places, (quest, "tern"), &machine, &Guarded::of(&[])).expect("asked");
             places.given("osprey", quest)
         };
         let anchor = "QEST-20261115-ANCHOR";
@@ -8551,7 +8551,7 @@ mod tests {
             session: session.to_owned(),
             started_before: None,
         }];
-        let unheld = crate::carry::held_there(hands, (quest, "tern"), (&done, &[]), &mut |_| {})
+        let unheld = held_there(hands, (quest, "skiff", "tern"), (&done, &[]), &mut |_| {})
             .expect_err("tern hasn't said it holds it");
         (unheld.arose, unheld.why)
     }

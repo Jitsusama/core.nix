@@ -102,7 +102,7 @@ async fn an_ask_from_another_process_is_said_once_a_process_for_sixteen_at_most(
 }
 
 #[tokio::test]
-async fn a_tray_lanes_say_into_says_so_once_naming_the_room_and_where_the_mark_rests() {
+async fn a_tray_lanes_say_into_says_so_once_naming_the_worker_machine_and_where_the_mark_rests() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let twelve = format!("{TERN}/12");
@@ -134,13 +134,13 @@ async fn a_tray_lanes_say_into_says_so_once_naming_the_room_and_where_the_mark_r
 }
 
 #[tokio::test]
-async fn an_ask_past_what_the_machines_may_ask_of_is_said_once_naming_the_room() {
+async fn an_ask_past_what_the_machines_may_ask_of_is_said_once_naming_the_worker_machine() {
     let dir = tempfile::tempdir().expect("a folder");
     let shared = asked_by_its_link(dir.path());
     let many: Vec<String> = (0..1024).map(|number| format!("{TERN}/{number}")).collect();
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
-    for room in ["wren", "heron", "dipper", "plover"] {
-        told_to(&shared, room, &many, 0);
+    for machine in ["wren", "heron", "dipper", "plover"] {
+        told_to(&shared, machine, &many, 0);
     }
     let before = crate::lines::said().len();
 
@@ -168,8 +168,8 @@ async fn the_bound_reached_again_an_hour_on_is_said_again_with_what_each_machine
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
     // The rooms ask of 4,095 between them, and siskin of two more.
     let refused_again = || {
-        for room in ["wren", "heron", "dipper"] {
-            told_to(&shared, room, &many, 0);
+        for machine in ["wren", "heron", "dipper"] {
+            told_to(&shared, machine, &many, 0);
         }
         told_to(&shared, "plover", &many[..1023], 0);
         asks_as(&shared, "siskin", "changes", &many[..2], 0).expect_err("one too many");
@@ -218,8 +218,8 @@ async fn a_machine_refused_at_the_machines_bound_is_told_the_bound_and_no_count(
     let refused_past = |plover: usize, asked: usize| {
         let dir = tempfile::tempdir().expect("a folder");
         let shared = asked_by_its_link(dir.path());
-        for room in ["wren", "heron", "dipper"] {
-            told_to(&shared, room, &many, 0);
+        for machine in ["wren", "heron", "dipper"] {
+            told_to(&shared, machine, &many, 0);
         }
         told_to(&shared, "plover", &many[..plover], 0);
         let before = crate::lines::said().len();

@@ -3,13 +3,16 @@
 //! lines.
 
 use super::{Outcome, Report, while_band};
+use crate::pace::Paced;
 
-/// How long a pass took, and how long of that its pacer rested: after
-/// each batch of unlinks, and on while the disk was strained.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// How long a pass took, and what its pacer did meanwhile: how long it
+/// rested, after each batch of unlinks and on while the disk was
+/// strained, how many rests and unlinks that was, and how its probe's
+/// syncs went.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Spent {
     pub seconds: f64,
-    pub rested: f64,
+    pub paced: Paced,
 }
 
 /// The line a pass leaves in the guard's log once it has tried to take
@@ -31,18 +34,20 @@ pub fn told(report: &Report, spent: &Spent, when: &str) -> Option<String> {
         .filter(|acted| acted.outcome == Outcome::Reclaimed)
         .count();
     let band = while_band(report.band);
-    let Spent { seconds, rested } = *spent;
+    let Spent { seconds, paced } = *spent;
+    let rested = paced.rested;
     let waited = if rested + report.settled < 1.0 {
         String::new()
     } else {
         // A routine pass settles once for many batches of takes, and one
         // ended before it measured settled never.
-        let settling = match report.batches {
+        let settling = match report.settles {
             0 => String::new(),
             1 => format!(", {:.1} s settling once", report.settled),
             times => format!(", {:.1} s settling {times} times", report.settled),
         };
-        format!(": {rested:.1} s resting{settling}")
+        let rests = paced.said(|seconds| format!("{seconds:.1} s"));
+        format!(": {rested:.1} s resting{rests}{settling}")
     };
     let unmeasured = if report.unmeasured == 0 {
         String::new()

@@ -8,6 +8,7 @@ import {
   ageless,
   ago,
   dbm,
+  degrees,
   escaped,
   lasted,
   linkSpeed,
@@ -51,6 +52,16 @@ it("a link's speed is a name, said with only the digits it has", () => {
     "72.2 Mb/s",
     "100 Mb/s",
     "1 Gb/s",
+  ]);
+});
+
+it("a temperature is said to a tenth of a degree, its minus a minus sign and never on nothing", () => {
+  assert.deepEqual([21.9, 22, 4.25, -4.5, -0.04].map(degrees), [
+    "21.9\u00b0",
+    "22.0\u00b0",
+    "4.3\u00b0",
+    "\u22124.5\u00b0",
+    "0.0\u00b0",
   ]);
 });
 

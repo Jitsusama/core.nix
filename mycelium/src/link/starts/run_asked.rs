@@ -19,7 +19,11 @@ impl Asks {
 
     /// Asks `machine` to run `run` as [`Self::run`] does, with `fed`,
     /// its asker's input, where it is fed: the link says each piece
-    /// to the other end as that end takes it.
+    /// to the other end as that end takes it. A run that says it is
+    /// fed and comes with none is answered here and sent nowhere:
+    /// the end that ran it would wait on input that never came. So
+    /// is one that doesn't say it is fed and comes with input, and
+    /// the log says either ([`crate::run::fed::Unmatched::refused`]).
     pub async fn run_fed(
         &self,
         machine: &str,
@@ -33,6 +37,9 @@ impl Asks {
                  says a different hello first, and its node started on a newer build \
                  mends it"
             ));
+        }
+        if let Some(unmatched) = crate::run::fed::Unmatched::of(run.fed.is_some(), fed.is_some()) {
+            return Err(unmatched.refused(machine));
         }
         run.work = run.work.asked_there();
         let (ran, said) = mpsc::channel(crate::run::BACKLOG);

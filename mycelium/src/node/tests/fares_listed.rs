@@ -5,6 +5,14 @@
 //!
 //! Each stands a `ps` in for the machine's own, so what the listing
 //! tells is the test's to say.
+//!
+//! And what a word refused says where the kernel's own folder tells
+//! them, by a stand-in for that folder: its cause, one for each of
+//! a fence's bar, an agent's unit, a session's claim and a claim
+//! let go; of a process the folder shows still whose start can't
+//! be read, no word that it left; and of one the folder shows no
+//! longer, that beside the cause read of it, whether or not a
+//! person works at the machine.
 
 use super::*;
 use crate::node::nowhere::{Ender, Starts};
@@ -271,4 +279,285 @@ fn an_end_a_listing_told_ends_its_link_while_it_runs_started_as_it_had() {
         "the listing was asked once"
     );
     assert!(!ends_yet(&said), "and the next look lists again");
+}
+
+/// Whether `answer` refuses a word of how lines fare, saying `cause`.
+pub(super) fn refused_for(answer: &Value, cause: &str) -> bool {
+    (answer["Err"].as_str()).is_some_and(|why| why.contains(cause))
+}
+
+/// The status the kernel's folder holds of a process started by
+/// `parent`.
+fn under(parent: u32) -> String {
+    format!("Name:\tmycelium\nState:\tS (sleeping)\nPPid:\t{parent}\n")
+}
+
+/// What a node refuses a word of how lines fare with tern for, said
+/// as `why`, where the kernel's own folder tells its processes.
+fn unproved(why: &str) -> String {
+    format!(
+        "the process that said how lines fare with tern isn't proved the end of its link \
+         with it: {why}, so its word is not taken"
+    )
+}
+
+// A node said one line of every word it refused where the kernel's
+// own folder tells its processes: that the asker was a session's or
+// a fence's, or held no claim, so whoever read the log had every
+// cause to look for and none said.
+#[tokio::test]
+async fn where_the_kernel_tells_processes_a_word_refused_says_its_cause() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut end = carried::ends_link(&carried::node(dir.path()), "tern");
+    let own = std::process::id();
+    (end.client, end.client_started) = (i32::try_from(own).ok(), Some(4242));
+    let Processes::Folder(procs) = end.processes.kernel() else {
+        panic!("the end's processes are told by a folder");
+    };
+    let process = procs.join(own.to_string());
+    let put = |file: &str, said: &str| {
+        fs::write(process.join(file), said).expect("the stand-in is written");
+    };
+    let read = |file: &str| fs::read_to_string(process.join(file)).expect("the stand-in");
+    assert_eq!(
+        end.fared(word()).await,
+        Ok(Response::Noted),
+        "the end of tern's link, holding its claim, is taken"
+    );
+
+    let status = read("status");
+    put("status", &format!("{status}NoNewPrivs:\t1\n"));
+    assert_eq!(
+        end.fared(word()).await,
+        Err(unproved(
+            "it is barred from gaining privileges, as a fence bars it"
+        )),
+        "a fenced process"
+    );
+    put("status", &status);
+
+    let group = read("cgroup");
+    put(
+        "cgroup",
+        "0::/user.slice/user-1000.slice/user@1000.service/agents.slice/\
+         pi-host-work-background.service\n",
+    );
+    assert_eq!(
+        end.fared(word()).await,
+        Err(unproved(
+            "an agent's unit, or pi or a pi host above it, runs it"
+        )),
+        "one of pi's hosts"
+    );
+    put("cgroup", &group);
+
+    let above = own + 1;
+    let forebear = process.with_file_name(above.to_string());
+    fs::create_dir_all(&forebear).expect("the forebear's folder is made");
+    fs::write(forebear.join("status"), under(1)).expect("its status is written");
+    fs::write(forebear.join("cgroup"), &group).expect("its group is written");
+    put("status", &under(above));
+    let unclaiming = json!({"session": "s-claims", "addresses": ["CLAIM1"], "groups": []});
+    let mut claiming = unclaiming.clone();
+    claiming["owner"] = json!({"pid": above, "startTicks": 4242});
+    end.store.start_here("s-claims", claiming, true);
+    assert_eq!(
+        end.fared(word()).await,
+        Err(unproved("the claim of session \"s-claims\" marks it")),
+        "a process below one a session's presence claims"
+    );
+    end.store.start_here("s-claims", unclaiming, true);
+    put("status", &status);
+
+    let locked = read("fdinfo/tern");
+    put("fdinfo/tern", "pos:\t0\nflags:\t0100001\n");
+    assert_eq!(
+        end.fared(word()).await,
+        Err(unproved(
+            "it holds no claim on that machine under this node's state folder, as the end \
+             of its link does while it runs"
+        )),
+        "the end with its claim let go"
+    );
+    put("fdinfo/tern", &locked);
+
+    // The folder shows the process still, so a start the node can't
+    // read of it is no word that it left.
+    let stat = read("stat");
+    put("stat", "no start is read of this");
+    assert_eq!(
+        end.fared(word()).await,
+        Err(unproved(
+            "its process id was taken again since it connected, or when it started can't \
+             be read now"
+        )),
+        "a process the folder shows still, whose start can't be read"
+    );
+    put("stat", &stat);
+    // Nor is a start this node couldn't read as the process
+    // connected, which is how a node short of files meets one.
+    end.client_started = None;
+    assert_eq!(
+        end.fared(word()).await,
+        Err(unproved("when it started couldn't be read as it connected")),
+        "a process the folder shows still, its start unread as it connected"
+    );
+    end.client_started = Some(4242);
+    // Nor a forebear the folder shows nothing of: the cause is the
+    // one a process that left is refused for, and only what the
+    // folder shows of the process itself says which it is.
+    put("status", &under(above + 1));
+    assert_eq!(
+        end.fared(word()).await,
+        Err(unproved(asker::UNTOLD)),
+        "a process the folder shows still, below one it shows nothing of"
+    );
+    put("status", &status);
+    assert_eq!(
+        end.fared(word()).await,
+        Ok(Response::Noted),
+        "and the end is taken again with every mark put back"
+    );
+}
+
+/// What a refusal says beside its cause of a process the kernel's
+/// own folder shows no longer.
+const LEFT: &str = "and the kernel's folder shows no such process now, as where one says its \
+                    word and leaves";
+
+/// How the log's line of a word refused ends: it is said of one
+/// refusal an hour, and those after it may have other causes.
+const OF_ONE: &str = "; said of one an hour, whatever the causes of the rest";
+
+// An end that says its word and leaves is gone by the time a node
+// that answers late judges it, one just begun among them: said as a
+// session's or a fence's, it sent whoever read the log looking for
+// one. What can be read of it is said still, and that it is gone
+// beside it, never in its place. A session's own process that
+// says a word and leaves is gone as soon. Where its start was
+// read as it connected, the claim that names it is the cause
+// said for as long as its presence stands here, living or
+// parked; where it wasn't, the unread start is, which comes
+// ahead of any claim. Once the presence neither lives nor says
+// it is parked no claim is found for it. Nor is one for a
+// process below a claimed one that left, the way up being read
+// from its own folder. Each of the two reads as a link's end
+// that left.
+// A node told that no person works at its machine reads the
+// kernel's folder as any other does, so each step is asked of
+// one too.
+#[tokio::test]
+async fn a_word_refused_to_a_process_that_left_says_so_beside_its_cause() {
+    for (before, unattended) in [false, true].into_iter().enumerate() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut node = carried::node(dir.path());
+        if unattended {
+            node.processes = Arc::new(Processes::clone(&node.processes).unattended());
+        }
+        let mut end = carried::ends_link(&node, "tern");
+        let own = std::process::id();
+        (end.client, end.client_started) = (i32::try_from(own).ok(), Some(4242));
+        let Processes::Folder(procs) = end.processes.kernel() else {
+            panic!("the end's processes are told by a folder");
+        };
+        let process = procs.join(own.to_string());
+        let group = fs::read_to_string(process.join("cgroup")).expect("the stand-in");
+
+        let above = own + 1;
+        let forebear = process.with_file_name(above.to_string());
+        fs::create_dir_all(&forebear).expect("the forebear's folder is made");
+        fs::write(forebear.join("status"), under(1)).expect("its status is written");
+        fs::write(forebear.join("cgroup"), &group).expect("its group is written");
+        fs::write(process.join("status"), under(above)).expect("its status is written");
+        let unclaiming = json!({"session": "s-claims", "addresses": ["CLAIM1"], "groups": []});
+        let mut claiming = unclaiming.clone();
+        claiming["owner"] = json!({"pid": above, "startTicks": 4242});
+        // The session's own process said the word and left: its
+        // claim names it, and the folder holds nothing of it. The
+        // store counts its presence living still.
+        let left = above + 1;
+        let mut its_own = unclaiming.clone();
+        its_own["owner"] = json!({"pid": left, "startTicks": 4242});
+        end.store.start_here("s-claims", its_own.clone(), true);
+        end.client = i32::try_from(left).ok();
+        let claimed = "the claim of session \"s-claims\" marks it";
+        assert_eq!(
+            end.fared(word()).await,
+            Err(unproved(&format!("{claimed}, {LEFT}"))),
+            "a process a session's presence claims, gone, with nobody at the machine: \
+             {unattended}"
+        );
+        // The log is where the cause is read: the link's end keeps
+        // none of what its node answers.
+        let logged = |said: &[String]| {
+            let whole = |line: &String| line.contains(claimed) && line.contains(LEFT);
+            said.len() == before + 1 && said.iter().all(whole)
+        };
+        let said = crate::lines::said_holding(OF_ONE);
+        assert!(
+            logged(&said) && said.iter().all(|line| line.ends_with(OF_ONE)),
+            "the log says the cause and that the process left in one line, which ends by \
+             saying it is one of an hour's, once for each node: {said:?}"
+        );
+        // The store counts it living no more, as it does once it
+        // is told of the process's end. Parked, its presence stands
+        // still and the claim is the cause; saying no park, it
+        // stands no more.
+        let mut parked = its_own.clone();
+        parked["state"] = json!("parked");
+        end.store.start_here("s-claims", parked, false);
+        assert_eq!(
+            end.fared(word()).await,
+            Err(unproved(&format!("{claimed}, {LEFT}"))),
+            "a session's own process, gone, whose presence lives no more and says it is parked"
+        );
+        end.store.start_here("s-claims", its_own.clone(), false);
+        assert_eq!(
+            end.fared(word()).await,
+            Err(unproved(&format!("{}, {LEFT}", asker::UNTOLD))),
+            "a session's own process, gone, whose presence lives no more and says no park"
+        );
+        end.client = i32::try_from(own).ok();
+
+        // A process below the one the presence claims, gone: the
+        // claim stands and is found for it no more.
+        end.store.start_here("s-claims", claiming, true);
+        assert_eq!(
+            end.fared(word()).await,
+            Err(unproved(claimed)),
+            "a process below one a session's presence claims, which the folder shows"
+        );
+        fs::remove_dir_all(&process).expect("the process is taken away");
+        assert_eq!(
+            end.fared(word()).await,
+            Err(unproved(&format!("{}, {LEFT}", asker::UNTOLD))),
+            "a process below one a session's presence claims, gone, with nobody at the \
+             machine: {unattended}"
+        );
+        end.store.start_here("s-claims", unclaiming, true);
+        assert_eq!(
+            end.fared(word()).await,
+            Err(unproved(&format!("{}, {LEFT}", asker::UNTOLD))),
+            "a process that left once it had connected, with nobody at the machine: \
+             {unattended}"
+        );
+        // A start unread as it connected comes ahead of a claim:
+        // the session's own process again, its presence living.
+        end.store.start_here("s-claims", its_own, true);
+        (end.client, end.client_started) = (i32::try_from(left).ok(), None);
+        assert_eq!(
+            end.fared(word()).await,
+            Err(unproved(&format!(
+                "when it started couldn't be read as it connected, {LEFT}"
+            ))),
+            "a session's own process that left before its start was read, its claim \
+             standing, with nobody at the machine: {unattended}"
+        );
+        let said = crate::lines::said_holding(OF_ONE);
+        assert!(
+            logged(&said),
+            "the log said a second refusal of one node inside its hour, or another cause \
+             than the first: {said:?}"
+        );
+    }
 }

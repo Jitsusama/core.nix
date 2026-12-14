@@ -27,7 +27,7 @@ use crate::store::memory::Memory;
 /// of its own; the holds meet in the places and the memory of lines
 /// said, which the process keeps for every node in it.
 fn in_hold(dir: &Path, id: &str, program: u32) -> Shared<Memory> {
-    let room = room_below(dir, None, Some(program));
+    let machine = room_below(dir, None, Some(program));
     let held = dir.join("held");
     let keeps = crate::hold::Held {
         id: id.to_owned(),
@@ -48,7 +48,7 @@ fn in_hold(dir: &Path, id: &str, program: u32) -> Shared<Memory> {
     std::fs::write(&fenced, "\"fence\"").expect("its fence is said");
     std::fs::set_permissions(&fenced, std::fs::Permissions::from_mode(0o600))
         .expect("its fence is the node's alone to write");
-    room
+    machine
 }
 
 /// How `machine`'s take went, as [`went`] has it, after `restarts`
@@ -60,18 +60,18 @@ fn went_after(machine: &str, restarts: u64) -> Value {
     went
 }
 
-/// A seat of `room`'s that has asked `ask` and waits on it: a read
+/// A seat of `machine`'s that has asked `ask` and waits on it: a read
 /// of the realm was answered after it, so the node has had its line,
 /// the link on `lines` was handed nothing, and nothing has answered
 /// it.
 async fn waiting(
-    room: &Shared<Memory>,
+    machine: &Shared<Memory>,
     ask: &Value,
     lines: &mut Lines<BufReader<OwnedReadHalf>>,
 ) -> Client {
-    let mut session = client_of(room);
+    let mut session = client_of(machine);
     session.say(ask);
-    let read = handed_nothing(lines, asked(room, json!("Builders")))
+    let read = handed_nothing(lines, asked(machine, json!("Builders")))
         .await
         .expect("the seat's run");
     assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");

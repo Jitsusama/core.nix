@@ -1,5 +1,7 @@
 # heads-are-the-kits: the gate holding every live page to the kit's head,
-# with the pages it judges and those still waiting to move to it. It's a
+# with the pages it judges and those still waiting to move to it, each
+# redrawn page's list of keys to asking for focus itself, and every page
+# Biome lets bear autofocus to nothing else taking it. It's a
 # file of its own because its lists change as pages move, apart from the
 # other checks; checks.nix gives it what a machine in a realm mounts.
 {
@@ -214,11 +216,34 @@ let
     "Network"
     "Map"
   ];
+
+  # Every page of markup in the tree, each at its path from the root, with
+  # Biome's settings. Biome's rule against autofocus is off by a pattern of
+  # paths (biome.jsonc) and what stands in for it reads pages
+  # (tests/lists-of-keys-test.py), so it is handed every page a pattern
+  # could match rather than the ones named here: a page the pattern matches
+  # that no list names is read all the same. Only a page of markup added,
+  # moved or changed, or the settings, runs the gate again for it.
+  markup = lib.fileset.toSource {
+    root = ../..;
+    fileset = lib.fileset.union ../../biome.jsonc (
+      lib.fileset.fileFilter (file: file.hasExt "html") ../..
+    );
+  };
 in
 pkgs.runCommandLocal "heads-are-the-kits"
   {
     env = {
       WEB_SKILL = "${../theme/web/skill}";
+      # Each redrawn page's markup by its name, read for its list of keys,
+      # which must ask to hold focus itself (tests/lists-of-keys-test.py).
+      # A name `pages` lacks is left out, for heads.py to say below that it
+      # is no live page: reading its markup here would end the evaluation
+      # before the gate could say so.
+      REDRAWN_PAGES = builtins.toJSON (
+        lib.genAttrs (lib.filter (name: pages ? ${name}) redrawn) (name: "${pages.${name}}")
+      );
+      AUTOFOCUS_TREE = "${markup}";
       PYTHONPATH = "${./tests}";
       PYTHONDONTWRITEBYTECODE = "1";
     };
@@ -227,7 +252,8 @@ pkgs.runCommandLocal "heads-are-the-kits"
     ${lib.concatMapStrings (fault: "echo ${lib.escapeShellArg fault} >&2\n") faults}
     ${lib.optionalString (faults != [ ]) "exit 1"}
     ${plainPython}/bin/python -m pytest -p no:cacheprovider --import-mode=importlib \
-      --basetemp="$TMPDIR/pytest" ${./tests}/heads-test.py ${./tests}/heads-redrawn-test.py
+      --basetemp="$TMPDIR/pytest" ${./tests}/heads-test.py ${./tests}/heads-redrawn-test.py \
+      ${./tests}/lists-of-keys-test.py
     ${plainPython}/bin/python ${./tests/heads.py} \
       ${lib.escapeShellArg "--waiting=${lib.concatStringsSep "," waitingForTheHead}"} \
       ${lib.escapeShellArg "--redrawn=${lib.concatStringsSep "," redrawn}"} ${

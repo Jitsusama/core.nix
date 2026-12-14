@@ -16,8 +16,9 @@ pragma Singleton
 // the shell asks whether he's at the machine: {"word":"still","since":S,
 // "said":N,"locked":L} once ten minutes have passed with no key, S his
 // last; or {"word":"here","since":T,"still_from":S,"said":N,"locked":L},
-// T his first key after such a stillness and S when it began, both 0 in a
-// shell that has seen none. Each time is in milliseconds since 1970. L is
+// T his first key after such a stillness and S when it began; a shell
+// that found no line from one before, as the first of a session does,
+// says T its own start and S 0. Each time is in milliseconds since 1970. L is
 // whether the lock is asked for or up as the line is said, Lock.qml's
 // `held`, the same word the want bell reads (shell.qml binds both); a
 // line without it, as a shell before this wrote, reads as not locked. A
@@ -47,6 +48,15 @@ pragma Singleton
 // or a key, says him here from then. Where no watcher keeps that mark, a
 // key between the two shells isn't seen, and his keys read still until
 // his next.
+//
+// A machine asleep runs no shell, so neither count of still minutes
+// passes and no line is said: a lid closed inside ten minutes of his last
+// key left him read as here from before it for as long as it stayed
+// closed and after, and a mark that he's away, said as he left, stood
+// through the next day's keys, which take it off only once he's been
+// back since after it. The line is said each minute, so each thing
+// heard is first weighed against when it was last said (`heard`): ten
+// minutes or more are a stillness from then.
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -65,26 +75,47 @@ Singleton {
     readonly property bool gone: Stillness.hourGone(all.state, said)
     // Whether a key has come since the last second with none. Not the
     // monitor's own word, which says no stillness for a shell's first
-    // second whether or not a key came in it.
+    // second whether or not a key came in it. It moves only once the
+    // key that moved it is weighed (`stilled`), so what reads it as it
+    // changes reads the word that key gave: the mark that he's away
+    // counts his keys by it (pieces/MarkedAway.qml), and read the
+    // word from before a sleep at the key that ended it (a council,
+    // 2026-12-14). A line gone unsaid forgets it (`heard`).
     property bool inUse: false
     // Whether the lock is asked for or up, which shell.qml binds to
     // Lock.qml's `held`. The line says it at each change, and keys in use
     // as it's let go say him here.
     property bool locked: false
     onLockedChanged: {
-        take(locked ? Stillness.locking(all, Date.now())
-            : Stillness.lettingGo(all, inUse, Date.now()));
+        heard(locked ? Stillness.locking : Stillness.letGo(inUse));
         say();
     }
 
+    // The line is written whatever the start found, and a start that
+    // found none says so in the journal once it is.
     Component.onCompleted: {
-        const was = Stillness.read(kept.text());
-        all = Stillness.begun(was ?? Stillness.unseen(), was?.word === "still");
-        say();
+        const begins = Stillness.started(Stillness.read(kept.text()), Date.now());
+        write(begins.all);
+        if (begins.said !== "") {
+            console.info(`still: ${begins.said}`);
+        }
     }
 
+    // Says the line again as it stands, weighed first as anything heard
+    // is: the minute's saying may be the first thing after a sleep, and
+    // said unweighed its line closed the gap a sleep is read from.
     function say(): void {
+        weigh();
         write(all);
+    }
+
+    // Weighs a line gone unsaid with nothing else heard, for a reader
+    // about to trust what is kept here: the mark that he's away counts
+    // his keys at its own minute's tick, which after a sleep may come
+    // before anything is heard here, and counted keys in use from
+    // before the lid closed (a council, 2026-12-14).
+    function weigh(): void {
+        heard(all => ({ all, said: "" }));
     }
 
     // Writes the line for `next` and only then keeps it and when it was
@@ -117,23 +148,61 @@ Singleton {
         console.info(`still: ${heard.said}`);
     }
 
+    // Everything heard comes through here, so that none is weighed
+    // before a sleep is: `what` answers what the thing heard gives, from
+    // what is kept and the time, once a line that went unsaid ten minutes
+    // or more has been taken as the stillness it was. The order is
+    // Stillness.js's (`heard`), which its cases hold; each of its steps
+    // is taken here as it comes, with nothing heard between them. A
+    // line that had gone unsaid then has keys in use forgotten: that
+    // was known from before the gap, where a lid closed on his last
+    // touch leaves it standing with nobody there. And the line is
+    // written where no step wrote it, so the gap is found once: left
+    // open, the next thing heard was weighed as the first after a
+    // sleep too, and a lock let go by his own keys said nobody here.
+    function heard(what: var): void {
+        const now = Date.now();
+        const woken = Stillness.gapped(said, now);
+        for (const step of Stillness.heard(all, said, now, what)) {
+            take(step);
+        }
+        if (!woken) {
+            return;
+        }
+        inUse = false;
+        if (Stillness.gapped(said, now)) {
+            write(all);
+        }
+    }
+
     // A second with no key, or a key after one. The first second without
     // one asks who's marked at the machine, where a stillness is owed a
     // look.
     function stilled(still: bool): void {
-        inUse = !still;
         if (!still) {
-            take(Stillness.keyed(all, Date.now()));
-        } else if (all.owed) {
+            heard(Stillness.keyed);
+        }
+        inUse = !still;
+        if (still && all.owed) {
             someone.reload();
         }
+    }
+
+    // Ten minutes with no key or pointer, as the compositor counts
+    // them, and the line said at once with it. Named here so that a
+    // check can stand it in after a sleep: weighed before the sleep,
+    // it began the stillness ten minutes before the waking, and the
+    // saying after it found a stillness already said and no sleep.
+    function tenStill(): void {
+        heard(Stillness.stilledTen);
+        say();
     }
 
     // Whether someone is marked at the machine, heard once that's asked.
     // A key come since has said what the look would, or waits on the lock.
     function settle(there: bool): void {
         if (quiet.isIdle) {
-            take(Stillness.marked(all, there, Date.now()));
+            heard((all, now) => Stillness.marked(all, there, now));
         }
     }
 
@@ -149,8 +218,7 @@ Singleton {
         respectInhibitors: false
         onIsIdleChanged: {
             if (isIdle) {
-                root.take(Stillness.stilledTen(root.all, Date.now()));
-                root.say();
+                root.tenStill();
             }
         }
     }
@@ -163,7 +231,7 @@ Singleton {
     Timer {
         interval: 600000
         running: root.locked
-        onTriggered: root.take(Stillness.lockedLong(root.all))
+        onTriggered: root.heard(all => Stillness.lockedLong(all))
     }
 
     // The line is said again each minute, so a reader can tell a shell

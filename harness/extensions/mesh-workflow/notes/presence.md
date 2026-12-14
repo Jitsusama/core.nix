@@ -75,7 +75,36 @@ cross as wants, a look is a want too, naming the same `kind`
 and `target`, so a reader of both folds them by those, and
 there the want rings. Known wrong: a parked session's looks
 stay as it last said them until it wakes, since no clock of
-its own runs. Its `code` is what its harness runs and whether
+its own runs. Its `toDos` are what it has waiting on the person
+for the quest it has loaded (`lib/mesh/presence-to-dos.ts`),
+said on every machine so a launcher elsewhere lists them from
+presences alone. Each has its `quest` and `id`, its `title`,
+`minutes`, whether it is `ready`, `said` (the number of its
+saying, which an answer names: its time, so it only grows
+and a settle and a raise again give none twice; 0 from
+before sayings were numbered), `done` and while it is not
+ready `readyBy` (each one word: `person`, `check`, or
+`signal:` and a signal's name; a check's command is never
+said, nor a file's path, said as `signal:file`), and where
+it has them `why`, `when`, `at`, `deadline`, `machine`,
+`steps` and `raisedAt`. A time that names no zone is placed
+as its machine reads it. When it was last checked is not
+said: it would write the presence anew each minute.
+A to-do is no want: it rings nothing. Those ready are said
+first and 16 at most; a reader takes one for each quest and
+id from the first 64 entries; an item out of shape is left
+out, and none is said of a quest kept home. A session says
+its loaded quest's alone, and one that ended says none: its
+list would stand as it last was, a settled item in it. They
+are said as a session starts, the moment `mesh_wait` changes
+one, and within a minute of anything else; a file that can't
+be read leaves what was said. Known wrong: no machine gives
+the reader its node yet, so one raised on a worker machine
+still reaches the person only by its steward's line or a
+look; what a session that ended or put its quest down had
+waiting is said by nobody until one takes its quest up;
+`mesh_wait` does not say when an item is left out for its
+shape. Its `code` is what its harness runs and whether
 it follows its install, as the reload workflow's follower says
 them over the bus (`lib/mesh/presence-code.ts`): `runs`, the
 version, a commit or the name of the folder it was loaded

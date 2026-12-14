@@ -33,7 +33,7 @@ import { fenceCensus } from "../../../../lib/internal/fence/fence-census.ts";
 import { censusHere } from "../../../../lib/internal/fence/fence-census-here.ts";
 import {
 	FENCE_HIDDEN,
-	HiddenUnread,
+	HiddenUntold,
 	type MachineHidden,
 } from "../../../../lib/internal/fence/fence-hidden.ts";
 import { foldersMadeFirst } from "../../../../lib/internal/fence/fence-home.ts";
@@ -139,6 +139,21 @@ describe("a command a sandbox wraps, handed no reading", () => {
 		expect(unnamed, "no config, no hide").not.toContain("tideline");
 	});
 
+	// A row's folder not there yet is made as the fence is laid, so the
+	// command finds it emptied and lays nothing at its name.
+	it("finds emptied a folder its home's config names that wasn't there, made first", () => {
+		const later = join(home, ".local/state/shoal");
+		lay(
+			JSON.stringify({
+				sections: { workplace: { hidden: [{ home: ".local/state/shoal/" }] } },
+			}),
+		);
+
+		expect(wrapped()).toContain(
+			["--tmpfs", later, "--remount-ro", later].map(quoted).join(" "),
+		);
+	});
+
 	it("doesn't run where that config can't be read", () => {
 		lay(BROKEN);
 		const text = wrapped();
@@ -221,7 +236,7 @@ describe("the fence itself, handed no rows", () => {
 	])("%s where that config can't be read", (_what, asked) => {
 		lay(BROKEN);
 
-		expect(asked).toThrow(HiddenUnread);
+		expect(asked).toThrow(HiddenUntold);
 	});
 });
 

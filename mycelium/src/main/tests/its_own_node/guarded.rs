@@ -147,3 +147,58 @@ fn a_dialled_ends_ask_reads_its_node_from_a_thread_a_runtime_sets_apart() {
         "each on a connection of its own, asking the one line"
     );
 }
+
+/// A socket under `dir`, made this account's alone as a node's
+/// folder is, where what listens takes no connection and has place
+/// for none waiting: its queue holds one, which is made here and
+/// kept with the listener for as long as what this gives stands.
+fn taking_none(dir: &Path) -> (PathBuf, impl Sized) {
+    use rustix::net::{AddressFamily, SocketAddrUnix, SocketType};
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let alone = std::fs::Permissions::from_mode(0o700);
+    std::fs::set_permissions(dir, alone).expect("a folder of its own");
+    let socket = dir.join("node.sock");
+    let listener =
+        rustix::net::socket(AddressFamily::UNIX, SocketType::STREAM, None).expect("a socket");
+    let named = SocketAddrUnix::new(&socket).expect("a path a socket can be named by");
+    rustix::net::bind(&listener, &named).expect("the socket is named");
+    rustix::net::listen(&listener, 0).expect("it listens");
+    let waits = UnixStream::connect(&socket).expect("the one connection its queue holds");
+    (socket, (listener, waits))
+}
+
+// What listens at a node's socket may take no connection, its queue
+// full: a node stopped where it stands, or one too busy to take
+// any. On Linux a connect there waits for as long as that lasts:
+// unbounded, the ask of the networks a node guards never ends, a
+// command's or a dialled end's, and a link's end holds every ask
+// after that one. Each of the two asks gives up on its connect as
+// it does on an answer, and reads that no node answered. A Mac
+// refuses such a connect at once, and reads the same.
+#[test]
+fn an_ask_gives_up_on_a_node_that_takes_no_connection_and_reads_no_answer() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (socket, _full) = taking_none(dir.path());
+    let brief = std::time::Duration::from_millis(200);
+    let (says, read) = std::sync::mpsc::channel();
+    let (account, asked_at, saying) = (accounts().0, socket.clone(), says.clone());
+    std::thread::spawn(move || {
+        let end = super::super::super::guarded_by_its_node(&asked_at, account, brief);
+        let _ = saying.send(("a dialled end", end));
+    });
+    std::thread::spawn(move || {
+        let command = super::super::super::guarded_by(&socket);
+        let _ = says.send(("a command", command));
+    });
+
+    for _ in 0..2 {
+        let (who, guarded) = read
+            .recv_timeout(PATIENCE)
+            .expect("each ask ends, though what listens takes no connection");
+        assert!(
+            !guarded.answered(),
+            "{who} reads no answer of a node that takes no connection"
+        );
+    }
+}

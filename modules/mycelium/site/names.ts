@@ -66,15 +66,30 @@ const cut = (text: string, room: number): string => {
 const STOPS = "...";
 
 /**
+ * How many characters of its name a cell says on the map: at rest; whole,
+ * where the keys are on it; and shorter, where it must be said and the
+ * longer finds no place.
+ */
+const SAID = { rest: 28, whole: 64, shorter: 20 } as const;
+
+/**
  * What tells a text's characters apart as a reader sees them: a letter
  * with its accent is one, and so are pictures joined as one, though each
  * is several of the units a string counts.
  */
 const SEEN = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
+/**
+ * A text whose every unit is a character of its own: Latin letters, plain
+ * or accented as one, digits and marks, none that joins the one before it.
+ * Most names are, and telling a text's characters apart costs enough that
+ * a fleet's names, each cut in several rooms at every drawing, showed it.
+ */
+const PLAIN = /^[\u0020-\u024f]*$/u;
+
 /** The characters of `text`, as a reader sees them. */
 const lettersOf = (text: string): string[] =>
-  Array.from(SEEN.segment(text), (each) => each.segment);
+  PLAIN.test(text) ? [...text] : Array.from(SEEN.segment(text), (each) => each.segment);
 
 /**
  * `text` in at most `room` characters: whole where it fits, else its words
@@ -94,13 +109,23 @@ const brief = (text: string, room: number): string => {
 };
 
 /**
- * Whether `words`, a name as the map would say it at rest, tells its cell
- * from another: whole, or cut to two words at the least before its stops.
- * One word and an ellipsis ("Sound...") says less than the mark's ring
- * and the foot's count do, so it is not worth the ground it takes.
+ * Whether `words`, the name `whole` as the map would say it at rest, tells
+ * its cell from another: whole, though it is one word or was written with
+ * stops of its own, or cut to two words at the least before its stops. One
+ * word and an ellipsis ("Sound...") says less than the mark's ring and the
+ * foot's count do, so it is not worth the ground it takes; but a name
+ * whose first word is longer than the cut holds has no word's end to be
+ * cut at, and is said cut inside that word sooner than never.
  */
-const telling = (words: string): boolean =>
-  !words.endsWith(STOPS) || words.slice(0, -STOPS.length).trim().split(SPACES).length > 1;
+const telling = (words: string, whole: string): boolean => {
+  if (words === whole || !words.endsWith(STOPS)) {
+    return true;
+  }
+  const said = words.slice(0, -STOPS.length).trim();
+  // Its first word as a cut would end on it: `cut` keeps that word whatever the room.
+  const first = cut(whole, 0);
+  return said.split(SPACES).length > 1 || lettersOf(first).length > lettersOf(said).length;
+};
 
 /**
  * Pi's own window title opens with its letter, and names the program and
@@ -326,4 +351,4 @@ const nameOf = (cell: Nameable): Name => {
 };
 
 export type { Name, NamedFrom };
-export { branchOf, brief, cut, nameOf, repoName, telling, wholeRepositoryOf };
+export { branchOf, brief, cut, nameOf, repoName, SAID, telling, wholeRepositoryOf };

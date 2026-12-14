@@ -33,6 +33,10 @@ rustPlatform.buildRustPackage {
       ../ready-rows/src
       ../secret-asks/Cargo.toml
       ../secret-asks/src
+      # How a case fills a pipe and reads it without waiting, which
+      # this daemon's cases of a standard error that takes no more
+      # share with the engine's.
+      ../secret-asks/tests/pipes
       ../terminal-kit/Cargo.toml
       ../terminal-kit/src
     ];

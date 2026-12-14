@@ -30,13 +30,22 @@
 //! the claim, as any link killed outright marks nothing, and one
 //! that ends where the claim can't be asked for. Both are ended by
 //! the next link let in, or by the node's next start.
+//!
+//! A drop is marked no earlier than its link was let in, where that
+//! is less than a keep ahead of it ([`store::mark_dropped`]), and a
+//! link is let in at the millisecond past its machine's last drop
+//! where that millisecond is less than a keep ahead of the clock
+//! ([`past_each_drop`]): a link let in after the clock was set back
+//! behind its machine's last drop, the millisecond past that drop
+//! less than a keep ahead, reads as standing while it does, and as
+//! dropped once it has.
 
 use std::io;
 use std::time::Duration;
 
 use super::successor::Told;
 use super::takeover::{self, Name, TAKEN_OVER_WITHIN};
-use super::{Asking, End, Ending, Housed, LOOK_EVERY, Starting, link_stands};
+use super::{Asking, End, Ending, Housed, KEEP_EVERY, LOOK_EVERY, Starting, link_stands, millis};
 use crate::facts::{Machine, Readiness};
 use crate::link::presence::heard::left::left_now;
 use crate::store::{self, Store};
@@ -168,10 +177,69 @@ impl<S: Store> Drop for Owed<S> {
             && stands_unmarked(&self.store, &self.machine)
         {
             let left = left_now();
-            let _ = self.store.mark_ended(&self.machine, left);
+            let _ = store::mark_dropped(&self.store, &self.machine, left);
             self.housed.drops(&self.store, &self.machine, left);
         }
     }
+}
+
+/// The time a link with `machine` is let in at, where the clock reads
+/// `from`: `from` itself, or the millisecond past the latest drop of
+/// its link where that drop is marked at `from` or after, by a clock
+/// set back since or by a leaving stamped ahead ([`left_now`]), and
+/// that millisecond is less than a keep ([`KEEP_EVERY`]) past
+/// `from`, so the link let in reads as standing ([`link_stands`]).
+/// The store says how many links dropped since a time
+/// ([`Store::endings`]) and not when the last did, so what lies
+/// between `from` and a keep past it is halved down to the first
+/// time with no drop since: eighteen counts at most, and one
+/// wherever no drop is marked at `from` or after.
+///
+/// The lead is held under a keep because a link let in ahead of the
+/// clock is read as linked ahead of it too ([`store::last_linked`]),
+/// a keep ahead is the most a machine named as standing may be
+/// ([`super::links_standing`]), and a drop is held to a letting in
+/// less than a keep ahead of it ([`store::mark_dropped`]).
+///
+/// KNOWN WRONG. Where the millisecond past the latest drop is a keep
+/// or more past `from`, the link is let in at `from` and reads as
+/// dropped for as long as it stands, with no line said. A node
+/// stamps each leaving past the last ([`left_now`]), so where its
+/// last leaving was stamped that far ahead of its clock as set
+/// back, each drop it marks at a leaving is ahead of the clock
+/// too, and each link let in after one reads so, until the clock
+/// is within a keep of the stamp. A link let in ahead misleads what
+/// weighs marks against the clock, by its lead at most. A node begun
+/// inside the lead reads the link as let in since it began, for
+/// its run (`take::started::linked_since`, the node's `as_heard`,
+/// `Unnamed::leaves_out`). A stub told of a session of the machine
+/// stands the lead and two looks longer than its drop gives it, a
+/// hold and two looks at most ([`super::stubs`]): the machine is
+/// marked out of reach by the clock, behind the letting in, which
+/// reads there as a link back. But a node that stops more than a
+/// look inside the lead, the link standing, or is killed and begun
+/// again so, marks the machine out of reach from the letting in
+/// ([`store::stop_seeing_out_of_reach`],
+/// [`store::out_of_reach_of_unclaimed`]), ahead of its clock, and
+/// a stub of one of its sessions stands not at all. And the link's
+/// drop, marked at its letting in, counts as one since a time
+/// ([`Store::endings`]) for the lead longer, to what asks whether
+/// the link dropped lately.
+pub(super) fn past_each_drop(store: &impl Store, machine: &str, from: i64) -> i64 {
+    let dropped_since = |at: i64| store.endings(machine, at) > 0;
+    let (mut marked, mut clear) = (from, from.saturating_add(millis(KEEP_EVERY) - 1));
+    if !dropped_since(marked) || dropped_since(clear) {
+        return from;
+    }
+    while clear - marked > 1 {
+        let between = marked + (clear - marked) / 2;
+        if dropped_since(between) {
+            marked = between;
+        } else {
+            clear = between;
+        }
+    }
+    clear
 }
 
 /// Whether `machine` reads as linked with no drop marked: a link was
@@ -207,7 +275,7 @@ impl<S: Store> End<S> {
         }
         // A handover is the link's work done, so only a drop counts as one.
         if !handed_over {
-            let _ = self.store.mark_ended(&self.other, left);
+            let _ = store::mark_dropped(&self.store, &self.other, left);
         }
         self.housed.drops(&self.store, &self.other, left);
         result

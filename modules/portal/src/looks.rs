@@ -28,12 +28,15 @@ use terminal_kit::layout::one_line;
 use crate::cells;
 
 pub mod answer;
+pub mod asked;
 mod here;
+mod kind;
 pub mod offers;
 mod web;
 pub mod whole;
 
 pub use answer::Answer;
+pub use kind::Kind;
 pub use offers::Offers;
 use web::{on_the_web, plain};
 pub use whole::Whole;
@@ -51,35 +54,6 @@ const TEXT_MOST: usize = 32_000;
 /// The most looks a session says stand, as the harness holds them:
 /// a presence that lists more is read no further.
 const STANDING_MOST: usize = 16;
-
-/// What a look points at.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// A pull request, on the web.
-    Pull,
-    /// Any other page on the web.
-    Page,
-    /// A file whose words the want carries.
-    File,
-    /// A file on the machine the portal runs on, where its session
-    /// runs too: its path names the file itself.
-    Here,
-    /// Something on the session's own machine that the want carries
-    /// nothing of: a path, a diff or a terminal there.
-    There,
-}
-
-impl Kind {
-    pub fn word(self) -> &'static str {
-        match self {
-            Self::Pull => "pull request",
-            Self::Page => "page",
-            Self::File => "file",
-            Self::Here => "file on this machine",
-            Self::There => "on its machine",
-        }
-    }
-}
 
 /// One thing a session points him at, as the node says it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -354,6 +328,7 @@ pub fn said(look: &Look) -> String {
             "nothing here opens a file's words: they are whole beside the list".to_owned()
         }
         Kind::There => "nothing to open here: it's on its cell's machine".to_owned(),
+        Kind::Asked => "nothing to go to: the cell that asks is gone".to_owned(),
     }
 }
 
@@ -369,7 +344,7 @@ pub fn opens(look: &Look) -> Option<&str> {
     let opens = match look.kind {
         Kind::Pull | Kind::Page => plain(target),
         Kind::Here => here::holds(target),
-        Kind::File | Kind::There => false,
+        Kind::File | Kind::There | Kind::Asked => false,
     };
     let fits = target.chars().count() <= crate::opener::MOST;
     (opens && fits).then_some(target)
@@ -636,7 +611,7 @@ mod tests {
     /// A session's record cut to some fields as the node cuts one:
     /// its key and its kind, and what stands at each path of
     /// dotted steps, whole.
-    fn cut_to(record: &Value, fields: &[&str]) -> Value {
+    pub(super) fn cut_to(record: &Value, fields: &[&str]) -> Value {
         let mut kept = json!({"key": record["key"], "kind": record["kind"]});
         for field in fields {
             let held = field.split('.').fold(record, |held, step| &held[step]);

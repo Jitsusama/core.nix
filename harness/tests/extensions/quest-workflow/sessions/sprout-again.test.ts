@@ -173,7 +173,6 @@ async function start(
 		await startSprouted(state, pi, ctx, {
 			create: (params) => create(state, pi, ctx, { ...params, url: undefined }),
 			load: (id) => load(state, pi, ctx, { action: "load", id }),
-			run: async () => ({ code: 0, stdout: "", stderr: "" }),
 		});
 	} else {
 		hushReplayedSprout(

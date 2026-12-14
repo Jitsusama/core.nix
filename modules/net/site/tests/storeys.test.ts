@@ -14,7 +14,7 @@ it("the storeys go top floor first, each device on the point it hangs from, by n
   assert.deepEqual(
     house.storeys.map((storey) => [storey.point.name, names(storey.devices)]),
     [
-      ["Upstairs", ["Hall printer", "kestrel", "Office display"]],
+      ["Upstairs", ["Hall printer", "kestrel", "Office"]],
       ["Main floor", ["<b>Den</b> TV", "tern"]],
       ["Basement", ["Closet switch", "wren"]],
     ],
@@ -60,7 +60,7 @@ it("with no cable to the modem net gives no way out, and each device stands on i
   assert.deepEqual(
     house.storeys.map((storey) => [storey.point.name, names(storey.devices)]),
     [
-      ["Upstairs", ["Hall printer", "kestrel", "Office display"]],
+      ["Upstairs", ["Hall printer", "kestrel", "Office"]],
       ["Main floor", ["<b>Den</b> TV", "tern"]],
       ["Basement", ["Closet switch", "wren"]],
     ],

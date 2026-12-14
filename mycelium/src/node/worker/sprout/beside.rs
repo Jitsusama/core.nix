@@ -14,7 +14,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tokio::net::unix::OwnedWriteHalf;
 
-use super::super::super::{Shared, cut, shown_by, write};
+use super::super::super::{Shared, cut, no_repository, shown_by, write};
 use super::super::{Reply, Said, own, reads};
 use super::Sprouting;
 use crate::declared::Kind;
@@ -35,6 +35,9 @@ pub(super) enum Begins {
     /// On this machine, with no repository: below no tree, in a folder
     /// of its own the node makes ([`crate::node::no_repository`]).
     Own,
+    /// On the worker machine named, beside this one, with no
+    /// repository: in a folder of its own that machine makes.
+    OwnBeside(String),
 }
 
 /// What a machine lacks to be a room beside this one that a sprout
@@ -126,12 +129,12 @@ impl Known {
 
     /// The rooms beside this one that a sprout here may name
     /// ([`Self::lacks`]), in the order of their names.
-    fn rooms<S: Store>(&self, shared: &Shared<S>) -> Vec<String> {
-        let room = |one: &&String| self.lacks(shared, one).is_none();
-        self.reached.iter().filter(room).cloned().collect()
+    fn worker_machines<S: Store>(&self, shared: &Shared<S>) -> Vec<String> {
+        let lacks_nothing = |one: &&String| self.lacks(shared, one).is_none();
+        self.reached.iter().filter(lacks_nothing).cloned().collect()
     }
 
-    /// What `room` lacks to be a room beside this one that a sprout
+    /// What `named` lacks to be a room beside this one that a sprout
     /// here may name, the first of them, or nothing where it is one:
     /// a machine other than this and the one kept as having made it,
     /// which is its home whatever it declares; whose record declares
@@ -140,8 +143,8 @@ impl Known {
     /// ends it, its asker told it sprouted; that is told from a
     /// machine a person works at ([`Self::unproved`]); and that a
     /// link here reaches now.
-    fn lacks<S: Store>(&self, shared: &Shared<S>, room: &str) -> Option<Lacks> {
-        if room == shared.machine {
+    fn lacks<S: Store>(&self, shared: &Shared<S>, named: &str) -> Option<Lacks> {
+        if named == shared.machine {
             // Said with what does work from where the asker stands.
             return Some(Lacks::told(match self.asks {
                 Asks::Sprout => {
@@ -151,13 +154,13 @@ impl Known {
                 Asks::Run => "it is this machine, where its session runs a command itself",
             }));
         }
-        if self.maker.as_deref() == Some(room) {
+        if self.maker.as_deref() == Some(named) {
             return Some(Lacks::told(format!(
                 "it made {}, whose home it is and no room beside it",
                 shared.machine
             )));
         }
-        let Some(record) = self.machines.iter().find(|one| one.name == room) else {
+        let Some(record) = self.machines.iter().find(|one| one.name == named) else {
             return Some(Lacks::told("this node keeps no record of such a machine"));
         };
         let declares = record.declared.as_ref();
@@ -172,7 +175,7 @@ impl Known {
         if let Some(unproved) = self.unproved(shared, record) {
             return Some(unproved);
         }
-        if !self.reached.iter().any(|one| one == room) {
+        if !self.reached.iter().any(|one| one == named) {
             return Some(Lacks::told("no link here reaches it now"));
         }
         None
@@ -379,7 +382,7 @@ pub(in crate::node::worker) fn said_looser<S>(
 /// opening nothing of the person's over a link its key proved, and
 /// one its maker's record names declares that fence opening nothing
 /// ([`Known::lacks`]); and here, where this machine is such a room
-/// ([`is_a_room`]) and its agent fence opens nothing of the person's
+/// ([`is_a_worker_machine`]) and its agent fence opens nothing of the person's
 /// ([`Shared::opens_nothing`]). Only a hold this node itself says it
 /// started looser than strict sprouts so ([`said_looser`]), so no
 /// lane is looser than its asker's: any other sprouts strict here,
@@ -416,7 +419,7 @@ pub(super) fn fenced_as<S: Store>(
              launcher it declares starts it",
             shared.machine
         )),
-        Ok(()) if !is_a_room(shared) => Some(format!(
+        Ok(()) if !is_a_worker_machine(shared) => Some(format!(
             "no word of {} or its node tells a room",
             shared.machine
         )),
@@ -451,7 +454,7 @@ pub(super) fn fenced_as<S: Store>(
 /// a lane below a fenced hold there began in the agent fence among
 /// that person's things (our council 000132).
 /// A declaration that can't be read says no such thing.
-fn is_a_room<S: Store>(shared: &Shared<S>) -> bool {
+fn is_a_worker_machine<S: Store>(shared: &Shared<S>) -> bool {
     shared.processes.is_unattended()
         || shared.reads_its_maker().is_ok()
         || crate::declared::kept(&shared.declared).is_some_and(|said| {
@@ -459,7 +462,7 @@ fn is_a_room<S: Store>(shared: &Shared<S>) -> bool {
         })
 }
 
-/// What `room` lacks to be a room beside this one that what `asks`
+/// What `named` lacks to be a room beside this one that what `asks`
 /// here may name ([`Known::lacks`]), with the rooms it could be, or
 /// nothing where it is one. What only this node's log is told of why
 /// is said there.
@@ -469,17 +472,17 @@ fn is_a_room<S: Store>(shared: &Shared<S>) -> bool {
 /// Where which machine made this one can't be read ([`Known::of`]).
 pub(in crate::node::worker) fn lacking<S: Store>(
     shared: &Shared<S>,
-    room: &str,
+    named: &str,
     asks: Asks,
 ) -> Result<Option<(String, String)>, String> {
     let known = Known::of(shared, asks)?;
-    let Some(Lacks { told, logged }) = known.lacks(shared, room) else {
+    let Some(Lacks { told, logged }) = known.lacks(shared, named) else {
         return Ok(None);
     };
     if let Some(logged) = logged {
         said!("{logged}");
     }
-    let beside = known.rooms(shared);
+    let beside = known.worker_machines(shared);
     let could_be = if beside.is_empty() {
         "no such room is in reach".to_owned()
     } else {
@@ -494,8 +497,10 @@ pub(in crate::node::worker) fn lacking<S: Store>(
 /// nothing so named ([`super::asks_none`]); or, where it names
 /// a room beside this one ([`Known::lacks`]), in a tree that room cuts for
 /// the zone it names, since the hold's tree isn't there and a folder
-/// named there could be another session's. Its own machine named
-/// with no zone is where it begins with none named, so it is taken as
+/// named there could be another session's. A zone that is the word
+/// for no repository names none: the lane begins there in a folder
+/// of its own that machine makes. Its own machine named with no
+/// zone is where it begins with none named, so it is taken as
 /// that: the person saw a session name its own room on 11 December
 /// 2026 and be refused, where the ask naming none began there.
 /// Refused in a line where it names a machine that is no such room,
@@ -507,8 +512,8 @@ pub(super) fn begins<S: Store>(
     hold: &str,
     asked: &Sprouting,
 ) -> Result<Begins, String> {
-    let here = |room: &&str| *room == shared.machine && asked.zone.is_none();
-    let Some(room) = asked.on.as_deref().filter(|room| !here(room)) else {
+    let here = |named: &&str| *named == shared.machine && asked.zone.is_none();
+    let Some(named) = asked.on.as_deref().filter(|named| !here(named)) else {
         if asked.zone.is_some() {
             return Err(format!(
                 "a sprout names a zone only on a room beside {}, which cuts a tree for it, \
@@ -532,27 +537,31 @@ pub(super) fn begins<S: Store>(
     // Judged before the machine it names, so a hold that sprouts
     // nothing beside is told that, and nothing of the machines here.
     fenced_as(shared, hold, true)?;
-    if let Some((lacks, could_be)) = lacking(shared, room, Asks::Sprout)? {
+    if let Some((lacks, could_be)) = lacking(shared, named, Asks::Sprout)? {
         return Err(format!(
-            "{room:?} is no room beside {} that a sprout here may name, since {lacks}, so \
+            "{named:?} is no room beside {} that a sprout here may name, since {lacks}, so \
              {hold} sprouts nothing there: {could_be}",
             shared.machine
         ));
     }
     if asked.folder.is_some() {
         return Err(format!(
-            "a sprout on {room} names no folder, since {hold}'s tree isn't there: it names \
-             a zone, which {room} cuts a tree of its own for"
+            "a sprout on {named} names no folder, since {hold}'s tree isn't there: it names \
+             a zone, which {named} cuts a tree of its own for"
         ));
+    }
+    let none = no_repository::is_the_word(asked.zone.as_deref());
+    if let Some(on) = asked.on.clone().filter(|_| none) {
+        return Ok(Begins::OwnBeside(on));
     }
     match asked.zone.as_deref().filter(|zone| cut::is_a_zone(zone)) {
         Some(zone) => Ok(Begins::Beside {
-            room: room.to_owned(),
+            room: named.to_owned(),
             zone: zone.to_owned(),
         }),
         None => Err(format!(
-            "a sprout on {room} names a zone, a path of plain parts within its checkout, \
-             which {room} cuts a tree of its own for, so {hold} sprouts nothing there"
+            "a sprout on {named} names a zone, a path of plain parts within its checkout, \
+             which {named} cuts a tree of its own for, so {hold} sprouts nothing there"
         )),
     }
 }
@@ -646,13 +655,13 @@ async fn end_started<S: Store>(
     // Read once: what it names this cell and what it names alone,
     // below, are of one reading of the book.
     let booked = shared.starts.starters();
-    let its = |room: &String| {
-        let starter = booked.of(room, held);
+    let its = |on: &String| {
+        let starter = booked.of(on, held);
         starter.is_some_and(|one| one.eq_ignore_ascii_case(&address))
-            && shared.starts.sprouted(room).get(held) == Some(&below)
+            && shared.starts.sprouted(on).get(held) == Some(&below)
     };
     let landed = Some(held).filter(|id| super::is_an_id(id));
-    let Some(room) = landed
+    let Some(on) = landed
         .and_then(|id| shared.starts.landed_on(id))
         .filter(its)
     else {
@@ -678,30 +687,30 @@ async fn end_started<S: Store>(
     // claim it (KP0L6A, f67a8843).
     let sessions = shared.lock().state.sessions();
     let alone = booked.but_shared(crate::node::claims(&sessions));
-    if alone.of(&room, held).is_none() {
+    if alone.of(&on, held).is_none() {
         said!(
-            "{address} in {below} asked to end {held} on {room}, refused: {}, so only the \
+            "{address} in {below} asked to end {held} on {on}, refused: {}, so only the \
              person ends it",
-            crate::node::claimants(&sessions, &room, held)
+            crate::node::claimants(&sessions, &on, held)
         );
         return Err(format!(
-            "{held} is held on {room}, and more than one session there claims it, so this \
+            "{held} is held on {on}, and more than one session there claims it, so this \
              node's book can't say which of them {address} started, and nothing is ended: \
              only the person ends it, from a machine they work on"
         ));
     }
-    if room == shared.machine {
+    if on == shared.machine {
         let ending = super::ends_with::for_its_starter(shared, (&address, &below), held).await?;
         let held = held.to_owned();
         return Ok(Ended {
-            machine: room,
+            machine: on,
             held,
             ending,
         });
     }
-    said!("{address} in {below} asks {room} to end {held}, whose start it is");
+    said!("{address} in {below} asks {on} to end {held}, whose start it is");
     let by = Asker::Starter(address.clone());
-    match shared.ask_end(&room, held, by).await {
+    match shared.ask_end(&on, held, by).await {
         Ok(Response::Ended {
             machine,
             held: ended,
@@ -710,25 +719,25 @@ async fn end_started<S: Store>(
             // An end this node relayed is no loss to tell its cell of:
             // the one it asked, where its room answers of that hold.
             // Its word of another hold is noted of neither.
-            if !shared.lost.end_answered((&room, held), (&machine, &ended)) {
-                said!("{room} answered {address} in {below} of another hold than {held}, refused");
-                return Err(crate::node::ended::answered_another(&room, held));
+            if !shared.lost.end_answered((&on, held), (&machine, &ended)) {
+                said!("{on} answered {address} in {below} of another hold than {held}, refused");
+                return Err(crate::node::ended::answered_another(&on, held));
             }
-            said!("{room} ended {held} for {address} in {below}, {ending:?}");
+            said!("{on} ended {held} for {address} in {below}, {ending:?}");
             Ok(Ended {
-                machine: room,
+                machine: on,
                 held: held.to_owned(),
                 ending,
             })
         }
         // Nothing else is answered as an end ([`Shared::ask_end`]).
         Ok(_) | Err(Unended::NoEnd) => {
-            said!("{room} answered the end of {held} for {address} with no end");
-            Err(Unended::NoEnd.to_a_session(&room, held))
+            said!("{on} answered the end of {held} for {address} with no end");
+            Err(Unended::NoEnd.to_a_session(&on, held))
         }
         Err(why) => {
-            let told = why.to_a_session(&room, held);
-            said!("{room} didn't end {held} for {address}: {told}");
+            let told = why.to_a_session(&on, held);
+            said!("{on} didn't end {held} for {address}: {told}");
             Err(told)
         }
     }
@@ -778,9 +787,9 @@ pub(super) async fn present<S: Store>(
         started.address = shared.its_own(&started, shown);
         return Ok(started);
     }
-    let (room, held) = (&started.machine, &started.held);
+    let (on, held) = (&started.machine, &started.held);
     let shown = format!(
-        "it started on {room} as {held}, but no session of it was present within {} \
+        "it started on {on} as {held}, but no session of it was present within {} \
          seconds: it may yet be, so asking again under its name waits again, and \
          `mycelium holds {held} end` ends it",
         PRESENT_WITHIN.as_secs()

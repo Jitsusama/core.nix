@@ -59,6 +59,10 @@ mod garbage;
 mod garbage_delete;
 mod generations;
 mod git;
+#[cfg(target_os = "linux")]
+mod giving_way;
+#[cfg(target_os = "linux")]
+mod giving_way_steps;
 mod holders;
 #[cfg(target_os = "linux")]
 mod holders_by_night;

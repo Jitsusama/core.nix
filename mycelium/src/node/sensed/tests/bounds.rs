@@ -101,16 +101,16 @@ async fn the_sixteenth_machine_past_its_share_in_an_hour_is_said_as_the_last() {
     let machines = reached(&shared, 17);
     let many = terns(1024);
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
-    // `room` asks of a thread, then of 1,024 changes, past its share.
-    let refused = |room: &str| {
-        asks_as(&shared, room, "threads", &[THREAD], 0).expect("it asks of one thread");
-        let why = asks_as(&shared, room, "changes", &many, 0);
+    // `machine` asks of a thread, then of 1,024 changes, past its share.
+    let refused = |machine: &str| {
+        asks_as(&shared, machine, "threads", &[THREAD], 0).expect("it asks of one thread");
+        let why = asks_as(&shared, machine, "changes", &many, 0);
         assert_eq!(why.expect_err("one too many"), SHARE);
     };
     let before = crate::lines::said().len();
 
-    for room in &machines {
-        refused(room);
+    for machine in &machines {
+        refused(machine);
     }
 
     let said = said_of(before, "asked what a room senses");
@@ -145,8 +145,8 @@ async fn a_machine_past_its_share_and_the_machines_bound_at_once_is_told_its_sha
     let shared = of_two_sources(dir.path());
     let many = terns(1024);
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
-    for room in ["wren", "heron", "dipper", "plover"] {
-        told_to(&shared, room, &many, 0);
+    for machine in ["wren", "heron", "dipper", "plover"] {
+        told_to(&shared, machine, &many, 0);
     }
     let before = crate::lines::said().len();
 
@@ -201,8 +201,8 @@ async fn the_machines_bound_says_what_of_the_ask_is_open_and_whose_place_it_woul
     let shared = asked_by_its_link(dir.path());
     let many = terns(1024);
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
-    for room in ["wren", "heron", "dipper"] {
-        told_to(&shared, room, &many, 0);
+    for machine in ["wren", "heron", "dipper"] {
+        told_to(&shared, machine, &many, 0);
     }
     told_to(&shared, "plover", &many[..1018], 0);
     told_to(&shared, "siskin", &many[..2], 0);
@@ -280,8 +280,8 @@ async fn an_ask_refused_at_the_machines_bound_leaves_its_machines_last_standing_
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
     // Four rooms ask of 4,094 between them, and siskin of two
     // changes none of them asks of.
-    for room in ["wren", "heron", "dipper"] {
-        told_to(&shared, room, &many[..1024], 0);
+    for machine in ["wren", "heron", "dipper"] {
+        told_to(&shared, machine, &many[..1024], 0);
     }
     told_to(&shared, "plover", &many[..1022], 0);
     told_to(&shared, "siskin", &many[1024..1026], 0);

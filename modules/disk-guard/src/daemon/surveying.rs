@@ -3,13 +3,14 @@
 
 use super::quest_trees::{held_trees, mark_lived, pinned_trees, spent_trees};
 use super::revived::{GaveUp, judged};
-use super::{Guard, Why};
-use crate::band::Thresholds;
+use super::{Guard, Why, held_off};
+use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
 use crate::config::{Config, Source};
 use crate::disk_reads::{Walk, Walked};
+use crate::giving_way::{Elsewhere, GivingWay, beside};
 use crate::holders::Taken;
-use crate::host::{Elsewhere, FRESH, Scan};
+use crate::host::{FRESH, Scan};
 use crate::journal::Line;
 use crate::pass::{Acted, End, Goal, Outcome, Report};
 use crate::plan::Class;
@@ -201,6 +202,23 @@ pub(super) fn teaches_pass_length(goal: Goal, why: Why, report: &Report) -> bool
 /// Whether a delete failed for garbage that came alive since the listing.
 pub(super) fn stale(outcome: &Outcome) -> bool {
     matches!(outcome, Outcome::Failed(why) if garbage::stale(why))
+}
+
+/// Whether a pass run for `why`, aimed at `aimed` on a disk measured
+/// in `measured`, gives way to a writers' hold begun since it started:
+/// where a hold that stood would have kept it from starting, so each
+/// is judged as its own gate judges it. A step keeps a reach, an
+/// upkeep and the garbage's own off by the disk as measured, whatever
+/// band a forecast aims the reach at; an account's collect is kept off
+/// by the band it asked in; producers with news and an ended tree's
+/// wait for any hold; and a clear somebody asked for heeds none.
+pub(super) fn heeds(why: Why, aimed: Band, measured: Band) -> bool {
+    match why {
+        Why::Clear => false,
+        Why::Producers | Why::Ended => true,
+        Why::Collect => held_off(true, aimed),
+        Why::Reach | Why::Upkeep | Why::Garbage => held_off(true, measured),
+    }
 }
 
 /// When upkeep was last done, and whether it went unheard, once one more
@@ -478,20 +496,42 @@ impl Guard {
     }
 
     /// The watched filesystems but `device`'s, as their last measure left
-    /// them, for a pass there to give way to.
+    /// them and with whether a writer stands frozen for each, for a pass
+    /// there to give way to.
     pub(super) fn elsewhere(&self, device: u64) -> Vec<Elsewhere> {
-        self.watched
+        let others = self
+            .watched
             .iter()
             .filter(|&(&other, _)| other != device)
             .filter_map(|(_, watched)| {
-                let space = watched.space?;
-                Some(Elsewhere {
-                    path: watched.path.clone(),
-                    thresholds: Thresholds::new(&self.config.bands, space.total),
-                    band: watched.band,
-                })
-            })
-            .collect()
+                let bands = Thresholds::new(&self.config.bands, watched.space?.total);
+                Some((watched.path.clone(), bands, watched.band))
+            });
+        beside(others, &self.memory.frozen)
+    }
+
+    /// What a pass in `band` on `device`, run for `why` from the
+    /// monotonic time `now`, gives way to: another disk grown short of
+    /// room, a thaw, and a writers' hold where one would have kept the
+    /// pass from starting. A clear somebody asked for finishes, resting
+    /// no more: its ask is spent whatever its pass did, and no hold
+    /// keeps it off. Beside another disk and a thaw a pass is as short
+    /// of room as the worse of its aim and its disk: the garbage's own
+    /// aims as upkeep does on a disk of any band, and gives way to
+    /// neither on a nearly full one. A hold it heeds as [`heeds`] says.
+    pub(super) fn gives_way(&self, now: f64, device: u64, band: Band, why: Why) -> GivingWay {
+        let measured = (self.watched.get(&device)).map_or(band, |watched| watched.band);
+        let measure = std::sync::Arc::clone(&self.measure);
+        let giving = GivingWay::new(band.max(measured), self.elsewhere(device))
+            .measured_by(Box::new(move |path| measure(path)));
+        if why == Why::Clear {
+            return giving.finishing();
+        }
+        if !heeds(why, band, measured) {
+            return giving;
+        }
+        let looks = self.looks_for_holds(now);
+        giving.heeding(Box::new(move || looks.held()))
     }
 
     /// Whether a pass, with the system daemon unheard, kept something only

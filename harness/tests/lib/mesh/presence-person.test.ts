@@ -8,6 +8,9 @@ import {
 	personSaid,
 	personToSay,
 	seatsSaying,
+	spokeKept,
+	spokeNow,
+	spokenSaid,
 } from "../../../lib/mesh/presence-person.ts";
 
 const LEFT = "2026-12-11T08:00:00.000Z";
@@ -93,5 +96,54 @@ describe("the seats on other machines that say the person's word", () => {
 				{ session: "seat-1", machine: "room-a" },
 			]),
 		).toEqual([]);
+	});
+});
+
+describe("when a presence says its person last wrote", () => {
+	const NOW = Date.parse("2026-12-11T12:00:00.000Z");
+	const EARLY = "2026-12-11T08:00:00.000Z";
+	const LATER = "2026-12-11T09:30:00.000Z";
+
+	it("moves to a later time alone, and says they wrote with no time known", () => {
+		const wrote = spokeNow(spokeKept(undefined, NOW), undefined, NOW);
+		expect(wrote).toEqual({ driven: true });
+		const dated = spokeNow(wrote, Date.parse(EARLY), NOW);
+		expect(dated).toEqual({ driven: true, spoken_at: EARLY });
+		const moved = spokeNow(dated, Date.parse(LATER), NOW);
+		expect(moved, "a later line").toEqual({ driven: true, spoken_at: LATER });
+		expect(spokeNow(moved, Date.parse(EARLY), NOW), "an earlier line").toBe(
+			moved,
+		);
+		expect(spokeNow(moved, undefined, NOW), "a line with no time").toBe(moved);
+		expect(spokeNow(moved, Number.NaN, NOW), "a time that is none").toBe(moved);
+		expect(spokeNow(moved, -9e15, NOW), "a time no date holds").toBe(moved);
+	});
+
+	// A time moves later alone, so one a fast clock gave would stand
+	// until the clock passed it, the session first in any list by it.
+	it("says a time to the whole second, and never one ahead of the clock", () => {
+		const wrote = spokeKept(undefined, NOW);
+		expect(spokeNow(wrote, Date.parse(EARLY) + 999, NOW).spoken_at).toBe(EARLY);
+		expect(
+			spokeNow(wrote, NOW + 3_600_000, NOW).spoken_at,
+			"a line a fast clock dated",
+		).toBe("2026-12-11T12:00:00.000Z");
+		expect(
+			spokeKept({ driven: true, spoken_at: "2026-12-12T12:00:00.000Z" }, NOW),
+			"a time kept from a fast clock",
+		).toEqual({ driven: true, spoken_at: "2026-12-11T12:00:00.000Z" });
+	});
+
+	it("carries on from the presence before it, held to its shape", () => {
+		expect(spokeKept({ driven: true, spoken_at: LATER }, NOW)).toEqual({
+			driven: true,
+			spoken_at: LATER,
+		});
+		expect(spokeKept({ spoken_at: "this morning" }, NOW)).toEqual({
+			driven: false,
+		});
+		expect(spokenSaid(LATER)).toEqual({ spoken_at: LATER });
+		expect(spokenSaid("2026-12-11T09:30:00"), "no zone").toEqual({});
+		expect(spokenSaid(Date.parse(LATER)), "a number").toEqual({});
 	});
 });

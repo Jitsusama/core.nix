@@ -827,6 +827,73 @@ machine holds each file the worker does, so it ends `behind` where the
 worker holds a harness log or a file past 16 MiB, though the rest is
 here.
 
+A worker machine's node shares of itself each live quest kept there
+that was never shared, so none stays there for want of a session's
+ask. On each link to the machine kept as having made it, it walks its
+quests' folder once what that maker shares was heard on the link, or
+ten minutes after the link's first look where the maker says nothing
+of it, and again each ten minutes while that link stands. It waits for
+that word so a record kept there with no ledger, of a quest the maker
+shares with it, is taken up as the maker's and moves aside for the
+maker's copy before a walk could share it as the worker's own. A walk
+takes each name in the folder shaped as a quest's id whose record is a
+folder, never a link to one, of which the node keeps no ledger, no
+mark of a person's stop and no line of a share once stopped. It walks
+only where its record of that maker was laid as the machine was made:
+one kept on the maker's own first word, or whose mark can't be looked
+for, is read as none, as a start and a run read it, and the walk
+shares nothing. It comes to the quests the newest id first, an id
+opening with the day its quest was made, and shares each as a
+session's ask through the worker socket shares one, a quest above it
+there that was never shared either going first. A walk shares eight at
+most and judges sixteen, those refused among them. One that stops for
+having shared eight begins the next at the newest again, those it
+shared having left the list; one that stops for having judged sixteen
+has the next begin past the last quest it came to, so on a link that
+stands those refused keep no other from its turn. One refused keeps no
+ledger and is judged again when a walk comes to it. Where the folder
+can't be listed, or what is kept of one quest can't be looked for, the
+walk shares nothing: not knowing is not never shared. What a walk says
+goes to the log of the process that carries the worker's end of the
+link; where the maker dialled, that is the maker's log, behind `link
+to WORKER:`. It says each quest shared; each refused, or failed by a
+file of the machine's own, eight by name and then once that there are
+more; a walk that shared nothing, and why; and the quests left for
+having ended, eight by name and the rest counted. All but the first
+are said once in six walks of one link while they hold, an hour apart
+at the least, and a link made anew says them again.
+
+Known wrongs of that walk. Its turn, what it has said and its first
+walk are a standing link's alone: a link made anew walks once it heard
+what its maker shares, begins at the newest and says again what holds,
+so a link remade each minute walks and says each minute, and where
+sixteen of the newest are refused a link remade before its second walk
+comes to no other; a link whose maker says nothing of what it shares,
+and that stands under ten minutes, never walks. After eight shared the
+next walk begins at the newest, so quests refused that are newer than
+a backlog are judged again between each eight shared, sixteen a walk.
+The maker takes up 64 quests a worker began that stand there at once,
+and a place frees only as such a quest ends: a worker keeping more
+live quests than that has the newest at its first walks taken up, and
+each quest made after waits, one a session asks for among them. A
+quest whose README says it concluded or was retired there, never
+shared, is left on the worker unshared, and each quest under it with
+it, as is each under a quest that ended there and whose share stopped
+since: a look stops the share of a quest ended here that the other end
+doesn't name, and the maker names none it never heard of. Where a
+maker's word of what it shares first comes more than ten minutes into
+a link, a record kept with no ledger, of a quest that word names, was
+shared as the worker's own by then: the maker takes nothing of a quest
+it gave to read, and the worker keeps its own copy. A quest under a
+live one whose share a person stopped is refused at each walk that
+comes to it, in the words a session's ask is refused in. A walk and a
+session's ask carried by two processes judge one quest in no turn, so
+it may be said shared twice, and a person's stop of a quest laid while
+a walk judges it is lifted by that share, as one laid while a
+session's ask judges it is. The walk runs wherever a machine keeps
+another as having made it by a record laid as it was made, whatever
+that machine declares itself.
+
 A machine that declares itself a worker, as one whose sessions reach
 their node through a worker socket does, shares quests
 only over a link whose other end has declared itself none, as the

@@ -980,7 +980,7 @@ mod tests {
     // no run is kept off, and nothing told a reader of the row that
     // runs still go there.
     #[test]
-    fn a_room_that_lacks_a_thing_keeps_its_why_whole_and_says_it_takes_runs() {
+    fn a_worker_machine_that_lacks_a_thing_keeps_its_why_whole_and_says_it_takes_runs() {
         use crate::declared::{Effect, Taint};
         let lacking = |names: &[&str]| {
             let mut own = machine("tern", 16, 64, 40, 4.6, 20);
@@ -996,7 +996,7 @@ mod tests {
             (&said["refuses"], &said["refuses_by"], &said["takes_runs"]),
             (
                 &json!(
-                    "its room says a session there would lack delta (key lacks-delta); \
+                    "its own record says a session there would lack delta (key lacks-delta); \
                      no run is kept off"
                 ),
                 &json!("lacks-delta"),

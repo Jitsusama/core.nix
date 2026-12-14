@@ -9,9 +9,10 @@
 // alone, apart from the hands that hold the view and glide it there
 // (gestures.ts). Here too is where the arrows step once the view follows:
 // on past the window's edge, where no mark in sight lies their way, so one
-// finds nothing only where the web itself ends; and what the page says
-// where a key has nowhere to go, an arrow there and plus at the closest
-// view, so no key is silent but one that did what it says.
+// finds nothing only where the web itself ends; what the page says where a
+// key has nowhere to go, an arrow there and plus at the closest view, so no
+// key is silent but one that did what it says; and the follow a glide owes
+// the keys (`Owed`), where a reading or a resized window landed in it.
 
 import { type Box, type Frame, groundOf, type Place } from "./layout.ts";
 import { onScreen, seen, type View } from "./view.ts";
@@ -49,7 +50,9 @@ function nearestClear(at: Place, room: Box, cleared: readonly Box[]): Place {
   };
   for (const box of cleared) {
     const [right, below] = [box.x1 + OVER, box.y1 + OVER];
-    if (to.x < right && to.y < below) {
+    // Only the head's words reach into the room a mark is brought to: the scale of the
+    // view's steps stands at the window's edge, which that room keeps well clear of.
+    if (to.x < right && to.y < below && to.x > box.x0 - OVER && to.y > box.y0 - OVER) {
       // Out from under the head's words the shorter way: beside them where the room
       // reaches that far and it is nearer, else below them.
       const beside = Math.hypot(right - at.x, to.y - at.y);
@@ -113,9 +116,46 @@ function stayed(way: Way, name: string, said: string): string {
   return `${nothing} ${wayWords(way)} ${name}; the keys stay on it.`;
 }
 
-/** What the page says where plus finds the view as close as it goes, and otherwise at a repeat. */
-function atClosest(said: string): string {
-  return said.startsWith("The map goes") ? "Still no closer." : "The map goes no closer.";
+/**
+ * What the page says where plus moves nothing: the view is as close as it goes, or a cell
+ * is `open`, which the view is in on until it is stepped out of. Said otherwise at a
+ * repeat, as an arrow with nothing its way is.
+ */
+function atClosest(said: string, open = false): string {
+  const why = open ? " while a cell is open" : "";
+  return `${said.startsWith("The map goes") ? "Still no closer" : "The map goes no closer"}${why}.`;
 }
 
-export { atClosest, holding, stayed, walkedOn };
+/**
+ * The follow a glide owes the keys. A reading or a resized window that
+ * lands in a glide moves no view, since it would aim again a view a hand
+ * has since moved; where it took the keys' mark out of sight, the follow
+ * it would have had is owed, and taken up as the glide comes to rest. It
+ * is owed only where the keys' mark was in sight as the glide began: a
+ * step he made by hand about ground the keys aren't on leaves their mark
+ * out of sight on purpose, and nothing that lands in it pulls the view
+ * back to them. With no cell held none is in sight, so nothing is owed.
+ */
+class Owed {
+  #sighted = false;
+  #owed = false;
+
+  /** A glide begins, the keys' mark `sighted` as it does, or not. */
+  begins(sighted: boolean): void {
+    this.#sighted = sighted;
+  }
+
+  /** A reading or a resized window lands in the glide under way. */
+  lands(): void {
+    this.#owed ||= this.#sighted;
+  }
+
+  /** Whether a follow is owed, asked as the glide comes to rest: it is owed once. */
+  taken(): boolean {
+    const owed = this.#owed;
+    this.#owed = false;
+    return owed;
+  }
+}
+
+export { atClosest, holding, Owed, stayed, walkedOn };

@@ -26,7 +26,7 @@
 //! a process's environment never changes. On a machine whose sessions
 //! run as another account than the node the look tells nothing of
 //! them, so there one it leaves out is told by the hold the node took
-//! its presence in ([`Shared::seats_fenced`]): a word read at each
+//! its presence in ([`Shared::sessions_fenced`]): a word read at each
 //! gathering, and never raised into the fences seen.
 //!
 //! A look leaves a session out for a moment as it starts or loads
@@ -98,6 +98,7 @@
 //! the kind (`sense::asked`), so what one cell can cost a gathering is
 //! bounded by that file, and what it can hold by the grammar.
 
+mod left_out;
 mod moved;
 mod parked;
 mod rousing;
@@ -667,7 +668,7 @@ struct Held {
     /// The cover of every sense taken, each unit with when it was first
     /// in it, in milliseconds since the epoch.
     cover: BTreeMap<Unit, i64>,
-    /// Each unit a room asks of ([`Tray::asked_by_rooms`]) as last
+    /// Each unit a room asks of ([`Tray::asked_by_machines`]) as last
     /// taken, with when it was first asked of, in milliseconds since
     /// the epoch: read for the room beside the cover.
     roomed: BTreeMap<Unit, i64>,
@@ -744,7 +745,7 @@ impl Said {
 impl Held {
     /// Takes `units` as what rooms ask of as of `now`, each keeping
     /// when it was first asked of; whether that moved.
-    fn rooms_ask(&mut self, units: BTreeSet<Unit>, now: i64) -> bool {
+    fn machines_ask(&mut self, units: BTreeSet<Unit>, now: i64) -> bool {
         let roomed: BTreeMap<Unit, i64> = units
             .into_iter()
             .map(|unit| {
@@ -978,8 +979,8 @@ impl Sensing {
     /// cover's watchers where that moved. A room reads no source, so
     /// a unit only a room asks of is read here or never.
     pub(super) fn rooms_asked(&self, now: i64) {
-        let units = self.tray.asked_by_rooms();
-        let moved = self.lock().rooms_ask(units, now);
+        let units = self.tray.asked_by_machines();
+        let moved = self.lock().machines_ask(units, now);
         self.tell(moved, moved);
     }
 
@@ -1343,7 +1344,7 @@ impl Sensing {
         let on_look = look_waited(&mut cells, &mut held.looks, now);
         let (mut lines, changed, counted) =
             self.keep_settled(&mut held, cells, (&asked, &on_look), now);
-        let roomed = held.rooms_ask(self.tray.asked_by_rooms(), now);
+        let roomed = held.machines_ask(self.tray.asked_by_machines(), now);
         held.behind |= !on_look.is_empty();
         lines.extend(held.look_said(&on_look, self.pace, now));
         drop(held);
@@ -1747,20 +1748,17 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     }
 
     /// What each cell of this machine is taken to sense, by its session,
-    /// from one reading of the store, asked for as one away from the
-    /// node's thread: the presences it read as this
-    /// machine's own are the ones judged and the ones the claims are
-    /// made from, so no cell is judged by a look made of another's
-    /// presence. A reading that came up short is judged not at all,
-    /// since a cell it left out would read as gone: the gathering
-    /// stops, saying so. The look is made once for them all, and only
-    /// where a cell says a sense and a unit is open; what it shows is
-    /// raised into the fences seen before they are read, so a fence
-    /// shown now still counts at the next gathering. Whatever it
-    /// judges, what its cells sense is kept as the last gathering's
-    /// ([`Sensing::refused_by_maker`]), so a cell that comes back
-    /// after one where it sensed nothing is a cell sensing anew. It
-    /// reads files and processes, so it runs off the node's thread.
+    /// from one reading of the store made away from the node's thread,
+    /// judging only the presences it read as this machine's own. A
+    /// reading that came up short is judged not at all, since a cell it
+    /// left out would read as gone: the gathering stops, saying so. One
+    /// whole that read a file still there as none keeps each cell held
+    /// ([`Sensing::held_where_left_out`]). The look is made once, where
+    /// a cell says a sense and a unit is open; what it shows is raised
+    /// into the fences seen, so it counts at the next gathering. What
+    /// its cells sense is kept as the last gathering's
+    /// ([`Sensing::refused_by_maker`]), so a cell back after sensing
+    /// nothing senses anew.
     fn senses_judged(&self, open: &Open) -> Judged {
         let reading = self.store.reading_away();
         if !reading.whole {
@@ -1773,6 +1771,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .cloned()
             .collect();
         let mut cells = self.cells_judged(open, &standing);
+        self.sensing.held_where_left_out(&reading, &mut cells);
         self.sensing.refused_by_maker(&mut cells);
         Ok(cells)
     }
@@ -1783,7 +1782,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// otherwise as the look made here shows its fence, or, for one
     /// the look tells nothing of, as the hold it is seated in tells
     /// it where this node's sessions run as an account of their own
-    /// ([`Self::seats_fenced`]), but one whose session two of
+    /// ([`Self::sessions_fenced`]), but one whose session two of
     /// `standing` name ([`named_twice`]). One parked is judged by the
     /// fence it was seen in while it ran ([`Self::parked_held`]).
     fn cells_judged(&self, open: &Open, standing: &[store::Presence]) -> BTreeMap<String, Cell> {
@@ -1816,7 +1815,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .map(|(session, _)| session.id.as_str())
             .filter(|session| !shown.contains_key(*session) && !twice.contains(session))
             .collect();
-        shown.extend(self.seats_fenced(untold));
+        shown.extend(self.sessions_fenced(untold));
         let seen: BTreeMap<String, Kind> = sessions
             .iter()
             .filter_map(|session| {
@@ -1838,6 +1837,7 @@ mod tests {
     use crate::node::asker::Proof;
     use crate::store::memory::Memory;
 
+    mod left_out;
     mod marked;
     mod parked;
     mod waited;
@@ -3349,7 +3349,7 @@ mod tests {
     // is over at a gathering that raises nothing, not only at one
     // that takes the cell that waited.
     #[test]
-    fn a_cell_gone_from_the_rooms_wait_holds_back_no_look_line() {
+    fn a_cell_gone_from_the_machines_wait_holds_back_no_look_line() {
         let said = [&format!("{SKIFF}/3")[..]];
         let sessions = [
             cell("AAAAAA", "skiff", "idle", &said),
@@ -4769,7 +4769,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_room_lanes_pi_is_judged_strictly_fenced_though_its_lane_names_a_looser_level() {
+    async fn a_machine_lanes_pi_is_judged_strictly_fenced_though_its_lane_names_a_looser_level() {
         // A lane on a room: its pi sees mounts of its own, and the level
         // its environment names is the lane's own word, of an account
         // every lane there shares, so it is told no more for a looser one.
@@ -6402,17 +6402,17 @@ mod tests {
     // over the five minutes past the ten, so they don't come back to
     // it together then, nor at each ten minutes after.
     #[tokio::test(start_paused = true)]
-    async fn rooms_refused_a_unit_in_one_instant_ask_of_it_again_apart() {
+    async fn machines_refused_a_unit_in_one_instant_ask_of_it_again_apart() {
         let twelve = format!("{TERN}/12");
         let fences = BTreeMap::from([(twelve.clone(), Kind::Strict)]);
         let shut = std::slice::from_ref(&twelve);
-        let rooms: Vec<Sensing> = (0..16).map(|_| Sensing::at(None)).collect();
+        let machines: Vec<Sensing> = (0..16).map(|_| Sensing::at(None)).collect();
         let said = tokio::time::Instant::now();
-        for room in &rooms {
-            assert!(room.shut_by_maker("osprey", shut, &fences));
+        for machine in &machines {
+            assert!(machine.shut_by_maker("osprey", shut, &fences));
         }
         let due = || {
-            let dues = rooms.iter().map(Sensing::shut_asked_again_at);
+            let dues = machines.iter().map(Sensing::shut_asked_again_at);
             let after = dues.map(|due| due.map(|due| due - said));
             after.collect::<Option<Vec<Duration>>>()
         };

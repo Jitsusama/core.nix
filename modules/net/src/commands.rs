@@ -53,7 +53,7 @@ fn devices() -> Help {
         )
         .example(
             "net devices Study",
-            "the study's eero: its fields, ports, radios and links",
+            "the study's eero: its ports, radios and links",
         )
         .example("net devices 10.0.0.40", "the device at that address")
         .example("net devices Modem --json", "the same as net.device/1")
@@ -64,14 +64,130 @@ fn devices() -> Help {
         )
         .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
         .subcommand(press())
+        .subcommand(apps())
         .subcommand(wake())
+        .subcommand(pair())
+        .subcommand(forget())
+        .subcommand(thermostat())
+}
+
+/// Pair a `HomeKit` accessory with this machine, by the code on its screen.
+fn pair() -> Help {
+    Help::new(
+        "pair",
+        "pair a HomeKit accessory that's in no Apple home with this machine",
+    )
+    .argument(
+        "[code]",
+        "the eight digits on its screen or label, as 123-45-678; asked for, or read \
+         from stdin, when left out",
+    )
+    .example(
+        "net devices Hall pair 123-45-678",
+        "the thermostat pairs, and net keeps the pairing sealed",
+    )
+    .example(
+        "net devices Hall pair",
+        "the same, the code typed when asked, so it stays out of the shell's history",
+    )
+    .exit(
+        Exit::Usage,
+        "the code isn't eight digits, or it's already paired here",
+    )
+    .exit(Exit::NotFound, "no device goes by that name or address")
+    .exit(
+        Exit::Refused,
+        "the code isn't its own, or it's paired with an Apple home",
+    )
+    .exit(
+        Exit::Unavailable,
+        "it didn't answer as a HomeKit accessory, or there's no record yet",
+    )
+    .exit(
+        Exit::TryAgain,
+        "it broke off, or waits after too many tries",
+    )
+    .exit(Exit::Failed, "the pairing couldn't be kept")
+    .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
+}
+
+/// Forget a `HomeKit` pairing, on the accessory and here.
+fn forget() -> Help {
+    Help::new(
+        "forget",
+        "unpair a HomeKit accessory, each side forgetting the other",
+    )
+    .example(
+        "net devices Hall forget",
+        "the thermostat forgets this machine and takes a new pairing",
+    )
+    .example(
+        "net devices Hall forget --json",
+        "the same, said as net.forgotten/1",
+    )
+    .exit(Exit::Usage, "it isn't paired here")
+    .exit(Exit::NotFound, "no device goes by that name or address")
+    .exit(
+        Exit::Failed,
+        "the pairing couldn't be opened or removed here",
+    )
+    .exit(
+        Exit::Unavailable,
+        "there's no record of the home network yet",
+    )
+    .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
+}
+
+/// Read a paired thermostat, or set its mode or a set point.
+fn thermostat() -> Help {
+    Help::new(
+        "thermostat",
+        "read a paired thermostat, or set its mode or a set point",
+    )
+    .argument("[change]", "mode, heat or cool; nothing reads it")
+    .argument(
+        "[to]",
+        "off, heat, cool or auto for its mode, or °C for heat or cool",
+    )
+    .example(
+        "net devices Hall thermostat",
+        "its temperature, humidity and set points",
+    )
+    .example(
+        "net devices Hall thermostat heat 21",
+        "it heats to 21°C, or below 21°C in auto",
+    )
+    .example(
+        "net devices Hall thermostat mode auto",
+        "it heats and cools as needed",
+    )
+    .example(
+        "net devices Hall thermostat --json",
+        "the same, said as net.thermostat/1",
+    )
+    .exit(
+        Exit::Usage,
+        "it isn't paired here, isn't a thermostat, or no such change",
+    )
+    .exit(Exit::NotFound, "no device goes by that name or address")
+    .exit(
+        Exit::Refused,
+        "it refused the change, or no longer knows this machine",
+    )
+    .exit(
+        Exit::Unavailable,
+        "it didn't answer, or there's no record yet",
+    )
+    .exit(Exit::TryAgain, "it broke off")
+    .exit(Exit::Failed, "the pairing couldn't be opened")
+    .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }
 
 /// Press a key on a TV's remote, from this machine.
 fn press() -> Help {
     Help::new(
         "press",
-        "press a key on a TV's remote; the first time, the TV asks on its screen to allow it",
+        "press a key on a TV's remote, which the TV asks to allow once",
     )
     .argument(
         "<key>",
@@ -87,6 +203,38 @@ fn press() -> Help {
         "the same for its power key, said as net.pressed/1",
     )
     .exit(Exit::Usage, "it isn't a TV, or it has no such key")
+    .exit(Exit::NotFound, "no device goes by that name or address")
+    .exit(
+        Exit::Refused,
+        "the TV refused or nobody pressed Allow, or what answered isn't the TV that allowed it",
+    )
+    .exit(
+        Exit::Unavailable,
+        "the TV is asleep or off, or there's no record of the home network yet",
+    )
+    .exit(Exit::TryAgain, "the TV broke off")
+    .exit(
+        Exit::Failed,
+        "what the TV allowed can't be opened, or what answered doesn't speak as a TV",
+    )
+    .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
+}
+
+/// List a TV's apps, saying which is on screen and which are running.
+fn apps() -> Help {
+    Help::new(
+        "apps",
+        "the apps a TV has installed, which is on screen and which are running",
+    )
+    .example(
+        "net devices Living apps",
+        "each app by name, the one on screen first",
+    )
+    .example(
+        "net devices Living apps --json",
+        "the same, said as net.apps/1",
+    )
+    .exit(Exit::Usage, "it isn't a TV")
     .exit(Exit::NotFound, "no device goes by that name or address")
     .exit(
         Exit::Refused,
@@ -163,4 +311,39 @@ fn daemon() -> Help {
     .example("net daemon", "what net.service runs")
     .exit(Exit::Failed, "the record can't be written")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
+}
+
+#[cfg(test)]
+mod tests {
+    use terminal_kit::{Help, tree};
+
+    /// Every example a level of `help` prints, and each below it.
+    fn examples(help: &Help) -> Vec<String> {
+        let mut all: Vec<String> = help
+            .examples
+            .iter()
+            .map(|entry| entry.name.clone())
+            .collect();
+        for sub in &help.subs {
+            all.extend(examples(sub));
+        }
+        all
+    }
+
+    #[test]
+    fn every_example_the_help_prints_is_a_line_the_kit_takes() {
+        let help = super::help();
+        let lines = examples(&help);
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.ends_with("thermostat heat 21")),
+            "the thermostat's examples weren't walked"
+        );
+        for line in lines {
+            let args: Vec<String> = line.split(' ').skip(1).map(str::to_owned).collect();
+            let walked = tree::walk(&help, &args);
+            assert!(walked.is_ok(), "{line} is refused: {:?}", walked.err());
+        }
+    }
 }

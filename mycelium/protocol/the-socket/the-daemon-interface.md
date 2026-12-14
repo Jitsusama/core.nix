@@ -40,13 +40,14 @@ the machine names its boot, a presence naming none counts as this
 boot's; where it names none, as a Mac doesn't, its session changed
 since the boot began, its record gives no time that can be read, or
 the machine can't say when it began) and still its holder's to wake
-(a marker naming the wake file of a hold beside the node's own that
-no holder found running reads, as once its holder was killed, marks
-no park, so its session is `closed`, and the node's log names the
-hold once; a machine beside goes on reading that session `parked`,
-by its presence's word, while this boot lasts), or its presence kept by this
+(a marker naming the wake file of a hold, kept in the node's own
+folder of holds or one beside it, that no holder found running reads,
+as once its holder was killed, marks no park, so its session stands
+as one that ended here, and the node's log names the hold once; a
+machine beside goes on reading that session `parked`, by its
+presence's word, while this boot lasts), or its presence kept by this
 node for a hold of its own that is parked now, whatever is marked: a
-seat that runs as an account of its own marks its park where the
+session that runs as an account of its own marks its park where the
 node's account doesn't read, and what the node kept is its own word
 of the same park; `parked` on another machine too, where its presence,
 heard since this boot began, says it parked: a link tells a park only
@@ -418,7 +419,7 @@ address is as freely said as a listed one, so a machine that says a
 live session at a brought cell's name stands that cell down, a
 holder's here too, and its session goes by the name meanwhile: the
 node takes that over telling one cell's talk as another's, until a
-seat's address is the node's to give. Sessions that share an address are one
+session's address is the node's to give. Sessions that share an address are one
 cell to the tie kind all the same, so what any of them says is that
 cell's talk.
 A session's own address is the first name its presence lists that
@@ -722,8 +723,8 @@ end for good, whatever its quest, keyed `end:<session>`, so whoever
 holds something in a session's name, as a tree cut for it, can be told
 the session is over. A session counts once the node has seen it ended
 for ten minutes, unparked or parked with nothing left to wake it; on a
-machine whose node lets a seat's presence go as its hold ends, by what
-the holder kept of the hold's end and the session the node last saw
+machine whose node lets a session's presence go as its hold ends, by
+what the holder kept of the hold's end and the session the node last saw
 run in it. Where a machine's sessions run as another account than its
 node, each presence there is said on the worker socket by some program
 of that account, of any id it likes, so only a session in its own seat

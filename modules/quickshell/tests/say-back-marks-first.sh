@@ -4,7 +4,10 @@
 # mark of someone at the keys stood fresh as it ran: the mark is written
 # before the door is asked, over one long stale and where there was none;
 # the door is asked as the harness's word is, and what it says and exits
-# with pass through; a door that isn't there is never run and is said
+# with pass through; his keys' ask tells the door the time of the mark
+# they were read over, and a door from before it took one is asked again
+# bare; a door a signal ended under that ask ends say-back by the same
+# signal; a door that isn't there is never run and is said
 # with the way that works; `--there` only looks, and says nothing; one
 # asked wrongly is refused; and a mark that can't be written is said and
 # the door asked all the same, as it is where no runtime folder is told
@@ -14,7 +17,9 @@
 # run here wrote, and against say-back's other line under its name. And
 # the shell's own Options, as an account writes them, name say-back and
 # the door in the harness's install for the press, and the same asked
-# only to look.
+# only to look. say-back is run as it ships, under the shell's errexit,
+# nounset and pipefail (../home.nix's writeShellApplication), and what
+# it left on stdout and on stderr are told apart.
 #
 # Usage: say-back-marks-first.sh SAY-BACK OPTIONS AWAY-MARK, SAY-BACK
 # being say-back.sh, OPTIONS the account's Options.qml and AWAY-MARK
@@ -33,8 +38,15 @@ before=$work/before
 touch -d '2001-01-01' "$before"
 
 # The node stood in: a line for how it was asked and one for the mark as
-# it ran, then the door's line on stderr and its exit, each as the case
-# set them.
+# it ran, then the door's line and its exit, each as the case set them,
+# and as it set them for a door told a mark's time where it set those
+# apart, as a door from before it took one answers. The line is said as
+# the harness's door says its own (scripts/pi-here.ts in the harness):
+# on stdout where it ends 0, what was marked, and on stderr where it
+# doesn't, why nothing was. A case that sets one more line for stdout
+# has it said there first, for every ask or only for one told a mark's
+# time; and one that has the door die under a mark's time has it killed
+# there, nothing said.
 runs=$(command -v bash)
 printf '#!%s\n' "$runs" > "$work/bin/node"
 cat >> "$work/bin/node" << 'EOF'
@@ -50,23 +62,76 @@ cat >> "$work/bin/node" << 'EOF'
     echo "mark: none"
   fi
 } >> "$LOG"
-echo "pi-here: $SAYS" >&2
-exit "$EXITS"
+ends() {
+  if [ "$2" -eq 0 ]; then
+    echo "pi-here: $1"
+  else
+    echo "pi-here: $1" >&2
+  fi
+  exit "$2"
+}
+if [ -n "${TELLS:-}" ]; then
+  echo "$TELLS"
+fi
+case " $* " in
+*" --marked "*)
+  if [ -n "${DIES_MARKED:-}" ]; then
+    kill -s "$DIES_MARKED" "$$"
+  fi
+  if [ -n "${TELLS_MARKED:-}" ]; then
+    echo "$TELLS_MARKED"
+  fi
+  ends "${SAYS_MARKED:-$SAYS}" "${EXITS_MARKED:-$EXITS}"
+  ;;
+*) ;;
+esac
+ends "$SAYS" "$EXITS"
 EOF
 chmod +x "$work/bin/node"
 
+# The shell say-back is run by, as it ships: under errexit, nounset and
+# pipefail, its streams kept apart. It is a shell of its own so that
+# what it says of a command a signal ended can be read (`left` below).
+printf '#!%s\n' "$runs" > "$work/bin/reaper"
+cat >> "$work/bin/reaper" << 'EOF'
+bash -euo pipefail "$@" > "$OUT" 2> "$ERR"
+exit "$?"
+EOF
+chmod +x "$work/bin/reaper"
+
 failed=0
-# What a run left: its exit, then what the node logged, then its stderr.
-# Each exit is kept as it is seen, for the help's rows to be held to.
+# What a run left: its exit, or the number the shell gives a signal that
+# ended it, then what the node logged, then its stdout and its stderr,
+# each line under the stream's name. Each exit is kept as it is seen,
+# for the help's rows to be held to, and an end by a signal is none.
+#
+# say-back is run as it ships, which is under errexit, nounset and
+# pipefail: run without them, the `||` its ask of a door told a time
+# hangs on could be dropped and every case passed. The streams were
+# printed one after the other with nothing between, so a line moved
+# from one to the other passed too (a council, 2026-12-14).
+#
+# A signal's end and an exit of the same number read alike in `$?`.
+# They are told apart by what a shell says of a command a signal
+# ended, which it says of no exit: say-back is run by a shell of its
+# own (`reaper` above), which says that line on its stderr as it reaps
+# the command and says nothing else there. This one says none from
+# inside the substitution a case reads it by.
 left() {
   local status=0
   : > "$log"
   PATH=$work/bin:$PATH LOG=$log BEFORE=$before MARK=$XDG_RUNTIME_DIR/someone-at-the-machine \
-    bash "$say_back" "$@" > "$work/out" 2> "$work/err" || status=$?
-  echo "$status" >> "$work/seen"
-  echo "exit $status"
+    OUT=$work/out ERR=$work/err "$work/bin/reaper" "$say_back" "$@" \
+    2> "$work/reaped" || status=$?
+  if [ -s "$work/reaped" ]; then
+    echo "ended by a signal, $status"
+  else
+    echo "$status" >> "$work/seen"
+    echo "exit $status"
+  fi
   cat "$log"
-  cat "$work/err"
+  sed 's/^/out: /' "$work/out"
+  sed 's/^/err: /' "$work/err"
 }
 # A case: its name, what its run should have left, and the run's words.
 holds() {
@@ -81,9 +146,12 @@ holds() {
 
 export XDG_RUNTIME_DIR=$work/run SAYS="marked here" EXITS=0
 asked="asked: --disable-warning=MODULE_TYPELESS_PACKAGE_JSON $door back"
-wrongly="say-back needs the door's path and nothing else
-  try  say-back --help"
-absent="say-back: this machine's pi has no door for a press yet ($work/none isn't there): \
+over="$asked --marked 1797139536000"
+wrongly="err: say-back takes the door's path, with only --there before it or --marked and
+err: a whole count of milliseconds since 1970 after it, thirteen to fifteen digits
+err: that don't open with 0
+err:   try  say-back --help"
+absent="err: say-back: this machine's pi has no door for a press yet ($work/none isn't there): \
 tell a session on this machine you're back"
 
 touch -d '2000-01-01' "$XDG_RUNTIME_DIR/someone-at-the-machine"
@@ -91,32 +159,192 @@ holds "a press over a mark long stale writes the mark before it asks the door" \
   "exit 0
 $asked
 mark: fresh
-pi-here: marked here" "$door"
+out: pi-here: marked here" "$door"
 
 rm "$XDG_RUNTIME_DIR/someone-at-the-machine"
 holds "a press with no mark standing makes one before it asks the door" \
   "exit 0
 $asked
 mark: fresh
-pi-here: marked here" "$door"
+out: pi-here: marked here" "$door"
 
 SAYS="nothing was marked" EXITS=20 holds "a door that refuses is passed on, its line and its exit" \
   "exit 20
 $asked
 mark: fresh
-pi-here: nothing was marked" "$door"
+err: pi-here: nothing was marked" "$door"
 
 SAYS="a cloud machine" EXITS=21 holds "a door on a machine that keeps no mark is passed on too" \
   "exit 21
 $asked
 mark: fresh
-pi-here: a cloud machine" "$door"
+err: pi-here: a cloud machine" "$door"
 
 SAYS="back takes nothing after it" EXITS=2 holds "a door asked wrongly is passed on as well" \
   "exit 2
 $asked
 mark: fresh
-pi-here: back takes nothing after it" "$door"
+err: pi-here: back takes nothing after it" "$door"
+
+# His keys' ask, with no press: the door is told the time of the mark
+# they were read over, and what it says of a mark said since, or of
+# nobody at the keys, passes through as any line and exit of its does.
+# A door from before it took a time ends 2 and is asked again as a
+# press asks it, the line of its 2 dropped: passed on, it stood above
+# the answer that counted, and a door that then said nothing left it
+# the last line the launcher read. It is known by that line, which the
+# harness's door says of anything after `back` where it takes nothing
+# there (lib/internal/away/desk-word.ts in the harness): a door that takes a time and
+# ends 2 for a cause of its own says another, and was asked bare all
+# the same, the mark coming off unweighed (a reader of the change that
+# brought the time, 2026-12-14).
+# shellcheck disable=SC2016 # The door's own line, backticks and all.
+older='back takes nothing after it: run `pi-here back`'
+# Every case of his keys' ask ran over the mark the presses above had
+# left fresh, so a say-back that wrote none under a mark's time passed
+# them all (a council, 2026-12-14): it is made stale first here, and
+# again before the door that is asked a second time.
+touch -d '2000-01-01' "$XDG_RUNTIME_DIR/someone-at-the-machine"
+holds "his keys' ask writes the mark over one long stale, then tells the door the time of \
+the mark they were read over, and what it marked is passed on where the door said it" \
+  "exit 0
+$over
+mark: fresh
+out: pi-here: marked here" "$door" --marked 1797139536000
+
+# The launcher reads both of the door's streams, and stderr alone is
+# held back for the exit: stdout was no part of any case, so a say-back
+# that dropped it under a mark's time passed them all.
+TELLS="the mark is off" SAYS="nothing was marked" EXITS=20 \
+  holds "what a door told a mark's time says on each stream is passed on by that stream" \
+  "exit 20
+$over
+mark: fresh
+out: the mark is off
+err: pi-here: nothing was marked" "$door" --marked 1797139536000
+
+SAYS="a mark said since stands" EXITS=22 \
+  holds "a door that finds a mark said since is passed on, its line and its exit" \
+  "exit 22
+$over
+mark: fresh
+err: pi-here: a mark said since stands" "$door" --marked 1797139536000
+
+SAYS="nobody is at the keys" EXITS=23 \
+  holds "a door that finds nobody at the keys is passed on, its line and its exit" \
+  "exit 23
+$over
+mark: fresh
+err: pi-here: nobody is at the keys" "$door" --marked 1797139536000
+
+SAYS_MARKED="that time is none this door knows" EXITS_MARKED=2 \
+  holds "a door that takes a time and ends 2 for a cause of its own is passed on, its line \
+and its exit, and is never asked bare" \
+  "exit 2
+$over
+mark: fresh
+err: pi-here: that time is none this door knows" "$door" --marked 1797139536000
+
+SAYS_MARKED=$older EXITS_MARKED=20 \
+  holds "a door that says the older door's line and doesn't end 2 is passed on as well, and \
+never asked bare" \
+  "exit 20
+$over
+mark: fresh
+err: pi-here: $older" "$door" --marked 1797139536000
+
+touch -d '2000-01-01' "$XDG_RUNTIME_DIR/someone-at-the-machine"
+SAYS_MARKED=$older EXITS_MARKED=2 \
+  holds "a door from before it took a time is asked again bare, the mark written before \
+the first ask, and its line of being asked wrongly is never passed on" \
+  "exit 0
+$over
+mark: fresh
+$asked
+mark: fresh
+out: pi-here: marked here" "$door" --marked 1797139536000
+
+SAYS_MARKED=$older EXITS_MARKED=2 SAYS="nothing was marked" EXITS=20 \
+  holds "and what that door then answers, asked bare, is what is passed on" \
+  "exit 20
+$over
+mark: fresh
+$asked
+mark: fresh
+err: pi-here: nothing was marked" "$door" --marked 1797139536000
+
+# Only stderr is held back for the exit. What a door that then ended 2
+# as the older one does had put on stdout is passed on as it came, above
+# what it answers asked bare: the harness's older door says nothing
+# there, so nothing of it is dropped, and this holds what would be.
+TELLS_MARKED="said before it ended" SAYS_MARKED=$older EXITS_MARKED=2 \
+  holds "what a door from before it took a time said on stdout, told one, is passed on \
+above its answer asked bare" \
+  "exit 0
+$over
+mark: fresh
+$asked
+mark: fresh
+out: said before it ended
+out: pi-here: marked here" "$door" --marked 1797139536000
+
+# A press becomes the door, so a signal that ends the door ends the
+# press. His keys' ask keeps the door's stderr until its exit is known,
+# so it is no longer the door: a door a signal ended there came to the
+# launcher as an exit of 128 and the signal's number, which it reads as
+# no signal, and the journal's line for it changed with nothing run to
+# hold either (a council, 2026-12-14). say-back ends itself by the same
+# signal, and never asks the door again.
+DIES_MARKED=KILL \
+  holds "a door a signal ended, told a mark's time, ends say-back by that signal, and is \
+never asked bare" \
+  "ended by a signal, 137
+$over
+mark: fresh" "$door" --marked 1797139536000
+DIES_MARKED=TERM \
+  holds "and by whichever signal it was" \
+  "ended by a signal, 143
+$over
+mark: fresh" "$door" --marked 1797139536000
+
+holds "a time of fifteen digits is the longest the door takes, and is passed to it" \
+  "exit 0
+$asked --marked 123456789012345
+mark: fresh
+out: pi-here: marked here" "$door" --marked 123456789012345
+holds "--marked with no time is refused" "exit 64
+$wrongly" "$door" --marked
+holds "--marked with a time that is nothing is refused" "exit 64
+$wrongly" "$door" --marked ""
+holds "--marked with a time that isn't digits alone is refused" "exit 64
+$wrongly" "$door" --marked 17971395x6000
+holds "--marked with a time of sixteen digits is refused" "exit 64
+$wrongly" "$door" --marked 1234567890123456
+holds "a time of thirteen digits is the shortest the door takes, and is passed to it" \
+  "exit 0
+$asked --marked 1000000000000
+mark: fresh
+out: pi-here: marked here" "$door" --marked 1000000000000
+# The door takes thirteen digits that open with 0 and reads them as a
+# time before 2001, which every leave is newer than, so it ends 22 for
+# good: no time the launcher reads is one, so it is ours asked wrongly.
+holds "--marked with a time that opens with 0 is refused, the door never asked" "exit 64
+$wrongly" "$door" --marked 0797139536000
+# A count of seconds, which the door ends 2 over, is ours asked wrongly
+# and is refused here as that, the door never asked.
+SAYS_MARKED="a time of thirteen digits or more" EXITS_MARKED=2 \
+  holds "--marked with a time of twelve digits, a count of seconds among them, is refused" \
+  "exit 64
+$wrongly" "$door" --marked 179713953600
+SAYS_MARKED="a time of thirteen digits or more" EXITS_MARKED=2 \
+  holds "--marked with a count of seconds is refused, the door never asked" "exit 64
+$wrongly" "$door" --marked 1797139536
+holds "--marked before the door is refused" "exit 64
+$wrongly" --marked 1797139536000 "$door"
+holds "--marked with no door is refused" "exit 64
+$wrongly" "" --marked 1797139536000
+holds "--marked and --there together are refused" "exit 64
+$wrongly" --there "$door" --marked 1797139536000
 
 touch -d '2000-01-01' "$XDG_RUNTIME_DIR/someone-at-the-machine"
 holds "a door that isn't there is never run, marks nothing, says the way that works and ends \
@@ -145,9 +373,9 @@ XDG_RUNTIME_DIR=$work/sealed \
   "exit 0
 $asked
 mark: none
-say-back: couldn't mark someone at the keys ($work/sealed/someone-at-the-machine), so the \
-door may say nobody is there
-pi-here: marked here" "$door"
+out: pi-here: marked here
+err: say-back: couldn't mark someone at the keys ($work/sealed/someone-at-the-machine), so \
+the door may say nobody is there" "$door"
 # grep exits 1 where it finds none, which is said further on.
 grep '^say-back:' "$work/err" > "$work/unmarked" || true
 
@@ -155,7 +383,7 @@ XDG_RUNTIME_DIR='' holds "a press told of no runtime folder asks the door, which
   "exit 0
 $asked
 mark: none
-pi-here: marked here" "$door"
+out: pi-here: marked here" "$door"
 
 # Nothing run tied say-back's line of a door that isn't there to the
 # pattern the launcher knows it by: each side held a copy of its own, so
@@ -215,6 +443,11 @@ fi
 if ! grep -q -F 'node itself ends 1 or 9' "$work/help"; then
   echo "FAIL --help doesn't say that node's own 1 and 9 pass through where it couldn't" \
     "run the door" >&2
+  failed=1
+fi
+if ! grep -q -F 'A signal that ends the door ends say-back' "$work/help"; then
+  echo "FAIL --help doesn't say that a signal that ends the door ends say-back, which no" \
+    "row of its exits tells" >&2
   failed=1
 fi
 

@@ -2148,7 +2148,7 @@ mod tests {
     }
 
     #[test]
-    fn a_room_tells_its_maker_of_a_session_in_a_row_its_maker_takes() {
+    fn a_machine_tells_its_maker_of_a_session_in_a_row_its_maker_takes() {
         // Proves what a room tells its maker of a session on a room
         // beside it is a row that maker keeps, however many addresses
         // the session lists. A maker took a row of eight at most
@@ -2187,7 +2187,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rooms_row_is_cut_from_the_names_its_session_alone_goes_by() {
+    fn a_machines_row_is_cut_from_the_names_its_session_alone_goes_by() {
         // Proves a room takes out the addresses another standing
         // session goes by before it cuts a row to what its maker
         // keeps, so the row is filled from the older names the
@@ -2216,7 +2216,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rooms_row_leads_with_the_first_name_its_session_alone_goes_by() {
+    fn a_machines_row_leads_with_the_first_name_its_session_alone_goes_by() {
         // Proves which address leads a room's row where another
         // standing session goes by the one its session signs with: the
         // next it lists, kept as the first is, with its own and the
@@ -2314,7 +2314,7 @@ mod tests {
     // room at once, so a session there could write to none of them
     // and nothing told it why.
     #[test]
-    fn a_room_is_told_of_every_session_of_a_fleet_of_rooms() {
+    fn a_machine_is_told_of_every_session_of_a_fleet_of_machines() {
         let presences: Vec<Presence> = (0..60)
             .flat_map(|room| {
                 (0..8).map(move |n| {

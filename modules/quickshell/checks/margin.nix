@@ -128,7 +128,9 @@
   # vocabulary's where it gives one, its drawer's sentences among them, what
   # a press that says he is back became, by the door's exit and the one
   # line its kind and its words are both read from, what the journal says
-  # of it, and what the row's note says through one.
+  # of it, and what the row's note says through one. When his keys back
+  # in use say him back is pieces/AwayKeys.js's, held by the same cases,
+  # with which minute a tick counts and whether a coming back asks again.
   marked-away-says-a-mark-and-a-press =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -136,7 +138,10 @@
     pkgs.runCommandLocal "marked-away-says-a-mark-and-a-press" { } ''
       cp ${../tests/away-mark.qml} away-mark.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
-      ${copied [ "pieces/AwayMark.js" ]}
+      ${copied [
+        "pieces/AwayKeys.js"
+        "pieces/AwayMark.js"
+      ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
@@ -169,6 +174,19 @@
   # modules/quickshell/tests/marked-away-said.sh reads what the journal
   # holds of each. The door is looked for again as the piece's reading
   # moves, which the cases move as a tick does.
+  #
+  # His keys back in use say him back with no press, once a key has come
+  # in five minutes that follow one another, asked once for each coming back and
+  # again a minute on, then two, then four, where the door failed or was
+  # gone, and no more where it found nobody at the keys or a mark said
+  # since. What the shell
+  # keeps of them (Still.qml)
+  # is stood in, and the time a key is heard at, so the cases say a key
+  # in each minute themselves and wait on no clock: that the
+  # compositor tells the shell of a key, and Still.qml's own word of one,
+  # are the stillness checks' (./still.nix), not run here. A tick that
+  # finds the machine slept has the shell weigh the gap before the piece
+  # trusts keys in use, and counts no key for it.
   #
   # What the piece does given less is modules/quickshell/tests/
   # marked-away-unsaid.qml's, run twice. Over the shipped vocabulary it is
@@ -215,6 +233,9 @@
         property real markedSince: 0
       '';
       source = singleton "PiSource.qml" "property var markKind: null";
+      # What the shell keeps of his keys, with a weighing a case can say
+      # finds the machine slept.
+      still = ../tests/stand-ins/marked-away-still.qml;
       options = singleton "Options.qml" ''
         property var sounds: ({ addressed: "knock.oga" })
         property var backDoor: ({ says: [], there: [] })
@@ -237,6 +258,7 @@
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${sessions} Sessions.qml
       cp ${source} PiSource.qml
+      cp ${still} Still.qml
       cp ${options} Options.qml
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$PWD/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
@@ -250,8 +272,9 @@
   # someone at the keys before it asks the harness's door, passes on what
   # the door says and exits with, and runs no door that isn't there, as
   # modules/quickshell/tests/say-back-marks-first.sh holds ../say-back.sh
-  # to, with a node stood in, its help's exits held to the ones those runs
-  # ended with; the pattern the launcher knows a door gone by, read from
+  # to, run as it ships under errexit with a node stood in, its two
+  # streams told apart and a signal's end from an exit, its help's exits
+  # held to the ones those runs ended with; the pattern the launcher knows a door gone by, read from
   # pieces/AwayMark.js, matches the line say-back wrote of one and not its
   # line that it couldn't mark; and the Options an account writes name
   # say-back and the door in the harness's install for the press.
@@ -408,10 +431,14 @@
     # Its doze in 45 s rather than the laptop's three minutes, so a case
     # sees it fall asleep; the tests wake it with a key before each case.
     # Its scenes come a hundred times later than its own rests, so none
-    # lands in a case counting its frames; the next check sees them.
+    # lands in a case counting its frames; the next check sees them. The
+    # keys rest two seconds before it sets off, which its cases race and
+    # wait out (launcher_on_niri.py's RESTS), where the laptop's rest a
+    # third of one.
     shell.cat = {
       dozes = 45;
       pace = 1.0e-2;
+      rests = 2000;
     };
     # Five parts side by side, of 92 to 155 s of cases each by their
     # times on 9 December (--durations): in one run its 25 cases took
@@ -445,6 +472,7 @@
       pauses = 3;
       idles = 8;
       pace = 15;
+      rests = 2000;
     };
   };
 }

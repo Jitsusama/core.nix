@@ -138,7 +138,7 @@ fn each_session_named_is_said_as_it_stands_in_the_order_asked() {
 // A room's session has no node's socket: it asks the worker socket
 // it was told, by the same line.
 #[test]
-fn a_rooms_session_asks_the_worker_socket_it_was_told_by_the_same_line() {
+fn a_worker_machines_session_asks_the_worker_socket_it_was_told_by_the_same_line() {
     let (home, socket) = home();
     let asked = stand_in(&socket);
     let ran = room::roomed(home.path(), &socket, "work", &["stands", "0e52"], "");

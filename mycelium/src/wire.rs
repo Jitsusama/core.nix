@@ -26,12 +26,16 @@ mod acts;
 pub use acts::{Act, Acting};
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
+mod hypha;
+pub use hypha::{AskedBy, Hypha};
 mod joined;
 pub use joined::{Afar, Joined};
 mod none_joined;
 pub use none_joined::NoneJoined;
 mod ran;
 pub use ran::Ran;
+mod reads_as;
+pub use reads_as::{ReadsAs, ReadsAsHere};
 mod sprout;
 pub use sprout::Sprout;
 mod started;
@@ -284,6 +288,12 @@ pub enum Request {
     /// from it ([`crate::guarded`]): answered with
     /// [`Response::Guarded`].
     Guarded {},
+    /// Whether a session in a hold on another machine reads a quest
+    /// here as it would here, as an end of a link asks before it
+    /// hands on that machine's ask for a quest it was not given:
+    /// answered with [`Response::ReadsAsHere`], by this node's book
+    /// of starts alone. It changes nothing.
+    ReadsAsHere(ReadsAsHere),
     /// One quest this node's store holds, and one document of it by the
     /// name the quest's hypha lists it under, if one is named: answered
     /// with [`Response::Hypha`], the quest's record and the document
@@ -853,26 +863,29 @@ pub enum Request {
     /// machine it reads as its maker, and no other. A variant of its
     /// own: a node too old to know it refuses it whole.
     EntriesFor(EntriesFor),
-    /// What the room `room`, a machine this node made or holds as a
+    /// What the machine `machine`, one this node made or holds as a
     /// worker, wants told of `source`: the units its own cells sense
     /// there, said whole in place of all it said of that source
-    /// before, answered [`Response::RoomSensed`] with what moved of
+    /// before, answered [`Response::MachineSensed`] with what moved of
     /// them after the count `after`, at once or once something does.
-    /// Only the end of the link to that room is to ask it, naming
-    /// `room` as its way in pinned it: the request proves nothing of
-    /// who asks, so a node is to take it only from a process it reads
-    /// as a link's end. `ask` and `opened` tell a later ask of one
-    /// room and source from an earlier one, whichever reaches the
-    /// node first: the later came over the link that opened later,
+    /// Only the end of the link to that machine is to ask it, naming
+    /// `machine` as its way in pinned it: the request proves nothing
+    /// of who asks, so a node is to take it only from a process it
+    /// reads as a link's end. `ask` and `opened` tell a later ask of
+    /// one machine and source from an earlier one, whichever reaches
+    /// the node first: the later came over the link that opened later,
     /// or over one link bears the greater number. That holds of the
     /// asks a node holds at once and no further, so a node is to
     /// keep neither word past the ask that said it: a clock set back
     /// makes a later link read as the earlier, and two links that
     /// opened within a millisecond, as an end built before the
-    /// words, say nothing that tells their asks apart.
-    RoomSenses {
-        /// The room, as its link's way in names it.
-        room: String,
+    /// words, say nothing that tells their asks apart. It is written
+    /// in its older words, which every node reads, and read in either.
+    #[serde(rename = "RoomSenses", alias = "MachineSenses")]
+    MachineSenses {
+        /// The machine, as its link's way in names it.
+        #[serde(rename = "room", alias = "machine")]
+        machine: String,
         /// The source, as a unit opens with it.
         source: String,
         /// The units its cells sense of that source.
@@ -2141,28 +2154,6 @@ pub struct Forked {
     pub started: Started,
 }
 
-/// One quest, and one document of it where one was asked for, as the
-/// node whose store holds it answers an ask for it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Hypha {
-    /// The quest's record, as the node's index holds it: its hypha.
-    pub record: serde_json::Value,
-    /// The document asked for, or why it stays where it is; none where
-    /// the record alone was asked for.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub document: Option<Document>,
-}
-
-/// Who asked for a quest over a link, as the end of that link says to
-/// its own node: words for the node's log alone, which nothing weighs.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AskedBy {
-    /// The machine at the link's other end, whose node asked.
-    pub machine: String,
-    /// Who asked that machine's node, in its words.
-    pub by: String,
-}
-
 /// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
 /// of a shape this build doesn't read: it is for the log alone, so an
 /// ask is never refused for its shape.
@@ -2693,6 +2684,9 @@ pub enum Response {
     /// The networks the node was started to guard, in the order given;
     /// none where it was started with none ([`Request::Guarded`]).
     Guarded(Vec<String>),
+    /// Whether the hold asked of reads a quest here as it would here
+    /// ([`Request::ReadsAsHere`]).
+    ReadsAsHere(ReadsAs),
     /// The quest's record asked for, with the document asked for of it
     /// if one was, boxed since a document is larger than any other
     /// answer.
@@ -2863,8 +2857,10 @@ pub enum Response {
     },
     /// What a cell is told of what it senses, a record a sense.
     Sensed(Vec<serde_json::Value>),
-    /// What a room is told of the units it said its cells sense.
-    RoomSensed {
+    /// What a machine is told of the units it said its cells sense,
+    /// written in its older word, which every node reads.
+    #[serde(rename = "RoomSensed", alias = "MachineSensed")]
+    MachineSensed {
         /// What each unit that moved holds, a line each.
         lines: Vec<serde_json::Value>,
         /// The count to ask after next.
@@ -3284,6 +3280,9 @@ pub enum Event {
 mod tests {
     use super::*;
 
+    mod folders;
+    mod senses;
+
     // Our council 000102: a document's kinds had no catch-all, so an
     // end that met one from a later build couldn't read the frame it
     // rode in and ended its link there. One it doesn't know is read
@@ -3480,9 +3479,9 @@ mod tests {
     // next's, since the request said neither the ask's number nor its
     // link.
     #[test]
-    fn a_rooms_senses_say_their_asks_number_and_when_their_link_opened() {
-        let asked = Request::RoomSenses {
-            room: "tern".to_owned(),
+    fn a_worker_machines_senses_say_their_asks_number_and_when_their_link_opened() {
+        let asked = Request::MachineSenses {
+            machine: "tern".to_owned(),
             source: "threads".to_owned(),
             units: vec!["threads/harbour/channels/1".to_owned()],
             after: 7,
@@ -3509,8 +3508,8 @@ mod tests {
         let older = r#"{"RoomSenses":{"room":"tern","source":"threads","units":[]}}"#;
         assert_eq!(
             serde_json::from_str::<Request>(older).expect("an older end's reads"),
-            Request::RoomSenses {
-                room: "tern".to_owned(),
+            Request::MachineSenses {
+                machine: "tern".to_owned(),
                 source: "threads".to_owned(),
                 units: Vec::new(),
                 after: 0,
@@ -3526,14 +3525,14 @@ mod tests {
     // a room is said by the unit, in the words a fence reads by, and
     // none is written where none is said.
     #[test]
-    fn a_rooms_senses_say_the_fence_of_each_units_cell_and_write_none_unsaid() {
+    fn a_worker_machines_senses_say_the_fence_of_each_units_cell_and_write_none_unsaid() {
         use crate::declared::Kind;
         let fenced = BTreeMap::from([
             ("threads/harbour/channels/1".to_owned(), Kind::None),
             ("threads/harbour/channels/2".to_owned(), Kind::Strict),
         ]);
-        let asked = |fences: BTreeMap<String, Kind>| Request::RoomSenses {
-            room: "tern".to_owned(),
+        let asked = |fences: BTreeMap<String, Kind>| Request::MachineSenses {
+            machine: "tern".to_owned(),
             source: "threads".to_owned(),
             units: vec!["threads/harbour/channels/1".to_owned()],
             after: 7,
@@ -3591,60 +3590,6 @@ mod tests {
                 .contains("quest"),
             "a run of no quest says nothing of one, as nodes before it wrote runs"
         );
-    }
-
-    // The asker of a node's folders reads nodes older and newer than
-    // itself: one sharing nothing leaves `shares` out, and a later one
-    // may say a folder this build doesn't know.
-    #[test]
-    fn a_nodes_folders_read_with_no_shares_and_with_more_than_is_known() {
-        let bare = serde_json::json!({"Ok": {"Keeps": {
-            "steers": "/s", "waiting": "/w", "parked": "/p",
-            "held": "/h", "mesh": "/m", "state": "/st",
-        }}});
-        let read: Answer =
-            serde_json::from_value(bare.clone()).expect("a node sharing nothing reads");
-        assert_eq!(
-            serde_json::to_value(&read).expect("it writes"),
-            bare,
-            "and is written again as it was said, no shares named"
-        );
-        let mut known = bare;
-        known["Ok"]["Keeps"]["shares"] =
-            serde_json::json!({"quests": "/q", "scratch": "/c", "home": "/home"});
-        let mut more = known.clone();
-        more["Ok"]["Keeps"]["later"] = serde_json::json!("/l");
-        more["Ok"]["Keeps"]["shares"]["later"] = serde_json::json!("/l");
-        let read: Answer = serde_json::from_value(more).expect("a later node's answer reads");
-        assert_eq!(
-            serde_json::to_value(&read).expect("it writes"),
-            known,
-            "what this build doesn't know is passed over, and the rest is kept"
-        );
-        // Each folder named here is said by every node that answers, so
-        // an answer lacking one is no answer, never a folder read empty.
-        for folder in ["steers", "waiting", "parked", "held", "mesh", "state"] {
-            let mut lacking = known.clone();
-            lacking["Ok"]["Keeps"]
-                .as_object_mut()
-                .expect("the folders")
-                .remove(folder);
-            assert!(
-                serde_json::from_value::<Answer>(lacking).is_err(),
-                "an answer lacking its {folder} doesn't read"
-            );
-        }
-        for place in ["quests", "scratch", "home"] {
-            let mut lacking = known.clone();
-            lacking["Ok"]["Keeps"]["shares"]
-                .as_object_mut()
-                .expect("the places it shares from")
-                .remove(place);
-            assert!(
-                serde_json::from_value::<Answer>(lacking).is_err(),
-                "nor does one whose shares lack their {place}"
-            );
-        }
     }
 
     // A link that comes in never hears its node's start line, so the
@@ -3904,7 +3849,7 @@ mod tests {
     // were named drops the names and reads a take of the one machine,
     // where the bare word would have it pass the build to every room.
     #[test]
-    fn a_take_that_names_its_rooms_is_written_with_them_and_without_the_bare_word() {
+    fn a_take_that_names_its_worker_machines_is_written_with_them_and_without_the_bare_word() {
         let take = |word: &str| {
             let asked = r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium""#;
             format!("{asked}{word}}}}}")

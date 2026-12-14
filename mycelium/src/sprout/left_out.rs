@@ -4,6 +4,8 @@
 
 use std::io::{self, Write};
 
+use crate::flow::Code;
+use crate::lines::RefusalLine;
 use crate::wire::{Reply, Response, Started};
 
 /// What a sprout's seed leaves out, kept to be said once its start has
@@ -12,11 +14,26 @@ use crate::wire::{Reply, Response, Started};
 pub struct LeftOut {
     /// The sprout's own id, which its seed carries where one is sent.
     pub(super) id: String,
-    /// Each thing left out, with why.
+    /// Each thing left out, with why, and after them what else its
+    /// judging keeps to be said then ([`Self::judged_unruled`]).
     pub(super) reasons: Vec<String>,
 }
 
 impl LeftOut {
+    /// Keeps to be said once its start has answered, by its id and
+    /// where it is held as each reason is ([`Self::told`]), that it
+    /// was judged while what `machine`, the node's own, declares
+    /// wasn't known ([`crate::declared::NotKnown`]), so no rule
+    /// declared there moved its work. Whoever keeps the machine then
+    /// reads which work began where a rule might have moved it; one
+    /// whose start began nowhere says none.
+    pub fn judged_unruled(&mut self, machine: &str) {
+        self.reasons.push(format!(
+            "what {machine} declares wasn't known as this was judged, the reading of its file \
+             having given no answer, so no rule it declares moved this work"
+        ));
+    }
+
     /// What is said of it, given what its start answered: each reason
     /// once a session started, naming the sprout by its id, the machine
     /// it started on and the session holding it, since a seed too long
@@ -158,21 +175,17 @@ impl LeftOut {
 /// a log says; the rest it says as a count.
 const KEYS_SAID_MOST: usize = 8;
 
-/// How many characters of one such key a line says; a longer key is
-/// cut there and said with how long it was.
-const KEY_SAID_MOST: usize = 64;
-
 /// The keys a sprout said its work tolerates, as one line of a log
 /// says them: each in quotes as a string is written, so one that
-/// holds a comma, a colon or a quote still reads as one key; the
-/// first [`KEYS_SAID_MOST`] and then how many more there were; and of
-/// a key past [`KEY_SAID_MOST`] characters its opening ones and how
-/// long it was. A key is its asker's own word and nothing else says
-/// how many a sprout names or how long one is, so the line does.
+/// holds a comma, a colon or a quote still reads as one key; and the
+/// first [`KEYS_SAID_MOST`] and then how many more there were, since
+/// a sprout may name more keys than one line says. Each is said
+/// whole: a sprout that names one in more characters than
+/// [`keys_refused`] lets is refused before a line says it.
 #[must_use]
 pub fn keys_said(keys: &[String]) -> String {
     let said: Vec<String> = (keys.iter().take(KEYS_SAID_MOST))
-        .map(|key| key_said(key))
+        .map(|key| format!("{key:?}"))
         .collect();
     let said = said.join(", ");
     match keys.len().saturating_sub(KEYS_SAID_MOST) {
@@ -181,14 +194,141 @@ pub fn keys_said(keys: &[String]) -> String {
     }
 }
 
-/// One key as [`keys_said`] says it.
-fn key_said(key: &str) -> String {
-    let long = key.chars().count();
-    if long <= KEY_SAID_MOST {
-        return format!("{key:?}");
+/// How many taints one sprout may name as tolerated
+/// ([`keys_refused`]).
+const KEYS_NAMED_MOST: usize = 32;
+
+/// How many characters a sprout may name one such taint in, so a
+/// line of a log says each key it is let name whole ([`keys_said`]).
+const KEY_NAMED_MOST: usize = 64;
+
+/// Why a sprout asked in `realm` that says its work tolerates `keys`
+/// is refused, and none where it isn't. It names more than
+/// [`KEYS_NAMED_MOST`]; or, naming no more, it names one in more than
+/// [`KEY_NAMED_MOST`] characters, the first such as they were said.
+/// The count is judged first, so one reason is said and never both,
+/// and each ends on the call that names a key in that realm, as a
+/// worker socket's other refusals of a sprout end. A key is its
+/// asker's own word and nothing else bounds how many a sprout names
+/// or how long one is. The command asks this before it asks a node,
+/// since a node from before the bound judges nothing, and a node asks
+/// it at either socket before any start is asked. A start another
+/// node hands on is never asked it: the sprout it came of was, where
+/// it was asked.
+#[must_use]
+pub fn keys_refused(keys: &[String], realm: &str) -> Option<String> {
+    let names = format!("`mycelium --realm {realm} sprout --tolerate KEY -- WORDS`");
+    if keys.len() > KEYS_NAMED_MOST {
+        return Some(format!(
+            "a sprout names at most {KEYS_NAMED_MOST} taints its work tolerates, and this one \
+             names {}: name only those the machine it is meant for declares, as {names}",
+            keys.len()
+        ));
     }
-    let cut: String = key.chars().take(KEY_SAID_MOST).collect();
-    format!("{cut:?} cut from {long} characters")
+    let long = (keys.iter().map(|key| key.chars().count())).find(|long| *long > KEY_NAMED_MOST)?;
+    Some(format!(
+        "a taint a sprout tolerates is named in at most {KEY_NAMED_MOST} characters, and one \
+         here takes {long}: name it as its machine declares it, as {names}"
+    ))
+}
+
+/// Why an agent's sprout judged on `machine`, the node's own, is
+/// refused while what that machine declares isn't known
+/// ([`crate::declared::NotKnown`]): a rule declared there says where
+/// a sprout's work begins, and one judged as on a machine that
+/// declares nothing would begin unmoved with nobody told. It says
+/// how to go on, and where the file that gave no answer is named,
+/// which the node's log says of each reading given up on.
+#[must_use]
+pub fn rules_not_known(machine: &str) -> String {
+    format!(
+        "what {machine} declares isn't known, the reading of its file having given no answer, \
+         so a rule it declares for where a sprout's work begins can't be applied. Sprout again \
+         in a moment; if it goes on, {machine}'s node's log names the file that gave none."
+    )
+}
+
+/// The socket a sprout is refused at before any start of it is
+/// asked, as a line of the node's log names it ([`Self::said`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RefusedAt {
+    /// A worker socket, where a session in a hold asks.
+    Worker,
+    /// The node's own socket.
+    Node,
+}
+
+impl RefusedAt {
+    /// What a line says in place of a refusal that says back the cell
+    /// a sprout named as where its work comes from, which is none.
+    pub const NO_CELL: &str = "the cell it says its work comes from isn't a cell";
+
+    /// What a line says in place of a refusal that says back the
+    /// quest a sprout named, which is no quest's id.
+    pub const NO_QUEST: &str = "the quest it names isn't a quest's id";
+
+    /// What a line says in place of a refusal by `code`: the code's
+    /// own clause, since such a refusal says back the folder, the
+    /// place or the cell its asker named. A crossing's code is no
+    /// sprout's, and is said as that.
+    #[must_use]
+    pub const fn coded(code: Code) -> &'static str {
+        match code {
+            Code::NoWork => "it says no work",
+            Code::NotACell => Self::NO_CELL,
+            Code::NeedsFolder => "the folder it names is a home folder",
+            Code::NotHere => "the folder it names isn't one here",
+            Code::NoSuchPlace => "the place it names is none here",
+            Code::SeveralPlaces => "the place it names is several here",
+            Code::NoFlow | Code::NotText | Code::Unheard | Code::Unreached => {
+                "its code is a crossing's, which no sprout is refused by"
+            }
+        }
+    }
+
+    /// The line the node's log says of a sprout refused here before
+    /// any start of it is asked, at a worker socket one refused
+    /// before its asker's hold is read: that one was refused, at
+    /// which socket, and `why`, the words its asker hears or, where
+    /// those say back what it named, the clause that stands for them
+    /// ([`Self::NO_CELL`], [`Self::NO_QUEST`], [`Self::coded`]). No
+    /// later line says a sprout refused so early, so without it
+    /// whoever keeps the machine reads nothing of it. It says no
+    /// key and no word the asker typed, save that a task of the
+    /// node's that fell is said in its own words as they came, which
+    /// its panic has written to the node's standard error already;
+    /// and it is said once an ask, to sixty in the hour from the
+    /// first at each socket and then at most one a minute, counted
+    /// apart ([`RefusalLine`]), where it is said ([`Self::say`]) or
+    /// written ([`Self::tell`]).
+    #[must_use]
+    pub fn said(self, why: &str) -> String {
+        format!("{}: {why}", self.counted_as().opening())
+    }
+
+    /// Writes to `log` the line [`Self::said`] says of `why`, within
+    /// the bound on such lines.
+    ///
+    /// # Errors
+    ///
+    /// Where `log` can't be written.
+    pub fn tell(self, why: &str, log: &mut (impl Write + ?Sized)) -> io::Result<()> {
+        self.counted_as().tell(&self.said(why), log)
+    }
+
+    /// Says in the node's log the line [`Self::said`] says of `why`,
+    /// within the bound on such lines.
+    pub fn say(self, why: &str) {
+        self.counted_as().say(&self.said(why));
+    }
+
+    /// The kind its lines are counted as, which says the socket.
+    const fn counted_as(self) -> RefusalLine {
+        match self {
+            Self::Worker => RefusalLine::AtWorker,
+            Self::Node => RefusalLine::AtNode,
+        }
+    }
 }
 
 /// Writes `said` to `log` as one line, escaped first, since a far

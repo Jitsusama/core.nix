@@ -249,7 +249,14 @@ What counts as asking you, away or not (`here.ts`):
     set off after it ("nothing, a peer answered it."). "Nothing
     else", "nothing more" and "nothing yet" say the reply adds no
     ask and leave an earlier one standing, and so does a reason that
-    holds something back ("nothing, but ...") or ends on a question.
+    only puts off ("nothing until the verdict is in"), which rings
+    nothing either. A reason that holds something back ("nothing,
+    but ...") or ends on a question asks after all, and so does a
+    put-off that names you ("nothing until you say go"), waits on
+    a yes or says please ("nothing pending approval of the plan")
+    or goes on to another sentence. A reason no mark sets off
+    ("nothing because a peer answered it") takes nothing back, and
+    asks only as a put-off does or where it goes on.
   - Only the reply's last line counts, unquoted: a mark with a
     closing remark under it takes nothing back, and its row stands
     with no word why.
@@ -503,7 +510,15 @@ nowhere near the keys (a command, a job) marks nothing, as every
 other way back asks a sign of the person. It exits 0 once the mark
 reads here, 20 where it doesn't, each ending with a line of its own,
 2 when asked wrongly, and 21 on a cloud machine, which keeps no mark,
-so a shell never offers the press there. Node ends 1 on a throw and
+so a shell never offers the press there. A shell may say which leave
+its line showed, `back --marked` and the mark's time as it read it
+in milliseconds since 1970: a press shown a mark dated a second or
+more before the one that stands marks nothing and exits 22, and
+where the mark says no leave and the word does, when the word was
+said is weighed. A count of seconds is a wrong asking. It exits 23
+where nobody is at the keys by the desktop's mark; a key ends that
+only where the mark's keeper runs, so a shell asks again at your
+next press, never by itself. Node ends 1 on a throw and
 on a file it can't parse or find, so 1 is never the door's: that run
 failed, and pressing again is safe. The word's trace says what ran
 the press and what the desk's mark said. Keys alone still end

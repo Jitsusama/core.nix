@@ -16,6 +16,26 @@ an area, each a module of that `tests` that shares its helpers:
   and its record waits, the word waits for the copy's README as a
   live word does; a ledger that isn't there keeps nothing; and an
   id that is no quest's reads no README.
+- `made_here.rs`: a quest kept on a worker machine that nothing ever
+  shared, as the worker's link to the machine that made it looks. It
+  reaches that machine whole, said once, once the link heard what
+  the maker shares, or ten minutes in; only a link to the maker
+  shares it; one shared once or stopped by a person, and a link or a
+  file at a quest's name, are left; nine are shared eight a walk; a
+  quest above goes first; one refused is said once an hour and keeps
+  no ledger; a walk judges sixteen and the next begins past them, or
+  at the newest where it came to the last; a quest made after a walk
+  that shared its most is shared at the next; a chain that fills a
+  walk keeps none from its turn; a walk that can't tell what was
+  never shared shares nothing; one that ended there is left with
+  those under it, whichever the walk comes to first, as is one under
+  a quest that ended once shared; a maker kept on its own first word
+  is shared nothing; and a share a file of the machine's own fails
+  is said as failed.
+- `made_here_aside.rs`: a record a worker machine keeps with no
+  ledger, of a quest its maker shares with it, given to read or to
+  write: it moves aside for the maker's copy, and the worker's node
+  shares it as no quest made there.
 - `passed_by.rs`: a quest whose ledger is there and can't be read,
   as a link's looks meet it. Each look stands and passes the quest
   by: what changed of another quest crosses both ways; the quests

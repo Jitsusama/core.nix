@@ -1,8 +1,27 @@
-# The Server's Stand-in Daemon
+# What the Server's Cases Stand On, and the Cases Past Its File
 
-What [`../serve.rs`](../serve.rs) runs the server beside: `stand_in.rs`, a
-daemon standing in for the node on a socket of its own. It answers a watch
-with its records, or, as a case starts it, hangs up on it, refuses it, or
-holds the connection and says nothing until the case lets it go. It is in
-this folder rather than in `tests/`, where cargo would build it as a test
-binary of its own.
+What [`../serve.rs`](../serve.rs) runs the server beside, and the cases
+that file has no room for. Each is here rather than in `tests/`, where
+cargo would build it as a test binary of its own, and `serve.rs` names
+each as a module.
+
+- `stand_in.rs`: a daemon standing in for the node on a socket of its
+  own. It answers a watch with its records, or, as a case starts it,
+  answers and then hangs up, hangs up unanswered, refuses it, or holds the
+  connection and says nothing until the case lets it go. It notes what it
+  did with each watch and when, so a case that fails where a daemon had a
+  time to keep says whether the stand-in kept it, or the machine was too
+  slow for the case to judge by. Beside it is a socket that listens and
+  takes no connection, its backlog full, until a case opens it.
+- `waits.rs`: a try kept waiting, by a socket that takes no connection or
+  a daemon that never answers, and what a page is told meanwhile.
+- `relapses.rs`: a daemon that answers and then fails, try after try,
+  however long it was away before it answered.
+- `starts.rs`: a server that can be given no thread for its clock. It
+  also says whether the limit on an account's threads holds the account
+  the cases run as: it holds no root, so as root each case that stands
+  on it fails saying so, rather than pass for what it couldn't judge.
+- `threads.rs`: a server short of threads once it serves, for a
+  connection, a watch's follower or an ask asked once, each told so in
+  words with nothing ended; and how many asks asked once a socket that
+  takes no connection may keep waiting.

@@ -24,7 +24,9 @@
 # and counted in the home's own line, and a declared one
 # fails the build; and a document loading a script file of its own is named, on any of
 # its pages, however its tag is spelled and even past a byte that isn't UTF-8,
-# while one loading only the kit's, and an app loading its own, are not.
+# each address quoted as the record would write it, with what could move or
+# turn the line as its escape, while one loading only the kit's, and an app
+# loading its own, are not.
 # usage: home-builds-from-its-rows.sh <python> <sources>
 set -euo pipefail
 
@@ -84,12 +86,16 @@ script 'type="module" src="ways.js"' old/index.html
 printf '\xff\n' >> "$root/notes/more.html"
 script "type=module SRC='/local-sites/kit/../x.js'" notes/more.html
 script "src=/local-sites/kit/../x.js" notes/index.html
+# An address is the page's to write, so one that would colour the line it is
+# said on, or turn its direction, is said as its escapes.
+printf '<script src=a\033[31mb\xe2\x80\xaec.js></script>\n' >> "$root/old/index.html"
 
 # What an older builder copied in beside the home, which this one takes away.
 touch "$root/home.js" "$root/theme.js"
 
 said=$("$python" "$sources/home.py" "$sources" "$root" "$root/kit/theme.css")
-owning="scripts of their own in notes/ (/local-sites/kit/../x.js), old/ (site.js, ways.js)"
+owning='scripts of their own in notes/ ("/local-sites/kit/../x.js"), '
+owning+='old/ ("site.js", "ways.js", "a\u001b[31mb\u202ec.js")'
 [ "$said" = "home: 2 sites, 1 kept; strips on 3 pages; $owning" ] || fail "it said: $said"
 
 for file in home.css strip.css; do
@@ -224,7 +230,7 @@ cat > "$work/declared.json" << 'EOF'
 EOF
 said=$("$python" "$sources/home.py" "$sources" "$root" "$root/kit/theme.css" "$work/declared.json")
 # Declared, the old one is an app, whose scripts are its own business.
-owning="scripts of their own in notes/ (/local-sites/kit/../x.js)"
+owning='scripts of their own in notes/ ("/local-sites/kit/../x.js")'
 [ "$said" = "home: 4 sites, 0 kept; strips on 2 pages; $owning" ] || fail "declared, it said: $said"
 grep -q '<span class="name">The old one</span>' "$index" &&
   fail "the record's old row outlived its declaration"

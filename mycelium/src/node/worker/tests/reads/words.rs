@@ -11,15 +11,15 @@ use serde_json::json;
 use super::super::super::Holdings;
 use super::super::presence;
 use super::needs::fed;
-use super::{answered, client_of, client_with, refused, room};
+use super::{answered, client_of, client_with, refused, worker_machine};
 use crate::group::Pattern;
 use crate::node::Shared;
 use crate::store::memory::Memory;
 use crate::wire::Request;
 
-/// Puts a question to the lane beside this one through `room`'s node,
+/// Puts a question to the lane beside this one through `machine`'s node,
 /// as a peer on another machine would; the question's id.
-fn asked(room: &Shared<Memory>) -> String {
+fn asked(machine: &Shared<Memory>) -> String {
     let now = jiff::Timestamp::now();
     let id = format!("{}-KESTRL-1-00000001", now.as_millisecond());
     let body = json!({
@@ -27,8 +27,8 @@ fn asked(room: &Shared<Memory>) -> String {
         "to": ["@OTHER1"], "intent": "question", "text": "which build is yours?",
         "pid": 1,
     });
-    room.store.send_here(&id, body);
-    room.read_message(&id);
+    machine.store.send_here(&id, body);
+    machine.read_message(&id);
     id
 }
 
@@ -42,18 +42,18 @@ fn asked(room: &Shared<Memory>) -> String {
 #[tokio::test]
 async fn a_fenced_hold_on_a_machine_reads_the_words_its_node_holds() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
-    let id = asked(&room);
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let id = asked(&machine);
     let everything = Request::Messages {
         groups: Pattern::everything(),
         limit: 20,
     };
-    let latest = answered(&room, everything);
+    let latest = answered(&machine, everything);
     assert_eq!(
         latest["Ok"]["Messages"][0]["id"], id,
         "the node holds the question: {latest}"
     );
-    let (reader, lists) = (client_of(&room), client_of(&room));
+    let (reader, lists) = (client_of(&machine), client_of(&machine));
     tokio::task::spawn_blocking(move || {
         let mut reader = reader;
         assert_eq!(
@@ -107,21 +107,21 @@ async fn a_strict_hold_reads_no_words_of_another_sessions_and_is_told_why() {
         (None, "said no fence"),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), said);
-        asked(&room);
-        let refusal = refused(&room, json!({"Messages": {"groups": ">", "limit": 20}})).await;
+        let machine = worker_machine(dir.path(), said);
+        asked(&machine);
+        let refusal = refused(&machine, json!({"Messages": {"groups": ">", "limit": 20}})).await;
         assert!(
             refusal.contains(why) && refusal.contains("reads its own machine's cells alone"),
             "the messages are refused it, as the realm is: {refusal}"
         );
-        let lists = refused(&room, json!({"id": 1, "ask": "hello"})).await;
+        let lists = refused(&machine, json!({"id": 1, "ask": "hello"})).await;
         assert!(
             lists.contains(why),
             "and so is what waits and each forage: {lists}"
         );
     }
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let strict = room(dir.path(), Some("\"strict\""));
+    let strict = worker_machine(dir.path(), Some("\"strict\""));
     for ask in [
         json!({"Messages": {"groups": ">", "limit": 20}}),
         json!({"id": 1, "ask": "hello"}),
@@ -140,10 +140,10 @@ async fn a_strict_hold_reads_no_words_of_another_sessions_and_is_told_why() {
 #[tokio::test]
 async fn a_limit_far_past_what_the_node_keeps_answers_what_it_keeps() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
-    let id = asked(&room);
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let id = asked(&machine);
     let kept = answered(
-        &room,
+        &machine,
         Request::Messages {
             groups: Pattern::everything(),
             limit: usize::MAX,
@@ -154,7 +154,7 @@ async fn a_limit_far_past_what_the_node_keeps_answers_what_it_keeps() {
         Some(1),
         "the node keeps the one question: {kept}"
     );
-    let reader = client_of(&room);
+    let reader = client_of(&machine);
     tokio::task::spawn_blocking(move || {
         let mut reader = reader;
         for limit in [json!(1_000_000_000_000_u64), json!(u64::MAX)] {
@@ -176,14 +176,14 @@ async fn a_limit_far_past_what_the_node_keeps_answers_what_it_keeps() {
 #[tokio::test]
 async fn a_fenced_hold_on_a_machine_reads_no_message_a_receptor_fed_a_cell() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
-    let asked = asked(&room);
-    fed(&room, "OTHER1");
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let asked = asked(&machine);
+    fed(&machine, "OTHER1");
     let everything = Request::Messages {
         groups: Pattern::everything(),
         limit: 20,
     };
-    let held = answered(&room, everything);
+    let held = answered(&machine, everything);
     let senders = |read: &serde_json::Value| -> Vec<String> {
         (read["Ok"]["Messages"].as_array().into_iter().flatten())
             .filter_map(|message| message["from"].as_str().map(str::to_owned))
@@ -194,7 +194,7 @@ async fn a_fenced_hold_on_a_machine_reads_no_message_a_receptor_fed_a_cell() {
         ["KESTRL", "slack@skiff"],
         "the node holds the question and then the feeding: {held}"
     );
-    let reader = client_of(&room);
+    let reader = client_of(&machine);
     tokio::task::spawn_blocking(move || {
         let mut reader = reader;
         for limit in [20, 1] {
@@ -217,9 +217,12 @@ async fn a_fenced_hold_on_a_machine_reads_no_message_a_receptor_fed_a_cell() {
 #[tokio::test]
 async fn a_fed_cells_own_watch_at_a_machines_door_is_sent_its_feeding() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
     let holdings = Holdings::default();
-    let (mut present, mut watch) = (client_with(&room, &holdings), client_with(&room, &holdings));
+    let (mut present, mut watch) = (
+        client_with(&machine, &holdings),
+        client_with(&machine, &holdings),
+    );
     let present = tokio::task::spawn_blocking(move || {
         let said = json!({"Presence": {"presence": presence("01c7", "FEDME1")}});
         assert_eq!(present.ask(&said), json!({"Ok": "Present"}));
@@ -227,7 +230,7 @@ async fn a_fed_cells_own_watch_at_a_machines_door_is_sent_its_feeding() {
     })
     .await
     .expect("the session's run");
-    fed(&room, "FEDME1");
+    fed(&machine, "FEDME1");
     tokio::task::spawn_blocking(move || {
         let asked = json!({"Watch": {"session": "01c7", "recent": 10}});
         assert_eq!(watch.ask(&asked), json!({"Ok": "Watching"}));

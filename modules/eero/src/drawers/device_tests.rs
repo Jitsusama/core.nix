@@ -22,7 +22,7 @@ fn device(model: &HomeNetwork, name: &str) -> Device {
 }
 
 fn drawn(model: &HomeNetwork, device: &Device) -> Value {
-    drawer(model, device, &words(), &Numbers::default())
+    drawer(model, device, Vec::new(), &words(), &Numbers::default())
 }
 
 fn facts(drawer: &Value) -> &Vec<Value> {

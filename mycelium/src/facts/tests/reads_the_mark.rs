@@ -1,6 +1,6 @@
 //! The tests of how the mark of the person, here or away, is read
 //! off its file: when the clock is asked, what is waited for and
-//! for how long.
+//! for how long, and that a pipe laid where it is read is no mark.
 
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -82,13 +82,12 @@ fn the_clock_is_asked_of_no_mark_but_one_that_read_empty() {
     }
 }
 
-// The owner's seat, 10 December 2026 (eb50ded9): a desktop that
-// empties the file and then writes its word leaves it empty for
-// a moment, and a node that read it then said no mark, which a
-// room reads as «here». The desktop's write is what the reading
-// is handed to do while it waits, and the clock it reads is the
-// case's own, a hundred milliseconds after the file was emptied,
-// so nothing here turns on how busy its machine is.
+// A desktop that empties the file and then writes its word leaves
+// it empty for a moment, and a node that read it then would say
+// no mark where there is one. The desktop's write is what the
+// reading is handed to do while it waits, and the clock it reads
+// is the case's own, a hundred milliseconds after the file was
+// emptied, so nothing here turns on how busy its machine is.
 #[test]
 fn a_mark_met_empty_as_it_is_written_is_read_once_more() {
     let dir = tempfile::tempdir().expect("a folder");

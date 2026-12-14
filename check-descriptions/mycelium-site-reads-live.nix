@@ -27,7 +27,7 @@
   only to those of its own in sight, none off the window or under its outline, a find still
   going to the rest; a cell opened
   where it lies by Return, by a press and by its address, and shut by minus, Return or a press on
-  open ground, Escape moving nothing and only letting go of a name being found, minus shutting
+  open ground, Escape moving nothing and shutting nothing, minus shutting
   new work's line, coming out of a cell, letting go of a name, then going up to the sites' home
   by a press of its own and never as a key held, in the outline as on the map; the wheel going
   closer about the pointer with the mark under it left there, every mark where the view alone
@@ -41,15 +41,15 @@
   whole web from a closer view and from a cell opened there; a cell opened from a closer view
   stepping out to that view; a drag moving the web and opening nothing, none at the whole web,
   and a press that wanders a px still a press; a double press on open ground going closer
-  there; closer, names at rest no more than one for each four marks in view a step in, across
-  no line plain to see a step and two steps in, a larger share of the marks named three steps
+  there; closer, names at rest no more than one for each four marks in view a step and two
+  steps in, across no line plain to see there, a larger share of the marks named three steps
   in, each still clear, and the ground cleared under the
   head's words; a step closer at once where less motion is asked for; the foot's one word
   going closer, then showing the whole web, on the map only, and both keys tapped in the list
   of keys; the wheel still scrolling the outline; a name found; n
   stepping through the cells that need him; new work's line handing his words to the launcher,
-  from the open cell until its tick is cleared; Tab reaching each control once; a pointer taking
-  the cursor; an opened cell leading with its name, what it asks or that it is stuck, each in its
+  from the open cell until its tick is cleared; Tab reaching each control once; an opened cell
+  leading with its name, what it asks or that it is stuck, each in its
   own ink as the theme's word for it is drawn, with since when, and its three ways out, each taken
   by its key and reached by Tab before all else in it, then
   what it is for, cut by the page at two lines, and a row for each document it keeps, plans first, a
@@ -64,8 +64,8 @@
   its outline and the lit ties staying its own while the keys walk its neighbours; the same
   cells as an outline, those that need him and are stuck first, then a machine in trouble, the
   folds, a fold of many listing twelve and one row for the rest, which stays where it is once
-  opened, and the balance and what was spent today its two last rows, a machine's share of the
-  work there words and no row; each row opened in place and walked as every outline is, by the
+  opened, and the balance and what was spent today its two last rows; each row opened in
+  place and walked as every outline is, by the
   kit's walk, its cursor ink and the kit's sprig, which comes in only as a hand moves it; an
   address naming a cell, a machine, a builder, the balance or what was spent landing on it, once
   the node has told of it, and one naming a network landing nowhere; a machine or a builder in
@@ -112,7 +112,8 @@
   nothing spaced out; and an opened
   cell's outline with no part through another, nothing past its sides, its name whole, what it asks
   whole, its ways out wrapped as whole ways with none alone under the rest, a plan's bars and
-  count whole beside a title cut at its end, two names said aside each cut to some of its words,
+  count whole beside a title cut at its end, two names said aside each said in its first words,
+  cut at a word's end and whole where it is rested on,
   its facts one line under its ways out at a desk, and from a phone's width to 1024 px
   broken between two facts with no line starting or ending on a dot, and it clear of the head, of
   the foot's line, two lines tall at 1024 px, of every name on the
@@ -123,5 +124,55 @@
   shown so a part left out leaves none behind, and which the browser's accessibility tree says
   between two facts and two parts of the foot, the foot two lines at the most down to 640 px
   with nothing pressed cut or covered; and a phone's foot cutting a
-  machine's name of 37 characters with an ellipsis, why still said, inside its room
+  machine's name of 37 characters with an ellipsis, why still said, inside its room; and on that fleet gone quiet, each pair last heard five hours before it
+  is told, as a real fleet stands most hours, a name at rest and the keys' own on a hair each
+  starting by no mark but its own and a line's room from every other name, at the whole web and
+  two steps in with the keys on five marks in turn, and no more than one mark in four named two
+  steps in; a name whose first word no cut holds said cut inside it; 0 from a cell opened in a
+  closer view, and stepping out of a cell that lay out of the view he had, each one glide with
+  none cut short and begun again, and a step out one glide though a reading lands in it; plus
+  with a cell open saying why the map goes no closer, and otherwise at a repeat; two names said
+  aside parted by the page's dot, each as wide as the words it shows, in the list and on the
+  map; a row's name, what it asks, a plan's title and what a cell is for each made of words a
+  line hides whole wherever one is cut, measured as laid out, the last word shown ending in no
+  stop; a receptor's cell that asks and one stuck each saying so in its ink, on two lines at
+  the most; a row's name ending a mark's column short of what the
+  row says; on a phone a place broken between its repository and its tree and nowhere else;
+  and on the fleet as told, walked closer by key about four of its cells at two desks, no
+  name going while its mark is in view and each step ending with the keys' mark in sight,
+  stepping out of a cell showing the names he left each where it stood, every cell that needs
+  him said in words but two at the most at 1024 by 700 and no two names reading alike, the
+  scale of the view's steps one slider that says its step, goes where a tick or an end is
+  pressed and by the arrows, Home and End with the keys left on it, stands over no mark and
+  no name whole and closer, and goes with a cell open, in the outline and on a phone, the foot
+  saying closer at the whole web and wider beside it once closer, its line quiet whole with
+  what wants tending a count in its own ink that leads to its row, what it said of an opened
+  cell gone as the cell is stepped out of, a window resized in a slowed glide leaving the
+  keys' mark in sight, and an opened cell's name on two lines of a phone at the most;
+  and, on node.json's realm and the fleet, a first visit and a reload holding no cell, nothing
+  ringed, named as held, lined under or lit; Escape letting go of a name being found and then,
+  with nothing open, of the cell the keys hold, a press on open ground shutting what is open
+  and the next letting go, the foot saying so; a mark named and lit only while the pointer is
+  on it, a key pressed meanwhile keeping it, a touch pointing at none; a walking key with
+  nothing held starting from the cell the page rests on and taking it where nothing lies its
+  way; m hiding every name and bringing them back, the foot saying which, the rings and lines
+  left, the mark he is on still saying its one name with no line under it, the choice kept
+  over a reload, no control added, nothing done in the outline, its key tapped in the list of
+  keys, and the fleet's count of who needs him still said; the foot's word for a realm out of
+  balance opening a figure, at a laptop's window, his desk's and a phone's in both looks: the
+  closed row one short sentence, a line a machine with the one over first, the names in one
+  column in the mono, each bar on one scale and as long as its load, each figure ending on its
+  column's edge, the one over marked by its bar's ink and the one word in the alert ink, each
+  flag a sentence under its machine in the quiet ink, when it was read said once, a phone's
+  name on a line of its own, nothing past the page's side, each line said in words in the
+  browser's accessibility tree, a stranger's words as text, a realm not read keeping its one
+  sentence, and a fleet's figure twelve lines with the rest counted; and a receptor keeping a
+  faint dotted line to each cell that listens to it, which a feeding brightens and neither a
+  key nor the pointer lights; under a receptor's name, and to a screen reader, how many cells
+  listen to it and those it fed said as talk, never that it talks with one that only listens,
+  and an opened receptor saying who listens aside in one quiet line under the cells it fed,
+  two by name and the rest counted; a reading that lands in a step made by hand, the keys'
+  mark out of sight, leaving the view where the step put it; a press on the scale leaving
+  the keys with the map, where the arrows walk its marks; and the foot's words for the view
+  staying hidden under the outline while a glide still draws
 ''

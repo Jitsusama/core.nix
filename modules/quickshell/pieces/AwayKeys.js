@@ -1,0 +1,203 @@
+// When his keys back in use say him back over a mark that he is away
+// (MarkedAway.qml's `keyed`), worked out here, where a case reaches it
+// (tests/away-mark.qml). It stood in AwayMark.js until that file had
+// room for no more.
+.pragma library
+
+const MINUTE = 60000;
+
+// How long his keys must have been back in use to say him back: ten
+// minutes, the stillness' own measure (Stillness.js), so a stray key
+// or two close together never do it.
+const IN_USE = 10 * MINUTE;
+
+// In how many minutes a key must have been heard: five. "Here since"
+// ten minutes old is met by one touch after a stillness, one more
+// inside ten minutes of it and one past the tenth, the pointer
+// counting as a key, so a mouse nudged three times in a night would
+// have taken the mark off and let every bell ring until morning
+// (HBZALA, 2026-12-13). Hands at the keys give five minutes with a
+// key in them; a nudge or two don't. Five stray touches, each within
+// two minutes of the next, still do it.
+const KEYED = 5;
+
+// How many minutes a tally keeps: the ten up to the one last heard.
+const AMONG = 10;
+
+// How near each of the five must lie to the next: within two minutes.
+// Counted over all the minutes since his keys came back, six touches
+// nine minutes apart gave five, and so did five minutes of his own
+// keys and one stray touch ten minutes after he left (a council,
+// 2026-12-13). Counted among the last ten, the key that asks was
+// itself one of the five, so one stray touch in the tenth minute
+// still did it; and asked for one more key in the two minutes before
+// the newest, two touches a minute or two apart did, five minutes
+// after three of his own (two councils, 2026-12-14). Hands at the
+// keys are heard minute on minute, or every other; touches after he
+// left stand apart from his own. A touch within two minutes of his
+// last key, after four minutes of them that follow one another, is
+// taken for his.
+const NEAR = 2;
+const UNHEARD = { since: 0, keyed: [] };
+
+// The tally of his keys once one more is heard at `at`: the coming back
+// it counts (`since`, as `back` reads it of `still`) and the minutes a
+// key came in (`keyed`, each a count of minutes since 1970), those of
+// the ten up to this one, none older and none after it, so a key is
+// counted once for the minute it comes in, however many come. A
+// minute after this one is one a clock since set back left: kept, it
+// counted again with no key once the clock reached it (a council,
+// 2026-12-14), so a clock set back forgets minutes and replays none.
+// `before` is the tally until now, and one of another coming back
+// starts anew. A key while his keys are said still, with a coming
+// back that bears no time, as a shell holds until it has read what
+// the one before it kept, or at a time that is none counts for no
+// coming back.
+function heard(before, still, at) {
+    const since = still?.word === "here" ? still.since : 0;
+    if (![since, at].every(Number.isFinite) || since <= 0) {
+        return UNHEARD;
+    }
+    const minute = Math.floor(at / MINUTE);
+    const kept = before?.since === since && Array.isArray(before.keyed) ? before.keyed : [];
+    if (kept.includes(minute) && kept.every(one => one <= minute)) {
+        return before;
+    }
+    const among = kept.filter(one => one > minute - AMONG && one < minute);
+    return { since, keyed: among.concat([minute]) };
+}
+
+// The tally as it stands once the clock reads `now`, having last been
+// read at `last`: none where the clock reads behind that, by however
+// little. The minutes kept are the clock's own names for them, so a
+// clock set back left them reading nearer than they were: nine
+// minutes of his keys, the clock set back five, and one touch minutes
+// after he left followed them as the next minute (a council,
+// 2026-12-14). `heard` sees a clock set back only where the next key
+// lands on a kept minute or before one. Dropped so, five minutes of
+// keys that follow one another are asked for anew.
+function clocked(tally, last, now) {
+    return now < last ? null : tally;
+}
+
+// Whether the tally is hands at the keys at `now`: the five newest
+// minutes it holds a key in, none after this one, follow one another,
+// each within two of the next, and the newest is this minute or the
+// one before, since a tick counts the minute a second ago stood in
+// (`counts`). Five that follow so lie within nine minutes, so the
+// ten a tally keeps hold them all.
+function hands(tally, now) {
+    const minute = Math.floor(now / MINUTE);
+    const newest = tally.keyed.filter(one => one <= minute)
+        .sort((one, other) => other - one).slice(0, KEYED);
+    return newest.length === KEYED && newest[0] >= minute - 1
+        && newest.every((one, at) => at === 0 || newest[at - 1] - one <= NEAR);
+}
+
+// The time a key is counted at, heard at `now`, and 0 where none is.
+// A key come counts for its own minute. A tick (`ticked`) finds keys
+// in use with no second's rest, which is a key in the last second, so
+// it counts the minute a second ago stood in, and only for keys in
+// use since then or before (`from`, since when they have been):
+// counted for the tick's own minute, one touch in a minute's last
+// second was two of the five (a council, 2026-12-13).
+function counts(ticked, from, now) {
+    if (ticked !== true) {
+        return now;
+    }
+    return from <= now - 1000 ? now - 1000 : 0;
+}
+
+// Whether his keys, back in use since `since` (`back`'s answer, 0
+// where they don't say him back), ask the door at `now`: once for each
+// coming back, `asked` being the one last asked for, and again for
+// the same one only from the time a door that answered nothing of its
+// own left it to (`again`, none while 0).
+function asks(since, asked, again, now) {
+    if (since === 0) {
+        return false;
+    }
+    return since !== asked || (again > 0 && now >= again);
+}
+
+// The door's words for his keys' ask over a mark said at `marked`: a
+// press's own (`words`), then the time of the mark his keys were read
+// over, which the door takes no later mark off by (../say-back.sh).
+// Asked as a press asks, a mark said as he left came off by keys back
+// before it, where the node hadn't yet told the shell of it (a
+// council, 2026-12-14).
+function over(words, marked) {
+    return words.concat(["--marked", String(Math.floor(marked))]);
+}
+
+// Whether what his keys' ask became (AwayMark.js's pressed) lets the
+// same coming back ask again: a door that was gone, a program that
+// failed. Any answer of the door's own is its word for that coming
+// back, nobody at the keys among them: the door's keeper says to ask
+// that again only at his press (AwayMark.js's KINDS).
+function retries(became) {
+    return became.doorless === true || became.kind === "fault";
+}
+
+// From when the same coming back may ask again, its ask at `asked`
+// having been the `tries`th in a row to end so: a minute on, then two,
+// four, and so on to an hour at most. Timed from the ask and not from
+// its end, a tick's ask was asked again two ticks on and not one; and
+// with a minute between each, a door broken for good was started, and
+// the journal told so, at every minute he typed (a council,
+// 2026-12-14).
+const AGAIN_AT_MOST = 60 * MINUTE;
+function leftTo(asked, tries) {
+    const doubled = MINUTE * 2 ** (Math.max(tries, 1) - 1);
+    return asked + Math.min(AGAIN_AT_MOST, doubled);
+}
+
+// Since when his keys have been back in use, where at `now` that says
+// him back over a mark said at `marked`, and 0 where it doesn't. `still`
+// is what the shell keeps of his keys (Stillness.js): "here" with
+// `since`, his first key after ten minutes or more with none, for as
+// long as no such stillness has come again, and `tally` is that of the
+// keys heard since (`heard`). So `since` after the mark, and ten
+// minutes or more ago, with hands at the keys now (`hands`), is keys
+// in use that long with no ten minutes' rest among them,
+// which began once he had said he's away and then left them: he is back
+// (Joel, 2026-12-11: "we need to have logic to auto-discover when i am
+// back, and it can't be tied simply to agentic use"). Keys in use from
+// before the mark, or from as it was said, say nothing: saying he's
+// away and typing on is no coming back. Neither does a mark with no
+// time, since nothing tells whether his keys came back before it or
+// after, nor a coming back that bears none, nor a tally of another
+// coming back or of none.
+//
+// A shell that found no line kept says him here from its own start,
+// with no stillness beside it (`stillFrom` 0, Stillness.js's
+// `started`): it has seen none, and can't tell whether he left his
+// keys. That start is taken as a coming back only where it came ten
+// minutes or more after the mark, as a machine started in the morning
+// under last night's mark does. One sooner says nothing: a mark said,
+// the machine started again five minutes on and ten more minutes of
+// finishing up took the mark off as he left, every bell live (a
+// council, 2026-12-14). A start ten minutes or more after the mark
+// with his keys in use throughout, as a login anew gives, is still
+// taken for a coming back: nothing kept tells otherwise.
+//
+// Keys a program types are taken for his: nothing here tells the two
+// apart. All that it rests on is the compositor's own word of a key
+// (Still.qml's monitors). On niri a virtual pointer and keys typed
+// through Wayland's protocols were each seen to leave that idle
+// (docs/testing.md, tests/desktop/desktop.nix), which is narrower
+// than any program: one that makes an input device of the kernel's,
+// as uinput gives, is heard as he is.
+function back(still, tally, marked, now) {
+    const since = still?.word === "here" ? still.since : 0;
+    if (![since, marked, now].every(Number.isFinite) || marked <= 0 || since <= marked) {
+        return 0;
+    }
+    if (tally?.since !== since || !Array.isArray(tally.keyed) || !hands(tally, now)) {
+        return 0;
+    }
+    if (!(still.stillFrom > 0) && since - marked < IN_USE) {
+        return 0;
+    }
+    return now - since >= IN_USE ? since : 0;
+}

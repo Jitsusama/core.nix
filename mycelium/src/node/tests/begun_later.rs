@@ -71,7 +71,7 @@ fn room_kept_ago(told: &Path, ago: i64) {
 fn unsaid_by(told: &Path) -> String {
     format!(
         "no session the boot before this one ended is begun again at this look, since \
-         this machine would run none now: its room's record doesn't say what a session \
+         this machine would run none now: its own record doesn't say what a session \
          there would lack, since {}",
         told.display()
     )
@@ -178,7 +178,7 @@ async fn a_return_held_back_for_what_its_room_lacks_is_begun_once_the_room_lacks
     for _ in 0..2 {
         assert!(
             looks_and_begins_none(&skiff, dir.path()).await,
-            "none is begun while its room says a session would lack a thing"
+            "none is begun while its own record says a session there would lack a thing"
         );
     }
     assert!(
@@ -186,7 +186,7 @@ async fn a_return_held_back_for_what_its_room_lacks_is_begun_once_the_room_lacks
         "and its line is as it was, to be asked at a later look"
     );
     let held = "no session the boot before this one ended is begun again at this look, since \
-                this machine would run none now: its room says a session there would lack \
+                this machine would run none now: its own record says a session there would lack \
                 tool-gateway and 1 more";
     assert_eq!(said_since(before, held), 1, "said once for the cause");
     room_lacks(&told, "");
@@ -195,7 +195,7 @@ async fn a_return_held_back_for_what_its_room_lacks_is_begun_once_the_room_lacks
     assert_eq!(
         given_after(&given[0], "--session"),
         "s-unfed",
-        "the look after its room lacks nothing begins it"
+        "the look after its own record names no lack begins it"
     );
 }
 
@@ -220,7 +220,7 @@ async fn thirty_returns_held_back_are_all_begun_at_the_look_that_finds_the_cause
     }
     assert!(
         looks_and_begins_none(&skiff, dir.path()).await,
-        "none is begun while its room says a session would lack a thing"
+        "none is begun while its own record says a session there would lack a thing"
     );
     room_lacks(&told, "");
     skiff.settle_carries();
@@ -300,7 +300,7 @@ async fn a_return_no_machine_takes_now_is_asked_again_at_the_pace_its_line_keeps
 
 // What a line keeps of why nothing began, and the log says, is cut
 // to its opening with a count of the rest. Here the reason names
-// its room's record by a path longer than that opening.
+// the machine's own record by a path that runs past that opening.
 #[tokio::test]
 async fn a_long_reason_no_return_is_begun_is_said_by_its_opening_and_a_count() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -313,10 +313,10 @@ async fn a_long_reason_no_return_is_begun_is_said_by_its_opening_and_a_count() {
     left_by_a_boot(&skiff, dir.path(), "u1", ("s-early", "EARL01"), &none);
     assert!(
         looks_and_begins_none(&skiff, dir.path()).await,
-        "none is begun while its room's record isn't there"
+        "none is begun while its own record isn't there"
     );
     let whole = format!(
-        "its room's record doesn't say what a session there would lack, since {} isn't there: \
+        "its own record doesn't say what a session there would lack, since {} isn't there: \
          no queue keeps it yet, or this node was told the wrong file",
         told.display()
     );
@@ -361,7 +361,7 @@ async fn a_return_waits_for_the_record_its_room_has_not_written_yet() {
     for _ in 0..2 {
         assert!(
             looks_and_begins_none(&skiff, dir.path()).await,
-            "none is begun while its room's record isn't there"
+            "none is begun while its own record isn't there"
         );
     }
     assert!(
@@ -375,7 +375,7 @@ async fn a_return_waits_for_the_record_its_room_has_not_written_yet() {
         looks_and_begins_none(&skiff, dir.path()).await,
         "nor while the record's first word is that a session would lack a thing"
     );
-    let lacks = "since this machine would run none now: its room says a session there would \
+    let lacks = "since this machine would run none now: its own record says a session there would \
                  lack tool-gateway";
     assert_eq!(
         said_since(before, lacks),
@@ -388,7 +388,7 @@ async fn a_return_waits_for_the_record_its_room_has_not_written_yet() {
     assert_eq!(
         given_after(&given[0], "--session"),
         "s-early",
-        "the look after its room says it lacks nothing begins it"
+        "the look after its own record names no lack begins it"
     );
 }
 
@@ -409,7 +409,7 @@ async fn a_return_waits_while_nobody_keeps_its_machines_record() {
     for _ in 0..2 {
         assert!(
             looks_and_begins_none(&skiff, dir.path()).await,
-            "none is begun while nobody keeps its room's record"
+            "none is begun while nobody keeps its own record"
         );
     }
     assert!(
@@ -443,7 +443,7 @@ async fn a_return_waits_while_its_machines_record_cannot_be_read() {
     for _ in 0..2 {
         assert!(
             looks_and_begins_none(&skiff, dir.path()).await,
-            "none is begun while its room's record can't be read"
+            "none is begun while its own record can't be read"
         );
     }
     assert!(

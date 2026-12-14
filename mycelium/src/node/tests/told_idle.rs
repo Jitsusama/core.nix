@@ -7,7 +7,7 @@
 use super::*;
 
 /// How many findings of idle lanes `store` holds.
-fn told_idle(store: &Memory) -> usize {
+pub(super) fn told_idle(store: &Memory) -> usize {
     store
         .message_ids(0)
         .iter()
@@ -80,7 +80,7 @@ async fn a_node_started_again_tells_no_cell_of_an_idle_stretch_it_told_before() 
 
 /// Skiff's book in `dir` saying OAR001 started the lane, and a store
 /// where OAR001 runs here and the lane has sat idle 45 minutes.
-fn a_lane_to_tell_of(dir: &Path) -> Memory {
+pub(super) fn a_lane_to_tell_of(dir: &Path) -> Memory {
     let at = jiff::Timestamp::now().as_millisecond();
     let start = json!({"at": at, "by": {"Agent": "fence"}, "started_by": "OAR001",
                        "machine": "tern", "held": "5e551011"});

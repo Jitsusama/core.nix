@@ -68,7 +68,11 @@
 //! failures, a minute apart, don't grow the wait for a resume. Nothing is
 //! given within the minute after such a failure, so a stop whose run was killed
 //! here but may still land there is never followed by its own resume or
-//! end sooner than it would have been before. A run that couldn't start
+//! end sooner than it would have been before, in the realm it failed
+//! in: where one machine has a node in each of two realms, the resume
+//! its other realm takes within that minute may be followed by the
+//! stop's late copy, which stands there until the realm that failed
+//! takes the resume in its turn. A run that couldn't start
 //! here holds only that stop back from each machine, for the minute,
 //! since nothing was sent and nothing can land: a stop whose record is
 //! too long to pass to `sh -c` fails so for every machine that takes
@@ -154,7 +158,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::reach::{self, Reached};
-use super::{Plan, Runs, quoted};
+use super::{Plan, Runs, file_of, quoted};
 
 mod every;
 mod failed;
@@ -258,6 +262,13 @@ pub struct Carried {
     /// none otherwise. It is kept apart from why the give failed,
     /// which a journal line cuts where it is long.
     pub by_hand: Option<String>,
+    /// Whether what failed is the carrier's note of what was given
+    /// or tried, and no machine, so none is named (`unnoted` in
+    /// `note.rs`). A machine that took Joel's stop on everything by
+    /// the press's road, which couldn't note how it took it for want
+    /// of a lock or a write (`UNNOTED` in `later.rs`), is no such
+    /// one: it is said as a machine that failed, and asked again.
+    pub unnoted: bool,
 }
 
 /// Gives each machine the stops it lacks, remembering when to try again a
@@ -585,6 +596,7 @@ impl Carrier {
                 gift,
                 failed,
                 by_hand,
+                unnoted: false,
             });
         }
         if waiting || !carried.is_empty() || self.unwritten.contains_key(name) {
@@ -676,6 +688,7 @@ impl Carrier {
                 gift: Gift::Removal,
                 failed,
                 by_hand,
+                unnoted: false,
             });
         }
         if carried.is_empty() && !unsaid && !self.unwritten.contains_key(name) {
@@ -698,22 +711,38 @@ impl Carrier {
 /// The script a machine runs to hold the stop `record` under `name`, given
 /// it from the machine `from`: the record written whole beside its stops
 /// and renamed into place, so its guard never reads half of one, naming
-/// in `carried_from` the machine whose reader heard it. It and its
-/// folder are synced behind the script once it is in place, as
-/// `stop.sh` syncs its own, for its reasons and within its limits:
-/// waited for by nothing, and kept all the same, unsaid, where there
-/// is no sync or it fails.
+/// in `carried_from` the machine whose reader heard it. It is written
+/// under a name of the run's own, since a machine two realms list is run
+/// the script in each at once and keeps one folder: each run then puts a
+/// whole record in place, where two sharing a name would have one rename
+/// the other's half and the other fail. The name holds the `realm` the
+/// run is asked in, as a file's name takes it, which the two differ by,
+/// ahead of its shell's number, which runs fenced apart may share and
+/// which alone parts a run sent again from one still going. What a run
+/// that fails wrote is taken away as it ends, as is that of one told to
+/// stop or hung up on, which says so, where it is read still, once the
+/// command it waits on ends; one killed outright leaves its copy, which
+/// nothing reads as a stop. It and its folder are synced behind the script
+/// once it is in place, as `stop.sh` syncs its own, for its reasons and
+/// within its limits: waited for by nothing, and kept all the same,
+/// unsaid, where there is no sync or it fails.
 #[must_use]
-pub fn script(name: &str, record: &Value, from: &str) -> String {
+pub fn script(name: &str, record: &Value, from: &str, realm: Option<&str>) -> String {
     let mut copy = record.clone();
     copy["carried_from"] = json!(from);
+    let place = realm.map_or_else(String::new, |realm| format!(".{}", file_of(realm)));
     format!(
         "set -e\n\
          echo '{begun}' >&2\n\
          d=\"${{XDG_STATE_HOME:-$HOME/.local/state}}/pineapple/stops\"\n\
          mkdir -p \"$d\"\n\
-         printf '%s\\n' {record} > \"$d/{name}.new\"\n\
-         mv \"$d/{name}.new\" \"$d/{name}.json\"\n\
+         t=\"$d/{name}.new{place}.$$\"\n\
+         trap 'rm -f \"$t\"' EXIT\n\
+         trap 'trap \"\" PIPE; echo \"pineapple: stopped by a signal\" >&2; exit 1' \
+         HUP PIPE TERM\n\
+         printf '%s\\n' {record} > \"$t\"\n\
+         mv \"$t\" \"$d/{name}.json\"\n\
+         trap - EXIT\n\
          sync \"$d/{name}.json\" \"$d\" >/dev/null 2>&1 </dev/null &\n",
         begun = reach::BEGUN,
         record = quoted(&copy.to_string()),

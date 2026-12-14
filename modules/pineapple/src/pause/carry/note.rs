@@ -1,7 +1,12 @@
 //! What is noted of each stop given to other machines, one file for
 //! each stop under the state folder's `carried/`: what each machine
 //! holds of it, by its name in the realm it was given it in, and the
-//! stamp the next copy of it is sent after.
+//! stamp the next copy of it is sent after. A pineapple from before
+//! a name was noted in each realm, put back over a note that names
+//! one in two, reads it by name alone: its next give keeps the first
+//! entry and drops the other unasked, so a copy held in that realm
+//! stands until a person drops it there by hand, by the words a
+//! machine left out is told with (`left.rs`).
 //!
 //! A machine's node orders the copies of one stop by when each says it
 //! was sent (`node.rs`), and this machine is the only one that sends a
@@ -441,6 +446,7 @@ pub(super) fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
              {error}"
         )),
         by_hand: None,
+        unnoted: true,
     }
 }
 

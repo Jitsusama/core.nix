@@ -11,6 +11,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+mod thermostat;
+pub use thermostat::{RoomSensor, Thermostat};
+
 /// The schema the record names, so a reader can tell it can read it.
 pub const SCHEMA: &str = "net.network/1";
 
@@ -166,6 +169,13 @@ pub struct Source {
     pub since: Option<u64>,
     /// Why it isn't answering.
     pub reason: Option<String>,
+    /// Whether the cables through it hold at their best speed though it
+    /// doesn't answer, so what it carries goes on as before: a switch
+    /// whose own pages have stopped still forwards every frame. Only the
+    /// switch says it, from eero's ports (`eero::wired_holds`), and a
+    /// record written before it had this reads as not said.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub carrying: bool,
 }
 
 /// How long, in seconds, an outage a minute saw is taken to have gone on
@@ -288,6 +298,9 @@ pub struct Device {
     /// A television's own figures, on a device with the television role.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub television: Option<Television>,
+    /// A thermostat's own figures, on a device with the thermostat role.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thermostat: Option<Thermostat>,
     /// How fast it carries data each way, on a device eero counts it for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speed: Option<Speed>,
@@ -314,6 +327,9 @@ pub enum Role {
     /// does; not `screen`, which the glossary keeps for the machine's
     /// monitor.
     Television,
+    /// A device that keeps a home's heat and cooling, paired with this
+    /// machine.
+    Thermostat,
     /// A thing that only joins the network, as a laptop or a phone does;
     /// not `host`, which the glossary keeps for pi's host.
     Client,
@@ -592,6 +608,7 @@ mod tests {
             read_at,
             since,
             reason: None,
+            carrying: false,
         }
     }
 

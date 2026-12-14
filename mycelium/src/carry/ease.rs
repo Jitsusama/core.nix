@@ -1793,7 +1793,7 @@ fn alike(here: &Here, peers: &[Machine], kind: Option<Kind>) -> (Vec<Machine>, V
 /// The machine of `peers` that takes `work` ([`placed`]) with the
 /// reason `here` carries a session to it for ([`why`]), or why no
 /// carry goes: none takes it, or the reason is one the room a seat
-/// arrives at would refuse ([`crate::carry::seats_why_holds`]), which
+/// arrives at would refuse ([`crate::carry::sessions_why_holds`]), which
 /// that room judges only once the seat has ended here.
 fn reasoned(
     here: &Here,
@@ -1804,7 +1804,7 @@ fn reasoned(
 ) -> Result<(Taker, String), String> {
     let to = placed(work, peers, here, now)?;
     let why = why(here.name, &to, reading, history);
-    if crate::carry::seats_why_holds(&why) {
+    if crate::carry::sessions_why_holds(&why) {
         return Ok((to, why));
     }
     Err(format!(
@@ -1816,7 +1816,7 @@ fn reasoned(
 /// Why `here` carries a session to `to`, in one line, saying why each
 /// machine tried before it refused: as many of them, of
 /// [`MOST_REFUSALS_TOLD`] at most, as leave the reason one the room a
-/// seat arrives at takes ([`crate::carry::seats_why_holds`]), the
+/// seat arrives at takes ([`crate::carry::sessions_why_holds`]), the
 /// rest counted. That room judges the reason once the seat has ended
 /// here, and eight refusals at their most ran past its bound. Where
 /// the reason holds what that room refuses whatever is named, none
@@ -1844,7 +1844,7 @@ fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
     (1..=MOST_REFUSALS_TOLD)
         .rev()
         .map(naming)
-        .find(|whole| crate::carry::seats_why_holds(whole))
+        .find(|whole| crate::carry::sessions_why_holds(whole))
         .unwrap_or_else(|| naming(0))
 }
 
@@ -2661,7 +2661,7 @@ pub(super) mod tests {
     // by nothing a room says a session there would lack, and nothing
     // held that a session eased off a machine still is.
     #[test]
-    fn a_room_that_says_a_session_there_would_lack_a_thing_takes_no_eased_session() {
+    fn a_machine_that_says_a_session_there_would_lack_a_thing_takes_no_eased_session() {
         let roomy = machine("kestrel", 4.6);
         let mut lacking = roomy.clone();
         lacking.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
@@ -2700,7 +2700,7 @@ pub(super) mod tests {
     // and the look read nothing of the lending, so it chose such a
     // room for a session nobody asked to carry there.
     #[test]
-    fn a_room_a_run_holds_whole_takes_no_eased_session_until_the_lending_ends() {
+    fn a_machine_a_run_holds_whole_takes_no_eased_session_until_the_lending_ends() {
         let ahead = ago(-30).to_string();
         let held = lent_whole(a_room("tern", 4.6), &ahead);
         let free = [machine("skiff", 86.0), a_room("tern", 4.6)];
@@ -2746,7 +2746,7 @@ pub(super) mod tests {
     // holds the room no longer, and one whose end is no time is held as
     // standing, since the room can't be shown free.
     #[test]
-    fn a_lending_holds_a_room_from_the_look_only_while_its_end_is_ahead() {
+    fn a_lending_holds_a_machine_from_the_look_only_while_its_end_is_ahead() {
         for (until, takes) in [
             (ago(1).to_string(), true),
             (NOW.to_owned(), true),
@@ -3163,7 +3163,7 @@ pub(super) mod tests {
     // session saying it would refuse a room, so the stop could move to
     // where it also kept a session awake and no test would say.
     #[test]
-    fn one_that_would_refuse_a_room_still_sleeps_and_goes_to_none_of_the_persons_own() {
+    fn one_that_would_refuse_a_machine_still_sleeps_and_goes_to_none_of_the_persons_own() {
         let refusing = |asleep| Cell {
             asleep,
             rooms: Rooms::Refused("it holds a tree".to_owned()),
@@ -3546,23 +3546,23 @@ pub(super) mod tests {
     // room that says nothing of its leaving. The person ruled cloud
     // machines full places for sessions, with no opt-in, so it does.
     #[test]
-    fn a_room_its_node_names_takes_a_session_eased_with_no_word_of_its_own() {
+    fn a_machine_its_node_names_takes_a_session_eased_with_no_word_of_its_own() {
         let history = hot_for(&laptops(), 11);
-        let mut rooms = laptops();
-        rooms[1].worker = true;
-        let said = rooms[1].declared.as_mut().expect("declared");
+        let mut machines = laptops();
+        machines[1].worker = true;
+        let said = machines[1].declared.as_mut().expect("declared");
         said.costs_money = true;
         // What its launcher does with an arrival, not a word that it
         // takes one.
         said.starts_carried = StartsCarried::Yes;
         assert!(
-            why_not(&chose(&rooms, &[cell("s1")], &history))
+            why_not(&chose(&machines, &[cell("s1")], &history))
                 .starts_with("no machine with room is a peer"),
             "unnamed, a machine a provider's link lent takes none unsaid"
         );
-        rooms[1].held_for = facts::HeldFor::Agents;
+        machines[1].held_for = facts::HeldFor::Agents;
         assert_eq!(
-            carries(&chose(&rooms, &[cell("s1")], &history)),
+            carries(&chose(&machines, &[cell("s1")], &history)),
             Some(("s1", "tern")),
             "named a room, and saying nothing of its leaving, it takes one"
         );
@@ -3601,7 +3601,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn it_carries_to_no_room_or_worker_where_a_carried_session_starts_nowhere() {
+    fn it_carries_to_no_made_machine_or_worker_where_a_carried_session_starts_nowhere() {
         let silent = vec![laptop("skiff", 86.0), wordless(a_room("tern", 4.6))];
         assert_eq!(
             why_not(&chose(&silent, &[cell("s1")], &hot_for(&silent, 11))),
@@ -3683,7 +3683,7 @@ pub(super) mod tests {
     // place of every session's own stop, and not at all where another
     // machine was weighed and refused.
     #[test]
-    fn rooms_set_aside_are_said_once_after_each_sessions_stop() {
+    fn machines_set_aside_are_said_once_after_each_sessions_stop() {
         let silent = vec![machine("skiff", 86.0), wordless(a_room("tern", 4.6))];
         let history = hot_for(&silent, 11);
         let mut busy = cell("s2");
@@ -3864,7 +3864,7 @@ pub(super) mod tests {
     // Easing moves load into the cloud to keep the person's own machines
     // light, so a room goes first though one of theirs has more room.
     #[test]
-    fn a_room_takes_a_session_before_the_persons_own_machine_with_more_room() {
+    fn a_worker_machine_takes_a_session_before_the_persons_own_machine_with_more_room() {
         let realm = vec![
             laptop("skiff", 86.0),
             laptop("osprey", 4.6),
@@ -4061,7 +4061,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_session_a_room_refuses_goes_to_other_cloud_ground_and_never_to_the_persons_own() {
+    fn a_session_a_machine_refuses_goes_to_other_cloud_ground_and_never_to_the_persons_own() {
         let mut cloud = laptop("wren", 20.0);
         cloud.declared.as_mut().expect("declared").costs_money = true;
         let mut realm = vec![
@@ -4093,7 +4093,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_carry_past_a_room_that_refuses_says_why_it_refused() {
+    fn a_carry_past_a_machine_that_refuses_says_why_it_refused() {
         let mut realm = vec![
             machine("skiff", 86.0),
             machine("osprey", 20.0),
@@ -4115,7 +4115,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_worker_takes_a_session_a_room_and_the_persons_own_refuse() {
+    fn a_worker_takes_a_session_a_machine_and_the_persons_own_refuse() {
         use crate::declared::{Effect, Taint};
         let serviced = |mut machine: Machine| {
             let taints = &mut machine.declared.as_mut().expect("declared").taints;
@@ -4221,7 +4221,7 @@ pub(super) mod tests {
     /// are saturated and one over a limit, each ranked by placement
     /// after a machine that is neither, with what a reason says of it
     /// as it takes a session.
-    fn tainted_rooms() -> [(Machine, &'static str); 2] {
+    fn tainted_machines() -> [(Machine, &'static str); 2] {
         [
             (
                 saturated(a_room("tern", 4.6)),
@@ -4237,8 +4237,8 @@ pub(super) mod tests {
     // or over that takes the session after all is said to take it
     // though it is, never to have room.
     #[test]
-    fn a_tainted_room_taking_a_session_is_said_to_take_it_though_it_is() {
-        for (room, said) in tainted_rooms() {
+    fn a_tainted_machine_taking_a_session_is_said_to_take_it_though_it_is() {
+        for (room, said) in tainted_machines() {
             let realm = vec![machine("skiff", 86.0), room];
             let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
             else {
@@ -4253,9 +4253,9 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_tainted_room_takes_a_session_though_the_persons_own_machine_is_heard_and_idle() {
-        for (room, said) in tainted_rooms() {
-            let realm = vec![laptop("skiff", 86.0), laptop("osprey", 20.0), room];
+    fn a_tainted_worker_machine_takes_a_session_though_the_persons_own_machine_is_heard_and_idle() {
+        for (machine, said) in tainted_machines() {
+            let realm = vec![laptop("skiff", 86.0), laptop("osprey", 20.0), machine];
             let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
             else {
                 panic!("expected a carry");
@@ -4271,18 +4271,18 @@ pub(super) mod tests {
         }
     }
 
-    /// `room` cordoned, as one says of itself or its maker's marks
+    /// `machine` cordoned, as one says of itself or its maker's marks
     /// say of it: it would rather not take new work, and refuses
     /// none.
-    fn cordoned(mut room: Machine) -> Machine {
+    fn cordoned(mut machine: Machine) -> Machine {
         use crate::declared::{Effect, Taint};
-        let taints = &mut room.declared.as_mut().expect("declared").taints;
+        let taints = &mut machine.declared.as_mut().expect("declared").taints;
         taints.push(Taint {
             key: placement::CORDONED.to_owned(),
             effect: Effect::PreferNot,
             why: "it is being emptied".to_owned(),
         });
-        room
+        machine
     }
 
     /// `machine` kept lively to a ceiling it is within, which placement
@@ -4347,7 +4347,7 @@ pub(super) mod tests {
         }
         // Left out as it is whatever else is said of it: a room
         // saturated or over takes a session, and cordoned takes none.
-        for (room, _) in tainted_rooms() {
+        for (room, _) in tainted_machines() {
             let realm = vec![machine("skiff", 86.0), cordoned(room)];
             assert_eq!(
                 why_not(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
@@ -4453,7 +4453,7 @@ pub(super) mod tests {
     // either way of the look, and one both silent and cordoned is said
     // as silent, which is what its reader can mend first.
     #[test]
-    fn a_room_is_heard_within_three_minutes_either_way_as_placement_hears_one() {
+    fn a_machine_is_heard_within_three_minutes_either_way_as_placement_hears_one() {
         let said = |secs: i64| {
             let mut room = a_room("tern", 4.6);
             let at = now() - SignedDuration::from_secs(secs);
@@ -4484,7 +4484,7 @@ pub(super) mod tests {
     // same way. A cordoned room takes no session, so beside one alone
     // the room kept lively takes it.
     #[test]
-    fn a_room_kept_lively_takes_a_session_only_after_each_heard_with_room() {
+    fn a_machine_kept_lively_takes_a_session_only_after_each_heard_with_room() {
         let kept = kept_within;
         let roomy = || with_free(a_room("tern", 4.6), 64, 100);
         let busier = || with_free(a_room("wren", 20.0), 16, 10);
@@ -4541,7 +4541,7 @@ pub(super) mod tests {
     // stands is said first, so rooms refusing past the most a reason
     // names never count it among those cut.
     #[test]
-    fn a_room_taking_a_session_as_it_stands_is_said_though_more_rooms_refuse_than_are_named() {
+    fn a_worker_machine_taking_a_session_as_it_stands_is_said_though_more_refuse_than_are_named() {
         use crate::declared::{Effect, Taint};
         let mut realm = vec![
             laptop("skiff", 86.0),
@@ -4578,12 +4578,12 @@ pub(super) mod tests {
     }
 
     // The room a seat arrives at holds its reason to a bound, in bytes
-    // and in what it may show ([`crate::carry::seats_why_holds`]), and
+    // and in what it may show ([`crate::carry::sessions_why_holds`]), and
     // refuses the arrival, by when the seat has ended here. Eight
     // refusals at their most ran past it (9 December 2026): the
     // reason names as many as that room takes and counts the rest.
     #[test]
-    fn a_carrys_reason_names_no_more_refusals_than_the_room_it_goes_to_takes() {
+    fn a_carrys_reason_names_no_more_refusals_than_the_worker_machine_it_goes_to_takes() {
         use crate::declared::{Effect, Taint};
         let mut realm = vec![laptop("skiff", 86.0), saturated(a_room("tern", 4.6))];
         let refusing = MOST_REFUSALS_TOLD + 2;
@@ -4606,7 +4606,7 @@ pub(super) mod tests {
         };
         assert_eq!(to, "tern");
         assert!(
-            crate::carry::seats_why_holds(&why),
+            crate::carry::sessions_why_holds(&why),
             "the room it goes to takes the reason, of {} bytes: {why}",
             why.len()
         );
@@ -4625,7 +4625,7 @@ pub(super) mod tests {
     // refusals, as one that holds a machine's name no log shows whole,
     // is no carry's: the seat is told nothing, and the look says why.
     #[test]
-    fn a_carry_whose_reason_the_room_would_refuse_is_not_chosen() {
+    fn a_carry_whose_reason_the_worker_machine_would_refuse_is_not_chosen() {
         let unseen = "te\u{200b}rn";
         let realm = vec![laptop("skiff", 86.0), a_room(unseen, 4.6)];
         let chosen = chose(&realm, &[cell("s1")], &hot_for(&realm, 11));
@@ -5281,7 +5281,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_tainted_room_goes_before_a_worker_where_none_of_the_persons_own_takes_it() {
+    fn a_tainted_machine_goes_before_a_worker_where_none_of_the_persons_own_takes_it() {
         use crate::declared::{Effect, Taint};
         let mut serviced = machine("wren", 20.0);
         let taints = &mut serviced.declared.as_mut().expect("declared").taints;
@@ -5294,7 +5294,7 @@ pub(super) mod tests {
         worker.worker = true;
         worker.declared.as_mut().expect("declared").takes_carries = true;
         worker.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
-        for (room, _) in tainted_rooms() {
+        for (room, _) in tainted_machines() {
             let realm = vec![
                 laptop("skiff", 86.0),
                 serviced.clone(),

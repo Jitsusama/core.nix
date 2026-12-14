@@ -116,7 +116,8 @@ builder keeps yet, `nix-offload there
 where main moved nothing beside it between the two, and runs it again on
 its own base when that fails. So a change meant to fail, a test's red run,
 pays for two runs. It evaluates a chunk
-of checks for every 4 cores and 6 GiB free, from 2 to 8 at once, since one
+of checks for every 4 cores and 6 GiB free, from 2 to 8 at once, and on a
+builder up to 24 for the cores its load leaves idle, since one
 kept under 2 of 16 cores busy: on 2026-10-26 a working tree took 324 s one
 chunk at a time, peaking at 5.8 GB, and one a few commits later took
 157.5 s two at once, peaking at 10.8 GB. On 2026-11-05 the lent builder,
@@ -201,6 +202,23 @@ them, while they're still there. A failure, any other build whose output is
 wanted back (`--apply`, `--out`, `--print-out-paths`) and anything but a
 check are never kept. `nix-offload passed forget <commit>` has it all built
 again.
+
+A run that builds Intel Linux's checks itself leaves some unbuilt for a
+change to mycelium's crate: those `tools/merge-net/left-to-the-gate.txt`
+names at the change's merge base, which build the crate again to run the
+tests its writers' gate runs at the head. It leaves them where the tree is
+its commit and the change moves a path under `mycelium/` and none outside
+it, no `Cargo.toml`, `Cargo.lock`, `build.rs`, toolchain file, `.cargo`
+folder, Nix file or file of `mycelium/nix/`, and adds or removes no line
+holding `cfg(`, `cfg!(` or `cfg_attr(` in the crate's Rust other than
+`#[cfg(test)]` alone. The gate's run is a dev build, so what only an
+optimised or a static build shows is found on what merged. It says
+which it left in a line opening `changed-checks: left to the writers' gate:`,
+names each as `left` where it names what moved, and keeps their names in its
+line of `runs.jsonl`; nix-offload keeps no pass of a check so named. Any
+other change has them built, with why said. `merge-net ready` holds such a
+change to its gate's pass (`docs/net.md`), and the checks are built on what
+merged (`tools/changed-checks/src/left.rs`).
 
 A build with `--apply` that runs here, as `run-subtests --there` does where
 no builder is lent, reads a git tree's folder as git tracks it, as `nix build

@@ -10,13 +10,13 @@ use super::*;
 /// one that is none: each dial hands the test the far half of its
 /// pipe.
 #[derive(Clone)]
-struct PlayedRoom {
+struct PlayedDial {
     name: &'static str,
     worker: bool,
     dialled: mpsc::UnboundedSender<tokio::io::DuplexStream>,
 }
 
-impl Dial for PlayedRoom {
+impl Dial for PlayedDial {
     fn describe(&self) -> String {
         format!("a pipe to a {} the test plays", self.name)
     }
@@ -40,13 +40,13 @@ impl Dial for PlayedRoom {
 }
 
 /// A room the test plays: what it says to skiff, once it opens.
-pub(super) struct Room {
+pub(super) struct PlayedMachine {
     name: &'static str,
     dials: mpsc::UnboundedReceiver<tokio::io::DuplexStream>,
     writing: Option<tokio::io::WriteHalf<tokio::io::DuplexStream>>,
 }
 
-impl Room {
+impl PlayedMachine {
     /// Opens its link as the room would, saying it links each of
     /// `links` itself: who it is, and that none of its own lives yet.
     pub(super) async fn opens(&mut self, links: &[&str]) {
@@ -78,10 +78,10 @@ impl Room {
 
     /// Its machine, saying it links each of `links` itself.
     pub(super) fn links(&self, links: &[&str]) -> link::Frame {
-        let mut room = facts::measure(self.name, &facts::Sources::nowhere());
-        room.state = Readiness::Ready;
-        room.links = links.iter().map(|&one| one.to_owned()).collect();
-        link::Frame::Machine(Box::new(room))
+        let mut machine = facts::measure(self.name, &facts::Sources::nowhere());
+        machine.state = Readiness::Ready;
+        machine.links = links.iter().map(|&one| one.to_owned()).collect();
+        link::Frame::Machine(Box::new(machine))
     }
 
     /// Says each of `frames` to skiff.
@@ -110,14 +110,14 @@ impl Room {
     }
 }
 
-/// Skiff's node, nobody's worker, dialling each of `rooms` as a worker,
+/// Skiff's node, nobody's worker, dialling each of `machines` as a worker,
 /// with each of `book` a worker in its book, and the rooms to play.
 pub(super) fn home(
     dir: &Path,
     store: &Memory,
     machines: &[&'static str],
     book: &[&str],
-) -> (Home, Vec<Room>) {
+) -> (Home, Vec<PlayedMachine>) {
     let machines: Vec<_> = machines.iter().map(|&name| (name, true)).collect();
     home_of(dir, store, &machines, book)
 }
@@ -129,7 +129,7 @@ pub(super) fn home_of(
     store: &Memory,
     machines: &[(&'static str, bool)],
     book: &[&str],
-) -> (Home, Vec<Room>) {
+) -> (Home, Vec<PlayedMachine>) {
     home_given(dir, store, machines, book, |_| ())
 }
 
@@ -141,26 +141,26 @@ pub(super) fn home_given(
     machines: &[(&'static str, bool)],
     book: &[&str],
     change: impl FnOnce(&mut Given),
-) -> (Home, Vec<Room>) {
+) -> (Home, Vec<PlayedMachine>) {
     for worker in book {
         store.mark_worker(worker, true);
     }
     let socket = dir.join("skiff").join("work.sock");
-    let (dials, rooms): (Vec<_>, Vec<_>) = machines
+    let (dials, played_machines): (Vec<_>, Vec<_>) = machines
         .iter()
         .map(|&(name, worker)| {
             let (dialled, dials) = mpsc::unbounded_channel();
-            let room = Room {
+            let machine = PlayedMachine {
                 name,
                 dials,
                 writing: None,
             };
-            let played = PlayedRoom {
+            let played = PlayedDial {
                 name,
                 worker,
                 dialled,
             };
-            (played, room)
+            (played, machine)
         })
         .unzip();
     let mut given = given_beside(&socket, None, None);
@@ -170,7 +170,7 @@ pub(super) fn home_given(
         _node: node,
         socket,
     };
-    (home, rooms)
+    (home, played_machines)
 }
 
 /// Skiff's node as [`home`] runs it.
@@ -332,7 +332,7 @@ pub(super) fn said_of(before: usize, session: &str) -> Vec<String> {
 // that his lists hold every session; a room that links the room beside
 // it can say who lives there instead, once the list alone reads that.
 #[tokio::test]
-async fn a_session_a_machine_tells_of_the_room_it_links_is_listed_and_kept_nowhere() {
+async fn a_session_a_machine_tells_of_the_worker_machine_it_links_is_listed_and_kept_nowhere() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
@@ -630,12 +630,12 @@ async fn a_carry_to_a_machine_isnt_judged_arrived_by_what_another_machine_tells(
     let socket = dir.path().join("skiff").join("work.sock");
     let store = Memory::default();
     let (dialled, dials) = mpsc::unbounded_channel();
-    let mut tern = Room {
+    let mut tern = PlayedMachine {
         name: "tern",
         dials,
         writing: None,
     };
-    let dial = PlayedRoom {
+    let dial = PlayedDial {
         name: "tern",
         worker: true,
         dialled,

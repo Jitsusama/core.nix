@@ -13,6 +13,9 @@ use std::process::{Command, Output, Stdio};
 /// The code a refusal ends with, by core.nix's terminal kit's table.
 const REFUSED: i32 = 77;
 
+/// The code a run ends with where no node answers, by the same table.
+const UNAVAILABLE: i32 = 69;
+
 /// A home whose node, were there one, would go by `skiff`: the name
 /// a node records for every command on its machine to read.
 fn home() -> tempfile::TempDir {
@@ -295,5 +298,90 @@ fn the_persons_words_are_refused_saying_where_they_are_read() {
         ran.stdout.is_empty(),
         "`said` prints nothing: {:?}",
         String::from_utf8_lossy(&ran.stdout)
+    );
+}
+
+// Which holds a node keeps is the node's to say, and no worker socket
+// answers it: a session that asks is told where they are read, in
+// the words an act a node alone does ends on, and ends as refused.
+#[test]
+fn which_holds_a_node_keeps_is_refused_saying_where_they_are_read() {
+    let home = home();
+    let worker = anothers(home.path());
+    let ran = asked(home.path(), &worker, &["holds", "kept"]);
+    assert_eq!(
+        said(&ran),
+        "mycelium: which holds a node keeps is the node's to say, and this session reaches \
+         only the worker socket its node named to it, which answers no such ask. No call of \
+         a session's on skiff reads them; they are read where the node is the asker's own, \
+         as on the person's machine, or by whoever keeps skiff's node.\n",
+        "`holds kept` is refused in these words whole"
+    );
+    assert_eq!(
+        ran.status.code(),
+        Some(REFUSED),
+        "`holds kept` ends as refused"
+    );
+    assert!(
+        ran.stdout.is_empty(),
+        "`holds kept` prints nothing: {:?}",
+        String::from_utf8_lossy(&ran.stdout)
+    );
+}
+
+// Where the worker socket is the asker's own, the node is its own
+// too and only stopped, so which holds it keeps is asked of that
+// node's socket and fails on no node answering there, which is what
+// is true: a session that can ask its node is told of no other place.
+#[test]
+fn which_holds_the_askers_own_node_keeps_is_asked_of_its_socket() {
+    let home = home();
+    let worker = home.path().join("r/worker.sock");
+    fs::create_dir_all(home.path().join("r")).expect("the folder the socket stands in");
+    let ran = asked(home.path(), &worker, &["holds", "kept"]);
+    let stderr = said(&ran);
+    assert!(
+        stderr.starts_with(&format!(
+            "mycelium: no node answers at {}: ",
+            home.path().join("r/mycelium/work.sock").display()
+        )),
+        "`holds kept` isn't asked of the node's own socket where the worker socket is the \
+         asker's own: {stderr}"
+    );
+    assert_eq!(
+        ran.status.code(),
+        Some(UNAVAILABLE),
+        "`holds kept` ends as no node answering where the worker socket is the asker's \
+         own: {stderr}"
+    );
+}
+
+// A worker socket whose holder can't be told, neither it nor its
+// folder being there, is not said to be another account's: nothing
+// then says the node is, so which holds it keeps is asked of the
+// node's socket as where the socket is the asker's own.
+#[test]
+fn which_holds_a_node_keeps_is_asked_of_its_socket_where_no_holder_can_be_told() {
+    let home = home();
+    let worker = home.path().join("r/worker.sock");
+    assert!(
+        !home.path().join("r").exists(),
+        "the folder the worker socket would stand in is made by nothing here"
+    );
+    let ran = asked(home.path(), &worker, &["holds", "kept"]);
+    let stderr = said(&ran);
+    assert!(
+        stderr.starts_with(&format!(
+            "mycelium: no node answers at {}: ",
+            home.path().join("r/mycelium/work.sock").display()
+        )),
+        "`holds kept` is asked of the node's own socket where the worker socket's \
+         holder can't be told: {stderr}"
+    );
+    assert_eq!(
+        ran.status.code(),
+        Some(UNAVAILABLE),
+        "`holds kept` ends as no node answering where the worker socket's holder can't \
+         be told: {stderr}"
     );
 }

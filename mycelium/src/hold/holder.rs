@@ -5,6 +5,8 @@
 //! the latest to join or resize gave. Leaving is closing the connection;
 //! the program runs on.
 
+mod record;
+
 use std::fs;
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
@@ -28,7 +30,7 @@ use super::environment::{Environment, keeping_path};
 use super::journal::{Ended, How, Journal, TooOften};
 use super::modes::Modes;
 use super::named::{seat, standing};
-use super::outcome::{self, Counted, Outcome, Tail};
+use super::outcome::{self, Outcome, Tail};
 use super::steering::{Heard, Steers, Watching};
 use super::title::Title;
 use super::went::starting_line_went;
@@ -37,8 +39,8 @@ use super::{
     next, parked, reached, resume, socket, steers, turn, wake,
 };
 use crate::node;
-use crate::record::Window;
 use crate::timings::{self, Act, Log, Took, millis};
+use record::{Joined, Record, Sat};
 
 /// How many pieces of output a joined terminal may fall behind by before
 /// it misses some; one that does is drawn whole again (`serve`).
@@ -316,9 +318,9 @@ pub struct Holding<'a> {
     pub timed: Option<Timed<'a>>,
     /// Whether the session its program resumes is known to have had no
     /// terminal joined since it began, as whoever starts the holder
-    /// read of the session's last hold ([`Counted`]): its record then
-    /// says no time a last terminal left until one has joined and
-    /// left, or its command comes to name another session.
+    /// read of the session's last hold ([`outcome::Counted`]): its record
+    /// then says no time a last terminal left until one has joined
+    /// and left, or its command comes to name another session.
     pub never_joined: bool,
 }
 
@@ -2018,12 +2020,22 @@ async fn serve(
         };
         // It leaves the record's count as its window does.
         let mut sat = None;
+        // What its viewer draws, counted with it at its first size.
+        let mut names = Vec::new();
         while let Ok(Some(said)) = Said::read(&mut reading).await {
             let done = match said {
                 Said::Typed(bytes) => typed(&terminal, &shown, bytes).await,
                 Said::Size(size) => {
-                    sat.get_or_insert_with(|| Sat::at(&record));
+                    sat.get_or_insert_with(|| Sat::at(&record, std::mem::take(&mut names)));
                     terminal.resize(size, std::mem::take(&mut joining)).await
+                }
+                // Names said once it is counted are passed over: what a
+                // viewer draws is said as it joins and stands while it stays.
+                Said::Viewers(said) => {
+                    if sat.is_none() {
+                        names = said;
+                    }
+                    Ok(())
                 }
                 Said::Window(said) => {
                     window.is(said);
@@ -2486,280 +2498,27 @@ fn size_of(size: Size) -> pty_process::Size {
     pty_process::Size::new(size.rows, size.cols)
 }
 
-/// The record beside a holder's socket, written again as windows join and
-/// leave, and taken away once the holder ends or is dropped.
-struct Record {
-    path: PathBuf,
-    staged: PathBuf,
-    kept: Mutex<Kept>,
-}
-
-/// What the record says, and each joined window by its terminal's key.
-struct Kept {
-    held: Held,
-    windows: Vec<(u64, Window)>,
-    next: u64,
-    ended: bool,
-    /// Whether a change couldn't be written and none has been written
-    /// whole since, so the file says what an earlier one did.
-    stale: bool,
-}
-
-/// What the log says as a record is first left unwritten. `id` is
-/// escaped, as `holder --id` takes any words.
-fn unwritten_line(id: &str, error: &io::Error) -> String {
-    let id = id.as_bytes().escape_ascii();
-    format!(
-        "mycelium: {id}'s record couldn't be written, so it may say what it last \
-         did until a change is written: {error}"
-    )
-}
-
-/// What the log says once a record left unwritten is written whole.
-fn rewritten_line(id: &str) -> String {
-    let id = id.as_bytes().escape_ascii();
-    format!("mycelium: {id}'s record is written again, whole")
-}
-
-impl Record {
-    fn write(dir: &Path, held: &Held) -> io::Result<Self> {
-        let record = Self {
-            path: dir.join(format!("{}.json", held.id)),
-            staged: dir.join(format!(".{}.json.tmp", held.id)),
-            kept: Mutex::new(Kept {
-                held: held.clone(),
-                windows: Vec::new(),
-                next: 0,
-                ended: false,
-                stale: false,
-            }),
-        };
-        record.save(&record.kept())?;
-        Ok(record)
-    }
-
-    fn kept(&self) -> std::sync::MutexGuard<'_, Kept> {
-        self.kept.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Writes the record whole, through a staged file renamed into place,
-    /// unless the holder has ended.
-    fn save(&self, kept: &Kept) -> io::Result<()> {
-        if kept.ended {
-            return Ok(());
-        }
-        let held = Held {
-            windows: kept
-                .windows
-                .iter()
-                .map(|(_, window)| window.clone())
-                .collect(),
-            ..kept.held.clone()
-        };
-        fs::write(
-            &self.staged,
-            super::passed::record(&held).map_err(io::Error::other)?,
-        )?;
-        fs::rename(&self.staged, &self.path)
-    }
-
-    /// Makes `change` to what the record says and writes it whole
-    /// ([`Self::writes`]), saying on the log what that has to say only
-    /// once the record is let go, so the record isn't held while the
-    /// log is written. The lines keep the order of the changes, as a
-    /// holder's tasks share one thread and nothing here waits between
-    /// letting go and saying.
-    fn changes(&self, change: impl FnOnce(&mut Kept)) {
-        let line = {
-            let mut kept = self.kept();
-            change(&mut kept);
-            self.writes(&mut kept)
-        };
-        if let Some(line) = line {
-            crate::lines::say(&line);
-        }
-    }
-
-    /// Writes the record whole after a change, answering the line the
-    /// log is owed. One that can't be written keeps what it said
-    /// before, and the next change writes it whole again: the log says
-    /// when the file is first left behind, as what it says may then be
-    /// wrong, and when a change is written again. A hold that has
-    /// ended writes its record no more, so nothing is written or said
-    /// of it. Only a holder with a log says either
-    /// line: one a node started, or one in the scope kept apart for a
-    /// node's holds. A person's own `mycelium hold` has none.
-    fn writes(&self, kept: &mut Kept) -> Option<String> {
-        if kept.ended {
-            return None;
-        }
-        match (self.save(kept), kept.stale) {
-            (Err(error), false) => {
-                kept.stale = true;
-                Some(unwritten_line(&kept.held.id, &error))
-            }
-            (Ok(()), true) => {
-                kept.stale = false;
-                Some(rewritten_line(&kept.held.id))
-            }
-            (Err(_), true) | (Ok(()), false) => None,
-        }
-    }
-
-    /// Adds a joined terminal's window, the latest, answering its key.
-    fn joined(&self, mut window: Window) -> u64 {
-        let mut key = 0;
-        window.joined_at = Some(jiff::Timestamp::now());
-        self.changes(|kept| {
-            key = kept.next;
-            kept.next += 1;
-            kept.windows.push((key, window));
-        });
-        key
-    }
-
-    /// Takes away the window of the terminal keyed `key`, which has left.
-    fn left(&self, key: u64) {
-        self.changes(|kept| kept.windows.retain(|(each, _)| *each != key));
-    }
-
-    /// Counts a terminal that joined, said which window it is or not.
-    fn sits(&self) {
-        self.changes(|kept| {
-            kept.held.joined = Some(kept.held.joined.unwrap_or_default().saturating_add(1));
-            kept.held.unjoined_since = None;
-        });
-    }
-
-    /// Counts a terminal that joined as gone, and says since when none
-    /// is joined where it was the last.
-    fn rises(&self) {
-        self.changes(|kept| {
-            let left = kept.held.joined.unwrap_or_default().saturating_sub(1);
-            kept.held.joined = Some(left);
-            if left == 0 {
-                kept.held.unjoined_since = Some(jiff::Timestamp::now().to_string());
-            }
-        });
-    }
-
-    /// Says none is joined since now, where none is: its command
-    /// comes to name another session than the one it ran, so what it
-    /// said of none joined, ever or since it began, it said of that
-    /// one, and the session it runs next may have had a terminal
-    /// where it ran before. The time is later than the hold's own
-    /// start, so it reads as a terminal lost rather than as none
-    /// ever joined: listed, never hidden.
-    fn names_another(&self) {
-        self.changes(|kept| {
-            if kept.held.joined == Some(0) {
-                kept.held.unjoined_since = Some(jiff::Timestamp::now().to_string());
-            }
-        });
-    }
-
-    /// Says the program is parked, with no process of its own.
-    fn parks(&self) {
-        self.changes(|kept| {
-            kept.held.pid = 0;
-            kept.held.parked = true;
-        });
-    }
-
-    /// Says the program runs again, as `pid`, started with `command`.
-    fn runs(&self, pid: u32, command: &[String]) {
-        self.changes(|kept| {
-            kept.held.pid = pid;
-            command.clone_into(&mut kept.held.command);
-            kept.held.parked = false;
-        });
-    }
-
-    /// What it says now of the terminals joined, kept with how the
-    /// hold ended.
-    fn counted(&self) -> Option<Counted> {
-        let kept = self.kept();
-        Some(Counted {
-            joined: kept.held.joined?,
-            unjoined_since: kept.held.unjoined_since.clone(),
-        })
-    }
-
-    /// Takes the record away for good, so no terminal leaving after can
-    /// write it back.
-    fn end(&self) {
-        self.kept().ended = true;
-        // The record is this holder's alone; if it's already gone there is
-        // nothing to take away.
-        let _ = fs::remove_file(&self.path);
-    }
-}
-
-impl Drop for Record {
-    fn drop(&mut self) {
-        self.end();
-    }
-}
-
-/// A joined terminal in the record's count, taken out of it when
-/// dropped: counted once it says its size, the first thing a terminal
-/// joining says, so what only asks whether the holder answers, as an
-/// end's look and the node's do, is never counted as somebody there.
-struct Sat<'a>(&'a Record);
-
-impl<'a> Sat<'a> {
-    fn at(record: &'a Record) -> Self {
-        record.sits();
-        Self(record)
-    }
-}
-
-impl Drop for Sat<'_> {
-    fn drop(&mut self) {
-        self.0.rises();
-    }
-}
-
-/// A joined terminal's window in the record, taken away when dropped.
-struct Joined<'a> {
-    record: &'a Record,
-    key: Option<u64>,
-}
-
-impl Joined<'_> {
-    /// The terminal says it is `window`, in place of any it said before.
-    fn is(&mut self, window: Window) {
-        if let Some(key) = self.key.take() {
-            self.record.left(key);
-        }
-        self.key = Some(self.record.joined(window));
-    }
-}
-
-impl Drop for Joined<'_> {
-    fn drop(&mut self) {
-        if let Some(key) = self.key.take() {
-            self.record.left(key);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    mod named_again;
+    mod resumes;
+    mod viewers;
+
     use std::cell::RefCell;
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use rustix::process::Signal;
     use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
     use tokio::sync::{mpsc, oneshot};
     use tokio::task::JoinHandle;
 
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
     use super::super::environment::Given;
     use super::super::journal::SystemJournal;
     use super::super::{attach, held as listed, name_next, name_resume, next, steers};
     use super::*;
+    use crate::record::Window;
+    use resumes::{resumes_kept, resumes_now};
 
     /// How long a test waits for what it expects to show before failing.
     /// Each wait ends as soon as it is met, so only a failure waits this
@@ -2914,40 +2673,6 @@ mod tests {
                 })
             }
         }
-    }
-
-    /// The day file `root`'s timings keep today.
-    fn kept_today(root: &Path) -> PathBuf {
-        root.join(timings::FOLDER)
-            .join(format!("{}.jsonl", jiff::Zoned::now().date()))
-    }
-
-    /// The resumes kept in `root`'s timings today, as they stand.
-    fn resumes_now(root: &Path) -> Vec<timings::Record> {
-        fs::read_to_string(kept_today(root))
-            .unwrap_or_default()
-            .lines()
-            .filter_map(|line| serde_json::from_str(line).ok())
-            .collect()
-    }
-
-    /// The resumes kept in `root`'s timings today, once there are at
-    /// least `count`; a test whose holder has ended checks there are no
-    /// more.
-    async fn resumes_kept(root: &Path, count: usize) -> Vec<timings::Record> {
-        let day = kept_today(root);
-        let mut look = tokio::time::interval(Duration::from_millis(20));
-        tokio::time::timeout(PATIENCE, async {
-            loop {
-                let kept = resumes_now(root);
-                if kept.len() >= count {
-                    return kept;
-                }
-                look.tick().await;
-            }
-        })
-        .await
-        .unwrap_or_else(|_| panic!("{count} resumes were never kept in {}", day.display()))
     }
 
     /// The steps `record` names, in order.
@@ -3735,15 +3460,15 @@ mod tests {
             crate::lines::said().into_iter().filter(ours).collect()
         };
         let said = |words: &str| ours().iter().filter(|line| line.contains(words)).count();
-        record.sits();
+        let first = record.sits(Vec::new());
         assert_eq!(read().joined, Some(1), "one joined, and written");
 
         // Nothing can be written where a folder stands in the staged
         // file's place.
         fs::create_dir(&record.staged).expect("a folder in its way");
-        record.rises();
-        record.sits();
-        record.rises();
+        record.rises(first);
+        let second = record.sits(Vec::new());
+        record.rises(second);
         assert_eq!(read().joined, Some(1), "the file says what it last did");
         assert_eq!(
             said("couldn't be written"),
@@ -3771,13 +3496,13 @@ mod tests {
         // says its command names another session.
         fs::create_dir(&record.staged).expect("a folder in its way again");
         record.names_another();
-        record.sits();
+        let last = record.sits(Vec::new());
         assert_eq!(said("couldn't be written"), 2, "said again, once");
         // And a hold that ends behind says nothing of a record that
         // is gone, whatever leaves it after.
         record.end();
         fs::remove_dir(&record.staged).expect("out of its way");
-        record.rises();
+        record.rises(last);
         assert!(!record.path.exists(), "no record is written back");
         let behind: Vec<bool> = ours()
             .iter()
@@ -3817,13 +3542,14 @@ mod tests {
             joined_at: None,
         };
         let command = ["pi".to_owned()];
+        let sat = std::cell::Cell::new(0);
         let changes: [(&str, &dyn Fn()); 7] = [
             ("a window joins", &|| {
                 record.joined(window());
             }),
             ("a window leaves", &|| record.left(0)),
-            ("a terminal joins", &|| record.sits()),
-            ("a terminal leaves", &|| record.rises()),
+            ("a terminal joins", &|| sat.set(record.sits(Vec::new()))),
+            ("a terminal leaves", &|| record.rises(sat.get())),
             ("its command names another", &|| record.names_another()),
             ("it parks", &|| record.parks()),
             ("it runs", &|| record.runs(3, &command)),

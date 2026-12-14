@@ -11,8 +11,12 @@
 //! long as it weighed.
 //!
 //! So main is read again before the yes is said, printed or kept, and
-//! where it moved the head is weighed again at the main that is, up to
-//! [`ROUNDS`] times; a main that moves under each is told to ask again.
+//! where it moved in a way that may meet the head, the head is weighed
+//! again at the main that is, up to [`ROUNDS`] times; a main that so
+//! moves under each is told to ask again. A main that moved and left
+//! the head alone leaves its yes standing as weighed, which is said
+//! and kept (`weighed/apart.rs`): weighed again for every move, a
+//! head was answered no faster than main stood still.
 //! A no is given as it is, since nothing merges on it, and so is what
 //! a merge-net handed the ask answered, which read main for itself.
 //! A weighing again costs a writer little that it didn't pay before:
@@ -30,10 +34,10 @@ use std::process::ExitCode;
 use crate::git;
 use crate::state::short;
 
-/// How many times a head is weighed in one ask: main moved three times
-/// in seven minutes on 7 December, and past that an ask begun afresh
-/// is no worse off than one that goes on.
-pub const ROUNDS: usize = 3;
+/// How many times a head is weighed in one ask: an ask begun afresh
+/// waits its turn on a machine again, where one that goes on weighs
+/// with warm builds.
+pub const ROUNDS: usize = 5;
 
 thread_local! {
     /// The main the ask on this thread weighs its head against, and the
@@ -216,6 +220,7 @@ fn asked_with(
     for round in 1..=ROUNDS {
         WEIGHED.set(Some((main.clone(), None)));
         UNJUDGED.set(false);
+        super::weighed::apart::begun();
         let answer = weigh(&main);
         let judged = !UNJUDGED.take();
         let Some(moved) = WEIGHED.take().and_then(|(_, moved)| moved) else {
@@ -242,22 +247,33 @@ fn asked_with(
 }
 
 /// What `say` answers, which says a yes, prints it and keeps it, where
-/// origin's main still stands as the ask in hand weighed against it;
-/// where it moved, nothing is said and the ask weighs again. A yes said
-/// outside an ask, as a case says one, reads nothing.
-pub fn yes(say: &dyn Fn() -> ExitCode) -> ExitCode {
-    yes_or_unread(&mains_head, say, &|line| eprintln!("merge-net: {line}"))
+/// origin's main still stands as the ask in hand weighed the head at
+/// `commit` against it, or moved and left that head alone; where it
+/// moved otherwise, nothing is said and the ask weighs again. A yes
+/// said outside an ask, as a case says one, reads nothing.
+pub fn yes(commit: &str, say: &dyn Fn() -> ExitCode) -> ExitCode {
+    let tell = |line: &str| eprintln!("merge-net: {line}");
+    let past = super::weighed::apart::Past::of(commit);
+    let apart = |at: &str, is: &str| past.said(at, is, &tell);
+    let answer = yes_or_unread(&mains_head, &apart, say, &tell);
+    past.kept(answer)
 }
+
+/// What is said where a yes weighed at one main stands though main is
+/// now another, the two given in that order; nothing where the head is
+/// weighed again.
+type Apart<'a> = &'a dyn Fn(&str, &str) -> Option<String>;
 
 /// [`yes`], reading main with `now` and saying with `tell` why no yes
 /// is said where main couldn't be read again: a no that learnt
 /// nothing of the head, which had passed.
 fn yes_or_unread(
     now: &dyn Fn() -> Result<String, String>,
+    apart: Apart,
     say: &dyn Fn() -> ExitCode,
     tell: &dyn Fn(&str),
 ) -> ExitCode {
-    yes_with(now, say).unwrap_or_else(|why| {
+    yes_with(now, apart, say, tell).unwrap_or_else(|why| {
         tell(&format!(
             "no yes is said, as origin's main couldn't be read again: {why}"
         ));
@@ -268,18 +284,23 @@ fn yes_or_unread(
 /// [`yes`], reading main with `now`.
 fn yes_with(
     now: &dyn Fn() -> Result<String, String>,
+    apart: Apart,
     say: &dyn Fn() -> ExitCode,
+    tell: &dyn Fn(&str),
 ) -> Result<ExitCode, String> {
     let weighed = WEIGHED.with_borrow(|weighed| weighed.as_ref().map(|(at, _)| at.clone()));
     let Some(at) = weighed else {
         return Ok(say());
     };
     let is = now()?;
-    if is == at {
-        return Ok(say());
+    if is != at {
+        let Some(stands) = apart(&at, &is) else {
+            WEIGHED.set(Some((at, Some(is))));
+            return Ok(ExitCode::FAILURE);
+        };
+        tell(&stands);
     }
-    WEIGHED.set(Some((at, Some(is))));
-    Ok(ExitCode::FAILURE)
+    Ok(say())
 }
 
 /// Says the change at `head` is ready, as `ready` words it, with what is
@@ -489,6 +510,12 @@ mod tests {
     /// the last from then on, and the head would be answered yes at the
     /// mains `passes` says.
     fn ask(mains: &[&str], passes: &dyn Fn(&str) -> bool) -> Came {
+        ask_past(mains, passes, &|_, _| None)
+    }
+
+    /// [`ask`], where `apart` says of each move of main under a yes
+    /// whether it left the head alone.
+    fn ask_past(mains: &[&str], passes: &dyn Fn(&str) -> bool, apart: Apart) -> Came {
         let (reads, weighed, yeses, said) = (
             RefCell::new(0),
             RefCell::new(Vec::new()),
@@ -510,9 +537,12 @@ mod tests {
                 if !passes(main) {
                     return Ok(ExitCode::FAILURE);
                 }
-                yes_with(&now, &|| {
+                let yes = || {
                     yeses.borrow_mut().push(main.to_owned());
                     ExitCode::SUCCESS
+                };
+                yes_with(&now, apart, &yes, &|line| {
+                    said.borrow_mut().push(line.to_owned());
                 })
             },
             &now,
@@ -595,7 +625,33 @@ mod tests {
         );
     }
 
-    // What the second read is for: two changes that each pass alone.
+    // As on 13 December: main moved under each weighing, in files the
+    // head never touched (`weighed/apart.rs`).
+    #[test]
+    fn a_yes_main_moved_under_and_left_alone_is_said_as_weighed_and_not_weighed_again() {
+        let apart = |at: &str, is: &str| Some(format!("{at} stands past {is}"));
+        let came = ask_past(&["aaaa", "bbbb"], &|_| true, &apart);
+        assert_eq!(
+            came,
+            Came {
+                answer: Ok(ExitCode::SUCCESS),
+                weighed: names(&["aaaa"]),
+                yeses: names(&["aaaa"]),
+                said: names(&["aaaa stands past bbbb"]),
+                reads: 2,
+            },
+            "a head that main moved under and left alone was weighed again, had no yes \
+             said as weighed, or wasn't told why its yes stands"
+        );
+        assert_eq!(
+            REFUSED.take(),
+            names(&[]),
+            "a yes that stood past a move of main was told as a no"
+        );
+    }
+
+    // What the second read is for: two changes that each pass alone,
+    // where main's move may meet the head.
     #[test]
     fn a_head_that_passed_at_the_main_that_was_and_fails_at_the_main_that_is_gets_a_no() {
         let came = ask(&["aaaa", "bbbb"], &|main| main == "aaaa");
@@ -613,7 +669,7 @@ mod tests {
 
     #[test]
     fn a_main_that_moves_under_each_weighing_ends_the_ask_as_a_no_with_no_yes_said() {
-        let came = ask(&["aaaa", "bbbb", "cccc", "dddd"], &|_| true);
+        let came = ask(&["aaaa", "bbbb", "cccc", "dddd", "eeee", "ffff"], &|_| true);
         assert_eq!(
             (came.answer, came.weighed.len(), came.yeses),
             (Ok(ExitCode::FAILURE), ROUNDS, vec![]),
@@ -621,7 +677,7 @@ mod tests {
         );
         assert!(
             came.said.len() == ROUNDS
-                && came.said[ROUNDS - 1].contains("from cccc to dddd")
+                && came.said[ROUNDS - 1].contains("from eeee to ffff")
                 && came.said[ROUNDS - 1].ends_with("ask merge-net ready again"),
             "the last line doesn't say main kept moving and to ask again: {:?}",
             came.said
@@ -665,9 +721,14 @@ mod tests {
         };
         let unread = asked_with(
             &|_| {
-                Ok(yes_or_unread(&now, &|| ExitCode::SUCCESS, &|line| {
-                    said.borrow_mut().push(line.to_owned());
-                }))
+                Ok(yes_or_unread(
+                    &now,
+                    &|_, _| None,
+                    &|| ExitCode::SUCCESS,
+                    &|line| {
+                        said.borrow_mut().push(line.to_owned());
+                    },
+                ))
             },
             &now,
             &|_| {},
@@ -705,10 +766,31 @@ mod tests {
     // A case that says a yes itself begins no ask, and an ask that
     // ended leaves none behind it on its thread.
     #[test]
+    fn each_weighing_of_an_ask_begins_with_no_gate_leant() {
+        use super::super::weighed::apart::{leaning, leant};
+        let seen = RefCell::new(Vec::new());
+        let weigh = |main: &str| {
+            seen.borrow_mut().push(leaning());
+            leant();
+            let moved = (main == "aaaa").then(|| "bbbb".to_owned());
+            WEIGHED.with_borrow_mut(|at| at.as_mut().expect("an ask in hand").1 = moved);
+            Ok(ExitCode::SUCCESS)
+        };
+        let _ = asked_with(&weigh, &|| Ok("aaaa".to_owned()), &|_| {}, &|_| {});
+        let began = seen.borrow()[1..].to_vec();
+        assert_eq!(began, [false], "a weighing began with a gate leant");
+    }
+
+    #[test]
     fn a_yes_said_outside_an_ask_reads_nothing() {
-        let _ = ask(&["aaaa", "bbbb", "cccc", "dddd"], &|_| true);
+        let _ = ask(&["aaaa", "bbbb", "cccc", "dddd", "eeee", "ffff"], &|_| true);
         assert_eq!(
-            yes_with(&|| Err("read".to_owned()), &|| ExitCode::SUCCESS),
+            yes_with(
+                &|| Err("read".to_owned()),
+                &|_, _| None,
+                &|| ExitCode::SUCCESS,
+                &|_| {}
+            ),
             Ok(ExitCode::SUCCESS),
             "a yes said with no ask in hand read main, or an ask that ended was still in hand"
         );

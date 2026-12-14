@@ -1,0 +1,21 @@
+# The Holder's Tests, by Area
+
+The holder's tests past those in `../../holder.rs`, one file to an
+area, each a module of its `tests` that shares its helpers:
+
+- `named_again.rs`: the command a program named for its next start,
+  at unasked ends. Named once as the program ran, it starts at each
+  of two unasked ends after, the second with no naming left to read,
+  and the hold's first command at neither.
+- `resumes.rs`: the resumes a holder kept in its timings, as its
+  cases read them: every day's file the folder holds, oldest first,
+  so a case that runs as the day turns reads what its holder kept
+  the day before; and a case that two days' resumes read as one.
+- `viewers.rs`: what a hold's record says its viewers say. The key is
+  there from the holder's start, saying none. A terminal names what
+  its viewer draws in a frame before its size, and the record says
+  the names every terminal joined now said, in the order of the one
+  joined longest, and none where one said none or none is joined.
+  Names that break their shape are read as none and their terminal
+  stays joined, and names said after a terminal's size are passed
+  over.

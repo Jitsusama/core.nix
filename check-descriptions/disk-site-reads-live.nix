@@ -40,10 +40,11 @@
   and promising no first account, broken while the daemon
   is away with the account kept and live once it's back, stale once the server goes with it
   kept through its next try, the server back while the daemon is gone said broken over the
-  account kept with why and no socket's path, a daemon the server never reached said
+  account kept with why and no socket's path, a daemon the server never heard said
   unheard with no disk drawn, as its daemon's socket not being there where it
   isn't, naming the unit the daemon's module holds that socket by, and as not answering,
-  with why and no path, where its socket refuses,
+  with why and no path, where its socket refuses, and as connected and unanswered, said once,
+  where its daemon takes the connection and never answers,
   each at a phone's width and a desk's and held to the skill's probes unfed, then live and
   as it opens once a daemon answers there with no disk yet and drawn once it tells one, a
   page open where the socket isn't there following it as it comes to refuse and goes again, a

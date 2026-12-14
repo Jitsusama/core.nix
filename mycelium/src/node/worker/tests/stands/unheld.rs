@@ -9,10 +9,10 @@ use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
-use super::super::presence;
+use super::super::{own_uid, presence};
 use super::drawn::stands_as;
 use super::let_go_said::DIED;
-use super::{records, restarts};
+use super::{moded, records, restarts};
 use crate::node::Shared;
 use crate::node::standing::Boot;
 use crate::store::memory::Memory;
@@ -75,6 +75,20 @@ fn read_as_ended() -> usize {
     said.iter().filter(|line| line.ends_with(whole)).count()
 }
 
+/// How session 0n4p stands, as its node says it while the folder of
+/// holds the record `hold` lies in has `mode`; none where this
+/// account is refused nothing, since no mode stops it.
+fn stands_while(shared: &Shared<Memory>, hold: &Path, mode: u32) -> Option<serde_json::Value> {
+    if own_uid() == 0 {
+        return None;
+    }
+    let folder = hold.parent().expect("the folder of holds");
+    moded(folder, mode);
+    let stood = stands_as(shared, "0n4p");
+    moded(folder, 0o700);
+    Some(stood)
+}
+
 // A holder killed where it stands takes away neither the marker its
 // session's harness left nor the presence that says it parked, and
 // nothing is left to read the file that marker names: a line sent to
@@ -88,14 +102,14 @@ async fn a_marked_park_whose_holder_died_stands_closed() {
     assert_eq!(
         stands_as(&shared, "0n4p"),
         json!("parked"),
-        "its holder runs, and it is not said parked"
+        "its holder runs, so it stands parked"
     );
 
     records(&hold, "holder", json!(DIED));
     assert_eq!(
         stands_as(&shared, "0n4p"),
         json!("closed"),
-        "no holder would wake it, and it is not said closed"
+        "no holder would wake it, so it stands closed"
     );
 }
 
@@ -106,7 +120,11 @@ async fn the_log_names_once_the_hold_a_marked_park_lost_its_holder_in() {
     let (_dir, shared) = machine();
     let hold = parked_in_a_hold(&shared);
     stands_as(&shared, "0n4p");
-    assert_eq!(read_as_ended(), 0, "its holder runs, and it is said gone");
+    assert_eq!(
+        read_as_ended(),
+        0,
+        "its holder runs, so nothing is said to have gone"
+    );
 
     records(&hold, "holder", json!(DIED));
     stands_as(&shared, "0n4p");
@@ -124,7 +142,7 @@ async fn a_marked_park_no_hold_here_wakes_stands_parked() {
     assert_eq!(
         stands_as(&shared, "0n4p"),
         json!("parked"),
-        "a park no hold beside the node's wakes is not said parked"
+        "a park no hold beside the node's wakes stands parked, as its marker says"
     );
 }
 
@@ -140,7 +158,46 @@ async fn a_marked_park_whose_holds_cant_be_listed_stands_parked() {
     assert_eq!(
         stands_as(&shared, "0n4p"),
         json!("parked"),
-        "a park whose holds can't be listed is not said parked"
+        "a park whose holds can't be listed stands parked, as its marker says"
     );
-    assert_eq!(read_as_ended(), 0, "and it is said to have lost its holder");
+    assert_eq!(read_as_ended(), 0, "and no line says it lost its holder");
+}
+
+// A folder of holds refused a listing says no more of its holders
+// than one that isn't there: a park in it stands as its marker
+// says, though the record nothing could read names a holder that
+// died.
+#[tokio::test]
+async fn a_marked_park_whose_holds_are_refused_a_listing_stands_parked() {
+    let (_dir, shared) = machine();
+    let hold = parked_in_a_hold(&shared);
+    records(&hold, "holder", json!(DIED));
+    let Some(stood) = stands_while(&shared, &hold, 0o300) else {
+        return;
+    };
+    assert_eq!(
+        stood,
+        json!("parked"),
+        "a park whose holds are refused a listing is said parked"
+    );
+    assert_eq!(read_as_ended(), 0, "and no line says it lost its holder");
+}
+
+// A folder of holds that lists and can't be searched gives its
+// names and none of its records: read as no holder running, every
+// park in it would be said closed, one whose holder runs among
+// them. Such a park stands as its marker says.
+#[tokio::test]
+async fn a_marked_park_whose_holds_cant_be_searched_stands_parked() {
+    let (_dir, shared) = machine();
+    let hold = parked_in_a_hold(&shared);
+    let Some(stood) = stands_while(&shared, &hold, 0o400) else {
+        return;
+    };
+    assert_eq!(
+        stood,
+        json!("parked"),
+        "a park whose holder runs is said parked where no record could be read"
+    );
+    assert_eq!(read_as_ended(), 0, "and no line says it lost its holder");
 }

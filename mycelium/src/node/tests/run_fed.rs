@@ -16,12 +16,14 @@ use std::os::unix::net::UnixStream;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use tokio::sync::watch;
-use tokio::task::JoinHandle;
 
 use super::*;
 use crate::run::fed;
 
 mod linked;
+mod waited;
+
+use waited::{Reached, while_it_comes};
 
 /// `long` bytes that repeat at no length a piece or a pipe is cut at.
 fn input_of(long: usize) -> Vec<u8> {
@@ -37,75 +39,34 @@ fn fed_run_of(machine: &str, script: &str, bytes: u64) -> Run {
     fed::asked(plain.work, plain.folder, plain.command, bytes)
 }
 
-/// How far an asker came, as it says each time it comes further,
-/// for the wait that holds it ([`while_it_comes`]).
-#[derive(Clone, Copy, Default)]
-struct Reached {
-    /// Whether the node answered the ask.
-    answered: bool,
-    /// How many of what its asker counts it has come by since.
-    came: usize,
-}
-
-/// What `asked`, an asker on a thread of its own, comes to, waited
-/// on for as long as it says at `reached` that it came further: a
-/// [`PATIENCE`] since it last did, or since it began. A run is long
-/// by what it carries and a hung one by where it stands, so a bound
-/// on the whole either fails a slow run on a loaded machine or
-/// holds a hung one for minutes. This one fails an asker that stood
-/// still, and says where it stood, in `counted`, what its asker
-/// counts.
-async fn while_it_comes<T>(
-    asked: JoinHandle<T>,
-    mut reached: watch::Receiver<Reached>,
-    counted: &str,
-) -> T {
-    tokio::pin!(asked);
-    loop {
-        tokio::select! {
-            ended = &mut asked => break ended.expect("the asker asks"),
-            further = tokio::time::timeout(PATIENCE, reached.changed()) => {
-                let Ok(further) = further else {
-                    let Reached { answered, came } = *reached.borrow();
-                    panic!(
-                        "the asker stood still for {PATIENCE:?}: the node answered its ask: \
-                         {answered}, and it stood at {came} {counted}"
-                    );
-                };
-                if further.is_err() {
-                    // Its asker is over, and says no more.
-                    break (&mut asked).await.expect("the asker asks");
-                }
-            }
-        }
-    }
-}
-
 /// Asks the node at `socket` for `run`, feeds it `input` as this
 /// crate's own client does, and reads all it says, or why it won't
-/// run. It is waited on while what the command says comes back
-/// ([`while_it_comes`]), so a command that says nothing until it
-/// has read all it is fed has one [`PATIENCE`] for the whole.
+/// run. It is waited on while what the command says comes back, on
+/// its output or its errors ([`while_it_comes`]), so a command that
+/// says nothing until it has read all it is fed has one [`PATIENCE`]
+/// for the whole. Each read and write of its client is bounded at
+/// twice that, as an [`Asker`]'s read is, so its thread ends and a
+/// wait that failed is reported.
 async fn fed_through(socket: PathBuf, run: Run, input: Vec<u8>) -> Result<Came, String> {
     let (reaching, reached) = watch::channel(Reached::default());
     let asked = tokio::task::spawn_blocking(move || {
-        let mut client = Client::connect(&socket).expect("the client connects");
+        let within = PATIENCE.saturating_mul(2);
+        let mut client = Client::connect_within(&socket, within).expect("the client connects");
         client.ask(&Request::Run(run)).expect("the node answers")?;
         reaching.send_modify(|reached| reached.answered = true);
         client.feed(input).expect("its input is fed");
         let mut came = Came::default();
         while let Some(ran) = client.next_ran().expect("the node says more") {
-            match ran {
-                Ran::Out(piece) => {
-                    came.out.extend(run::bytes(&piece).expect("base64"));
-                    reaching.send_modify(|reached| reached.came = came.out.len());
-                }
-                Ran::Err(piece) => came.err.extend(run::bytes(&piece).expect("base64")),
+            let (kept, piece) = match ran {
+                Ran::Out(piece) => (&mut came.out, piece),
+                Ran::Err(piece) => (&mut came.err, piece),
                 ended => {
                     came.ended = Some(ended);
                     break;
                 }
-            }
+            };
+            kept.extend(run::bytes(&piece).expect("base64"));
+            reaching.send_modify(|reached| reached.heard(&came));
         }
         Ok(came)
     });

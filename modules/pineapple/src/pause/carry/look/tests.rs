@@ -38,6 +38,7 @@ fn a_far_machines_words_and_name_are_journalled_on_one_short_line() {
         gift: Gift::Stop,
         failed: Some(why.to_owned()),
         by_hand: None,
+        unnoted: false,
     };
     let why = "mycelium: nowhere\n<3>forged\r\n\u{1b}[2Kwiped\0\u{85}\u{202e}\u{2028}\
                \u{200b}(exit status: 255)";
@@ -67,22 +68,14 @@ fn a_far_machines_words_and_name_are_journalled_on_one_short_line() {
         line.chars().count()
     );
 
-    let unnoted = failed("", "couldn't note it\n<0>forged");
+    let unnoted = Carried {
+        unnoted: true,
+        ..failed("", "couldn't note it\n<0>forged")
+    };
     assert_eq!(
         carried_line(&unnoted, 0),
         "<4>gave the stop joel-1, but couldn't note it; <0>forged",
         "a give that couldn't be noted here is one line too"
-    );
-    let nameless = Carried {
-        realm: Some("work".to_owned()),
-        ..failed("", "no link")
-    };
-    assert_eq!(
-        carried_line(&nameless, 0),
-        "<4>couldn't give  (in work) the stop joel-1, tried again in a minute, told \
-         again hourly while it fails the same way: no link",
-        "a machine of no name asked in a realm is a machine that failed, and is \
-         said as one, not as a give that took and couldn't be noted"
     );
 
     let given = Carried {
@@ -117,6 +110,7 @@ fn a_refused_resume_marks_a_name_that_isnt_whole_ahead_of_its_drop() {
         gift: Gift::Resume,
         failed: Some("no (exit status: 65)".to_owned()),
         by_hand: Some(drop.clone()),
+        unnoted: false,
     };
     assert_eq!(
         carried_line(&refused, AGAIN_MS),
@@ -143,6 +137,20 @@ fn a_refused_resume_marks_a_name_that_isnt_whole_ahead_of_its_drop() {
          of words to type: {}",
         carried_line(&in_realm, AGAIN_MS)
     );
+    let quoting = Carried {
+        machine: "room' (in work) 'x".to_owned(),
+        realm: Some("personal".to_owned()),
+        ..in_realm
+    };
+    assert!(
+        carried_line(&quoting, AGAIN_MS).starts_with(
+            "<4>couldn't give (perhaps not to the letter) 'room'\\'' (in work) '\\''x' \
+             (in personal) the resume of joel-1,"
+        ),
+        "and so is a name holding a quote of its own, which would end its quotes to \
+         the eye and pass what follows for the line's realm: {}",
+        carried_line(&quoting, AGAIN_MS)
+    );
 }
 
 #[test]
@@ -162,6 +170,7 @@ fn the_words_a_refused_resume_is_ended_by_are_told_whole_ahead_of_what_its_node_
             "\u{e9}".repeat(30_000)
         )),
         by_hand: Some(drop.clone()),
+        unnoted: false,
     };
 
     let line = carried_line(&refused, AGAIN_MS);
@@ -214,20 +223,6 @@ fn the_words_a_refused_resume_is_ended_by_are_told_whole_ahead_of_what_its_node_
         "and a realm's name is said as the machine's is, as one word in quotes \
          of its own, so it reads as no words of the line's own either"
     );
-    let quoting = Carried {
-        machine: "room' (in work) 'x".to_owned(),
-        realm: Some("personal".to_owned()),
-        ..forged
-    };
-    assert!(
-        carried_line(&quoting, AGAIN_MS).starts_with(
-            "<4>couldn't give (perhaps not to the letter) 'room'\\'' (in work) '\\''x' \
-             (in personal) the resume of joel-1,"
-        ),
-        "and a name holding a quote of its own, which would end its quotes to the \
-         eye and pass what follows for the line's realm, is marked ahead of it: {}",
-        carried_line(&quoting, AGAIN_MS)
-    );
     let plain = Carried {
         by_hand: None,
         ..refused
@@ -263,6 +258,7 @@ fn one(gift: Gift, why: Option<&str>) -> Carried {
         gift,
         failed: why.map(str::to_owned),
         by_hand: None,
+        unnoted: false,
     }
 }
 
@@ -555,5 +551,112 @@ fn a_realm_failing_throughout_stays_held_while_another_comes_and_goes() {
             && again[0].ends_with(&in_realm("a", "down")),
         "a look where only b fails lets a be told again, as its second, but not b, which \
          failed throughout: {first} {only_b} {again:?}"
+    );
+}
+
+#[test]
+fn a_machine_of_no_name_is_said_as_one_that_failed_and_never_as_a_give_unnoted() {
+    let nameless = Carried {
+        machine: String::new(),
+        ..one(Gift::Stop, Some("no link"))
+    };
+    let in_realm = Carried {
+        realm: Some("work".to_owned()),
+        ..nameless.clone()
+    };
+    let who = "a machine with no name to go by";
+    let tail = "the stop joel-1, tried again in a minute, told again hourly while it fails \
+                the same way: no link";
+    assert_eq!(
+        [&nameless, &in_realm].map(|one| carried_line(one, AGAIN_MS)),
+        [
+            format!("<4>couldn't give {who} {tail}"),
+            format!("<4>couldn't give {who} (in work) {tail}"),
+        ],
+        "a machine of no name, asked in a realm or in none, is a machine that \
+         failed, and is said as one in words: not as a give that took and couldn't \
+         be noted, nor as nothing between two blanks"
+    );
+    let undrawn = [
+        "\u{200b}",
+        " ",
+        "   ",
+        "\u{ad}",
+        "\u{200b} \u{200b}",
+        "\u{34f}",
+        "\u{a0}",
+    ];
+    for name in undrawn {
+        let unseen = Carried {
+            machine: name.to_owned(),
+            ..nameless.clone()
+        };
+        assert_eq!(
+            (
+                carried_line(&unseen, AGAIN_MS),
+                crate::pause::words::machine(name)
+            ),
+            (format!("<4>couldn't give {who} {tail}"), who.to_owned()),
+            "a name of blanks, or of what is never drawn, is no name either, and \
+             the list of machines a resume owes says it in the same words: {name:?}"
+        );
+    }
+    let took = Carried {
+        failed: None,
+        ..in_realm
+    };
+    assert_eq!(
+        carried_line(&took, 0),
+        format!("gave {who} (in work) the stop joel-1"),
+        "as is one that took what it was given"
+    );
+    let refused = Carried {
+        gift: Gift::Resume,
+        by_hand: Some("a person ends it by a drop".to_owned()),
+        ..nameless
+    };
+    assert!(
+        carried_line(&refused, AGAIN_MS)
+            .starts_with("<4>couldn't give (perhaps not to the letter) '' the resume of joel-1, "),
+        "and where the line names words to type it is said as any name is there, \
+         marked and in quotes, which no word of the line's own passes for: {}",
+        carried_line(&refused, AGAIN_MS)
+    );
+}
+
+#[test]
+fn a_give_unnoted_is_rationed_apart_from_a_machine_of_no_name() {
+    let mut told = Told::default();
+    let nameless = |why: Option<&str>| Carried {
+        machine: String::new(),
+        ..one(Gift::Stop, why)
+    };
+    let spent: Vec<bool> = (0..5)
+        .map(|nth| told.tells(&nameless(Some(&format!("down {nth}"))), nth))
+        .collect();
+    let unnoted = Carried {
+        unnoted: true,
+        ..nameless(Some("couldn't note it"))
+    };
+    assert_eq!(
+        spent,
+        [true, true, true, true, false],
+        "a machine of no name whose words change at each try spends its own four \
+         lines an hour"
+    );
+    assert!(
+        told.tells(&unnoted, 5),
+        "and none of the note's, whose failure is told all the same"
+    );
+    // A give that worked is always told: it is here for what it
+    // forgets, which is the machine's hour and not the note's.
+    told.tells(&nameless(None), 6);
+    assert!(
+        !told.tells(&unnoted, 7),
+        "and a give that machine takes starts the note's failure no hour afresh"
+    );
+    assert!(
+        told.tells(&nameless(Some("down 4")), 8),
+        "though it starts the machine's own, whose line held back is told now"
     );
 }

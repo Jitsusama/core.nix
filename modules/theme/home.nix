@@ -80,11 +80,14 @@ let
         type = lib.types.listOf lib.types.str;
         default = [ ];
         description = ''
-          The mark as a pixel drawing, for a still character where a list
-          has nothing to show: its rows top to bottom, each as many cells
-          as there are rows, # for ink. Every one touches its top and bottom
-          rows and is centred across, so it stands as level as a glyph.
-          Empty for none.
+          The mark as a pixel drawing: its rows top to bottom, each as
+          many cells as there are rows, . for clear and # for ink. A still
+          character where a list has nothing to show touches its top and
+          bottom rows and is centred across, so it stands as level as a
+          glyph. The margin's animals stand on their bottom row instead,
+          and are drawn in shades of the voice: = its shade, @ the outline,
+          + its light, ' its highlight and o the eyes and nose. Empty for
+          none.
         '';
       };
     };
@@ -238,8 +241,12 @@ in
       };
       gap = lib.mkOption {
         type = lib.types.ints.unsigned;
-        default = cfg.space.m;
-        defaultText = lib.literalMD "`space.m`";
+        # Twice the twelve it was until 14 December 2026, at Joel's word
+        # that day: "i am convinced that i will want larger margins and
+        # in-between window padding to give my kitty some more room to be
+        # expressive and for things to feel not so tight".
+        default = cfg.space.xl;
+        defaultText = lib.literalMD "`space.xl`";
         description = "The space, in pixels, between windows.";
       };
       inset = lib.mkOption {

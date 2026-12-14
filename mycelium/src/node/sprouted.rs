@@ -4,13 +4,78 @@
 //! the proof of its session ended.
 
 use std::io;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, fenced_for_the_cloud, sprouted};
+use super::{Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, sprouted};
+use crate::declared::{Declared, NotKnown};
+use crate::guarded::Guarded;
+use crate::placement::{DeclaredFence, FenceFrom, FenceKind, Need};
 use crate::sprout;
 use crate::store::Store;
-use crate::wire::{Answer, Response, Sprout};
+use crate::wire::{Answer, By, Response, Sprout, Start};
+
+/// `start`, sprouted by `by`, declaring the fence it runs in where it
+/// goes: a worker machine takes a start relayed to it as an agent's,
+/// strict where it declares none, and a strict session there can't
+/// work in a repository. A worker machine keeps the agent fence a
+/// start declares ([`super::asker::relayed_to_a_machine`]), so the
+/// person's sprout to the cloud declares it, and runs there as an
+/// agent's session here runs. An agent's sprout, one naming a fence
+/// and one staying here keep theirs.
+pub(super) fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
+    let cloud = start.work.needs.contains(&Need::Cloud);
+    if by == By::Person && cloud && start.work.fence.is_none() {
+        start.work.fence = Some(DeclaredFence {
+            kind: FenceKind::Fence,
+            from: FenceFrom::Spawn,
+        });
+    }
+    start
+}
+
+/// The start a sprout makes on `here`, judged as [`sprouted`] judges
+/// it, by what this machine declares where that is `known`. While
+/// it isn't known, its file having given no answer, no rule it
+/// declares for where a sprout's work begins can be applied. An
+/// agent's sprout is then refused before anything of it is judged,
+/// in words that say so and how to go on
+/// ([`sprout::rules_not_known`]), rather than begun where a rule
+/// might have moved it with nobody told. The person's is judged as
+/// on a machine that declares nothing, since he named where it
+/// begins, and keeps for the log, once it has started, that no rule
+/// moved it ([`sprout::LeftOut::judged_unruled`]).
+pub(super) fn sprouted_known(
+    asked: &Sprout,
+    by: By,
+    connected: Option<(i32, u64)>,
+    processes: &Processes,
+    home: &Path,
+    here: &str,
+    (known, guarded): (&Result<Option<Declared>, NotKnown>, &Guarded),
+) -> Result<(sprout::Sprouted, Option<String>), Answer> {
+    let declared = match (known, by) {
+        (Ok(declared), _) => (declared.as_ref(), guarded),
+        (Err(NotKnown), By::Agent(_)) => {
+            return Err(Answer::Err(sprout::rules_not_known(here)));
+        }
+        (Err(NotKnown), By::Person) => (None, guarded),
+    };
+    let (mut judged, moved) = sprouted(asked, by, connected, processes, home, here, declared)?;
+    if known.is_err() {
+        judged.left_out.judged_unruled(here);
+    }
+    Ok((judged, moved))
+}
+
+/// What follows why no session of a named sprout's start was present.
+/// Its name stays held to that start ([`super::once`]), so asking again
+/// under it begins no session; its asker is told so, and what begins
+/// one.
+const NAME_STAYS: &str = "; its name stays held to that start for the hour it counts, so asking \
+                          again under it begins nothing more, and a sprout under another name \
+                          begins anew";
 
 impl<S: Store> Shared<S> {
     /// Starts a session of new work held in no window, as `mycelium
@@ -32,21 +97,36 @@ impl<S: Store> Shared<S> {
         mut asked: Sprout,
         patience: Duration,
     ) -> Answer {
+        // One refused before who asks is read says its line here,
+        // since no line after says it: the quest's by a clause that
+        // says no letter of the word, the taints' whole.
+        let here = sprout::RefusedAt::Node;
         if let Some(refused) = sprout::quest_refused(&asked, &self.realm) {
+            self.logs(|log| here.tell(sprout::RefusedAt::NO_QUEST, log));
             return Answer::Refused(refused);
+        }
+        // Held to what a sprout may name before who asks is read, so
+        // one that names too much costs no reading and logs no key.
+        if let Some(why) = sprout::keys_refused(&asked.tolerates, &self.realm) {
+            self.logs(|log| here.tell(&why, log));
+            return Answer::Err(why);
         }
         let by = match self.judged().await {
             Ok((by, _)) => by,
-            Err(why) => return Answer::Err(why),
+            Err(why) => return self.refused_said(Answer::Err(why)),
         };
         let Some(home) = std::env::home_dir() else {
-            return Answer::Err("the node has no home folder".to_owned());
+            return self.refused_said(Answer::Err("the node has no home folder".to_owned()));
         };
         let here = self.machine.clone();
         let (declared_at, guarded) = (self.declared.clone(), self.guarded.word().clone());
         let (client, started, processes) =
             (self.client, self.client_started, self.processes.clone());
         let (held, typed) = (self.held.clone(), asked.typed.take());
+        // Its name is laid on the start it makes once that is judged,
+        // and read as that start is counted, so an ask again is judged
+        // as any sprout is before it is answered the first's start.
+        let once = asked.once.take();
         let among = self.asked_among();
         // What's declared is read, and its folders resolved, beside the
         // judging, off the node's serving thread, so a folder that hangs
@@ -55,10 +135,10 @@ impl<S: Store> Shared<S> {
         // sessions standing here claim it for one alone.
         let judged = tokio::task::spawn_blocking(move || {
             // Read as it starts, so a switch's new word counts from then.
-            let declared = crate::declared::kept(&declared_at);
+            let known = crate::declared::known(&declared_at);
             let connected = client.zip(started);
-            let declared = (declared.as_ref(), &guarded);
-            let judged = sprouted(&asked, by, connected, &processes, &home, &here, declared);
+            let known = (&known, &guarded);
+            let judged = sprouted_known(&asked, by, connected, &processes, &home, &here, known);
             let asking = client.map(|client| (client, started));
             (
                 judged,
@@ -76,8 +156,11 @@ impl<S: Store> Shared<S> {
             (stood, dropped),
         ) = match judged {
             Ok((Ok(sprouted), stood)) => (sprouted, stood),
-            Ok((Err(refused), _)) => return refused,
-            Err(error) => return Answer::Err(format!("the sprout couldn't be judged: {error}")),
+            Ok((Err(refused), _)) => return self.refused_said(refused),
+            Err(error) => {
+                let why = format!("the sprout couldn't be judged: {error}");
+                return self.refused_said(Answer::Err(why));
+            }
         };
         // Said once the sprout is judged one that starts, so a sprout
         // refused says nothing of what it would have kept.
@@ -100,6 +183,8 @@ impl<S: Store> Shared<S> {
         // Asked as this client, saying how its hold stood.
         let mut asking = self.clone();
         asking.sprout_stood = stood.map(Arc::new);
+        let named = once.is_some();
+        let start = Start { once, ..start };
         let reply = asking.start(fenced_for_the_cloud(by, start)).await;
         self.logs(|log| left_out.tell_began(&reply, log));
         match reply {
@@ -109,11 +194,28 @@ impl<S: Store> Shared<S> {
                 let began = started.clone();
                 let proved = self.proved(*started, patience).await;
                 self.logs(|log| left_out.tell_proved(&began, &proved, log));
-                proved
+                proved.map_err(|why| why + if named { NAME_STAYS } else { "" })
             }
             other => other,
         }
         .into()
+    }
+
+    /// `refused`, what a sprout refused here once who asks is read is
+    /// answered, said first in one line of the node's log, within the
+    /// bound on such lines: its own words where it failed, a task of
+    /// the node's that fell saying what it fell by and the rest nothing
+    /// its asker named, and its code's clause where the judging refused
+    /// it ([`sprout::RefusedAt::coded`]), since those words say back a
+    /// folder, a place or a cell. One that refuses nothing says nothing.
+    fn refused_said(&self, refused: Answer) -> Answer {
+        let why = match &refused {
+            Answer::Refused(refusal) => sprout::RefusedAt::coded(refusal.code),
+            Answer::Err(why) => why,
+            Answer::Ok(_) => return refused,
+        };
+        self.logs(|log| sprout::RefusedAt::Node.tell(why, log));
+        refused
     }
 
     /// Has `write` write to the node's log. A log that can't be written
@@ -126,5 +228,49 @@ impl<S: Store> Shared<S> {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let _ = write(&mut *log);
+    }
+
+    /// The fence a start `from` relayed here, taken as the person's as
+    /// `taken` says, begins in: the one it declares
+    /// ([`Self::persons_relay_fence`]), but the agent fence for a
+    /// sprout the machine that made this one sent declaring strict,
+    /// where the strict fence here holds no session of the agent's
+    /// ([`crate::declared::Declared::holds_no_agent`]) and the agent
+    /// fence opens nothing of the person's ([`Self::opens_nothing`]).
+    /// That machine's node declares strict of an asker no session
+    /// there claims, as one a timer or a job runs, and strict begins
+    /// no session here, so held to it the sprout begins nowhere. The
+    /// agent fence here opens no forge and no secret for it to reach,
+    /// and a lane sprouted below a session here begins in it just so.
+    /// Only a sprout's own command is begun so, since it opens a new
+    /// session, where any other may reopen one that ran strict. The
+    /// log says each.
+    pub(super) fn relayed_begins_in(
+        &self,
+        from: &str,
+        taken: super::Taken,
+        asked: &Start,
+    ) -> Option<crate::declared::Kind> {
+        use crate::declared::Kind;
+        let declared = Self::persons_relay_fence(asked);
+        let holds_none = || {
+            crate::declared::kept(&self.declared)
+                .is_some_and(|said| said.holds_no_agent(Kind::Strict))
+        };
+        let fenced = taken == super::Taken::ItsMakers
+            && declared == Some(Kind::Strict)
+            && sprout::is_a_sprouts(&asked.command)
+            && holds_none()
+            && self.opens_nothing();
+        if !fenced {
+            return declared;
+        }
+        // Quoted, since its asker names it.
+        said!(
+            "a sprout relayed from {from:?} declaring strict begins in the agent fence: this \
+             machine declares that no agent's session starts strictly fenced here, and its \
+             agent fence opens no forge and no secret"
+        );
+        Some(Kind::Fence)
     }
 }

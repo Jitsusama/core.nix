@@ -7,6 +7,9 @@ use super::*;
 
 use crate::run::fed::Feed;
 
+mod not_base64;
+mod unfed;
+
 /// What a link says it carries that carries a run and a run's input.
 fn feeding() -> Carries {
     Carries::of([(Newer::Run, true), (Newer::Feeds, true)])
@@ -145,6 +148,37 @@ async fn a_fed_run_for_a_link_that_doesnt_say_it_feeds_one_is_answered_here_and_
     );
 }
 
+// A run that says it is fed and comes with no input has nothing to
+// feed it. Handed on, the link's process would make it somewhere
+// for input to come, say it takes a piece and wait on one that
+// never comes, so what asks it answers it before the node's end of
+// any link sees it, and the link is handed none. An ask left with
+// no answer ends this by the link's read, whose words name the node.
+#[tokio::test]
+async fn a_run_that_says_it_is_fed_and_comes_with_no_input_is_answered_here_and_handed_none() {
+    let asks = Asks::default();
+    let mut link = Link::carrying(&asks, feeding()).await;
+    let refused = tokio::select! {
+        biased;
+        handed = link.heard() => panic!("the link is handed nothing of it: {handed}"),
+        refused = asks.run_fed("tern", a_fed_run(), None) => refused.map(drop),
+    };
+    assert_eq!(
+        refused,
+        Err(format!(
+            "a run that says it is fed was asked of tern with no input to feed it, so nothing \
+             was asked of tern and nothing started: {}",
+            crate::acts::TELLS
+        )),
+        "its asker is told that it came with no input, and that nothing went"
+    );
+    let (handed, _said) = running(&asks, &mut link).await;
+    assert_eq!(
+        handed, 0,
+        "the fed run took no number, so the link was handed nothing of it"
+    );
+}
+
 // One piece at most is on its way to the link's process: the node
 // says the first only once the link says it takes one, and each
 // after it only against that word again.
@@ -261,7 +295,10 @@ async fn a_link_that_drops_under_a_fed_run_lets_its_asker_and_its_input_go_with_
 // A fed run that ends while its link awaits a piece its asker
 // hasn't given is fed no more: what fed it waits on its asker by
 // then, and goes with the run all the same, so where the input
-// came is let go though its asker says no piece more.
+// came is let go though its asker says no piece more. What feeds
+// a run hears its turns end while it waits on a piece: one that
+// waited on the piece alone would keep the input, and this would
+// wait out its patience.
 #[tokio::test]
 async fn a_fed_run_that_ends_as_its_link_awaits_a_piece_lets_its_input_go_with_no_piece_more() {
     let asks = Asks::default();
@@ -287,7 +324,8 @@ async fn a_fed_run_that_ends_as_its_link_awaits_a_piece_lets_its_input_go_with_n
 // An asker that hangs up on a fed run while its link awaits a piece
 // has the link told the run is let go, and what fed it goes with
 // the run: where the input came is let go, so nothing reads on for
-// an asker that left.
+// an asker that left. It is held as the case above is, by what
+// feeds a run hearing its turns end while it waits on a piece.
 #[tokio::test]
 async fn a_fed_run_its_asker_lets_go_as_its_link_awaits_a_piece_lets_its_input_go() {
     let asks = Asks::default();
@@ -704,9 +742,11 @@ async fn a_runs_input_crosses_whole_to_the_end_of_a_link_its_machine_dialled() {
 // A node says a piece only against the link's word that it takes
 // one, so the link's process holds one at most. A piece said with
 // no word before it would be a second: the link lets its run go,
-// and the run's asker is told why, in words that say which end
-// spoke out of turn: the node that asked, and not the end that runs
-// the run, its link named by the machine it reaches.
+// and tells its node why for the run's asker, in words that say
+// which end spoke out of turn: the node that asked, and not the end
+// that runs the run, its link named by the machine it reaches. The
+// run's answer names wren here, which a link to tern never says, so
+// the words are held to name the link's machine and not the answer's.
 #[tokio::test]
 async fn a_link_said_a_piece_it_didnt_say_it_takes_lets_its_run_go_and_says_why() {
     let folder = tempfile::tempdir().expect("a folder");
@@ -720,7 +760,9 @@ async fn a_link_said_a_piece_it_didnt_say_it_takes_lets_its_run_go_and_says_why(
         (&mut writing, &mut node),
         &mut asked,
         (7, true),
-        Ok(on_tern()),
+        Ok(Response::Running {
+            machine: "wren".to_owned(),
+        }),
     )
     .await;
     let takes = from_link(&mut node).await;
@@ -749,7 +791,7 @@ async fn a_link_said_a_piece_it_didnt_say_it_takes_lets_its_run_go_and_says_why(
              input to its link to tern before that link's process said it takes one: {}",
             crate::acts::TELLS
         ),
-        "its asker reads why"
+        "the link tells its node why, naming the machine the link reaches"
     );
     tokio::time::timeout(PATIENCE, ran.closed())
         .await

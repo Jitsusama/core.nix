@@ -7,9 +7,9 @@
 //!
 //! A harness is held to the same floor by the file it says its own
 //! revision in, against the harness its profile names, once nix found
-//! it signed and before its unit is asked anything. Rooms ran harnesses
-//! that said none when this began, so one that says none is refused
-//! only where the harness the profile names says one.
+//! it signed and before its unit is asked anything. A worker machine
+//! may run a harness from before any said one, so one that says none
+//! is refused only where the harness the profile names says one.
 
 use std::time::Duration;
 
@@ -54,7 +54,7 @@ async fn a_build_older_than_the_one_running_isnt_taken() {
         here(&tern.given, &mycelium_at(&path)).await,
         Err(format!(
             "{} is revision 1999, older than the 2000 this node runs, so it isn't taken: \
-             a take never goes back to an older build",
+             a take never goes back to an older build; take one of revision 2000 or later",
             path.display()
         ))
     );
@@ -97,7 +97,8 @@ fn a_build_timed_more_than_a_day_ahead_isnt_taken() {
         floored::MYCELIUM.passes(&path, None, now),
         Err(format!(
             "{} is revision {ahead}, more than a day after {now}, the time by this machine's \
-             clock, so it isn't taken: once it was, no build timed before it could be",
+             clock, so it isn't taken: once it was, no build timed before it could be; \
+             take one timed no more than a day after this machine's clock",
             path.display()
         ))
     );
@@ -151,7 +152,7 @@ async fn a_build_that_says_no_revision_isnt_taken_even_where_the_node_says_none(
                 format!(
                     "{} says no revision in share/mycelium/revision, as every build that \
                      keeps take's floor does, so it isn't taken: one that says none could \
-                     be any build, of any age",
+                     be any build, of any age; take one that says its revision there",
                     path.display()
                 )
             } else {
@@ -314,7 +315,8 @@ async fn a_harness_older_than_the_one_its_profile_names_isnt_taken() {
         ended(&tern, &path).await,
         Some(Err(format!(
             "{} is revision 1999, older than the 2000 the harness's profile names, so it \
-             isn't taken: a take never goes back to an older build",
+             isn't taken: a take never goes back to an older build; take one of revision \
+             2000 or later",
             path.display()
         )))
     );
@@ -346,7 +348,7 @@ async fn a_harness_that_says_no_revision_is_refused_only_where_the_one_linked_sa
             Some(Err(format!(
                 "{} says no revision in share/agentic-harness/revision, and the harness's \
                  profile names one that says 2000, so it isn't taken: one that says none \
-                 could be any build, of any age",
+                 could be any build, of any age; take one that says its revision there",
                 path.display()
             ))),
             "{said:?}"
@@ -354,7 +356,7 @@ async fn a_harness_that_says_no_revision_is_refused_only_where_the_one_linked_sa
         unasked(&tern, "a harness that says no revision");
     }
 
-    // A room on a harness from before any said its time takes another
+    // A machine on a harness from before any said its time takes another
     // such, as it did before, and the first that says one.
     for said in [None, Some("2000\n")] {
         let tern = linked_at(None);
@@ -402,7 +404,8 @@ async fn a_harness_the_store_lacks_is_held_to_the_floor_once_nix_fetched_it() {
         ended(&tern, &path).await,
         Some(Err(format!(
             "{} is revision 1999, older than the 2000 the harness's profile names, so it \
-             isn't taken: a take never goes back to an older build",
+             isn't taken: a take never goes back to an older build; take one of revision \
+             2000 or later",
             path.display()
         )))
     );

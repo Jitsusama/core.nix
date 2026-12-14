@@ -9,7 +9,7 @@
 
 use serde_json::json;
 
-use super::rouse::{hold_of, looked, parked_room};
+use super::rouse::{hold_of, looked, parked_worker_machine};
 use super::roused::sent;
 use crate::store::Store as _;
 
@@ -22,8 +22,8 @@ use crate::store::Store as _;
 // later read opens it again, and wakes nobody for it.
 #[tokio::test]
 async fn a_line_filed_here_wakes_no_session_when_the_store_is_read_again() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     shared.read_messages();
     looked(&shared).await;
@@ -47,8 +47,8 @@ async fn a_line_filed_here_wakes_no_session_when_the_store_is_read_again() {
 // of what was said lately answered it as this realm's.
 #[tokio::test]
 async fn a_filed_line_for_another_realm_is_held_as_no_message_of_this_one() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     // Read once before, so the read below is one made again, which
     // takes every line it finds whenever it was sent.
@@ -76,8 +76,8 @@ async fn a_filed_line_for_another_realm_is_held_as_no_message_of_this_one() {
 // seat woken. A filed line is told to nobody by that road either.
 #[tokio::test]
 async fn a_filed_line_told_of_as_one_change_is_told_to_nobody() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     shared.read_messages();
     looked(&shared).await;

@@ -45,9 +45,23 @@
     default = 1;
     description = ''
       How many times sooner than its own rests (MarginCatPlays.js) each of the
-      cat's scenes comes: 45 to 75 s while Joel types, 5 to 12 s once he
-      pauses, 3 to 8 s once he's left the keys. A test sets it high to see
+      cat's scenes comes: 20 to 40 s while Joel types, 3 to 8 s once he
+      pauses, 2 to 5 s once he's left the keys. A test sets it high to see
       scenes in seconds, or low to see none.
+    '';
+  };
+
+  options.jitsusama.quickshell.cat.rests = lib.mkOption {
+    type = lib.types.ints.positive;
+    default = 300;
+    description = ''
+      How many milliseconds the keys rest on another window before the cat
+      sets off after it: a third of a second, so it chases the window Joel
+      stops on ("definitely chasing after whichever window is active when
+      switching", 2026-12-14) while a tap along the columns still leaves
+      it sitting. A test on niri sets it to two seconds, the rest its
+      cases race and wait out, as a loaded builder can't beat a third of
+      one.
     '';
   };
 
@@ -64,12 +78,14 @@
     '';
     xdg.configFile."quickshell/surfaces/MarginCat.js".source = ./MarginCat.js;
     xdg.configFile."quickshell/surfaces/MarginCatCarried.js".source = ./MarginCatCarried.js;
+    xdg.configFile."quickshell/surfaces/MarginCatChases.js".source = ./MarginCatChases.js;
     xdg.configFile."quickshell/surfaces/MarginCatGames.js".source = ./MarginCatGames.js;
     xdg.configFile."quickshell/surfaces/MarginCatLedges.js".source = ./MarginCatLedges.js;
     xdg.configFile."quickshell/surfaces/MarginCatPaths.js".source = ./MarginCatPaths.js;
     xdg.configFile."quickshell/surfaces/MarginCatPlays.js".source = ./MarginCatPlays.js;
     xdg.configFile."quickshell/surfaces/MarginCatPuppy.js".source = ./MarginCatPuppy.js;
     xdg.configFile."quickshell/surfaces/MarginCatRoutes.js".source = ./MarginCatRoutes.js;
+    xdg.configFile."quickshell/surfaces/MarginCatRuns.js".source = ./MarginCatRuns.js;
     xdg.configFile."quickshell/surfaces/MarginCatShown.js".source = ./MarginCatShown.js;
     xdg.configFile."quickshell/surfaces/MarginCatStacked.js".source = ./MarginCatStacked.js;
     xdg.configFile."quickshell/surfaces/MarginCatTiles.js".source = ./MarginCatTiles.js;
@@ -83,6 +99,7 @@
         pauses
         idles
         pace
+        rests
         ;
     };
 

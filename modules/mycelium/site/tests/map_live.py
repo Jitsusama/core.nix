@@ -15,6 +15,7 @@ imports the rest by name, the check putting this folder on Python's path.
 import copy
 import json
 import os
+import re
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -440,6 +441,51 @@ def visiting_the_fleet(
         yield tab
 
 
+# Slows the page's own clock, and the timers set by it, while a case asks (`paced`): a glide
+# of 240 ms then lasts as long as the case needs to do something inside it, and ends as it
+# would. And counts each glide the map begins.
+PACED = """(() => {
+  const real = performance.now.bind(performance);
+  let [rate, at, base] = [1, real(), real()];
+  performance.now = () => at + (real() - base) * rate;
+  globalThis.paced = (next) => { at = performance.now(); base = real(); rate = next; };
+  const later = globalThis.setTimeout.bind(globalThis);
+  globalThis.setTimeout = (run, ms = 0, ...rest) => later(run, ms / rate, ...rest);
+  globalThis.glides = 0;
+  document.addEventListener("DOMContentLoaded", () => {
+    const web = document.querySelector("#web");
+    new MutationObserver((moves) => {
+      for (const move of moves) {
+        if (move.oldValue !== "gliding" && web.dataset.state === "gliding") {
+          globalThis.glides += 1;
+        }
+      }
+    }).observe(web, { attributes: true, attributeFilter: ["data-state"], attributeOldValue: true });
+  });
+})()"""
+# How many times slower the page's clock runs while a case does something inside a glide.
+SLOWED = 60
+
+
+def closer(page: Page, times: str | None) -> None:
+    """Expect the map to say it is `times` times in and at rest, or the whole web for none."""
+    web = page.locator("#web")
+    if times is None:
+        expect(web, "the map never came back to the whole web").not_to_have_attribute(
+            "data-closer", re.compile("."), timeout=SOON_MS
+        )
+    else:
+        expect(web, f"the map never went {times} times in").to_have_attribute(
+            "data-closer", times, timeout=SOON_MS
+        )
+    expect(web, "the map never came to rest").to_have_attribute(
+        "data-state", "settled", timeout=SOON_MS
+    )
+    # The map says its view as a turn is heard and draws it in the next frame (gestures.ts):
+    # what a case reads after this is that frame's, never the one before.
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+
+
 def stands(page: Page, state: str, timeout: int = SOON_MS) -> None:
     """Expect the foot to say the map stands as `state`."""
     expect(page.locator("#asof"), f"the map never said it was {state}").to_have_attribute(
@@ -461,6 +507,29 @@ def here(page: Page) -> str:
     """Give the cell whose mark the keys rest on."""
     key = page.locator("#cells [data-here]").get_attribute("data-key") or ""
     return key.removeprefix("c:")
+
+
+def rested_on(page: Page) -> str:
+    """Have the keys take the cell the page rests on, and give that cell.
+
+    A page at rest holds no cell, so a case that walks from the one it rests on, or reads
+    the keys' own name, has the keys take it as a reader does who goes in to it and steps
+    back out: Return opens the cell the page rests on and Return again shuts it, the keys
+    left holding it and the view where it was.
+    """
+    web = page.locator("#web")
+    page.keyboard.press("Enter")
+    expect(web, "Return went in to no cell").to_have_attribute(
+        "data-within", re.compile("^c:"), timeout=SOON_MS
+    )
+    page.keyboard.press("Enter")
+    expect(web, "Return again didn't step back out").not_to_have_attribute(
+        "data-within", re.compile("."), timeout=SOON_MS
+    )
+    expect(web, "the map never came to rest").to_have_attribute(
+        "data-state", "settled", timeout=SOON_MS
+    )
+    return here(page)
 
 
 # Where each mark stands, by its cell: the middle stage.ts writes it at, to the tenth of a px.

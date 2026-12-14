@@ -83,7 +83,7 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         let mut lives = None;
         let mut linked = None;
-        let mut answered = None;
+        let mut untold_alone = None;
         let mut left = LeftToTheirs::default();
         // What is held moves the record as it moves, so a send that fails
         // after it still leaves it to be kept as the link ends.
@@ -189,7 +189,7 @@ impl<S: Store> End<S> {
             self.held_back.release(&id);
             self.has.insert(id.clone());
             if own {
-                self.went_ahead(&id, &body, &mut answered);
+                self.went_ahead(&id, &body, &mut untold_alone);
             }
             // Where this machine heard it is its own to know.
             let body = unmarked(body);

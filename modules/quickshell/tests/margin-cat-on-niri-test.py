@@ -67,10 +67,12 @@ STEPS_ON = 2
 # FALLS_AT_MOST), past a leap across, up to 48 cells in 120 ms, and far past a walk's hurry of
 # 80. Down, a leap falls with no such cap, at its gravity, 400 cells a second each second
 # (GRAVITY), so from as high as the screen it lands faster than a fall. And the longest stride,
-# in cells, a walk's place is stepped by (MarginCat.js's LONGEST_STRIDE).
+# in cells, a walk's place is stepped by (MarginCat.js's LONGEST_STRIDE). A cell of its ways is
+# FINE of its drawing's pixels, which are what its report counts it in (MarginCat.js's FINE).
 FASTEST = 54
 GRAVITY = 400
 LONGEST_STRIDE = 3
+FINE = 2
 # How long, in seconds, the launcher is held open over a walk, which steps none of it then.
 HELD = 2.0
 # The shell's windows that sit, like the cat, on the launcher's screen and in view whatever the
@@ -267,7 +269,7 @@ def jumps(walked: list[Json], high: float) -> list[str]:
     """
     wrong: list[str] = []
     for before, after in itertools.pairwise(walked):
-        size, cells = before["size"], before["cells"]
+        size, cells = before["size"], before["cells"] / FINE
         cell = size / cells
         across, down = abs(after["x"] - before["x"]), abs(after["y"] - before["y"])
         went = math.hypot(across, down)
@@ -393,11 +395,13 @@ def test_the_cat_walks_over_a_frame_at_a_time_once_the_keys_rest(shell: Shell) -
     # Each stride stepped by its ground is MarginCat.js's, proven frame by frame in Qt's engine
     # (margin-cat.qml); here a frame can come late enough to skip a stride, so this asks only
     # that it goes only in its strides, more than one of them reaching the screen, the way it
-    # faces.
+    # faces. After the keys it runs a way of five of its lengths or more, in a gallop's four
+    # drawings (modules/margin-cat/MarginCatRuns.js), and walks a shorter one.
     going = [step for step in walked if step["walk"]["beat"] == "goes"]
     poses = {step["walk"]["pose"] for step in going}
     walks = {"walkingA", "walkingB", "walkingC", "walkingD"}
-    assert poses <= walks, f"the cat went in the poses {poses}"
+    runs = {"runningA", "runningB", "runningC", "runningD"}
+    assert poses <= walks | runs, f"the cat went in the poses {poses}"
     assert len(poses) > 1, f"the cat went in one stride only: {poses}"
     ahead = [
         (after["x"] - before["x"]) * after["walk"]["facing"]
@@ -628,7 +632,8 @@ def test_a_column_off_the_screen_is_walked_to_along_the_strip(shell: Shell) -> N
 def test_a_step_may_go_as_far_as_its_pace_in_a_held_frame_and_no_farther() -> None:
     """A walk's step is held to two of its size, or to its fastest leg over a frame held longer.
 
-    At 12 px across 8 cells its fastest leg across goes 648 px a second, and a stride is 4.5 px:
+    At 12 px across 8 cells, 16 pixels of its drawing, its fastest leg across goes 648 px a
+    second, and a stride is 4.5 px:
     a frame held 200 ms on the walk's clock may carry it 134 px across, and no more. Down, a
     leap from the top of a screen 851 px tall lands at about 1011 px a second, so the same frame
     may carry it 206 px down, and no more. 26 px in 16 ms, under 15 px by its pace, is a jump,
@@ -636,7 +641,7 @@ def test_a_step_may_go_as_far_as_its_pace_in_a_held_frame_and_no_farther() -> No
     """
 
     def at(x: float, t: float, y: float = 40) -> Json:
-        return {"x": x, "y": y, "size": 12, "cells": 8, "walk": {"t": t}}
+        return {"x": x, "y": y, "size": 12, "cells": 16, "walk": {"t": t}}
 
     high = 851
     assert jumps([at(1066, 1000), at(1040, 1217)], high) == []
@@ -1774,25 +1779,23 @@ def test_a_row_closed_under_it_has_it_fall_at_once(shell: Shell) -> None:
     since = shell.mark()
     shell.as_account("niri msg action consume-or-expel-window-left")
 
-    # Sat flush on the lower row's top, so the move into the column has settled and the
-    # first walk after the close is the close's (a loaded builder, 2026-11-14: a ride
-    # of the move's last pixel came first).
+    # Sat flush on the lower row's top, so the move into the column has settled before the
+    # close is asked for (a loaded builder, 2026-11-14: a ride of the move's last pixel came
+    # first). A walk may be said before the close's all the same: from_the_close says which.
     heard(shell, flush_on_a_lower_row(closed), since)
     since = shell.mark()
     shell.close(closed)
     heard(shell, walking, since)
     sits_over(shell, left, since)
-    walked = steps(shell, since)
-    way = walked[0]["walk"]["beats"]
+    said, _ = shell.said_since(since)
+    told = told_briefly(said)
     # Set off by the close in the turn niri said it, as the shell says, not by the keys resting
     # after it nor by a later change of its column.
-    walk = walked[0]["walk"]
-    assert walk["closed"], f"the cat hung where its row was, then went: {way}"
-    assert not walk["rested"], f"the cat waited for the keys to rest, then went: {way}"
-    said, _ = shell.said_since(since)
-    told = [report[len(SITS) :][:400] for report in said if report.startswith(SITS)][:6]
+    walk = from_the_close(steps(shell, since), told)[0]["walk"]
+    way = walk["beats"]
+    assert not walk["rested"], f"the cat waited for the keys to rest, then went: {way}: {told}"
     assert way[:3] == ["rides", "lands", "shakes"], f"the cat's way off was {way}: {told}"
-    assert "shoved" not in way, f"the cat was shoved across a window: {way}"
+    assert "shoved" not in way, f"the cat was shoved across a window: {way}: {told}"
 
 
 def test_a_middle_row_closed_under_it_has_it_fall_onto_the_row_below(shell: Shell) -> None:
@@ -1810,7 +1813,10 @@ def test_a_middle_row_closed_under_it_has_it_fall_onto_the_row_below(shell: Shel
     below = shell.opened("a row left under the middle")
     shell.as_account("niri msg action consume-or-expel-window-left")
     # Sat flush on the middle row once the keys come back to it, so the first walk after the
-    # close is the close's.
+    # close is taken for the close's. Still open here: a walk said before the close's, as
+    # from_the_close reads for the lower row, would fail this case by its place alone. The
+    # shell doesn't call this fall the close's, since the column laid out again sets it going,
+    # so nothing it says yet tells the two apart.
     since = shell.mark()
     shell.as_account(f"niri msg action focus-window --id {closed['id']}")
     heard(shell, flush_on_a_lower_row(closed), since)
@@ -1839,11 +1845,71 @@ def test_a_middle_row_closed_under_it_has_it_fall_onto_the_row_below(shell: Shel
     assert falling <= {"falling"}, f"the cat fell as {falling}: {told}"
 
 
+def from_the_close(walked: list[Json], told: list[str]) -> list[Json]:
+    """Give a walk's steps from the first one the shell says the close set going.
+
+    A walk can be said before the close's. The net's round of 2026-12-13, its load 43, said
+    one first: a step of a walk the shell didn't call the close's, its beats a ride, a turn
+    and a landing, and the close's own fall after it. What set that walk going its log didn't
+    keep: niri moving the closing window's tile before it says the window gone, as
+    MarginCatScreen.qml says where it hears a close, or the last of the move into the column.
+    Either is the machine's timing, so the close's walk is known by what the shell says of
+    it, never by its place among the steps. A step before it is held to be such a ride: begun
+    riding, never shoved, and never set off by the keys' rest. Not held any more: how many
+    such steps come first, so a shell that took the close only once the walk before it had
+    ended would pass here.
+    """
+    ways = list(dict.fromkeys(tuple(step["walk"]["beats"]) for step in walked))
+    first = next((at for at, step in enumerate(walked) if step["walk"]["closed"]), None)
+    assert first is not None, f"the cat hung where its row was, then went: {ways}: {told}"
+    for step in walked[:first]:
+        walk = step["walk"]
+        went = f"before the close reached it the cat went {walk['beats']}: {told}"
+        assert walk["beats"][:1] == ["rides"], went
+        assert "shoved" not in walk["beats"], f"the cat was shoved across a window: {went}"
+        assert not walk["rested"], f"the keys' rest set it off: {went}"
+    return walked[first:]
+
+
+def stepped(beats: list[str], *said: str) -> Json:
+    """Give a step as the shell reports one, its walk saying each of the words named."""
+    return {"walk": {"beats": beats, "closed": "closed" in said, "rested": "rested" in said}}
+
+
+def test_the_closes_walk_is_known_by_the_shells_word_wherever_it_falls() -> None:
+    """The close's walk is the steps from the first the shell calls the close's, or none is.
+
+    The net's round of 2026-12-13 as it was said: a step of a ride, turn and landing the shell
+    didn't call the close's, then the close's fall, gives the fall's steps, after two such
+    steps too; the close's step said first gives them all, a later step that says nothing of
+    the close among them; and no step called the close's, no step at all, and a step before
+    the close's that began another way, was shoved or was set off by the keys' rest each fail.
+    """
+    rode = stepped(["rides", "turns", "lands"])
+    fell = stepped(["rides", "lands", "shakes"], "closed")
+    climbed = stepped(["rides", "lands", "shakes", "turns", "goes"], "closed")
+    assert from_the_close([rode, fell, climbed], []) == [fell, climbed]
+    assert from_the_close([rode, rode, fell], []) == [fell]
+    assert from_the_close([fell, climbed], []) == [fell, climbed]
+    assert from_the_close([fell, rode], []) == [fell, rode]
+    with pytest.raises(AssertionError, match=r"^the cat hung where its row was"):
+        from_the_close([rode, rode], [])
+    with pytest.raises(AssertionError, match=r"^the cat hung where its row was"):
+        from_the_close([], [])
+    with pytest.raises(AssertionError, match=r"^before the close reached it the cat went"):
+        from_the_close([stepped(["turns", "walks"]), fell], [])
+    with pytest.raises(AssertionError, match=r"^the cat was shoved across a window"):
+        from_the_close([stepped(["rides", "shoved", "lands"]), fell], [])
+    with pytest.raises(AssertionError, match=r"^the keys' rest set it off"):
+        from_the_close([stepped(["rides", "turns", "lands"], "rested"), fell], [])
+
+
 def told_briefly(said: list[str]) -> list[str]:
     """Give each report briefly: where it sat, on what, over what, and its walk's beat and pose.
 
     So a failure shows the order the shell heard niri's changes in, the windows' tops and the
-    walk each set going, rather than the first few reports cut short.
+    walk each set going, rather than the first few reports cut short. A walk the shell says a
+    close or the keys' rest set going says so after its beats.
     """
     told: list[str] = []
     for report in said:
@@ -1856,7 +1922,7 @@ def told_briefly(said: list[str]) -> list[str]:
         line = (
             f"y {at['y']:.0f} on {at.get('window')} seat {(at.get('seat') or {}).get('top')}"
             f" over {top}: {walk.get('beat')} {walk.get('pose')} {walk.get('beats', [])[:4]}"
-        )
+        ) + "".join(f" {word}" for word in ("closed", "rested") if walk.get(word))
         if not told or told[-1] != line:
             told.append(line)
     return told[:40]

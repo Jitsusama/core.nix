@@ -1453,7 +1453,7 @@ mod tests {
     // none lands there, so it is named apart as any that refuses: its
     // free cores are no room for them.
     #[test]
-    fn a_room_that_lacks_a_thing_is_named_apart_though_runs_still_go_there() {
+    fn a_worker_machine_that_lacks_a_thing_is_named_apart_though_runs_still_go_there() {
         let [osprey, mut skiff, tern] = packing_without("skiff");
         skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
         let held = pack(&[osprey, skiff, tern]);

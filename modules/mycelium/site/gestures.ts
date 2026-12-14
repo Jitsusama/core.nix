@@ -71,12 +71,20 @@ class Gestures {
   }
 
   /**
-   * Goes `by` times closer about the point `at` on screen, or the ground's middle, gliding:
-   * whether the view moved, which it doesn't at the closest, nor while a cell is open.
+   * Goes `by` times closer about the keys' mark `at`, where it is in sight, or the ground's
+   * middle, gliding: whether the view moved, which it doesn't at the closest, nor while a
+   * cell is open. A view held in its bounds may not keep that mark where it was, so the
+   * step itself ends where the mark is still in sight (follow.ts): one step is one glide,
+   * and no reading that lands in it has the view to aim again.
    */
-  step(by: number, at?: Place): boolean {
+  step(by: number, at?: Place & { readonly id: string }): boolean {
     const on = this.#on();
-    return on !== undefined && this.#set(about(on, at ?? middleOf(on.frame), by), true);
+    if (on === undefined) {
+      return false;
+    }
+    const to = about(on, at ?? middleOf(on.frame), by);
+    const mark = at === undefined ? undefined : this.#laid()?.places?.get(at.id);
+    return this.#set(mark === undefined ? to : holding({ ...on, view: to }, mark), true);
   }
 
   /**
@@ -94,9 +102,18 @@ class Gestures {
     return this.#set(holding(on, at), true);
   }
 
-  /** Shows the whole web again, gliding out to it. */
+  /**
+   * Shows the whole web again, gliding out to it. With a cell open the page is in on that
+   * cell, and glides out as it is stepped out of: here the view he had is let go, and
+   * nothing is told, so that step out is the one glide.
+   */
   whole(): void {
-    this.#set(WHOLE, true);
+    if (this.#laid() === undefined) {
+      this.#view = WHOLE;
+      this.#map.removeAttribute("data-closer");
+    } else {
+      this.#set(WHOLE, true);
+    }
   }
 
   /** The web where the view may move, with the view held to its window. */
@@ -204,8 +221,9 @@ class Gestures {
 
   /** A double press on open ground goes a step closer there, where both presses fell on it. */
   #twice(event: MouseEvent): void {
-    if (this.#presses.twice) {
-      this.step(STEP, this.#at(event));
+    const on = this.#on();
+    if (this.#presses.twice && on !== undefined) {
+      this.#set(about(on, this.#at(event), STEP), true);
     }
   }
 }

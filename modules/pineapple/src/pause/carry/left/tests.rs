@@ -65,6 +65,7 @@ fn the_names_of_a_drop_named_without_its_words_are_said_marked_beside_it() {
             marked(None, "r\u{e9}sum\u{e9}", "stop-all-1"),
             marked(None, "room", "two  blanks"),
             marked(Some("b\u{fc}ro"), "room one", "stop-all-1"),
+            marked(Some("work's"), "room one", "stop-all-1"),
         ),
         (
             None,
@@ -75,6 +76,7 @@ fn the_names_of_a_drop_named_without_its_words_are_said_marked_beside_it() {
                     .to_owned()
             ),
             Some("the machine being room and the stop (not to the letter) 'two blanks'".to_owned()),
+            Some("the machine being 'room one' and the stop stop-all-1".to_owned()),
             Some("the machine being 'room one' and the stop stop-all-1".to_owned()),
         ),
         "where both names are whole, and the realm asked in where one was, the drop \
@@ -415,6 +417,7 @@ fn a_realm_that_isnt_whole_is_marked_where_the_line_opens_whether_or_not_a_copy_
         ("work\u{200b}", "(not to the letter) 'work'"),
         ("work\n<3>forged", "(not to the letter) 'work <3>forged'"),
         ("b\u{fc}ro", "(perhaps not to the letter) 'b\u{fc}ro'"),
+        ("work's", r"(perhaps not to the letter) 'work'\''s'"),
     ] {
         let unheld = LeftOut {
             realm: Some(realm.to_owned()),
@@ -477,6 +480,12 @@ fn a_drop_named_without_its_words_says_the_realm_where_that_reads_as_it_is() {
             "room",
             "b\u{fc}ro",
             format!("{said} (perhaps not to the letter) 'b\u{fc}ro'"),
+        ),
+        // A quote of its own alone, which an eye reads as its end.
+        (
+            "room",
+            "work's",
+            format!(r"{said} (perhaps not to the letter) 'work'\''s'"),
         ),
         (
             "room\u{200b}",

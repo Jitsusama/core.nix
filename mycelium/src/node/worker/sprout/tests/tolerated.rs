@@ -2,11 +2,17 @@
 //! the machine its lane begins on, by its key. The machine that takes
 //! only work tolerating a key refuses the sprout that names it and
 //! says none, ending on the flag that says one, and takes the sprout
-//! that says it; and no key a session says lifts what no toleration
-//! lifts.
+//! that says it; no key a session says lifts what no toleration
+//! lifts; and a sprout that names more taints than one may, or a
+//! longer one, is refused before any machine is asked. And how many
+//! lines the log says of sprouts that started nothing: sixty in the
+//! hour from the first, then one that says at most one a minute is.
+
+use std::time::SystemTime;
 
 use super::super::super::super::Shared;
 use super::beside::{skiff_beside_machines, sprouts};
+use super::refused_early::ends_said;
 use super::*;
 use crate::declared::{Declared, Effect, Kind, Taint};
 use crate::placement::{LACKS_FOLDER, LIFTS_FENCE, LOOSER_GROUND, RUNS_NOTHING, WORKER};
@@ -153,5 +159,131 @@ async fn a_key_no_toleration_lifts_lifts_nothing_said_from_a_workers_session() {
             never.map(|key| format!("{key:?}")).join(", ")
         )),
         "the log says each key a refused sprout said, before why it was refused: {refused}"
+    );
+}
+
+// The worker socket laid every key a session said on the start it
+// asked, however many and however long. A sprout names 32 taints at
+// most, each in 64 characters at most: one past either is refused in
+// words that end on the call, the count judged first, before any
+// machine is asked a start, and no line of the log says it sprouted
+// nothing; one at both edges is taken, and tern is asked a start that
+// tolerates each key whole.
+#[tokio::test]
+async fn a_sprout_naming_more_taints_or_a_longer_one_than_it_may_is_refused_and_asks_no_machine() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, given, _book) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let names = format!(
+        "`mycelium --realm {} sprout --tolerate KEY -- WORDS`",
+        skiff.realm
+    );
+    let too_many = format!(
+        "a sprout names at most 32 taints its work tolerates, and this one names 33: name \
+         only those the machine it is meant for declares, as {names}"
+    );
+    let too_long = format!(
+        "a taint a sprout tolerates is named in at most 64 characters, and one here takes 65: \
+         name it as its machine declares it, as {names}"
+    );
+    let widest = "\u{e9}".repeat(64);
+    let longer = format!("{widest}f");
+    let keys = |first: &str, count: usize| -> Vec<String> {
+        let rest = (1..count).map(|n| format!("key-{n}"));
+        std::iter::once(first.to_owned()).chain(rest).collect()
+    };
+    for (said, refusal) in [
+        (keys("stepping", 33), &too_many),
+        (keys(&longer, 1), &too_long),
+        (keys(&longer, 33), &too_many),
+    ] {
+        let said: Vec<&str> = said.iter().map(String::as_str).collect();
+        let refused = sprouts(&skiff, on_tern_tolerating(&said))
+            .await
+            .expect_err("a sprout naming more or longer than it may");
+        assert_eq!(
+            &refused,
+            refusal,
+            "{} keys, the first of {} characters, are refused in the words whole",
+            said.len(),
+            said[0].chars().count()
+        );
+    }
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "tern is asked nothing for a sprout refused so"
+    );
+    assert!(
+        crate::lines::said_holding(" sprouted ").is_empty(),
+        "and the log says of none that it sprouted nothing"
+    );
+
+    let most = keys(&widest, 32);
+    let said: Vec<&str> = most.iter().map(String::as_str).collect();
+    let sprouted = sprouts(&skiff, on_tern_tolerating(&said))
+        .await
+        .expect("a sprout naming 32 taints, one of 64 characters, is taken");
+
+    assert_eq!(sprouted.machine, "tern", "it began on the machine it named");
+    let asked = tern.lock().expect("what tern was asked").clone();
+    let tolerated: Vec<_> = asked.iter().map(|start| &start.work.tolerates).collect();
+    assert_eq!(
+        tolerated,
+        [&most],
+        "tern is asked one start, whose work tolerates each key whole"
+    );
+    assert!(!given.exists(), "and nothing was started on skiff");
+}
+
+// A sprout that started nothing says a line of why, once an ask,
+// and a session may ask as often as it likes, so one asking without
+// end would fill the journal. Sixty are said in the hour from the
+// first, then one line that says at most one a minute is said and
+// until when; the sixty-first, asked with them, is said nowhere and
+// its asker is answered as the others were. The hour is not stepped
+// here: the case reads the machine's clock before the first and
+// after the last, taking the line made of either reading.
+#[tokio::test]
+async fn the_sixty_first_sprout_that_started_nothing_in_an_hour_is_answered_and_says_no_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    tern_declares(&skiff, |said| {
+        said.taints.push(Taint {
+            key: "stepping".to_owned(),
+            effect: Effect::Never,
+            why: STEPPING.to_owned(),
+        });
+    });
+    let early = SystemTime::now();
+    let mut heard = Vec::new();
+    for _ in 0..61 {
+        let refused = sprouts(&skiff, on_tern_tolerating(&[])).await;
+        heard.push(refused.expect_err("tern takes only work that tolerates its taint"));
+    }
+    let late = SystemTime::now();
+
+    assert!(
+        heard.iter().all(|why| *why == heard[0]),
+        "wanted each of the sixty-one answered the one refusal: {heard:?}"
+    );
+    let opening = "sprouted nothing";
+    let said = crate::lines::said_holding(opening);
+    let ending = format!(" {opening}: {}", heard[0]);
+    assert!(
+        said.len() >= 60 && said[..60].iter().all(|line| line.ends_with(&ending)),
+        "wanted each of the first sixty said, each ending {ending:?}: {said:?}"
+    );
+    let wanted = [ends_said(opening, early), ends_said(opening, late)];
+    assert!(
+        said.len() == 61 && wanted.contains(&said[60]),
+        "wanted one line after the sixtieth, {:?}, and none of the sixty-first, and the log \
+         says after it {:?}",
+        wanted[0],
+        said.get(60..)
+    );
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "wanted tern asked nothing for a sprout it would refuse"
     );
 }

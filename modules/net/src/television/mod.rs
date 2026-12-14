@@ -1,16 +1,19 @@
-//! A TV's own acts: pressing one of its remote's keys, and waking it from
-//! standby. Each is asked of a device the record holds as a television,
+//! A TV's own acts: pressing one of its remote's keys, listing its apps,
+//! and waking it from standby. Each is asked of a device the record holds as a television,
 //! at the address eero gives it, so net reaches only a TV its own answer
 //! named one (sources/samsung.rs), or one that has allowed this machine.
 //!
 //! - `remote`: its keys, over the TV's own channel, after one Allow.
+//! - `apps`: which apps it has, which are running and which is on screen,
+//!   each asked after on its open page.
 //! - `kept`: what the TV allowed, sealed for this account.
 //! - `wake`: Wake-on-LAN to its hardware address.
 //!
 //! Only the keys below are sent; any other word is refused before the TV
-//! is reached, so nothing else of the TV's (its apps, its settings, its
-//! text input) goes through this door.
+//! is reached, so nothing else of the TV's (its settings, its text input)
+//! goes through this door, and its apps are only read.
 
+pub mod apps;
 pub mod kept;
 pub mod remote;
 pub mod wake;
@@ -525,17 +528,15 @@ pub fn wake(context: &Context, network: &Network, device: &Device) -> Result<(),
         );
     };
     let waiting = context.wait(&format!("waking {}", device.name)).ok();
-    let until = Instant::now() + WOKEN;
-    let woke = loop {
-        let left = until.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            break false;
-        }
-        if awake(address, left.min(ASKED)) {
-            break true;
-        }
-        std::thread::sleep(until.saturating_duration_since(Instant::now()).min(APART));
-    };
+    let woke = heard_waking(
+        Instant::now() + WOKEN,
+        |longest| awake(address, longest),
+        // The first send's failure was said above; one failing later
+        // leaves the sends before it standing.
+        || {
+            let _ = wake::send(mac, Some(address));
+        },
+    );
     if !woke {
         if let Some(waiting) = waiting {
             let _ = waiting.failed(&format!("{} didn't wake", device.name));
@@ -561,6 +562,30 @@ pub fn wake(context: &Context, network: &Network, device: &Device) -> Result<(),
         &woken_answer(device, true),
         &format!("{name} is awake.\n"),
     )
+}
+
+/// Asks `awake` until the TV says it's on or `until` passes, each ask at
+/// most `ASKED` and about `APART` after the last, calling `again` before
+/// every ask but the first. A magic packet is one broadcast frame, which
+/// Wi-Fi sends unacknowledged, so one can be lost on its way to a TV in
+/// standby: Joel's TV slept through a single wake on 13 Dec and woke to
+/// the same packet sent again.
+fn heard_waking(
+    until: Instant,
+    mut awake: impl FnMut(Duration) -> bool,
+    mut again: impl FnMut(),
+) -> bool {
+    loop {
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return false;
+        }
+        if awake(left.min(ASKED)) {
+            return true;
+        }
+        std::thread::sleep(until.saturating_duration_since(Instant::now()).min(APART));
+        again();
+    }
 }
 
 /// `net.woken/1`: which TV was sent its wake, and whether it was heard

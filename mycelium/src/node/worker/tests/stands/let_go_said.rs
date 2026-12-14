@@ -2,17 +2,17 @@
 //! living nor kept parked: a holder that died among them, and what
 //! the log says of each, the hold by its id and how it went.
 
+use std::collections::HashSet;
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
 use super::super::own_uid;
 use super::kept::{parks, rests, said_as};
-use super::{connects, records, restarts, stands};
+use super::{connects, moded, records, restarts, stands};
 use crate::node::Shared;
-use crate::node::worker::Holdings;
+use crate::node::worker::{Holdings, went};
 use crate::store::memory::Memory;
 
 /// The number of no process, as a holder that died leaves it in the
@@ -134,11 +134,41 @@ async fn the_log_names_a_hold_that_parked_under_a_session_saying_no_park_as_park
     );
 }
 
+// A folder of holds that lists and can't be searched gives its
+// names and none of its records, so a look reads no hold in it as
+// living or parked. Read as every hold gone, each presence that
+// stands would be let go, that of a park whose holder runs among
+// them; so such a look ends nothing, as one that can't list the
+// folder ends nothing.
+#[tokio::test]
+async fn a_look_that_cant_search_its_holds_lets_no_presence_go() {
+    if own_uid() == 0 {
+        // An account that is refused nothing searches any folder.
+        return;
+    }
+    let (_dir, shared, holdings, hold) = machine();
+    kept_parked(&shared, &holdings, &hold);
+    moded(&shared.held, 0o400);
+    holdings.let_go_ended(&shared);
+    moded(&shared.held, 0o700);
+    assert!(
+        stands(&shared.store, "05f6"),
+        "a park whose holder runs stands through a look that read no record"
+    );
+    let said = crate::lines::said();
+    assert!(
+        !said.iter().any(|line| line.contains("is let go")),
+        "and no line says a presence was let go: {said:?}"
+    );
+}
+
 // A folder of holds that lists and can't be searched tells nothing of
 // what a hold left there: not that it ended, nor that its holder is
 // gone. Said as either, the line would have whoever keeps the machine
 // look for a holder that may well run; so it says what couldn't be
-// looked for, with the cause.
+// looked for, with the cause. A look that finds the folder so lets
+// nothing go, so the line is asked for as a look asks it, of a
+// folder closed to a search between its reading and its line.
 #[tokio::test]
 async fn a_hold_whose_leavings_cant_be_looked_for_is_said_so_with_the_cause() {
     if own_uid() == 0 {
@@ -147,13 +177,10 @@ async fn a_hold_whose_leavings_cant_be_looked_for_is_said_so_with_the_cause() {
     }
     let (_dir, shared, holdings, hold) = machine();
     kept_parked(&shared, &holdings, &hold);
-    let open = |mode| {
-        fs::set_permissions(&shared.held, fs::Permissions::from_mode(mode))
-            .expect("the folder of holds is set");
-    };
-    open(0o400);
-    holdings.let_go_ended(&shared);
-    open(0o700);
+    let wake = crate::hold::wake(&shared.held, "5e551011");
+    moded(&shared.held, 0o400);
+    went::say("05f6", &shared.held, wake.to_str(), &HashSet::new());
+    moded(&shared.held, 0o700);
     assert_eq!(
         let_go_for(
             "what the hold it ran in, 5e551011, left can't be looked for: Permission denied \

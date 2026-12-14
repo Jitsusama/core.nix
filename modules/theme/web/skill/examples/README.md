@@ -9,4 +9,7 @@ web-design skill that calls for one:
 - `tracker.md`: Slack Water, an issue tracker, an interface to work in.
 - `diagnosis.md`: the Forest Floor, five pages that diagnose a system and
   order its repair.
-- `what-went-wrong.md`: the pages turned down on 15 November, and why.
+- `buy-in.md`: the Rehearsal, seven pages proposing a tool to the people
+  who would use it, its first page the whole case.
+- `what-went-wrong.md`: the pages turned down on 15 November, 11
+  December and 13 December, and why.

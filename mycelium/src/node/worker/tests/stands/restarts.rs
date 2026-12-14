@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 use super::super::super::{Holdings, Said};
 use super::super::leases::{gone, present_as};
-use super::super::{Client, alone_with, presence, reads, worker_within};
-use super::{connects, left, records, runs_below, says, stands};
+use super::super::{Client, alone_with, own_uid, presence, reads, worker_within};
+use super::{connects, left, moded, records, runs_below, says, stands};
 use crate::carry::through;
 use crate::node::Shared;
 use crate::node::tests::P4242;
@@ -82,8 +82,8 @@ pub(super) fn said_of(session: &str, why: &str) -> (usize, usize) {
 // over is written nowhere, however long the session then lives.
 #[tokio::test(start_paused = true)]
 async fn a_session_that_says_its_end_in_a_hold_that_starts_it_again_reads_as_living() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     names(&shared.held.join("5e551011.json"), "09a1");
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
@@ -227,8 +227,8 @@ async fn an_end_held_is_written_once_nothing_vouches_for_a_start_of_its_session(
         ),
     ];
     for (session, becomes, after, why, stood) in ways {
-        let room = tempfile::tempdir().expect("a temporary folder");
-        let shared = reads::room(room.path(), None);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = reads::worker_machine(dir.path(), None);
         let hold = shared.held.join("5e551011.json");
         names(&hold, session);
         let holdings = Holdings::default();
@@ -260,8 +260,8 @@ async fn an_end_held_is_written_once_nothing_vouches_for_a_start_of_its_session(
 
     // An end said again while one is held is held since the first,
     // so a program that keeps saying it is waited on no longer.
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     names(&shared.held.join("5e551011.json"), "09c5");
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
@@ -290,8 +290,8 @@ async fn an_end_held_is_written_once_nothing_vouches_for_a_start_of_its_session(
 // is gone is let go as it closes, its end written first.
 #[tokio::test(start_paused = true)]
 async fn an_end_held_is_written_as_another_presents_or_its_connection_closes_unheld() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     let hold = shared.held.join("5e551011.json");
     names(&hold, "09d1");
     let holdings = Holdings::default();
@@ -312,8 +312,8 @@ async fn an_end_held_is_written_as_another_presents_or_its_connection_closes_unh
         "the log says the end was written, and why"
     );
 
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     let hold = shared.held.join("5e551011.json");
     names(&hold, "09d3");
     let holdings = Holdings::default();
@@ -344,8 +344,8 @@ async fn an_end_held_is_written_as_another_presents_or_its_connection_closes_unh
 // was kept, the first read as living until its connection closed.
 #[tokio::test(start_paused = true)]
 async fn an_end_held_outlasts_a_presence_of_another_session_that_isnt_kept() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     names(&shared.held.join("5e551011.json"), "09e1");
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
@@ -388,8 +388,8 @@ async fn an_end_held_outlasts_a_presence_of_another_session_that_isnt_kept() {
 // held since it was said, not since the first's was.
 #[tokio::test(start_paused = true)]
 async fn an_end_held_goes_with_its_session_as_another_is_kept_in_its_place() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     let hold = shared.held.join("5e551011.json");
     names(&hold, "09e3");
     let holdings = Holdings::default();
@@ -441,8 +441,8 @@ async fn an_end_said_where_no_hold_starts_its_session_again_is_written_as_it_is_
         ("09e5", &ending),
     ];
     for (session, vouches_for_nothing) in ways {
-        let room = tempfile::tempdir().expect("a temporary folder");
-        let shared = reads::room(room.path(), None);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = reads::worker_machine(dir.path(), None);
         let hold = shared.held.join("5e551011.json");
         names(&hold, session);
         let holdings = Holdings::default();
@@ -458,8 +458,8 @@ async fn an_end_said_where_no_hold_starts_its_session_again_is_written_as_it_is_
         );
     }
 
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     names(&shared.held.join("5e551011.json"), "09e6");
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
@@ -473,7 +473,7 @@ async fn an_end_said_where_no_hold_starts_its_session_again_is_written_as_it_is_
 
 /// A room in `dir` that shares a scratch, where its sessions hand
 /// over what a carry takes.
-fn carrying_room(dir: &Path) -> Shared<Memory> {
+fn carrying_worker_machine(dir: &Path) -> Shared<Memory> {
     let mut shared = machine(dir);
     shared.scratch = Some(dir.join("scratch"));
     shared
@@ -506,8 +506,8 @@ fn left_for_a_carry(shared: &Shared<Memory>, session: &str, minutes: i64) {
 // waits on nothing it did not wait on before.
 #[tokio::test]
 async fn an_end_said_by_a_session_that_left_for_a_carry_is_written_as_it_is_said() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = carrying_room(room.path());
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = carrying_worker_machine(dir.path());
     names(&shared.held.join("5e551011.json"), "09f1");
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
@@ -541,8 +541,8 @@ async fn a_done_file_vouches_for_an_end_said_while_its_carry_waits() {
              left for a carry within the last 15 min"
         ))
     };
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = carrying_room(room.path());
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = carrying_worker_machine(dir.path());
     names(&shared.held.join("5e551011.json"), "09g1");
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
@@ -563,8 +563,8 @@ async fn a_done_file_vouches_for_an_end_said_while_its_carry_waits() {
 
     // An end that names no quest is its session's all the same: the
     // presence kept before it names the quest its done file is in.
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = carrying_room(room.path());
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = carrying_worker_machine(dir.path());
     names(&shared.held.join("5e551011.json"), "09g5");
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
@@ -597,10 +597,10 @@ async fn a_done_file_vouches_for_an_end_said_while_its_carry_waits() {
         ("09g4", 0, true, "aside/../"),
     ];
     for (session, minutes, scratch, by_way_of) in ways {
-        let room = tempfile::tempdir().expect("a temporary folder");
-        let mut shared = carrying_room(room.path());
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = carrying_worker_machine(dir.path());
         left_for_a_carry(&shared, session, minutes);
-        fs::create_dir_all(room.path().join("scratch").join("aside")).expect("a folder aside");
+        fs::create_dir_all(dir.path().join("scratch").join("aside")).expect("a folder aside");
         if !scratch {
             shared.scratch = None;
         }
@@ -640,7 +640,7 @@ pub(super) fn named_for(hold: &Path, named: &str, command: &Value) {
 /// The node of a machine laid under `dir`, as each case here lays
 /// one.
 pub(super) fn machine(dir: &Path) -> Shared<Memory> {
-    reads::room(dir, None)
+    reads::worker_machine(dir, None)
 }
 
 // A session that begins again in place names itself to its node as
@@ -755,4 +755,40 @@ async fn an_end_said_in_a_hold_named_a_start_of_another_session_is_written() {
         );
         assert_eq!(said_of("09h3", "").0, 0, "and the log says none held");
     }
+}
+
+// A folder of holds that lists and can't be searched opens no
+// record, so the hold of an end held read as gone, and the end was
+// written while that hold was still to start its session again. Such
+// a folder says nothing of its holds, as one that can't be listed.
+#[tokio::test(start_paused = true)]
+async fn an_end_held_stays_held_at_a_look_that_cant_search_its_holds() {
+    if own_uid() == 0 {
+        // An account that is refused nothing searches any folder.
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = machine(dir.path());
+    names(&shared.held.join("5e551011.json"), "09c6");
+    let holdings = Holdings::default();
+    let present = connects(&shared, &holdings, Some(500));
+    let said = present.be(presence("09c6", "3WRKR5"));
+    assert!(said.is_ok(), "it is present: {said:?}");
+    let said = present.be(ended("09c6", "3WRKR5"));
+    assert!(matches!(said, Ok(Said::Present)), "it is held: {said:?}");
+    present.leave();
+
+    moded(&shared.held, 0o400);
+    holdings.let_go_ended(&shared);
+    moded(&shared.held, 0o700);
+    let gone = "the hold it ran in has ended, parked or been asked to end";
+    assert_eq!(
+        said_of("09c6", gone).1,
+        0,
+        "an end held is written by holds that couldn't be searched"
+    );
+    assert!(
+        lives_to_a_link(&shared.store, "09c6"),
+        "it reads as living while its hold is to start it again"
+    );
 }

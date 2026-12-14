@@ -53,10 +53,11 @@ let
   # the `mycelium-needs-no-libraries` check asks for beside the command
   # (checks.nix): the only build musl's branches of the tests get.
   # It is built for the target and with the flags the command is, in
-  # Cargo.toml's `tested` profile, which builds the tests in minutes
-  # where release took 21. It builds no command to ship and holds
-  # nothing, only what the tests ask for, and fails unless cargo left
-  # its tests in musl's tested folder and none in a release one.
+  # Cargo.toml's `tested` profile, which leaves out release's link-time
+  # optimisation (Cargo.toml says what that cost the tests' build). It
+  # builds no command to ship and holds nothing, only what the tests
+  # ask for, and fails unless cargo left its tests in musl's tested
+  # folder and none in a release one.
   staticTested =
     pkgs:
     let

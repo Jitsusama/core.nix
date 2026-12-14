@@ -201,7 +201,9 @@ const UNMARKED: &str = "neither taken from a name this line marks";
 const NOT: &str = "(not to the letter)";
 
 /// What marks a name the line shows as it is, and can't tell whether
-/// a terminal draws, or each shell reads, as it is.
+/// a terminal draws, each shell reads or an eye takes as it is: one
+/// holding a single quote, which only an eye misreads ([`whole`]),
+/// is marked so too.
 const PERHAPS: &str = "(perhaps not to the letter)";
 
 /// What a name of ASCII can't hold and be typed from a line: a

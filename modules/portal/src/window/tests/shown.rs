@@ -74,8 +74,8 @@ fn the_journal_says_each_time_what_the_shell_is_told_of_where_he_looks_changes()
     let next = || journal::tests::next(&heard);
     // What the window hears with the keys its terminal's all
     // along changes nothing told, and nothing is said.
-    let silent = Told::Node(Heard::Silent);
-    opened.window.hear(silent).expect("it hears");
+    let ends = Told::Node(Heard::Ends(json!({})));
+    opened.window.hear(ends).expect("it hears");
     assert_eq!(next(), None, "said with nothing changed");
     let lost = Told::Terminal(Event::FocusLost, Instant::now());
     opened.window.hear(lost).expect("it hears");
@@ -124,13 +124,59 @@ fn the_journal_says_each_time_the_keys_change_hands_and_by_what() {
     // by, which is said to be the pointer's doing.
     opened
         .window
-        .hear(Told::Node(Heard::Silent))
+        .hear(Told::Node(Heard::Ends(json!({}))))
         .expect("it hears");
     assert_eq!(next(), None, "said with nothing changed");
     opened.points(MouseEventKind::ScrollUp, 2);
     assert_eq!(hands(next()), "the window\nPORTAL_BY=the pointer\n");
     opened.points(MouseEventKind::ScrollDown, 2);
     assert_eq!(next(), None, "the wheel turned on said the keys moved");
+    journal::tests::gone(&folder);
+}
+
+// A node started again under an open window hangs up and answers
+// again within seconds, which the line shows only for as long and
+// to nobody who isn't looking: whether the window heard it go and
+// come back, and how long its counts stood unsaid, is read from
+// the journal afterwards.
+#[test]
+fn the_journal_says_once_that_the_node_fell_silent_and_after_how_long_it_answers_again() {
+    let (heard, journal, folder) = journal::tests::listening("node-silent");
+    let mut opened = opened("echo ready; sleep 30");
+    opened.window.journal = journal;
+    opened.until("ready");
+    let next = || journal::tests::next(&heard);
+    let said = |node: &str| format!("PRIORITY=6\nSYSLOG_IDENTIFIER=portal\nPORTAL_NODE={node}\n");
+    let silent = |opened: &mut Opened| {
+        let hung_up = Told::Node(Heard::Silent);
+        opened.window.hear(hung_up).expect("it hears");
+    };
+    // A node that goes on answering is no news.
+    node_says(&mut opened, &[]);
+    assert_eq!(next(), None, "said of a node that never fell silent");
+    // It hangs up and is asked again until it answers: the
+    // silence is said as it begins, and not at each ask after.
+    silent(&mut opened);
+    let fell = format!("MESSAGE=the node isn't answering\n{}", said("silent"));
+    assert_eq!(next(), Some(fell.clone()), "the silence beginning");
+    silent(&mut opened);
+    assert_eq!(next(), None, "a node still silent was said again");
+    // Seven seconds on it answers, said with how long that was,
+    // and what it says after that is no news again.
+    opened.window.clock = || NOW + 7;
+    node_says(&mut opened, &[]);
+    let back = "MESSAGE=the node answers again after 7 s\n";
+    let after = |seconds: u8| format!("{}PORTAL_NODE_SILENT={seconds}\n", said("answers"));
+    assert_eq!(next(), Some(format!("{back}{}", after(7))), "its answering");
+    node_says(&mut opened, &[]);
+    assert_eq!(next(), None, "a node still answering was said again");
+    // A clock set back meanwhile says no time gone the wrong way.
+    silent(&mut opened);
+    assert_eq!(next(), Some(fell), "a second silence beginning");
+    opened.window.clock = || NOW;
+    node_says(&mut opened, &[]);
+    let back = "MESSAGE=the node answers again after 0 s\n";
+    assert_eq!(next(), Some(format!("{back}{}", after(0))), "its answering");
     journal::tests::gone(&folder);
 }
 

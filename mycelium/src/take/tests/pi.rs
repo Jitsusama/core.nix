@@ -1,10 +1,11 @@
-//! A take of pi: the pi a session on a room starts, taken as the harness
-//! is, by the harness's unit, under a profile of its own, `node-pi`.
-//! Its kind goes by its own word, its ask is written under its own name
-//! and never the harness's, and it is held to a floor of its own, by a
-//! revision it says in a file of its own, against the pi that profile
-//! names. Each take is built as a node reads one, from its words, so
-//! these compile on a build that knows no such kind and fail there.
+//! A take of pi: the pi a session on a worker machine starts, taken as
+//! the harness is, by the harness's unit, under a profile of its own,
+//! `node-pi`. Its kind goes by its own word, its ask is written under
+//! its own name and never the harness's, and it is held to a floor of
+//! its own, by a revision it says in a file of its own, against the pi
+//! that profile names. Each take is built as a node reads one, from its
+//! words, so these compile on a build that knows no such kind and fail
+//! there.
 
 use std::time::Duration;
 
@@ -134,7 +135,8 @@ async fn a_pi_older_than_the_one_its_profile_names_isnt_taken() {
         ended,
         Err(format!(
             "{} is revision 1999, older than the 2000 pi's profile names, so it isn't \
-             taken: a take never goes back to an older build",
+             taken: a take never goes back to an older build; take one of revision 2000 \
+             or later",
             path.display()
         )),
         "a pi is held to the pi its own profile names"

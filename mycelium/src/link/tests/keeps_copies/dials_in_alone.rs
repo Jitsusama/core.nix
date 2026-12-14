@@ -410,7 +410,7 @@ async fn the_machine_that_dials_in_is_said_no_machine_this_one_links() {
         .mark_admitted("wren", now() - 1_000)
         .expect("wren's link let in");
     skiff
-        .put_presence("wren01", "wren", &wrens_seat())
+        .put_presence("wren01", "wren", &wrens_session())
         .expect("wren's session kept");
     let (skiff_end, far_reading, mut far_writing) = skiff_dialled_by_tern(skiff, None, None);
     says(&mut far_writing, &[Frame::Hello(realm("tern").hello())]).await;
@@ -536,9 +536,9 @@ async fn sessions_an_earlier_link_kept_of_the_machine_that_dials_in_are_let_go_a
 // back. What that machine says of a person there changes nothing
 // this end sends, so nothing is said of it.
 #[tokio::test]
-async fn a_room_says_it_sends_the_machine_that_dials_in_no_line_though_a_person_works_there() {
+async fn a_worker_says_it_sends_the_machine_that_dials_in_no_line_though_a_person_works_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = dir.path().join("room");
+    let machine = dir.path().join("room");
     let skiff = Memory::default();
     told_dials_in(&skiff, "tern");
     let keyed = membership::KeepsCopies(Proven {
@@ -547,8 +547,8 @@ async fn a_room_says_it_sends_the_machine_that_dials_in_no_line_though_a_person_
     });
     let before = crate::lines::said().len();
     let (near, pipe) = tokio::io::duplex(1 << 16);
-    let shares = (places_in(&room), |connection| connection);
-    let end = end_admitting((&skiff, keyed), near, (&room, true), shares);
+    let shares = (places_in(&machine), |connection| connection);
+    let end = end_admitting((&skiff, keyed), near, (&machine, true), shares);
     let (reading, mut writing) = tokio::io::split(pipe);
     let mut lines = BufReader::new(reading).lines();
     let Frame::Machine(mut attended) = machine_of("tern") else {

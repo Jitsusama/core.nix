@@ -37,6 +37,13 @@ const PAGE_PX = 800;
 const PAST = 120;
 /** How soft a clearing's edge is, in px (paint.ts): a mark that far inside one is half gone. */
 const SOFT = 26;
+/**
+ * The scale of the view's steps (scale.css) as it stands at a desk's right
+ * edge, in px: how wide, which is the edge the ground keeps there
+ * (layout.ts), how tall, and how far over the window's foot it ends. A
+ * phone draws none.
+ */
+const SCALE = { wide: 30, tall: 192, foot: 64 } as const;
 
 /** The box the marks at `places` span; nothing for no marks. */
 function spanOf(places: Iterable<Place>): Box {
@@ -124,7 +131,11 @@ function turned(delta: number, mode: number, pinch: boolean): number {
  * it, and the mark's line across the window's top, each with a soft
  * edge's room past it, since a clearing is only half cleared at its edge
  * and a line showed through the sentence's last words: the rest of the
- * head's band is open ground, which the web may be seen in.
+ * head's band is open ground, which the web may be seen in. And, last, at
+ * a desk, under the scale of the view's steps at the window's right edge,
+ * a soft edge's room round it: at the whole web it stands in the edge the
+ * ground keeps, and closer the web is moved under it, so the ground clears
+ * there and no mark or name ever stands under a tick.
  */
 function clearedAt(frame: Frame, view: View): Box[] {
   if (view.z <= 1) {
@@ -134,11 +145,22 @@ function clearedAt(frame: Frame, view: View): Box[] {
   const { inked, right } = frame.words;
   const across = frame.width + PAST;
   const head = { x0: -PAST, y0: -PAST, x1: keep.x1 >= frame.width ? across : keep.x1, y1: keep.y1 };
-  return frame.phone || inked === undefined
-    ? [head]
+  if (frame.phone) {
+    return [head];
+  }
+  const foot = frame.height - SCALE.foot;
+  const scale = {
+    x0: frame.width - SCALE.wide - SOFT,
+    y0: foot - SCALE.tall - SOFT,
+    x1: across,
+    y1: foot + SOFT,
+  };
+  return inked === undefined
+    ? [head, scale]
     : [
         { ...head, x1: inked + keep.x1 - right + SOFT, y1: keep.y1 + SOFT },
         { ...head, x1: across, y1: groundOf(frame).y0 + SOFT },
+        scale,
       ];
 }
 

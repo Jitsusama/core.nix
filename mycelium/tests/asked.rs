@@ -18,6 +18,10 @@ fn mycelium(words: &[&str], realm: Option<&str>) -> Output {
         .env("HOME", home.path())
         .env("NO_COLOR", "1")
         .env_remove("MYCELIUM_REALM")
+        // Nor a worker socket a node told that shell, as a session's on
+        // a worker machine is told one: an ask such a socket doesn't
+        // take is refused there before it is judged asked wrongly.
+        .env_remove("MYCELIUM_WORKER_SOCKET")
         // No theme, journal or width of the shell running the tests, so a
         // failure is drawn the same wherever they run.
         .env_remove("XDG_CONFIG_HOME")
@@ -48,6 +52,7 @@ fn journal_said(words: &[&str], code: i32) -> String {
         .env("NO_COLOR", "1")
         .env("JOURNAL_STREAM", format!("{}:{}", facts.dev(), facts.ino()))
         .env_remove("MYCELIUM_REALM")
+        .env_remove("MYCELIUM_WORKER_SOCKET")
         .env_remove("XDG_CONFIG_HOME")
         .env_remove("COLUMNS")
         .stderr(stream)

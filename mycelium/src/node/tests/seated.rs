@@ -161,7 +161,7 @@ fn linked(skiff: (&Memory, &Path, &Path), tern: &Path, shares: Places) {
 /// the one session in the hold this process runs below, which it
 /// started in the agent fence, says it works on [`QUEST`]. Its own
 /// socket takes each client there as a node's does.
-fn skiff_seated(dir: &Path, socket: &Path, store: &Memory) -> Shared<Memory> {
+fn skiff_given_a_session(dir: &Path, socket: &Path, store: &Memory) -> Shared<Memory> {
     let places = shares_of_a_machine(socket, "tern");
     let given = Given {
         state: places.state.clone(),
@@ -183,29 +183,29 @@ fn skiff_seated(dir: &Path, socket: &Path, store: &Memory) -> Shared<Memory> {
     };
     let (to_dial, _) = mpsc::unbounded_channel();
     let hello = (membership.hello(), socket.to_owned());
-    let (mut room, _) = Shared::of(store.clone(), hello, given, to_dial);
-    room.starts_apart = true;
-    hold::say_fenced(&room.held, "5e551011", crate::declared::Kind::Fence).expect("said fenced");
-    room.read_sessions();
+    let (mut skiff, _) = Shared::of(store.clone(), hello, given, to_dial);
+    skiff.starts_apart = true;
+    hold::say_fenced(&skiff.held, "5e551011", crate::declared::Kind::Fence).expect("said fenced");
+    skiff.read_sessions();
     let listener = UnixListener::bind(socket).expect("skiff's node listens");
     // Its own socket is opened by the end of its link with tern alone.
-    let node = carried::ends_link(&room, "tern");
+    let node = carried::ends_link(&skiff, "tern");
     tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
             tokio::spawn(serve(stream, node.clone()));
         }
     });
-    room
+    skiff
 }
 
 /// What skiff's seat is answered the run of `command` on tern, asked
-/// of `room`'s worker socket again until its node takes it, since
+/// of `machine`'s worker socket again until its node takes it, since
 /// nothing tells a test when a link carries what a node asks: how
 /// many bytes the run said on its output, and how it ended.
-fn session_runs(room: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
+fn session_runs(machine: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
     let began = std::time::Instant::now();
     let mut session: Seat = loop {
-        let mut session = client_of(room);
+        let mut session = client_of(machine);
         let said = session.ask(&json!({"Run": {"on": "tern", "command": command}}));
         if said == json!({"Ok": {"Running": {"machine": "tern"}}}) {
             break session;
@@ -234,22 +234,22 @@ fn session_runs(room: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
 // beside: here from the room that was dialled, the half that a run
 // could not cross from until #1222, with a flood coming back.
 #[tokio::test]
-async fn a_machines_session_runs_a_command_to_its_end_on_the_room_that_dialled_its_own() {
+async fn a_machines_session_runs_a_command_to_its_end_on_the_worker_machine_that_dialled_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = dir.path().join("skiff").join("work.sock");
     let tern = dir.path().join("tern").join("work.sock");
     declares_a_machine(&skiff);
     declares_a_machine(&tern);
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &skiff, &store);
+    let machine = skiff_given_a_session(dir.path(), &skiff, &store);
     let mut handed = tern_runs(&tern);
     linked(
-        (&store, &skiff, &room.held),
+        (&store, &skiff, &machine.held),
         &tern,
         shares_of_a_machine(&tern, "skiff"),
     );
     let before = crate::lines::said().len();
-    let seated = room.clone();
+    let seated = machine.clone();
     let ran = tokio::task::spawn_blocking(move || session_runs(&seated, &["flood", "4 MiB"]));
     let (out, ended) = tokio::time::timeout(PATIENCE, ran)
         .await

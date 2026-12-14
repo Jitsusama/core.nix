@@ -585,10 +585,17 @@ def test_a_fleets_opened_cell_holds_together_clear_of_the_foot_with_nothing_unde
     for cell in OPENED:
         read = hangs(fleet_page, cell)
         assert hung_faults(read) == [], f"{cell}: {hung_faults(read)}, {fleet_picture(fleet_page)}"
+    # Plus with a cell open has the foot say why, which the narrowest desk wraps: the outline,
+    # hung again as its window is made a little shorter, is held over the foot's two lines.
+    fleet_page.keyboard.press("+")
     across = fleet_page.viewport_size
+    assert across is not None
+    fleet_page.set_viewport_size({"width": across["width"], "height": across["height"] - 2})
+    fleet_page.evaluate(TWO_FRAMES)
+    read = read_block(fleet_page, "#opened")
+    assert hung_faults(read) == [], f"over a foot that says more: {hung_faults(read)}"
     lines: list[str] = fleet_page.evaluate(LINES_READ, "#asof")
-    # The narrowest desk wraps the foot, so there the outline is held over a foot of two lines.
-    assert across is None or across["width"] > DESKS[-1][0] or len(lines) > 1, (
+    assert across["width"] > DESKS[-1][0] or len(lines) > 1, (
         f"the foot is one line at {DESKS[-1][0]} px, so no taller foot was cleared: {lines}"
     )
 
@@ -637,9 +644,12 @@ NARROWED = range(DESKS[0][0], 640, -16)
 # most lines its foot takes: what it must say of trouble takes a second and a third.
 PHONES = range(624, PHONE_SIZE[0] - 1, -18)
 PHONE_FOOT_LINES = 3
-# How many things are pressed at a desk's foot on the fleet: who needs him, its machine in
-# trouble, and the three words at its right.
+# How many things are pressed at a desk's foot on the fleet: who needs him, what wants
+# tending, and the three words at its right; what each part of the foot's line starts
+# with, after its first; and two frames, in which a window resized is drawn again.
 PRESSED = 5
+PARTS = ("370 pairs", "9 need", "read ", "1 wants")
+TWO_FRAMES = "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))"
 
 
 @pytest.mark.parametrize("fleet_page", [DESKS[1]], indirect=True)
@@ -656,16 +666,16 @@ def test_a_fleets_foot_takes_two_lines_at_most_breaks_between_parts_and_covers_n
         assert len(pressed["pressed"]) == PRESSED, f"at {width} px these are pressed: {pressed}"
         assert pressed_faults(pressed) == [], f"at {width} px: {pressed_faults(pressed)}"
         wrapped += len(lines) > 1
-        if width == DESKS[-1][0]:
-            assert len(lines) > 1, f"the foot fits one line at {width} px: {lines}"
-            assert lines[1].startswith(TROUBLED), f"its second line starts inside a part: {lines}"
-    assert wrapped > len(NARROWED) // 3, f"the foot wrapped at {wrapped} widths, so few were held"
+        if len(lines) > 1:
+            assert lines[1].startswith(PARTS), f"its second line starts inside a part: {lines}"
+    # The line counts what wants tending, so it wraps only at a desk's narrowest windows.
+    assert wrapped > 1, f"the foot wrapped at {wrapped} widths, so no break was held"
     # A phone's foot leaves out the two words at its right too, and takes a third line.
     for width in PHONES:
         fleet_page.set_viewport_size({"width": width, "height": DESKS[1][1]})
         lines, faults = dotted(fleet_page, "#asof", "the foot")
         assert faults == [], f"at {width} px: {faults}"
-        assert 1 < len(lines) <= PHONE_FOOT_LINES, f"at {width} px the foot takes {lines}"
+        assert len(lines) <= PHONE_FOOT_LINES, f"at {width} px the foot takes {lines}"
 
 
 # On a real fleet the foot's second line started on a dot, "· skiff-…: unreachable", and an
@@ -687,36 +697,6 @@ def test_the_foots_lines_and_an_opened_cells_facts_start_and_end_on_no_dot(
         f"the facts fit one line at {across}, so no line's break was held: {facts}"
     )
     assert any(dot["wide"] > 1 for dot in dots), f"the foot draws no dot between two parts: {foot}"
-
-
-# Where a phone's foot says a machine in trouble: its link's box and the room the foot's
-# words have, how its name is cut, and the words it says after the name.
-TROUBLE_READ = """() => {
-  const link = document.querySelector("#asof .trouble");
-  const who = link.querySelector(".who") ?? link;
-  const [box, room] = [link, document.querySelector("#asof")]
-    .map((each) => each.getBoundingClientRect());
-  return {
-    past: Math.round((box.right - room.right) * 10) / 10,
-    cut: who.scrollWidth > who.clientWidth,
-    marked: getComputedStyle(who).textOverflow,
-    why: link.textContent.split(": ").at(-1),
-    lines: Math.round(box.height / Number.parseFloat(getComputedStyle(link).lineHeight)),
-  };
-}"""
-
-
-# A phone's foot cut a lent machine's name of 37 characters at its side, mid-word, with
-# nothing to say so, and why it was named with it.
-@pytest.mark.parametrize("fleet_page", [PHONE_SIZE], indirect=True)
-def test_a_phones_foot_cuts_a_long_machines_name_with_an_ellipsis_and_still_says_why(
-    fleet_page: Page,
-) -> None:
-    said: Reading = fleet_page.evaluate(TROUBLE_READ)
-    assert said["past"] <= 1, f"the machine in trouble runs {said['past']} px past the foot's room"
-    assert said["cut"], f"a name of {len(TROUBLED)} characters fit a phone, so nothing was held"
-    assert said["marked"] == "ellipsis", f"its name is cut with nothing to say so: {said}"
-    assert (said["why"], said["lines"]) == ("unreachable", 1), f"why isn't said on its line: {said}"
 
 
 def test_an_opened_cell_says_what_it_asks_whole_and_its_name_whole(fleet_page: Page) -> None:
@@ -751,19 +731,19 @@ def test_a_plans_row_keeps_its_bars_and_its_count_and_its_title_is_cut_at_its_en
     assert not plan["count"]["cut"], "its count was cut to give its title room"
     assert plan["bars"] is not None, "its bars aren't drawn"
     assert plan["bars"][2] <= plan["count"]["box"][0], "its bars lie under its count"
-    # Each of the two it talks with most is cut at its end where the line can't hold both,
-    # so how many more and what its talk came to are always said.
+    # Each of the two it talks with most is said in its first words, cut at a word's end and
+    # whole where it is rested on, so both stand on the line with how many more they are.
     assert [each["kind"] for each in read["asides"]] == ASIDES, f"aside: {read['asides']}"
     talk = read["asides"][0]
-    assert all(each["cut"] for each in talk["names"]), (
-        f"two names of 44 characters or more fit a line, so no cut was held: {talk['names']}"
-    )
-    # And at a word's end: each shows some of its words whole, and no part of another.
+    said = [(each["words"].removesuffix("..."), each["title"] or "") for each in talk["names"]]
+    cut = [whole.startswith(f"{words} ") for words, whole in said]
+    assert all(cut), f"two names of 44 characters or more are said as {talk['names']}"
+    # And the line cuts neither again, at a desk: each shows every word it says, whole.
     faults = [fault for each in talk["names"] for fault in cut_faults(each)]
     assert faults == [], f"{faults}"
     shown = [(each["shown"], len(each["boxed"])) for each in talk["names"]]
-    assert all(0 < some < every for some, every in shown), (
-        f"of their words these are drawn whole: {shown}, so no cut between two was held"
+    assert all(0 < some == every for some, every in shown), (
+        f"of the words they say these are drawn whole: {shown}"
     )
     assert talk["said"]["words"].endswith(" notes this hour"), f"{talk['said']['words']}"
     assert talk["said"]["lines"] == 1, f"its talk takes {talk['said']['lines']} lines"

@@ -6,7 +6,7 @@ use super::*;
 
 /// A device called `name`, with `roles`, the hardware address
 /// 02:00:00:00:00:90 and `addresses`.
-fn device(name: &str, roles: &[&str], addresses: &[&str]) -> Device {
+pub(crate) fn device(name: &str, roles: &[&str], addresses: &[&str]) -> Device {
     serde_json::from_value(json!({
         "id": "mac:02:00:00:00:00:90",
         "name": name,
@@ -303,6 +303,47 @@ fn only_a_tv_that_refused_or_stopped_asking_is_said_not_to_allow() {
         let said = unallowed(&tv, &why);
         assert!(!said.contains("allow"), "{why:?} blames Allow: {said}");
     }
+}
+
+#[test]
+fn a_wake_is_sent_again_before_each_ask_until_the_tv_is_heard() {
+    // The first wake is sent before asking, so the third ask follows two
+    // more.
+    let mut asks = 0;
+    let mut agains = 0;
+    let heard = heard_waking(
+        Instant::now() + WOKEN,
+        |_| {
+            asks += 1;
+            asks == 3
+        },
+        || agains += 1,
+    );
+    assert!(
+        heard,
+        "a TV that answered the third ask wasn't told as heard"
+    );
+    assert_eq!((asks, agains), (3, 2));
+}
+
+#[test]
+fn a_tv_never_heard_is_sent_its_wake_before_every_ask_but_the_first() {
+    let mut asks = 0;
+    let mut agains = 0;
+    let heard = heard_waking(
+        Instant::now() + Duration::from_millis(1500),
+        |_| {
+            asks += 1;
+            false
+        },
+        || agains += 1,
+    );
+    assert!(!heard, "a TV that never answered was told as heard");
+    assert!(asks >= 2, "asked {asks} times in 1.5 s");
+    assert!(
+        agains == asks || agains + 1 == asks,
+        "{agains} wakes for {asks} asks"
+    );
 }
 
 #[test]

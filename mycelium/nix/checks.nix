@@ -77,6 +77,8 @@ let
   # first run rather than after it, so the check takes no longer for it
   # where a builder has a second core; each suite of that run is said as
   # it is asked, so a red there names the suite and how to ask it again.
+  # The layout script's cases run once: it reads no repository, so where
+  # the crate lies in one changes nothing it does.
   # The rise cases, the cases of the lists and of the files no head
   # lengthens and the red-first check's run again under the one true
   # awk, a Mac's own, since the gate weighs a rise, the counts read each
@@ -103,7 +105,9 @@ let
         scripts/writers-gate-address-test.sh scripts/writers-gate-silent-test.sh \
         scripts/red-first-words-cases.sh scripts/writers-gate-pins-test.sh \
         scripts/red-first-reads-rust.sh scripts/red-first-laid-cases.sh \
-        scripts/writers-gate-stale-test.sh scripts/writers-gate-address.sh
+        scripts/writers-gate-stale-test.sh scripts/writers-gate-address.sh \
+        scripts/writers-gate-format-test.sh scripts/rust-is-formatted.sh \
+        scripts/rust-is-formatted-test.sh scripts/writers-gate-watched.sh
       under() {
         echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
@@ -120,7 +124,8 @@ let
           under scripts/writers-gate-address-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-silent-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-stale-test.sh scripts/writers-gate.sh &&
-          under scripts/writers-gate-pins-test.sh scripts/writers-gate.sh
+          under scripts/writers-gate-pins-test.sh scripts/writers-gate.sh &&
+          under scripts/writers-gate-format-test.sh scripts/writers-gate.sh
       ) > "$TMPDIR/under-a-folder" 2>&1 &
       under_a_folder=$!
       bash scripts/red-first-test.sh scripts/red-first.sh
@@ -135,6 +140,8 @@ let
       bash scripts/writers-gate-silent-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-stale-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-pins-test.sh scripts/writers-gate.sh
+      bash scripts/writers-gate-format-test.sh scripts/writers-gate.sh
+      bash scripts/rust-is-formatted-test.sh scripts/rust-is-formatted.sh
       mkdir "$TMPDIR/bwk"
       ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
@@ -195,6 +202,13 @@ let
     assert staticTested.stdenv.hostPlatform.config == static.stdenv.hostPlatform.config;
     true;
 
+  # The package built from all its tests read, the tests, the pages
+  # and the folders' notes with the code, which the package a machine
+  # takes leaves out (nix/package.nix). Every check here that runs a
+  # test, lints one or type-checks one is made from this, so none
+  # passes by reading a source the tests aren't in.
+  whole = package.override { gateTests = true; };
+
   checks = {
     # The dev shell's cargo, built over a stand-in that says its words, sends
     # only an agent's through nix-offload (cargo-for-agents-test.sh says each
@@ -224,12 +238,12 @@ let
     # (`mycelium-tests-pass-in-dev` below names them and the bars it
     # does hold).
     # They are built in Cargo.toml's `tested` profile, release in sixteen
-    # codegen units with no link-time optimisation: in release itself
-    # the lib's tests are one unit, which one rustc took 21 minutes to
-    # build on 5 December 2026, and in `tested` the whole of it took
-    # under four. The profile is held to exactly that as this is
-    # evaluated, so one loosened, as by debug assertions, which would
-    # turn the bars off, or folded back into one unit, builds nothing.
+    # codegen units with no link-time optimisation: release's own,
+    # measured in one unit, had one rustc build the lib's tests for 21
+    # minutes, and in `tested` the whole of it takes under four. The
+    # profile is held to exactly that as this is evaluated, so one
+    # loosened, as by debug assertions, which would turn the bars
+    # off, or folded back into one unit, builds nothing.
     # On Linux it builds no command to ship, which `mycelium-as-shipped`
     # does as release, only what the tests ask for, under a name of its
     # own, and fails unless cargo left its tests in the tested folder
@@ -254,7 +268,7 @@ let
             exit 1
           fi
         '';
-        tested = (package.override { gateTests = true; }).overrideAttrs (
+        tested = whole.overrideAttrs (
           {
             cargoCheckType = "tested";
             postCheck = left;
@@ -265,7 +279,7 @@ let
             postCheck = left + ''
               for built in target/*/release/deps/mycelium-*; do
                 if [ -e "$built" ]; then
-                  echo "the tests were built for release, in one unit, which takes 21 minutes"
+                  echo "the tests were built for release, not in the tested profile"
                   exit 1
                 fi
               done
@@ -278,6 +292,14 @@ let
       in
       assert tested.doCheck;
       assert !package.doCheck;
+      # And the package is built from the code alone, so a change of
+      # pages, notes or tests builds no machine its command anew, while
+      # this is built from all the tests read (nix/package.nix).
+      assert !builtins.pathExists "${package.src}/tests";
+      assert !builtins.pathExists "${package.src}/PROTOCOL.md";
+      assert !builtins.pathExists "${package.src}/src/README.md";
+      assert builtins.pathExists "${tested.src}/tests";
+      assert builtins.pathExists "${tested.src}/PROTOCOL.md";
       assert
         profile == {
           inherits = "release";
@@ -303,7 +325,7 @@ let
     # tests in the debug folder and none in release.
     mycelium-tests-pass-in-dev =
       let
-        dev = (package.override { gateTests = true; }).overrideAttrs {
+        dev = whole.overrideAttrs {
           pname = "mycelium-tests-pass-in-dev";
           cargoBuildType = "debug";
           cargoCheckType = "debug";
@@ -399,7 +421,7 @@ let
     # Mac for it.
     mycelium-passes-clippy =
       let
-        judged = package.overrideAttrs (old: {
+        judged = whole.overrideAttrs (old: {
           pname = "mycelium-passes-clippy";
           nativeBuildInputs = old.nativeBuildInputs ++ old.nativeCheckInputs ++ [ pkgs.clippy ];
           buildPhase = ''
@@ -451,15 +473,15 @@ let
         });
         mac = pkgs.stdenv.hostPlatform.isDarwin;
       in
+      assert builtins.pathExists "${judged.src}/tests";
+      assert builtins.pathExists "${judged.src}/PROTOCOL.md";
       if mac then judged.overrideAttrs { __noChroot = true; } else judged;
 
-    # Rust is laid out as rustfmt lays it out: the library and the
-    # command by the modules they name, and each file under tests and
-    # benches by itself, since a test program is named by its file and
-    # the red-first check reads a test by how rustfmt lays one.
+    # Rust is laid out as rustfmt lays it out. What asks is a script
+    # (scripts/rust-is-formatted.sh), so whatever else asks it of a
+    # tree asks the same of the same files.
     rust-is-formatted = inTree "rust-is-formatted" [ pkgs.rustfmt ] ''
-      rustfmt --edition 2024 --check src/*.rs src/*/*.rs
-      find tests benches -name '*.rs' -exec rustfmt --edition 2024 --check {} +
+      bash scripts/rust-is-formatted.sh
     '';
 
     # Nix is laid out by nixfmt, with nothing unused and nothing statix flags.
@@ -683,24 +705,27 @@ let
         noAr = pkgs.writeShellScript "no-ar-for-a-mac" ''
           [ $# -lt 2 ] || : > "$2"
         '';
+        forMac = whole.overrideAttrs {
+          pname = "mycelium-type-checks-for-a-mac";
+          buildPhase = ''
+            export RUSTFLAGS="''${RUSTFLAGS:-} --sysroot ${sysroot}"
+            export CC_aarch64_apple_darwin=${noCc} AR_aarch64_apple_darwin=${noAr}
+            mkdir "$TMPDIR/no-sdk"
+            export SDKROOT=$TMPDIR/no-sdk
+            if ! cargo check --offline --keep-going --target aarch64-apple-darwin --all-targets; then
+              echo "mycelium-type-checks-for-a-mac: the crate does not type-check for a Mac (aarch64-apple-darwin), as cargo's lines above say; a Linux build passes them by, so read each under a Mac's types"
+              exit 1
+            fi
+          '';
+          doCheck = false;
+          installPhase = ''
+            touch $out
+          '';
+        };
       in
-      package.overrideAttrs {
-        pname = "mycelium-type-checks-for-a-mac";
-        buildPhase = ''
-          export RUSTFLAGS="''${RUSTFLAGS:-} --sysroot ${sysroot}"
-          export CC_aarch64_apple_darwin=${noCc} AR_aarch64_apple_darwin=${noAr}
-          mkdir "$TMPDIR/no-sdk"
-          export SDKROOT=$TMPDIR/no-sdk
-          if ! cargo check --offline --keep-going --target aarch64-apple-darwin --all-targets; then
-            echo "mycelium-type-checks-for-a-mac: the crate does not type-check for a Mac (aarch64-apple-darwin), as cargo's lines above say; a Linux build passes them by, so read each under a Mac's types"
-            exit 1
-          fi
-        '';
-        doCheck = false;
-        installPhase = ''
-          touch $out
-        '';
-      };
+      # Every test is type-checked only where the tests are in its source.
+      assert builtins.pathExists "${forMac.src}/tests";
+      forMac;
   };
 in
 checks

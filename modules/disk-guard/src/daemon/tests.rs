@@ -1,0 +1,283 @@
+//! The cases of what a guard decides from what it was handed, which
+//! need no guard: when an ask ends waiting, when upkeep comes again,
+//! how long a failed read or a revived path waits, and what each
+//! decision aims its pass at.
+
+use super::deletes::ends_waiting;
+use super::nix_garbage::min_free_again;
+use super::passes::pressed;
+use super::revived::{GaveUp, held_at, judged, revived_hold};
+use super::surveying::{heeds, upkept_after};
+use super::{Band, Decision, Goal, Walked, Why, aim};
+use crate::collected::Deletes;
+use crate::pass::End;
+use std::collections::BTreeMap;
+
+#[test]
+fn only_an_ask_whose_resting_garbage_its_pass_took_none_of_ends_waiting() {
+    // An account reads any answer but waiting as its garbage taken, and
+    // the guard's own passes go on past garbage the rest keeps; past a
+    // rest only for little, an account's goes on too.
+    let rested = Deletes {
+        rested: true,
+        ..Deletes::default()
+    };
+    let little = Deletes {
+        little: true,
+        ..rested
+    };
+    let short = [
+        End::Exhausted,
+        End::Stalled,
+        End::Stopped,
+        End::Unfinished,
+        End::Waiting,
+        End::Failed("nix failed".to_owned()),
+    ];
+    let none: [String; 0] = [];
+    let some = ["/nix/store/a".to_owned()];
+    let unrested = Deletes::default();
+    let ask = Why::Collect;
+    let (rested, unrested, little) = ((rested, None), (unrested, None), (little, None));
+    for end in &short {
+        assert!(ends_waiting(end, ask, rested, &none), "{end:?}");
+        assert!(!ends_waiting(end, ask, rested, &some), "took: {end:?}");
+        assert!(!ends_waiting(end, ask, unrested, &none), "kept: {end:?}");
+        assert!(!ends_waiting(end, ask, little, &none), "little: {end:?}");
+        for why in [Why::Reach, Why::Garbage] {
+            assert!(!ends_waiting(end, why, rested, &none), "{why:?}: {end:?}");
+        }
+    }
+    let reached = ends_waiting(&End::Reached, ask, rested, &none);
+    assert!(!reached, "an ask that reached its room waits");
+    // What a pass gave way to ends, as a rest does, and its asker reads
+    // any answer but waiting as its garbage taken.
+    let gave_way = (unrested.0, Some(Band::Filling));
+    assert!(
+        ends_waiting(&End::Stopped, ask, gave_way, &none),
+        "an ask whose pass gave way and took none was answered as taken"
+    );
+    assert!(
+        !ends_waiting(&End::Stopped, ask, gave_way, &some),
+        "an ask whose pass took some before it gave way waits"
+    );
+    assert!(
+        !ends_waiting(&End::Stopped, Why::Garbage, gave_way, &none),
+        "the guard's own pass that gave way was answered as an ask is"
+    );
+    // Nearly full no hold keeps an ask waiting, and its asker's own
+    // files are what the disk needs: one that gave way there, as to
+    // another disk worse off, isn't made to wait either.
+    let pressed = (unrested.0, Some(Band::NearlyFull));
+    assert!(
+        !ends_waiting(&End::Stopped, ask, pressed, &none),
+        "an ask nearly full whose pass gave way was kept from its own files"
+    );
+}
+
+#[test]
+fn any_upkeep_of_a_step_that_kept_unvouched_brings_the_retry_once() {
+    // Two disks' upkeep passes in one step, as a user guard watching a
+    // home pool and a build image makes, the later one keeping what
+    // only the unheard system daemon could vouch for.
+    let (wall, retry) = (100_000.0, 79_000.0);
+    let judged = |kept: [bool; 2], before: bool| {
+        kept.iter()
+            .fold(None, |upkept: Option<(f64, bool)>, &kept| {
+                upkept_after(upkept.map(|(at, _)| at), (wall, retry), before, kept).or(upkept)
+            })
+    };
+    assert_eq!(
+        judged([false, true], false),
+        Some((retry, true)),
+        "a later disk's unvouched keep was lost to an earlier disk that kept nothing"
+    );
+    assert_eq!(
+        judged([true, false], false),
+        Some((retry, true)),
+        "a later disk that kept nothing took back the retry an earlier one set"
+    );
+    assert_eq!(
+        judged([false, true], true),
+        Some((wall, false)),
+        "a retry that kept unvouched again was retried"
+    );
+}
+
+#[test]
+fn a_disk_worse_than_filling_or_forecast_to_be_goes_past_a_survey_s_spacing() {
+    let cases = [
+        (Decision::Reach(Band::NearlyFull), Band::Filling),
+        (Decision::Reach(Band::CriticallyFull), Band::NearlyFull),
+        (Decision::Reach(Band::NearlyFull), Band::NearlyFull),
+        (Decision::Reach(Band::Filling), Band::Filling),
+        (Decision::Reach(Band::Filling), Band::Healthy),
+        (Decision::Upkeep, Band::Healthy),
+    ];
+    let went: Vec<bool> = cases
+        .iter()
+        .map(|&(decision, band)| pressed(decision, band))
+        .collect();
+    assert_eq!(
+        went,
+        [true, true, true, false, false, false],
+        "a pass went past a survey's spacing other than for a disk worse than filling \
+         or forecast to be"
+    );
+}
+
+#[test]
+fn a_failing_min_free_read_waits_twice_as_long_each_time_up_to_an_hour() {
+    let waits: Vec<f64> = (1..=7).map(min_free_again).collect();
+    assert_eq!(
+        waits,
+        [300.0, 600.0, 1200.0, 2400.0, 3600.0, 3600.0, 3600.0],
+        "failures in a row waited other than 5, 10, 20 and 40 minutes, then hourly"
+    );
+}
+
+#[test]
+fn a_path_nix_keeps_calling_alive_is_held_twice_as_long_each_time_up_to_four_hours() {
+    let holds = [0, 1, 2, 3, 4, 5, u32::MAX].map(revived_hold);
+    assert_eq!(
+        holds,
+        [900.0, 1800.0, 3600.0, 7200.0, 14400.0, 14400.0, 14400.0],
+        "refusals after the first held other than 15, 30 and 60 minutes, two hours, then four"
+    );
+}
+
+#[test]
+fn a_given_up_alive_batch_waits_a_first_hold_then_leaves_out_what_it_met_by_name() {
+    let met = ["a", "b", "c", "d"].map(str::to_owned);
+    let mark = GaveUp::again(None, (100.0, 110.0), &met);
+    let held = |revived: &BTreeMap<String, (f64, u32)>, now: f64, met_out: bool| {
+        let held = held_at(revived, Some(&mark), now, met_out).into_iter();
+        held.cloned().collect::<Vec<_>>()
+    };
+    // Four met in a give-up's step from 100 s to 110 s, their holds set
+    // back to the first by a root leaving, beside one it never tried,
+    // due since before the step, one refused at 600 s, and one an
+    // ordinary batch of that step met, which the give-up didn't.
+    let four = met.clone().map(|path| (path, (109.0, 0)));
+    let others = [("e", -1000.0), ("f", 600.0), ("g", 105.0)];
+    let others = others.map(|(path, at)| (path.to_owned(), (at, 0)));
+    let revived: BTreeMap<_, _> = four.into_iter().chain(others).collect();
+    let every = ["a", "b", "c", "d", "e", "f", "g"];
+    let in_step = held(&revived, 100.0, true);
+    assert_eq!(in_step, every, "tried in the give-up's own step");
+    assert_eq!(held(&revived, 1009.0, true), every, "tried in a first hold");
+    let own = ["a", "b", "c", "d", "f"];
+    let named = held(&revived, 1450.0, true);
+    assert_eq!(named, own, "the four met, or one in its own hold, tried");
+    let later = held(&revived, 9000.0, true);
+    assert_eq!(later, met, "the four met offered before a try judged them");
+    let alone = held(&revived, 1450.0, false);
+    assert_eq!(alone, ["f"], "held past own holds with no rest to offer");
+    let set_back = held(&revived, 50.0, true);
+    let ahead = ["a", "b", "c", "d", "f", "g"];
+    assert_eq!(set_back, ahead, "held past their own holds before the step");
+    // A give-up after keeps those before, so eight live paths can't swap
+    // in fours ahead of a dead one.
+    let after = GaveUp::again(Some(mark.clone()), (2000.0, 2010.0), &["h".to_owned()]);
+    let kept: Vec<&String> = after.met.iter().collect();
+    assert_eq!(kept, ["a", "b", "c", "d", "h"], "forgot an earlier give-up");
+    let timed = (after.began, after.ended);
+    assert_eq!(timed, (2000.0, 2010.0), "timed by an earlier give-up");
+}
+
+#[test]
+fn a_give_ups_names_end_only_with_a_try_that_judged_the_batch() {
+    use crate::pass::{HELD_BY_RUNNING, Outcome, REFUSED_BY_SYSTEM};
+    let kept = |why: &str| judged(&Outcome::Kept(why.to_owned()));
+    assert!(judged(&Outcome::Reclaimed), "a take kept the names");
+    assert!(kept(HELD_BY_RUNNING), "one running programs hold kept them");
+    assert!(kept(REFUSED_BY_SYSTEM), "one the system refuses kept them");
+    let failed = Outcome::Failed("nix store delete timed out".to_owned());
+    assert!(judged(&failed), "a delete that failed kept them");
+    let gave_up = Outcome::Failed(crate::garbage::gave_up());
+    assert!(!judged(&gave_up), "a give-up ended them");
+    // Each of these is kept before a delete runs, so the rest of the
+    // batch wasn't reached and the names must stay.
+    let unreached = [
+        "Nix's deletes rest, each reading all its links",
+        "another process is writing Nix's database",
+        "its listing was found stale this pass",
+        crate::host::STOPPED,
+    ];
+    for why in unreached {
+        assert!(!kept(why), "a try put off by {why:?} ended them");
+    }
+}
+
+fn walked(seconds: f64) -> Walked {
+    Walked {
+        seconds,
+        read: Some(4096),
+    }
+}
+
+// Pins which why and goal each decision gives its pass. Which survey a
+// garbage pass beside another disk's is handed is chosen in `passes`,
+// which needs two watched disks in one step, so this doesn't cover it.
+#[test]
+fn each_decision_aims_its_pass_with_its_why_and_the_survey_it_was_given() {
+    let garbage = aim(Decision::Collect, None);
+    assert_eq!(
+        (garbage.goal, garbage.why, garbage.surveyed),
+        (Goal::Upkeep, Why::Garbage, None)
+    );
+    let beside = aim(Decision::Collect, Some(walked(1.5)));
+    assert_eq!(
+        (beside.why, beside.surveyed),
+        (Why::Garbage, Some(walked(1.5)))
+    );
+    let reach = aim(Decision::Reach(Band::Filling), Some(walked(2.0)));
+    assert_eq!(
+        (reach.goal, reach.why, reach.surveyed),
+        (Goal::Reach, Why::Reach, Some(walked(2.0)))
+    );
+    assert_eq!(reach.band, Band::Filling);
+    let upkeep = aim(Decision::Upkeep, Some(walked(3.0)));
+    assert_eq!(
+        (upkeep.why, upkeep.surveyed),
+        (Why::Upkeep, Some(walked(3.0)))
+    );
+}
+
+// A pass a hold would have kept from starting gives way to one begun
+// since, so each is judged as its own gate judges it. Judged by the
+// worse of its aim and its disk, a reach a forecast aimed at nearly
+// full on a filling disk went on under a hold begun since, where one
+// that stood kept it from starting.
+#[test]
+fn a_pass_heeds_a_hold_begun_since_where_one_that_stood_kept_it_from_starting() {
+    use Band::{CriticallyFull, Filling, Healthy, NearlyFull};
+    let every = [
+        Why::Reach,
+        Why::Upkeep,
+        Why::Garbage,
+        Why::Producers,
+        Why::Ended,
+        Why::Collect,
+        Why::Clear,
+    ];
+    let bands = [Healthy, Filling, NearlyFull, CriticallyFull];
+    for (aimed, measured) in bands
+        .into_iter()
+        .flat_map(|aimed| bands.map(|on| (aimed, on)))
+    {
+        let heeding: Vec<Why> = (every.into_iter())
+            .filter(|&why| heeds(why, aimed, measured))
+            .collect();
+        let by_the_disk = [Why::Reach, Why::Upkeep, Why::Garbage];
+        let mut gated: Vec<Why> = Vec::new();
+        gated.extend(by_the_disk.iter().filter(|_| measured < NearlyFull));
+        gated.extend([Why::Producers, Why::Ended]);
+        gated.extend((aimed < NearlyFull).then_some(Why::Collect));
+        assert_eq!(
+            heeding, gated,
+            "the passes that heed a hold begun since, aimed at {aimed:?} on a disk measured \
+             {measured:?}, aren't the ones a hold that stood keeps from starting"
+        );
+    }
+}

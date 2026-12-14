@@ -1444,12 +1444,11 @@ async fn a_links_word_from_a_process_that_holds_no_claim_is_refused() {
 
     let unproven = says(&store, "OWN001", &["@NOBODY"]);
     let anothers = says(&store, "OWN002", &["@NOBODY"]);
-    let refused = |answer: &Value| {
-        (answer["Err"].as_str()).is_some_and(|why| why.contains("holds no claim on"))
-    };
+    let unread = |answer: &Value| fares_listed::refused_for(answer, "be read as it connected");
+    let unheld = |answer: &Value| fares_listed::refused_for(answer, "holds no claim on");
     for _ in 0..2 {
         let answer = fared(&socket, "tern", &[(&unproven, "held")]).await;
-        assert!(refused(&answer), "with no claim held: {answer}");
+        assert!(unread(&answer), "one the folder tells nothing of: {answer}");
     }
     // Tern's claim proves nothing of wren's lines, though wren's
     // claim is there to be held.
@@ -1457,7 +1456,7 @@ async fn a_links_word_from_a_process_that_holds_no_claim_is_refused() {
     let claims = socket.with_file_name("state").join("claims");
     fs::write(claims.join("wren.lock"), "").expect("wren's claim is made");
     let answer = fared(&socket, "wren", &[(&anothers, "held")]).await;
-    assert!(refused(&answer), "with another machine's claim: {answer}");
+    assert!(unheld(&answer), "with another machine's claim: {answer}");
     // Nor does tern's claim opened and not locked, as any process
     // of the account may open it while a link holds it.
     let info = open.parent().and_then(Path::parent).expect("its folder");
@@ -1465,13 +1464,14 @@ async fn a_links_word_from_a_process_that_holds_no_claim_is_refused() {
         .expect("its lock is let go");
     let answer = fared(&socket, "tern", &[(&unproven, "held")]).await;
     assert!(
-        refused(&answer),
+        unheld(&answer),
         "with the claim open and unlocked: {answer}"
     );
     let said: Vec<String> = (crate::lines::said().into_iter())
-        .filter(|line| line.contains("holds no claim on"))
+        .filter(|line| line.contains("so its word is not taken"))
         .collect();
-    assert_eq!(said.len(), 1, "the log says so once: {said:?}");
+    let once = said.len() == 1 && said[0].contains("be read as it connected");
+    assert!(once, "the log says the first cause, once: {said:?}");
 
     tokio::time::sleep(A_WHILE).await;
     for id in [&unproven, &anothers] {
@@ -1807,9 +1807,9 @@ async fn a_links_word_is_refused_to_a_session_and_to_a_lock_on_another_file() {
     let open = holds_claim(&socket, "tern");
     let process = open.parent().and_then(Path::parent).expect("its folder");
     let line = says(&store, "OWN001", &["@TERN01"]);
-    let refused = |answer: &Value| {
-        (answer["Err"].as_str()).is_some_and(|why| why.contains("holds no claim on"))
-    };
+    let agents = |answer: &Value| fares_listed::refused_for(answer, "an agent's unit");
+    let fenced = |answer: &Value| fares_listed::refused_for(answer, "a fence bars it");
+    let unheld = |answer: &Value| fares_listed::refused_for(answer, "holds no claim on");
     let put = |file: &str, said: &str| {
         fs::write(process.join(file), said).expect("the stand-in is written");
     };
@@ -1822,13 +1822,13 @@ async fn a_links_word_is_refused_to_a_session_and_to_a_lock_on_another_file() {
          pi-host-work-background.service\n",
     );
     let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
-    assert!(refused(&answer), "from one of pi's hosts: {answer}");
+    assert!(agents(&answer), "from one of pi's hosts: {answer}");
     put("cgroup", &group);
 
     let status = read("status");
     put("status", &format!("{status}NoNewPrivs:\t1\n"));
     let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
-    assert!(refused(&answer), "from a fenced process: {answer}");
+    assert!(fenced(&answer), "from a fenced process: {answer}");
     put("status", &status);
 
     let info = read("fdinfo/7");
@@ -1842,13 +1842,13 @@ async fn a_links_word_is_refused_to_a_session_and_to_a_lock_on_another_file() {
         &info.replace(&format!("00:1d:{numbered}"), &another),
     );
     let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
-    assert!(refused(&answer), "with its lock on another file: {answer}");
+    assert!(unheld(&answer), "with its lock on another file: {answer}");
     put("fdinfo/7", &info.replace("WRITE", "READ "));
     let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
-    assert!(refused(&answer), "with a lock others share: {answer}");
+    assert!(unheld(&answer), "with a lock others share: {answer}");
     put("fdinfo/7", &info.replace("FLOCK", "POSIX"));
     let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
-    assert!(refused(&answer), "with a lock on a part of it: {answer}");
+    assert!(unheld(&answer), "with a lock on a part of it: {answer}");
     assert_eq!(
         store.far_has(&line),
         Some(Vec::new()),
@@ -1891,7 +1891,7 @@ async fn a_links_word_is_refused_to_a_process_a_sessions_presence_claims() {
 
     let answer = fared(&socket, "tern", &[(&line, "sent")]).await;
     assert!(
-        (answer["Err"].as_str()).is_some_and(|why| why.contains("holds no claim on")),
+        (answer["Err"].as_str()).is_some_and(|why| why.contains("of session \"s-claims\" marks")),
         "from a process a session's presence claims: {answer}"
     );
     assert_eq!(

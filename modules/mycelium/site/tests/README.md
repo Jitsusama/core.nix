@@ -16,10 +16,15 @@ What proves the map, each in the cheapest tier that can show it.
 | `layout.test.ts`           | places: the same for the same marks, kept, none touching   | `mycelium-site-holds`      |
 | `view.test.ts`             | going in to a cell, where its outline hangs, what is seen  | `mycelium-site-holds`      |
 | `zoom.test.ts`             | a view gone closer about a point, moved, held in bounds    | `mycelium-site-holds`      |
-| `follow.test.ts`           | a view moved to hold the keys' mark, steps past its edge   | `mycelium-site-holds`      |
+| `scale.test.ts`            | the view's stops, the one a view is at, a step to the next | `mycelium-site-holds`      |
+| `follow.test.ts`           | a view moved to hold the keys' mark, what a glide owes     | `mycelium-site-holds`      |
+| `held.test.ts`             | the cell a key acts on with none held, and letting go said | `mycelium-site-holds`      |
+| `bare.test.ts`             | no name asked for with names hidden, but the one he is on  | `mycelium-site-holds`      |
 | `presses.test.ts`          | a press, a drag, a pinch and a double press told apart     | `mycelium-site-holds`      |
 | `scene.test.ts`            | what is drawn as the web stands, and what the keys walk    | `mycelium-site-holds`      |
 | `said.test.ts`             | which names are said, and where each stands                | `mycelium-site-holds`      |
+| `needs.test.ts`            | a cell that needs him said with no place clear, one moved  | `mycelium-site-holds`      |
+| `rooms.test.ts`            | a name's rooms, and the names that come closer with him    | `mycelium-site-holds`      |
 | `hairs.test.ts`            | a hair short, and across no name, hair or mark but its own | `mycelium-site-holds`      |
 | `fleet-names.test.ts`      | a fleet's long names, each clear of the web, and closer    | `mycelium-site-holds`      |
 | `marks-first.test.ts`      | a fleet's names few and light: no note, two words, a share | `mycelium-site-holds`      |
@@ -27,12 +32,16 @@ What proves the map, each in the cheapest tier that can show it.
 | `walk.test.ts`             | where each arrow lands: in sight, and the opposite back    | `mycelium-site-holds`      |
 | `opened.test.ts`           | an opened cell: what it asks, ways out, plans, asides      | `mycelium-site-holds`      |
 | `rows.test.ts`             | an opened cell and the outline's rows as safe markup       | `mycelium-site-holds`      |
+| `worded.test.ts`           | words the page may cut: capped, a stop off the ellipsis    | `mycelium-site-holds`      |
 | `asides.test.ts`           | what is said aside: its maker, its talk, words, a folder   | `mycelium-site-holds`      |
 | `foot.test.ts`             | the foot's words: trouble, and a node too old for a map    | `mycelium-site-holds`      |
 | `outline.test.ts`          | the outline's rows, and its two last: balance and spend    | `mycelium-site-holds`      |
 | `address.test.ts`          | where an address lands, and what it says                   | `mycelium-site-holds`      |
 | `reach.test.ts`            | how the map judges whether it reaches every cell           | `mycelium-site-holds`      |
-| `health.test.ts`           | how a machine stands and why, and the balance's words      | `mycelium-site-holds`      |
+| `health.test.ts`           | how a machine stands and why, and a balance's held flags   | `mycelium-site-holds`      |
+| `loads.test.ts`            | the balance drawn: its sentence, its lines, its markup     | `mycelium-site-holds`      |
+| `hears.test.ts`            | a receptor's line to each cell that listens, faint or fed  | `mycelium-site-holds`      |
+| `listens.test.ts`          | a receptor's words: who listens, whom it fed, said aside   | `mycelium-site-holds`      |
 | `spend.test.ts`            | what each cell spent today, and what the rest spent        | `mycelium-site-holds`      |
 | `when.test.ts`             | a time said against the reading's own                      | `mycelium-site-holds`      |
 | `sprout.test.ts`           | the link new work hands the launcher, and what it offers   | `mycelium-site-holds`      |
@@ -42,9 +51,15 @@ What proves the map, each in the cheapest tier that can show it.
 | `map_live.py`              | what stands the page up for those: realms, server, tab     | `mycelium-site-reads-live` |
 | `fleet_live.py`            | what the fleet's cases read of the layout, and its faults  | `mycelium-site-reads-live` |
 | `led_live.py`              | what an opened cell leads with and says aside, its presses | `mycelium-site-reads-live` |
+| `names-rest-live-test.py`  | names where a reader looks, a step one glide, words cut    | `mycelium-site-reads-live` |
+| `view-steps-live-test.py`  | names kept closer, the scale of the view's steps, the foot | `mycelium-site-reads-live` |
+| `lets-go-live-test.py`     | a cell let go, names hidden at a key, the balance drawn    | `mycelium-site-reads-live` |
+| `listens-live-test.py`     | a receptor's words on the page: who listens, said aside    | `mycelium-site-reads-live` |
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |
 | `realm.ts`, `cell.ts`      | a made-up realm of 243 cells, and one cell, for the tests  |                            |
 | `reading.ts`               | a reading that holds nothing but what a test says of it    |                            |
+| `line.ts`                  | a row of the outline with nothing said but a test's own    |                            |
+| `heard.ts`                 | a small realm of receptors and the cells that listen       |                            |
 | `ground.ts`                | a window, a name and open ground; a hair judged plainly    |                            |
 | `fleet.ts`                 | a made-up fleet of a real one's size, talk and long names  |                            |
 | `fleet-read.ts`            | that fleet as the page reads it, for the node tests        | `mycelium-site-holds`      |
@@ -54,7 +69,7 @@ What proves the map, each in the cheapest tier that can show it.
 
 Many entries because a module of the map that is tried alone has a test
 file of its own name, which the site's build finds as `tests/*.test.ts`;
-what only hears the page or writes it is held by the live tests. The two
+what only hears the page or writes it is held by the live tests. The six
 live tests, what they stand on and the realms both tiers read are beside them,
 so a module's test is found by its name with no folder to guess.
 
@@ -100,7 +115,36 @@ each name said aside as a finger and as a pointer would, and reads a line
 of facts as a screen reader is given it; `fleet_live.py`, and `led_live.py`
 for an opened cell, say each fault they find in words;
 `map-reads-live-test.py` holds the names, their hairs and going closer
-on it. The page fades each tie to the millisecond it reads, which moves
+on it; `names-rest-live-test.py` reads it gone quiet, each pair last
+heard five hours before it is told, as a real fleet stands most hours,
+where few lines are plain and a name finds room through the web's
+middle: there it holds that a name starts by no mark but its own and
+keeps a line's room from every other, and how few stand two steps in;
+and on the fleet as told, that a step by key is one glide, that names
+said aside read as a list, and that what a row and an opened cell cut is
+cut at a word's end, measured as it is laid out. Where a case must do
+something inside a glide, a reading or a window resized, it slows the
+page's own clock for that glide (`map_live.py`'s `PACED`), so the thing
+lands in it for certain and the glide ends as it would.
+`view-steps-live-test.py` walks the fleet closer by key about four of its
+cells and holds that no name goes while its mark is in view, that
+stepping out of a cell shows the names he left, that every cell that
+needs him is said in words, the scale of the view's steps and the foot's
+words for it, which stay hidden under the outline while a glide still
+draws, the foot's line quiet whole, and, on node.json's realm, that a
+reading landing in a step he made by hand, the keys' mark out of sight,
+leaves the view where his step put it. Its cases take a cell as a
+reader does, the pointer on its mark and Return in and back out
+(`keys_on`), since a page at rest holds none. `lets-go-live-test.py`
+reads node.json's realm, told a balance that holds flags as each case
+starts, and the fleet with its home machine over while every other has
+room: that no cell is held until a key or a press takes one and Escape
+lets it go, that `m` hides the names and keeps the choice, that the
+balance opens to a figure at three sizes in both looks, and that a
+receptor keeps a faint line to each cell that listens;
+`listens-live-test.py`, that under a receptor's name the map says who
+listens and whom it fed, and that an opened receptor says who listens
+aside. The page fades each tie to the millisecond it reads, which moves
 the layout, so a fleet read by the day's own clock was another picture
 at each run, and a case that failed on one could not be made again.
 Every page that reads the fleet therefore comes through `map_live.py`'s

@@ -21,32 +21,55 @@ on it acts on the network.
   dashed gold ring is a maker that has ended.
 - **Green is talk:** one line for each pair that talked in the last day,
   as wide as the pair is strong and as bright as the two heard each other
-  lately. The ties of the cell the keys are on are drawn in the page's
-  own colour.
+  lately. The ties of the cell the keys or the pointer are on are drawn
+  in the page's own colour.
 - **Gold is a making:** one curve from a cell to each cell it made, asked
   for, or that split from it. It pulls nothing.
-- **A dotted line** runs from a receptor to each cell it fed in the last
-  ten minutes.
+- **A dotted line** runs from a receptor to each cell that listens to
+  it: each cell on the network the receptor speaks on, as the node's
+  records say who joined it. It is faint and thin, as bright as it was
+  for ten minutes after the receptor fed that cell, and never drawn in
+  the page's own colour. Under a receptor's name the map says how many
+  cells listen to it, and those it fed as talk, "2 cells listen · talks
+  with 1 cell"; opened, it lists the cells it fed and says who listens
+  in one quiet line, "heard by", two by name and the rest counted.
 - **Rings** mark a cell that needs him, a cell that is stuck, and the
-  cell the keys are on.
-- **Names stand beside few marks:** the cell the keys are on, each cell
-  that needs him or is stuck, and the eight busiest others; a phone names
-  three. A name at rest is light and short, two words at the least, and
-  says no more than the name: the ring says which cell needs him, and the
-  foot counts them. Only the name of the cell the keys or the pointer are
-  on is strong and whole. A name stands only where it hides nothing of the
-  web: one of the busiest with no clear spot is not said, and one that
-  needs him stands a short way off its mark, on a hair back to it that
-  crosses no other name, or is left to its ring where no such place is
-  clear. Every other cell is a mark until the keys or the pointer are on
-  it, or the view goes closer.
+  cell the keys hold.
+- **The keys hold no cell until one is taken.** A first visit rings and
+  names nothing as held. A walking key takes the first cell that needs
+  him and the next walks from it, Return goes in to it, and a press
+  takes the mark it lands on. Escape, or a press on open ground with
+  nothing open, lets go again, and the foot says so. A mark the pointer
+  is on is drawn as held only while the pointer is on it.
+- **Names stand beside few marks:** the cell the keys or the pointer are
+  on, each cell that needs him or is stuck, and the eight busiest others;
+  a phone names two and the one he is on. `m` hides every name, so the
+  map is its marks, rings and lines, and brings them back; the choice is
+  kept between visits, and the mark he is on still says its one name. A
+  name at rest is light and short, two words at the least, and says no
+  more than the name: the ring says which cell needs him, and the foot
+  counts them. Only the name of the cell the keys or the pointer are on
+  is strong and whole. A quiet name stands only where it hides nothing
+  of the web: one of the busiest with no clear spot is not said. A cell
+  that needs him is said in words wherever a place holds its name: by its
+  mark, a short way off it on a hair back to it that crosses no other
+  name, or, with no clear place, over the web's lines, and never over a
+  mark. Names cut to the same words each say what sets them apart, behind
+  three stops. Every other cell is a mark until the keys or the pointer
+  are on it, or the view goes closer.
 - **The map goes closer** as any map does: the wheel or a pinch where the
   pointer is, a drag to move the web, a double press on open ground, and
-  plus, minus and 0 by key. Closer, a mark is a little larger, lines and
+  plus, minus and 0 by key. A scale of the view's steps stands at the
+  map's right edge, a plus over six ticks and a minus under them, the one
+  he is at marked: a press on a tick goes to that view, and to a screen
+  reader it is one slider, "The view, step 2 of 6". At the foot "Closer"
+  says the way in, and "Wider" beside it the way back once he is closer.
+  Closer, a mark is a little larger, lines and
   names keep their size, and more cells in sight say their names: one in
-  four a step in, every one from three times in, each where it stands
+  four two steps in, every one only at the closest, each where it stands
   clear, which until twice in is open ground and never across the web's
-  lines. The view goes
+  lines. A name he was shown stays as he goes closer, while its mark is
+  in view. The view goes
   from the whole web to six times in; it is not kept in the address.
   Closer, the view follows the keys: where they land on a cell out of
   sight, by an arrow past the window's edge, a find or stepping out of
@@ -70,21 +93,29 @@ on it acts on the network.
   and reports are rows after the plans. Only a cell of this machine that
   works on a quest has either; any other shows neither.
 - **At the foot, one small line:** how many cells there are, how many
-  pairs talk, how many need him, and when it was read; reaching, until
+  pairs talk, how many need him, and when it was read, with what the
+  page last said of an act in the pairs' place; reaching, until
   the node has said who talks with whom, or that no map can be drawn,
-  where the node is too old to say. Only while it is so, it names a
-  machine or a builder in trouble, with why, or counts them once more
-  than two are, and says that the realm is out of balance. A machine
-  that isn't answering and holds no cell is no trouble. Machines and
-  builders are not drawn on the map.
+  where the node is too old to say. Only while it is so, it counts the
+  machines and builders that want tending, in the line's own quiet words,
+  which lead to the first of their rows, and says that the realm is out
+  of balance. A machine that isn't answering and holds no cell is no
+  trouble. Machines and builders are not drawn on the map.
 - **The same cells stand as an outline,** a key away: a row for each cell
   that needs him or is stuck, a row for a machine or builder in trouble,
   the rest folded by how they stand, and last two closed rows, the
   realm's balance and what the cells spent today, each opened in place.
-  A row is one line: a name or a phrase too long for it is cut at its
-  end, and whole once the row is open. What a row asks of him is set to
-  be read, on two lines where it takes them. A machine's row says how many
-  cells it holds and why it wants tending, and its figures once open.
+  The balance says one short sentence, even or what is uneven, and opens
+  to a figure: a line for each machine that takes work, its load a thin
+  bar against its room on one scale, its load and its cells in figures,
+  the one that is over marked by its bar's colour and one word, what is
+  held of a machine a quiet sentence under its line, twelve lines at the
+  most with the rest counted, and when it was read said once.
+  A row is one line: a name or a phrase too long for it is cut at a
+  word's end, and whole once the row is open. What a row asks of him is
+  set to be read, on two lines where it takes them. A machine's row says
+  how many cells it holds and why it wants tending, whole, and its
+  figures once open.
 
 ## Keys
 
@@ -92,12 +123,13 @@ on it acts on the network.
 | ---------------- | ------------------------------------------------------------ |
 | Arrows, h j k l  | Walk to the nearest cell that way; closer, the view follows  |
 | Return           | Go in to the cell the keys are on, or back out of it         |
-| +                | Go closer to the web, about the cell the keys are on         |
+| +                | Go a step closer to the web, about the cell the keys are on  |
 | 0                | Show the whole web again                                     |
-| -                | Step back out of what is open, then out of a closer view     |
+| -                | Step back out of what is open, then a step out of the view   |
 | n                | Go in to the next cell that needs him                        |
 | /                | Find a cell by its name; Return goes to the first found      |
-| Esc              | Let go of the name being found                               |
+| Esc              | Let go of a name being found, then of the keys' cell         |
+| m                | Hide every name on the map, or bring them back               |
 | .                | The same cells as an outline, and back to the map            |
 | o                | Talk to the open cell in the launcher                        |
 | g                | Go to the open cell's own window                             |
@@ -140,7 +172,8 @@ and says so. What it draws holds:
 - `cells`: every session and receptor, each with its name (its address),
   title, window title, machine, standing (moving, quiet, dormant,
   needs-you or stuck), what it asks, its repository, trees and folder,
-  when it began, who started it, and today's spend, turns and context.
+  the networks it joined, when it began, who started it, and today's
+  spend, turns and context.
 - `ties`: each two cells that messaged in the last day: when they last
   heard each other, how many each sent this hour and today, and how
   strong the tie is, faded to now with a two-hour half life.
@@ -157,7 +190,8 @@ and says so. What it draws holds:
 - `builders`: each builder the machine sends builds to, and how it stood
   when last heard.
 - `balance`: the balance service's latest reading, where it runs: each
-  machine's share of the work, and what it holds wrong.
+  machine's load, whether it takes work, is over or has room, its cells
+  busy and idle, and what the balance holds wrong.
 
 `mycelium networks -o json` and `mycelium machines` print the same cells
 and machines in a terminal, and `mycelium forage` each cell's purpose and
@@ -167,6 +201,6 @@ plans, whole.
 
 A cap for work that landed, a ring for a question waiting between two
 cells, ember on an overloaded tie and a bud for a cell just made; and a
-standing line from a receptor to each cell that wants what it brings in,
-which waits on the node saying so: until then the line is drawn for ten
-minutes after a feeding.
+line from a receptor to each cell that holds a sense on what it reads,
+which waits on the node saying which cell does: until then a receptor's
+lines run to the cells on its network and to those it fed.

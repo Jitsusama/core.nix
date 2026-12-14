@@ -235,7 +235,7 @@ mod tests {
     use super::*;
     use crate::balance::Load as Carried;
     use crate::facts::HeldFor;
-    use crate::placement::tests::{machine, needing, pressed};
+    use crate::placement::tests::{KEEPS_ONE, machine, needing, pressed};
     use crate::placement::{Load, Loads, decide_as};
 
     /// When the replayed starts were placed, half a minute after their
@@ -278,7 +278,7 @@ mod tests {
     /// A balance reading a minute after [`AT`] of `loads` by machine, each
     /// with room.
     /// A machine to fill: one agents share that costs money while it is up.
-    fn room(name: &str, free: u64) -> crate::facts::Machine {
+    fn worker_machine(name: &str, free: u64) -> crate::facts::Machine {
         let mut one = machine(name, "linux", free, &[]);
         one.declared.as_mut().expect("declared").costs_money = true;
         one.held_for = HeldFor::Agents;
@@ -409,34 +409,40 @@ mod tests {
     fn a_start_that_stands_is_judged_by_what_the_candidate_would_fill() {
         // Osprey is near wren, the roomiest, and near tern, the
         // tightest, which are too far apart to be near each other.
-        let machines = vec![room("wren", 51), room("osprey", 48), room("tern", 45)];
+        let machines = vec![
+            worker_machine("wren", 54),
+            worker_machine("osprey", 51),
+            worker_machine("tern", 48),
+        ];
         let spreading = Weights {
             keeps: None,
             ..Weights::STARTING
         };
-        let filling = kept("osprey", machines.clone(), Loads::new());
+        let start = kept("osprey", machines.clone(), Loads::new());
+        // The start as `weights` would have kept it, placed where it was.
+        let weighed = |weights: &Weights| Record {
+            decision: placement::Decision {
+                placement: start.decision.placement.clone(),
+                ..decide_as(
+                    &start.work,
+                    &machines,
+                    &Loads::new(),
+                    &[],
+                    AT.parse().expect("a time"),
+                    weights,
+                    &Guarded::of(&[]),
+                )
+            },
+            ..start.clone()
+        };
+        let (filling, spread) = (weighed(&KEEPS_ONE), weighed(&spreading));
         let filled = |record: &Record| {
             let judged = &record.decision.judged;
             judged
                 .iter()
                 .any(|one| one.machine == "osprey" && one.filled)
         };
-        assert!(filled(&filling), "the starting weights filled osprey");
-        let spread = Record {
-            decision: placement::Decision {
-                placement: filling.decision.placement.clone(),
-                ..decide_as(
-                    &filling.work,
-                    &machines,
-                    &Loads::new(),
-                    &[],
-                    AT.parse().expect("a time"),
-                    &spreading,
-                    &Guarded::of(&[]),
-                )
-            },
-            ..filling.clone()
-        };
+        assert!(filled(&filling), "weights that keep 1.0 filled osprey");
         assert!(!filled(&spread), "weights that keep nothing fill none");
         let readings = [a_minute_on(&[
             ("wren", 0.1),
@@ -471,12 +477,12 @@ mod tests {
             "weights that fill nothing passed wren for no reason, and it carried less"
         );
         assert_eq!(
-            judged(&spread, &Weights::STARTING),
+            judged(&spread, &KEEPS_ONE),
             ((1, 0), (0, 1)),
             "and weights that fill passed it on purpose"
         );
         assert_eq!(
-            judged(&filling, &Weights::STARTING),
+            judged(&filling, &KEEPS_ONE),
             ((0, 1), (0, 1)),
             "its own weights judge it as it was kept"
         );
@@ -486,7 +492,7 @@ mod tests {
             one.filled = false;
         }
         assert_eq!(
-            judged(&before, &Weights::STARTING),
+            judged(&before, &KEEPS_ONE),
             ((1, 0), (1, 0)),
             "as they do a line that says less than they would now"
         );
@@ -653,8 +659,8 @@ mod tests {
     // among machines to fill read as answered elsewhere, under the very
     // weights its node runs.
     #[test]
-    fn a_run_kept_among_rooms_to_fill_replays_as_its_node_weighed_it() {
-        let machines = vec![room("wren", 48), room("tern", 20)];
+    fn a_run_kept_among_worker_machines_to_fill_replays_as_its_node_weighed_it() {
+        let machines = vec![worker_machine("wren", 48), worker_machine("tern", 20)];
         let at: jiff::Timestamp = AT.parse().expect("a time");
         // An answer that was no start, weighed by `weights` as a node
         // keeps it.
@@ -696,7 +702,7 @@ mod tests {
             "the weights its node runs answer a run where its node did"
         );
         let start = Record { start: true, ..run };
-        let again = replay(&[start], &[], &Weights::STARTING, &Guarded::of(&[]));
+        let again = replay(&[start], &[], &KEEPS_ONE, &Guarded::of(&[]));
         assert_eq!(
             again.changed,
             elsewhere("wren", "tern"),
@@ -721,12 +727,12 @@ mod tests {
         // An ask weighed filling a machine, as a `"Place"` is, is no run: the
         // candidate's keeping answers it, alike where it keeps the same
         // and elsewhere where it keeps to nothing.
-        let asked = answered(&machines, &Loads::new(), &Weights::STARTING);
+        let asked = answered(&machines, &Loads::new(), &KEEPS_ONE);
         assert_eq!(placed_on(&asked.decision.placement), Some("tern"));
         let again = replay(
             std::slice::from_ref(&asked),
             &[],
-            &Weights::STARTING,
+            &KEEPS_ONE,
             &Guarded::of(&[]),
         );
         assert_eq!(

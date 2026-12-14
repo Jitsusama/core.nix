@@ -9,7 +9,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use super::super::asker::asked;
-use super::super::reads::{client_with, room};
+use super::super::reads::{client_with, worker_machine};
 use super::super::stands::records;
 use super::{booked, of_no_asker, told, vouched};
 use crate::node::Shared;
@@ -21,7 +21,7 @@ use crate::store::memory::Memory;
 /// booked for, this process below that hold's program, its seats
 /// kept in no file and none taken yet.
 fn unseated(dir: &std::path::Path) -> Shared<Memory> {
-    let mut session = room(dir, Some("\"fence\""));
+    let mut session = worker_machine(dir, Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
     session.seats = Arc::new(seats::Seats::keeping_in(None, false));
     session
@@ -37,7 +37,7 @@ fn minted(at: jiff::Timestamp, mark: u8) -> String {
 /// Has `room`'s seats look at `at` and find each of `found`, a
 /// session and whether it says a host runs it, present in the hold
 /// 5e551011, whose command names no session.
-fn looked(room: &Shared<Memory>, found: &[(&str, bool)], at: jiff::Timestamp) {
+fn looked(machine: &Shared<Memory>, found: &[(&str, bool)], at: jiff::Timestamp) {
     let command = ["pi".to_owned()];
     let found: Vec<_> = (found.iter())
         .map(|&(session, hosted)| seats::Found {
@@ -53,10 +53,13 @@ fn looked(room: &Shared<Memory>, found: &[(&str, bool)], at: jiff::Timestamp) {
         command: &command,
         since: "2026-12-09T00:00:00Z",
     };
-    room.seats.look(&found, &[hold], &[], at).expect("a look");
+    machine
+        .seats
+        .look(&found, &[hold], &[], at)
+        .expect("a look");
     for one in found {
         assert!(
-            room.seats.sits(one.session, "5e551011"),
+            machine.seats.sits(one.session, "5e551011"),
             "{} sits in the hold",
             one.session
         );
@@ -70,24 +73,24 @@ fn two_looks() -> (jiff::Timestamp, jiff::Timestamp) {
     (first, first + jiff::SignedDuration::from_mins(1))
 }
 
-/// What `room`'s hold 5e551011, told who asked its start until
+/// What `machine`'s hold 5e551011, told who asked its start until
 /// then, is told of it once a process below its program named
 /// `session` again in pi's bare words.
-async fn told_once_named(room: &Shared<Memory>, session: &str) -> Value {
-    let before = told(room).await;
+async fn told_once_named(machine: &Shared<Memory>, session: &str) -> Value {
+    let before = told(machine).await;
     assert_eq!(
         before["Ok"]["StartedOwn"]["asked"]["from"],
         json!("kestrel"),
         "its first program is told who asked: {before}"
     );
     let naming = json!({"AgainOwn": {"command": ["pi", "--session", session]}});
-    let (_, named) = asked(client_with(room, &Holdings::default()), naming).await;
+    let (_, named) = asked(client_with(machine, &Holdings::default()), naming).await;
     assert_eq!(
         named,
         json!({"Ok": {"Named": {"held": "5e551011"}}}),
         "{session} is named"
     );
-    told(room).await
+    told(machine).await
 }
 
 // The council on the change that left a seat's own restart unmarked
@@ -117,7 +120,7 @@ async fn a_session_seated_after_its_holds_first_is_not_that_holds_own() {
 #[tokio::test]
 async fn a_hold_told_of_no_asker_is_still_told_nobody_attends_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut session = room(dir.path(), Some("\"fence\""));
+    let mut session = worker_machine(dir.path(), Some("\"fence\""));
     let mut line = vouched();
     line["unattended"] = json!(true);
     booked(&session, line, "skiff", "5e551011");
@@ -227,12 +230,12 @@ async fn a_hold_whose_command_names_its_session_has_no_other_whatever_was_seated
     assert_eq!(told_once_named(&session, &another).await, of_no_asker());
 }
 
-/// Has `room`'s seats look at `at` and find each of `found`, a
+/// Has `machine`'s seats look at `at` and find each of `found`, a
 /// session, the hold it is present in and whether it says a host
 /// runs it, among the fixture's two holds, 5e551011 and b0b0d1ce,
 /// started by `commands` in that order.
 fn looked_across(
-    room: &Shared<Memory>,
+    machine: &Shared<Memory>,
     found: &[(&str, &str, bool)],
     commands: [&[&str]; 2],
     at: jiff::Timestamp,
@@ -254,10 +257,10 @@ fn looked_across(
             command,
             since: "2026-12-09T00:00:00Z",
         });
-    room.seats.look(&found, &holds, &[], at).expect("a look");
+    machine.seats.look(&found, &holds, &[], at).expect("a look");
     for one in found {
         assert!(
-            room.seats.sits(one.session, one.hold),
+            machine.seats.sits(one.session, one.hold),
             "{} sits in {}",
             one.session,
             one.hold
@@ -266,15 +269,15 @@ fn looked_across(
 }
 
 /// That `after`, what a hold is told of its start once a session
-/// was named in it, still says who asked, and that `room`'s hold
+/// was named in it, still says who asked, and that `machine`'s hold
 /// 5e551011 is unmarked: the naming was of its own session.
-fn still_told(room: &Shared<Memory>, after: &Value, which: &str) {
+fn still_told(machine: &Shared<Memory>, after: &Value, which: &str) {
     assert_eq!(
         after["Ok"]["StartedOwn"]["asked"]["from"],
         json!("kestrel"),
         "{which}: told who asked still: {after}"
     );
-    assert!(!room.is_marked("5e551011"), "{which}: nor is it marked");
+    assert!(!machine.is_marked("5e551011"), "{which}: nor is it marked");
 }
 
 // The council on the change that held a seat's own session to its
@@ -452,12 +455,12 @@ async fn a_session_seated_alone_where_no_seat_stood_is_its_holds_own_at_any_look
     assert_eq!(told_once_named(&session, &later).await, of_no_asker());
 }
 
-/// Whether `room`'s hold 5e551011 is told of no asker and marked,
+/// Whether `machine`'s hold 5e551011 is told of no asker and marked,
 /// once a process below its program named `session`: the naming
 /// was of no session of its own.
-async fn marks_its_hold(room: &Shared<Memory>, session: &str) -> bool {
-    let after = told_once_named(room, session).await;
-    after == of_no_asker() && room.is_marked("5e551011")
+async fn marks_its_hold(machine: &Shared<Memory>, session: &str) -> bool {
+    let after = told_once_named(machine, session).await;
+    after == of_no_asker() && machine.is_marked("5e551011")
 }
 
 // The keeper of these tests and the council on the change that said

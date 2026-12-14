@@ -295,7 +295,7 @@ pub struct Ordered {
 
 /// The word a carry is kept by where the person asked it. No cell goes
 /// by it: an address is kept in capitals, and an arrival that names
-/// it as its orderer is refused ([`seats_own_arrival`]).
+/// it as its orderer is refused ([`sessions_own_arrival`]).
 pub const BY_THE_PERSON: &str = "person";
 
 impl Ordered {
@@ -709,7 +709,8 @@ pub fn carry(
     if let Asked::Itself { .. } = asked {
         // Its own session can't end while this runs below it, so the
         // node carries on from here, once it has ended.
-        said.line(Step::Push, Stood::Done, handed_said(&names, to, false));
+        let handed = handed_said(&names, here, to, false);
+        said.line(Step::Push, Stood::Done, handed);
         said.handed = names.iter().map(|&name| name.to_owned()).collect();
         return Ok(said.carried("handed", to, Vec::new(), skipped));
     }
@@ -750,17 +751,14 @@ fn handed_on<F: FnMut(&Value)>(
         said.line(
             Step::Push,
             Stood::Done,
-            handed_said(&told, to, ordered.is_none()),
+            handed_said(&told, here, to, ordered.is_none()),
         );
         return Ok(said.carried("handed", to, Vec::new(), skipped));
     }
     said.line(
         Step::Push,
         Stood::Doing,
-        format!(
-            "{}: this machine's node carries the rest on",
-            told.join(", ")
-        ),
+        format!("{}: {here}'s node carries the rest on", told.join(", ")),
     );
     let arrived = rest(
         hands,
@@ -775,22 +773,24 @@ fn handed_on<F: FnMut(&Value)>(
 /// The rest of a carry whose node refused to tell a session once it
 /// had told those before it, `told`, the refusal being `untold`,
 /// which names the one not told. Those told carry their work and end
-/// whatever follows, so they are carried on without it: by this
-/// machine's node where it said it carries them on (`carried_on`),
-/// and from here otherwise, their own work alone, since the quest's
-/// own trees stay with the sessions that stay. The carry fails all
-/// the same, as not every session found went, its last line naming
-/// the one not told, why, and what became of each told.
+/// whatever follows, so they are carried on without it: by the node
+/// of the machine carried from where it said it carries them on
+/// (`carried_on`), and from here otherwise, their own work alone,
+/// since the quest's own trees stay with the sessions that stay. The
+/// carry fails all the same, as not every session found went, its
+/// last line naming the one not told, why, and what became of each
+/// told. What it gives: that node by its machine's name in each
+/// clause, since a link's end answers the line on another machine.
 ///
 /// What refused the one may refuse the starts of those told too, as
 /// the person's stop of agents' starts does, so for those carried
-/// on from here this machine's node is asked again whether they
-/// would start on `to` before any of their work is moved
-/// ([`Hands::takes`]). Where they wouldn't, or the node can't say,
-/// nothing of theirs is shared or started, and the last line says
-/// they end with their work in the handover, started nowhere. Of
-/// those the node carries on nothing is asked here: they go on by
-/// the node whatever it answers.
+/// on from here the node is asked again whether they would start on
+/// `to` before any of their work is moved ([`Hands::takes`]). Where
+/// they wouldn't, or the node can't say, nothing of theirs is shared
+/// or started, and the last line says they end with their work in
+/// the handover, started nowhere. Of those the node carries on
+/// nothing is asked here: they go on by the node whatever it
+/// answers.
 ///
 /// The step it fails at says whether a session may run on `to`,
 /// since whoever asked the carry reads a failure at the find, the
@@ -801,11 +801,7 @@ fn handed_on<F: FnMut(&Value)>(
 /// where a step of theirs fails, at that step, in that step's words,
 /// a line before their push having said which wasn't told, but at
 /// the answer where it failed before the start and the node
-/// carries others on. Until 10 December 2026 it ended at the
-/// refusal, naming the one not told alone, and those told ended
-/// with their work in the handover, started nowhere: a stop of
-/// agents' starts the person made between two orders of one command
-/// did it.
+/// carries others on.
 fn told_in_part<F: FnMut(&Value)>(
     hands: &mut impl Hands,
     (quest, here, to): (&str, &str, &str),
@@ -826,7 +822,7 @@ fn told_in_part<F: FnMut(&Value)>(
     let mut may_land = !theirs.is_empty();
     if may_land {
         became.push(format!(
-            "{}, told before it, this machine's node carries on to {to} without it",
+            "{}, told before it, {here}'s node carries on to {to} without it",
             names(&theirs)
         ));
     }
@@ -841,8 +837,7 @@ fn told_in_part<F: FnMut(&Value)>(
         )),
         Some(Err(Untaken::Unasked(why))) => became.push(format!(
             "{}, told before it, carry their work into the handover and end, started \
-             nowhere, since this machine's node couldn't say whether {to} would start \
-             them: {why}",
+             nowhere, since {here}'s node couldn't say whether {to} would start them: {why}",
             names(&ours)
         )),
         Some(Ok(())) => {
@@ -925,24 +920,27 @@ fn started_none(step: Step) -> bool {
     matches!(step, Step::Find | Step::Push | Step::Share)
 }
 
-/// What a carry says where it hands the rest of a carry to this machine's
-/// node, those `told` being the sessions it carries on to `to`: that this
-/// command is done but the carry isn't, how to see it land, and who
-/// hears where it fails. It sent its reader to the node's log alone,
-/// which a session can't read (7 December 2026). The person's own
-/// carry (`persons`) was ordered by no cell, so it says what the node
-/// does of one that starts nothing there instead of whom it tells.
-fn handed_said(told: &[&str], to: &str, persons: bool) -> String {
+/// What a carry on `here` says where it hands the rest to that
+/// machine's node, those `told` being the sessions it carries on to
+/// `to`: that this command is done but the carry isn't, how to see it
+/// land, and who hears where it fails; the person's own carry
+/// (`persons`), ordered by no cell, says instead what the node does
+/// of one that starts nothing there. What it gives: the node by its
+/// machine's name, and «not in this command», true wherever it is
+/// read: [`through::carried`] answers only a failed carry's last line.
+fn handed_said(told: &[&str], here: &str, to: &str, persons: bool) -> String {
     let failing = if persons {
-        "where nothing starts there, the node runs each again here and asks it to go on"
+        format!(
+            "where nothing starts there, that node runs each again on {here} and asks it to go on"
+        )
     } else {
-        "where it fails, the node tells whoever ordered it the step and why, as a finding"
+        "where it fails, that node tells whoever ordered it the step and why, as a finding".into()
     };
     format!(
-        "{} told; the carry goes on in this machine's node, not here: once each has \
-         carried and ended, the node carries the rest and starts it on {to}. It has \
-         landed when `mycelium sessions` shows it on {to}; {failing}, and its log says \
-         each step, on lines starting with the session's address and `carried by`",
+        "{} told; the carry goes on in {here}'s node, not in this command: once each has \
+         carried and ended, that node carries the rest and starts it on {to}. It has landed \
+         when `mycelium sessions` shows it on {to}; {failing}, and its log says each step, on \
+         lines starting with the session's address and `carried by`",
         told.join(", ")
     )
 }
@@ -1045,11 +1043,11 @@ pub fn back_here_said((quest, here, to): (&str, &str, &str), step: &str, said: &
 }
 
 /// What follows [`ended_said`]'s words of a carry that failed, for
-/// whoever ordered it: of `again`, the sessions that run again on
-/// `here`, that they do; of `not`, each that doesn't, with why; and
-/// where this machine's node started none because the carry failed at
-/// a step by which a start may have been asked on `to` (`asked`),
-/// that, and where to look. Nothing where it has nothing to add.
+/// whoever ordered it: that `again` run again on `here`; of `not`,
+/// each that doesn't, with why; and where `asked`, the carry failing
+/// at a step by which a start may have been asked on `to`, that the
+/// node of the machine carried from starts none, named by its machine,
+/// and where to look. Nothing where it has nothing to add.
 #[must_use]
 pub fn failed_here_said(
     (here, to): (&str, &str),
@@ -1076,8 +1074,8 @@ pub fn failed_here_said(
     if asked {
         let _ = write!(
             said,
-            " A start may have been asked on {to} by that step, so this machine's node \
-             starts nothing again here: `mycelium sessions` shows where each runs."
+            " A start may have been asked on {to} by that step, so {here}'s node starts \
+             nothing again here: `mycelium sessions` shows where each runs."
         );
     }
     said
@@ -1170,20 +1168,20 @@ fn rest<F: FnMut(&Value)>(
             )?;
         }
     }
-    let holding = held_alone(hands, (quest, whole), &done, sessions);
+    let holding = held_alone(hands, (quest, here, whole), &done, sessions);
     let done = said.or_failed(Step::Push, holding)?;
     // A done file at rest here from a carry that failed is started
     // from as it stands, so the word that failure left for it goes
     // first: nothing may say nothing started once this carry starts
     // it. Only the words of what it holds go, once it holds them:
     // another's still says what is so, and whoever holds that done
-    // file, this machine's node bringing its session back among
-    // them, may be starting it by that word this minute.
+    // file, the node of the machine carried from among them as it
+    // brings its session back, may be starting it by that word now.
     let held: BTreeSet<&str> = done.iter().map(|one| one.session.as_str()).collect();
     hands.forget_failed(&held);
     said.line(Step::Push, Stood::Done, pushed_said(quest, &done));
 
-    let first = shared_there(hands, (quest, to), (&done, sessions), said)?;
+    let first = shared_there(hands, (quest, here, to), (&done, sessions), said)?;
 
     said.line(
         Step::Start,
@@ -1230,7 +1228,8 @@ fn rest<F: FnMut(&Value)>(
     // less to do, so they get a wait of their own.
     hands.wait_afresh();
     let watched = first.then_some((done.as_slice(), sessions));
-    let answering = answered(hands, (quest, to), (&arrived, watched), &mut |waiting| {
+    let seen = (arrived.as_slice(), watched);
+    let answering = answered(hands, (quest, here, to), seen, &mut |waiting| {
         said.line(Step::Answer, Stood::Doing, waiting);
     });
     let parks = said.or_failed(Step::Answer, answering)?;
@@ -1267,15 +1266,15 @@ fn rest<F: FnMut(&Value)>(
 /// # Errors
 ///
 /// Where another holds the done file of a session this carry told,
-/// which ended here for it, a carry or this machine's node as it
-/// brings that session back, or `quest`'s own where the carry is
-/// `whole`, which names the trees no session held, so the carry
-/// can't go on without it; where the handover can't be read again or
-/// that look left out one this carry counts on; and where nothing is
-/// left.
+/// which ended here for it, a carry or the node of `here`, the
+/// machine carried from, as it brings that session back, which it
+/// names by its machine, or `quest`'s own where the carry is `whole`,
+/// which names the trees no session held, so the carry can't go on
+/// without it; where the handover can't be read again or that look
+/// left out one this carry counts on; and where nothing is left.
 fn held_alone(
     hands: &mut impl Hands,
-    (quest, whole): (&str, bool),
+    (quest, here, whole): (&str, &str, bool),
     done: &[Done],
     sessions: &[Session],
 ) -> Result<Vec<Done>, String> {
@@ -1287,8 +1286,8 @@ fn held_alone(
     if let Some(session) = told {
         return Err(format!(
             "{}'s done file is held by another carry, which starts it where it goes or \
-             fails saying so, or by this machine's node as it brings that session back \
-             here, so this carry goes no further",
+             fails saying so, or by {here}'s node as it brings that session back here, so \
+             this carry goes no further",
             session.address
         ));
     }
@@ -1331,31 +1330,29 @@ type Watched<'a> = (&'a [Done], &'a [Session]);
 /// waits, with a patience of its own ([`Hands::hold_wait`]) that
 /// begins afresh while the quest is seen to cross, until `to` says
 /// it holds the done file of each of `done` as it stands here, and
-/// fails the step where it never does: a start was asked the moment
-/// the quest was shared, whatever had crossed, so where the link
-/// never served the handover each session had ended here and its
-/// arrival waited on files that never came (KP0L6A's 262fc126, 8
-/// December 2026). What the failure gives the person: nothing was
+/// fails the step where it never does: a start asked the moment the
+/// quest is shared, whatever has crossed, waits on files that never
+/// come where the link never serves the handover, each session
+/// having ended here. What the failure gives the person: nothing was
 /// started there, each session's work is in the handover here, and
 /// how to take up here again one that has ended. The wait is no part
 /// of the carry's own: the sessions here have as long to end after
 /// it as before it, and the starts there as long to run. A machine
-/// asked each start first is so asked as before, and what it never
-/// came to hold is said after ([`unheld`]). What this carry itself
-/// gave `to` of the quest is taken back where the wait fails
+/// asked each start first is asked so with no such wait, and what it
+/// never came to hold is said after ([`unheld`]). What this carry
+/// itself gave `to` of the quest is taken back where the wait fails
 /// ([`gift_said`]), and stands from the moment the step is done
 /// ([`Hands::gift_stands`]), before any start is asked: a failed
-/// carry left `to` given the quest to write until a person took it
-/// back by hand, and a carry made by software has nobody to
-/// (KP0L6A's abb0a17b, 8 December 2026). Before the quest is shared
-/// each done file is marked as going to `to` ([`Hands::going`]),
-/// and the step fails where one can't be: a worker is sent a
-/// carry's files only where the carry is marked as going to it, so
-/// a carry to one that went on unmarked would wait for files never
-/// sent.
+/// carry would leave `to` given the quest to write until a person
+/// took it back by hand, and a carry made by software has nobody
+/// to. Before the quest is shared each done file is marked as going
+/// to `to` ([`Hands::going`]), and the step fails where one can't
+/// be: a worker is sent a carry's files only where the carry is
+/// marked as going to it, so a carry to one that went on unmarked
+/// would wait for files never sent.
 fn shared_there<F: FnMut(&Value)>(
     hands: &mut impl Hands,
-    (quest, to): (&str, &str),
+    (quest, here, to): (&str, &str, &str),
     (done, sessions): (&[Done], &[Session]),
     said: &mut Saying<'_, F>,
 ) -> Result<bool, Failed> {
@@ -1376,7 +1373,7 @@ fn shared_there<F: FnMut(&Value)>(
     said.or_failed(Step::Share, hands.share(quest, to))?;
     let first = hands.started_first(to);
     if !first {
-        let holding = held_there(hands, (quest, to), (done, sessions), &mut |waiting| {
+        let holding = held_there(hands, (quest, here, to), (done, sessions), &mut |waiting| {
             said.line(Step::Share, Stood::Doing, waiting);
         });
         // The one failure of a share that is the other machine's:
@@ -1434,23 +1431,23 @@ fn gift_said(hands: &mut impl Hands, quest: &str, to: &str) -> String {
 
 /// Waits until `to` says it holds the done file of each of `done` as
 /// it stands here, saying to `waiting` which it waits for, and again
-/// each [`STILL_EVERY`] with how long it has; a
-/// look that can't tell what `to` holds is waited on as one that
-/// found each owed, and said as what it was where the wait ends on
-/// it. The wait is the share step's own ([`Hands::hold_wait`]), and
-/// begins afresh where fewer are owed than at any look before, or
-/// the quest is seen to cross as a wait for its starts sees it
-/// ([`Crossed::look`]), so a large quest's handover isn't given up
-/// on while its files still arrive there.
+/// each [`STILL_EVERY`] with how long it has; a look that can't tell
+/// what `to` holds is waited on as one that found each owed, and said
+/// as what it was where the wait ends on it. The wait is the share
+/// step's own ([`Hands::hold_wait`]), and begins afresh where fewer are
+/// owed than at any look before, or the quest is seen to cross as a
+/// wait for its starts sees it ([`Crossed::look`]), so a large quest's
+/// handover isn't given up on while its files still arrive there.
 ///
 /// Where the wait ends with `to` having said of none that it holds
 /// it, the failure arose there ([`Arose::There`]): a machine that
-/// takes no handover is that machine's to mend. Where this
-/// machine's node stopped, or what `to` holds couldn't be told, it
-/// says nothing of where.
+/// takes no handover is that machine's to mend. Where the node of
+/// `here`, the machine carried from, stopped, or what `to` holds
+/// couldn't be told, it says nothing of where. It names that node by
+/// its machine's name.
 fn held_there(
     hands: &mut impl Hands,
-    (quest, to): (&str, &str),
+    (quest, here, to): (&str, &str, &str),
     (done, sessions): (&[Done], &[Session]),
     waiting: &mut impl FnMut(String),
 ) -> Result<(), Unheld> {
@@ -1500,8 +1497,8 @@ fn held_there(
             let (why, arose) = match untold {
                 _ if hands.stopped() => (
                     format!(
-                        "this machine's node stopped before {to} said it holds the done \
-                         file of {names} as it stands here"
+                        "{here}'s node stopped before {to} said it holds the done file of \
+                         {names} as it stands here"
                     ),
                     None,
                 ),
@@ -1526,7 +1523,7 @@ fn held_there(
             // machine asked to carry back take the files once more:
             // the machine that asked stops taking them as this fails.
             let again = if hands.stopped() {
-                " once this machine's node is back".to_owned()
+                format!(" once {here}'s node is back")
             } else {
                 format!(", which goes on from what {to} holds by then")
             };
@@ -1654,30 +1651,29 @@ fn unheld(
 /// one with no record there, maybe still arriving. A look that
 /// fails, as at a node too busy to answer, is one more wait, judged by
 /// the last look that read, and said in the end where the last look
-/// failed. A wait cut short as this machine's node stops says only that,
-/// as nothing follows from it of the starts. With nothing started there,
-/// there is nothing to look for. Once each has run, it answers how many
-/// of them were parked there, never seen running.
+/// failed. A wait cut short as `here`'s node stops says only that, as
+/// nothing follows from it of the starts. It names that node by its
+/// machine's name. With nothing started there, there is nothing to
+/// look for. Once each has run, it answers how many of them were
+/// parked there, never seen running.
 ///
 /// A start there runs once its work has reached it, so the wait is for
 /// nothing only while nothing of `quest` moves toward `to`: it begins
 /// again whenever a look finds it moved ([`Crossed`]), saying to
 /// `waiting` what has yet to cross, and one that fails says what still
-/// had. A hub's carry failed here after five minutes with its session's
-/// work still crossing (7 December 2026). It begins again only while a
-/// start may still come up: once every start not seen to run has a pi
-/// that ended there ([`died`]), nothing that crosses is waited for, and
-/// the wait it has left runs out. The same carry's pi ended as it
-/// arrived and was waited on for the four hours its quest kept moving.
+/// had. It begins again only while a start may still come up: once
+/// every start not seen to run has a pi that ended there ([`died`]),
+/// nothing that crosses is waited for, and the wait it has left runs
+/// out.
 ///
 /// Where `to` was asked each start first, `watched` is each done
 /// file the carry started from with the sessions it told, and a wait
-/// that fails, or that this machine's node stopping cuts short, says
+/// that fails, or that the stop of `here`'s node cuts short, says
 /// which of those files `to` never said it holds, of the starts
 /// still silent ([`unheld`]).
 fn answered(
     hands: &mut impl Hands,
-    (quest, to): (&str, &str),
+    (quest, here, to): (&str, &str, &str),
     (arrived, watched): (&[Arrived], Option<Watched<'_>>),
     waiting: &mut impl FnMut(String),
 ) -> Result<usize, String> {
@@ -1735,8 +1731,8 @@ fn answered(
                 let addresses: Vec<&str> = silent.iter().map(|one| one.address.as_str()).collect();
                 let unheld = unheld(hands, (quest, to), watched, &silent);
                 return Err(format!(
-                    "{} started on {to}, but this machine's node stopped before it could see \
-                     them run, so look with `mycelium sessions` once it is back{unheld}",
+                    "{} started on {to}, but {here}'s node stopped before it could see them run, \
+                     so look with `mycelium sessions` once it is back{unheld}",
                     addresses.join(", ")
                 ));
             }
@@ -2867,16 +2863,16 @@ pub(crate) fn sibling_arrival<'a>(
 
 /// The most bytes of the reason a seat's own arrival says it was
 /// carried for: why it goes, not a file sent as one.
-const SEATS_WHY_MOST: usize = 1024;
+const SESSIONS_WHY_MOST: usize = 1024;
 
 /// Whether `why` may be the reason a seat's own arrival says it was
-/// carried for: no more than [`SEATS_WHY_MOST`] bytes, and no
+/// carried for: no more than [`SESSIONS_WHY_MOST`] bytes, and no
 /// character a log or a prompt would show as none or as a line's end
 /// ([`crate::declared::escaped`]), since it is the asking room's word
 /// alone and goes to what runs. One rule, so the room a seat leaves
 /// can judge its reason by the same before the seat ends.
-pub(crate) fn seats_why_holds(why: &str) -> bool {
-    why.len() <= SEATS_WHY_MOST && !why.chars().any(crate::declared::escaped)
+pub(crate) fn sessions_why_holds(why: &str) -> bool {
+    why.len() <= SESSIONS_WHY_MOST && !why.chars().any(crate::declared::escaped)
 }
 
 /// Who ordered `asked`, where `start` asks it as the arrival of a
@@ -2892,14 +2888,14 @@ pub(crate) fn seats_why_holds(why: &str) -> bool {
 /// name, being no address, was refused here. Nothing tells the two
 /// apart but the name, and nothing proves it: it is the asking
 /// room's word. Either comes with a reason that holds
-/// ([`seats_why_holds`]), since both are the asking room's words
+/// ([`sessions_why_holds`]), since both are the asking room's words
 /// alone and go to what runs; and it is not marked the person's
 /// carry, which only an arrival the maker told of may be, so it
 /// starts as an agent's and stands as a new cell. Or which of these
 /// it misses. What lets it start is not judged here: the maker's
 /// word that the asking room was given its quest, which the end
 /// that hears it reads.
-pub(crate) fn seats_own_arrival<'a>(
+pub(crate) fn sessions_own_arrival<'a>(
     start: &Start,
     asked: &SiblingArrival<'a>,
 ) -> Result<&'a str, String> {
@@ -2920,9 +2916,9 @@ pub(crate) fn seats_own_arrival<'a>(
              at most and never the person, nor the node of the room that asks"
         ));
     }
-    if !seats_why_holds(why) {
+    if !sessions_why_holds(why) {
         return Err(format!(
-            "its reason is more than {SEATS_WHY_MOST} bytes or holds a control or format \
+            "its reason is more than {SESSIONS_WHY_MOST} bytes or holds a control or format \
              character"
         ));
     }
@@ -2938,12 +2934,13 @@ pub(crate) fn seats_own_arrival<'a>(
 /// [`ORDERED_ARRIVES_WITHIN`] before `now` and no further ahead of it
 /// than two clocks may stand apart ([`kept::BEGUN_AHEAD`]); or why
 /// none does, as the newest such carry told misses. One of no time
-/// is no word, this machine's own telling is none, and the room that
-/// asks is
-/// never that machine. A told carry is matched by its quest and
+/// is no word, this machine's own telling is none, and the machine that
+/// asks is never that machine. A told carry is matched by its quest and
 /// machines and not by its session: the machine that ordered it can't
 /// know, before the room answers, which sessions go, and which arrive
 /// is the leaving room's word, as their files are.
+///
+/// Why names `here` as the machine whose clock one is dated ahead of.
 pub(crate) fn told_by_its_maker<'a>(
     told: &'a std::collections::BTreeMap<String, Vec<Value>>,
     asked: &SiblingArrival<'_>,
@@ -2965,6 +2962,7 @@ pub(crate) fn told_by_its_maker<'a>(
         }
         None => said(line, "by") == Some("person"),
     };
+    let ahead = format!("is dated more than five minutes ahead of {here}'s clock");
     let mut missed: Option<(jiff::Timestamp, &str)> = None;
     let another = |teller: &str| teller != arrives.from && teller != here;
     for (teller, lines) in told.iter().filter(|(teller, _)| another(teller)) {
@@ -2978,7 +2976,7 @@ pub(crate) fn told_by_its_maker<'a>(
             } else if now.duration_since(at) > ORDERED_ARRIVES_WITHIN {
                 "was ordered more than an hour before now"
             } else if at.duration_since(now) > kept::BEGUN_AHEAD {
-                "is dated more than five minutes ahead of this machine's clock"
+                ahead.as_str()
             } else {
                 return Ok(teller);
             };
@@ -3163,7 +3161,13 @@ mod tests {
     use crate::timings::{Clock, Took};
     use crate::wire::{Start, Started, Taking};
 
+    mod clock_ahead;
+    mod failed_here;
     mod framed;
+    mod handed;
+    mod held_elsewhere;
+    mod node_stopped;
+    mod refused_later;
     mod told;
 
     const QUEST: &str = "QEST-20261107-HARBOR";
@@ -4327,7 +4331,7 @@ mod tests {
     // from that room, and each near miss is refused naming what it
     // lacks.
     #[test]
-    fn a_sibling_rooms_arrival_is_a_carrys_word_for_word_from_the_room_that_asks() {
+    fn a_sibling_machines_arrival_is_a_carrys_word_for_word_from_the_machine_that_asks() {
         let ordered = Ordered {
             by: "WCJQSG".to_owned(),
             why: "it needs the lens".to_owned(),
@@ -4389,7 +4393,7 @@ mod tests {
     }
 
     #[test]
-    fn a_sibling_rooms_arrival_needs_this_machine_alone_and_says_no_more_of_its_start() {
+    fn a_sibling_worker_machines_arrival_needs_this_machine_alone_and_says_no_more_of_its_start() {
         let machine = |name: &str| Need::Machine(name.to_owned());
         let unpinned = "it doesn't need skiff by name and nothing more";
         for needs in [
@@ -4471,12 +4475,11 @@ mod tests {
         }
     }
 
-    // A council on this change, 6 December 2026: what a seat's own
-    // arrival may say was proved only through a link, with one bad
-    // cell and reasons of one-byte letters, so a cell named as the
-    // person or a reason that turns a line's direction went untried.
+    // A session's own arrival is judged past one bad cell and reasons
+    // of one-byte letters: a cell named as the person and a reason
+    // that turns a line's direction are tried too.
     #[test]
-    fn a_seats_own_arrival_names_a_cells_address_and_a_reason_that_shows_whole() {
+    fn a_sessions_own_arrival_names_a_cells_address_and_a_reason_that_shows_whole() {
         let one = Done {
             session: "s1".to_owned(),
             started_before: None,
@@ -4488,7 +4491,7 @@ mod tests {
             });
             let mut start = super::arriving(QUEST, "tern", "skiff", &one, said.as_ref());
             start.carries = carries;
-            super::seats_own_arrival(&start, &arrival_as(ordered)).map(str::to_owned)
+            super::sessions_own_arrival(&start, &arrival_as(ordered)).map(str::to_owned)
         };
         let most = 1024;
         let (widest, wider) = ("A".repeat(32), "A".repeat(33));
@@ -4551,7 +4554,7 @@ mod tests {
     // beside would start no arrival of it. The node's name comes
     // under the holds a cell's address does.
     #[test]
-    fn a_seats_own_arrival_may_name_the_node_of_the_room_it_left_and_no_other() {
+    fn a_sessions_own_arrival_may_name_the_node_of_the_machine_it_left_and_no_other() {
         let one = Done {
             session: "s1".to_owned(),
             started_before: None,
@@ -4563,7 +4566,7 @@ mod tests {
             };
             let mut start = super::arriving(QUEST, "tern", "skiff", &one, Some(&said));
             start.carries = carries;
-            super::seats_own_arrival(&start, &arrival_as(Some((by, why)))).map(str::to_owned)
+            super::sessions_own_arrival(&start, &arrival_as(Some((by, why)))).map(str::to_owned)
         };
         assert_eq!(
             judged("node@tern", "to spread load", false),
@@ -4634,9 +4637,7 @@ mod tests {
         assert_eq!(by("2026-12-05T12:05:00Z"), kestrel, "five minutes ahead");
         assert_eq!(
             by("2026-12-05T12:05:00.001Z"),
-            Err(of(
-                "is dated more than five minutes ahead of this machine's clock"
-            ))
+            Err(of("is dated more than five minutes ahead of skiff's clock"))
         );
         assert_eq!(by("soon"), Err(untold.clone()), "one of no time is no word");
         let lines = vec![
@@ -4655,9 +4656,7 @@ mod tests {
         ];
         assert_eq!(
             let_by("kestrel", lines, &asked),
-            Err(of(
-                "is dated more than five minutes ahead of this machine's clock"
-            )),
+            Err(of("is dated more than five minutes ahead of skiff's clock")),
             "where none lets it, the newest told says why"
         );
         let altered: [fn(&mut Value); 9] = [
@@ -4709,7 +4708,7 @@ mod tests {
         );
         let ospreys = format!(
             "the carry of {QUEST} from tern that the end that made skiff told of is dated \
-             more than five minutes ahead of this machine's clock"
+             more than five minutes ahead of skiff's clock"
         );
         assert_eq!(
             two("2026-12-05T09:00:00Z", "2026-12-05T12:06:00Z"),
@@ -5525,8 +5524,8 @@ mod tests {
         let said = last_said(&lines);
         assert!(
             said.contains(
-                "NAPS02 started on tern, but this machine's node stopped before it could see \
-                 them run"
+                "NAPS02 started on tern, but skiff's node stopped before it could see them \
+                 run"
             ),
             "the stop said, not a start that never ran: {said}"
         );
@@ -6728,12 +6727,9 @@ mod tests {
         );
     }
 
-    // A room's node carries on the person's carry of its seat to a room
-    // beside it, so a start that room refuses is the node's to answer:
-    // it runs the seat again where it was. Until 9 December 2026 the
-    // command ran the start itself and a refusal left the seat ended,
-    // its work in the handover «for the person's carry to start» (a
-    // lead's ruling and the steward's bar of that day).
+    // The node carries on the person's carry of a session too, so a
+    // start the machine carried to refuses is the node's to answer:
+    // it runs the session again where it was.
     #[test]
     fn a_persons_carry_the_node_carries_on_is_handed_to_it() {
         let mut realm = Realm {
@@ -6758,7 +6754,7 @@ mod tests {
         );
         let said = last_said(&lines);
         assert!(
-            said.contains("the node runs each again here") && !said.contains("ordered"),
+            said.contains("that node runs each again on skiff") && !said.contains("ordered"),
             "and the push says what the node does where nothing starts there, naming \
              no orderer, since the person asked: {said}"
         );
@@ -6911,7 +6907,7 @@ mod tests {
         assert!(
             said.contains(&format!("NAPS02 wasn't told: {STOPPED}"))
                 && said.contains("BUSY01")
-                && said.contains("this machine's node"),
+                && said.contains("skiff's node"),
             "its last line says which wasn't told, why, and who carries the one \
              told on: {said}"
         );
@@ -7637,7 +7633,7 @@ mod tests {
     // The same round: the done files a worker beside never said it
     // holds were named for every start, one seen to run there among
     // them, with the way to open it here again; and not at all where
-    // this machine's node stopped.
+    // the node of the machine carried from stopped.
     #[test]
     fn a_done_file_never_held_is_said_of_the_starts_still_silent_alone() {
         let beside = || {
@@ -7667,7 +7663,7 @@ mod tests {
         assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
         let said = last_said(&lines);
         assert!(
-            said.contains("this machine's node stopped before it could see them run")
+            said.contains("skiff's node stopped before it could see them run")
                 && said.contains("tern hasn't said it holds the done file of "),
             "a node that stops says what was never held too: {said}"
         );
@@ -7739,9 +7735,9 @@ mod tests {
         let said = last_said(&lines);
         assert!(
             said.starts_with(
-                "this machine's node stopped before tern said it holds the done file of \
-                 NAPS02 as it stands here, so no session was started there; each waits in \
-                 the handover here. Carry again once this machine's node is back, or "
+                "skiff's node stopped before tern said it holds the done file of NAPS02 as \
+                 it stands here, so no session was started there; each waits in the \
+                 handover here. Carry again once skiff's node is back, or "
             ),
             "the stop is this machine's, and so is what to wait for: {said}"
         );
@@ -8169,12 +8165,11 @@ mod tests {
         );
         assert!(realm.started.is_empty(), "nothing is started");
         let said = last_said(&lines);
-        // The node holds a done file as it brings its session back,
-        // for a minute and more, and the words named a carry alone
-        // (a reader's row of 9 December 2026).
+        // The node holds a done file as it brings its session back, for
+        // a minute and more, so the words name it beside a carry.
         let words = "BUSY01's done file is held by another carry, which starts it where it \
-                     goes or fails saying so, or by this machine's node as it brings that \
-                     session back here, so this carry goes no further";
+                     goes or fails saying so, or by skiff's node as it brings that session \
+                     back here, so this carry goes no further";
         assert!(said.contains(words), "{words}: {said}");
     }
 

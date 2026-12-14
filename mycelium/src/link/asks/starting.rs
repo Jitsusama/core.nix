@@ -185,13 +185,15 @@ impl Handing {
     /// its seat's own, since what mends the refusal differs: a carry
     /// is carried again, a seat's own waits on a person.
     fn refuse_unmarked(&self, ask: u64, opens: &str, what: &str, error: &str) {
-        let (here, room) = &self.named;
+        let (here, machine) = &self.named;
         let why = format!(
-            "its quest's handover can't be marked here as taken from {room} for {what}: \
+            "its quest's handover can't be marked here as taken from {machine} for {what}: \
              {error}"
         );
-        said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
-        let refused = Err(format!("{opens}{here} starts no arrival for {room}: {why}"));
+        said!("carry: refused an arrival {machine}, a sibling room, asked: {why}");
+        let refused = Err(format!(
+            "{opens}{here} starts no arrival for {machine}: {why}"
+        ));
         // A link that dropped meanwhile has nobody to answer.
         let _ = self.answering.send((ask, refused));
     }
@@ -218,7 +220,7 @@ impl From<String> for Unlet {
 
 /// Why a seat's own arrival isn't let.
 #[derive(Debug)]
-enum Unseated {
+enum NotItsOwn {
     /// By what the arrival says of itself, which its asker said and
     /// so may be told.
     Said(String),
@@ -442,8 +444,8 @@ impl<S: Store> End<S> {
             };
             match marked {
                 Ok(()) => {
-                    let room = &handing.named.1;
-                    said!("carry: let {room}, a sibling room, ask {arrival}");
+                    let machine = &handing.named.1;
+                    said!("carry: let {machine}, a sibling room, ask {arrival}");
                     handing.hand(ask, start).await;
                 }
                 Err(error) => handing.refuse_unmarked(ask, opens, what, &error),
@@ -499,7 +501,7 @@ impl<S: Store> End<S> {
     /// Where the room's end said it carries a seat's own arrival
     /// (`seats` in its hello), one its maker told of no carry that
     /// lets it is let on that maker's other word
-    /// ([`Self::let_as_a_seats_own`]), the log saying what the told
+    /// ([`Self::let_as_a_sessions_own`]), the log saying what the told
     /// carries missed beside it, and the mark is made on that word
     /// as on a told carry's: bounded by no hour and outliving it,
     /// until a person takes the quest back from that room here,
@@ -519,12 +521,12 @@ impl<S: Store> End<S> {
     /// ([`Self::asks_an_arrival`]), and of a node that can't be
     /// reached.
     fn answer_arrival(&self, ask: u64, start: Start) {
-        let (room, here) = (&self.other, &self.here);
+        let (machine, here) = (&self.other, &self.here);
         match self.arrival_let_by(&start) {
             Ok((arrival, marking)) => self.hand_on_marked(ask, start, arrival, marking),
             Err(Unlet { told: why, kept }) => {
                 let besides = kept.map(|kept| format!(", and {kept}")).unwrap_or_default();
-                said!("carry: refused an arrival {room}, a sibling room, asked: {why}{besides}");
+                said!("carry: refused an arrival {machine}, a sibling room, asked: {why}{besides}");
                 // Only to an end that reads the words: nothing was
                 // handed to this machine's node, so nothing started.
                 let opens = if self.said.seats {
@@ -532,7 +534,9 @@ impl<S: Store> End<S> {
                 } else {
                     ""
                 };
-                let refused = Err(format!("{opens}{here} starts no arrival for {room}: {why}"));
+                let refused = Err(format!(
+                    "{opens}{here} starts no arrival for {machine}: {why}"
+                ));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = self.answering.send((ask, refused));
             }
@@ -550,9 +554,9 @@ impl<S: Store> End<S> {
         &self,
         start: &Start,
     ) -> Result<(String, Marking), Unlet> {
-        let (room, here) = (&self.other, &self.here);
+        let (machine, here) = (&self.other, &self.here);
         if self.hears_a_proven_sibling() {
-            let asked = crate::carry::sibling_arrival(start, room, here).map_err(Unlet::from);
+            let asked = crate::carry::sibling_arrival(start, machine, here).map_err(Unlet::from);
             asked.and_then(|asked| {
                 // Read only for a proven room's whole arrival, so one
                 // refused sooner costs no read of what was told.
@@ -584,12 +588,12 @@ impl<S: Store> End<S> {
                         (word, false)
                     }
                     Err(untold) if self.said.seats => {
-                        match self.let_as_a_seats_own(places, start, &asked, taken_back) {
+                        match self.let_as_a_sessions_own(places, start, &asked, taken_back) {
                             Ok(word) => (format!("{word}; {untold}"), true),
-                            Err(Unseated::Said(why)) => {
+                            Err(NotItsOwn::Said(why)) => {
                                 return Err(format!("{untold}, and {why}").into());
                             }
-                            Err(Unseated::Kept(why)) => {
+                            Err(NotItsOwn::Kept(why)) => {
                                 let kept = Some(why);
                                 return Err(Unlet { told: untold, kept });
                             }
@@ -602,13 +606,13 @@ impl<S: Store> End<S> {
                 // taking back, looked for again as the mark is made;
                 // and the mark is made away from this link's work
                 // ([`Self::hand_on_marked`]).
-                let marking = places.marking(room, quest, taken_back, own);
+                let marking = places.marking(machine, quest, taken_back, own);
                 let arrival = format!("the arrival of {session} in {quest}, {word}");
                 Ok((arrival, marking))
             })
         } else {
             Err(Unlet::from(self.unproved_beside(format!(
-                "nothing proved it is {room}, neither the key this link came in by nor this \
+                "nothing proved it is {machine}, neither the key this link came in by nor this \
                  node's dial of a line of its SSH file"
             ))))
         }
@@ -618,7 +622,7 @@ impl<S: Store> End<S> {
     /// carried itself from the room at the other end, which the end
     /// that made this machine told of no carry for, or why none does.
     /// It is such an arrival by what it says
-    /// ([`crate::carry::seats_own_arrival`]): ordered by a cell, or
+    /// ([`crate::carry::sessions_own_arrival`]): ordered by a cell, or
     /// carried by that room's own node, to ease its machine or at
     /// the asking of a program on the machine that made it, and
     /// never marked the person's carry, so this machine's node starts
@@ -646,51 +650,51 @@ impl<S: Store> End<S> {
     /// read is none.
     ///
     /// What the arrival says too little of is told its asker
-    /// ([`Unseated::Said`]), and so is a taking back, read only once
+    /// ([`NotItsOwn::Said`]), and so is a taking back, read only once
     /// all else would have let it: a carry told before then is told
     /// the same. What this machine keeps, or couldn't
-    /// read, goes to its log alone ([`Unseated::Kept`]): told, it
+    /// read, goes to its log alone ([`NotItsOwn::Kept`]): told, it
     /// would say to a room beside which quests this machine holds
     /// and which its maker gave that room.
-    fn let_as_a_seats_own(
+    fn let_as_a_sessions_own(
         &self,
         places: &Places,
         start: &Start,
         asked: &crate::carry::SiblingArrival<'_>,
         taken_back: Option<jiff::Timestamp>,
-    ) -> Result<String, Unseated> {
-        let (room, here) = (&self.other, &self.here);
-        let cell = crate::carry::seats_own_arrival(start, asked).map_err(Unseated::Said)?;
+    ) -> Result<String, NotItsOwn> {
+        let (machine, here) = (&self.other, &self.here);
+        let cell = crate::carry::sessions_own_arrival(start, asked).map_err(NotItsOwn::Said)?;
         let quest = asked.arrives.quest;
-        let given = places.sibling_given(room, quest).map_err(|error| {
-            Unseated::Kept(format!(
-                "what the machine that made {here} said {room} was given can't be read: {error}"
+        let given = places.sibling_given(machine, quest).map_err(|error| {
+            NotItsOwn::Kept(format!(
+                "what the machine that made {here} said {machine} was given can't be read: {error}"
             ))
         })?;
         if !given {
-            return Err(Unseated::Kept(format!(
-                "{here} keeps no word of the machine that made it that {room} was given {quest}"
+            return Err(NotItsOwn::Kept(format!(
+                "{here} keeps no word of the machine that made it that {machine} was given {quest}"
             )));
         }
         let shared = hyphae::shared_in_its_own_right(&places.ledgers(), quest)
-            .map_err(|error| Unseated::Kept(format!("{quest}'s ledger can't be read: {error}")))?;
+            .map_err(|error| NotItsOwn::Kept(format!("{quest}'s ledger can't be read: {error}")))?;
         if !shared {
-            return Err(Unseated::Kept(format!(
+            return Err(NotItsOwn::Kept(format!(
                 "{here} shares none of {quest} itself, so it starts no seat of it"
             )));
         }
         if let Some(at) = taken_back
-            && !places.given_by_hand_since(room, quest)
+            && !places.given_by_hand_since(machine, quest)
         {
-            return Err(Unseated::Said(format!(
-                "{here} took {quest} back from {room} at {at} (mycelium unshare --from), and \
-                 no person has given {room} that quest on {here} since (mycelium share \
-                 {quest} --to {room})"
+            return Err(NotItsOwn::Said(format!(
+                "{here} took {quest} back from {machine} at {at} (mycelium unshare --from), and \
+                 no person has given {machine} that quest on {here} since (mycelium share \
+                 {quest} --to {machine})"
             )));
         }
         Ok(format!(
             "its seat's own, which it says {cell} ordered, on the word of the machine that \
-             made this one that {room} was given that quest"
+             made this one that {machine} was given that quest"
         ))
     }
 

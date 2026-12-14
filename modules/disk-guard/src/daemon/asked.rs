@@ -125,9 +125,8 @@ impl Guard {
         // A clear that found nothing inside its folder ran no pass to end
         // the telling, and its disk would say it clears until the next.
         // Before a pass that failed ends the step, which writes no
-        // status after: no case holds that order, the one failure left
-        // to a pass here being its disk's room refusing to read, which
-        // none can stage.
+        // status after: the one failure left to a pass here is its
+        // disk's room refusing to read.
         self.end_survey(tick, "clear", surveyed);
         ended?;
         Ok(true)
@@ -340,7 +339,7 @@ impl Guard {
             let Some(watched) = self.watched.get(&device) else {
                 continue;
             };
-            let space = crate::sys::space(&watched.path)?;
+            let space = self.space(&watched.path)?;
             let thresholds = Thresholds::new(&self.config.bands, space.total);
             let here: Vec<Offer> = offers
                 .iter()
@@ -474,7 +473,7 @@ impl Guard {
                 continue;
             };
             let band = watched.band;
-            let space = crate::sys::space(&watched.path)?;
+            let space = self.space(&watched.path)?;
             let thresholds = Thresholds::new(&self.config.bands, space.total);
             let here: Vec<Offer> = inside
                 .iter()
@@ -529,7 +528,7 @@ impl Guard {
             (Some((_, store)), Some(watched)) if store == device => watched.path.clone(),
             _ => return Err(format!("no garbage is collected on {}", path.display())),
         };
-        let space = crate::sys::space(&mount).map_err(|error| error.to_string())?;
+        let space = self.space(&mount).map_err(|error| error.to_string())?;
         let thresholds = Thresholds::new(&self.config.bands, space.total);
         let mut here = self.generation_offers(tick);
         here.extend(self.garbage_offers(tick));

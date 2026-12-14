@@ -36,16 +36,46 @@ Every page Joel opens from this machine comes from one server,
   as it then stands. A reason that changes again within ten seconds of
   the last change told is held back, so a daemon failing two ways in
   turn moves the line at most that often, and is told once the ten
-  seconds have passed if a try still ends for it. A daemon that takes
-  the connection and says nothing ends no try, as a socket systemd holds
-  does while its unit fails or hangs: once it has been silent five
-  seconds, every tab is told `broken` with "the daemon took the
-  connection and hasn't answered", since the watch first broke, or since
-  then where it hadn't. The try waits on, and the answer that comes at
-  last brings `live`. A feed may name another time than the five
-  seconds, in milliseconds as `silent` in the server's config
-  ([`src/config.rs`][config]); the module writes none, and the server's
-  own tests do.
+  seconds have passed if a try still ends for it. A daemon that answers
+  and then fails, try after try, is shown live and broken in turn, which
+  is what it is, each break since the first while it comes within ten
+  seconds of the watch coming live, however long the daemon was away
+  before it answered or takes to come back. A watch that stays live
+  ten seconds has mended, and its next break is an outage of its own.
+  A daemon can also hold a try for ever and end none, as a socket
+  systemd holds does while its unit fails or hangs: one whose backlog is
+  full takes no connection, and one that takes it may say nothing. Once
+  a try has waited five seconds for either, every tab
+  is told `broken`, with "the daemon's socket hasn't taken the
+  connection" or "the daemon took the connection and hasn't answered",
+  since the watch first broke, or since then where it hadn't. The try
+  waits on, and the answer that comes at last brings `live`. Every
+  watch's tries are timed on one clock, a thread made as the server
+  starts ([`src/clock.rs`][clock]): a machine that can give it none
+  fails the server's start, saying so, and no try makes a thread. A
+  timer stopped while it rings stays stopped. A ring that panics is said
+  once on standard error, as "local-sites dropped the timer of the watch
+  of `<kind>` on the feed `<feed>`, whose ring panicked" and the
+  panic's words, and that timer is dropped until the watch's next try
+  sets it, while the clock times every other. Once it serves, the
+  server still takes a thread for each connection, for each watch's
+  follower and for each ask asked once (a get, a list, a health), and
+  where the machine gives none it says so and ends nothing: the
+  connection is answered 503, "the sites' server has no thread to
+  answer on"; the watch's tabs are told `broken`, "the sites' server has
+  no thread to follow the daemon on", and the clock asks again every two
+  seconds while a tab reads it; the ask is answered `unavailable`, "the
+  sites' server has no thread to ask the daemon on". An ask asked once
+  waits on its thread for as long as its daemon's socket takes no
+  connection, since nothing here can give a connect up, so sixteen may
+  wait on one feed's daemon at a time and the next is answered
+  `unavailable` at once, "too many asks already wait on the daemon". A
+  feed may name another time than the five seconds, from half a second
+  to two minutes, as `silent` in milliseconds beside its socket in
+  `jitsusama.local-sites.feeds`. The server refuses a time outside those
+  as it starts ([`src/config.rs`][config]) and the module as a machine
+  is evaluated; core's feeds name none, since no daemon here has been
+  timed past five seconds.
 
 What holds it together:
 
@@ -175,7 +205,10 @@ What holds it together:
    [`heads.nix`][heads], which `heads-are-the-kits` holds to the kit's
    head, or, once it is named in `redrawn` there, to the head that
    replaces it: the mark's line with the way home and the keys, the
-   title, one sentence, and at the foot the page's one status. A page is
+   title, one sentence, and at the foot the page's one status, with its
+   list of keys written `<dialog class="keypanel" id="keys" autofocus>`,
+   so the list holds focus itself when it opens (the kit's README says
+   how). A page is
    named there in the change that redraws it, which takes it off
    `AT_REST_STILL` in `live_page.py` too. The gate fails while a page core
    mounts on the realm workstation in
@@ -212,6 +245,7 @@ host whose feed the reader trusts. Deploying it stays outside core.
 
 [baresheet]: ../theme/web/bare-sheet.sh
 [checks]: ./checks.nix
+[clock]: ./src/clock.rs
 [config]: ./src/config.rs
 [daemons]: ../../docs/daemons.md
 [disk]: ./disk.nix

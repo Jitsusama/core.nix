@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { registerGuardian } from "../../../lib/guardian/register.ts";
 import { startSession } from "./support/mesh.ts";
 
 describe("mesh_wait", () => {
@@ -38,5 +39,53 @@ describe("mesh_wait", () => {
 		expect(started.tools.get("mesh_wait")?.description).toContain(
 			"or that it no longer waits. It shows in the launcher's Needs You",
 		);
+	});
+
+	// A check runs later with no call of its own, so a guard reads it
+	// here or never: each place the tool takes one is a place read.
+	it("takes a check only where the guards read one", async () => {
+		const started = await startSession();
+		const tool = started.tools.get("mesh_wait") as unknown as {
+			parameters: { properties: Record<string, { properties?: object }> };
+		};
+		const places = Object.entries(tool.parameters.properties)
+			.filter(([, at]) => at.properties && "check" in at.properties)
+			.map(([name]) => name);
+		type Heard = (
+			event: unknown,
+			ctx: unknown,
+		) => Promise<{ reason?: string } | undefined>;
+		const heard: Heard[] = [];
+		registerGuardian(
+			{
+				on: (name: string, handler: Heard) => {
+					if (name === "tool_call") heard.push(handler);
+				},
+			} as never,
+			{ detect: () => true, parse: (c) => c, review: async () => undefined },
+		);
+
+		const refusals = await Promise.all(
+			places.map((name) =>
+				heard[0]?.(
+					{
+						type: "tool_call",
+						toolCallId: "w",
+						toolName: "mesh_wait",
+						input: { [name]: { check: "true" } },
+					},
+					{ hasUI: true },
+				),
+			),
+		);
+
+		expect(places.length, "the tool takes a check somewhere").toBeGreaterThan(
+			0,
+		);
+		expect(
+			refusals.map((refused, at) =>
+				refused?.reason?.includes(`Its ${places[at]} check is one a guard`),
+			),
+		).toEqual(places.map(() => true));
 	});
 });

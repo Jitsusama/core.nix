@@ -34,13 +34,20 @@ that is awesome" (2026-11-11).
   core's local-sites module rebuilds the home, its `llms.txt` and every
   page's strip within a second of the record changing. Write the whole
   record to a file beside it and rename it over, so the builder never
-  reads it half written; a record it can't read keeps the last build. A
-  row it can't read, one with no path, name or kind, or of a kind that is
-  none of the six, is left out alone while the rest are built, so a site
-  missing from the home is looked for in the builder's log,
-  `journalctl --user -u local-sites-home`, which names the row and says
-  why. A turned-down or settled site moves to the home's Kept for
-  Reference, below the rest.
+  reads it half written. A record it can't open, or one with no row it
+  can read, fails the build and says why in one line: the last home
+  still serves where one was built, and where none was, one is built
+  of the rows a machine declares. A single row it can't read is left
+  out while the rest are built, most often one with no path, name or
+  kind, of a kind that is none of the six, with `pages` that are
+  neither an object nor null, or with a page that is one of the home's
+  own files. So a
+  site missing from the home is looked for in the builder's own line,
+  which names the row and says why: in
+  `journalctl --user -u local-sites-home` for a build the record's
+  change began, and in the switch's output for one a switch ran. A
+  turned-down or settled site moves to the home's Kept for Reference,
+  below the rest.
 - **A live site's row is declared with it.** For a live site (system,
   network, mycelium or code, on a machine that serves it),
   what the home says of it comes from `jitsusama.local-sites.rows` in
@@ -87,6 +94,39 @@ that is awesome" (2026-11-11).
   tested by Nix and fed by its daemon (`modules/local-sites/README.md`).
   A dated record or a mock is written once and stays in the folder as it
   was written, with no core change, so a quick one stays quick.
+
+## A Page Built Away From His Machine
+
+Most pages for him are now built by a session on another machine, which
+has neither his home nor the kit's folder. Three sessions each found this
+alone in one night:
+
+- **The kit is in the store.** No `~/.local/share/jitsusama/web/` stands
+  there. The theme's web kit and the sites' kit are built folders named
+  `web-kit` and `local-sites-kit`: `ls -d /nix/store/*-web-kit` and
+  `ls -d /nix/store/*-local-sites-kit/kit`, or built from core's tree,
+  which gives the one that matches what's on main.
+- **Serve it as his home would to judge it.** In a scratch folder: the
+  site's folder with the web kit copied in as `kit/`, fonts included, and
+  `local-sites/kit/` at the root holding the sites' kit, then any static
+  server on loopback. A link into the store in place of a copy answers
+  403 at his home, so copy.
+- **Prove the faces loaded before judging type.** A browser that drew a
+  fallback passes or fails every probe that measures letters on the wrong
+  letters, and names placed by eye collide once the real faces draw them.
+  Ask `document.fonts` for each face the page sets; a page whose faces
+  didn't load isn't judged.
+- **It crosses as an archive.** The site's own files at the archive's top
+  level, with its size and its sha256, handed to a session at his home,
+  which copies the kit in, adds the row and reads the page as served.
+- **The served page isn't the page that was sent.** The home's builder
+  writes the strip into `index.html`, a few hundred bytes after the skip
+  link, so the file's sum differs and the first screen stands a line
+  lower. Run the first screen's probe with the strip in place, or ask
+  for the served bytes and probe those.
+- **A page that says how things stand names its one source**, so the
+  session that lays it again tomorrow builds it from rows and never
+  edits its words (`situations.md`, A Page That Says How Things Stand).
 
 ## One Home for Every Thing
 

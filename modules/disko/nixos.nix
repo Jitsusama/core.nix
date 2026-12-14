@@ -209,14 +209,23 @@ in
             The GiB in no chunk under which a night that packs the root's
             metadata chunks packs those over 40% full too, up to 70% full.
             With that much or more in no chunk as a step up to 40% full is
-            about to start, read again after a wait for someone, it stops
-            at chunks 40% full, since the fuller a chunk, the more is
-            written to hand back what it holds empty. Null packs up to 70%
-            full whatever is in no chunk. 0 never packs the fuller chunks,
-            and neither does a room no larger than a night wants in no
-            chunk before it packs at all: a tenth of the disk, 50 GiB at
-            the most. A disk that stops at 40% may begin packing each
-            night and find little to move, which is how it rests.
+            about to start, read again after a wait for someone or a step
+            run, it stops at chunks 40% full, since the fuller a chunk, the
+            more is written to hand back what it holds empty. A reading
+            after a step that finds less than a night wants before it
+            packs sends the night to the data chunks, as one after a wait
+            does, whatever is set here: every night reads before each
+            further step. A night sent there packs no more, so a disk
+            that rests just above what a night wants before it packs may
+            be packed a step a night, and one sent there after a step
+            that failed otherwise than for want of room ends failed.
+            Null packs up to 70% full while what a night wants before it
+            packs is in no chunk. 0 never
+            packs the fuller chunks, and neither does a room no larger than
+            a night wants in no chunk before it packs at all: a tenth of
+            the disk, 50 GiB at the most. A disk that stops at 40% may
+            begin packing each night and find little to move, which is how
+            it rests.
           '';
         };
       };

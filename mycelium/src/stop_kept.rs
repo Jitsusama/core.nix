@@ -1,14 +1,15 @@
-//! A stop the person said, kept on a room: what is asked of a room's
-//! stops folder, the record it keeps there, and how an ask ended.
+//! A stop the person said, kept on a worker machine: what is asked of
+//! its stops folder, the record it keeps there, and how an ask ended.
 //!
 //! A person stops their agents by a word said where they work. The
 //! tool that hears it writes a record of each stop into a folder that
-//! every session on that machine reads before it goes on. A room is
-//! another machine, with a folder of its own. Until 10 December 2026
-//! the one road for a record onto a room was a command run there as
-//! the person's, and a room whose launcher runs commands as another
-//! account than its node's could begin none: a stop said at home held
-//! no session on any room. So a room's node keeps the record itself
+//! every session on that machine reads before it goes on. A worker
+//! machine is another machine, with a folder of its own. The one
+//! other road for a record onto it is a command run there as the
+//! person's, and a worker machine whose launcher runs commands as
+//! another account than its node's can begin none: a stop said where
+//! the person works would hold no session there. So a worker
+//! machine's node keeps the record itself
 //! ([`crate::wire::Request::Stops`]), for one asker alone, the machine
 //! that made it, as it lays a brake ([`crate::wire::Request::Stays`]).
 //!
@@ -21,11 +22,11 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// A stop's record asked kept or dropped on a room
+/// A stop's record asked kept or dropped on a worker machine
 /// ([`crate::wire::Request::Stops`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Asked {
-    /// The room whose stops folder it is.
+    /// The worker machine whose stops folder it is.
     pub machine: String,
     /// What is asked of that folder.
     pub act: Act,
@@ -35,7 +36,7 @@ pub struct Asked {
     pub from: Option<String>,
 }
 
-/// What is asked of a room's stops folder.
+/// What is asked of a worker machine's stops folder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Act {
@@ -66,8 +67,8 @@ impl Act {
     }
 
     /// Why no node takes this, where its id is none a file is named
-    /// by or its record is more than a room keeps: read by each node
-    /// it reaches, before the id is said in any log.
+    /// by or its record is more than a worker machine keeps: read by
+    /// each node it reaches, before the id is said in any log.
     #[must_use]
     pub fn untaken(&self) -> Option<String> {
         if !is_an_id(self.id()) {
@@ -88,10 +89,10 @@ pub const NO_ID: &str = "a stop's id is 1 to 200 letters, digits, `.` and `-`, t
 /// The longest id, which with `.json` after it still names a file.
 const ID_LONGEST: usize = 200;
 
-/// Whether `id` is one a room names a record's file by: letters,
-/// digits, `.` and `-` alone, so it holds no slash and is one name in
-/// one folder, and no `.` first, so it is neither `..` nor a name the
-/// node stages a record under.
+/// Whether `id` is one a worker machine names a record's file by:
+/// letters, digits, `.` and `-` alone, so it holds no slash and is
+/// one name in one folder, and no `.` first, so it is neither `..`
+/// nor a name the node stages a record under.
 #[must_use]
 pub fn is_an_id(id: &str) -> bool {
     let letters = id.bytes();
@@ -103,10 +104,10 @@ pub fn is_an_id(id: &str) -> bool {
             .all(|letter| letter.is_ascii_alphanumeric() || letter == b'.' || letter == b'-')
 }
 
-/// What a room keeps of a stop: what a session there reads of one, and
-/// no more. Any other field is refused by its name, never dropped: a
-/// field dropped unseen could be the one that narrows a stop or lifts
-/// it.
+/// What a worker machine keeps of a stop: what a session there reads
+/// of one, and no more. Any other field is refused by its name, never
+/// dropped: a field dropped unseen could be the one that narrows a
+/// stop or lifts it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Record {
@@ -134,10 +135,11 @@ pub struct Record {
     /// When whatever asked sent this copy, in milliseconds since 1970
     /// by its own clock. An id stands again after it was resumed, a
     /// copy in the same words as the first, and an ask that went
-    /// unanswered may land after one sent since: so a room's node
-    /// writes no copy over one of its id sent later, and the copies
-    /// end as they were sent in whatever order they land. A copy
-    /// that says none asks no order, as one a hand keeps.
+    /// unanswered may land after one sent since: so a worker
+    /// machine's node writes no copy over one of its id sent later,
+    /// and the copies end as they were sent in whatever order they
+    /// land. A copy that says none asks no order, as one a hand
+    /// keeps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sent: Option<u64>,
 }
@@ -176,28 +178,30 @@ pub struct Resumed {
     pub by: Option<String>,
 }
 
-/// How many records a room's folder holds, every one counted, the
-/// resumed with the standing, before a keep of an id not there takes
-/// away the resumed record sent longest ago. What asks resumes a
-/// stop by keeping its record again, and each session there reads
-/// every record in the folder before it goes on, so left alone the
-/// folder grows with every stop ever said and resumed. A record kept
-/// in the place of one of its id counts nothing.
+/// How many records a worker machine's folder holds, every one
+/// counted, the resumed with the standing, before a keep of an id not
+/// there takes away the resumed record sent longest ago. What asks
+/// resumes a stop by keeping its record again, and each session there
+/// reads every record in the folder before it goes on, so left alone
+/// the folder grows with every stop ever said and resumed. A record
+/// kept in the place of one of its id counts nothing.
 pub const MAKES_ROOM_AT: usize = 256;
 
-/// The most records a room's folder holds where none of them says
-/// it was resumed, past which a keep of an id not there is refused.
-/// A stop that stands is never taken away for another, so only this
-/// guards the room's one disk: at a record's most it is 128 MiB.
-/// Short of it a stop the person said is kept, however many stand.
+/// The most records a worker machine's folder holds where none of
+/// them says it was resumed, past which a keep of an id not there is
+/// refused. A stop that stands is never taken away for another, so
+/// only this guards the worker machine's one disk: at a record's most
+/// it is 128 MiB. Short of it a stop the person said is kept, however
+/// many stand.
 pub const MOST_RECORDS: usize = 4096;
 
-/// The field a room's node writes into each record it keeps: the
-/// machine that had it kept, as its link's key proved it, so a
-/// record says which road laid it. No asker says it.
+/// The field a worker machine's node writes into each record it
+/// keeps: the machine that had it kept, as its link's key proved it,
+/// so a record says which road laid it. No asker says it.
 pub const CARRIED_FROM: &str = "carried_from";
 
-/// The fields a room keeps of a stop, as a refusal lists them.
+/// The fields a worker machine keeps of a stop, as a refusal lists
+/// them.
 const KEPT: &str = "id, shadow, said_by, where, words, reaches, resumed and sent";
 
 /// The most of a field's name a refusal shows: it is the asker's word.
@@ -206,20 +210,20 @@ const NAME_SHOWN: usize = 40;
 impl Record {
     /// The most bytes of a record as it crosses, which is this record
     /// written as one line of JSON. It crosses as one line of a link
-    /// that every other ask of its room shares, and each session on
-    /// the room reads every record its folder holds before it goes
-    /// on, so a record of any length would hold both for as long as
-    /// it is.
+    /// that every other ask of its machine shares, and each session
+    /// on that machine reads every record its folder holds before it
+    /// goes on, so a record of any length would hold both for as long
+    /// as it is.
     pub const MOST_BYTES: usize = 32 * 1024;
 
     /// The record `said` words, a JSON object.
     ///
     /// # Errors
     ///
-    /// Why a room keeps none of it: it is no object, it holds a field
-    /// a room doesn't keep, which is named, a field is of another
-    /// shape than a room keeps it in, its id names no file, or it is
-    /// longer than a room keeps.
+    /// Why a worker machine keeps none of it: it is no object, it
+    /// holds a field that machine doesn't keep, which is named, a
+    /// field is of another shape than that machine keeps it in, its
+    /// id names no file, or it is longer than that machine keeps.
     pub fn read(said: &str) -> Result<Self, String> {
         let no_record =
             |error: &dyn std::fmt::Display| format!("this is no stop's record: {error}");
@@ -258,7 +262,7 @@ impl Record {
         }
     }
 
-    /// Why this is more than a room keeps, where it is
+    /// Why this is more than a worker machine keeps, where it is
     /// ([`Self::MOST_BYTES`]).
     fn too_long(&self) -> Option<String> {
         let most = Self::MOST_BYTES;
@@ -273,60 +277,61 @@ impl Record {
     }
 }
 
-/// How a stop's record asked kept or dropped on a room ended
-/// ([`crate::wire::Response::Stops`]).
+/// How a stop's record asked kept or dropped on a worker machine
+/// ended ([`crate::wire::Response::Stops`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Answered {
-    /// The room asked.
+    /// The worker machine asked.
     pub machine: String,
     /// How it ended.
     pub ended: Ended,
 }
 
-/// How an ask of a room's stops folder ended, each told apart by a
-/// word and a status ([`Self::word`], [`Self::status`]), since what
-/// asks holds the stop itself and asks again by which it was.
+/// How an ask of a worker machine's stops folder ended, each told
+/// apart by a word and a status ([`Self::word`], [`Self::status`]),
+/// since what asks holds the stop itself and asks again by which it
+/// was.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Ended {
-    /// The record stands in the room's folder, renamed into place and
-    /// the folder synced.
+    /// The record stands in the worker machine's folder, renamed into
+    /// place and the folder synced.
     Kept,
-    /// No record of that id stands in the room's folder.
+    /// No record of that id stands in the worker machine's folder.
     Dropped,
     /// The ask was put nowhere that could act on it: no node here
-    /// answered, no link reaches the room now, or the room's end
+    /// answered, no link reaches the worker machine now, or its end
     /// couldn't ask its node. The record is as it was.
     Unreached {
         /// Why.
         why: String,
     },
-    /// The ask was put to the room's link, or to a node, and never
-    /// answered, or answered by what is no ending of it, so the
-    /// record may be kept or dropped or as it was; or the room did
-    /// what was asked and couldn't sync its folder after, so it may
-    /// not stand after a power cut. An ask is safe made again: a
-    /// record kept twice is the same bytes, and one dropped twice is
-    /// as gone.
+    /// The ask was put to the worker machine's link, or to a node,
+    /// and never answered, or answered by what is no ending of it, so
+    /// the record may be kept or dropped or as it was; or the worker
+    /// machine did what was asked and couldn't sync its folder after,
+    /// so it may not stand after a power cut. An ask is safe made
+    /// again: a record kept twice is the same bytes, and one dropped
+    /// twice is as gone.
     Unknown {
         /// Why.
         why: String,
     },
-    /// The ask reached the machine it names and was judged there
-    /// and not done, for what asking again wouldn't mend: the record
-    /// is none a room keeps, the one of its id there was sent later,
-    /// its folder is full of stops that stand, or it couldn't be
-    /// written or taken away. That machine answered, so it is in
+    /// The ask reached the machine it names and was judged there and
+    /// not done, for what asking again wouldn't mend: the record is
+    /// none a worker machine keeps, the one of its id there was sent
+    /// later, its folder is full of stops that stand, or it couldn't
+    /// be written or taken away. That machine answered, so it is in
     /// reach, and the record of that id there is as it was.
     Refused {
         /// Why, on one line.
         why: String,
     },
-    /// The ask was refused on the asker's own machine before any
-    /// link was tried, so it says nothing of whether the machine it
-    /// names is in reach: the record is none a room keeps, the asker
-    /// isn't the person, or the node there takes no such ask from
-    /// it. Asking again the same way ends the same.
+    /// The ask was refused on the asker's own machine before any link
+    /// was tried, so it says nothing of whether the machine it names
+    /// is in reach: the record is none a worker machine keeps, the
+    /// asker isn't the person, or the node there takes no such ask
+    /// from it. Asking again the same way ends the same.
     Unasked {
         /// Why, on one line.
         why: String,
@@ -339,11 +344,12 @@ pub enum Ended {
         /// Why, on one line.
         why: String,
     },
-    /// The room's node keeps no stops folder: its start told it of
-    /// none, and the one its account would read isn't there.
+    /// The worker machine's node keeps no stops folder: its start
+    /// told it of none, and the one its account would read isn't
+    /// there.
     NoFolder,
-    /// A node on the way, or either end of the room's link, is from
-    /// before this ask.
+    /// A node on the way, or either end of the worker machine's link,
+    /// is from before this ask.
     TooOld {
         /// What it said.
         why: String,
@@ -405,7 +411,7 @@ impl Ended {
     }
 }
 
-/// What a room that keeps no stops folder is said with.
+/// What a worker machine that keeps no stops folder is said with.
 pub const NO_FOLDER: &str = "its node was told of no stops folder as it started, and the one \
                              its own account would read isn't there";
 
@@ -422,11 +428,11 @@ pub const AN_OLDER_END_CANNOT: &str = "keep or drop a stop's record";
 pub const AN_OLDER_LINK_CARRIES_NO: &str = "a stop's record";
 
 /// The stops folder a node told of none keeps a stop's record in
-/// ([`Asked`]): `pineapple/stops` in its account's state
-/// home, where the tool that hears the person's stops keeps its own,
-/// and only where that stands as a folder already. The node never
-/// makes it: a folder it made would be one no session there reads.
-/// It is for rooms made before their unit named the folder
+/// ([`Asked`]): `pineapple/stops` in its account's state home, where
+/// the tool that hears the person's stops keeps its own, and only
+/// where that stands as a folder already. The node never makes it: a
+/// folder it made would be one no session there reads. It is for
+/// worker machines made before their unit named the folder
 /// (`MYCELIUM_STOPS`), whose image lays a link there to the folder
 /// their sessions read; the link is followed.
 #[must_use]
@@ -449,13 +455,13 @@ mod tests {
 
     use super::*;
 
-    /// Why a room keeps none of `said`.
+    /// Why a worker machine keeps none of `said`.
     fn unkept(said: &Value) -> String {
         Record::read(&said.to_string()).expect_err("no record a room keeps")
     }
 
     #[test]
-    fn a_record_is_read_from_the_eight_fields_a_room_keeps_each_but_its_id_left_out_or_null() {
+    fn a_record_is_read_from_the_eight_fields_a_machine_keeps_each_but_its_id_left_out_or_null() {
         let whole = json!({
             "id": "slack-C1-1.000000", "shadow": false, "said_by": "U1",
             "where": {"link": "https://chat.example/1", "thread": "1.000000"},
@@ -491,7 +497,7 @@ mod tests {
     }
 
     #[test]
-    fn a_field_a_room_doesnt_keep_is_refused_by_its_name_and_never_dropped() {
+    fn a_field_a_worker_machine_doesnt_keep_is_refused_by_its_name_and_never_dropped() {
         assert_eq!(
             unkept(&json!({"id": "stop-1", "narrowed_to": ["one quest"]})),
             "a room keeps no field \"narrowed_to\" of a stop: it keeps id, shadow, said_by, \
@@ -674,10 +680,10 @@ mod tests {
         );
     }
 
-    // A room made before its unit named its stops folder is laid a
-    // link in its node's state home to the folder its sessions read.
-    // A node that made the folder where none stood would keep records
-    // no session there reads, and say each was kept.
+    // A worker machine made before its unit named its stops folder is
+    // laid a link in its node's state home to the folder its sessions
+    // read. A node that made the folder where none stood would keep
+    // records no session there reads, and say each was kept.
     #[test]
     fn a_stops_folder_a_node_is_told_nothing_of_is_one_that_stands_already_and_never_made() {
         let dir = tempfile::tempdir().expect("a temporary folder");

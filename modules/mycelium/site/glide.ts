@@ -1,7 +1,9 @@
 // The map going in to a cell and back out: the view glides from where it is
 // to where it is going, eased so it neither starts nor stops at a jerk, and
-// is there at once where the reader asks for less motion. Nothing else on
-// the page moves by itself.
+// is there at once where the reader asks for less motion. One step is one
+// glide: asked again for the view it is already going to, a glide goes on
+// as it was, since one begun again from where it stands slows and starts
+// anew, which reads as a stutter. Nothing else on the page moves by itself.
 
 import { still } from "./page.ts";
 import { between, type View, WHOLE } from "./view.ts";
@@ -15,6 +17,8 @@ const LATE_MS = 80;
 /** The view the map is drawn in, and the glide between two views under way. */
 class Glide {
   #view: View = WHOLE;
+  /** Where the glide under way is going. */
+  #to: View | undefined;
   #frame: number | undefined;
   #late: number | undefined;
   readonly #draw: (settled: boolean) => void;
@@ -51,18 +55,28 @@ class Glide {
     }
     globalThis.clearTimeout(this.#late);
     this.#late = undefined;
+    this.#to = undefined;
   }
 
-  /** Glides the view to `to`, drawing each frame, the last one settled. */
+  /**
+   * Glides the view to `to`, drawing each frame, the last one settled. A glide already on
+   * its way there goes on as it was.
+   */
   to(to: View): void {
+    const at = (view: View): boolean => view.z === to.z && view.dx === to.dx && view.dy === to.dy;
+    if (this.#to !== undefined && at(this.#to)) {
+      return;
+    }
     const from = this.#view;
     const began = performance.now();
     this.#end();
-    if (still()) {
+    // Where it already is, there is nothing to glide through: it is drawn at rest at once.
+    if (still() || at(from)) {
       this.#view = to;
       this.#draw(true);
       return;
     }
+    this.#to = to;
     const frame = (): void => {
       const share = Math.min(1, (performance.now() - began) / GLIDE_MS);
       const eased = share < 0.5 ? 2 * share * share : 1 - (-2 * share + 2) ** 2 / 2;

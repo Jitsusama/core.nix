@@ -11,8 +11,6 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use serde::Deserialize as _;
-
 use super::woven::{self, Woven};
 use super::{
     ASKED_MOST, Builds, Cell, EventLine, Is, MACHINES, Mycelium, Network, Places, Shape, Share,
@@ -20,13 +18,14 @@ use super::{
 };
 use crate::receptor::{self, Counts, Source};
 use crate::swarm::{self, Standing};
-use crate::wire::Maker;
 
 mod begun;
 mod read;
+mod session;
 
 pub(crate) use begun::begun;
 pub use read::{Reach, read, read_here, read_roomed};
+use session::session_cell;
 
 impl Mycelium {
     /// The mycelium of `realm` that the node's `teams`, `sessions` and
@@ -665,186 +664,6 @@ fn events_of<'a>(session: &'a Value, cell: &'a Cell) -> impl Iterator<Item = Eve
                 title: text("title")?,
             })
         })
-}
-
-/// The cell that started `session`, by its address, and where that was
-/// read: the book of its machine's node, as its record says, else the
-/// orchestrator its record names, each only where it is an address and
-/// none the session goes by, in any case, as no cell starts itself. Only the book's is
-/// a node's word; the orchestrator is the session's own. A starter is
-/// said by the address it was named by, not followed through what it is
-/// called since.
-fn started_by(session: &Value) -> Option<(String, &'static str)> {
-    let address = |field: &str| {
-        session[field]
-            .as_str()
-            .filter(|said| crate::forage::is_address(said) && !goes_by(session, said))
-            .map(str::to_owned)
-    };
-    address("started_by")
-        .map(|by| (by, "book"))
-        .or_else(|| address("orchestrated_by").map(|by| (by, "presence")))
-}
-
-/// Whether `session` goes by `said`, in any case: its address, or one
-/// more its presence names.
-fn goes_by(session: &Value, said: &str) -> bool {
-    let own = session["address"].as_str();
-    let also = session["presence"]["addresses"].as_array();
-    own.is_some_and(|own| own.eq_ignore_ascii_case(said))
-        || also.is_some_and(|all| {
-            all.iter()
-                .filter_map(Value::as_str)
-                .any(|one| one.eq_ignore_ascii_case(said))
-        })
-}
-
-/// Who asked for `session`'s cell, as its record names them: a cell by
-/// an address none the session goes by, as no cell asks for itself, or
-/// the person. A cell's address is said upper-cased, as a tie says
-/// one and as every harness writes one; a cell's own name and its
-/// `started_by` are said as written, so a reader compares the three
-/// without regard to case. It is not followed through what else that
-/// cell is called, which only that cell's session says. What the
-/// record says that reads as no maker is none, so a later build's
-/// shape costs the cell this word alone. It is read
-/// out of a value already made, which keeps the last of a key said
-/// twice: the record is a node's own writing, from a session it read
-/// key by key, and a node writes no key twice.
-fn made_by(session: &Value) -> Option<Box<Maker>> {
-    said_as_a_maker(session, "made_by")
-}
-
-/// Who the node that counted `session`'s start found asking it, as
-/// its record names them, read and said as [`made_by`] is: a cell by
-/// an address none the session goes by, upper-cased, or the person.
-/// It is that node's reading, where a maker is the asker's own word,
-/// so a cell says it beside its maker and never in its place.
-fn asked_by(session: &Value) -> Option<Box<Maker>> {
-    said_as_a_maker(session, "asked_by")
-}
-
-/// What `session`'s record says under `word` in a maker's shape, as
-/// [`made_by`] tells.
-fn said_as_a_maker(session: &Value, word: &str) -> Option<Box<Maker>> {
-    let maker = Maker::or_none(&session[word]).ok().flatten()?;
-    match maker {
-        Maker::Cell(address) if goes_by(session, &address) => None,
-        Maker::Cell(address) => Some(Box::new(Maker::Cell(address.to_ascii_uppercase()))),
-        Maker::Person => Some(Box::new(Maker::Person)),
-    }
-}
-
-/// A session record as a cell, or none for one that has ended.
-fn session_cell(session: &Value) -> Option<Cell> {
-    let standing = Standing::of_cell(session)?;
-    let text = |field: &str| session[field].as_str().map(str::to_owned);
-    // A tree saying no repository, or neither branch nor commit, is passed
-    // over, as nothing could name the network it shares.
-    let mut trees: Vec<Tree> = session["presence"]["trees"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|tree| Tree::deserialize(tree).ok())
-        .filter(|tree| tree.network().is_some())
-        .collect();
-    // Held for each of ten thousand cells, so no room is kept spare.
-    trees.shrink_to_fit();
-    // The networks of the trees it shares are added once they are known,
-    // since most trees are one cell's own and naming each costs room.
-    let networks = session["groups"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        // A tree's network is made only of the trees its cells hold, and a
-        // folder's of the folders they share, so a group named as either
-        // is passed over: a tree's by its shape, and a folder's as one
-        // holding a colon, which a folder's key does and no mesh group
-        // can (`group::check`).
-        .filter(|group| {
-            !group.contains(':')
-                && Shape::of_group(group).is_some_and(|shape| !matches!(shape, Shape::Tree))
-        })
-        .map(str::to_owned)
-        .collect();
-    let title = swarm::title(session).to_owned();
-    let started_by = started_by(session);
-    // What its record says its holder counts, where that is a number a
-    // holder could count: anything else is not known.
-    let joined = (session["joined"].as_u64()).and_then(|joined| u32::try_from(joined).ok());
-    Some(Cell {
-        kind: "cell",
-        name: text("address")?,
-        is: Is::Session,
-        id: text("id"),
-        also: also(session),
-        window: super::Window::of(session, &title),
-        title: Some(title),
-        standing: Some(standing.counted()),
-        doing: standing.doing(session).map(Box::from),
-        asks: session["wants"]["said"].as_str().map(str::to_owned),
-        asked: session["wants"]["asked"].as_str().and_then(asked_whole),
-        repo: session["presence"]["repo"].as_str().map(Box::from),
-        subjects: Subjects::kept(subjects(&session["presence"]["subjects"])),
-        usage: Usage::of(session),
-        leads: Vec::new(),
-        machine: text("machine"),
-        // A record cut for a lane reading another's says when it began
-        // in place of its id (`node::worker::cells`); a record with an
-        // id says its start by it alone, as `since` on a whole record
-        // moves with every change of state.
-        since: match session["id"].as_str() {
-            Some(id) => begun(id),
-            None => text("since"),
-        },
-        quest: text("quest"),
-        doubles: None,
-        started_by_from: started_by.as_ref().map(|(_, from)| *from),
-        started_by: started_by.map(|(by, _)| by),
-        made_by: made_by(session),
-        asked_by: asked_by(session),
-        joined,
-        unjoined_since: (session["unjoined_since"].as_str())
-            .filter(|_| joined == Some(0))
-            .map(Box::from),
-        plan: session
-            .get("doing")
-            .filter(|doing| doing.is_object())
-            .cloned(),
-        mission: crate::mesh::mission::kept(&session["mission"]),
-        cwd: session["presence"]["cwd"].as_str().map(Box::from),
-        state: None,
-        busy: None,
-        runs: None,
-        counts: None,
-        wanted: None,
-        builds: None,
-        trees,
-        shares: super::shares_of(&session["presence"]),
-        networks,
-        woven: None,
-    })
-}
-
-/// Each address `session`'s presence says it goes by beside its own
-/// and the end of its id, which a cell is found by without them: of
-/// those its presence is judged by ([`crate::forage::judged_by`]), so
-/// a cell is found by no address a worker may take, and a presence
-/// can't make its cell weigh on its reader. A session says first the
-/// address it is named by, its newest, then its older ones in the
-/// order it took them up and the end of its id last, so of more than
-/// are kept the oldest are let go. In the owner's realm on 11
-/// December 2026 one session of 129 said more, 106.
-fn also(session: &Value) -> Box<[Box<str>]> {
-    let own = session["address"].as_str();
-    let id = session["id"].as_str().unwrap_or_default();
-    let ends = crate::record::own_address(id);
-    crate::forage::judged_by(id, &session["presence"]["addresses"])
-        .into_iter()
-        .filter(|other| Some(other.as_str()) != own && !ends.eq_ignore_ascii_case(other))
-        .map(String::into_boxed_str)
-        .collect()
 }
 
 /// The networks each session leads, by its id, as each team names its

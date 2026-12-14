@@ -12,6 +12,8 @@ subject, each a module of it:
   its session's record. One in its shape is kept whole, each side of
   every bound of its five keys; one in any other shape costs its
   session the mission alone, the judging saying the way it failed,
-  the first of them, in words that name its key; a line holds no
-  character the node's log would escape; and a key written twice is
-  read by its last value.
+  the first of them, in words that name its key; a key written
+  twice is read by its last value; and the judging says no line on
+  the thread that calls it, whether of a mission a presence says or
+  of one in a record read again. Its `mission/` holds the cases of
+  the characters a line may not hold, each refused by its kind.

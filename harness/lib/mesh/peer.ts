@@ -33,10 +33,8 @@ import { sameProcess } from "../core/process/process.ts";
 import type { LeavingFrom } from "../internal/carry/room-takes.ts";
 import type { TickedOwner } from "../internal/process-ticks.ts";
 import type { Mission } from "../internal/quest/fields/mission.ts";
-import type { Orchestration } from "../internal/quest/fields/orchestration.ts";
 import type { Served } from "../internal/quest/fields/serves.ts";
 import { type Doing, readDoing } from "../internal/quest/sessions/doing.ts";
-import { scrubSecrets } from "../internal/secrets/secrets.ts";
 import type { SaidCode } from "../internal/session/code.ts";
 import { recentEvents, type SessionEvent } from "../internal/session/events.ts";
 import type { SaidFooter } from "../internal/session/footer.ts";
@@ -69,7 +67,6 @@ import type { Look } from "./looks/looks.ts";
 import type { Listener } from "./message.ts";
 import type { MoveOff, Moving } from "./moving.ts";
 import { hubTakesNone } from "./need-route.ts";
-import { cutWhole, oneLine } from "./one-line.ts";
 import {
 	type FenceKind,
 	joinedWithin,
@@ -88,17 +85,21 @@ import {
 import { type Code, codeToSay } from "./presence-code.ts";
 import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
-import { personToSay } from "./presence-person.ts";
+import { personToSay, spokeKept, spokeNow } from "./presence-person.ts";
+import { liveRoles, type Roles } from "./presence-roles.ts";
 import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
 import { type Strip, stripToSay } from "./presence-strip.ts";
+import { type SaidToDo, toDosNow, toDosToSay } from "./presence-to-dos.ts";
+import { waitsToSay } from "./presence-waits.ts";
 import { heldTreesOf } from "./scope.ts";
 import { type Sense, sensesIn } from "./sense.ts";
-import { DETAIL_CHARS, type StepDetail, stepName } from "./step.ts";
+import { type StepDetail, stepName } from "./step.ts";
 import type { Stop } from "./stop.ts";
 import { ownedPrefixes, subjectsOf } from "./subjects.ts";
 import { carriedUsage, type SessionUsage } from "./usage.ts";
+import type { WaitingItem } from "./waiting.ts";
 import {
 	shownFirst,
 	type Want,
@@ -175,6 +176,17 @@ export interface Peer {
 	 * person rather than through its orchestrator or another steward.
 	 */
 	readonly stewards?: string;
+	/**
+	 * Whether the steward it goes by is one it fell to, its quests
+	 * naming none: told what it lays for the person, and no more.
+	 */
+	readonly stewardFell?: boolean;
+	/**
+	 * The stewards live sessions name, where its quests name none and
+	 * they name more than one: it takes none of them, and its tools
+	 * say why nobody was told.
+	 */
+	readonly stewardClash?: readonly string[];
 	/**
 	 * The address of the orchestration its quest heads, whether this
 	 * session plays the role or another on the quest does; a hub from use
@@ -262,8 +274,8 @@ export interface Peer {
 	setMoving(moving: Moving | undefined): void;
 	/** Say the move waiting is off rather than made, and why. */
 	callOffMove(off: MoveOff): void;
-	/** Say a person has written in its session; it stays said. */
-	setDriven(): void;
+	/** Say a person has written in its session, and when; it stays said. */
+	setDriven(at?: number): void;
 	/** Say whether it is its person's own window, where that changed. */
 	setOwnWindow(own: boolean): void;
 	/**
@@ -321,6 +333,11 @@ export interface Peer {
 	 * has none (see Presence's `looks`).
 	 */
 	setLooks(looks: readonly Look[]): void;
+	/**
+	 * Say what it has waiting on the person, as its quest's file
+	 * keeps them, at once (see Presence's `toDos`).
+	 */
+	setToDos(items: readonly WaitingItem[]): void;
 	/**
 	 * Say what code it runs and whether it follows its install, at once,
 	 * in place of what it said before (see Presence's `code`).
@@ -528,85 +545,10 @@ function doingOf(
 	return doing ? { doing } : {};
 }
 
-/** The most jobs a presence says its session waits on. */
-const MOST_WAITS = 12;
-
-/**
- * The jobs a session waits on as its presence says them, which every
- * peer and node reads: the first MOST_WAITS, each label with its
- * credentials put out of sight, on one line and no longer than a
- * step's detail, since a shell job's label is its command as typed.
- */
-function waitsToSay(waits: readonly JobWait[]): readonly JobWait[] {
-	return waits.slice(0, MOST_WAITS).map((wait) => ({
-		...wait,
-		label: cutWhole(oneLine(scrubSecrets(wait.label).text), DETAIL_CHARS),
-	}));
-}
-
 /** A presence's title field, when there is a title to say. */
 function titled(title: string | undefined): { title?: string } {
 	return title ? { title } : {};
 }
-
-/**
- * What a peer says of the orchestrations it is in: the orchestrator its
- * quest answers to, and the one it heads, which only the session signing
- * with the orchestrating quest's address does. That is the session that
- * had the quest first, since a later one leaves the address to it (see
- * address.ts), so two sessions on one orchestrating quest never both
- * play the role. And the person's steward above it, apart from both.
- */
-export function orchestrationRoles(
-	orchestration: Orchestration,
-	signature: string | undefined,
-): Roles {
-	const heads = orchestration.heads
-		? questAddress(orchestration.heads)
-		: undefined;
-	return {
-		...(orchestration.by
-			? { orchestratedBy: questAddress(orchestration.by) }
-			: {}),
-		...(heads && heads === signature ? { orchestrates: heads } : {}),
-		...(orchestration.steward
-			? { stewardedBy: questAddress(orchestration.steward) }
-			: {}),
-	};
-}
-
-/**
- * The roles, with the steward kept only while a live session other than
- * this one signs with its address, as yieldsTo reads a signature. Read
- * from the quests alone, a steward whose window closed would keep every
- * quest below it off the person's launcher, and sends to it would reach
- * nobody; counting any session that answers to the address would keep
- * one that only ran the steward's quest earlier, which carries nothing.
- * The signature is each peer's own word, trusted here as yieldsTo trusts
- * it: a session of the person's that wrongly signs as the steward keeps
- * questions off his launcher until it stops.
- */
-export function withLiveSteward(
-	roles: Roles,
-	live: readonly Presence[],
-	session: string,
-): Roles {
-	const steward = roles.stewardedBy;
-	if (steward === undefined) return roles;
-	const there = live.some(
-		(one) => one.session !== session && heldBy(one) === steward,
-	);
-	if (there) return roles;
-	const { stewardedBy: _absent, ...rest } = roles;
-	return rest;
-}
-
-/** What a peer's presence says of the orchestrations it is in. */
-export type Roles = {
-	readonly orchestratedBy?: string;
-	readonly orchestrates?: string;
-	readonly stewardedBy?: string;
-};
 
 /**
  * Whether a presence names the process and host this peer runs in: the
@@ -692,9 +634,9 @@ export function localPeer(at: Surroundings): Peer {
 			: undefined;
 	// Words a person wrote stay in its log, whichever process holds it,
 	// and a log rolled over into a fresh one is the same conversation,
-	// which holds none of them: so it is read from the presence it
-	// carries on from too, and passes to no other session.
-	let driven = before?.driven === true;
+	// which holds none: so that and when they wrote is read from the
+	// presence it carries on from too, and passes to no other session.
+	let spoke = spokeKept(before);
 	// What the person said in it of themselves is a dated state, which
 	// stands through a start until they say otherwise in it.
 	let person = at.presences.of(at.session)?.person;
@@ -796,12 +738,15 @@ export function localPeer(at: Surroundings): Peer {
 	};
 	let receiver: Receiver = { addresses, worksOn: "", owns: [] };
 	let roles: Roles = {};
+	// As its presence says them: without a steward it only fell to.
+	let saidRoles: Roles = {};
 	// Kept beside the roles rather than in them, since the roles are said
 	// in the presence and this is for the peer's own sends.
 	let questHeads: string | undefined;
 	// Kept beside the roles too: whether its own quest is the person's
 	// steward, which ends the person's path here.
 	let stewards: string | undefined;
+	let stewardClash: readonly string[] = [];
 	let quest: string | undefined;
 	let questInfo: QuestInfo | undefined;
 	let mission: Mission | undefined;
@@ -919,6 +864,8 @@ export function localPeer(at: Surroundings): Peer {
 	// Never carried either: whoever keeps the looks says them again as
 	// the session starts and on each tick of their clock.
 	let looks: readonly SaidLook[] | undefined;
+	// Never carried either: whoever keeps what waits says it at a start.
+	let toDos: readonly SaidToDo[] = [];
 	// Never carried either: the code that loads says what it is as the
 	// session starts (lib/internal/session/code.ts).
 	let code: Code | undefined;
@@ -997,6 +944,8 @@ export function localPeer(at: Surroundings): Peer {
 				"looks",
 				ended ? [] : (looks ?? []).filter((look) => !kept(look.at)),
 			),
+			// Its loaded quest's: none ended, none of a quest kept home.
+			...listed("toDos", toDosNow(toDos, quest, Boolean(ended) || home)),
 			// An ended session runs nothing, whatever it last said.
 			...(code && !ended ? { code } : {}),
 			...listed(
@@ -1017,7 +966,7 @@ export function localPeer(at: Surroundings): Peer {
 				? {}
 				: titled(title)),
 			...(at.terminal ? { terminal: at.terminal } : {}),
-			...roles,
+			...saidRoles,
 			...(signsSince ? { signsSince: signsSince.since } : {}),
 			...(workspace ? { workspace } : {}),
 			...(questInfo ? { questInfo } : {}),
@@ -1039,7 +988,7 @@ export function localPeer(at: Surroundings): Peer {
 			...(repo ? { repo } : {}),
 			...(moving ? { moving } : {}),
 			...(moveOff ? { moveOff } : {}),
-			driven,
+			...spoke,
 			// An ended session takes nothing, a turn or otherwise.
 			...(ownWindow && !ended ? { ownWindow: true as const } : {}),
 			// An ended session is shown in no window.
@@ -1130,16 +1079,19 @@ export function localPeer(at: Surroundings): Peer {
 			owns: ownsWith(work.owns, kept),
 			...(work.hears ? { hears: work.hears } : {}),
 		};
-		roles = withLiveSteward(
-			// By the address it holds, so one signing as itself for a node's
-			// word still says it orchestrates what is put to that address.
-			orchestrationRoles(
-				work.orchestration,
-				heldBy({ session: at.session, addresses }),
-			),
+		// By the address it holds, so one signing as itself for a node's
+		// word still says it orchestrates what is put to that address.
+		({
+			said: saidRoles,
+			roles,
+			clash: stewardClash,
+		} = liveRoles(
+			work.orchestration,
+			heldBy({ session: at.session, addresses }),
 			live,
 			at.session,
-		);
+			counted !== undefined,
+		));
 		questHeads = work.orchestration.heads
 			? questAddress(work.orchestration.heads)
 			: undefined;
@@ -1260,7 +1212,7 @@ export function localPeer(at: Surroundings): Peer {
 			return moving;
 		},
 		get driven() {
-			return driven;
+			return spoke.driven;
 		},
 		get ownWindow() {
 			return ownWindow;
@@ -1282,6 +1234,12 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		get stewards() {
 			return stewards;
+		},
+		get stewardFell() {
+			return roles.stewardedBy !== saidRoles.stewardedBy;
+		},
+		get stewardClash() {
+			return stewardClash;
 		},
 		get quest() {
 			return quest;
@@ -1329,6 +1287,10 @@ export function localPeer(at: Surroundings): Peer {
 					!questKeptHome(at.records.quests, look.quest),
 			);
 			looks = looksToSay(said);
+			publish();
+		},
+		setToDos(next) {
+			toDos = toDosToSay(next);
 			publish();
 		},
 		setCode(next) {
@@ -1451,9 +1413,9 @@ export function localPeer(at: Surroundings): Peer {
 			moveOff = off;
 			publish();
 		},
-		setDriven() {
-			if (driven) return;
-			driven = true;
+		setDriven(at) {
+			if (spoke === spokeNow(spoke, at)) return;
+			spoke = spokeNow(spoke, at);
 			publish();
 		},
 		setOwnWindow(own) {

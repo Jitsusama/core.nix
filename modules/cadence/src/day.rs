@@ -35,7 +35,8 @@ pub struct Day {
 pub struct Measure {
     /// Its figure's key, or, with `*` in place of whose it is, each one's:
     /// `code.*.long-files` holds `code.core.long-files`, a repository's,
-    /// and `launcher.keys.late.on.*` holds a screen's, as `DP-4@60Hz`.
+    /// and `launcher.keys.late.on.*` holds a screen's, as `DP-4@60Hz`. A
+    /// key ending `.on.*` is each screen's of the figure before it.
     pub key: &'static str,
     /// Which of the loop's axes it reads: resources, time to done,
     /// quality, polish and the others the loop's research names.
@@ -60,6 +61,9 @@ const UPDATES: &str = "journalctl -u update-to-main.service over the day";
 /// The launcher's share of keys past the bar on each screen, or pair of
 /// screens, by `speed::launcher`'s `DP-4@60Hz+eDP-1@120Hz`.
 const SCREENS: &str = "launcher.keys.late.on.*";
+
+/// How a key ends whose measure is each screen's, or pair of screens'.
+const ON_A_SCREEN: &str = ".on.*";
 
 /// Screens as a note says them: `DP-4@60Hz+eDP-1` as "DP-4 at 60 Hz and
 /// eDP-1".
@@ -105,7 +109,9 @@ impl Measure {
             None => self.says.to_owned(),
             // A disk is whose by its mount, which reads as where, not whose.
             Some(mount) if mount.starts_with('/') => format!("{} at {mount}", self.says),
-            Some(screens) if self.key == SCREENS => format!("{} on {}", self.says, on(screens)),
+            Some(screens) if self.key.ends_with(ON_A_SCREEN) => {
+                format!("{} on {}", self.says, on(screens))
+            }
             Some(whose) => format!("{whose}'s {}", self.says),
         }
     }
@@ -262,6 +268,17 @@ const MEASURES: &[Measure] = &[
         bar: Some(50.0),
         floor: 5.0,
     },
+    // Each screen's median apart: the day's own moves with the screen he
+    // was at, so it's held to its bar and a screen's to its own days.
+    Measure {
+        key: "launcher.keys.presented.on.*",
+        axis: "responsiveness",
+        evidence: LAUNCHER,
+        says: "a key's median time in the launcher, key to frame",
+        unit: " ms",
+        bar: None,
+        floor: 5.0,
+    },
     Measure {
         key: "launcher.keys.late",
         axis: "responsiveness",
@@ -289,6 +306,15 @@ const MEASURES: &[Measure] = &[
         says: "a daemon's change's median time in the launcher, line to frame",
         unit: " ms",
         bar: Some(50.0),
+        floor: 5.0,
+    },
+    Measure {
+        key: "launcher.changes.presented.on.*",
+        axis: "responsiveness",
+        evidence: LAUNCHER,
+        says: "a daemon's change's median time in the launcher, line to frame",
+        unit: " ms",
+        bar: None,
         floor: 5.0,
     },
     Measure {

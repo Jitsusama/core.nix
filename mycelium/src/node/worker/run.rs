@@ -116,7 +116,7 @@ fn asking<S: Store>(
     client: (i32, Option<u64>),
     asked: Running,
 ) -> Result<(Shared<S>, Run), String> {
-    let Running { on: room, command } = asked;
+    let Running { on: named, command } = asked;
     if command.is_empty() {
         return Err("nothing to run: name a command".to_owned());
     }
@@ -170,9 +170,9 @@ fn asking<S: Store>(
             session.address
         ));
     }
-    if let Some((lacks, could_be)) = sprout::lacking(shared, &room, sprout::Asks::Run)? {
+    if let Some((lacks, could_be)) = sprout::lacking(shared, &named, sprout::Asks::Run)? {
         return Err(format!(
-            "{room:?} is no room beside {} that a run here may name, since {lacks}, so \
+            "{named:?} is no room beside {} that a run here may name, since {lacks}, so \
              {hold} runs nothing there: {could_be}",
             shared.machine
         ));
@@ -180,11 +180,11 @@ fn asking<S: Store>(
     // Who asked, where and for which quest: the record of runs keeps
     // the command, as it keeps any run's.
     said!(
-        "{} in {hold} asks a run on {room} for {quest}",
+        "{} in {hold} asks a run on {named} for {quest}",
         session.address
     );
     let work = Work {
-        needs: vec![Need::Machine(room)],
+        needs: vec![Need::Machine(named)],
         prefers: Vec::new(),
         tolerates: Vec::new(),
         may_wait: false,

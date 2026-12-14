@@ -1,6 +1,7 @@
-//! What `mycelium sprout` takes, what of it a worker socket is
-//! named, and what it says of a node from before a sprout said
-//! nobody attends its session, or what it tolerates.
+//! What `mycelium sprout` takes, what refuses it before a socket is
+//! asked, what of it a worker socket is named, and what it says of a
+//! node from before a sprout said nobody attends its session, or
+//! what it tolerates.
 
 use std::io;
 use std::path::PathBuf;
@@ -111,6 +112,14 @@ pub(super) struct Sprouting {
     pub(super) words: Vec<String>,
 }
 
+/// What refuses `--once` where the sprout is asked of the node's own
+/// socket, which this command sends no name.
+pub(super) fn once_names_none() -> io::Error {
+    let why = "--once names a sprout a worker's session asks, which the node's own socket \
+               takes no name for";
+    io::Error::new(io::ErrorKind::InvalidInput, why)
+}
+
 /// What `mycelium sprout --unattended` says where the node it asked is
 /// from before a sprout said nobody attends its session, at either
 /// socket: that node refused the whole ask, so nothing began, and the
@@ -155,6 +164,21 @@ pub(super) fn below_before_unattended(ask: &serde_json::Value, answer: &serde_js
         && refused
             .and_then(|why| why.strip_prefix(NO_SUCH_ASK))
             .is_some_and(|why| why.starts_with(": unknown field `unattended`"))
+}
+
+/// What refuses the sprout `asked` in `realm` before either socket
+/// is asked, as a call asked wrongly: the word `--quest` was given,
+/// where it is no quest's id, said in the option's own name; or the
+/// taints it says it tolerates, where they are more or longer than a
+/// sprout may name ([`mycelium::sprout::keys_refused`]), said as a
+/// node says it, since a node from before that bound judges nothing
+/// of them.
+pub(super) fn asked_wrongly(asked: &Sprouting, realm: &str) -> Option<io::Error> {
+    let quest = asked.quest.as_deref();
+    let quest = quest.and_then(|quest| mycelium::sprout::a_quests_id(quest, "--quest", None).err());
+    quest
+        .or_else(|| mycelium::sprout::keys_refused(&asked.tolerates, realm))
+        .map(super::asked_wrongly_by)
 }
 
 /// What `mycelium sprout --tolerate` says where the node it asked is

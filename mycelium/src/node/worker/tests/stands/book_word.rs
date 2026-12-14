@@ -20,8 +20,8 @@ use crate::store::memory::Memory;
 // once, as the book's.
 #[tokio::test(start_paused = true)]
 async fn a_lead_nobody_answers_to_that_is_the_books_only_cell_is_told_as_the_books() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     started_alone(&shared, "LONE01");
     lists(&shared, &holdings, &[], Some("LONE01"));
@@ -76,8 +76,8 @@ async fn a_notice_says_the_books_word_is_an_askers_or_a_carrys_of_each_line_that
         ),
     ];
     for (shape, line) in lines {
-        let room = tempfile::tempdir().expect("a temporary folder");
-        let shared = super::super::reads::room(room.path(), None);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = super::super::reads::worker_machine(dir.path(), None);
         let holdings = Holdings::default();
         kept(&shared, line);
         hangs_up(&shared, &holdings, Some("LEAD01"));

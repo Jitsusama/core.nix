@@ -657,6 +657,61 @@ fn status_says_a_pass_at_work_beside_the_one_before() {
     );
 }
 
+// A last pass that gave way says what to, as its line in the journal
+// does: «stopped» alone reads as the guard's own stop.
+#[test]
+fn status_says_what_its_last_pass_gave_way_to() {
+    let machine = Machine::new();
+    let now = wall();
+    let mut written: serde_json::Value =
+        serde_json::from_str(&status(now - 60.0, "filling")).unwrap();
+    written["heartbeat"] = now.into();
+    written["last"]["end"] = "stopped".into();
+    written["last"]["gave_way"] = "/builds grown short of room".into();
+    write_file(&machine.env.status, &written.to_string());
+    let (code, out, _) = machine.run("status");
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        out.contains("filling · stopped, giving way to /builds grown short of room · freed"),
+        "what the last pass gave way to: {out}"
+    );
+}
+
+// A pass stopped or failed before its measure took what it took, and
+// its row says so: «freed 0 B» alone read as a pass that cleared nothing.
+#[test]
+fn status_says_what_its_last_pass_took_and_never_measured() {
+    let machine = Machine::new();
+    let now = wall();
+    let mut written: serde_json::Value =
+        serde_json::from_str(&status(now - 60.0, "filling")).unwrap();
+    written["heartbeat"] = now.into();
+    let says = |written: &serde_json::Value| {
+        write_file(&machine.env.status, &written.to_string());
+        let (code, out, _) = machine.run("status");
+        assert_eq!(code, 0, "{out}");
+        out
+    };
+    let before = says(&written);
+    assert!(
+        !before.contains("unmeasured"),
+        "a status from before a pass said so told of some unmeasured: {before}"
+    );
+    written["last"]["unmeasured"] = 0.into();
+    let none = says(&written);
+    assert!(
+        !none.contains("unmeasured"),
+        "a pass that said nothing unmeasured: {none}"
+    );
+    written["last"]["freed"] = 0.into();
+    written["last"]["unmeasured"] = (512_u64 << 20).into();
+    let some = says(&written);
+    assert!(
+        some.contains("freed 0 B · took 512.0 MiB as listed, unmeasured"),
+        "what the last pass took and never measured: {some}"
+    );
+}
+
 #[test]
 fn status_says_what_a_second_version_guard_says_in_words() {
     let machine = Machine::new();

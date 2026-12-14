@@ -7,7 +7,10 @@
 //! another build than the one it runs, it asks the `mycelium` named
 //! there which build an end started now would run as. Where that
 //! isn't this end's, or it doesn't say, the end ends, for its dialler
-//! to start the new one.
+//! to start the new one. It keeps what it ended for, so the end
+//! started next can tell where that ending changed nothing.
+
+mod ended;
 
 use std::env;
 use std::ffi::{OsStr, OsString};
@@ -23,8 +26,15 @@ use std::time::Duration;
 
 use tokio::io::AsyncReadExt as _;
 
+use ended::Ended;
+pub use ended::keep_in;
+
 /// How often a far end looks at what is installed.
 const LOOK_EVERY: Duration = Duration::from_secs(60);
+
+/// The longest an end stays that was started as the build the end
+/// before it ran as, before it ends for the same build again.
+const STAYS_MOST: Duration = Duration::from_secs(3600);
 
 /// How long the search path's `mycelium` is given to say what it runs
 /// as, each time it is asked.
@@ -195,32 +205,54 @@ async fn said_among(
     told(&answer).ok_or(Unsaid::NoPath)
 }
 
-/// Waits until a build other than `running` is installed, and says
-/// which: the search path names another, and the `mycelium` it names
-/// doesn't say that an end started now would run as `running`. Never,
-/// where this process can't say what it runs.
+/// Waits until a build other than `running` is installed, says which
+/// in the log and keeps that it ends for it: the search path names
+/// another, and the `mycelium` it names doesn't say that an end
+/// started now would run as `running`. Never, where this process
+/// can't say what it runs.
 ///
 /// A search path may name a program that starts another build, as a
 /// made machine's does once its node takes one: read alone, such a path
 /// names another build than any end there runs, and each end would end
-/// a minute in, for good (6 December 2026). So the program is asked, at
-/// each look while the path names another, and the end stands for as
-/// long as it says this end's own build. One that says another names
-/// the build installed; one that says nothing, as a build from before
-/// the word, leaves the path's reading to stand, and the end ends for
-/// what the path names, the log saying it wasn't told and why.
-pub async fn replaced(running: Option<PathBuf>) -> PathBuf {
+/// a minute in, for good. So the program is asked, at each look while
+/// the path names another, and the end stands for as long as it says
+/// this end's own build. One that says another names the build
+/// installed; one that says nothing, as a build from before the word,
+/// leaves the path's reading to stand, and the end ends for what the
+/// path names, the log saying it wasn't told and why.
+pub async fn replaced(running: Option<PathBuf>) {
     let Some(running) = running else {
         return std::future::pending().await;
     };
     let named = || installed(env::var_os("PATH").as_deref());
-    replaced_as(&running, named, said).await
+    let before = ended::kept();
+    let found = replaced_as(&running, named, said, before.as_ref()).await;
+    if let Err(error) = ended::keep(&Ended::after(before.as_ref(), &running, &found)) {
+        said!(
+            "mycelium: what this end ends for wasn't kept ({error}), so the end started \
+             next can't tell whether it was started as this build again"
+        );
+    }
+    said!(
+        "{} is installed now, so this link ends for it",
+        found.display()
+    );
 }
 
 /// As [`replaced`], by what `named` reads of the search path at each
 /// look and what `says` hears of its program, asked only at a look
-/// where the path names another build than `running`.
-async fn replaced_as<N, S, F>(running: &Path, mut named: N, mut says: S) -> PathBuf
+/// where the path names another build than `running`, and by what
+/// the end `before` this one kept as it ended. Where that one ran as
+/// `running` and ended for the build this one hears installed,
+/// ending changed nothing: the log says so once, with what mends it,
+/// and this end stays ([`stays_after`]) for as long as each look
+/// hears that same build, ending at once for any other.
+async fn replaced_as<N, S, F>(
+    running: &Path,
+    mut named: N,
+    mut says: S,
+    before: Option<&Ended>,
+) -> PathBuf
 where
     N: FnMut() -> Option<PathBuf>,
     S: FnMut() -> F,
@@ -231,14 +263,16 @@ where
     // A look may start a program now, so looks missed while this
     // process was held aren't made up one after another.
     looking.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let began = tokio::time::Instant::now();
+    let mut said_so = false;
     loop {
         looking.tick().await;
         let Some(named) = newer(running, named()) else {
             continue;
         };
-        match says().await {
-            Ok(said) if said == running => {}
-            Ok(said) => return said,
+        let found = match says().await {
+            Ok(said) if said == running => continue,
+            Ok(said) => said,
             Err(why) => {
                 said!(
                     "mycelium: the search path names {}, another build than this end \
@@ -246,15 +280,48 @@ where
                      as ({why}), so it is taken as installed",
                     named.display()
                 );
-                return named;
+                named
             }
+        };
+        let Some(times) = before.and_then(|before| before.again(running, &found)) else {
+            return found;
+        };
+        let stays_for = stays_after(times);
+        if began.elapsed() >= stays_for {
+            return found;
+        }
+        if !std::mem::replace(&mut said_so, true) {
+            said!(
+                "mycelium: this end runs {}, as the end before it did that ended for {}, \
+                 so what starts an end of this link names that build itself, whatever the \
+                 search path names, and ending for it again changes nothing: this end \
+                 stays {} min from its start before it does. Have the link key's command, \
+                 or the program that starts this end, name {}",
+                running.display(),
+                found.display(),
+                stays_for.as_secs() / 60,
+                found.display()
+            );
         }
     }
+}
+
+/// How long an end stays from its start before it ends again for the
+/// build the `times` ends before it, in a row, ran as it does and
+/// ended for: two looks after one, twice that after each more, and
+/// [`STAYS_MOST`] at the most. Ending sooner changes nothing, since
+/// what starts the next end names this build again; staying for good
+/// would keep an end from ever running what a mended key names.
+fn stays_after(times: u32) -> Duration {
+    let looks = 2_u32.checked_pow(times).unwrap_or(u32::MAX);
+    LOOK_EVERY.saturating_mul(looks).min(STAYS_MOST)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    mod stays;
 
     /// How long a test gives a stand-in it wrote a moment ago to say:
     /// longer than an end gives, since a loaded machine starts one
@@ -343,7 +410,7 @@ mod tests {
             }))
         };
         let started = tokio::time::Instant::now();
-        let ended = replaced_as(&taken, || Some(image()), says);
+        let ended = replaced_as(&taken, || Some(image()), says, None);
         let newer = tokio::time::timeout(LOOK_EVERY * 30, ended).await;
         assert_eq!(newer.ok(), Some(next.clone()), "the build it says now");
         assert_eq!(started.elapsed(), LOOK_EVERY * 3, "at the third look");
@@ -354,6 +421,7 @@ mod tests {
             &taken,
             || Some(image()),
             || std::future::ready(Ok(taken.clone())),
+            None,
         );
         let stands = tokio::time::timeout(LOOK_EVERY * 30, stands).await;
         assert!(stands.is_err(), "it ended for {stands:?}");
@@ -374,7 +442,7 @@ mod tests {
                 Ok(said)
             }
         };
-        let ended = replaced_as(&taken, || Some(image()), says);
+        let ended = replaced_as(&taken, || Some(image()), says, None);
         let newer = tokio::time::timeout(LOOK_EVERY * 30, ended).await;
         assert_eq!(newer.ok(), Some(next.clone()), "the build it says at last");
         assert_eq!(
@@ -389,7 +457,7 @@ mod tests {
         assert_eq!(crate::lines::said(), [""; 0], "nothing said until now");
         let started = tokio::time::Instant::now();
         let says = || std::future::ready(Err(Unsaid::Late(SAID_WITHIN)));
-        let ended = replaced_as(&taken, || Some(image()), says);
+        let ended = replaced_as(&taken, || Some(image()), says, None);
         let newer = tokio::time::timeout(LOOK_EVERY * 30, ended).await;
         assert_eq!(newer.ok(), Some(image()), "the build its path names");
         assert_eq!(started.elapsed(), LOOK_EVERY, "at its first look");
@@ -437,7 +505,7 @@ mod tests {
             }))
         };
         let started = tokio::time::Instant::now();
-        let ended = replaced_as(&taken, named, says);
+        let ended = replaced_as(&taken, named, says, None);
         let newer = tokio::time::timeout(LOOK_EVERY * 30, ended).await;
         assert_eq!(
             newer.ok(),

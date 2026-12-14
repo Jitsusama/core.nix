@@ -9,7 +9,7 @@
  */
 
 import { isAbsolute, join, relative, sep } from "node:path";
-import { hiddenHome, machineHidden } from "./fence-hidden.ts";
+import { FENCE_HIDDEN, hiddenHome, machineHidden } from "./fence-hidden.ts";
 import {
 	NAMED_HOME_DEPTH,
 	namedRepositoryHomes,
@@ -305,6 +305,42 @@ export function foldersMadeFirst(
 		...hiddenWithin(hidden),
 		...CACHES_WITHIN.filter((cache) => cache.endsWith("/")),
 	].map((path) => join(home, path.replace(/\/$/, "")));
+}
+
+/**
+ * The machine's own folder rows that lie where a command may write:
+ * those of `hidden` the package's list doesn't name, below a hidden
+ * entry of the home folder and outside every read-only path. A row at
+ * the home's top, or in an entry the person browses, is left: the home
+ * is read-only to a command, and a browsed entry to every session but
+ * the one working in it. A row's place not yet there is otherwise a
+ * command's to make: a file there, or a link, stops every fenced
+ * session until it is taken away outside the fence
+ * (`fence-hidden.ts`), and a folder made after a command began isn't
+ * emptied in it. Each is made before the fence where the folder above
+ * it stands, and no higher, so the person who named the row has the
+ * one empty folder of it and none of a path he didn't lay. A row
+ * within a read-only path is left as `hiddenWithin` leaves it: no
+ * command writes there.
+ */
+export function rowsMadeFirst(
+	home: string,
+	hidden: readonly string[] = hiddenHome(machineHidden(home)),
+): string[] {
+	return hidden
+		.filter((entry) => {
+			const parts = entry.split("/");
+			const top = parts[0] ?? "";
+			return (
+				entry.endsWith("/") &&
+				parts.length > 2 &&
+				top.startsWith(".") &&
+				!FENCE_HIDDEN.home.includes(entry) &&
+				!readOnlyEntry(top) &&
+				!READ_ONLY.some((path) => entry.startsWith(`${path}/`))
+			);
+		})
+		.map((entry) => join(home, entry.slice(0, -1)));
 }
 
 /** Whether the home folder's entry `entry` is one `READ_ONLY` names, whole or by the start of its name. */

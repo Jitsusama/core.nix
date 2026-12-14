@@ -38,7 +38,8 @@ module of it that shares its helpers:
   machine is told no more of a worker's sessions than a worker is,
   each as a worker beside reads one; once an ask reads an answer
   that makes it one of the person's own it is told each session
-  whole, with nothing of it moved. One told each session and then
+  whole, with nothing of it moved, and a line one of those left
+  out said meanwhile goes again behind it. One told each session and then
   held is said none ended until an answer makes it a worker that
   keeps a worker's few, and a held machine is sent each line as it
   was before any reach held one, a line held from it while it had

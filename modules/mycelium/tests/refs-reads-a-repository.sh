@@ -43,5 +43,5 @@ mkdir -p state
 said=$(echo '{"unit":"refs/library/main","fields":{}}' |
 	STATE_DIRECTORY=$PWD/state "$program" read)
 want=$(jq -cn --arg head "$head" \
-	'{unit: "refs/library/main", fields: {head: $head}, ends: false}')
+	'{unit: "refs/library/main", fields: {head: $head}}')
 [[ $said == "$want" ]] || fail "the word's program said: $said"

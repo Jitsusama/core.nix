@@ -188,6 +188,48 @@ async fn a_session_elsewhere_that_moves_or_falls_out_of_reach_is_made_again_and_
     assert_eq!(state, SessionState::Unreachable, "so it is out of reach");
 }
 
+// Since when a session's machine is out of reach is the store's mark,
+// laid in the copy this machine keeps of its presence, and no key of
+// the record's own says it. So a reader of a session finds it under
+// the record's `presence`, in the store's own name and unit.
+#[tokio::test]
+async fn a_session_elsewhere_out_of_reach_says_since_when_under_its_presence() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let far = json!({"session": "0e51", "addresses": ["LANE01"], "groups": [],
+                     "state": "idle", "at": AT});
+    store.start_elsewhere("0e51", "tern", far);
+    let skiff = judged(dir.path(), &store);
+    let said = || serde_json::to_value(held_as(&skiff, "0e51")).expect("a record is said");
+    let record = said();
+    assert_eq!(
+        record["presence"]["session"],
+        json!("0e51"),
+        "a session elsewhere says the presence it wrote"
+    );
+    assert_eq!(
+        record["presence"].get("unreachableSince"),
+        None,
+        "and in reach bears no mark under it"
+    );
+
+    // A minute after its presence says it was written.
+    let since: i64 = 1_796_749_260_000;
+    store.miss_unreachable("0e51", "tern", since, None);
+    skiff.read_sessions();
+    let record = said();
+    assert_eq!(
+        record["state"],
+        json!("unreachable"),
+        "its record says it is out of reach"
+    );
+    assert_eq!(
+        record["presence"]["unreachableSince"],
+        json!(since),
+        "and says since when under its presence, in milliseconds since the epoch"
+    );
+}
+
 // Nothing is kept of a presence that is gone: what a judgement keeps
 // is what it made of the presences it read, so a home that has seen
 // ten thousand sessions holds what it made of those that stand.

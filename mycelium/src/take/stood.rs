@@ -1,22 +1,22 @@
 //! How the take of the build a node runs went, as the node itself
-//! kept it, for whoever asks the room.
+//! kept it, for whoever asks the machine.
 //!
 //! The `taken` fact holds one ending, of either kind of build, and
 //! the next take writes over it. It says a build took; it doesn't
-//! say whether the room has run it since without starting again,
+//! say whether the machine has run it since without starting again,
 //! whether the sessions it held came through, or which build the
-//! room went back from. Until 7 December 2026 whoever judged that a
-//! main was good for every room read those from a log on the one
-//! machine that had made the rooms. Every room answers for itself
-//! now ([`answer`]), to its own socket and to any machine a link
-//! proved, so that judging runs on any of them.
+//! machine went back from. Whoever judges that a main is good for
+//! every machine would else read those from a log on the one machine
+//! that made them. So every machine answers for itself ([`answer`]),
+//! to its own socket and to any machine a link proved, and that
+//! judging runs on any of them.
 //!
 //! What it answers of the take is read from one file beside the
 //! node's link, [`KEPT`], which the node alone writes:
 //!
 //! - as a take points the link ([`pointed`]), the build, the commit
-//!   the build says it is of, the second, whether a room beside
-//!   passed it on, and the ids of the sessions held then;
+//!   the build says it is of, the second, whether a machine beside
+//!   it passed it on, and the ids of the sessions held then;
 //! - at each start of the node on that build ([`started`]), one more
 //!   start;
 //! - as its health passes ([`proved`]), the second, and whether
@@ -26,12 +26,12 @@
 //!
 //! The next take writes over it, and a link let go for the unit's
 //! own build takes it away ([`forgotten`]). A record that can't be
-//! written is said in the node's log and fails no take: the room
+//! written is said in the node's log and fails no take: the machine
 //! then vouches for less. Nothing the file holds is believed of any
 //! build but the one it names, so one left by another build, or by
 //! a hand, says nothing of the build the node runs. And none of it
 //! is believed unless all of it is shaped as the node writes it
-//! ([`Record::whole`]), since what it holds leaves the room: a
+//! ([`Record::whole`]), since what it holds leaves the machine: a
 //! health check's own words are in why a link was pointed back, so
 //! those are cut and cleaned as they are kept ([`bounded`]).
 //!
@@ -69,8 +69,8 @@ const WHY_MOST: usize = 600;
 /// The most bytes of a build's path a record is believed with.
 const PATH_MOST: usize = 4096;
 
-/// How many bytes the name of a room's lender is at most, as the
-/// node that asked another room believes one.
+/// How many bytes the name of a machine's lender is at most, as the
+/// node that asked another machine believes one.
 const NAME_MOST: usize = 255;
 
 /// The shape of each time kept, as [`now`] writes it: a digit where
@@ -97,15 +97,14 @@ struct Record {
     /// When the link was pointed; none where the node that pointed
     /// it kept no record, and this one was made as it went back.
     took: Option<String>,
-    /// Whether a room beside this one may have passed the take
-    /// on: one held as such a room said its node proved the build,
+    /// Whether a machine beside this one may have passed the take
+    /// on: one held as such a machine said its node proved the build,
     /// or the end that handed the take couldn't tell. A take by
     /// name alone is kept as none, held though it is: a node from
     /// before `vouched` answers this word as it stands, and kept
-    /// a take by name as one passed on, which none was (council
-    /// 000192, F16).
+    /// a take by name as one passed on, which none was.
     passed_on: bool,
-    /// Whether a room beside this one vouched for the build, saying
+    /// Whether a machine beside this one vouched for the build, saying
     /// its node proved it: none where the end that handed the take
     /// couldn't tell, and in a record from before the word.
     #[serde(default)]
@@ -124,13 +123,13 @@ struct Record {
 }
 
 impl Record {
-    /// Whether a room beside this one passed the take on, where
+    /// Whether a machine beside this one passed the take on, where
     /// the record says: no, where the take was kept as none passed
     /// on, whatever else it holds; else as its `vouched` says,
     /// which is nothing where the end couldn't tell and in a record
     /// from before the word, since a node from before it kept a
     /// take by name as passed on too.
-    fn passed_on_by_a_room(&self) -> Option<bool> {
+    fn passed_on_by_a_worker_machine(&self) -> Option<bool> {
         self.vouched
             .filter(|_| self.passed_on)
             .or_else(|| (!self.passed_on).then_some(false))
@@ -177,7 +176,7 @@ fn timed(said: &str) -> bool {
 /// a space for each among them that a log line would escape
 /// ([`escaped`]: a control character, a line or paragraph separator,
 /// a format character), so no more of what a health check printed
-/// leaves the room than that, and none of it moves a reader's
+/// leaves the machine than that, and none of it moves a reader's
 /// terminal, ends its line or turns the way the line reads.
 fn bounded(why: &str) -> String {
     let clean = |one: char| if escaped(one) { ' ' } else { one };
@@ -193,15 +192,15 @@ struct Back {
     why: String,
 }
 
-/// How the take of the build a room runs went, as the room answers
-/// it ([`crate::wire::Response::Stood`]). Every field the room can't
+/// How the take of the build a machine runs went, as the machine
+/// answers it ([`crate::wire::Response::Stood`]). Every field it can't
 /// vouch for is null: none is left out, and none says nought for
 /// what isn't known.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stood {
-    /// The room.
+    /// The machine.
     pub machine: String,
-    /// The room's clock as it answered, to the second.
+    /// The machine's clock as it answered, to the second.
     pub at: String,
     /// The build its node runs, where that is a build of its store.
     #[serde(default)]
@@ -222,8 +221,8 @@ pub struct Stood {
     /// record took.
     #[serde(default)]
     pub took: Option<String>,
-    /// Whether a room beside this one passed that take on, saying
-    /// its node proved the build. Null too where the room can't
+    /// Whether a machine beside this one passed that take on, saying
+    /// its node proved the build. Null too where the machine can't
     /// say: the end of the link that handed it the take couldn't
     /// tell, or a node from before that end said kept the take.
     #[serde(default)]
@@ -236,18 +235,18 @@ pub struct Stood {
     /// since its take: a crash and a stop both show here.
     #[serde(default)]
     pub restarts: Option<u32>,
-    /// The build this room last took and went back from, where it
+    /// The build this machine last took and went back from, where it
     /// runs another now. Then nothing is said of a take of the
     /// build it runs.
     #[serde(default)]
     pub went_back: Option<WentBack>,
-    /// How many sessions the room held as the take pointed its link.
+    /// How many sessions the machine held as the take pointed its link.
     #[serde(default)]
     pub before: Option<u32>,
     /// How many it holds as it answers.
     #[serde(default)]
     pub now: Option<u32>,
-    /// The machine the room borrows model calls from, as its node was
+    /// The machine this one borrows model calls from, as its node was
     /// told as it started; null where it was told of none.
     #[serde(default)]
     pub lender: Option<String>,
@@ -259,14 +258,14 @@ pub struct Stood {
 }
 
 impl Stood {
-    /// Whether every word of it is shaped as a room's node says it
+    /// Whether every word of it is shaped as a machine's node says it
     /// ([`answer`]): each path as [`placed`] has one, each commit
     /// named in full, each time as [`now`] writes one, a lender's
     /// name of no more than [`NAME_MOST`] bytes with no character a
-    /// log line would escape, and a why within its bound. A room
+    /// log line would escape, and a why within its bound. A machine
     /// bounds what it keeps, and so what its own node says; this is
     /// for the node that asked another, which reads words that
-    /// room's end chose and vouches for them to whoever asked it.
+    /// machine's end chose and vouches for them to whoever asked it.
     #[must_use]
     pub fn whole(&self) -> bool {
         let times = [Some(&self.at), Some(&self.since)];
@@ -289,7 +288,7 @@ impl Stood {
     }
 }
 
-/// A build a room went back from.
+/// A build a machine went back from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WentBack {
     /// The build.
@@ -381,7 +380,7 @@ fn write(links: &Path, record: &Record) -> io::Result<()> {
 }
 
 /// Keeps `record` in `given`'s links, saying in the node's log where
-/// it can't be: the room then says less of the take of `record`'s
+/// it can't be: the machine then says less of the take of `record`'s
 /// build when asked, and the take is as it was.
 fn keep(given: &Given, record: &Record) {
     if let Err(error) = write(&given.links, record) {
@@ -518,7 +517,7 @@ pub fn answer(given: &Given, machine: &str) -> Stood {
         took: mine.and_then(|record| record.took.clone()),
         passed_on: mine
             .filter(|record| record.took.is_some())
-            .and_then(Record::passed_on_by_a_room),
+            .and_then(Record::passed_on_by_a_worker_machine),
         proved: mine.and_then(|record| record.proved.clone()),
         restarts: mine.and_then(|record| record.starts.checked_sub(1)),
         went_back,

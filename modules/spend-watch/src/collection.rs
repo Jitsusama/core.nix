@@ -85,6 +85,10 @@ pub struct Line {
     /// and facts, a budget's windows, a window's facts (drawers.rs).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub drawn: Option<Drawn>,
+    /// The one session, machine or repository it's a row of, under that
+    /// word, for a row of a cut by one, so the launcher can open it.
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub of: Option<report::RowOf>,
 }
 
 /// A drawer's words, every one ready to draw: what it's of, above its
@@ -192,6 +196,15 @@ pub struct Collection {
     /// launcher's Agents to add up a network's sessions, each once. While
     /// the screen is shared it says none of it.
     pub sessions_spent: BTreeMap<String, report::Spent>,
+    /// What each pi session that spent in the last seven days spent in
+    /// the last hour, today, this week and this month, as figures, for
+    /// the launcher's Agents to cut by session, network and machine.
+    pub sessions_over: BTreeMap<String, report::Spans>,
+    /// What the machines rented for the work cost, where the config says
+    /// how they're listed and priced and a first sample of the list was
+    /// read: the daemon's pass sets it, from the hours it keeps.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rent: Option<crate::rent_kept::Rent>,
     /// How today stands on AI spend's own row, wherever it's listed: its
     /// dollars with their period, as All AI Spend says them, and how that
     /// is against usual, "$412 today" (VKCF3Z, 2026-11-08). While the
@@ -277,6 +290,7 @@ fn line(key: impl Into<String>, name: impl Into<String>, side: impl Into<String>
         rows: Vec::new(),
         budget: String::new(),
         drawn: None,
+        of: None,
     }
 }
 
@@ -758,7 +772,7 @@ fn reports(
     config: &crate::config::Config,
 ) -> (Reports, BTreeMap<String, report::Tally>) {
     let mut reports = BTreeMap::new();
-    let mut tallies = BTreeMap::new();
+    let (mut tallies, mut of) = (BTreeMap::new(), Vec::new());
     let mut keep = |id: String, words: &str, report: Report| {
         let made = shown(&id, words, &report);
         reports.insert(id, (report, made));
@@ -766,7 +780,8 @@ fn reports(
     for period in Period::ALL {
         for cut in Cut::ALL {
             let id = format!("{}/{}", period.id(), cut.id());
-            let tally = report::tally(picture, period, cut);
+            let (tally, rows) = report::tally_of(picture, period, cut);
+            of.push((id.clone(), rows));
             keep(
                 id.clone(),
                 &format!("{} by {}", period.words().join(" "), cut.words().join(" ")),
@@ -805,6 +820,16 @@ fn reports(
             config.detectors.floor,
         ),
     );
+    // Each row of a cut says the one thing it's a row of, found by its
+    // name; the row summing those left out is a row of none.
+    for (id, of) in of {
+        let rows = reports.get_mut(&id).map(|(_, made)| &mut made.rows);
+        for row in rows.into_iter().flatten() {
+            if !row.key.ends_with("/more") {
+                row.of = of.get(&row.name).cloned();
+            }
+        }
+    }
     (reports, tallies)
 }
 
@@ -1153,6 +1178,8 @@ pub fn collection(
             .collect(),
         sessions: report::by_session(picture, Period::Today),
         sessions_spent: report::spent_by_session(picture, Period::Today),
+        sessions_over: report::spans_by_session(picture),
+        rent: None,
         today: today_said(picture),
         agents_today: report::by_sessions(picture, Period::Today),
         sessions_today: report::today_by_session(picture),
@@ -1270,6 +1297,8 @@ pub fn held(shape: i64) -> Collection {
         reports: BTreeMap::from([("summary".to_owned(), summary)]),
         sessions: BTreeMap::new(),
         sessions_spent: BTreeMap::new(),
+        sessions_over: BTreeMap::new(),
+        rent: None,
         today: String::new(),
         agents_today: String::new(),
         sessions_today: BTreeMap::new(),
@@ -1310,7 +1339,7 @@ mod tests {
         );
     }
 
-    fn config() -> crate::config::Config {
+    pub(super) fn config() -> crate::config::Config {
         serde_json::from_value(serde_json::json!({
             "sessions": "/none", "runs": "/none", "registry": "/none", "quests": "/none",
             "state": "/none", "zone": "UTC",
@@ -1318,7 +1347,7 @@ mod tests {
         .unwrap()
     }
 
-    const NOW: f64 = 1_791_988_200.0; // 2026-10-14T14:30:00Z, a Wednesday
+    pub(super) const NOW: f64 = 1_791_988_200.0; // 2026-10-14T14:30:00Z, a Wednesday
 
     fn store(history: &History, line: &serde_json::Value, at: f64) {
         let record = crate::feed::parse(&line.to_string()).unwrap();
@@ -1329,7 +1358,7 @@ mod tests {
     /// hour across models, a weekly cap lowered, a day's cap that resets,
     /// an optional source with its sign-in and one that's been down a
     /// while, with names long enough to crowd a row.
-    fn busy() -> History {
+    pub(super) fn busy() -> History {
         let history = History::memory();
         let models = [
             "claude-opus-4-5-a-very-long-model-name-indeed",
@@ -1580,7 +1609,6 @@ mod tests {
     // spent today and nothing from before.
     #[test]
     fn each_session_says_what_it_spent_today() {
-        use crate::logs::{Cost, Event, Kind, Tokens, Turn};
         let history = History::memory();
         let turns = [
             ("01a1271f-aaaa", NOW - 3600.0, 12.0),
@@ -1589,26 +1617,7 @@ mod tests {
             ("01a1271f-cccc", NOW - crate::time::DAY, 40.0),
         ];
         for (session, at, total) in turns {
-            history
-                .add_event(&Event::Turn(Turn {
-                    session: session.into(),
-                    at,
-                    model: "m".into(),
-                    provider: "p".into(),
-                    kind: Kind::Agent,
-                    tokens: Tokens::default(),
-                    cost: Cost {
-                        total,
-                        ..Cost::default()
-                    },
-                    quest: None,
-                    budget: None,
-                    gap: None,
-                    rebuilt: 0.0,
-                    rebuilt_cost: 0.0,
-                    cause: None,
-                }))
-                .unwrap();
+            super::over_tests::turn(&history, session, at, total);
         }
         let config = config();
         let picture = Picture::read(&history, &config, NOW).unwrap();
@@ -1657,26 +1666,12 @@ mod tests {
         );
     }
 
-    // A day no session has spent on says nothing, rather than "$0.00".
-    #[test]
-    fn no_session_spending_says_nothing() {
-        let config = config();
-        let picture = Picture::read(&History::memory(), &config, NOW).unwrap();
-        let collected = collection(&picture, &[], &config);
-        assert_eq!(collected.agents_today, "");
-        assert!(
-            collected.sessions_today.is_empty(),
-            "a day with no spending named sessions: {:?}",
-            collected.sessions_today
-        );
-    }
-
     // Each session's day is a spark of its hours since midnight, each over
     // the largest hour any session had, and what it rebuilt: a fresh
     // start rebuilt nothing it had, and less than a cent says nothing.
     #[test]
     fn each_session_s_day_is_its_hours_and_what_it_rebuilt() {
-        use crate::logs::{Cause, Cost, Event, Kind, Tokens, Turn};
+        use crate::logs::{Cause, Event, Turn};
         let history = History::memory();
         let turns = [
             ("01a1271f-aaaa", NOW - 3600.0, 12.0, 0.0, None),
@@ -1694,22 +1689,9 @@ mod tests {
         for (session, at, total, rebuilt_cost, cause) in turns {
             history
                 .add_event(&Event::Turn(Turn {
-                    session: session.into(),
-                    at,
-                    model: "m".into(),
-                    provider: "p".into(),
-                    kind: Kind::Agent,
-                    tokens: Tokens::default(),
-                    cost: Cost {
-                        total,
-                        ..Cost::default()
-                    },
-                    quest: None,
-                    budget: None,
-                    gap: None,
-                    rebuilt: 0.0,
                     rebuilt_cost,
                     cause,
+                    ..super::over_tests::turn_of(session, at, total)
                 }))
                 .unwrap();
         }
@@ -1778,7 +1760,7 @@ mod tests {
     // spend on no quest aren't in any.
     #[test]
     fn each_quest_says_what_it_and_the_quests_under_it_spent_today() {
-        use crate::logs::{Cost, Event, Kind, Tokens, Turn};
+        use crate::logs::{Event, Turn};
         let history = History::memory();
         let quest = |id: &str, parent: Option<&str>| crate::quests::Quest {
             id: id.into(),
@@ -1812,22 +1794,8 @@ mod tests {
         for (session, at, total, quest) in turns {
             history
                 .add_event(&Event::Turn(Turn {
-                    session: session.into(),
-                    at,
-                    model: "m".into(),
-                    provider: "p".into(),
-                    kind: Kind::Agent,
-                    tokens: Tokens::default(),
-                    cost: Cost {
-                        total,
-                        ..Cost::default()
-                    },
                     quest: quest.map(Into::into),
-                    budget: None,
-                    gap: None,
-                    rebuilt: 0.0,
-                    rebuilt_cost: 0.0,
-                    cause: None,
+                    ..super::over_tests::turn_of(session, at, total)
                 }))
                 .unwrap();
         }
@@ -1922,7 +1890,7 @@ mod tests {
     /// What's collected with two budgets declared, the proxy cap the
     /// default and a Claude plan with two windows, the nearer read at 85%.
     fn budgeted() -> (Picture, Collection, crate::config::Config) {
-        use crate::logs::{Cost, Event, Kind, Tokens, Turn};
+        use crate::logs::{Event, Turn};
         let config: crate::config::Config = serde_json::from_value(serde_json::json!({
             "sessions": "/none", "runs": "/none", "registry": "/none", "quests": "/none",
             "state": "/none", "zone": "UTC",
@@ -1947,22 +1915,8 @@ mod tests {
         {
             history
                 .add_event(&Event::Turn(Turn {
-                    session: session.into(),
-                    at,
-                    model: "m".into(),
                     provider: provider.into(),
-                    kind: Kind::Agent,
-                    tokens: Tokens::default(),
-                    cost: Cost {
-                        total,
-                        ..Cost::default()
-                    },
-                    quest: None,
-                    budget: None,
-                    gap: None,
-                    rebuilt: 0.0,
-                    rebuilt_cost: 0.0,
-                    cause: None,
+                    ..super::over_tests::turn_of(session, at, total)
                 }))
                 .unwrap();
         }
@@ -2218,140 +2172,16 @@ mod tests {
         let found = crate::detect::all(&picture, &history, &config).unwrap();
         collection(&picture, &found, &config)
     }
-
-    // A machine that brings no other machine's logs has no machines to
-    // tell apart, so its periods say none; once another machine spent in
-    // a period, that period's row and drawer cut by machine.
-    #[test]
-    fn a_period_cuts_by_machine_only_once_another_spent() {
-        let (history, config) = (busy(), config());
-        let mut picture = Picture::read(&history, &config, NOW).unwrap();
-        let machine_lines = |picture: &Picture, period: Period| {
-            let found = crate::detect::all(picture, &history, &config).unwrap();
-            let made = collection(picture, &found, &config);
-            let key = format!("period:{}", period.id());
-            let Some(line) = made.now.iter().find(|line| line.key == key) else {
-                return (false, false);
-            };
-            let cut = format!("{}/machine", period.id());
-            let row = line.rows.iter().any(|row| row.key == cut);
-            let fact = line
-                .drawn
-                .as_ref()
-                .is_some_and(|drawn| drawn.facts.iter().any(|fact| fact.id == "most-machine"));
-            (row, fact)
-        };
-        assert_eq!(
-            machine_lines(&picture, Period::Today),
-            (false, false),
-            "a machine bringing no logs cut its day by machine"
-        );
-        let (from, to) = Period::Today.days(&picture.zone, picture.now);
-        let first = picture.between(from, to)[0].hour;
-        let piece = picture
-            .pieces
-            .iter_mut()
-            .find(|piece| piece.hour == first && piece.dollars >= 1.0)
-            .unwrap();
-        piece.machine = "teal".into();
-        let dollars = std::mem::replace(&mut piece.dollars, 0.0);
-        assert_eq!(
-            machine_lines(&picture, Period::Today),
-            (false, false),
-            "a day another machine only took turns on a plan in was cut by machine"
-        );
-        // Two pieces of a machine's, each too small to show alone, sum to
-        // a row that shows, and the cut is that row's.
-        let (start, count) = {
-            let today = picture.between(from, to);
-            let start = picture
-                .pieces
-                .iter()
-                .position(|piece| std::ptr::eq(piece, &raw const today[0]))
-                .unwrap();
-            (start, today.len())
-        };
-        let small: Vec<usize> = (start..start + count)
-            .filter(|&at| picture.pieces[at].machine.is_empty())
-            .take(2)
-            .collect();
-        assert_eq!(
-            small.len(),
-            2,
-            "the fixture's day has no two pieces to share"
-        );
-        let before: Vec<_> = small
-            .iter()
-            .map(|&at| {
-                (
-                    picture.pieces[at].machine.clone(),
-                    picture.pieces[at].dollars,
-                )
-            })
-            .collect();
-        for &at in &small {
-            picture.pieces[at].machine = "ochre".into();
-            picture.pieces[at].dollars = SHOWN * 0.6;
-        }
-        assert_eq!(
-            machine_lines(&picture, Period::Today),
-            (true, true),
-            "a machine whose pieces sum past what shows wasn't cut by machine"
-        );
-        for (&at, (machine, dollars)) in small.iter().zip(before) {
-            picture.pieces[at].machine = machine;
-            picture.pieces[at].dollars = dollars;
-        }
-        let piece = picture
-            .pieces
-            .iter_mut()
-            .find(|piece| piece.machine == "teal")
-            .unwrap();
-        piece.dollars = dollars;
-        assert_eq!(
-            machine_lines(&picture, Period::Today),
-            (true, true),
-            "a day another machine spent in wasn't cut by machine"
-        );
-        assert_eq!(
-            machine_lines(&picture, Period::Yesterday),
-            (false, false),
-            "a day before another machine spent was cut by machine"
-        );
-    }
-
-    // The largest of a cut is said with its share, or "all" when it's the
-    // only one.
-    #[test]
-    fn the_most_of_a_cut_says_its_share() {
-        let row = |name: &str, share: f64| report::Row {
-            name: name.to_owned(),
-            dollars: 1.0,
-            share,
-            shown: String::new(),
-            estimated: false,
-            cells: Vec::new(),
-        };
-        let mut cut = report::Report {
-            title: String::new(),
-            period: String::new(),
-            from: String::new(),
-            to: String::new(),
-            total: 1.0,
-            shown: String::new(),
-            source: String::new(),
-            rows: vec![row("claude-opus-5-5", 1.0)],
-            notes: Vec::new(),
-            rest: None,
-            columns: Vec::new(),
-        };
-        assert_eq!(
-            most(Cut::Model, &cut).map(|fact| fact.value),
-            Some("claude-opus-5-5 \u{b7} all".to_owned())
-        );
-        cut.rows = vec![row("Build the shell", 0.31), row("Another", 0.2)];
-        let quest = most(Cut::Quest, &cut).unwrap();
-        assert_eq!(quest.value, "Build the shell \u{b7} 31%");
-        assert_eq!((quest.id.as_str(), quest.words), ("most-quest", true));
-    }
 }
+
+#[cfg(test)]
+#[path = "collection_most_tests.rs"]
+mod most_tests;
+
+#[cfg(test)]
+#[path = "collection_over_tests.rs"]
+mod over_tests;
+
+#[cfg(test)]
+#[path = "collection_row_of_tests.rs"]
+mod row_of_tests;

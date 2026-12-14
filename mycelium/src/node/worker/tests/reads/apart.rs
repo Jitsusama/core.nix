@@ -16,7 +16,7 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::Semaphore;
 
 use super::super::super::reads::{Next, TURNS, turn};
-use super::{client_of, room};
+use super::{client_of, worker_machine};
 use crate::declared::Kind;
 use crate::node::{ANSWERED_HERE, AS_A_LINE_BEGINS};
 
@@ -30,8 +30,8 @@ const PATIENCE: Duration = Duration::from_secs(30);
 #[tokio::test]
 async fn a_read_through_the_worker_socket_is_answered_apart_from_the_nodes_thread() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
-    let reader = client_of(&room);
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let reader = client_of(&machine);
     let written = std::rc::Rc::new(std::cell::Cell::new(0_u32));
     AS_A_LINE_BEGINS.set(Some(Box::new({
         let written = written.clone();
@@ -62,8 +62,8 @@ async fn a_read_through_the_worker_socket_is_answered_apart_from_the_nodes_threa
 #[tokio::test]
 async fn a_reader_that_ends_its_sending_once_it_has_asked_still_hears_its_answer() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
-    let mut reader = client_of(&room);
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let mut reader = client_of(&machine);
     // Both before the node has run, so it meets them together.
     reader.say(&json!("Machines"));
     reader
@@ -81,8 +81,8 @@ async fn a_reader_that_ends_its_sending_once_it_has_asked_still_hears_its_answer
 #[tokio::test]
 async fn asks_sent_together_are_each_answered_in_the_order_sent() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
-    let mut reader = client_of(&room);
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let mut reader = client_of(&machine);
     for ask in ["Sessions", "Builders", "Machines"] {
         reader.say(&json!(ask));
     }
@@ -135,7 +135,7 @@ fn a_reader_gone_before_its_answer_is_begun_has_none_made() {
     let begun = Arc::new(AtomicU32::new(0));
     one_thread_apart().block_on(async {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), Some("\"fence\""));
+        let machine = worker_machine(dir.path(), Some("\"fence\""));
         as_a_line_begins_apart({
             let begun = begun.clone();
             move || {
@@ -151,13 +151,13 @@ fn a_reader_gone_before_its_answer_is_begun_has_none_made() {
         // processes beside it, 69 of 300 runs of this case had a second
         // answer begun, and none of 300 so (7 December).
         for ask in ["Sessions", "Machines", "Sessions"] {
-            let mut gone = client_of(&room);
+            let mut gone = client_of(&machine);
             gone.say(&json!(ask));
             gone.writing
                 .shutdown(std::net::Shutdown::Both)
                 .expect("it hangs up");
         }
-        let stays = client_of(&room);
+        let stays = client_of(&machine);
         let read = on_a_thread(move || stays.patient(PATIENCE).ask(&json!("Sessions"))).await;
         assert!(read["Ok"]["Sessions"].is_array(), "{read}");
     });
@@ -175,17 +175,17 @@ fn a_reader_gone_before_its_answer_is_begun_has_none_made() {
 fn an_answer_made_as_its_hold_says_strict_is_not_sent() {
     one_thread_apart().block_on(async {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), Some("\"fence\""));
+        let machine = worker_machine(dir.path(), Some("\"fence\""));
         // Said as the answer's line begins: after the hold was last
         // asked of, and before anything is sent.
         as_a_line_begins_apart({
-            let held = room.held.clone();
+            let held = machine.held.clone();
             move || {
                 crate::hold::say_fenced(&held, "5e551011", Kind::Strict).expect("strict is said");
             }
         })
         .await;
-        let reader = client_of(&room);
+        let reader = client_of(&machine);
         let (read, hung_up) = on_a_thread(move || {
             let mut reader = reader.patient(PATIENCE);
             (reader.ask(&json!("Sessions")), reader.hung_up())
@@ -211,7 +211,7 @@ fn an_answer_made_as_its_hold_says_strict_is_not_sent() {
 fn the_messages_made_as_their_hold_says_strict_are_not_sent() {
     one_thread_apart().block_on(async {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), Some("\"fence\""));
+        let machine = worker_machine(dir.path(), Some("\"fence\""));
         let now = jiff::Timestamp::now();
         let id = format!("{}-KESTRL-1-00000001", now.as_millisecond());
         let sent = json!({
@@ -219,18 +219,18 @@ fn the_messages_made_as_their_hold_says_strict_are_not_sent() {
             "to": ["@OTHER1"], "intent": "question", "text": "which build is yours?",
             "pid": 1,
         });
-        room.store.send_here(&id, sent);
-        room.read_message(&id);
+        machine.store.send_here(&id, sent);
+        machine.read_message(&id);
         // Said as the answer's line begins: after the hold was last
         // asked of, and before anything is sent.
         as_a_line_begins_apart({
-            let held = room.held.clone();
+            let held = machine.held.clone();
             move || {
                 crate::hold::say_fenced(&held, "5e551011", Kind::Strict).expect("strict is said");
             }
         })
         .await;
-        let reader = client_of(&room);
+        let reader = client_of(&machine);
         let (read, hung_up) = on_a_thread(move || {
             let mut reader = reader.patient(PATIENCE);
             let latest = json!({"Messages": {"groups": ">", "limit": 20}});
@@ -456,7 +456,7 @@ fn an_answer_made_apart_holds_one_of_the_nodes_turns_as_it_is_made() {
     let left = Arc::new(AtomicU32::new(u32::MAX));
     one_thread_apart().block_on(async {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), Some("\"fence\""));
+        let machine = worker_machine(dir.path(), Some("\"fence\""));
         as_a_line_begins_apart({
             let left = left.clone();
             move || {
@@ -466,7 +466,7 @@ fn an_answer_made_apart_holds_one_of_the_nodes_turns_as_it_is_made() {
         })
         .await;
         let _out = TURNS.acquire_many(3).await.expect("three of the turns");
-        let reader = client_of(&room);
+        let reader = client_of(&machine);
         let read = on_a_thread(move || reader.patient(PATIENCE).ask(&json!("Machines"))).await;
         assert!(read["Ok"]["Machines"].is_array(), "{read}");
     });
