@@ -113,6 +113,51 @@ fn a_hostile_sayer_is_spelt_out_and_a_long_one_is_said_to_go_on() {
 }
 
 #[test]
+fn a_hostile_quest_and_key_are_spelt_out_and_long_ones_are_said_to_go_on() {
+    let mut hostile = far_now("SKIFF1/", "QEST-\u{17f}\n-SKIFF1");
+    hostile["key"] = json!("row:\u{17f}");
+    assert_eq!(
+        first(&hostile),
+        vec![format!(
+            "{OPENS} (key \"row:\\u{{17f}}\") gives its sayer as \"SKIFF1/\", which has no \
+             session after its address, so it counts for each session with \
+             \"QEST-\\u{{17f}}\\n-SKIFF1\" loaded and not for its sayer alone"
+        )],
+        "a quest and a key with a look-alike letter or a line end weren't spelt out by the \
+         rule the sayer is"
+    );
+    let quest = format!("QEST-{}-SKIFF1", "c".repeat(80));
+    let mut long = far_now("SKIFF1/", &quest);
+    long["key"] = json!("k".repeat(90));
+    let line = first(&long).join("\n");
+    assert!(
+        line.contains(&format!("(key \"{}\" and on)", "k".repeat(KEY_MOST))),
+        "a long key wasn't cut to the most a line shows and said to go on: {line:?}"
+    );
+    assert!(
+        line.contains(&format!(
+            "with \"QEST-{}\" and on loaded",
+            "c".repeat(OF_MOST - 5)
+        )),
+        "a long quest wasn't cut to the most a line shows and said to go on: {line:?}"
+    );
+}
+
+#[test]
+fn a_record_with_no_sayer_and_one_with_an_empty_sayer_are_each_said() {
+    let mut said = HashSet::new();
+    let untold = json!({"state": "now", "far": true, "item": {"quest": "QEST-1"}});
+    let none = unnamed_lines(&mut said, &untold);
+    let empty = unnamed_lines(&mut said, &far_now("", "QEST-1"));
+    assert_eq!(
+        (none.len(), empty.len()),
+        (1, 1),
+        "a record with no sayer written and one whose sayer is empty weren't each said, \
+         so one hid the other: {none:?} and {empty:?}"
+    );
+}
+
+#[test]
 fn two_sayers_alike_in_what_a_line_shows_are_each_said() {
     let mut said = HashSet::new();
     let stem = format!("/{}", "a".repeat(OF_MOST + 8));
