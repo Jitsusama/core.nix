@@ -32,8 +32,13 @@ fn alone_on_a_gate_that_ends_with(code: u8) -> Opened {
 /// A window on the gate alone, whose join has run a while and ends
 /// by what `ends` runs once it's told to go on.
 fn alone_on_a_gate_that_ends_by(ends: &str) -> Opened {
+    alone_on_a_gate(ends, 60)
+}
+
+/// The same in a window this many columns wide.
+fn alone_on_a_gate(ends: &str, wide: u16) -> Opened {
     let script = format!("echo ready; read -r go; {ends}");
-    let mut opened = opened_in(&script, (60, 15));
+    let mut opened = opened_in(&script, (wide, 15));
     opened.until("ready");
     let gate = turned("GATE01", "Gate on a Room", "moving", 10);
     node_says(&mut opened, &[gate]);
@@ -414,6 +419,16 @@ fn a_lone_window_that_waits_for_its_session_closes_at_his_word() {
     opened.type_in(":q");
     let ended = opened.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(ended, Some(Ended::Left), ":q closed no waiting window");
+}
+
+#[test]
+fn a_lone_window_as_wide_as_his_draws_how_it_closes_under_its_line() {
+    // A window of 60 columns sheds the note's last part, so the
+    // cases here hold what the line was given; his is 139 wide.
+    let mut opened = alone_on_a_gate("exit 0", 139);
+    its_lone_session_ends(&mut opened);
+    let drawn = "Gate on a Room ended \u{b7} waiting 60 s for it to begin again \u{b7} :q closes";
+    assert_eq!(under(&opened), drawn, "the row under the line");
 }
 
 #[test]
