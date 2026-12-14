@@ -621,18 +621,6 @@ impl<Out: Write> Window<Out> {
         Ok(window)
     }
 
-    /// Gives the cell's screen the window's own cursor while the keys
-    /// are the window's, and takes it away while they're the cell's:
-    /// asked after anything that can move the keys or put another cell
-    /// in the window, so the screen shown always has it or hasn't as
-    /// the mode says.
-    fn stand(&self) {
-        self.joined.stand(self.modes.mode != Mode::Cell);
-        // The cell may have drawn since the window last looked, and
-        // cleared the lines he was reading to draw them again.
-        self.joined.keep(Instant::now());
-    }
-
     /// Takes one thing heard, and says how the window ended if that
     /// ended it.
     ///
