@@ -47,8 +47,13 @@ impl Reached {
     /// quotes where it is more than a word, marked ahead of them
     /// where it isn't shown as it is or an eye may misread it, and
     /// the machine as nameless where nothing of it is drawn, so
-    /// neither a name nor a realm passes for any of the line's
-    /// words or for another's.
+    /// neither a name nor a realm of more than a word passes for
+    /// any of the line's words, and a marked one reads as no whole
+    /// name's, though two marked and shown alike are said alike. A
+    /// marked name is spelled as each shell reads it back, a quote
+    /// or a backslash of its own standing outside its quotes, on
+    /// every line; the daemon's notes, which a list points to,
+    /// hold the name as it is.
     pub fn said(&self) -> String {
         self.in_realm(words::machine(&self.machine), words::near)
     }

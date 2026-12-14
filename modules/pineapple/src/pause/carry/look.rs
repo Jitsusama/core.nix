@@ -28,6 +28,7 @@ use std::path::Path;
 
 use super::{AGAIN_MOST_MS, Carried, Carrier, Gift, left};
 use crate::pause::tending::{TELL_AGAIN_MS, TELLS_AN_HOUR};
+use crate::pause::words::near;
 use crate::pause::{Plan, Reached, Runs, one_line};
 
 /// What a journal line tells where a line of why a give failed broke.
@@ -331,8 +332,8 @@ fn carried_line(one: &Carried, wait: u64) -> String {
     let asked = one.realm.as_deref();
     let (name, machine) = match one.by_hand {
         Some(_) => (
-            left::near(&one.name),
-            left::named_in(left::near(&one.machine), asked, left::near),
+            near(&one.name),
+            left::named_in(near(&one.machine), asked, near),
         ),
         None => (one_line(&one.name, " "), bare(&one.machine, asked)),
     };

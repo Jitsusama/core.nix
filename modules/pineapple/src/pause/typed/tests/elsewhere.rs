@@ -198,6 +198,8 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
     };
     note("gone", &held(&["room", "room\u{200b}"]));
     let one = elsewhere(&state);
+    note("gone", &held(&["room ", "room\u{200b}"]));
+    let alike = elsewhere(&state);
     note("gone", &held(&odd));
     let few = elsewhere(&state);
     let many: Vec<String> = (0..10).map(|n| format!("m{n}")).collect();
@@ -207,6 +209,16 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
     let owed = "still owed the end of a stop kept here no longer, which the daemon gives, \
                 trying until each takes it";
     let (not, far) = ("(not to the letter)", "'far took its end, so no machine'");
+    assert_eq!(
+        alike,
+        vec![format!(
+            "{not} 'room' is still owed the end of a stop kept here no longer, which \
+             the daemon gives, trying until it takes it{}",
+            under(&state)
+        )],
+        "two machines said alike, neither shown to the letter, are named once and \
+         told as one machine where they are all that is named"
+    );
     assert_eq!(
         (one, few, most),
         (

@@ -1,7 +1,10 @@
 //! A name as a line says it beside words of its own: one rule for a
-//! machine's, a realm's and a stop's, on a line that names words to
-//! type and on one that names none, so a name reads one way down a
-//! journal and in each list.
+//! machine's and a realm's, on a give's line that names words to
+//! type and on one that names none, in the list of stops and in a
+//! typed resume, and for a stop's where words to type are named.
+//! Outside it still: a machine of no name, said in words where a
+//! line names none to type; a stop's name on such a line; and each
+//! line that says a name by [`one_line`] alone.
 
 use super::{SAID_MOST, closed, cut, one_line, typed};
 
@@ -73,9 +76,10 @@ fn unchanged(word: &str) -> bool {
 }
 
 /// `word` as a line says a name: as a shell takes it where it is
-/// [`whole`], bare where it is one word and in quotes where it is
-/// more, so a name of more than a word can't pass for the line's
-/// own words. Any other is said cut where it is long, with a blank
+/// [`whole`], bare where it is one word of letters, digits, dots,
+/// dashes and underscores, whatever word it is, and in quotes where
+/// it is anything more, so a name of more than a word can't pass
+/// for the line's own words. Any other is said cut where it is long, with a blank
 /// where what isn't drawn stood and its blanks closed ([`shown`]),
 /// always in quotes ([`worded`]), so what it holds is typed as a
 /// word and never as a command and one of nothing drawn stands as

@@ -25,8 +25,7 @@
 
 use super::Gift;
 use super::look::BROKE;
-pub(super) use crate::pause::words::near;
-use crate::pause::words::whole;
+use crate::pause::words::{near, whole};
 use crate::pause::{one_line, typed};
 
 /// A machine left out of one of Joel's stops on everything, its node

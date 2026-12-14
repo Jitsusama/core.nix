@@ -115,6 +115,18 @@ fn a_far_machines_words_and_name_are_journalled_on_one_short_line() {
          other than it is, so it can't pass for a machine asked in that realm, \
          ahead of the one it was asked in"
     );
+
+    let broken = Carried {
+        name: "joel\n<3>1".to_owned(),
+        machine: "room".to_owned(),
+        ..passing
+    };
+    assert_eq!(
+        carried_line(&broken, 0),
+        "gave room (in personal) the stop joel <3>1",
+        "and a stop's name is made plain on the one line where the line names no \
+         words to type, as it comes otherwise"
+    );
 }
 
 #[test]
@@ -189,18 +201,6 @@ fn a_refused_resume_marks_a_name_that_isnt_whole_ahead_of_its_drop() {
         "and one that isn't whole is marked ahead of it and made plain, so it \
          writes no line of its own ahead of words to type: {}",
         carried_line(&broken, AGAIN_MS)
-    );
-    let given = Carried {
-        machine: "room".to_owned(),
-        failed: None,
-        by_hand: None,
-        ..broken
-    };
-    assert_eq!(
-        carried_line(&given, 0),
-        "gave room (in personal) the resume of joel <3>1",
-        "and where the line names no words to type, a stop's name is made plain \
-         on the one line, as it comes otherwise"
     );
 }
 
@@ -650,8 +650,9 @@ fn a_machine_of_no_name_is_said_as_one_that_failed_and_never_as_a_give_unnoted()
         assert_eq!(
             (carried_line(&unseen, AGAIN_MS), listed.said()),
             (format!("<4>couldn't give {who} {tail}"), who.to_owned()),
-            "a name of blanks, or of what is never drawn, is no name either, and \
-             the list of machines a resume owes says it in the same words: {name:?}"
+            "a name of blanks, or of what is never drawn, is no name either, on \
+             the line and as `Reached::said` answers, which the list of machines \
+             a resume owes calls and whose own cases hold its road: {name:?}"
         );
     }
     let took = Carried {
@@ -743,8 +744,23 @@ fn a_give_marks_a_name_an_eye_may_misread_whether_or_not_it_names_words_to_type(
     assert!(
         carried_line(&refused, AGAIN_MS)
             .starts_with(&format!("<4>couldn't give {said} the resume of joel-1,")),
-        "and a line that names words to type says each the same, so one machine \
-         reads one way down a journal: {}",
+        "and a line that names words to type says each the same, so a machine \
+         whose name draws something reads one way on both of a give's lines: {}",
         carried_line(&refused, AGAIN_MS)
+    );
+    let escaped = Carried {
+        machine: r"a\b".to_owned(),
+        realm: None,
+        gift: Gift::Stop,
+        failed: None,
+        by_hand: None,
+        ..refused
+    };
+    assert_eq!(
+        carried_line(&escaped, 0),
+        r"gave (perhaps not to the letter) 'a'\\'b' the stop joel-1",
+        "and a name holding a backslash is spelled as each shell reads it back, \
+         its backslash doubled outside the quotes, under its mark, on a line \
+         nobody types from too: one spelling of a marked name on every line"
     );
 }

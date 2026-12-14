@@ -8,7 +8,7 @@ use super::{machine, near, worded};
 use crate::pause::SAID_MOST;
 
 #[test]
-fn a_name_an_eye_may_misread_is_marked_ahead_of_its_quotes_on_any_line() {
+fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not() {
     let perhaps = |said: &str| format!("(perhaps not to the letter) {said}");
     let not = |said: &str| format!("(not to the letter) {said}");
     assert_eq!(
@@ -17,6 +17,7 @@ fn a_name_an_eye_may_misread_is_marked_ahead_of_its_quotes_on_any_line() {
             "it's",
             "caf\u{e9}",
             "room\u{2019} (in work) \u{2018}x",
+            r"a\b",
             "",
             "room ",
             "room\u{ad}",
@@ -31,6 +32,7 @@ fn a_name_an_eye_may_misread_is_marked_ahead_of_its_quotes_on_any_line() {
             perhaps(r"'it'\''s'"),
             perhaps("'caf\u{e9}'"),
             perhaps("'room\u{2019} (in work) \u{2018}x'"),
+            perhaps(r"'a'\\'b'"),
             perhaps("''"),
             not("'room'"),
             not("'room'"),
@@ -41,11 +43,18 @@ fn a_name_an_eye_may_misread_is_marked_ahead_of_its_quotes_on_any_line() {
         ],
         "a name holding a single quote, or a character from outside ASCII that may \
          be drawn as one, is marked ahead of its quotes, so what follows the quote \
-         isn't read as the line's own; one of nothing is marked so too; one shown \
+         isn't read as the line's own; one holding a backslash is marked so too, \
+         its backslash outside the quotes, where fish reads it as the others do; \
+         one of nothing is marked so too; one shown \
          other than as it is, a blank or what is never drawn closed, is marked as \
          not to the letter, so it reads as no other machine's; a name holding a \
          mark's words has them inside its quotes, and a whole one is said unmarked"
     );
+}
+
+#[test]
+fn a_names_blanks_are_closed_before_it_is_kept_short_and_one_cut_is_marked() {
+    let not = |said: &str| format!("(not to the letter) {said}");
     let long = format!("{}'{}", "r".repeat(SAID_MOST), "r".repeat(SAID_MOST));
     assert_eq!(
         near(&long),
@@ -64,6 +73,10 @@ fn a_name_an_eye_may_misread_is_marked_ahead_of_its_quotes_on_any_line() {
          padded past what is kept is said by its words and never as the mark of \
          a cut"
     );
+}
+
+#[test]
+fn a_machine_of_whose_name_nothing_is_drawn_is_said_in_words() {
     assert_eq!(
         ["", " ", "\u{200b}", "room", "it's"].map(machine),
         [

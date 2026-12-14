@@ -1,5 +1,4 @@
-//! What the line of a machine left out says, case by case, and how
-//! the names in it read back through a shell.
+//! What the line of a machine left out says, case by case.
 
 use super::*;
 use crate::pause::SAID_MOST;
