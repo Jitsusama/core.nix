@@ -80,7 +80,7 @@ describe("what the away tool teaches of a message saved as a draft", () => {
 	// "i should be prompted before posting".
 	it("says whose review is published once confident, what makes it wait and what is said first", () => {
 		expect(taught[0]).toMatch(
-			/ A review's draft is no such message: one the user asked for is published with review_draft once you are confident in it, unless their own line, said to you or passed on to you word for word by the session they said it to, asked to see it before it is posted; a review the user did not ask for is said to them before it is posted\.$/,
+			/ A review's draft is no such message: one the user asked for is published with review_draft once you are confident in it, unless their own line, said to you or passed on to you word for word, with its time, by the session they said it to, asked to see it before it is posted; a review the user did not ask for is said to them before it is posted\.$/,
 		);
 	});
 });
