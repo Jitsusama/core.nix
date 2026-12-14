@@ -151,7 +151,9 @@ no caller reads by.
   and made again under it, the folder at its path for what comes
   next to start in (`remade-folder.ts`); and the file a session's
   question and `Blocked:` are kept in, which a carry reads where the
-  session leaves and writes where it lands (`kept-wants.ts`).
+  session leaves and writes where it lands (`kept-wants.ts`); and
+  the person's word from away that takes back an approval a session
+  said as a landing, asked on pi's bus (`approvals.ts`).
 - **`shell/`**: what the agent's shell runs with, offered by the
   extensions that know, and its commands started by pi-spawner, so
   pi never forks itself to start one, a host's in a systemd scope of

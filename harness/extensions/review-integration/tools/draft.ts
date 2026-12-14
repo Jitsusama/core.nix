@@ -353,7 +353,14 @@ export async function runDraft(
 				);
 			}
 
-			return await planOrPublish(bound, draft, params.action, ctx, signal);
+			return await planOrPublish(
+				pi.events,
+				bound,
+				draft,
+				params.action,
+				ctx,
+				signal,
+			);
 		} catch (error) {
 			return refuseFailure(error, bound);
 		}

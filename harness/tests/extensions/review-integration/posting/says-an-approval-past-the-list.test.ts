@@ -137,7 +137,7 @@ describe("an approving review on a change the list doesn't cover", () => {
 
 		const [said] = landings() as { approval: { on: string } }[];
 		expect(said?.approval.on ?? "").toMatch(
-			/^approve \S+ and say why .*\u2026$/,
+			/^approve \S+ and say why .*\.\.\.$/,
 		);
 		expect(said?.approval.on.length).toBeLessThanOrEqual(200);
 		expect(said?.approval.on.length).toBeGreaterThan(190);
@@ -156,7 +156,7 @@ describe("an approving review on a change the list doesn't cover", () => {
 	});
 
 	it("says none where the change's author is on the list", async () => {
-		listing(["morgan"]);
+		listing([{ author: "morgan" }]);
 		const { reviews, landings, posts } = over(
 			3205,
 			windowHolding(`approve ${link(3205)}`),

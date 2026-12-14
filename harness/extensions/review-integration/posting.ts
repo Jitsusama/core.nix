@@ -100,6 +100,8 @@ export type PostingHere =
 			readonly author?: string;
 			/** Who is behind the session, where only that lets the post go. */
 			readonly behind?: Behind;
+			/** The change's page, where its host gave one, beside `behind`. */
+			readonly page?: string;
 			/** The person's ask or typed word, where only that lets the post go. */
 			readonly granted?: TypedGrant;
 			/** The line they typed that asks for it, where only that lets it go. */
@@ -406,7 +408,10 @@ export async function postingFor(
 	const behind = await personBehind(session, {
 		branch: session.sessionManager.getEntries(),
 	});
-	if (behind !== undefined) return { may: true, behind, author };
+	if (behind !== undefined) {
+		const page = proposal.url ? { page: proposal.url } : {};
+		return { may: true, behind, author, ...page };
+	}
 	// A seat pi started again on takes its ask up once its node has
 	// said the person asked it: waited for here, where a post would
 	// otherwise be refused for an answer still on its way.
