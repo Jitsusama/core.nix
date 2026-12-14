@@ -37,8 +37,8 @@
   ask once for each coming back, and again for the same one only from the time it was
   left to; their ask says a press's words and then the time of the mark they were read
   over, whole milliseconds as digits alone; a door that found nobody at the keys, or a
-  mark said since, is a refusal with the door's line, and only nobody at the keys, a
-  program that failed and a door gone let the same coming back ask again, a minute after
+  mark said since, is a refusal with the door's line, and only a program that failed and a
+  door gone let the same coming back ask again, a minute after
   its ask, then two, four and so on, an hour at most; and what the journal says of that
   names his keys and never a press
 ''

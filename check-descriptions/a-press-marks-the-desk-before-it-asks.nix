@@ -3,7 +3,8 @@
   before it asks the harness's door, over a mark long stale and where there was none, asks the
   door as the harness's word is asked and passes on what it says and exits with, tells the
   door the time of a mark where it is asked with one, a whole count of milliseconds of
-  fifteen digits at most, passing on what the door then says and exits with, and asks a
+  thirteen digits to fifteen and never asked over a shorter one, passing on what the door
+  then says and exits with, and asks a
   door that takes the telling for a wrong asking again as a press asks it, runs no door
   that isn't there, says the way that works and ends by the exit for what it needs not being
   there, only looks when asked whether one is there,

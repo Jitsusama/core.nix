@@ -64,8 +64,8 @@
   by them after a press of his own then ends by a fault, one whose program
   failed or that was gone as they asked is asked again by the same coming back a minute on
   and no sooner, then two minutes after it failed again and not one, the look for a door
-  gone asked at once, one that found nobody at the keys leaves the row as it was and is
-  asked again a minute on, one that found a mark said since is asked no more by that
+  gone asked at once, one that found nobody at the keys, and one that found a mark said since,
+  each leave the row as it was with the press offered and are asked no more by that
   coming back, and a machine that tells his keys
   it keeps no mark is asked no more by them and offered no press; the minute's tick
   reads keys in use with no key newly come and counts the minute a second before it stood

@@ -121,10 +121,11 @@ function over(words, marked) {
 
 // Whether what his keys' ask became (AwayMark.js's pressed) lets the
 // same coming back ask again: a door that was gone, a program that
-// failed, and a door that found nobody at the keys, which passes.
-// Any other answer of the door's own is its word for that coming back.
+// failed. Any answer of the door's own is its word for that coming
+// back, nobody at the keys among them: the door's keeper says to ask
+// that again only at his press (AwayMark.js's KINDS).
 function retries(became) {
-    return became.doorless === true || became.passing === true || became.kind === "fault";
+    return became.doorless === true || became.kind === "fault";
 }
 
 // From when the same coming back may ask again, its ask at `asked`

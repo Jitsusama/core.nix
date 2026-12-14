@@ -64,8 +64,9 @@ EOF
 esac
 
 wrongly() {
-  printf '%s\n' "say-back takes the door's path, with only --there before it or --marked" \
-    "and a whole count of milliseconds since 1970 after it" "  try  say-back --help" >&2
+  printf '%s\n' "say-back takes the door's path, with only --there before it or --marked and" \
+    "a whole count of milliseconds since 1970 after it, thirteen to fifteen digits" \
+    "  try  say-back --help" >&2
   exit 64
 }
 
@@ -76,11 +77,17 @@ if [ "${1:-}" = --there ]; then
   shift
 fi
 if [ "$#" -eq 3 ] && [ "$2" = --marked ] && [ "$looks" = false ]; then
-  # The door's own shape for a time: digits alone, fifteen at most.
+  # The door's own shape for a time: digits alone, thirteen to fifteen
+  # of them. Fewer is a count of seconds, or a time in 1970, which the
+  # door ends 2 over, and a 2 is read below as a door too old to take
+  # a time: asked bare then, it took the mark off unweighed.
   case "$3" in
-  '' | *[!0-9]* | ????????????????*) wrongly ;;
+  *[!0-9]*) wrongly ;;
   *) ;;
   esac
+  if [ "${#3}" -lt 13 ] || [ "${#3}" -gt 15 ]; then
+    wrongly
+  fi
   marked=$3
 elif [ "$#" -ne 1 ]; then
   wrongly

@@ -342,8 +342,7 @@ Piece {
     // What his keys asked is kept for the row only where it said him
     // back: he made no press, so a door that refused them leaves the row
     // as it was, and the journal alone says why. A door that was gone
-    // or a program that failed is no answer of the door's, and one
-    // that found nobody at the keys is an answer that passes, so his
+    // or a program that failed is no answer of the door's, so his
     // keys may ask again, a minute on and then later each time
     // (AwayKeys.js's retries and leftTo).
     function concluded(code, out, err, signalled) {
