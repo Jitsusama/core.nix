@@ -82,8 +82,8 @@ struct Stood {
     socket: PathBuf,
     /// What keeps whom he spoke to.
     asks: Arc<asks::Asks>,
-    /// Held so what the answers tell the daemon's loop has a hearer.
-    _heard: mpsc::Receiver<Heard>,
+    /// What the answers tell the daemon's loop.
+    heard: mpsc::Receiver<Heard>,
 }
 
 /// The daemon's socket stood up under `name`, with `shell` saying whose
@@ -126,7 +126,7 @@ fn stood(name: &str, shell: Option<Shell>) -> Stood {
         node,
         socket,
         asks,
-        _heard: heard,
+        heard,
     }
 }
 
@@ -323,5 +323,86 @@ fn the_daemons_socket_steers_an_act_it_cant_prove_pressed_and_marks_none() {
         answer["steered"],
         json!({"machine": "here"}),
         "steered, and refused nothing: {answer}"
+    );
+}
+
+/// One ask on the daemon's socket, from a connection of its own, and
+/// its answer.
+fn asked_alone(socket: &Path, ask: &Value) -> Value {
+    let mut asking = UnixStream::connect(socket).expect("the daemon takes a connection");
+    writeln!(asking, "{ask}").expect("the ask is sent");
+    let mut line = String::new();
+    BufReader::new(&asking)
+        .read_line(&mut line)
+        .expect("an answer");
+    serde_json::from_str(&line).expect("one line of JSON")
+}
+
+/// What the daemon's loop was last told of the screen's sharing since
+/// it was last asked here, none where it was told nothing of it.
+fn sharing_told(heard: &mpsc::Receiver<Heard>) -> Option<bool> {
+    heard
+        .try_iter()
+        .filter_map(|heard| match heard {
+            Heard::Sharing(sharing) => Some(sharing),
+            _ => None,
+        })
+        .last()
+}
+
+/// That the screen is no longer shared is the shell's alone to say, since
+/// every amount withheld from a cast is served again by it: from a
+/// connection a stand-in says is another's it is refused and the loop is
+/// told nothing, where that it is shared, or an ask that says neither,
+/// is taken from that same connection; and the shell's own is taken.
+#[test]
+fn the_daemons_socket_unshares_the_screen_for_its_shell_alone() {
+    let Stood {
+        folder,
+        socket,
+        heard,
+        ..
+    } = stood(
+        "unshared-by-another",
+        Some(|_| Err(agents::asker::REFUSED.to_string())),
+    );
+    let unshared = json!({"id": 1, "ask": "sharing", "sharing": false});
+    let refused = (asked_alone(&socket, &unshared), sharing_told(&heard));
+    let shared = json!({"id": 2, "ask": "sharing", "sharing": true});
+    let taken = (asked_alone(&socket, &shared), sharing_told(&heard));
+    let unsaid = json!({"id": 3, "ask": "sharing"});
+    let read = (asked_alone(&socket, &unsaid), sharing_told(&heard));
+    let _ = std::fs::remove_dir_all(&folder);
+    assert_eq!(
+        (&refused.0["error"]["message"], refused.1),
+        (&json!(agents::peered::UNSHARED), None),
+        "another's word that the screen is no longer shared is refused, the loop untold: {}",
+        refused.0
+    );
+    assert_eq!(
+        (&taken.0["sharing"], taken.1),
+        (&json!(true), Some(true)),
+        "anyone's word that it is shared is taken: {}",
+        taken.0
+    );
+    assert_eq!(
+        (&read.0["sharing"], read.1),
+        (&json!(true), Some(true)),
+        "an ask that says neither is read as shared: {}",
+        read.0
+    );
+    let Stood {
+        folder,
+        socket,
+        heard,
+        ..
+    } = stood("unshared-by-the-shell", Some(|_| Ok(())));
+    let own = (asked_alone(&socket, &unshared), sharing_told(&heard));
+    let _ = std::fs::remove_dir_all(&folder);
+    assert_eq!(
+        (&own.0["sharing"], own.1),
+        (&json!(false), Some(false)),
+        "the shell's own word that it is no longer shared is taken: {}",
+        own.0
     );
 }

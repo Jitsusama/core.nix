@@ -72,6 +72,27 @@ pub const PEERED: [&str; 15] = [
     "withdraw-review",
 ];
 
+/// The ask that says whether the screen is shared, which the shell sends
+/// as the daemon answers it and as niri's casts change (Agents.qml's
+/// `tellSharing`), so no amount is served to a cast.
+pub const SHARING: &str = "sharing";
+
+/// What a connection that isn't the shell's is answered when it says
+/// the screen is no longer shared.
+pub const UNSHARED: &str = "only the launcher says the screen is no longer shared, so \
+    what is withheld from a cast stays withheld; no ask from here changes that";
+
+/// What the screen is taken as by the ask `said`, or why it is taken
+/// as nothing new.
+///
+/// # Errors
+///
+/// None yet.
+pub fn shared_as(said: &Value, shell: impl FnOnce() -> Result<(), String>) -> Result<bool, String> {
+    let _ = shell;
+    Ok(said[SHARING].as_bool().unwrap_or(false))
+}
+
 /// The surface a press is said to the node as made on: the launcher's
 /// where the ask `said` says a key of the person's made it there
 /// (`keyed`, true) and `shell`, what asker.rs makes of its connection,
@@ -501,6 +522,45 @@ mod tests {
         assert!(
             !asked,
             "who sent an ask no key made isn't asked of the kernel"
+        );
+    }
+
+    #[test]
+    fn a_screen_is_said_shared_by_anyone_and_unshared_by_the_shell_alone() {
+        assert!(
+            PEERED.contains(&SHARING),
+            "who says the screen's sharing is asked of its connection"
+        );
+        let unasked = || -> Result<(), String> { Err("the shell was asked".to_string()) };
+        for shared in [
+            json!({"ask": "sharing", "sharing": true}),
+            json!({"ask": "sharing"}),
+            json!({"ask": "sharing", "sharing": "false"}),
+            json!({"ask": "sharing", "sharing": 0}),
+            json!({"ask": "sharing", "sharing": null}),
+        ] {
+            assert_eq!(
+                shared_as(&shared, unasked),
+                Ok(true),
+                "{shared} is taken as shared whoever sent it, the kernel unasked"
+            );
+        }
+        let unshared = json!({"ask": "sharing", "sharing": false});
+        assert_eq!(
+            shared_as(&unshared, || Ok(())),
+            Ok(false),
+            "the shell's own word that the screen is no longer shared is taken"
+        );
+        assert_eq!(
+            shared_as(&unshared, || Err(asker::REFUSED.to_string())),
+            Err(UNSHARED.to_string()),
+            "another's word that it is no longer shared is refused in this ask's words"
+        );
+        let untold = "who asked can't be told: systemd named no main process";
+        assert_eq!(
+            shared_as(&unshared, || Err(untold.to_string())),
+            Err(untold.to_string()),
+            "where who asked couldn't be told, why is said as it is"
         );
     }
 }
