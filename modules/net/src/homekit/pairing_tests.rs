@@ -533,9 +533,10 @@ fn an_accessory_reset_on_its_own_screen_signs_as_another() {
 
 #[test]
 fn a_verify_refused_in_another_status_reads_as_its_body_says_at_its_step() {
-    let error = |code| {
+    // Refused at the state its step answers: 2 for M1, 4 for M3.
+    let error = |state, code| {
         Items::new()
-            .with(kind::STATE, &[2])
+            .with(kind::STATE, &[state])
             .with(kind::ERROR, &[code])
             .bytes()
     };
@@ -549,18 +550,18 @@ fn a_verify_refused_in_another_status_reads_as_its_body_says_at_its_step() {
         (
             1,
             470,
-            error(Missed::AUTHENTICATION),
+            error(2, Missed::AUTHENTICATION),
             Missed::Said(Missed::AUTHENTICATION),
         ),
         // After it, the accessory that proved itself forgot this machine,
         // as in a 200.
-        (3, 470, error(Missed::AUTHENTICATION), Missed::Forgotten),
+        (3, 470, error(4, Missed::AUTHENTICATION), Missed::Forgotten),
         // Its error comes before its status: too many tries in a 503 is
         // too many tries, not a put-off.
         (
             3,
             503,
-            error(Missed::MAX_TRIES),
+            error(4, Missed::MAX_TRIES),
             Missed::Said(Missed::MAX_TRIES),
         ),
         (3, 470, Vec::new(), answered(470)),

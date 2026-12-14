@@ -156,6 +156,33 @@ fn an_http_refusal_in_the_clear_is_the_accessorys_answer() {
 }
 
 #[test]
+fn an_answer_that_isnt_http_is_a_broken_connection_not_a_refusal() {
+    // Something at the address that doesn't speak HTTP, or a status
+    // that is no number or past any HTTP status, reads as a break, so
+    // the pairing is kept and the ask may be made again.
+    for answer in [
+        b"SSH-2.0-OpenSSH\r\n\r\n".to_vec(),
+        b"HTTP/1.1 abc\r\n\r\n".to_vec(),
+        b"HTTP/1.1 99999\r\n\r\n".to_vec(),
+    ] {
+        let shown = String::from_utf8_lossy(&answer).into_owned();
+        let mut stream = Scripted {
+            answers: Cursor::new(answer),
+            sent: Vec::new(),
+        };
+        let controller = Controller::new(&SystemRandom::new()).expect("a controller");
+        let missed = pairing::remove(&mut Plain(&mut stream, Duration::from_secs(1)), &controller);
+        assert!(
+            matches!(
+                &missed,
+                Err(Missed::Unreached(error)) if error.kind() == io::ErrorKind::InvalidData
+            ),
+            "{shown:?} reads as {missed:?}"
+        );
+    }
+}
+
+#[test]
 fn an_http_answer_is_said_with_its_path_and_put_off_only_where_a_second_ask_may_land() {
     let refused = |status| format!("hall refused /pair-verify, answering HTTP {status}");
     let put_off = |status| format!("hall put off answering /pair-verify, with HTTP {status}");
@@ -180,7 +207,7 @@ fn an_http_answer_is_said_with_its_path_and_put_off_only_where_a_second_ask_may_
 }
 
 #[test]
-fn pair_says_a_refused_code_as_one_and_any_other_miss_as_every_step_does() {
+fn pair_says_a_refused_code_as_one_and_other_misses_as_what_answered_said() {
     let wrong = unpaired("hall", Missed::Said(Missed::AUTHENTICATION));
     assert_eq!(
         (wrong.exit, wrong.what.as_str()),

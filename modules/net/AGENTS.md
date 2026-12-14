@@ -393,9 +393,11 @@ with the code on the accessory's screen, and reaches nothing. Every
 other miss keeps the pairing and fails by what kept it, offering what
 could change the outcome. `forget`, asked again, is offered where the
 accessory broke off, put the ask off (HAP's busy or back-off, or HTTP
-429 or a 5xx, at verify or at remove-pairing), or its answer to
-forgetting was lost, which the next ask settles; why then names
-`forget here` for an accessory that keeps on. `forget here`, which
+429 or a 5xx, at verify or at remove-pairing; a status of 600 or more
+is a refusal), or its answer to forgetting was lost, which the next
+ask settles; why then says in words that adding `here` forgets it
+here alone, for an accessory that keeps on, and names no command,
+since only the try line is drawn whole to copy. `forget here`, which
 forgets it here alone, is offered where the accessory couldn't be
 asked, wouldn't be asked (HAP's too many tries among them, since it
 takes none until it's reset), refused to forget (by HAP's error or an
@@ -403,12 +405,15 @@ HTTP status), or couldn't prove itself, since one reset on its own
 screen signs with a new key; withholding it there would stop no
 impostor, which is offered it by going silent. It's offered too where
 the key net keeps won't open, which pairing anew mends. Nothing is
-offered where what answered before proving itself isn't HomeKit, or a
-key net draws afresh failed; inside the session the answer is the
+offered where verify's answer is HTTP but unlike HAP, at any step, or
+a key net draws afresh failed; inside the session the answer is the
 proven accessory's, so one unlike HAP there is a refusal to forget.
-HAP's too many tries, which steers Joel to reset the accessory, is
-said as what answered at its address says, since nothing has proved
-itself when it comes. An HTTP status other than 200 is read for HAP's error in its
+An answer that isn't HTTP at all reads as a broken connection. HAP's
+too many tries, another home's pairing and a full list of pairings,
+each steering Joel to clear the accessory on its own screen, are said
+as what answered at its address says at pair-setup and verify, where
+nothing may have proved itself yet, and as the accessory's own word
+at remove-pairing. An HTTP status other than 200 is read for HAP's error in its
 body first, and said with the path it answered. A refusal at
 remove-pairing comes after the accessory proved itself, and is said
 so. A pairing that merely can't be opened now, systemd-creds not

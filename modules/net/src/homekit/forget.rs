@@ -119,14 +119,14 @@ fn forgetting(
 /// reset on its own screen signs with a new key and reads so, and
 /// withholding it stops no impostor, which is offered it by going
 /// silent; it's Joel's own word, and costs only pairing anew. Where
-/// `forget` again is offered, why names `forget here` too, since an
-/// accessory that keeps putting it off or breaking off would otherwise
-/// be offered the same ask for ever.
+/// `forget` again is offered, why says in words that adding `here`
+/// forgets it here alone, since an accessory that keeps putting it off
+/// or breaking off would otherwise be offered the same ask for ever.
+/// It names no command, which only the try line does, drawn whole.
 fn kept_because(device: &Device, unasked: Unverified) -> Failure {
     let word = word_for(device);
-    let forget_here = format!("net devices {word} forget here");
     let ask_again = format!("net devices {word} forget");
-    let here = Some(forget_here.clone());
+    let here = Some(format!("net devices {word} forget here"));
     let again = Some(ask_again.clone());
     let (what, offered) = match &unasked {
         Unverified::Missed(why) if why.passing() => {
@@ -173,7 +173,7 @@ fn kept_because(device: &Device, unasked: Unverified) -> Failure {
     // refusal by forget's exits rather than a fault here.
     let exit = if unlike { Exit::Refused } else { why.exit };
     let because = if offered.as_deref() == Some(ask_again.as_str()) {
-        format!("{why}; if it keeps on, {forget_here} forgets it here alone")
+        format!("{why}; if it keeps on, the same ask with here added forgets it here alone")
     } else {
         why.to_string()
     };
@@ -224,6 +224,12 @@ impl Unverified {
                 format!("{name} won't take remove-pairing from this machine"),
             )
             .because("it takes it only from a controller it holds as its admin"),
+            // Inside the session the accessory has proved itself, so it's
+            // its own word, not what answered at its address.
+            Unverified::Removing(Missed::Said(Missed::MAX_TRIES)) => {
+                Failure::new(Exit::Refused, format!("{name} takes no more tries"))
+                    .because("it takes them again once it's reset on its own screen")
+            }
             Unverified::Missed(why) | Unverified::Removing(why) => missed(name, why),
         }
     }
