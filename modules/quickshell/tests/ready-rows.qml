@@ -222,6 +222,13 @@ QtObject {
         Expect.same("a time worded into its words",
             Ready.itemSaid({ at: morning, as: "moment", said: "since {time}" }, now, said),
             "since 09:05");
+        // An answer's fact is the cell's own words, then the daemon's place for when it
+        // came: a cell that says {time} itself is quoted as it said it (a council,
+        // 2026-12-14).
+        Expect.same("a time is worded into the last place its words hold for one",
+            Ready.itemSaid({ at: morning, as: "moment",
+                said: "It says closed {time} on its row \u00b7 {time}" }, now, said),
+            "It says closed {time} on its row \u00b7 09:05");
         Expect.same("a time whose words hold no place for it is said alone",
             Ready.itemSaid({ at: morning, as: "moment", said: "since" }, now, said), "09:05");
         Expect.same("a note of words is said as it is",
