@@ -14,7 +14,7 @@ use super::*;
 #[tokio::test(start_paused = true)]
 async fn a_way_that_keeps_no_name_rests_on_the_machine_beside_whose_link_took_its_own_over() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut machine = room_beside(dir.path(), "wrentit", Wren::Nameless);
+    let mut machine = machine_beside(dir.path(), "wrentit", Wren::Nameless);
     // Wren's own dial is down as this node starts, so its way to
     // wren is dialled and its link stands.
     machine.theirs = None;
@@ -39,7 +39,7 @@ async fn a_way_that_keeps_no_name_rests_on_the_machine_beside_whose_link_took_it
 #[tokio::test(start_paused = true)]
 async fn a_way_that_keeps_no_name_is_dialled_on_by_the_worker_machine_whose_name_sorts_first() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut machine = room_beside(dir.path(), "skiff", Wren::Nameless);
+    let mut machine = machine_beside(dir.path(), "skiff", Wren::Nameless);
     machine.theirs = None;
     assert_eq!(machine.dialled_within(Duration::from_secs(60)).await, 1);
     machine.theirs_comes_again().await;
