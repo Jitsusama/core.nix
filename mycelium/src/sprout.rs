@@ -2969,6 +2969,7 @@ pub(crate) mod tests {
             .expect("sh runs")
     }
 
+    // Home named through a link or with a slash after it is home still: the guard ends it.
     #[test]
     fn the_guard_ends_a_session_beginning_in_home_however_home_is_spelled() {
         let home = tempfile::tempdir().expect("a home");
@@ -2979,7 +2980,8 @@ pub(crate) mod tests {
         for spelled in [&real, &linked, &slashed] {
             let ran = guarded(&real, spelled);
             assert_eq!(ran.status.code(), Some(1), "home as {}", spelled.display());
-            assert!(String::from_utf8_lossy(&ran.stderr).contains(IN_HOME));
+            let said = String::from_utf8_lossy(&ran.stderr);
+            assert!(said.contains("machine's home"), "wanted why: {said}");
             assert!(ran.stdout.is_empty(), "pi never ran");
         }
         std::fs::remove_file(&linked).expect("the link goes");

@@ -4,8 +4,7 @@
 use super::*;
 
 /// What a guard says that names both of what a session beginning in
-/// home comes of: the words a command is to stand behind once every
-/// node that judges a start knows one behind them.
+/// home comes of: the words a sprout's command stands behind.
 const EITHER_CAUSE: &str = "mycelium sprout: this session would begin in that machine's home, \
      where no sprout may begin, so nothing was started. Either the folder asked for isn't on \
      that machine, or what starts sessions there began this one in home and not in that \
@@ -46,11 +45,14 @@ fn the_standing_guard_is_these_shell_words_letter_for_letter() {
         concat!(
             "here=$(pwd -P); home=$(cd \"$HOME\" 2>/dev/null && pwd -P); ",
             "if [ -n \"$home\" ] && [ \"$here\" = \"$home\" ]; then echo \"",
-            "mycelium sprout: that machine has no such folder, so this session would begin ",
-            "in its home; nothing was started",
+            "mycelium sprout: this session would begin in that machine's home, where no ",
+            "sprout may begin, so nothing was started. Either the folder asked for isn't on ",
+            "that machine, or what starts sessions there began this one in home and not in ",
+            "that folder. Ask again naming a folder that machine has; where it has this one, ",
+            "no ask mends it: that is for whoever keeps that machine, so tell them.",
             "\" >&2; sleep 10; exit 1; fi; exec \"$@\"",
         ),
-        "the guard a sprout's command stands behind, as every build so far makes it"
+        "wanted the guard a sprout's command stands behind to say either cause"
     );
 }
 
@@ -137,26 +139,27 @@ fn a_shell_says_the_words_of_either_guard_as_they_are_written() {
     }
 }
 
-// The standing guard says one cause of a session beginning in home,
-// that the folder asked for isn't there, where a launcher that began
-// it in home whatever folder was asked is another. Its words are part
-// of the command a node knows a sprout by, so before any build says
-// both causes every node must know a command behind those words too:
-// a sprout asked of a node that didn't would be no sprout to it.
+// A session begins in home by one of two causes: the folder asked for
+// isn't there, or a launcher begins it in home whatever folder was
+// asked. A guard is told no folder and can't tell them apart, so a
+// sprout's command stands behind the words that say both. An older
+// build's stands behind the first cause alone, and a node knows a
+// command behind either: one of such a build is a sprout's to it too.
 #[test]
 fn a_sprouts_command_is_known_behind_the_guard_that_says_either_cause_too() {
     assert_eq!(
-        behind(NO_SUCH_FOLDER),
+        behind(EITHER_CAUSE),
         command("hello", None),
-        "a sprout's command still stands behind the standing guard"
-    );
-    assert!(
-        is_a_sprouts(&behind(NO_SUCH_FOLDER)),
-        "and is known behind it"
+        "wanted a sprout's command behind the guard that says either cause"
     );
     assert!(
         is_a_sprouts(&behind(EITHER_CAUSE)),
-        "a sprout's command behind the guard that says either cause is known, word for word: {:?}",
-        behind(EITHER_CAUSE)[2]
+        "wanted the command this build makes known as a sprout's: {:?}",
+        behind(EITHER_CAUSE).get(2)
+    );
+    assert!(
+        is_a_sprouts(&behind(NO_SUCH_FOLDER)),
+        "wanted a command behind an older build's guard known as a sprout's: {:?}",
+        behind(NO_SUCH_FOLDER).get(2)
     );
 }
