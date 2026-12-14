@@ -106,10 +106,16 @@ Singleton {
         respectInhibitors: true
     }
 
+    // Of keys alone, whatever keeps the screen awake, since it ends what
+    // only a key ends. Read with that, as the ten minutes above are,
+    // anything coming to keep the screen ended its second as a key does:
+    // a shell that started with him away wrote "a key, so Joel is here
+    // again" as a notice was drawn with nobody there, and said him here
+    // from then on (home, 2026-12-14 12:49Z).
     IdleMonitor {
         id: quiet
         timeout: 1
-        respectInhibitors: true
+        respectInhibitors: false
         onIsIdleChanged: root.stilled(isIdle)
     }
 
