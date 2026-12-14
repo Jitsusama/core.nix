@@ -2865,7 +2865,7 @@ mod tests {
     // starts a hundred and fifty in an hour, and the node four such
     // waves, each still held to a number.
     #[test]
-    fn a_cell_seating_a_queue_starts_a_hundred_and_fifty_an_hour_and_the_node_four_such() {
+    fn a_cell_giving_a_queue_sessions_starts_a_hundred_and_fifty_an_hour_and_the_node_four_such() {
         let (_dir, starts) = book();
         for cell in ["OSPREY", "SKIFFS", "TERNSS", "HERONS"] {
             for one in 0..150 {

@@ -646,7 +646,7 @@ async fn a_far_session_at_a_name_a_cell_lists_second_takes_no_talk_of_the_cells(
 // second, and a session that declares nothing, on a machine named
 // before another's, took that other's living cell out of them.
 #[tokio::test]
-async fn a_far_session_stands_by_no_name_a_cell_lists_and_one_holding_nothing_unseats_none() {
+async fn a_far_session_stands_by_no_name_a_cell_lists_and_one_holding_nothing_displaces_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = worker_machine(dir.path(), Some("\"fence\""));
     let hubbing = |session: &str, address: &str| {
@@ -725,7 +725,7 @@ async fn a_far_lane_holds_a_shared_address_where_the_session_here_holds_no_subje
 // name stands, by that machine's count, and a session that has parked
 // takes no other's name (our round 000060 F3, F11, F12, F17).
 #[tokio::test]
-async fn of_two_machines_holders_at_an_address_the_first_stands_and_one_parked_unseats_none() {
+async fn of_two_machines_holders_at_an_address_the_first_stands_and_one_parked_displaces_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = worker_machine(dir.path(), Some("\"fence\""));
     let hubbing = |session: &str, address: &str| {

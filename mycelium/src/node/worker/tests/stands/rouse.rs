@@ -250,7 +250,7 @@ async fn a_line_that_lands_wakes_the_parked_session_it_gives_a_turn_and_no_other
 // and for no other session's: news an hour old has moved on, and a
 // finding keeps.
 #[tokio::test]
-async fn a_parked_seat_is_woken_for_news_a_session_it_leads_puts_to_it() {
+async fn a_parked_session_is_woken_by_its_node_for_news_a_session_it_leads_puts_to_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);

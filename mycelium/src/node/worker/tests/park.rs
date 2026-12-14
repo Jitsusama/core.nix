@@ -454,7 +454,7 @@ async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker(
 // session is the seat taken first in a hold whose command names
 // none; `park/its_own.rs` holds which session a hold's own is.
 #[tokio::test]
-async fn a_seat_that_names_its_own_session_again_is_still_told_who_asked() {
+async fn a_session_that_names_itself_again_is_still_told_who_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut session = worker_machine(dir.path(), Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
@@ -556,7 +556,7 @@ async fn each_flag_of_a_model_said_twice_leaves_its_hold_told_of_no_asker() {
 // session the node seated in another hold, named from this one,
 // marks as any other's does.
 #[tokio::test]
-async fn a_naming_of_a_session_seated_in_another_hold_leaves_it_told_of_no_asker() {
+async fn a_naming_of_a_session_held_in_another_hold_leaves_it_told_of_no_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut machine = worker_machine(dir.path(), Some("\"fence\""));
     booked(&machine, vouched(), "skiff", "5e551011");
