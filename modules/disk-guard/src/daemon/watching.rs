@@ -77,6 +77,20 @@ impl Watched {
             ),
         }
     }
+
+    /// Says that it is watched no longer, where a lookup of its
+    /// folders failed still: the last said of it was that it stays,
+    /// and its row is gone.
+    fn goes_unfound(&mut self) {
+        if let Some(over) = self.lookups.ends() {
+            say!(
+                "disk-guard: {} is watched no longer: no folder is found on it, or held \
+                 to lie on it; {}",
+                self.path.display(),
+                lasted(&over, "step")
+            );
+        }
+    }
 }
 
 /// Where the filesystem holding `path`, the pool `device`, is mounted:
@@ -167,6 +181,10 @@ impl Guard {
         }
         for (device, watched) in &mut seen {
             watched.looked_up(tick, unfound.get(device).map(String::as_str));
+        }
+        for gone in self.watched.values_mut() {
+            gone.goes_unfound();
+            gone.goes_unmeasured();
         }
         // A guard started with spent builds unjudged knows only that some
         // disk holds them, so every disk it watches judges its own again;
