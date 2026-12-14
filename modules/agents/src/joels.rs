@@ -110,7 +110,7 @@ impl JoelCan {
     /// the names (`sayers`): among them, every session that owned a
     /// folder or a quest of the sayer's letters read as waiting on him
     /// too (a council, 2026-12-14). Its address is taken as said: a
-    /// presence's addresses are matched to it letter for letter
+    /// presence's own address is matched to it letter for letter
     /// (`asks_joel`), so one in small letters keeps no quest that
     /// capitals name. The quest it keeps is kept apart as well (`kept`),
     /// and matched only to the quest a presence has loaded: a quest
@@ -243,7 +243,7 @@ pub fn asks_a_secret(wants: &Value) -> bool {
 /// stands only while its quest, or the session itself, has something he
 /// can do now (`joel_can`), since a presence mirrors every item it keeps,
 /// ready or not: by a name it owns or an address it goes by, or, for a
-/// to-do it says on another machine, by an address it goes by alone,
+/// to-do it says on another machine, by its own address alone (`own`),
 /// never by a name it owns, and for one the keeper of its quest says
 /// there, by the quest it has loaded alone (`loaded`). A question is
 /// his whoever carries its session: the
@@ -290,12 +290,28 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
             names("owns").any(|name| joel_can.contains(name))
                 || names("addresses")
                     .filter(|name| shaped(name))
-                    .any(|name| joel_can.contains(name) || joel_can.said_by(name))
+                    .any(|name| joel_can.contains(name))
+                || joel_can.said_by(own(presence))
                 || joel_can.kept_elsewhere(loaded(presence))
         }
         Some(SECRET_ASK) => false,
         _ => true,
     }
+}
+
+/// The address a presence goes by as its own, as a session's is read
+/// (`Session::address`, which a case holds this to): the first it
+/// lists, or none. One it lists after is a weaker claim and may be
+/// another session's own, so a to-do that session says elsewhere
+/// counted for a session here that said nothing (a council,
+/// 2026-12-14). It is taken as it stands: a sayer is kept only in an
+/// address's shape (`sayer`), so a first entry out of that shape
+/// matches none.
+fn own(presence: &Value) -> &str {
+    presence
+        .pointer("/addresses/0")
+        .and_then(Value::as_str)
+        .unwrap_or("")
 }
 
 /// The quest a presence says it has loaded, as a session's own is read
