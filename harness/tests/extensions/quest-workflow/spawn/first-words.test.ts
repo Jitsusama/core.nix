@@ -40,11 +40,16 @@ const sayAtStartsEnd = (
 	send?.();
 	return send;
 };
-/** Whether a log holding only `text`, said as a user's, has a line of the person's. */
+/**
+ * Whether a log holding only `text`, said as a user's, has a line of
+ * the person's, read as where no node can be asked: with one to ask,
+ * a log's first line is left out whatever it says.
+ */
 const readsAsTheirs = (text: string | undefined): boolean =>
 	personSpokeIn(
 		[{ type: "message", message: { role: "user", content: text ?? "" } }],
 		[],
+		false,
 	);
 /** The record a session leaves of taking the words under `key`. */
 const takenRecord = (key: string): unknown =>
@@ -127,9 +132,10 @@ describe("a session a spawn started", () => {
 		expect(takenRecord("019a-hushed")).toMatchObject({ said: false });
 	});
 
-	// Whoever left the words marked them: this send can't tell a host's
-	// words, which the person may have typed, from a start's, so it marks
-	// none and never says his are no one's.
+	// Words a start's file holds under a header go out as they were
+	// left. Words settled in the hints may be a host's, which the person
+	// may have typed: this send marks none of those, so it never says
+	// his are no one's.
 	it("says words as they were left, marked by whoever wrote them or not", async () => {
 		const words = spawnedWords("QEST-1");
 		leaveFirstWords("019a-spawned-quest", words, dir);

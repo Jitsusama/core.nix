@@ -24,7 +24,10 @@ import {
 } from "../../../../extensions/quest-workflow/verbs/spawn-held.ts";
 import { placementFence } from "../../../../extensions/quest-workflow/verbs/spawn-stage.ts";
 import { launchHints } from "../../../../lib/core/session/index.ts";
-import { startWordsOf } from "../../../../lib/internal/automated.ts";
+import {
+	automatedText,
+	startWordsOf,
+} from "../../../../lib/internal/automated.ts";
 import {
 	type DeclaredFence,
 	type FenceDeclaration,
@@ -765,6 +768,14 @@ describe("a session started with its first words", () => {
 			process.env[FIRST_TEXT_VARIABLE],
 			"taken, so a pi it starts isn't told them too",
 		).toBeUndefined();
+		vi.unstubAllEnvs();
+	});
+
+	// What a spawn held on another machine hands: its own header.
+	it("takes words under a spawn's header as they were left", () => {
+		const words = automatedText("quest spawn started this", "Carry on.");
+		vi.stubEnv(FIRST_TEXT_VARIABLE, words);
+		expect(launchHints().firstWords).toBe(words);
 		vi.unstubAllEnvs();
 	});
 });

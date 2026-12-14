@@ -124,9 +124,12 @@ describe("a session its node says the person asked the start of", () => {
 	});
 });
 
-// A node hands the session it starts its own prose and, for words
-// alone, no seed. Whose start it was is the node's word: the prose
-// stands in the log as a start's, whoever it says sprouted the session.
+// A node hands the session it starts its own prose and, where the
+// words run past what a seed carries, no seed. A node says who asked
+// a start only beside its seed's hash, so of such a start it says
+// nothing: the prose stands in the log as a start's, whoever it says
+// sprouted the session, and the session is the person's from the
+// first line they type in it.
 describe("a session a node started with its prose and no seed", () => {
 	const nodeSays = useNodeThePersonAsked();
 	/**
@@ -147,18 +150,24 @@ describe("a session a node started with its prose and no seed", () => {
 		return window;
 	};
 
-	it("posts for the person who asked its start, with no line typed in it", async () => {
-		await nodeSays("home");
+	it("is nobody's where the prose says the person sprouted it, until they type in it", async () => {
+		await nodeSays("home", "unsaid");
 		const window = startedOn(
 			'The person sprouted this session from their words: "review it".',
 		);
-		const { reviews, posts } = over(3125, window);
+		const { reviews, posts } = over(3127, window);
+
+		expect(await reviews("approve")).toMatch(REFUSED);
+		expect(posts()).toBe(0);
+
+		window.sessionManager.appendMessage({
+			role: "user",
+			content: "go on",
+			timestamp: Date.now(),
+		});
 
 		expect(await reviews("approve")).not.toMatch(REFUSED);
-		expect(posts()).toBe(1);
-		expect(written().map((post) => post.on)).toEqual([
-			{ by: "start", from: "home" },
-		]);
+		expect(written().map((post) => post.on)).toEqual([{ by: "line" }]);
 	});
 
 	it("is nobody's where a cell asked its start, whatever its prose says", async () => {

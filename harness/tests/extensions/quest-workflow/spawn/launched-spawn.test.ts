@@ -213,6 +213,18 @@ describe("handing a launched spawn to its host", () => {
 		).toMatchObject({ sessionId: hosted, said: true });
 	});
 
+	// What a spawn itself leaves: words under its own header.
+	it("sends words a spawn left under its header as they were left", async () => {
+		const words = automatedText("quest spawn started this", WORDS);
+		leaveFirstWords(sessionId, words, dir);
+
+		await handToHost(spawned(), factsOf("attended", opening(randomUUID())));
+
+		expect(sent.find((one) => one.op === "open")).toMatchObject({
+			first: words,
+		});
+	});
+
 	it("stays in its window, saying nothing, while spawnHost is off or unset", async () => {
 		leaveFirstWords(sessionId, WORDS, dir);
 
