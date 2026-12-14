@@ -467,7 +467,8 @@ fn a_merge_whose_note_doesnt_say_what_it_gave_him_is_unsaid_until_who_landed_it_
 // row never did, and is held so.
 #[test]
 fn what_the_landings_rows_say_they_count_claims_no_rule_of_his() {
-    for row in [in_a_row(&[], "OWNER"), didnt_say(&[], "OWNER")] {
+    let on_named = named::in_a_row(&[], "OWNER", &Named::default());
+    for row in [in_a_row(&[], "OWNER"), didnt_say(&[], "OWNER"), on_named] {
         let passed_on = format!("The card counts {}, and today that is 90.", row.says);
         assert_eq!(
             super::super::ruled::unbacked(&passed_on),
@@ -676,7 +677,25 @@ fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() 
          one landed before the day was read as landed within it, or one that didn't \
          say what it gave him wasn't kept as unsaid"
     );
-    let [m, passed] = measures(&there, now, "OWNER");
+    let [m, passed, on_named] = measured(&there, now, "OWNER", &Named::default());
+    assert_eq!(
+        (on_named.key.as_str(), on_named.now, on_named.target),
+        (named::KEY, 0.0, None),
+        "with no work named a run was laid to named work, or the line was judged"
+    );
+    // With work named for it in a file, as the hour's unit is told of
+    // one, the session leaves his rule's count and its run is said apart.
+    let file = root.join("named.json");
+    fs::write(&file, r#"{"WRITER1": "a page of rooms"}"#)
+        .expect("the file of named work couldn't be written");
+    let named = Named::read(file.to_str());
+    let [ruled, _, on_named] = measured(&there, now, "OWNER", &named);
+    assert_eq!(
+        (ruled.now, ruled.target, on_named.now, on_named.target),
+        (0.0, Some(2.0), 1.0, None),
+        "a session with work named in the file was still held to his rule, or its run \
+         wasn't counted apart, unjudged"
+    );
     assert_eq!(
         (
             m.now,
@@ -696,8 +715,8 @@ fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() 
         read(&gone, now).is_err(),
         "a mesh whose messages can't be listed read as a day with no landings"
     );
-    let [rule, passed] = measures(&gone, now, "OWNER");
-    for unread in [&rule, &passed] {
+    let [rule, passed, on_named] = measured(&gone, now, "OWNER", &named);
+    for unread in [&rule, &passed, &on_named] {
         assert!(
             unread.target.is_none() && unread.says.contains("(unread: "),
             "a mesh unread was judged as no landings, or as none that didn't say: {}",
@@ -705,8 +724,11 @@ fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() 
         );
     }
     assert!(
-        unread_alone(&passed) && !unread_alone(&rule) && !unread_alone(&didnt_say(&[], "O")),
-        "the count of landings that didn't say, unread, wasn't marked to be said in words \
-         alone, or his rule's line or a count read was"
+        unread_alone(&passed)
+            && unread_alone(&on_named)
+            && !unread_alone(&rule)
+            && !unread_alone(&didnt_say(&[], "O")),
+        "the count of landings that didn't say, or the run on named work, unread, wasn't \
+         marked to be said in words alone, or his rule's line or a count read was"
     );
 }

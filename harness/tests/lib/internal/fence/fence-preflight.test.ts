@@ -379,12 +379,28 @@ describe("the hidden files' verdict", () => {
 	const key = "/home/one/.ssh/google_compute_engine";
 
 	/** What a made-up machine's config told of its own rows. */
-	const machine = { rows: 2, from: "/home/one/.config/pi/tern.json" };
+	const machine = {
+		rows: 2,
+		from: "/home/one/.config/pi/tern.json",
+		nothing: [],
+		untold: [],
+	};
 
-	it("passes only where nothing read and the key held, saying the machine's rows and their file", () => {
+	it("passes only where nothing read and the key held, saying the machine's rows, their file and that each found its place", () => {
 		expect(hiddenVerdict(3, [{}, {}, {}], machine)).toEqual({
 			outcome: "passed",
-			said: "3 hidden files and folders, none readable inside; 2 of this machine's own rows read from /home/one/.config/pi/tern.json",
+			said: "3 hidden files and folders, none readable inside; 2 of this machine's own rows read from /home/one/.config/pi/tern.json, each naming a place that holds something",
+		});
+	});
+
+	// A row naming the wrong place is read, laid and probed by nothing,
+	// so a pass that only counted the rows read would look whole.
+	it("passes saying which of the machine's rows name a place that holds nothing", () => {
+		const lacking = { ...machine, nothing: [2] };
+
+		expect(hiddenVerdict(2, [{}, {}], lacking)).toEqual({
+			outcome: "passed",
+			said: "2 hidden files and folders, none readable inside; 2 of this machine's own rows read from /home/one/.config/pi/tern.json; row 2 names a place that holds nothing yet, as a mistyped row would: check it against the disk where it should hold something",
 		});
 	});
 
@@ -398,7 +414,9 @@ describe("the hidden files' verdict", () => {
 	});
 
 	it("says a machine that named none read none, so lost rows show", () => {
-		expect(hiddenVerdict(1, [{}], { ...machine, rows: 0 }).said).toBe(
+		const none = { ...machine, rows: 0 };
+
+		expect(hiddenVerdict(1, [{}], none).said).toBe(
 			"1 hidden files and folders, none readable inside; 0 of this machine's own rows read from /home/one/.config/pi/tern.json",
 		);
 	});

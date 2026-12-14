@@ -400,7 +400,7 @@ async fn a_node_started_again_lets_go_at_the_resume_the_worker_machine_the_one_b
     // The first node ends: its link is gone, it asks no room as one
     // links any more, and nothing of it is held.
     drop(link);
-    before.rooms.unwatched();
+    before.machines_stopped.unwatched();
     drop(before);
     // Another node on the same state folder, as after a restart: the
     // stop stands, and which room it reached is read back.
@@ -579,7 +579,7 @@ async fn a_node_started_again_names_a_machine_out_of_reach_as_not_known_stopped(
     // The first node ends: its link is gone, it asks no room as one
     // links any more, and nothing of it is held.
     drop(link);
-    before.rooms.unwatched();
+    before.machines_stopped.unwatched();
     drop(before);
     // Another node on the same state folder, as after a restart: it
     // reads that the one before asked wren to stop, and not how that

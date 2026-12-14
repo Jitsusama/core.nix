@@ -2,8 +2,14 @@
 # Stands in for `cadence axes --served WORDS` in the launcher's Spec check
 # (modules/quickshell/tests/spec-served.qml): two axes as cadence words
 # them, Time to Done out of spec with one reading inside it, and Quality in
-# spec, and the head saying one is out. Its arguments are cadence's, and
-# read by nobody here.
+# spec, and the head saying one is out. With SPEC_READ set to unread it
+# fails as cadence does when it can't run, so cadence-spec heads Spec
+# unread in the launcher's words. Its arguments are cadence's, and read by
+# nobody here.
+if [ "${SPEC_READ:-}" = unread ]; then
+  echo "cadence: what's in spec is unread, as it's a stand-in told so" >&2
+  exit 1
+fi
 cat <<'EOF'
 {
   "head": {"key": "head:spec", "place": "spec", "said": "1 reading out of spec", "glyph": "failed"},

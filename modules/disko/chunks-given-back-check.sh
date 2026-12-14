@@ -9,7 +9,9 @@
 # but room, or it can't read the usage. With enough in no chunk it packs
 # metadata chunks holding empty more than half of what's in them and more
 # than 8 GiB, until a quarter of it, 4 GiB at least, is empty or the
-# chunks left are 70% full, ending and failing as the data steps do;
+# chunks left are 70% full, ending and failing as the data steps do,
+# and where they hold no more it says the figures it judged by, each
+# to a tenth of a GiB, once and on standard output;
 # what a unit may name in their place, and what a night of packing
 # says it cost, are chunks-given-back-packing-check.sh's, and the
 # room it may name to pack the fuller chunks under is
@@ -74,6 +76,8 @@ expect "" 65 "usage it can't read balances nothing and fails"
 disk 950 0 "0 50"
 CLOCK=09:00:00 give
 expect "" 0 "a start by day balances nothing"
+expect_said "it's outside 01:00 to 06:00, so nothing is balanced until the night" \
+  "a start by day says why it balances nothing"
 
 disk 950 0 "0 50"
 CLOCK=00:59:59 give
@@ -127,6 +131,39 @@ give
 expect "0 5 " 0 "a step something else kills as it runs is passed for the next"
 expect_said "was killed, so the next step is tried" \
   "a step something else killed as it ran says it was killed"
+
+# A night with nothing to balance or pack says the figures it judged
+# by, in one line: one that says nothing can't be told from one that
+# never read them, and the figures by day show the next packing coming.
+# Each figure differs from the others here and is a part of a GiB, cut
+# to a tenth: 9.25 GiB empty beside 21.75 of metadata, which may hold
+# half of that, and 60.5 GiB in no chunk of a disk that wants 50.
+disk 950 60
+echo $((121 * gib / 2)) >"$work/free"
+echo $((31 * gib)) >"$work/held"
+echo $((87 * gib / 4)) >"$work/filled"
+give
+expect "" 0 "a night with nothing to balance or pack runs no step"
+quiet="metadata chunks hold 9.2 GiB empty beside 21.7 GiB of metadata, within the 10.8 GiB"
+quiet+=" they may, with 60.5 GiB of / in no chunk, not short of the 50.0 wanted,"
+quiet+=" so nothing is balanced or packed"
+expect_said_once "$quiet" \
+  "a night with nothing to balance or pack says the figures it judged by, once"
+if ! grep -qF "$quiet" "$work/out"; then
+  echo "a night with nothing to balance or pack said its figures as an error"
+  exit 1
+fi
+
+# Little metadata may hold 8 GiB empty whatever half of it is, and a
+# small disk wants a tenth of itself, said to a tenth of a GiB too.
+disk 205 21
+metadata 9 6
+give
+expect "" 0 "a quiet night on a small disk runs no step"
+quiet="metadata chunks hold 3.0 GiB empty beside 6.0 GiB of metadata, within the 8.0 GiB"
+quiet+=" they may, with 21.0 GiB of / in no chunk, not short of the 20.5 wanted,"
+quiet+=" so nothing is balanced or packed"
+expect_said "$quiet" "a quiet night on a small disk says what it may hold and what it wants"
 
 # A night with nothing to balance asks for nowhere to keep a step's
 # words, and one with a step to run and nowhere says so in its own.
@@ -271,6 +308,8 @@ disk 950 50
 metadata 33 22
 give
 expect "" 0 "metadata chunks holding empty half of what's in them are left alone"
+expect_said "hold 11.0 GiB empty beside 22.0 GiB of metadata, within the 11.0 GiB they may" \
+  "metadata chunks holding empty just what they may are said as within it"
 
 disk 950 50
 metadata 12 4
@@ -281,7 +320,10 @@ disk 950 50 "m10 6" "m25 15" "m40 5"
 metadata 48 22
 give
 expect "m10 m25 " 0 "packing stops at the first step that leaves a quarter empty"
-expect_said "26 GiB empty beside 22 GiB of metadata" "a night that packs says what it found"
+packs="metadata chunks hold 26.0 GiB empty beside 22.0 GiB of metadata,"
+packs+=" over the 11.0 GiB they may, so they are packed"
+expect_said "$packs" "a night that packs says what it found"
+expect_unsaid "so nothing is balanced or packed" "a night that packs says nothing of a quiet one"
 expect_said "5 GiB is empty in metadata chunks now, after chunks up to 25% full" \
   "a night that packed enough says what's left"
 expect_deadlines "10800 10800 " "each metadata step at 03:00 is given until 06:00"

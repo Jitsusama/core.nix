@@ -9,7 +9,7 @@ use std::io::{self, Read, Write};
 use std::time::{Duration, Instant};
 
 use super::http::{self, Response};
-use super::pairing::{Exchange, Keys, opened, sealed};
+use super::pairing::{Exchange, Keys, Refusal, opened, sealed};
 
 /// The most plain bytes one frame carries.
 const FRAME: usize = 1024;
@@ -165,10 +165,11 @@ impl<S: Read + Write> Exchange for Session<S> {
         self.send(&request)?;
         let response = self.answer()?;
         if response.status != 200 {
-            return Err(io::Error::other(format!(
-                "it answered {path} with HTTP {}",
-                response.status
-            )));
+            return Err(io::Error::other(Refusal {
+                path: path.to_owned(),
+                status: response.status,
+                body: response.body,
+            }));
         }
         Ok(response.body)
     }
@@ -226,7 +227,7 @@ pub(crate) mod tests {
         assert_eq!(
             theirs.receive().expect("the end"),
             b"",
-            "then the connection ends"
+            "a connection ended between frames is its end, not one cut short"
         );
     }
 
@@ -289,16 +290,6 @@ pub(crate) mod tests {
                 "a frame cut inside {at}"
             );
         }
-    }
-
-    #[test]
-    fn a_connection_ended_between_frames_is_its_end() {
-        let mut theirs = Session::new(Cursor::new(Vec::new()), mirrored());
-        assert_eq!(
-            theirs.receive().expect("its end"),
-            Vec::<u8>::new(),
-            "an end between frames isn't said as one cut short"
-        );
     }
 
     #[test]

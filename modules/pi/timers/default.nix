@@ -117,7 +117,18 @@ in
     # as one report in its state folder's measure/. A day rather than a
     # week, so a harness change shows the day after it lands. The run reads
     # the day's session logs, so it waits behind whatever the account is
-    # doing.
+    # doing. Most of what it holds as it reads them is the logs' own
+    # pages, charged to the unit: at 4 GiB it gives those back itself
+    # rather than leaving the machine to reclaim them from everything
+    # else, which stalled other work each morning. Node reads those two
+    # marks as the machine's memory and would allow itself a heap of
+    # about 2 GiB, which is what a morning's run holds, so its heap is
+    # said: 3.5 GiB, over the largest morning read and under the first
+    # mark, so that a run that outgrows it ends on node's own word. What else it can't give back has no swap
+    # to hide in and ends it at 5 GiB; between the marks a run is only
+    # slowed, so half an hour ends that. A run ended any of these ways
+    # writes no report for its morning, and the next reads the same
+    # week of logs.
     systemd.user.services.pi-measure = {
       Unit = {
         Description = "Writes the pi harness's daily measure";
@@ -125,15 +136,21 @@ in
       };
       Service = {
         Type = "oneshot";
-        ExecStart = "${lib.getExe pkgs.nodejs} ${measure}";
+        ExecStart = "${lib.getExe pkgs.nodejs} --max-old-space-size=3584 ${measure}";
         Slice = "background.slice";
+        MemoryHigh = "4G";
+        MemoryMax = "5G";
+        MemorySwapMax = 0;
+        TimeoutStartSec = "30min";
       };
     };
     systemd.user.timers.pi-measure = {
       Unit.Description = "Writes the pi harness's measure every morning";
       Timer = {
-        OnCalendar = "*-*-* 06:00:00";
-        RandomizedDelaySec = "10min";
+        # Seven past, within ten seconds: between the marks where the
+        # timers that run every five, ten and fifteen minutes start.
+        OnCalendar = "*-*-* 06:07:00";
+        AccuracySec = "10s";
         # A morning slept through runs once the machine wakes.
         Persistent = true;
       };

@@ -3834,7 +3834,14 @@ begins in its home as ever. `strict` is false where it
 isn't said and isn't written when false, so a node, or a link's end,
 from before it reads the start as ever, dropping `strict`, and it
 begins in that machine's home; a sprout's command then ends itself
-there ten seconds on, saying that machine has no such folder.
+there ten seconds on, saying that it would begin in that machine's
+home and the two causes it can't tell apart: the folder asked for
+isn't on that machine, or what starts sessions there began it in home
+and not in that folder. One made by a build from before 14 December
+2026 says the first alone, that the machine has no such folder. A node
+knows a sprout's command behind either saying; a node from before
+13 December 2026 knows it behind the first alone, so a command that
+says both is no sprout's to it.
 
 One folder a strict start names is made by the node it lands on: a
 sprout's own, for work with no repository (`"Sprout"`, below), which
