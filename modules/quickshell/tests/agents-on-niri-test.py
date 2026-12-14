@@ -72,6 +72,8 @@ PARKS = STATE / "pi/agentic-harness.pi/park-workflow/parked"
 NODE = Path(os.environ["XDG_RUNTIME_DIR"]) / "mycelium" / f"{REALM}.sock"
 # The node's process once the shell's fixture started it, for a case that holds it stopped.
 NODE_RAN: list[int] = []
+# The agents daemon's, likewise, for a case that holds its answer back.
+ROWS_RAN: list[int] = []
 # Where the agents daemon serves Agents' rows, as its unit's socket is.
 ROWS = Path(os.environ["XDG_RUNTIME_DIR"]) / "daemons" / "agents.sock"
 # The realm's map as the daemon is told of it, as the account's unit tells it where local-sites
@@ -408,6 +410,7 @@ def shell() -> Iterator[Shell]:
         assert time.monotonic() < deadline, "the agents daemon never listened"
         time.sleep(0.1)
     NODE_RAN.append(node.pid)
+    ROWS_RAN.append(rows.pid)
     started = launcher_on_niri.started()
     yield started
     started.stop()
@@ -8441,13 +8444,8 @@ def test_dd_on_sessions_to_reopen_in_for_you_puts_the_last_boots_off(shell: Shel
         shell.close_launcher()
 
 
-# How many cells make the daemon's answer to a search come after its key was listed: it
-# answered among 5,000 in 160 to 400 ms on a build machine, where a key waits 8.
-MANY_CELLS = 2000
-
-
 def test_an_answer_come_late_takes_the_place_of_the_cells_that_stood_for_it(shell: Shell) -> None:
-    """A cell's name typed among thousands lists that cell, its answer come after its key.
+    """A cell's name typed lists that cell, its answer come after its key was listed.
 
     While an answer is asked, the cells the words before found that still hold the letters
     stand for it. Among 5,000 cells the answer came 235 ms after the last key, and was taken
@@ -8456,50 +8454,55 @@ def test_an_answer_come_late_takes_the_place_of_the_cells_that_stood_for_it(shel
     At home, where Agents has one row, the best of what stood stayed dimmed under the cursor
     with the cell asked for below it, so Return went nowhere: «lat 1998» among 2,000 led
     with Lat 1990 Quest. The tree of sessions matched what the shell held, so it listed what
-    was typed at once. After the case above, since the cells laid here stay as ended ones
-    for the rest of the run.
+    was typed at once.
+
+    Laid among thousands, the last key's answer came inside the eight milliseconds its list
+    waits on a builder at rest, so the case held nothing of a late one (a council,
+    2026-12-14). Two cells are found by all but the last letter, each holding the other's
+    last letter too, and the agents daemon is held stopped as the last is typed: the one
+    that led stands for the answer, and the other is asked for, so the answer let go must
+    take the first one's place and the cursor with it.
     """
-    last = f"Lat {MANY_CELLS - 1:04d} Quest"
-    words = last.removesuffix(" Quest").lower()
-    try:
-        for at in range(MANY_CELLS):
-            lay(f"LAT{at:04d}", f"Lat {at:04d} Quest", {"state": "listening", "busy": False})
-        deadline = time.monotonic() + 60
-        while (
-            rows_answer({"ask": "search", "place": "cells", "words": "lat"}).get("found")
-            != MANY_CELLS
-        ):
-            assert time.monotonic() < deadline, f"the daemon never found {MANY_CELLS} cells"
-            time.sleep(0.5)
-        opened(shell)
+    quiet = {"state": "listening", "busy": False}
+    cells = {"Neap 12 Tide 3": "neap 12", "Neap 13 Tide 2": "neap 13"}
+
+    def late(open_it: Callable[[], object]) -> None:
+        open_it()
+        shell.type_in("neap 1", selecting="Neap 1")
+        stood = shell.showing()["selected"]["name"]
+        asked = next(name for name in cells if name != stood)
+        words = cells[asked]
         since = shell.mark()
-        shell.type_in(words, selecting=last)
-        shell.launcher_until(lambda shown: shown["typed"] == words and shown["rows"] == [last])
-        # Come inside the key's wait, an answer was listed by the key itself, and this
-        # held nothing of what a late one does. Some letter's answer came late, then, not
-        # the last's by name: the whole name finds one cell, which a builder at rest answers
-        # inside the eight milliseconds its list waits, while its first letters find fifty.
-        journal_says(shell, since, f'agents answered "{words[:2]}')
-        shell.close_launcher()
-        # A key at a time, so each letter's answer finds the last one's best standing.
-        shell.as_account(shell.ipc("toggle"))
-        shell.launcher_ready()
-        since = shell.mark()
-        for letter in words:
-            shell.send_chars(letter)
+        with launcher_on_niri.stopped(ROWS_RAN[-1]):
+            shell.send_chars(words[-1])
+            # The key's list made without the answer, as its journal says, so what's
+            # listed now stands for it.
+            journal_says(shell, since, f'"{words}" listed without ')
+            shell.launcher_until(
+                lambda shown: shown["typed"] == words and shown["selected"]["name"] == stood
+            )
+        journal_says(shell, since, f'agents answered "{words}"')
         shell.launcher_until(
             lambda shown: (
                 shown["typed"] == words
-                and shown["rows"] == [last]
-                and shown["selected"]["name"] == last
+                and shown["rows"] == [asked]
+                and shown["selected"]["name"] == asked
             )
         )
-        journal_says(shell, since, f'agents answered "{words[:2]}')
-    finally:
-        for at in range(MANY_CELLS):
-            (PRESENCE / f"lat{at:04d}.json").unlink(missing_ok=True)
         shell.close_launcher()
-        deadline = time.monotonic() + 60
-        while any(key.startswith("session:s-lat") for key in held_by_node()):
-            assert time.monotonic() < deadline, "the node still holds the cells laid"
-            time.sleep(0.5)
+
+    def at_home() -> None:
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+
+    try:
+        for at, title in enumerate(cells, 1):
+            lay(f"NEAP{at:02d}", title, quiet)
+        late(lambda: opened(shell))
+        late(at_home)
+    finally:
+        for at, _ in enumerate(cells, 1):
+            (PRESENCE / f"neap{at:02d}.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        for at, _ in enumerate(cells, 1):
+            left_the_node(f"s-neap{at:02d}")
