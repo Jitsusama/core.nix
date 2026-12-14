@@ -104,7 +104,8 @@ def test_an_administrator_turns_the_multi_gen_lru_on_and_off_over_the_older_rank
     assert read(reverted, LRU_GEN) == "0x0000", "the machine booted on the multi-gen LRU"
     for value, off in (("y", False), ("n", True)):
         status, said = start(reverted, "someone", f"memory-lru-gen@{value}")
-        assert (status, read(reverted, LRU_GEN) == "0x0000") == (0, off), said or value
+        left = read(reverted, LRU_GEN)
+        assert (status, left == "0x0000") == (0, off), f"@{value} left {left}: {said}"
 
 
 def test_an_administrator_sets_swappiness_without_a_password(reverted: BaseMachine) -> None:

@@ -21,7 +21,9 @@ neither the session nor his apps wait a frame's time on memory through the burst
 programs themselves reaches no page of either. How often programs reclaimed for themselves is said
 and not judged: on 14 December, over 37 runs, they did in none of 18 under the multi-gen LRU and in
 11 of 19 under the older lists the memory module ranks by, 1 to 43 times, all in the Normal zone,
-while the slice that bursts waited no longer on memory (17 s against 21 s) and his own waited 0 ms.
+while the slice that bursts waited no longer on memory (17 s against 21 s) and the session waited
+at most 2 ms. His apps sat untouched in those; in five runs since, using what they hold, they
+waited 0 ms, and 73 s once given a ceiling under it as the burst began.
 A frame's lateness is said but not judged, since on a builder it follows the builder: over twelve
 of the merge net's runs to 16 November the worst frame came 10 to 127 ms late, while in every one
 the session waited 0 ms on memory. The kernel's samples of the shell's time that day found no lock
@@ -128,7 +130,7 @@ def stalls(machine: BaseMachine) -> int:
 
 
 def reached(machine: BaseMachine) -> int:
-    """Give the session's and his apps' pages that programs' own reclaim scanned or took."""
+    """Give how often programs' own reclaim scanned or took a page of the session's or his apps'."""
     stats = f"cat {ACCOUNT}/session.slice/memory.stat {ACCOUNT}/app.slice/memory.stat"
     lines = (line.split() for line in machine.succeed(stats).splitlines())
     pages = [int(count) for name, count in lines if name in DIRECT]
@@ -137,11 +139,19 @@ def reached(machine: BaseMachine) -> int:
 
 
 def waited(machine: BaseMachine) -> dict[str, int]:
-    """Give the microseconds the session waited on memory and a processor, his apps on memory."""
-    of = ("session.slice/memory", "session.slice/cpu", "app.slice/memory")
-    read = "cat " + " ".join(f"{ACCOUNT}/{group}.pressure" for group in of)
-    totals = [int(line.split("total=")[1]) for line in machine.succeed(read).splitlines()]
-    return {"memory": totals[1], "processor": totals[3], "apps": totals[4]}
+    """Give the microseconds any program of the session's or his apps' waited on memory.
+
+    And those the session's all waited on a processor, each from its group's pressure line.
+    """
+    of = {
+        "memory": ("session.slice/memory", "some"),
+        "processor": ("session.slice/cpu", "full"),
+        "apps": ("app.slice/memory", "some"),
+    }
+    return {
+        kind: int(machine.succeed(f"grep '^{line} ' {ACCOUNT}/{group}.pressure").split("total=")[1])
+        for kind, (group, line) in of.items()
+    }
 
 
 def reclaiming(machine: BaseMachine) -> dict[str, int]:
@@ -227,12 +237,14 @@ def test_the_shell_never_waits_on_memory_through_a_burst_of_work(loaded: Account
     said = (
         f"{frames}, the session waited {session['memory']} ms on memory and "
         f"{session['processor']} ms on a processor, his apps {session['apps']} ms on memory, "
-        f"{ticks}, {stalls(machine) - before} reclaims by programs themselves, {taken} pages of "
-        f"them the session's or his apps', {held} MiB, "
+        f"{ticks}, {stalls(machine) - before} reclaims by programs themselves, {taken} scans or "
+        f"takes of the session's or his apps' pages by such, {held} MiB, "
         f"the kernel's own reclaim and zswap: {reclaimed}"
     )
     print(f"the shell's frames: {said}")
     assert frames["frames"] >= DRAWING * 50, f"the shell drew too few frames: {said}"
+    working, _ = machine.execute("systemctl -M alice@ --user is-active apps.service")
+    assert working == 0, f"his apps stopped using what they hold before the burst ended: {said}"
     theirs = max(session["memory"], session["apps"])
     assert theirs <= LATEST, f"the session or his apps waited past {LATEST} ms on memory: {said}"
     assert taken == 0, f"programs' own reclaim reached the session's or his apps' memory: {said}"

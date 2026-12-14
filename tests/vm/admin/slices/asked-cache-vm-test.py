@@ -162,8 +162,9 @@ def asked(machine: BaseMachine, values: dict[str, Any]) -> Asked:
     assert kernel.startswith(f"{values['series']}."), (
         f"asked-cache.nix names {values['series']}, and the kernel it gave this check is {kernel}"
     )
-    # Whether it sorts pages by generation, for reading a failure.
-    machine.succeed(f"cat /sys/kernel/mm/lru_gen/enabled >&2 || true; mkdir -p {FILES}")
+    # They are the older lists' answers too, so the check holds the machine to that ranking.
+    ranking = machine.succeed(f"cat /sys/kernel/mm/lru_gen/enabled; mkdir -p {FILES}").strip()
+    assert ranking == "0x0000", f"the machine ranks pages by the multi-gen LRU: {ranking}"
     for name in ["background", "agents"]:
         machine.succeed(
             f"systemd-run -M alice@ --user --slice={name}.slice --unit=held-{name}"
@@ -186,22 +187,23 @@ def test_cache_an_ended_unit_left_stays_in_its_slices_count_and_is_given(asked: 
     with asked.files("reads-once"):
         asked.read_in(BACKGROUND, "reads-once")
         left = asked.cache(BACKGROUND)
-        assert left >= IDLE // 2, f"an ended unit's cache left its slice's count: {left}"
+        assert left >= IDLE - IDLE // 8, f"an ended unit's cache left its slice's count: {left}"
         asked.ask(BACKGROUND, IDLE // 4)
         after = asked.cache(BACKGROUND)
         assert left - after >= IDLE // 8, f"an ask the kernel took gave little: {left} to {after}"
 
 
 def test_an_ask_for_more_than_is_idle_gives_what_is_and_says_it_fell_short(asked: Asked) -> None:
-    """An ask for more cache than there is gives it all, past the idle count, and says so."""
+    """An ask for more cache than is idle gives what there is, past the idle count, and says so."""
     with asked.files("reads-short"):
         asked.read_in(BACKGROUND, "reads-short")
         idle, held = asked.idle_cache(BACKGROUND), asked.cache(BACKGROUND)
-        assert IDLE // 4 <= idle <= held, f"the idle count is no floor: {idle} of {held}"
+        assert idle >= IDLE // 4, f"the idle count is no floor: {idle} of {held}"
         short = asked.ask(BACKGROUND, 8 * IDLE, fails=True)
         assert SHORT in short, short
         after = asked.cache(BACKGROUND)
         assert held - after >= IDLE - IDLE // 8, f"an ask met in part kept cache: {held} to {after}"
+        assert held - after > idle, f"an ask gave no more than was idle: {idle} of {held - after}"
 
 
 def test_an_ask_for_cache_alone_leaves_what_programs_hold(asked: Asked) -> None:
