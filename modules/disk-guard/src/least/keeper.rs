@@ -4,9 +4,9 @@
 //! Apart from the days themselves so each stays read whole: the days
 //! say what a reading changes, and the keeper when that is written.
 
-use super::{Days, Due, FAR, FILE, Least, PLACES, SAVE_EVERY, UNREAD, note, read, room};
+use super::{Days, Due, FAR, FILE, Least, PLACES, Place, SAVE_EVERY, UNREAD, note, read, room};
 use crate::state;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 /// Each place's most by the day, as a file that holds `least` does.
@@ -43,8 +43,10 @@ pub struct Keeper {
     tried: Option<f64>,
     /// Each place's most by the day as the file holds it, from the
     /// read or the last write that landed: a rise `FAR` over it is
-    /// written at its beat.
+    /// written at its beat, while the last write tried landed.
     filed: BTreeMap<String, Days>,
+    /// The places it has said keep a most this guard can't read.
+    odd: BTreeSet<String>,
     /// What last failed, the read or the write, why, and the day it
     /// was said: said once a day for as long as both stand.
     failed: Option<(String, String, String)>,
@@ -69,6 +71,7 @@ impl Keeper {
             owed: None,
             tried: None,
             filed: BTreeMap::new(),
+            odd: BTreeSet::new(),
             failed: None,
             unread_since: None,
             crowded: false,
@@ -193,13 +196,29 @@ impl Keeper {
         }
     }
 
+    /// Says once of `place` that the file keeps a most of it this
+    /// guard can't read, where it does: the place then gains no most
+    /// for as long as that one stands, and nothing else would say why.
+    fn says_odd(&mut self, least: &Least, place: &str) {
+        let odd = least.places.get(place).is_some_and(Place::most_unread);
+        if odd && self.odd.insert(place.to_owned()) {
+            self.say(&format!(
+                "disk-guard: {} keeps a most of {place} in a shape this guard doesn't \
+                 read, so it keeps no day's most of that place while that one stands",
+                self.state.join(FILE).display()
+            ));
+        }
+    }
+
     /// Keeps what `disks` say at `now` in `least`, and writes it where
-    /// a least, a day or a disk changed, a most rose `FAR` over what
-    /// the file holds or the last such write failed, and a most that
-    /// rose less with it or `SAVE_EVERY` from the last write tried.
+    /// a least, a day or a disk changed or the last such write failed,
+    /// and a most that rose with it, `SAVE_EVERY` from the last write
+    /// tried, or at its beat where it rose `FAR` over what the file
+    /// holds and the last write tried didn't fail.
     fn keep(&mut self, least: &mut Least, now: f64, disks: &[(String, Option<(u64, u64)>)]) {
         let watched = |path: &str| disks.iter().any(|(place, _)| place == path);
         let mut unkept = Vec::new();
+        let mut far = false;
         // Whether a place with no day kept went unread: where it would
         // have had no room, it is one past those kept, and the guard is
         // as crowded as it was.
@@ -211,8 +230,9 @@ impl Keeper {
             };
             if room(least, now, place, &watched) {
                 let due = note(least, now, place, *disk, *used);
-                let far = due == Some(Due::Soon) && self.far(least, now, place);
-                self.owed = self.owed.max(if far { Some(Due::Now) } else { due });
+                far |= due == Some(Due::Soon) && self.far(least, now, place);
+                self.owed = self.owed.max(due);
+                self.says_odd(least, place);
             } else {
                 unkept.push(place);
             }
@@ -232,9 +252,13 @@ impl Keeper {
         let waited = self
             .tried
             .is_none_or(|at| now - at >= SAVE_EVERY || now < at);
+        // A rise far over the file doesn't wait, unless the last write
+        // tried failed: a disk that fills until it has no room is one
+        // whose most stands far over its file, and it isn't asked at
+        // every beat for a most.
         let due = match self.owed {
             Some(Due::Now) => true,
-            Some(Due::Soon) => waited,
+            Some(Due::Soon) => waited || (far && self.failed.is_none()),
             None => false,
         };
         if !due {

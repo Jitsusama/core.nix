@@ -2119,9 +2119,17 @@ or launchd, and [`home.nix`][2] the account's.
   over a line it did. What a most still leaves out is what no beat
   of this guard read: a day the guard wasn't running for part of,
   and the beats of an earlier guard gone back to and forward from
-  within one day, which raise no most. A most a later guard keeps
-  in another shape is written back as it was read, and for as long
-  as it stands this guard keeps none of that place. A day let go
+  within one day, which raise no most. Two mosts say more than was
+  read: a day the guard before this rule began keeps the most it
+  was begun with until the day is let go, and a day left before
+  today by a clock that read behind stands as an earlier day does,
+  so a place first watched under one begins its first real day
+  with a most. A most a later guard keeps
+  in another shape (anything but whole numbers by the day, a null
+  apart, which is none kept) is written back as it was read, beside
+  the place or beside its days set by, and for as long
+  as it stands this guard keeps none of that place, which it says
+  once of each such place it watches. A day let go
   takes its most with it. Nothing the guard does reads it, so it
   changes no line a disk is held to. The file is written at a day's
   first reading and then 64 MiB under its least, so a disk being
@@ -2132,7 +2140,9 @@ or launchd, and [`home.nix`][2] the account's.
   every disk again when the file moves, so a disk that fills moves
   it no more often than a disk that is written moves
   `written.json`. A most risen 1 GiB over what the file holds is
-  written at its beat all the same: that daemon reads every disk
+  written at its beat all the same, unless the last write tried
+  failed, when it waits as any rise does, so a disk with no room
+  isn't asked at every beat: that daemon reads every disk
   again once one moved a tenth of a GiB, so such a write costs it
   one read more at most, where it lands after the look that read
   the move, and none on a disk that goes on filling. So a guard

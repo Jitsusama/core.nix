@@ -30,13 +30,19 @@
 //!
 //! A rise alone waits for the next write, or `SAVE_EVERY` from the
 //! last, unless it stands `FAR` over what the file holds, which is
-//! written at that beat. So a guard that stops, however it is
-//! stopped, takes less than `FAR` of a day's most with it where its
-//! writes landed, and all that rose since the last that did where
-//! they didn't, as on a disk with no room. A most leaves out, too,
-//! what no beat read: a day a guard wasn't running for part of, and
-//! the beats of an earlier guard gone back to and forward from within
-//! one day, which raise no most.
+//! written at that beat while the last write tried landed. So a guard
+//! that stops, however it is stopped, takes less than `FAR` of a
+//! day's most with it where its writes landed, and all that rose
+//! since the last that did where they didn't, as on a disk with no
+//! room, which is asked for a most no more than each `SAVE_EVERY`. A
+//! most leaves out, too, what no beat read: a day a guard wasn't
+//! running for part of, and the beats of an earlier guard gone back
+//! to and forward from within one day, which raise no most. And two
+//! mosts say more than they read: a day begun by the guard before
+//! this rule keeps the most it was begun with until the day is let
+//! go, whatever began it, and a day kept before today under a clock
+//! that read behind stands as an earlier day does, so a place first
+//! watched so begins its first real day with one.
 //!
 //! Days are kept by the place a guard watches, with the number its
 //! disk had then. That number names a disk across boots only on Btrfs:
@@ -119,8 +125,8 @@ pub enum Due {
     /// With the next write, or `SAVE_EVERY` from the last: a day's
     /// most that rose, and nothing else.
     Soon,
-    /// At this beat: a day's least, a new day, another disk, or a
-    /// most risen `FAR` over what the file holds.
+    /// At this beat, and at each after it until a write lands: a
+    /// day's least, a new day or another disk.
     Now,
 }
 
@@ -136,16 +142,82 @@ pub type Rest = BTreeMap<String, serde_json::Value>;
 
 /// The days kept of a place on a disk it has since been read off.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "SetAside", into = "SetAside")]
 pub struct Earlier {
     pub disk: u64,
-    #[serde(default)]
     pub days: Days,
     /// The most it had in use on each of those days a guard that
     /// keeps a day's most read it.
-    #[serde(default, skip_serializing_if = "Days::is_empty")]
     pub most: Days,
-    #[serde(flatten)]
     pub rest: Rest,
+}
+
+/// Days set by as the file holds them: their most is read as a
+/// place's is, so one in another shape goes with the days it stands
+/// beside, to a disk's days set by and back, and reads at each end.
+#[derive(Serialize, Deserialize)]
+struct SetAside {
+    disk: u64,
+    #[serde(default)]
+    days: Days,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    most: Option<serde_json::Value>,
+    #[serde(flatten)]
+    rest: Rest,
+}
+
+impl From<SetAside> for Earlier {
+    fn from(mut file: SetAside) -> Earlier {
+        Earlier {
+            disk: file.disk,
+            days: file.days,
+            most: most_read(file.most, &mut file.rest),
+            rest: file.rest,
+        }
+    }
+}
+
+impl From<Earlier> for SetAside {
+    fn from(mut kept: Earlier) -> SetAside {
+        SetAside {
+            disk: kept.disk,
+            days: kept.days,
+            most: most_written(kept.most, &mut kept.rest),
+            rest: kept.rest,
+        }
+    }
+}
+
+/// The most a file holds of some days, where it is one this guard
+/// reads: whole numbers by the day. Anything else is kept in `rest`
+/// under its name, to be written back as it was read. A key that is
+/// no day makes it another shape too, since a new day lets go of
+/// every most without a day kept, and this guard's own would be
+/// written where a later guard's stood. A null is none kept, as no
+/// most at all is, and this guard keeps its own in its place.
+fn most_read(most: Option<serde_json::Value>, rest: &mut Rest) -> Days {
+    let Some(most) = most else {
+        return Days::new();
+    };
+    match Days::deserialize(&most) {
+        Ok(days) if days.keys().all(|day| dated(day)) => days,
+        _ => {
+            rest.insert(MOST.to_owned(), most);
+            Days::new()
+        }
+    }
+}
+
+/// What a file is to hold as the most of some days: what was kept in
+/// `rest` as read in another shape, and otherwise `most`, where it
+/// has any.
+fn most_written(most: Days, rest: &mut Rest) -> Option<serde_json::Value> {
+    if let Some(unread) = rest.remove(MOST) {
+        return Some(unread);
+    }
+    let days = most.into_iter().map(|(day, used)| (day, used.into()));
+    let days: serde_json::Map<String, serde_json::Value> = days.collect();
+    (!days.is_empty()).then_some(serde_json::Value::Object(days))
 }
 
 /// The name a place's days' most goes by in the file.
@@ -178,29 +250,23 @@ pub struct Place {
 /// and every place's days set aside for the sake of days already set
 /// by. A value there that is no list is kept beside the place as any
 /// name this guard doesn't know is, until the place has days to set
-/// by, whose list takes its name. Its days' most is read so too: one
-/// in another shape is kept beside the place and written back as it
-/// was read, and for as long as it stands this guard keeps no most of
-/// the place, rather than write its own shape over a later guard's.
+/// by, whose list takes its name. Its days' most is read so too
+/// (`most_read`): one in another shape is kept beside the place and
+/// written back as it was read, and for as long as it stands this
+/// guard keeps no most of the place, rather than write its own shape
+/// over a later guard's. It stands until a guard that reads it writes
+/// another, or the place turns to a disk that lets its days go.
 #[derive(Serialize, Deserialize)]
 struct Written {
     disk: u64,
     #[serde(default)]
     days: Days,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    most: Option<Most>,
+    most: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     before: Option<Before>,
     #[serde(flatten)]
     rest: Rest,
-}
-
-/// What a file holds as the most of a place's days.
-#[derive(Serialize, Deserialize)]
-#[serde(untagged)]
-enum Most {
-    Read(Days),
-    Unread(serde_json::Value),
 }
 
 /// What a file holds as a place's days set by.
@@ -220,20 +286,14 @@ enum SetBy {
 }
 
 impl From<Written> for Place {
-    fn from(file: Written) -> Place {
+    fn from(mut file: Written) -> Place {
         let mut place = Place {
             disk: file.disk,
             days: file.days,
+            most: most_read(file.most, &mut file.rest),
             rest: file.rest,
             ..Place::default()
         };
-        match file.most {
-            Some(Most::Read(most)) => place.most = most,
-            Some(Most::Unread(kept)) => {
-                place.rest.insert(MOST.to_owned(), kept);
-            }
-            None => {}
-        }
         match file.before {
             Some(Before::Listed(entries)) => {
                 for entry in entries {
@@ -255,8 +315,7 @@ impl From<Written> for Place {
 impl From<Place> for Written {
     fn from(place: Place) -> Written {
         let mut rest = place.rest;
-        let unread_most = rest.remove(MOST).map(Most::Unread);
-        let read_most = (!place.most.is_empty()).then_some(Most::Read(place.most));
+        let most = most_written(place.most, &mut rest);
         let unlisted = rest.remove("before").map(Before::Unlisted);
         let unread = place.unread.into_iter().map(SetBy::Unread);
         let entries: Vec<SetBy> = unread
@@ -270,7 +329,7 @@ impl From<Place> for Written {
         Written {
             disk: place.disk,
             days: place.days,
-            most: unread_most.or(read_most),
+            most,
             before,
             rest,
         }
@@ -295,6 +354,13 @@ pub fn named_on(linux: bool, disk: u64) -> bool {
 }
 
 impl Place {
+    /// Whether the file keeps a most of it in a shape this guard
+    /// can't read, so that it gains none of this guard's.
+    #[must_use]
+    pub fn most_unread(&self) -> bool {
+        self.rest.contains_key(MOST)
+    }
+
     /// Sets its days by as those of the disk it was on, with what a
     /// later guard kept beside them, and takes up the ones kept of
     /// `disk`, or none: the disks before past `BEFORE` go, the one left
@@ -422,7 +488,7 @@ pub fn note(least: &mut Least, now: f64, place: &str, disk: u64, used: u64) -> O
             // Only a day begun where the days before it were read: one
             // begun partway would say its most of the beats since.
             let earlier = kept.days.range(..today.clone()).any(|(day, _)| dated(day));
-            let whole = earlier && turned.is_none() && !kept.rest.contains_key(MOST);
+            let whole = earlier && turned.is_none() && !kept.most_unread();
             kept.days.insert(today.clone(), used);
             if whole {
                 kept.most.insert(today.clone(), used);
