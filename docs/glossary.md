@@ -280,6 +280,7 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | bill | what a provider charged for AI spend, as its feed reports it, rather than estimated from list prices | | |
 | budget | a named source of money a model call draws on: a Claude plan, an API key, the AI proxy, a team's token | | `agents:budgets`, AI spend's Budgets |
 | Spec | the bars Joel set for how the agents deliver, read on ten axes; an axis or a reading is in spec or out of spec | | `agents:spec`, cadence-spec |
+| read | when the headline of Spec or of Asked For was last read from cadence, and until when that stands, served beside a headline read so what judges by one can tell it stale; apart from an axis's reading, which is a figure | | cadence-spec's `read:<place>` |
 | Asked For | what Joel asked the agents for that is still open, a row for each session answering for it, by its quest, with how many it has open and whether it is on them, each thing he said inside in his own words and each thing a session owes marked as said by that session; no row says a date to meet but an outside time a session owes by | Your Asks | `agents:asked-for`, `cadence axes --asked`, `mission/misses.jsonl` |
 | order | what Joel said matters most, as ranks, highest first, which cadence's day tells the orchestrator its late lines by and Asked For lists its sessions by; no date ranks anything | | `jitsusama.cadence.order` |
 | rank | one step of the order: its name, and what it covers; a late line says the rank it is of, and so does a session's drawer in Asked For | | `--rank` |
