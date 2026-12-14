@@ -413,10 +413,10 @@ def thin(kind: str, frames: list[Json], seat: Json) -> str:
     if kind not in ALOFT:
         return ""
     beat, needs = ALOFT[kind]
-    drew = drawn.count(beat)
-    if drew > needs or sum(at["y"] < seat["y"] for at in frames) >= needs:
+    held = drawn.count(beat)
+    if held > needs or sum(at["y"] < seat["y"] for at in frames) >= needs:
         return ""
-    return f"{drew} frames of it as it {beat}, too few to say whether it left the ground"
+    return f"{held} frames of it as it {beat}, too few to say whether it left the ground"
 
 
 def asked_until_drawn(
@@ -434,17 +434,18 @@ def asked_until_drawn(
     whole = SEEN[kind][0]
     plays: list[tuple[list[Json], Json]] = []
     short: list[str] = []
-    for _ in range(TRIED):
+    for left in reversed(range(TRIED)):
         frames, shown = play()
         assert shown["passed"] == whole, f"the {kind} went through {shown['passed']}"
         plays.append((frames, shown))
         short.append(thin(kind, frames, seat))
         if not short[-1]:
             return plays
-        warnings.warn(
-            f"the screen drew {short[-1]}, so the {kind} is asked for again: {shown}",
-            stacklevel=1,
-        )
+        if left:
+            warnings.warn(
+                f"the screen drew {short[-1]}, so the {kind} is asked for again: {shown}",
+                stacklevel=1,
+            )
     pytest.fail(
         f"the screen drew too little of the {kind} in each of {TRIED} plays to judge it by,"
         f" {short}:\n{tail()}"
@@ -496,6 +497,9 @@ def test_a_play_the_screen_drew_too_little_of_is_thin() -> None:
     assert not twice, f"a hop in the air in two frames was asked for again: {twice}"
     grounded = thin("hop", drew(("hops", 10), ("hops", 10), ("hops", 10)), seat)
     assert not grounded, f"a hop drawn flat in three frames was asked for again: {grounded}"
+    # Given to be judged, its case then fails it: it was drawn enough to say it never flew.
+    with pytest.raises(AssertionError, match="in the air for 0 frames"):
+        left_the_ground("hop", drew(("hops", 10), ("hops", 10), ("hops", 10)), seat)
     leapt = thin("pounce", drew(("eyes", 10), ("leaps", 9), ("looks", 10)), seat)
     assert not leapt, f"a pounce in the air in a frame was asked for again: {leapt}"
     crept = thin("pounce", drew(("eyes", 10), ("leaps", 10), ("looks", 10)), seat)
@@ -520,11 +524,19 @@ def test_a_thin_play_is_asked_for_again_and_three_thin_fail_as_that() -> None:
     with pytest.warns(UserWarning, match="the hop is asked for again"):
         asked = asked_until_drawn("hop", seat, lambda: next(turns), lambda: "")
     assert asked == [flat, flown], f"a thin hop and the next were given as {asked}"
+    asks: list[Json] = []
+
+    def flat_again() -> tuple[list[Json], Json]:
+        asks.append(flat[1])
+        return flat
+
     with (
-        pytest.warns(UserWarning, match="the hop is asked for again"),
+        pytest.warns(UserWarning, match="the hop is asked for again") as told,
         pytest.raises(pytest.fail.Exception, match=f"in each of {TRIED} plays"),
     ):
-        asked_until_drawn("hop", seat, lambda: flat, lambda: "")
+        asked_until_drawn("hop", seat, flat_again, lambda: "")
+    # One warning for each play asked again: the last thin one fails, and is asked no more.
+    assert (len(asks), len(told)) == (3, 2), f"{len(asks)} thin hops, {len(told)} warnings"
     cut = (flown[0], {"passed": HOP[:2]})
     with pytest.raises(AssertionError, match="the hop went through"):
         asked_until_drawn("hop", seat, lambda: cut, lambda: "")
