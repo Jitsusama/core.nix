@@ -65,8 +65,6 @@ let
       starts = about.starts or false;
     }
   ) (lib.filterAttrs (_: about: about ? command) config.jitsusama.keyLanguage.acts);
-  # The marks the theme draws as paths, for Theme.drawn.
-  drawn = lib.mapAttrs (_: mark: mark.drawn) (lib.filterAttrs (_: mark: mark.drawn != "") marks);
   # The glyphs the theme draws turned a half turn, for Theme.turned: a set
   # by the glyph itself, so a mark knows by its text alone (Mark.qml).
   turned = lib.mapAttrs' (_: mark: lib.nameValuePair mark.glyph true) (
@@ -2483,9 +2481,6 @@ in
                 }
               }
               readonly property var glyph: ${object (lib.mapAttrs (_: mark: mark.glyph) marks)}
-              // The marks drawn as paths, for where a glyph is too small to
-              // read: on a 12 by 12 grid, filled even-odd.
-              readonly property var drawn: ${object drawn}
               // The marks drawn in pixels, the empty places' cat and the
               // margin's animals and the things that stand beside them: each
               // row a string, # for ink (PixelMark.qml), and for the animals
@@ -2511,13 +2506,6 @@ in
                     inherit (s) blur;
                     opacity = builtins.fromJSON s.opacity;
                   }) wallpaper.halo;
-                  # Centred on the mark, in the shape Lifted reads.
-                  marks = map (s: {
-                    inherit (s) blur;
-                    x = 0;
-                    y = 0;
-                    opacity = builtins.fromJSON s.opacity;
-                  }) wallpaper.marks;
                 }
               }
           }

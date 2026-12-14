@@ -3,14 +3,8 @@
 # monospace font has so columns stay aligned. The theme module's glyphs
 # option starts from it (home.nix), and the guide draws from it too, since
 # it runs where no account's theme is (../guide/theme.nix). Long because
-# it's one table: each mark, its stand-in and what it means, and the
-# drawing of those the margin shows.
-#
-# A mark the margin's corner shows is drawn as well (`drawn`): an SVG path
-# on a 12 by 12 grid, filled even-odd, every one touching the grid's top and
-# bottom and centred across it. A font's glyph is drawn for text's size and
-# goes to mush at half the gap, where these are drawn; the same drawing
-# grows, whole, when Now opens.
+# it's one table: each mark, its stand-in and what it means, and for one
+# drawn in pixels its drawing, or where its drawing is kept.
 { lib }:
 let
   # A mark from the icon font by its code point, since an editor may not
@@ -22,12 +16,6 @@ let
   # The made things that stand in the gap as themselves, drawn as the
   # animals are, in a file of their own beside them.
   things = import ./things.nix;
-  # A drawing of several shapes, each its own part of the path.
-  drawing = lib.concatStringsSep " ";
-  # A struck mark is the mark with a gap cut along one side of the slash,
-  # and the slash, as flat outlines worked out once. A slash filled even-odd
-  # over the mark flips the mark under it instead, which at the margin's
-  # size reads as neither.
 in
 {
   cursor = {
@@ -124,22 +112,11 @@ in
     glyph = nerd "f0176";
     console = "C";
     means = "the machine is kept from sleeping";
-    # A mug, the grid's full height on its own, since a saucer drawn under a
-    # cup read as a line of its own beneath it.
-    drawn = drawing [
-      "M0 0H9V9A3 3 0 0 1 6 12H3A3 3 0 0 1 0 9Z"
-      "M9 2H10A2 3 0 0 1 10 8H9V6.5H10A0.5 1.5 0 0 0 10 3.5H9Z"
-    ];
   };
   waiting = {
     glyph = nerd "f116b";
     console = "N";
     means = "notices came and went unseen";
-    # A bell, its clapper below.
-    drawn = drawing [
-      "M6 0C8.8 0 10 2.4 10 5V8L12 10H0L2 8V5C2 2.4 3.2 0 6 0Z"
-      "M4.5 10.5H7.5A1.5 1.5 0 0 1 4.5 10.5Z"
-    ];
   };
   # The Do Not Disturb key, as the moon a Mac keyboard prints on its Focus
   # key: the key's own print, where the bell is how things stand.
@@ -157,14 +134,6 @@ in
     # In the gap's corner it's the moon, since night is when nothing
     # rings: the bell struck through is a sign to learn, and a moon isn't.
     pixels = things.moon;
-    # Waiting's bell, struck through.
-    drawn = drawing [
-      "M4.2 0.4 L3.7 0.7 L3.3 1.1 L2.95 1.55 L11.4 10 L12 10 L10 8 L10 5 L9.95 4.35"
-      "L9.9 3.75 L9.75 3.1 L9.6 2.55 L9.35 2 L9.05 1.5 L8.7 1.1 L8.3 0.7 L7.8 0.4 L7.25 0.2"
-      "L6.65 0.05 L6 0 L5.35 0.05 L4.75 0.2Z M0 10 L7.15 10 L2 4.85 L2 8Z M4.95 11.55"
-      "L5.25 11.8 L5.6 11.95 L6 12 L6.4 11.95 L6.75 11.8 L7.05 11.55 L7.3 11.25 L7.45 10.9"
-      "L7.5 10.5 L4.5 10.5 L4.55 10.9 L4.7 11.25Z M12 10.6 L1.4 0 L0 1.4 L10.6 12Z"
-    ];
   };
   ringing = {
     glyph = nerd "f009f";
@@ -180,17 +149,6 @@ in
     glyph = nerd "f036d";
     console = "M";
     means = "the microphone hears nothing";
-    # The microphone on its stand, struck through.
-    drawn = drawing [
-      "M4.75 0.35 L4.5 0.5 L4.25 0.75 L4 1 L3.85 1.25 L3.7 1.55 L3.55 2.1 L1.4 0 L0 1.4"
-      "L10.6 12 L12 10.6 L9.6 8.2 L10 7.55 L10.25 7.05 L10.4 6.55 L10.45 6.05 L10.5 5.5"
-      "L9 5.5 L8.9 6.3 L8.6 7 L8.5 7.1 L8.15 6.75 L8.4 6.15 L8.5 5.5 L8.5 2.15 L8.4 1.85"
-      "L8.3 1.55 L8.15 1.25 L8 1 L7.75 0.75 L7.5 0.5 L7.25 0.35 L6.95 0.2 L6.65 0.1 L6.35 0"
-      "L6 0 L5.65 0 L5.35 0.1 L5.05 0.2Z M2 7.55 L2.25 8 L2.55 8.4 L2.9 8.8 L3.35 9.1"
-      "L3.75 9.4 L4.25 9.65 L4.75 9.8 L5.25 9.95 L5.25 10.5 L3 10.5 L3 12 L9 12 L9 11.85"
-      "L7.65 10.5 L6.75 10.5 L6.75 9.95 L7.05 9.85 L5.6 8.45 L5.2 8.4 L4.5 8.1 L3.9 7.6"
-      "L3.4 7 L3.1 6.3 L3.05 5.9 L2.65 5.5 L1.5 5.5 L1.55 6.05 L1.6 6.55 L1.75 7.05Z"
-    ];
   };
   call = {
     glyph = nerd "f03f2";
@@ -199,11 +157,6 @@ in
     # In the gap's corner it's the microphone, its lamp lit, since a call
     # is what hears him.
     pixels = things.microphone;
-    # A handset.
-    drawn = drawing [
-      "M0 2.5L2.5 0L5.5 3L4 4.5C4.8 6.3 5.7 7.2 7.5 8L9 6.5L12 9.5L9.5 12"
-      "C4.5 11.5 0.5 7.5 0 2.5Z"
-    ];
   };
   # Someone Joel can call, and the star a favourite of his wears, filled
   # once they are one and outlined for letting one go.
@@ -219,17 +172,6 @@ in
     # The moon in the gap's corner, as quiet's is: either way nothing
     # rings, and the corner stands one moon for both.
     pixels = things.moon;
-    # The person, a head over shoulders, struck through as the bell and
-    # the microphone are: one way of saying held, on every mark it's said
-    # of.
-    drawn = drawing [
-      "M8.6 2.6 L8.55 3.1 L8.4 3.6 L8.15 4.05 L7.85 4.45 L7.45 4.75 L7 5 L6.55 5.15 L3.45 2.05"
-      "L3.6 1.6 L3.85 1.15 L4.15 0.75 L4.55 0.45 L5 0.2 L5.5 0.05 L6 0 L6.5 0.05 L7 0.2"
-      "L7.45 0.45 L7.85 0.75 L8.15 1.15 L8.4 1.6 L8.55 2.1Z"
-      "M10.9 9.5 L10.75 9.2 L10.35 8.6 L9.9 8.05 L9.35 7.55 L8.75 7.15 L8.35 6.95Z"
-      "M9.15 12 L3.95 6.8 L3.9 6.85 L3.25 7.15 L2.65 7.55 L2.1 8.05 L1.65 8.6 L1.25 9.2"
-      "L0.9 9.85 L0.7 10.55 L0.55 11.25 L0.5 12Z M12 10.6 L1.4 0 L0 1.4 L10.6 12Z"
-    ];
   };
   favourite = {
     glyph = nerd "f04ce";
@@ -262,11 +204,6 @@ in
     means = "another program sees the screen";
     # In the gap's corner, a screen with its lamp lit.
     pixels = things.screen;
-    # A screen on its stand.
-    drawn = drawing [
-      "M0 0H12V8.5H0Z M1.5 1.5V7H10.5V1.5Z"
-      "M5.25 8.5H6.75V10.5H5.25Z M3 10.5H9V12H3Z"
-    ];
   };
   recording = {
     glyph = nerd "f0ec2";
@@ -275,8 +212,6 @@ in
     # The screen in the gap's corner, as sharing's is: either way what's
     # on it is seen, and the corner stands one screen for both.
     pixels = things.screen;
-    # The dot every recorder lights.
-    drawn = "M0 6A6 6 0 1 0 12 6A6 6 0 1 0 0 6Z";
   };
   # A webcam, unlike the camera that stands for taking a picture, and its
   # console letter K, since C is awake's.
@@ -286,17 +221,11 @@ in
     means = "a program has a camera open";
     # In the gap's corner, a camera set up on its tripod, its lamp lit.
     pixels = things.camera;
-    # A camera, its lens cut out.
-    drawn = drawing [
-      "M0 3H3L4 0H8L9 3H12V12H0Z"
-      "M3.5 7.5A2.5 2.5 0 1 0 8.5 7.5A2.5 2.5 0 1 0 3.5 7.5Z"
-    ];
   };
   playing = {
     glyph = nerd "f075a";
     console = "P";
     means = "music is playing";
-    drawn = "M1 0L11 6L1 12Z";
   };
   # What music, or anything else that runs on, is asked to do.
   pause = {
@@ -382,15 +311,11 @@ in
     glyph = nerd "f0632";
     console = "A";
     means = "caps lock is on";
-    # Caps lock's own key: the arrow up, on its bar.
-    drawn = "M6 0L12 6H8.5V9H3.5V6H0Z M3.5 10.5H8.5V12H3.5Z";
   };
   layer = {
     glyph = nerd "f0328";
     console = "L";
     means = "the keyboard is locked on another layer";
-    # One layer above another.
-    drawn = "M6 0L12 3.5L6 7L0 3.5Z M0 8.5L1.75 7.5L6 10L10.25 7.5L12 8.5L6 12Z";
   };
   layerOff = {
     glyph = nerd "f0329";
@@ -404,18 +329,11 @@ in
     # In the gap's corner, a battery with the last of its charge at its
     # foot.
     pixels = things.battery;
-    # A battery standing, a little left at its foot.
-    drawn = "M4 0H8V1.5H10V12H2V1.5H4Z M3.5 3H8.5V8.5H3.5Z";
   };
   disk = {
     glyph = nerd "f02ca";
     console = "D";
     means = "a disk is short of room, a writer was frozen, or nothing watches it";
-    # A store, as a cylinder with a band.
-    drawn = drawing [
-      "M0 2A6 2 0 0 1 12 2V10A6 2 0 0 1 0 10Z"
-      "M0 5A6 2 0 0 0 12 5V6.5A6 2 0 0 1 0 6.5Z"
-    ];
   };
   processor = {
     glyph = nerd "f061a";
@@ -451,15 +369,11 @@ in
     glyph = nerd "f051f";
     console = "W";
     means = "the desktop or its apps have waited on the same thing a while";
-    # An hourglass.
-    drawn = "M1 0H11V1.5L7 6L11 10.5V12H1V10.5L5 6L1 1.5Z";
   };
   spend = {
     glyph = nerd "f01c1";
     console = "$";
     means = "AI spend wants a look: a cap near or reached, a burn, or nothing watching it";
-    # A price tag.
-    drawn = "M0 0H7L12 6L7 12H0Z M2 5H4V7H2Z";
   };
   # A gauge reading low, as a car's fuel does: what's left before the
   # limit, not what it costs.
@@ -467,12 +381,6 @@ in
     glyph = nerd "f0875";
     console = "T";
     means = "the AI tokens run out soon at this rate, or have run out until they reset";
-    # A dial, its needle cut out from the middle toward the left, as a fuel
-    # gauge reads near empty.
-    drawn = drawing [
-      "M0 6A6 6 0 1 0 12 6A6 6 0 1 0 0 6Z"
-      "M6.23 5.56L5.77 6.44L1.57 4.24L2.03 3.36Z"
-    ];
   };
   # What a glance at the desktop reads each value by (the launcher's foot),
   # so a number says what it's of without a word.
@@ -632,11 +540,6 @@ in
     glyph = nerd "f06a9";
     console = "p";
     means = "an agent, or what AI use has cost: a pi session, or one paired with this editor";
-    # Something said that wants an answer.
-    drawn = drawing [
-      "M1 0H11A1 1 0 0 1 12 1V8A1 1 0 0 1 11 9H6.5L3 12V9H1A1 1 0 0 1 0 8V1"
-      "A1 1 0 0 1 1 0Z"
-    ];
   };
   # The agent's robot drawn in outline: one an agent sent away to work for
   # it. It was the running arrow, which Joel couldn't read as anything
@@ -721,17 +624,6 @@ in
     glyph = nerd "f1296";
     console = "Y";
     means = "For You: what wants Joel, weighed, in one place, and the place holding it";
-    # The margin's one mark for what waits on Joel: a sheet over an
-    # in-tray, its slot a U. Filled, as the bell it took the place of was,
-    # since an outline beside filled marks reads as left on rather than
-    # wanting him; on whole units, so it lands on the pixel grid, its gaps
-    # two units, so they hold open at 1.5, where two sheets and a shallow
-    # slot read as a padlock (Joel's pick, VKCF3Z, 2026-11-09). The
-    # launcher keeps the font's tray, drawn among its own glyphs.
-    drawn = drawing [
-      "M2 0H10V3H2Z"
-      "M0 5H3V8H9V5H12V12H0Z"
-    ];
   };
   # The same tray emptied, for For You holding nothing.
   forYouEmpty = {
@@ -862,16 +754,6 @@ in
     glyph = nerd "f014d";
     console = "C";
     means = "the clipboard and what it's kept";
-    # A board under its clip, filled as the glyph is, its lines cut out of
-    # it: in the margin while a copied password waits to clear. Its board
-    # is the grid's full width and its clip half of it, so it never reads
-    # as the low battery, narrower under a narrower cap and hollow.
-    drawn = drawing [
-      "M1 1.5H3V0H9V1.5H11V12H1Z"
-      "M3 4.5H9V5.75H3Z"
-      "M3 7H9V8.25H3Z"
-      "M3 9.5H7V10.75H3Z"
-    ];
   };
   notifications = {
     glyph = nerd "f009c";
@@ -952,14 +834,6 @@ in
     glyph = nerd "f030c";
     console = "k";
     means = "a keyboard: its layout, layers, keys and lights, or one paired";
-    # Two rows of keys over a space bar, cut from one board.
-    drawn = drawing [
-      "M1.5 0 L0.95 0.1 L0.45 0.45 L0.1 0.95 L0 1.5 L0 10.5 L0.1 11.05 L0.45 11.55 L0.95 11.9"
-      "L1.5 12 L10.5 12 L11.05 11.9 L11.55 11.55 L11.9 11.05 L12 10.5 L12 1.5 L11.9 0.95"
-      "L11.55 0.45 L11.05 0.1 L10.5 0Z M1.75 2 L3.75 2 L3.75 4 L1.75 4Z M5 4 L5 2 L7 2 L7 4Z"
-      "M8.25 4 L8.25 2 L10.25 2 L10.25 4Z M1.75 7 L1.75 5 L3.75 5 L3.75 7Z M5 7 L5 5 L7 5 L7"
-      "7Z M8.25 7 L8.25 5 L10.25 5 L10.25 7Z M3 10 L3 8.25 L9 8.25 L9 10Z"
-    ];
   };
   flash = {
     glyph = nerd "f0241";
@@ -972,24 +846,11 @@ in
     glyph = nerd "f0379";
     console = "D";
     means = "a display, or the displays";
-    # A screen on its stand.
-    drawn = drawing [
-      "M0.6 0.1 L0.3 0.3 L0.1 0.6 L0 1 L0 7.5 L0.1 7.9 L0.3 8.2 L0.6 8.4 L1 8.5 L5.25 8.5"
-      "L5.25 10.5 L3 10.5 L3 12 L9 12 L9 10.5 L6.75 10.5 L6.75 8.5 L11 8.5 L11.4 8.4 L11.7"
-      "8.2 L11.9 7.9 L12 7.5 L12 1 L11.9 0.6 L11.7 0.3 L11.4 0.1 L11 0 L1 0Z M1.5 7 L1.5 1.5"
-      "L10.5 1.5 L10.5 7Z"
-    ];
   };
   bluetooth = {
     glyph = nerd "f00af";
     console = "B";
     means = "Bluetooth and what's paired by it";
-    # Bluetooth's own rune, for a device of no kind it knows.
-    drawn = drawing [
-      "M4.6 6 L2.15 7.9 L2.95 8.95 L5.2 7.2 L5.2 12 L9.85 8.45 L6.75 6 L9.85 3.55 L5.2 0 L5.2"
-      "4.8 L2.95 3.05 L2.15 4.1Z M6.55 4.45 L6.55 2.7 L7.7 3.55Z M6.55 7.55 L7.7 8.45 L6.55"
-      "9.3Z"
-    ];
   };
   # Bluetooth's rune sounding out, as the radio does while it looks.
   nearby = {
@@ -1021,12 +882,6 @@ in
     glyph = nerd "f032a";
     console = "s";
     means = "the power saver profile";
-    # An upright leaf on its stem, its vein cut out and stopping short of
-    # the stem, since one running into it split the leaf in two.
-    drawn = drawing [
-      "M6 0C11 3 11 7.5 6.6 9.7V12H5.4V9.7C1 7.5 1 3 6 0Z"
-      "M5.5 3H6.5V8H5.5Z"
-    ];
   };
   balanced = {
     glyph = nerd "f05d1";
@@ -1037,19 +892,6 @@ in
     glyph = nerd "f14de";
     console = "^";
     means = "the full performance power profile";
-    # A rocket standing up, as the icon font's launching one is: its nose at
-    # the grid's top, a window cut through its body, a fin each side, and its
-    # flame reaching the grid's bottom, apart from the body so the two read
-    # as two at the margin's size. Speed keeps the gauge, which meant both.
-    drawn = drawing [
-      (
-        "M6 0C8 1.5 8.5 4 8.5 6.5L8.5 9L3.5 9L3.5 6.5C3.5 4 4 1.5 6 0Z"
-        + "M7 4.5A1 1 0 1 0 5 4.5A1 1 0 1 0 7 4.5Z"
-      )
-      "M3.5 6.5L1.5 9L1.5 10.5L3.5 9.5Z"
-      "M8.5 6.5L10.5 9L10.5 10.5L8.5 9.5Z"
-      "M4.5 9.75L7.5 9.75L6 12Z"
-    ];
   };
   suspend = {
     glyph = nerd "f04b2";
@@ -1540,36 +1382,11 @@ in
     glyph = nerd "f02cb";
     console = "h";
     means = "headphones";
-    # Two cups on their band, drawn whole so a pair running low is
-    # theirs in the margin (pieces/Devices.qml), as is each kind below.
-    drawn = drawing [
-      "M1.7 5.15 L1.95 4.3 L2.35 3.55 L2.9 2.9 L3.55 2.35 L4.3 1.95 L5.15 1.7 L6 1.6 L6.85"
-      "1.7 L7.7 1.95 L8.45 2.35 L9.1 2.9 L9.65 3.55 L10.05 4.3 L10.3 5.15 L10.4 6 L10.35 6.5"
-      "L9.4 6.5 L9 6.6 L8.7 6.8 L8.5 7.1 L8.4 7.5 L8.4 11 L8.5 11.4 L8.7 11.7 L9 11.9 L9.4 12"
-      "L11 12 L11.4 11.9 L11.7 11.7 L11.9 11.4 L12 11 L12 7.5 L11.95 7.2 L12 6 L11.9 4.85"
-      "L11.55 3.7 L11 2.65 L10.25 1.75 L9.35 1 L8.3 0.45 L7.15 0.1 L6 0 L4.85 0.1 L3.7 0.45"
-      "L2.65 1 L1.75 1.75 L1 2.65 L0.45 3.7 L0.1 4.85 L0 6 L0.05 7.2 L0 7.5 L0 11 L0.1 11.4"
-      "L0.3 11.7 L0.6 11.9 L1 12 L2.6 12 L3 11.9 L3.3 11.7 L3.5 11.4 L3.6 11 L3.6 7.5 L3.5"
-      "7.1 L3.3 6.8 L3 6.6 L2.6 6.5 L1.65 6.5 L1.6 6Z"
-    ];
   };
   headset = {
     glyph = nerd "f02ce";
     console = "h";
     means = "a headset: headphones with a microphone";
-    # The headphones, shorter, a microphone on its boom under one cup.
-    drawn = drawing [
-      "M1.95 4.3 L2.35 3.55 L2.9 2.9 L3.55 2.35 L4.3 1.95 L5.15 1.7 L6 1.6 L6.85 1.7 L7.7"
-      "1.95 L8.45 2.35 L9.1 2.9 L9.65 3.55 L10.05 4.3 L10.3 5.15 L10.35 5.5 L9.4 5.5 L9 5.6"
-      "L8.7 5.8 L8.5 6.1 L8.4 6.5 L8.4 9 L8.5 9.4 L8.7 9.7 L9 9.9 L9.4 10 L11 10 L11.4 9.9"
-      "L11.7 9.7 L11.9 9.4 L12 9 L12 6 L11.9 4.85 L11.55 3.7 L11 2.65 L10.25 1.75 L9.35 1"
-      "L8.3 0.45 L7.15 0.1 L6 0 L4.85 0.1 L3.7 0.45 L2.65 1 L1.75 1.75 L1 2.65 L0.45 3.7 L0.1"
-      "4.85 L0 6 L0 9 L0.1 9.4 L0.3 9.7 L0.6 9.9 L1.05 10 L1.05 11.25 L1.1 11.55 L1.25 11.8"
-      "L1.5 11.95 L1.8 12 L5 12 L5 10.5 L2.55 10.5 L2.55 10 L3 9.9 L3.3 9.7 L3.5 9.4 L3.6 9"
-      "L3.6 6.5 L3.5 6.1 L3.3 5.8 L3 5.6 L2.6 5.5 L1.65 5.5 L1.7 5.15Z M6.3 10.55 L6 10.5"
-      "L5.7 10.55 L5.45 10.7 L5.3 10.95 L5.25 11.25 L5.3 11.55 L5.45 11.8 L5.7 11.95 L6 12"
-      "L6.3 11.95 L6.55 11.8 L6.7 11.55 L6.75 11.25 L6.7 10.95 L6.55 10.7Z"
-    ];
   };
   microphone = {
     glyph = nerd "f036c";
@@ -1580,50 +1397,16 @@ in
     glyph = nerd "f04c3";
     console = "s";
     means = "a speaker, or anything else sound plays through";
-    # A cabinet, its cone and its tweeter cut out.
-    drawn = drawing [
-      "M3 0 L2.45 0.1 L1.95 0.45 L1.6 0.95 L1.5 1.5 L1.5 10.5 L1.6 11.05 L1.95 11.55 L2.45"
-      "11.9 L3 12 L9 12 L9.55 11.9 L10.05 11.55 L10.4 11.05 L10.5 10.5 L10.5 1.5 L10.4 0.95"
-      "L10.05 0.45 L9.55 0.1 L9 0Z M7 2.75 L6.9 3.15 L6.7 3.45 L6.4 3.65 L6 3.75 L5.6 3.65"
-      "L5.3 3.45 L5.1 3.15 L5 2.75 L5.1 2.35 L5.3 2.05 L5.6 1.85 L6 1.75 L6.4 1.85 L6.7 2.05"
-      "L6.9 2.35Z M8.5 7.5 L8.3 8.45 L7.75 9.25 L6.95 9.8 L6 10 L5.05 9.8 L4.25 9.25 L3.7"
-      "8.45 L3.5 7.5 L3.7 6.55 L4.25 5.75 L5.05 5.2 L6 5 L6.95 5.2 L7.75 5.75 L8.3 6.55Z"
-    ];
   };
   mouse = {
     glyph = nerd "f037d";
     console = "m";
     means = "a mouse or a tablet";
-    # A mouse from above, its wheel cut out.
-    drawn = drawing [
-      "M9.45 2.3 L8.65 1.1 L7.45 0.3 L6 0 L4.55 0.3 L3.35 1.1 L2.55 2.3 L2.25 3.75 L2.25 8.25"
-      "L2.55 9.7 L3.35 10.9 L4.55 11.7 L6 12 L7.45 11.7 L8.65 10.9 L9.45 9.7 L9.75 8.25 L9.75"
-      "3.75Z M6.75 4.25 L6.7 4.55 L6.55 4.8 L6.3 4.95 L6 5 L5.7 4.95 L5.45 4.8 L5.3 4.55"
-      "L5.25 4.25 L5.25 2.75 L5.3 2.45 L5.45 2.2 L5.7 2.05 L6 2 L6.3 2.05 L6.55 2.2 L6.7 2.45"
-      "L6.75 2.75Z"
-    ];
   };
   gamepad = {
     glyph = nerd "f0297";
     console = "g";
     means = "a game controller";
-    # A controller held by its grips, its shoulder buttons on top, its
-    # pad and two buttons cut out.
-    drawn = drawing [
-      "M1.45 0.2 L1.3 0.45 L1.25 0.75 L1.25 1.85 L0.75 2.25 L0.2 3.05 L0 4 L0 6 L0.2 6.95"
-      "L0.75 7.75 L1 7.95 L0.7 10.45 L0.75 11 L1 11.45 L1.4 11.85 L1.95 12 L2.45 11.95 L2.95"
-      "11.7 L3.3 11.3 L3.5 10.8 L3.75 8.5 L8.25 8.5 L8.5 10.8 L8.7 11.3 L9.05 11.7 L9.55"
-      "11.95 L10.05 12 L10.6 11.85 L11 11.45 L11.25 11 L11.3 10.45 L11 7.95 L11.25 7.75 L11.8"
-      "6.95 L12 6 L12 4 L11.8 3.05 L11.25 2.25 L10.75 1.85 L10.75 0.75 L10.7 0.45 L10.55 0.2"
-      "L10.3 0.05 L10 0 L8.5 0 L8.2 0.05 L7.95 0.2 L7.8 0.45 L7.75 0.75 L7.75 1.5 L4.25 1.5"
-      "L4.25 0.75 L4.2 0.45 L4.05 0.2 L3.8 0.05 L3.5 0 L2 0 L1.7 0.05Z M10.7 4.5 L10.65 4.8"
-      "L10.45 5.05 L10.2 5.25 L9.9 5.3 L9.6 5.25 L9.35 5.05 L9.15 4.8 L9.1 4.5 L9.15 4.2"
-      "L9.35 3.95 L9.6 3.75 L9.9 3.7 L10.2 3.75 L10.45 3.95 L10.65 4.2Z M4.6 4.6 L4.6 5.9"
-      "L3.95 5.9 L3.95 6.55 L2.65 6.55 L2.65 5.9 L2 5.9 L2 4.6 L2.65 4.6 L2.65 3.95 L3.95"
-      "3.95 L3.95 4.6Z M9.25 5.8 L9.3 6.1 L9.25 6.4 L9.05 6.65 L8.8 6.85 L8.5 6.9 L8.2 6.85"
-      "L7.95 6.65 L7.75 6.4 L7.7 6.1 L7.75 5.8 L7.95 5.55 L8.2 5.35 L8.5 5.3 L8.8 5.35 L9.05"
-      "5.55Z"
-    ];
   };
   thermostat = {
     glyph = nerd "f0393";
@@ -1639,27 +1422,11 @@ in
     glyph = nerd "f011c";
     console = "t";
     means = "a phone";
-    # A phone standing, its screen and its button cut out.
-    drawn = drawing [
-      "M4 0 L3.45 0.1 L2.95 0.45 L2.6 0.95 L2.5 1.5 L2.5 10.5 L2.6 11.05 L2.95 11.55 L3.45"
-      "11.9 L4 12 L8 12 L8.55 11.9 L9.05 11.55 L9.4 11.05 L9.5 10.5 L9.5 1.5 L9.4 0.95 L9.05"
-      "0.45 L8.55 0.1 L8 0Z M8 1.75 L8 9.25 L4 9.25 L4 1.75Z M6.65 10.6 L6.6 10.85 L6.45"
-      "11.05 L6.25 11.2 L6 11.25 L5.75 11.2 L5.55 11.05 L5.4 10.85 L5.35 10.6 L5.4 10.35"
-      "L5.55 10.15 L5.75 10 L6 9.95 L6.25 10 L6.45 10.15 L6.6 10.35Z"
-    ];
   };
   computer = {
     glyph = nerd "f0322";
     console = "l";
     means = "a computer: this one, as Machine, or another paired";
-    # A tower, its two bays and its light cut out.
-    drawn = drawing [
-      "M3.5 0 L3.1 0.1 L2.8 0.3 L2.6 0.6 L2.5 1 L2.5 11 L2.6 11.4 L2.8 11.7 L3.1 11.9 L3.5 12"
-      "L8.5 12 L8.9 11.9 L9.2 11.7 L9.4 11.4 L9.5 11 L9.5 1 L9.4 0.6 L9.2 0.3 L8.9 0.1 L8.5"
-      "0Z M8 2 L8 3.25 L4 3.25 L4 2Z M4 4.5 L8 4.5 L8 5.75 L4 5.75Z M6.85 9.15 L6.9 9.5 L6.85"
-      "9.85 L6.65 10.15 L6.35 10.35 L6 10.4 L5.65 10.35 L5.35 10.15 L5.15 9.85 L5.1 9.5 L5.15"
-      "9.15 L5.35 8.85 L5.65 8.65 L6 8.6 L6.35 8.65 L6.65 8.85Z"
-    ];
   };
   # A cube's outline, a computer boxed up inside this one, rather than a
   # monitor, which is a screen's (VKCF3Z, 2026-11-08); on the console a
@@ -1707,37 +1474,16 @@ in
     glyph = nerd "f0003";
     console = "a";
     means = "the access points a network is heard from";
-    # A point with two waves going out each side, as the Home Network's
-    # nodes send, for the margin while something ails it.
-    drawn = drawing [
-      "M4.5 6A1.5 1.5 0 1 0 7.5 6A1.5 1.5 0 1 0 4.5 6Z"
-      "M8.47 3.53A3.5 3.5 0 0 1 8.47 8.47L7.59 7.59A2.25 2.25 0 0 0 7.59 4.41Z"
-      "M3.53 3.53A3.5 3.5 0 0 0 3.53 8.47L4.41 7.59A2.25 2.25 0 0 1 4.41 4.41Z"
-      "M10 0A10 10 0 0 1 10 12L8.37 12A8.75 8.75 0 0 0 8.37 0Z"
-      "M2 0A10 10 0 0 0 2 12L3.63 12A8.75 8.75 0 0 1 3.63 0Z"
-    ];
   };
   tunnel = {
     glyph = nerd "f0582";
     console = "v";
     means = "a tunnel to another network, such as a VPN";
-    # A tunnel's mouth with its road's lane going in, for the margin while
-    # something ails the work network.
-    drawn = drawing [
-      "M0 12V6A6 6 0 0 1 12 6V12H10.25V6A4.25 4.25 0 0 0 1.75 6V12Z"
-      "M5.25 8H6.75V12H5.25Z"
-    ];
   };
   signIn = {
     glyph = nerd "f0342";
     console = ">";
     means = "signing in: to a network's page, or to an account";
-    # An arrow going in at a door.
-    drawn = drawing [
-      "M6 0H12V12H6V10.5H10.5V1.5H6Z"
-      "M0 5.25H4V6.75H0Z"
-      "M4 2.5L7.5 6L4 9.5Z"
-    ];
   };
   # What Joel's password managers keep, each entry by its kind, as
   # 1Password sorts its items, so a card never reads as a login. Each is a
@@ -2093,12 +1839,6 @@ in
     glyph = nerd "f0b79";
     console = "c";
     means = "people talking in writing, and where they do";
-    # A speech bubble, its tail below at the left, and a dot at its corner
-    # saying some of it waits, drawn as the mail's envelope is.
-    drawn = drawing [
-      "M0 3H7.5V4.5H1.5V9H10.5V5.5H12V10.5H4.5L1.5 12H0Z"
-      "M10 0A2 2 0 0 1 10 4A2 2 0 0 1 10 0Z"
-    ];
   };
   brush = {
     glyph = nerd "f00e3";
@@ -2145,14 +1885,6 @@ in
     glyph = nerd "f0ed7";
     console = "m";
     means = "a meeting on Joel's calendar";
-    # A calendar page on its two rings, its day marked.
-    drawn = drawing [
-      "M2.5 0H4V2H2.5Z"
-      "M8 0H9.5V2H8Z"
-      "M0 2H12V12H0Z"
-      "M1.5 5H10.5V10.5H1.5Z"
-      "M3 6.5H6V9H3Z"
-    ];
   };
   # A calendar page with lines on it, for what's written of a meeting.
   meetingDetails = {
@@ -2196,12 +1928,6 @@ in
     glyph = nerd "f01ee";
     console = "@";
     means = "mail in Joel's Google account, and the place holding it";
-    # A closed envelope, a dot at its corner saying some of it waits.
-    drawn = drawing [
-      "M0 3H7.5V4.5H1.5V10.5H10.5V5.5H12V12H0Z"
-      "M1.5 4.5H3.3L6 6.3L8.7 4.5H10.5L6 7.8Z"
-      "M10 0A2 2 0 0 1 10 4A2 2 0 0 1 10 0Z"
-    ];
   };
   writeMail = {
     glyph = nerd "f0ee3";
@@ -2262,16 +1988,6 @@ in
     glyph = nerd "f0020";
     console = "T";
     means = "a timer, counting down to when it rings";
-    # The alarm clock the Timers place wears, filled as its neighbours in
-    # the margin are, since an outline read lighter and busier beside them:
-    # its two bells clear of the face, and the hands, at three o'clock, cut
-    # out of it.
-    drawn = drawing [
-      "M0 2.6A2.6 2.6 0 0 1 2.6 0V2.6Z"
-      "M9.4 0A2.6 2.6 0 0 1 12 2.6H9.4Z"
-      "M1 7A5 5 0 1 0 11 7A5 5 0 1 0 1 7Z"
-      "M5.4 4H6.6V6.4H8.5V7.6H5.4Z"
-    ];
   };
   # The filled stopwatch, since duration's outline is only how long
   # something takes, where this one counts up while Joel watches.
