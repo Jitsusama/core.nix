@@ -4849,7 +4849,7 @@ mod tests {
     }
 
     #[test]
-    fn a_quest_is_carried_step_by_step_with_its_sessions_here() {
+    fn a_quest_is_carried_step_by_step_with_the_sessions_that_run_it() {
         let mut realm = realm();
         let (done, lines) = carried(&mut realm, "tern");
         let done = done.expect("carried");
@@ -5829,7 +5829,7 @@ mod tests {
     }
 
     #[test]
-    fn a_session_still_running_here_after_it_carried_is_said() {
+    fn a_session_still_running_after_it_carried_is_said() {
         let mut realm = Realm {
             ends: false,
             ..realm()
@@ -6362,12 +6362,11 @@ mod tests {
             ["NAPS02"],
             "the quest's other session here stays"
         );
-        assert!(
-            lines[1]["said"]
-                .as_str()
-                .is_some_and(|said| said.contains("NAPS02 stays on skiff")),
-            "and the find says so: {}",
-            lines[1]
+        assert_eq!(
+            lines[1]["said"],
+            "BUSY01 for QEST-20261107-HARBOR, going to tern; NAPS02 stays on skiff, as a session \
+             carries only itself",
+            "and the find says so, whole"
         );
         let (done, _) = told(&mut realm, "s-busy01", false, "BUSY01");
         done.expect("carried");
@@ -6391,7 +6390,7 @@ mod tests {
     }
 
     #[test]
-    fn a_session_carries_itself_only_where_it_runs_the_quest_here() {
+    fn a_session_carries_itself_only_where_it_runs_the_quest() {
         for session in ["s-there3", "s-other4", "s-oldnap"] {
             let mut realm = realm();
             let (done, lines) = itself(&mut realm, session);
@@ -7049,7 +7048,7 @@ mod tests {
     }
 
     #[test]
-    fn an_ordered_carry_with_no_session_here_is_refused() {
+    fn an_ordered_carry_with_no_session_of_the_quest_is_refused() {
         let mut realm = Realm {
             by: Some("WCJQSG".to_owned()),
             ..realm()

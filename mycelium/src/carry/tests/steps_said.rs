@@ -119,17 +119,26 @@ fn a_session_that_carries_itself_says_where_two_others_stay_by_name() {
 }
 
 #[test]
-fn a_session_that_runs_no_quest_there_is_refused_by_the_machines_name() {
+fn a_session_that_runs_another_quest_there_is_refused_by_the_machines_name() {
+    let mut beside = osprey();
+    let other = session(
+        "OTHER4",
+        "osprey",
+        "QEST-20261107-OTHERS",
+        "idle",
+        &json!({}),
+    );
+    beside.sessions.push(other);
     let stranger = Asked::Itself {
-        session: "s-nobody",
+        session: "s-other4",
         why: "osprey is short of memory",
     };
-    let (done, lines) = carried_as(&mut osprey(), stranger);
+    let (done, lines) = carried_as(&mut beside, stranger);
     let failed = Err(Failed { step: Step::Find });
     assert_eq!(done, failed, "it fails as it finds: {lines:?}");
     assert_eq!(
         last_said(&lines),
-        format!("session s-nobody doesn't run {QUEST} on osprey, so it can't carry itself"),
+        format!("session s-other4 doesn't run {QUEST} on osprey, so it can't carry itself"),
         "where it doesn't run the quest is the machine carried from"
     );
 }
