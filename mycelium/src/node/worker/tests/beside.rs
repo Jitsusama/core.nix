@@ -766,27 +766,27 @@ fn unproven(machine: &str) -> String {
 }
 
 /// A room's node, as a test of this file holds one.
-type Room = super::super::super::Shared<crate::store::memory::Memory>;
+type PlayedWorker = super::super::super::Shared<crate::store::memory::Memory>;
 
 /// Skiff as [`hanging`] has it, declaring itself a worker as a room
 /// does, with osprey kept as the machine that made it.
-fn a_machine(dir: &std::path::Path) -> Room {
+fn a_machine(dir: &std::path::Path) -> PlayedWorker {
     a_machine_to_wait(dir, None)
 }
 
 /// The same, an ask past the two its node asks at once waiting
 /// `wait` for a turn.
-fn a_machine_to_wait(dir: &std::path::Path, wait: Option<Duration>) -> Room {
-    let mut room = hanging_to_wait(dir, "\"fence\"", wait);
+fn a_machine_to_wait(dir: &std::path::Path, wait: Option<Duration>) -> PlayedWorker {
+    let mut machine = hanging_to_wait(dir, "\"fence\"", wait);
     let declared = crate::declared::Declared {
         costs_money: true,
         ..Default::default()
     };
     let file = dir.join("declared.json");
     fs::write(&file, serde_json::to_vec(&declared).expect("a declaration")).expect("it is written");
-    room.declared = file;
-    room.shares = Some(Arc::new(shares_in(dir)));
-    room
+    machine.declared = file;
+    machine.shares = Some(Arc::new(shares_in(dir)));
+    machine
 }
 
 /// What a lasting machine declares of itself, as its file holds it.
@@ -794,11 +794,11 @@ fn lasting() -> Vec<u8> {
     serde_json::to_vec(&crate::declared::Declared::default()).expect("a declaration")
 }
 
-/// Waits until `room`'s node reaches `machine` through a link, or no
+/// Waits until `worker`'s node reaches `machine` through a link, or no
 /// longer does.
-async fn until_reached(room: &Room, machine: &str, reached: bool) {
+async fn until_reached(worker: &PlayedWorker, machine: &str, reached: bool) {
     tokio::time::timeout(Duration::from_secs(30), async {
-        while room.asks.reached().iter().any(|name| name == machine) != reached {
+        while worker.asks.reached().iter().any(|name| name == machine) != reached {
             tokio::task::yield_now().await;
         }
     })

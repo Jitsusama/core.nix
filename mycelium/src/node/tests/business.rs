@@ -163,11 +163,11 @@ async fn a_machine_that_is_no_worker_is_said_as_one_and_never_as_with_nothing() 
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machines = [("osprey", false), ("tern", true), ("gull", false)];
-    let (skiff, mut rooms) = home_of(dir.path(), &store, &machines, &[]);
-    rooms[0].opens(&[]).await;
-    rooms[1].opens(&[]).await;
-    rooms[2].opens(&[]).await;
-    rooms[0].says(&[runs("s-one", "ONEAAA")]).await;
+    let (skiff, mut played) = home_of(dir.path(), &store, &machines, &[]);
+    played[0].opens(&[]).await;
+    played[1].opens(&[]).await;
+    played[2].opens(&[]).await;
+    played[0].says(&[runs("s-one", "ONEAAA")]).await;
 
     let whole = json!([
         {"machine": "gull", "lasting": true},

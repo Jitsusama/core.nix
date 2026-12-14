@@ -2,7 +2,7 @@
 //! readers that would else read a lost machine: its health names it
 //! stopped on the node's own word, never a refused source.
 
-use super::rests_more::{ROOMS, linking};
+use super::rests_more::{MACHINES, linking};
 use super::*;
 use crate::link::at_rest::SAID;
 
@@ -23,10 +23,10 @@ fn times_said(line: &str) -> usize {
 #[tokio::test]
 async fn health_says_a_machine_at_rest_stopped_on_the_nodes_word_and_no_refused_source() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, claims) = linking(dir.path(), &ROOMS);
+    let (skiff, claims) = linking(dir.path(), &MACHINES);
     let mut claims: Vec<_> = claims.into_iter().map(Some).collect();
     let place = |machine: &str| {
-        let place = ROOMS.iter().position(|one| *one == machine);
+        let place = MACHINES.iter().position(|one| *one == machine);
         place.expect("a room of the kit")
     };
     // Wren's link is let rest; tern's drops with nothing said of it.
@@ -65,9 +65,9 @@ async fn health_says_a_machine_at_rest_stopped_on_the_nodes_word_and_no_refused_
 #[tokio::test(start_paused = true)]
 async fn a_start_that_names_a_machine_just_dialled_out_of_its_rest_waits_for_it_too() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, claims) = linking(dir.path(), &ROOMS);
+    let (skiff, claims) = linking(dir.path(), &MACHINES);
     let mut claims: Vec<_> = claims.into_iter().map(Some).collect();
-    let place = ROOMS.iter().position(|one| *one == "wren");
+    let place = MACHINES.iter().position(|one| *one == "wren");
     drop(claims[place.expect("a room of the kit")].take());
     rest_marked(&skiff.store, "wren", 7000);
     assert!(skiff.at_rest.ask("wren", WHY), "its rest is asked");

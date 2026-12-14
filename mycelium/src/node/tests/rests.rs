@@ -50,19 +50,19 @@ pub(super) fn with_room(
     running: u32,
     saturated: bool,
 ) -> link::Frame {
-    let link::Frame::Machine(mut room) = said else {
+    let link::Frame::Machine(mut machine) = said else {
         panic!("a machine's word of itself");
     };
-    room.room = Some(
+    machine.room = Some(
         serde_json::from_value(json!({
-            "said_at": room.measured_at, "memory_available": free,
+            "said_at": machine.measured_at, "memory_available": free,
             "pressure": {"cpu": 0.0, "memory": 0.0, "io": 0.0},
             "takes": {"builds": 1, "vm_tests": 0}, "over": [], "saturated": saturated,
             "in_hand": {"running": running, "waiting": 0, "cores": {"said": 0, "unsaid": 0}},
         }))
         .expect("a room said"),
     );
-    link::Frame::Machine(room)
+    link::Frame::Machine(machine)
 }
 
 /// What `said`, a machine's word of itself, says where its machine
@@ -84,11 +84,11 @@ pub(super) fn leaving(said: link::Frame, at: &str) -> link::Frame {
 /// What `said`, a machine's word of itself, says where it says no
 /// room of its own, so none of the runs its harness has in hand.
 pub(super) fn untold(said: link::Frame) -> link::Frame {
-    let link::Frame::Machine(mut room) = said else {
+    let link::Frame::Machine(mut machine) = said else {
         panic!("a machine's word of itself");
     };
-    room.room = None;
-    link::Frame::Machine(room)
+    machine.room = None;
+    link::Frame::Machine(machine)
 }
 
 /// The machine `name` as it says itself `ago` before now: that its
@@ -101,13 +101,13 @@ pub(super) fn itself(
     holds: Option<u32>,
     ago: Duration,
 ) -> link::Frame {
-    let mut room = facts::measure(name, &facts::Sources::nowhere());
-    room.state = Readiness::Ready;
-    room.stands = stands.iter().map(|&one| one.to_owned()).collect();
-    room.holds = holds;
+    let mut machine = facts::measure(name, &facts::Sources::nowhere());
+    machine.state = Readiness::Ready;
+    machine.stands = stands.iter().map(|&one| one.to_owned()).collect();
+    machine.holds = holds;
     let ago = jiff::SignedDuration::try_from(ago).expect("a short while");
-    room.measured_at = (jiff::Timestamp::now() - ago).to_string();
-    with_room(link::Frame::Machine(Box::new(room)), 0, 0, false)
+    machine.measured_at = (jiff::Timestamp::now() - ago).to_string();
+    with_room(link::Frame::Machine(Box::new(machine)), 0, 0, false)
 }
 
 /// Each of `names` but `but`.
