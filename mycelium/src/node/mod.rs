@@ -16607,7 +16607,7 @@ impl<S: Store> Shared<S> {
     /// steer is then told or refused.
     async fn steer(&self, told: &Tell) -> Reply {
         let (address, said) = (told.address.as_str(), &told.steer);
-        let asked = self.surface_asking(told.surface.as_deref()).await?;
+        let asked = self.surface_asking(told.surface.as_deref()).await;
         if self.told_by_its_link(said, told.proven).await? {
             let here = self.machine.clone();
             let told = self

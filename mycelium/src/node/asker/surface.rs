@@ -55,6 +55,16 @@ impl Read {
         }
     }
 
+    /// What is read of the surface `said` where its asker couldn't
+    /// be read at all, as `why` says: dropped, as a word the node
+    /// can't prove is.
+    pub(in crate::node) fn unread(said: String, why: String) -> Self {
+        if !Sprout::is_a_surface(&said) {
+            return Self::Misnamed;
+        }
+        Self::Dropped { surface: said, why }
+    }
+
     /// The surface it proved asks, where it proved one.
     pub(in crate::node) fn proved(self) -> Option<String> {
         match self {
