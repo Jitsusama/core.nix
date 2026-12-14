@@ -103,7 +103,10 @@ fn pair() -> Help {
         Exit::Unavailable,
         "it didn't answer as a HomeKit accessory, or there's no record yet",
     )
-    .exit(Exit::TryAgain, "it broke off, or put the ask off")
+    .exit(
+        Exit::TryAgain,
+        "it broke off, put the ask off, or its advert came short",
+    )
     .exit(Exit::Failed, "the pairing couldn't be kept")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }

@@ -53,6 +53,7 @@ import { carryHoldsYet } from "../../lib/internal/carry/under-way.ts";
 import { whileCurrent } from "../../lib/internal/errors/stale.ts";
 import { formatSize } from "../../lib/internal/quest/workspace/footprint.ts";
 import { reloadSlot } from "../../lib/internal/reload/slot.ts";
+import { FREED_CARRY, freedIn } from "../../lib/internal/session/approvals.ts";
 import {
 	authOf,
 	type CarriedAuth,
@@ -219,6 +220,10 @@ async function switchToRolled(
 	// Whether the person spoke in this log, since the fresh one holds
 	// none of their words (lib/internal/session/person-behind.ts).
 	carry.carried[SPOKE_CARRY] = personSpokeIn(sessions.getEntries());
+	// And which approvals taken back they have spoken since: the fresh
+	// log keeps each take-back and not the line after it.
+	const freed = freedIn(sessions.getEntries());
+	if (freed) carry.carried[FREED_CARRY] = freed;
 	const rolled = rollOver(sessions.getBranch() as unknown as Entry[], {
 		parentSession: parent,
 		cwd: sessions.getCwd(),

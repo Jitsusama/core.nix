@@ -671,6 +671,21 @@ muted, saying what today's Closed says of it, with no act of the
 daemon's and its record as `held.closed`, which the shell reopens it
 from.
 
+A network's `held` is the `name` the node calls it by and its `shape`,
+and for a repository's network `repository` too: the key Code keys
+that repository's row by (`github:owner/name`), so a row of Code finds
+how its cells stand without a rule of its own. It is read from the
+trees the network's cells work in, the one key they name whose name the
+mesh spells as the network is named. Where no cell of it holds a tree
+of the repository, or two repositories spelled alike both have trees
+there, the row says none, in Networks and in its heading's fold alike.
+None is not known, never no cells. The key says what the trees in view
+agree on: where a fork and its upstream share a name and only one has a
+tree in view, the row says that one's key though cells of both stand in
+the network, and it comes and goes with the cells that hold trees. It
+is a cell's own word, to be matched against Code's keys and never built
+from, and a repository with no remote has none Code would know.
+
 A list of networks elsewhere (a cell's, those a network bridges to,
 those a machine feeds) holds the same rows in the same order, by shape
 and then by urgency, without the headings.

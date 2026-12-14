@@ -54,6 +54,11 @@ fn silent() -> Reply {
     Reply::Silent("it didn't answer: timed out".into())
 }
 
+/// samsung.rs's `ask` at home, as every case but those away asks.
+fn ask<E>(tvs: &mut Heard, eero: &Result<Value, E>, read: impl FnMut(&str) -> Reply) -> Vec<Asked> {
+    super::ask(tvs, eero, false, read)
+}
+
 fn one(answer: Answer) -> (Option<Source>, Vec<Found>) {
     read(
         vec![remember(&mut Heard::new(), MAC.into(), Reply::Page(answer))],
@@ -260,6 +265,17 @@ fn a_tv_heard_once_that_answers_as_something_else_keeps_its_name() {
         )),
         "an odd answer isn't said as the source failing, with what it answered"
     );
+}
+
+#[test]
+fn an_answer_whose_kind_isnt_words_says_no_kind() {
+    for said in [r#"{"device":{"type":["words"]}}"#, r#"{"device":{}}"#, "{}"] {
+        assert_eq!(
+            television(String::new(), said).map(|tv| tv.mac),
+            Err("its answer isn't a TV's: it says no kind".to_owned()),
+            "{said} is said otherwise than as saying no kind"
+        );
+    }
 }
 
 /// Another TV, as eero lists it.
@@ -700,6 +716,38 @@ fn a_tv_never_heard_as_itself_is_taken_as_it_answers_but_while_away() {
         read(away, NOW),
         (None, Vec::new()),
         "a box met away from home was taken for a TV"
+    );
+}
+
+#[test]
+fn away_the_tvs_own_page_stands_a_strangers_is_said_and_neither_is_kept() {
+    let eero = Ok::<Value, String>(json!({"devices": [listing()]}));
+    let mut tvs = Heard::new();
+    let own = super::ask(&mut tvs, &eero, true, |_| Reply::Page(answer()));
+    assert!(tvs.is_empty(), "a page met away from home was kept");
+    let (_, found) = read(own, NOW);
+    assert_eq!(
+        found
+            .iter()
+            .map(|tv| (tv.name.as_deref(), tv.television.answering))
+            .collect::<Vec<_>>(),
+        [(Some("Living Room"), true)],
+        "the TV's own page, giving eero's hardware address, was refused away"
+    );
+    ask(&mut tvs, &eero, |_| Reply::Page(answer()));
+    let stranger = super::ask(&mut tvs, &eero, true, |_| {
+        Reply::Page(answer().replace(MAC, OTHER))
+    });
+    assert_eq!(
+        (tvs, read(stranger, NOW).0.and_then(|source| source.reason)),
+        (
+            Heard::from([(MAC.to_owned(), answer())]),
+            Some(
+                "Living Room: what answers at its address isn't it, as this machine is away"
+                    .to_owned()
+            )
+        ),
+        "a stranger met away was kept, or not said as met away"
     );
 }
 

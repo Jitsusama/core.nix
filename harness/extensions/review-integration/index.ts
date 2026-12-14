@@ -45,7 +45,6 @@ import {
 import { ORPHAN_LOOK_WINDOW_MS } from "../../lib/subagent/recovery.ts";
 import { type Aside, asideFor } from "../../lib/ui/aside.ts";
 import { count } from "../../lib/ui/count.ts";
-import { keepAsks } from "./asked.ts";
 import { answerWhoWrote } from "./authored.ts";
 import { withToolCallSignals } from "./call-signal.ts";
 import {
@@ -62,7 +61,6 @@ import {
 } from "./engine.ts";
 import { guardPublishes } from "./guard-publish.ts";
 import { watchQueued } from "./queued.ts";
-import { takeUpSeat } from "./seat.ts";
 import { settleModule } from "./tools/ask-tool.ts";
 import { watchWithdrawals } from "./tools/draft-approved.ts";
 import {
@@ -73,11 +71,7 @@ import {
 	registerSayTool,
 	registerSeeTool,
 } from "./tools.ts";
-import {
-	forgetTypedWords,
-	hearTypedWords,
-	keepStartsTypedAsk,
-} from "./typed.ts";
+import { forgetTypedWords, hearTypedWords } from "./typed.ts";
 import { forgetWorkLayer, watchForWorkLayer } from "./work.ts";
 
 /** The hidden message telling a session of its own open rounds. */
@@ -486,12 +480,6 @@ export default function reviewIntegration(pi: ExtensionAPI) {
 			),
 		);
 		holdPark = rowsHoldPark(ctx);
-		// Their typed asks for a review are kept while pi starts again,
-		// and taken back by the same session once it has (asked-kept.ts).
-		keepAsks(ctx, event.reason === "startup");
-		// Whose words its command line started it with, where its node
-		// says a cell asked the start for a line typed there (typed.ts).
-		await keepStartsTypedAsk(ctx, event.reason);
 		// What its command line handed it, kept in the log so a pi started
 		// again by that log reads the same words as nobody's line
 		// (lib/internal/session/person-behind.ts).
@@ -531,22 +519,6 @@ export default function reviewIntegration(pi: ExtensionAPI) {
 		// registry the new session has not rebuilt yet.
 		forgetWorkLayer();
 		watchForWorkLayer(pi);
-		// The ask a review seat was started with is taken up again from
-		// its seed and its node's word, with what its own log kept of it
-		// (seat.ts). After the housekeeping, and never ending the start:
-		// a log that can't be read or written costs the seat its ask,
-		// not the session its tools.
-		try {
-			takeUpSeat(ctx, {
-				write: (customType, data) => pi.appendEntry(customType, data),
-				restore: event.reason === "startup",
-			});
-		} catch (error) {
-			const why = error instanceof Error ? error.message : String(error);
-			process.stderr.write(
-				`[review-integration] a seat's ask couldn't be taken up: ${why}\n`,
-			);
-		}
 		void reclaimRoundTranscripts(say, (text) => {
 			try {
 				pi.sendMessage(

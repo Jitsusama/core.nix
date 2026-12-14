@@ -232,7 +232,9 @@ holding a space, as one broken across two lines does, is counted too.
   config names work for, and names every session named each hour, with its work's name and
   its run or that it has none. Those sessions are left out of the rule above, so their runs
   ask nobody to steer them; a session is held to the rule again the hour its line is taken
-  out. An hour run by hand is handed no named work and says so here.
+  out. An hour run by hand is handed no named work and says so here; so does an hour whose
+  file of named work can't be read. Such an hour can't tell work named from churn, so one
+  that sends leaves the rule above unjudged and says why there.
 - Joel, 6 Dec 16:10: "we need to mix delivering plubming with delivering stuff i can seea nd
   work with."
 - Over costs him: nothing judged. It shows which sessions the rule above was told to pass

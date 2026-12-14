@@ -2505,13 +2505,13 @@ const ORPHAN_WANTS: &str = "waits_on_person:";
 /// the hold, since with none what it does can't be told. And no
 /// session `sessions` show held there, a fresh presence beside a stale
 /// one included, may be at work, waiting on the person, or have steers
-/// waiting unread in the inbox of any address it goes by among
-/// `inboxes`, since each says something still answers for it, or may.
-/// An inbox that can't be read bars it too, as what waits there can't
-/// be told. A session whose presence has ended, parked or with its pi
-/// quit, is at work nowhere, but its holder starts it again on what
-/// waits in its inbox, so its steers bar the end as a standing one's do;
-/// so does a parked one's question to the person, whose answer wakes it.
+/// waiting unread, as [`steer::unread`] counts them, in the inbox of any
+/// address it goes by among `inboxes`, since each says something still
+/// answers for it, or may. An inbox that can't be read bars it too, as what
+/// waits there can't be told. A session whose presence has ended, parked or
+/// with its pi quit, is at work nowhere, but may be started again for what
+/// waits in its inbox, so its steers bar the end as a standing one's do; so
+/// does a parked one's question to the person, whose answer wakes it.
 /// Nor may one wait on work of its own, a job its presence `waits` on or
 /// one of the sessions `working` names, or any where `working` couldn't
 /// be read, since a lane waiting on its job is at work, not orphaned.
@@ -20482,17 +20482,17 @@ impl<S: Store> Shared<S> {
     }
 
     /// Puts `steer` in its session's inbox here, unless it only wakes,
-    /// then wakes the session where it is parked this boot: a wake that
-    /// can't is refused, but a steer told and not woken is read at the
-    /// session's next wake, whatever wakes it. The park markers and the
-    /// holders' folders are read, once, only where no holder's own record
-    /// names its wake, and only after the inbox is written, so the wake is
-    /// judged from a look no older than the words it wakes the session to
-    /// read, and found exactly where a start would be refused for it
+    /// then wakes the session where it is parked this boot, unless it
+    /// leaves one asleep ([`Steer::leaves_asleep`]): a wake that can't is
+    /// refused, but a steer told and not woken is read at the session's
+    /// next wake, whatever wakes it. The park markers and the holders'
+    /// folders are read, once, only where no holder's own record names its
+    /// wake, and only after the inbox is written, so the wake is judged
+    /// from a look no older than the words it wakes the session to read,
+    /// and found exactly where a start would be refused for it
     /// ([`Self::parked_here`]). This look is its own, never the one
-    /// [`Self::steer`] routed by, so the two may differ: a holder gone
-    /// between them refuses a wake as not parked, and leaves words told
-    /// for the session's next wake.
+    /// [`Self::steer`] routed by: a holder gone between them refuses a
+    /// wake as not parked, and leaves words told for the next wake.
     fn steer_here(&self, steer: &Steer, sessions: &[Session]) -> Result<(), String> {
         let looked = std::cell::OnceCell::new();
         let address = &steer.address;
@@ -20505,7 +20505,7 @@ impl<S: Store> Shared<S> {
         let looked = || looked.get_or_init(|| self.looked(sessions));
         let waking = sessions
             .iter()
-            .filter(|session| session.machine == self.machine)
+            .filter(|session| session.machine == self.machine && !steer.leaves_asleep())
             .find_map(|session| {
                 steer::wake_among(session, boot.as_deref(), &self.held, |folder, id| {
                     looked().holder(folder, id)
@@ -27717,8 +27717,8 @@ mod tests {
     mod stands_asked;
     // And a machine that holds this one off for a while.
     mod held_off;
-    // Kept apart for the same reason: a machine that keeps which one
-    // made it.
+    // And steers that wake no session, then a machine that keeps its maker.
+    mod left_asleep;
     mod makers;
     // And the machines made for agents, asked of by either word.
     mod agent_machines;

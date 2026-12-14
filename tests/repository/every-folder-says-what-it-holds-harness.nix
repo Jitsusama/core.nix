@@ -241,7 +241,6 @@
   "harness/tests/lib/internal/stray"
   "harness/tests/lib/internal/verbs"
   "harness/tests/lib/internal/verification"
-  "harness/tests/lib/internal/workplace"
   "harness/tests/lib/jobs"
   "harness/tests/lib/ledger"
   "harness/tests/lib/mcp"
