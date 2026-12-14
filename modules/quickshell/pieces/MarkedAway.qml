@@ -283,11 +283,15 @@ Piece {
     // use from before the lid closed were counted with nobody there.
     // The clock is read at every call, a tick with no key in use among
     // them, so one set back is seen within the minute and the minutes
-    // kept under its old reading are dropped (AwayKeys.js's clocked).
+    // kept under its old reading are dropped (AwayKeys.js's clocked),
+    // which the journal is told while a mark stands (its behind).
     function keyed(ticked) {
         if (ticked === true)
             Still.weigh();
         const now = keyedAt();
+        const behind = AwayKeys.behind(keysTally, keysSeen, now);
+        if (active && behind !== "")
+            console.warn(behind);
         keysTally = AwayKeys.clocked(keysTally, keysSeen, now);
         keysSeen = now;
         if (Still.inUse !== true || Still.locked === true)
