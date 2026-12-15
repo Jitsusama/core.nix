@@ -7,7 +7,7 @@
 
 use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
-use std::os::unix::fs::DirBuilderExt as _;
+use std::os::unix::fs::{DirBuilderExt as _, PermissionsExt as _};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -109,6 +109,87 @@ fn a_machines_session_whose_node_answers_no_record_is_told_so_and_lists_as_befor
     let why = said(&one.stderr);
     assert!(!one.status.success(), "its id finds nothing: {why}");
     assert!(why.contains("nothing is held as 5e551011"), "{why}");
+}
+
+/// `holds` run under `home` at `worker`, the account's own folder of
+/// holds there shut to `mode` for the run and opened again before
+/// anything is judged, so the home can be cleared away whatever is
+/// found.
+fn listed_shut(home: &Path, worker: &Path, mode: u32) -> Output {
+    let held = home.join("mycelium").join("work.held");
+    fs::set_permissions(&held, fs::Permissions::from_mode(mode)).expect("its mode");
+    let listed = on_worker(home, worker, "work", &["holds"], "");
+    fs::set_permissions(&held, fs::Permissions::from_mode(0o700)).expect("its mode back");
+    listed
+}
+
+// A council, 2026-12-15: the listing ends as refused where the
+// account's own folder of holds can't be read, and on a worker that
+// comes behind the hold its node answered, already printed. No case
+// ran that road: its last line put back to a listing that ends well,
+// every case passed; and the refusal said it listed nothing, over a
+// record that was read well.
+#[test]
+fn a_worker_machines_session_whose_own_folder_is_shut_keeps_its_hold_and_ends_refused() {
+    // Root reads any folder, so a mode shuts none to it and proves
+    // nothing there.
+    if rustix::process::geteuid().is_root() {
+        return;
+    }
+    let home = tempfile::tempdir().expect("a home");
+    let held = home.path().join("mycelium").join("work.held");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&held)
+        .expect("the held folder");
+    let unread = format!(
+        "mycelium: what is held in work can't be read ({}: ",
+        held.display()
+    );
+    let (answers, _) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
+    // One that doesn't list, and one that lists and can't be searched.
+    for mode in [0o000, 0o400] {
+        let listed = listed_shut(home.path(), &answers, mode);
+        let why = said(&listed.stderr);
+        assert_eq!(
+            listed.status.code(),
+            Some(77),
+            "a folder of mode {mode:o} ends the listing as refused: {why}"
+        );
+        assert_eq!(
+            said(&listed.stdout).trim(),
+            OWN,
+            "under mode {mode:o} its own hold's record stands, and no other line"
+        );
+        assert!(
+            why.contains(&unread)
+                && why.contains(
+                    "so this lists the hold it runs in alone and says nothing of whether its \
+                     account holds another"
+                )
+                && !why.contains("lists nothing"),
+            "under mode {mode:o} it says the one line is all it lists: {why}"
+        );
+    }
+
+    // A node that gave no record leaves nothing printed, and then the
+    // refusal says so, as it does off a worker.
+    let older = tempfile::tempdir().expect("a socket's folder");
+    let (refuses, _) = worker(older.path(), OLDER.to_owned());
+    let listed = listed_shut(home.path(), &refuses, 0o000);
+    let why = said(&listed.stderr);
+    assert_eq!(
+        (listed.status.code(), said(&listed.stdout)),
+        (Some(77), String::new()),
+        "with no record of its own it lists nothing and ends refused: {why}"
+    );
+    assert!(
+        why.contains("wasn't read of its node")
+            && why.contains(&unread)
+            && why.contains("so this lists nothing and says nothing of whether anything is held"),
+        "and says both: its own hold unread of its node, and the folder unread: {why}"
+    );
 }
 
 // KP0L6A 4b25c200, 8 December 2026, found by EBA482F1 on a room whose
