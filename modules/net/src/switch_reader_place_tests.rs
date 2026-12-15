@@ -39,8 +39,7 @@ fn away() -> Vec<String> {
 }
 
 /// Each link's kind as the kernel says it: Ethernet and Wi-Fi alike, a
-/// WireGuard tunnel's, a modem's, and a link gone since the routes were
-/// read.
+/// tunnel's, a modem's, and a link gone since the routes were read.
 fn kind(link: &str) -> Option<u32> {
     match link {
         "wlan0" | "eth0" => Some(1),
@@ -85,7 +84,25 @@ fn a_round_is_at_home_where_a_wired_or_wifi_link_reaches_the_switch_directly() {
         ),
         "a tunnel's route over the switch's addresses, away, was taken as home"
     );
-    for (case, rows, address, near) in [
+}
+
+/// Asserts each of `rows`, a case, its routes, the address read and
+/// whether a round there counts as at home, is taken as it says.
+fn taken_as_said<const N: usize>(rows: [(&str, Vec<String>, &str, bool); N]) {
+    for (case, rows, address, near) in rows {
+        let place = on_link(&table(&rows), address, kind);
+        assert_eq!(
+            place.near(),
+            near,
+            "a round {case} wasn't taken as made at home, or away, as it is: {place:?}"
+        );
+    }
+}
+
+#[test]
+fn the_route_a_round_takes_is_the_narrowest_then_the_cheapest() {
+    let switch = "10.0.0.30";
+    taken_as_said([
         ("read with a port", home(), "10.0.0.30:8080", true),
         ("away on another network", away(), switch, false),
         ("with no network at all", Vec::new(), switch, false),
@@ -147,6 +164,13 @@ fn a_round_is_at_home_where_a_wired_or_wifi_link_reaches_the_switch_directly() {
             switch,
             false,
         ),
+    ]);
+}
+
+#[test]
+fn a_default_a_refusal_or_an_untold_link_or_address_is_taken_as_said() {
+    let switch = "10.0.0.30";
+    taken_as_said([
         (
             "where the only route is a modem's default with no gateway",
             vec![route(
@@ -178,14 +202,7 @@ fn a_round_is_at_home_where_a_wired_or_wifi_link_reaches_the_switch_directly() {
             switch,
             true,
         ),
-    ] {
-        let place = on_link(&table(&rows), address, kind);
-        assert_eq!(
-            place.near(),
-            near,
-            "a round {case} wasn't taken as made at home, or away, as it is: {place:?}"
-        );
-    }
+    ]);
 }
 
 #[test]
