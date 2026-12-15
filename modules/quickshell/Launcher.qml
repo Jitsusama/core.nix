@@ -9098,16 +9098,11 @@ Scope {
     // 77 ms drawing with 3 rows new, and "me" 51 with 11 (2026-11-11). A
     // frame rendered on this thread, as in a sandbox, may be heard swapped
     // before its swap is kept, and was heard as it swapped. None where the
-    // frame had no sync or wasn't the one it was numbered.
+    // frame had no sync or wasn't the one it was numbered. The rule is
+    // Thread.frameSplit's.
     function frameSplit(key, shown) {
-        const times = surface.FramePresentation.timesOf(key.frame ?? 0);
-        if (!times.rendered || !times.synchronized)
-            return null;
-        const swapped = times.swapped || shown;
-        const split = { syncing: Math.round(times.synchronized - key.begun),
-            rendering: Math.round(swapped - times.synchronized),
-            heard: Math.round(shown - swapped) };
-        return split.syncing >= 0 && split.heard >= 0 ? split : null;
+        return Thread.frameSplit(surface.FramePresentation.timesOf(key.frame ?? 0), key.begun,
+            shown);
     }
 
     // What each key held past its bound waited behind, kept until its

@@ -70,6 +70,32 @@ QtObject {
             failures.push(`${what}: got ${got}, wanted ${want}`);
     }
 
+    // A frame's drawing is said apart whenever what waited on it runs:
+    // in the turn that heard its swap or one after (Thread.frameSplit).
+    function drawnApart(failures) {
+        const said = (times, begun, shown) => {
+            const split = Thread.frameSplit(times, begun, shown);
+            return split === null ? "none"
+                : `${split.syncing} ${split.rendering} ${split.heard}`;
+        };
+        const frame = swapped => ({ synchronizing: 1001, synchronized: 1004, rendered: 1020,
+            swapped });
+        check(failures, "a frame's drawing is said apart by its own times",
+            said(frame(1021), 1000, 1023), "4 17 2");
+        check(failures, "a frame heard swapped before its swap is kept was heard as it swapped",
+            said(frame(0), 1000, 1021), "4 17 0");
+        // Where the GUI thread renders, the swap's time is kept after the
+        // shell's own handler heard it, and what waits on a frame is told
+        // of it a turn later once that turn had no room.
+        check(failures, "a swap kept after it was heard, read a turn later, was heard as it "
+            + "swapped too", said(frame(1029), 1000, 1021), "4 17 0");
+        check(failures, "a frame whose sync ended before it was told to begin isn't its own",
+            said(frame(1021), 1010, 1023), "none");
+        check(failures, "a frame with no sync says none",
+            said({ rendered: 1020, swapped: 1021 }, 1000, 1023), "none");
+        check(failures, "a frame not rendered says none", said({}, 1000, 1023), "none");
+    }
+
     // An opening's chord is felt from as its frame was heard, however late
     // openDrawn runs after it, so the keys' and the acts' handlers before
     // it never lengthen the chord's figure (Presented.chordBefore).
@@ -3321,6 +3347,7 @@ QtObject {
         const every = 250;
         drawers(failures);
         drawersFromTheirKeys(failures);
+        drawnApart(failures);
         chordBefore(failures);
         openingShownFirst(failures);
         openingDroppedAsks(failures);

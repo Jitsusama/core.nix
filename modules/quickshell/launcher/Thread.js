@@ -159,6 +159,23 @@ function drawingApart(split) {
         + ` ${split.heard} before the shell heard it swapped)`;
 }
 
+// A frame's drawing said apart by its own times (frame-presentation.patch's
+// timesOf), for what was told when the frame began (`begun`) and when its
+// swap was heard (`shown`): from the frame's start to the end of its sync;
+// then its render and swap; then how long the GUI thread took to hear the
+// swap, which the frame never waited on. None where the frame had no sync
+// or wasn't the one it was numbered.
+function frameSplit(times, begun, shown) {
+    if (!times.rendered || !times.synchronized) {
+        return null;
+    }
+    const swapped = times.swapped || shown;
+    const split = { syncing: Math.round(times.synchronized - begun),
+        rendering: Math.round(swapped - times.synchronized),
+        heard: Math.round(shown - swapped) };
+    return split.syncing >= 0 && split.heard >= 0 ? split : null;
+}
+
 // Whether an opening's drawing is the frame it's told of as it's sized,
 // so that frame's split adds up to it: none of its frames swapped before
 // (`firstDrawn` under 0), and its drawing begun as that frame began. A
