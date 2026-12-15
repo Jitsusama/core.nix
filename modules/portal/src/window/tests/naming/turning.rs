@@ -294,10 +294,14 @@ fn a_buffer_whose_machine_is_out_of_reach_is_turned_on_from_and_not_held() {
 #[test]
 fn escape_as_a_window_turns_leaves_the_turn_and_the_window_stays_on_what_ended() {
     let mut opened = turning_to_the_gate();
+    // A buffer wanted since before the turn, as by its number.
+    opened.window.buffers.wants("GATE01", "ROOMS1");
     let ended = opened.press(KeyCode::Esc, KeyModifiers::NONE);
     assert_eq!(ended, None, "Escape as it turned ended the window");
     let on = opened.window.cell.address.clone();
     assert_eq!(on, "ROOMS1", "the cell it stays on");
+    let wanted = opened.window.buffers.wanted();
+    assert_eq!(wanted, None, "a buffer was wanted past his Escape");
     // The line says what it would have over the gate.
     notes(&opened, &ENDED);
     let mode = &opened.window.modes.mode;
