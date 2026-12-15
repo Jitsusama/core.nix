@@ -95,6 +95,12 @@ QtObject {
         }, told);
         expect("a disk emptying, full in the past or growing nowhere says none of it",
             said(steady), ["[machine:disk:size] 9 B"]);
+        // Held figures say nothing of when the disk is full or how fast
+        // it fills: a guard that can't measure it keeps them as they were.
+        const held = Drawers.disk({ worst, holders: [], cleared: [], unmeasured: true }, told);
+        expect("a disk no guard measures says neither when it is full nor how fast it fills",
+            said(held).concat(held.body), ["[machine:disk:size] 500 B",
+                "Nix's cache is filling it."]);
         expect("no disk the guards name, no drawer", Drawers.disk({ worst: null }, told), null);
     }
 

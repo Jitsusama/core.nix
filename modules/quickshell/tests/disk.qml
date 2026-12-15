@@ -125,6 +125,13 @@ ShellRoot {
             && piece.context === "/ unmeasured for 2 days"
             && piece.standing === "nearly full; / unmeasured for 2 days"
             && piece.hint === "The guard can't measure /: it had 8.59\u00a0GB free 2 days ago"
+            // The Disks place says its room as held, nothing of what the
+            // guard does there, no time it is full in, and so its headline.
+            && piece.roomOf(piece.worst) === "unmeasured, 8.59\u00a0GB free 2 days ago"
+            && piece.sideOf(piece.worst, "clearing") === piece.roomOf(piece.worst)
+            && piece.fullIn(Object.assign({ full_at: root.now + 3600 }, piece.worst)) === 0
+            && piece.headOf(piece.worst, () => "said as measured")
+                === "/ unmeasured, 8.59\u00a0GB free 2 days ago"
     }, {
         what: "a disk one guard can't measure and the other does",
         // The measure speaks for the disk over figures held two days,
@@ -189,6 +196,14 @@ ShellRoot {
             unmeasured(disk("/build", "filling", 20), 2)]),
         machine: status([disk("/", "healthy", 400)]),
         holds: piece => piece.blind?.path === "/build" && piece.blindAlone
+            // The system disk, which a guard measures, is said as it stands
+            // in the Disks place, what the guard does there beside it.
+            && piece.roomOf(piece.disks.find(one => one.path === "/")) === "429\u00a0GB free"
+            && piece.sideOf(piece.disks.find(one => one.path === "/"), "clearing")
+                === "429\u00a0GB free \u00b7 clearing"
+            && piece.headOf(piece.disks.find(one => one.path === "/"),
+                (phrase, fill) => `${phrase}: ${fill.free} ${fill.mount}`)
+                === "head: 429\u00a0GB /"
             && piece.value === "filling \u00b7 21.5\u00a0GB free \u00b7 unmeasured"
             && piece.valueItems.map(item => item.keep).join("") === "213"
             && piece.context === "/build unmeasured for 2 days"
