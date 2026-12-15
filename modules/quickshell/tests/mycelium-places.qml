@@ -88,6 +88,18 @@ ShellRoot {
         return Object.assign({}, one, { head: Object.assign({}, one.head, { side: side }) });
     }
 
+    // What Health's Spec says in a watch's whole answer where a case sets it, and in a
+    // telling straight after that answer, "" for neither: the unread mark and then its
+    // count, as the daemon says a figure it reads only once the place is watched.
+    property string specFirst: ""
+    property string specThen: ""
+    function specSaying(said) {
+        const one = record("row:health:spec");
+        return Object.assign({}, one, {
+            row: Object.assign({}, one.row, { side: [{ said: said }], acts: [] })
+        });
+    }
+
     // What the shell watches now, each as its kinds and place, and each
     // other thing it asked.
     property var watches: []
@@ -134,7 +146,9 @@ ShellRoot {
                                 .includes(one.kind) && (one.kind === "row"
                                     ? one.row.place === ask.place
                                     : one.key === `${one.kind}:${ask.place}`))
-                                .map(root.headed) };
+                                .map(root.headed).map(one => root.specFirst !== ""
+                                    && one.key === "row:health:spec"
+                                    ? root.specSaying(root.specFirst) : one) };
                     } else if (ask.ask === "unwatch" && ask.id === "all") {
                         line.unwatched();
                     } else if (ask.ask === "named") {
@@ -159,6 +173,11 @@ ShellRoot {
                         root.said = root.said.concat([ask]);
                     }
                     line.write(`${JSON.stringify(answer)}\n`);
+                    if (ask.ask === "watch" && !ask.keys && ask.place === "health"
+                            && root.specThen !== "") {
+                        const told = { changed: [root.specSaying(root.specThen)] };
+                        line.write(`${JSON.stringify(told)}\n`);
+                    }
                     line.flush();
                 }
             }
@@ -351,6 +370,14 @@ ShellRoot {
             openedAgain();
         else if (waiting === "the shut watch")
             shut();
+        else if (waiting === "Spec's figure")
+            figureFirst();
+        else if (waiting === "Spec's figure, soon after the mark")
+            figureSoon();
+        else if (waiting.startsWith("Health left"))
+            healthLeft();
+        else if (waiting === "Spec's mark, no figure come")
+            markStands();
     }
 
     function named(rows, name) {
@@ -1036,6 +1063,84 @@ ShellRoot {
             [said.filter(one => one.ask === "pause").map(one => one.keyed),
                 said.filter(one => one.ask === "stop").map(one => "keyed" in one)],
             [[true, true], [false]]);
+        // Health is stepped into again, its watch answering Spec with a count.
+        root.specFirst = "257";
+        places.watched.health.placingsChanged.connect(root.specRead);
+        root.waiting = "Spec's figure";
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: named(places.rows(), "Health") }];
+    }
+
+    // What Spec's row drew at its side at each change of Health's rows, read inside the
+    // change, and when: `[side, whether it waits, at]`, one said again left out.
+    readonly property var specDrew: []
+    function specRead() {
+        const spec = named(places.rowsOf("health"), "Spec");
+        const drew = [spec?.side ?? null, spec?.sideWaits === true];
+        const last = specDrew[specDrew.length - 1];
+        if (last === undefined || last[0] !== drew[0] || last[1] !== drew[1])
+            specDrew.push(drew.concat([Date.now()]));
+    }
+    // Each side it drew in turn, and whether any was one kept while its own waited.
+    function specSides() {
+        return [specDrew.map(one => one[0]).filter((side, at, all) => side !== all[at - 1]),
+            specDrew.some(one => one[1])];
+    }
+    // Health left for Networks, and stepped into again once it's watched no more, a case
+    // then waiting on `next`.
+    property string afterLeft: ""
+    function leaveHealth(next) {
+        specDrew.splice(0);
+        root.afterLeft = next;
+        root.waiting = `Health left, for ${next}`;
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: named(places.rows(), "Networks") }];
+    }
+    function healthLeft() {
+        if (watching().includes("row+head of health"))
+            return;
+        root.waiting = root.afterLeft;
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: named(places.rows(), "Health") }];
+    }
+
+    // Spec has drawn a count. The next watch of Health says it unread in its whole
+    // answer and its count in a telling straight after.
+    function figureFirst() {
+        if (specDrew[specDrew.length - 1]?.[0] !== "257")
+            return;
+        root.specFirst = "\u2026";
+        root.specThen = "19+";
+        leaveHealth("Spec's figure, soon after the mark");
+    }
+
+    // An unread side waits for its first figure of a watch (launcher/FirstRead.js): the
+    // count Spec last drew stands through the mark, which is never drawn. The next watch
+    // says the mark and no count after it.
+    function figureSoon() {
+        if (specDrew[specDrew.length - 1]?.[0] !== "19+")
+            return;
+        Expect.same("a row keeps the side it last drew through an unread first answer, and"
+            + " its figure is drawn as if first, the mark never",
+            specSides(), [["257", "19+"], true]);
+        root.specThen = "";
+        leaveHealth("Spec's mark, no figure come");
+    }
+
+    // With no figure come the mark is drawn once the wait is over, and the figure of the
+    // last watch stands no longer. The wait is 120 ms from the watch's first answer; what
+    // is held here is short of it by what a slow turn could put between the two reads.
+    readonly property int waited: 100
+    function markStands() {
+        if (specDrew[specDrew.length - 1]?.[0] !== "\u2026")
+            return;
+        Expect.same("with no figure the last one drawn stands for the wait, then the mark does",
+            specSides(), [["19+", "\u2026"], true]);
+        const kept = specDrew.find(one => one[1])[2];
+        const marked = specDrew[specDrew.length - 1][2];
+        Expect.expect("and the mark is drawn no sooner than the wait",
+            marked - kept >= root.waited, `${marked - kept} ms after the side kept`);
+        places.watched.health.placingsChanged.disconnect(root.specRead);
         root.waiting = "the end";
         Qt.callLater(() => Qt.exit(0));
     }

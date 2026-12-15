@@ -90,13 +90,14 @@ QtObject {
             });
         };
         const first = 1000;
-        Expect.same("a figure 20 ms after an unread first answer is drawn as if first, the mark never",
+        Expect.same("a figure 20 ms after an unread first answer is drawn as if first, no mark",
             watched(null, [[first, unread], [first + 20, side("19+")]]), [["", 120], ["19+", 0]]);
         Expect.same("no figure by 200 ms, the mark is drawn from 120 ms and stands",
             watched(null, [[first, unread], [first + 119, null], [first + 120, null],
                 [first + 200, null]]), [["", 120], ["", 1], ["\u2026", 0], ["\u2026", 0]]);
         Expect.same("a row that drew a figure at the last watch keeps it until this one's comes",
-            watched("257", [[first, unread], [first + 20, side("19+")]]), [["257", 120], ["19+", 0]]);
+            watched("257", [[first, unread], [first + 20, side("19+")]]),
+            [["257", 120], ["19+", 0]]);
         Expect.same("and no longer than the wait: the mark stands from 120 ms, the old figure gone",
             watched("257", [[first, unread], [first + 119, null], [first + 120, null]]),
             [["257", 120], ["257", 1], ["\u2026", 0]]);

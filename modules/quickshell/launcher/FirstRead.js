@@ -56,6 +56,14 @@ function unread(items) {
 // where what is drawn stands. Before the watch has answered, a row is
 // drawn as it's held.
 function drawn(rows, key, items, now) {
+    const waits = rows.from !== null && unread(items) && rows.figured[key] !== true
+        ? rows.from + WAITS - now : 0;
+    if (waits > 0) {
+        return { items: rows.last[key] ?? [], wait: waits };
+    }
+    if (rows.from !== null && !unread(items)) {
+        rows.figured[key] = true;
+    }
     rows.last[key] = items;
     return { items, wait: 0 };
 }

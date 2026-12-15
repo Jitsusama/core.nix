@@ -16,6 +16,7 @@ import QtQuick
 import Quickshell
 import qs
 import KeyTimes
+import "FirstRead.js" as FirstRead
 import "Found.js" as Found
 import "ReadyRows.js" as Ready
 import "SearchStands.js" as SearchStands
@@ -394,6 +395,7 @@ Scope {
     // told with only its order moved keeps what was made of it and only moves. Its lists come
     // through the signal converted, so they're copied by index.
     function took(changed, gone) {
+        FirstRead.heard(firstRead, Date.now());
         // Its two parts are noted inside the line's hearing (Daemon's
         // noting): its rows placed again, then every reader of them told.
         // Only over its own connection, whose lines are named by this
@@ -418,8 +420,11 @@ Scope {
         }
         for (let at = 0; at < gone.length; at += 1)
             dropped.push(gone[at]);
-        for (const key of dropped)
+        for (const key of dropped) {
             delete repeats[key];
+            FirstRead.gone(firstRead, key);
+            delete sideWaiting[key];
+        }
         // A found row the watch serves is drawn from the watch's record, not the answer's,
         // so one made and told anew is owed a drawing whatever the answer asked for it finds.
         const anew = key => moved[key] !== true && (key in made || key in foundMade)
@@ -1432,6 +1437,58 @@ Scope {
         return Ready.sideItems(row?.side, Date.now(), timeWords);
     }
 
+    // What each of the watch's rows last drew at its side and whether it has drawn a figure
+    // of the watch now standing (FirstRead.js), and the rows whose unread side waits for one,
+    // by key. Plain objects, so a row made notifies nothing by writing them.
+    readonly property var firstRead: FirstRead.unwatched()
+    readonly property var sideWaiting: ({})
+    // Whether an unread side waits at all: a check that reads the mark the moment it's
+    // served switches it off.
+    property bool firstReadWaits: true
+    onLiveChanged: {
+        if (live)
+            FirstRead.begun(firstRead);
+    }
+    // The side the row of `key` draws, `{ items, waits }`: its served items, but for a row of
+    // the watch's own saying only that its figure isn't read, which keeps what it last drew
+    // for a moment after the watch's first answer (FirstRead.js) and is made again once that
+    // has passed. A row found by typing, or one an act becomes, is drawn as served: no
+    // telling of the watch would make it again. The watch's own is told by its side being
+    // the one the watch holds, which a place's copy of the row with other acts still is
+    // (MyceliumPlaces.qml's made). `waits` tells the launcher's walk a row whose side is
+    // withheld from one saying nothing (Catalogue.js's acts).
+    function sideDrawn(row, key) {
+        const items = itemsOf(row);
+        if (!firstReadWaits || Ready.rowOf(held[key])?.side !== row?.side)
+            return { items: items, waits: false };
+        const side = FirstRead.drawn(firstRead, key, items, Date.now());
+        if (side.wait > 0) {
+            sideWaiting[key] = true;
+            Qt.callLater(ready.sideWaitBegun, side.wait);
+        } else {
+            delete sideWaiting[key];
+        }
+        return { items: side.items, waits: side.wait > 0 };
+    }
+    // Asked a turn on, never as a row is made inside a binding reading the rows.
+    function sideWaitBegun(wait) {
+        if (sideWaited.running)
+            return;
+        sideWaited.interval = wait;
+        sideWaited.start();
+    }
+    // One wait for every row of the watch, since each runs from its first answer: the rows
+    // still waiting are made again, their figure not come, to say the mark.
+    Timer {
+        id: sideWaited
+        onTriggered: {
+            const keys = Object.keys(ready.sideWaiting);
+            for (const key of keys)
+                delete ready.sideWaiting[key];
+            ready.letGo(keys);
+        }
+    }
+
     // A row's note, words or a time said as of now.
     function noteOf(row) {
         return Ready.noteSaid(row?.note ?? "", Date.now(), timeWords);
@@ -1528,7 +1585,8 @@ Scope {
             copies: ofActs.copies,
             alone: Forms.copyAsked(first)
         };
-        const items = itemsOf(row);
+        const side = sideDrawn(row, key);
+        const items = side.items;
         return maker.member(Object.assign({
             key: KeysServed.keyMade(row, key, ready.servedBy),
             thing: !!row.drawer,
@@ -1562,7 +1620,7 @@ Scope {
             // One served apart is asked as it's drawn and in a round trip on,
             // so a terminal's show asks again (Launcher.qml's drawerOf).
             drawerUnread: typeof row.drawer === "string" ? unread(row) : undefined
-        }, acting, asking, copying, fields ?? {}, {
+        }, side.waits ? { sideWaits: true } : {}, acting, asking, copying, fields ?? {}, {
             // A place giving the row its own rows to step into, as a screen its light, holds
             // more than the daemon's acts, which alone say whether it holds them only.
             actsOnly: typeof fields?.verbs === "function" ? fields.actsOnly === true
