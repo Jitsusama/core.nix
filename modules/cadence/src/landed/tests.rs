@@ -13,6 +13,7 @@ fn knowing<'a>(landed: &'a [Landing], known: &pieces::Known) -> Answer<'a> {
         runs: pieces::rows(landed, known),
         unsaid: to_see::unsaid_by(landed),
         unread: &[],
+        seen: &[],
         landed,
         now: NOON,
     }
@@ -222,11 +223,35 @@ fn the_look_as_json_names_its_schema_each_landing_and_each_run_of_one_or_more() 
                 ]}],
             "unsaid": [{"by": "OTHER1", "changes": ["harness#10"]}],
             "unread": [],
+            "seen": [],
         }),
         "the JSON form lost its schema, when it was read, a landing or a run, or a field \
          of one, didn't tell a landing that gave him nothing from one that didn't say, \
          gave a run to a session whose newest landing to say gave him something, didn't \
          say a run's pieces newest first with each one's changes and when its newest \
          and oldest landed, or left out each session's that didn't say"
+    );
+    // What the machine's read couldn't read, and what it read as seen.
+    let unread = ["a journal wasn't read".to_owned()];
+    let seen = ["core.nix#1 is read as seen".to_owned()];
+    let told = Answer {
+        unread: &unread,
+        seen: &seen,
+        ..knowing(&landed, &known)
+    };
+    let json = told.json();
+    assert_eq!(
+        (&json["unread"], &json["seen"]),
+        (
+            &json!(["a journal wasn't read"]),
+            &json!(["core.nix#1 is read as seen"])
+        ),
+        "the JSON form left out a source that didn't read, or a landing read as seen"
+    );
+    let said = told.said(&Pen::plain(), Room::Unbounded);
+    assert!(
+        said.ends_with("\n\na journal wasn't read\ncore.nix#1 is read as seen\n"),
+        "a person wasn't told, under the rows, what didn't read and what was read as \
+         seen: {said}"
     );
 }

@@ -328,14 +328,9 @@ fn hour(
     // A value that is no Unicode is still one the hour was told of: its
     // path comes turned, is opened nowhere, and the hour says so.
     let told = |name: &str| std::env::var_os(name).map(|v| v.to_string_lossy().into_owned());
-    read_apart(
-        &mut measures,
-        &state_home,
-        counts,
-        to,
-        (now, now_ms() / 1000),
-        told,
-    );
+    let at = (now, now_ms() / 1000);
+    let aloud = axes::landings::reach::aloud;
+    read_apart(&mut measures, &state_home, counts, to, at, told, aloud);
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
     // the last hour judged gone stays so.
@@ -611,7 +606,8 @@ impl Outcomes {
 /// and the counts' date is held to `read_at`, the clock at this read:
 /// an hour slowed past a minute read a sweep written since it began as
 /// dated ahead. `told` is what the hour's environment names, where the
-/// landings find their file of named work.
+/// landings find their file of named work, and `journalctl` runs
+/// journalctl with the arguments given, for when a landing reached him.
 fn read_apart(
     measures: &mut Vec<Measure>,
     state_home: &Path,
@@ -619,6 +615,7 @@ fn read_apart(
     to: Option<&str>,
     (now, read_at): (i64, i64),
     told: impl Fn(&str) -> Option<String>,
+    journalctl: impl Fn(&[&str]) -> crate::axes::landings::reach::Ended,
 ) {
     let sends = to.is_some();
     let mesh = Mesh {
@@ -631,8 +628,7 @@ fn read_apart(
     // the state folder by the one name wherever the hour runs.
     let folder = state_home.join("cadence");
     let known = |landed: &[measures::to_see::Landing]| {
-        let aloud = crate::axes::landings::reach::aloud;
-        measures::to_see::known::read(&folder, state_home, now, landed, aloud).said()
+        measures::to_see::known::read(&folder, state_home, now, landed, &journalctl).said()
     };
     // The counts are read before the landings, though said after them:
     // what the landings ask of the machine can take two minutes where a
@@ -2841,6 +2837,7 @@ mod tests {
                 None,
                 (began, read_at),
                 |_| None,
+                no_journal,
             );
             measures
                 .iter()
@@ -2852,6 +2849,85 @@ mod tests {
             [Some(false), Some(true)],
             "a sweep written while the hour ran read as dated ahead, or the path named \
              made no line saying whether its counts were read"
+        );
+    }
+
+    /// A journalctl for an hour with no look opened, which asks none.
+    pub(crate) fn no_journal(_: &[&str]) -> crate::axes::landings::reach::Ended {
+        panic!("a journal was asked of with no look opened")
+    }
+
+    /// The hour hands the landings' read its own runner of journalctl,
+    /// and reads the open-work counts before it: with a look he opened
+    /// after an update built the newest quiet landing, that landing is
+    /// seen and no run is left, and a sweep written while the journals
+    /// were read, which can take minutes, isn't read as dated ahead.
+    #[test]
+    fn the_hour_asks_the_journals_of_a_landing_seen_after_it_reads_the_counts() {
+        use crate::axes::landings::mirror::tests::git;
+        use measures::to_see::{self, known::tests::mirror, tests::mesh, tests::put};
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let core = mirror(&scratch.path().join("cadence"));
+        let newest = git(&core, &["rev-parse", "main"]);
+        let root = scratch.path().join("pi/agentic-harness.pi");
+        let at = crate::now_ms();
+        let now = at / 1000;
+        for (ago, change) in [(120_000, "core.nix#1"), (60_000, "core.nix#2")] {
+            let landed = mesh("WRITER1", change, Some("none"), false);
+            put(&root, "", at - ago, "WRITER1", &landed);
+        }
+        let stamp = |at: i64| jiff::Timestamp::from_second(at).expect("a time");
+        fs::create_dir_all(root.join("looks")).expect("a folder of looks");
+        let look = format!(
+            r#"{{"id":"a","address":"WRITER1","state":"opened","openedAt":"{}"}}"#,
+            stamp(now)
+        );
+        fs::write(root.join("looks/a.json"), look).expect("a look");
+        let counts = scratch.path().join("open-work-counts.json");
+        let sweep = |at: i64| {
+            let said = format!(
+                r#"{{"at": "{}", "open_work_no_live_owner": {{"count": 3}}}}"#,
+                stamp(at)
+            );
+            fs::write(&counts, said).expect("the counts");
+        };
+        sweep(now - 60);
+        let asked = std::cell::Cell::new(0);
+        let journalctl = |args: &[&str]| {
+            asked.set(asked.get() + 1);
+            // A sweep an hour on, as one written while the journals read.
+            sweep(now + 3600);
+            if args.contains(&"update-to-main.service") {
+                let said = format!(r#"{{"step":"done","followed":{{"core":"{newest}"}}}}"#);
+                Ok((Some(0), format!("{}.0 host update[1]: {said}\n", now - 1)))
+            } else {
+                Ok((Some(1), "-- No entries --\n".to_owned()))
+            }
+        };
+        let kept = measures::uncarried::Source::File(counts.display().to_string());
+        let mut measures = Vec::new();
+        read_apart(
+            &mut measures,
+            scratch.path(),
+            &kept,
+            None,
+            (now, now),
+            |_| None,
+            journalctl,
+        );
+        let found = |key: &str| measures.iter().find(|m| m.key == key);
+        assert_eq!(asked.get(), 2, "the hour didn't ask each journal once");
+        assert_eq!(
+            found(to_see::KEY).map(|m| m.now),
+            Some(0.0),
+            "a landing on his machine, with a look opened after, still counted: the \
+             hour's journals didn't reach the landings' read"
+        );
+        assert_eq!(
+            found(measures::uncarried::UNREAD).map(|m| m.past().is_some()),
+            Some(false),
+            "the counts were read after the journals, so a sweep written while they \
+             were read was dated ahead"
         );
     }
 
@@ -2888,6 +2964,7 @@ mod tests {
                 None,
                 (now, now),
                 |_| None,
+                no_journal,
             );
             measures
                 .iter()
@@ -2914,7 +2991,16 @@ mod tests {
         let made = |sends: bool| {
             let mut measures = Vec::new();
             let to = sends.then_some("O");
-            read_apart(&mut measures, scratch.path(), &untold, to, (1, 1), |_| None);
+            let none = |_: &str| None;
+            read_apart(
+                &mut measures,
+                scratch.path(),
+                &untold,
+                to,
+                (1, 1),
+                none,
+                no_journal,
+            );
             let unread = |m: &&Measure| m.key == measures::uncarried::UNREAD;
             measures.iter().find(unread).map(|m| m.target)
         };

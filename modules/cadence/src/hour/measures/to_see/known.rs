@@ -125,14 +125,20 @@ fn main_read(core: &Path, now: i64) -> Result<Main, String> {
 /// session can write the folder, and a look cleared, expired or taken
 /// back with a time on it never showed him anything. A look opened by
 /// word from away says he read of it, not that he saw the piece on his
-/// machine, so it is none either.
+/// machine, so it is none either: the harness names who opened a look
+/// only for such a word, so a look that names anyone is none, whatever
+/// the name.
 ///
 /// The launcher marks a look opened without a time, and the harness's
 /// each-minute clock then stamps one on a look that waits on his
 /// answer, but first resolves as seen a look that only shows, which so
 /// never gets one (`leaveSeenLooks`, then `stampOpenedLooks`). Such a
-/// look is read by when it was resolved. Either time can run a minute
-/// after his press.
+/// look is read by when it was resolved. Either time is the clock's
+/// and not his press's: a minute late at most while a session of his
+/// runs to tick it, and as late as the next session's first tick where
+/// none does, as across a restart. A look he pressed before a change
+/// reached him can so read as opened after it, and see it: a known
+/// wrong, left until the launcher records his presses itself.
 ///
 /// A look he answered is one only where it says when he opened it. A
 /// pick sent from away, by a reader of his list on another machine,
@@ -141,7 +147,7 @@ fn main_read(core: &Path, now: i64) -> Result<Main, String> {
 /// on his screen within the minute before the clock has stamped it.
 fn opened_at(look: &Value) -> Option<(&'static str, &str)> {
     let word = |name: &str| look.get(name).and_then(Value::as_str);
-    if word("openedBy") == Some("word") {
+    if look.get("openedBy").is_some() {
         return None;
     }
     let opened = word("openedAt").map(|at| ("openedAt", at));
@@ -155,13 +161,29 @@ fn opened_at(look: &Value) -> Option<(&'static str, &str)> {
     }
 }
 
+/// A look's `id` as the hour's journal may say it: its first letters,
+/// digits, dashes, dots and lines under, [`ID_SAID`] at most, each
+/// other character a `?`. The harness makes an id of those alone.
+fn named(id: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "-._".contains(c);
+    id.chars()
+        .take(ID_SAID)
+        .map(|c| if plain(c) { c } else { '?' })
+        .collect()
+}
+
+/// How many characters of a look's id the hour's journal says.
+const ID_SAID: usize = 64;
+
 /// The looks he opened himself ([`opened_at`]) among `texts`, each a
 /// look's file as it reads, that one of `sessions` laid, with when he
 /// opened each: those opened in the days read to `now`, in seconds,
 /// since an older one sees no landing of them, and one dated ahead is
 /// no record of his. One whose time doesn't read is none. Each is kept
 /// with its id, its state and the field its time came from, so the
-/// hour's journal can name the look behind a landing read as seen.
+/// hour's journal can name the look behind a landing read as seen;
+/// the id as a short word of one line, since any session can write a
+/// look's file and the id is said in the hour's journal as it reads.
 fn opened(texts: &[String], sessions: &BTreeSet<&str>, now: i64) -> Vec<Opened> {
     texts
         .iter()
@@ -177,7 +199,7 @@ fn opened(texts: &[String], sessions: &BTreeSet<&str>, now: i64) -> Vec<Opened> 
                 at,
                 look: format!(
                     "{} ({}, by its {field})",
-                    word("id").unwrap_or("with no id"),
+                    word("id").map_or_else(|| "with no id".to_owned(), named),
                     word("state").unwrap_or_default()
                 ),
             })

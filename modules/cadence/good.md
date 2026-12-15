@@ -219,15 +219,19 @@ holding a space, as one broken across two lines does, is counted too.
   where its file says when he opened it, on this machine or carried from another of his. One
   cleared, expired or taken back is none, nor is one opened by word from away, nor one
   answered with no time of his opening it, as a pick sent from away is and a pick made on
-  his screen within a minute of the look's laying can be. A machine rolled back by hand
+  his screen before his opening it was stamped can be. That stamp is a session's clock's and
+  not his press's: a minute late at most while a session of his runs, and as late as the
+  next one's start where none does, so a look he pressed just before a change reached him
+  can read as opened after it and see it. A machine rolled back by hand
   behind a merge still reads as holding it, since no journal says a rollback. A page he
   opens by a press that is no look leaves no record
   yet, so a landing he saw only there still counts. A landing seen one hour can count again
   a later one, once the look's file is gone or the look is pointed at again: the line errs
   towards counting. The landing that ends a run by his having seen it is said in the hour's
   journal, with when it reached his machine and which look saw it. The
-  card names the runs past the rule, and `cadence landed` lists every run, saying which of
-  the machine's own records it couldn't read. A
+  card names the runs past the rule, and `cadence landed` lists every run, saying under
+  them which of the machine's own records it couldn't read and each landing that ended a run
+  by his having seen it. A
   landing gave him something where its line says what after `For the person:`, and words there
   that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing. Words
   that open `Nothing to try yet`, or `Nothing to try until` something, then a colon and more

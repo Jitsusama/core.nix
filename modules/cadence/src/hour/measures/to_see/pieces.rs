@@ -41,14 +41,15 @@
 //! rests on what sessions leave in the looks' folder, which any of them
 //! can write, as the count rests on their landings' own words; the
 //! landing that ends a run so is said in the hour's journal with the
-//! look that saw it ([`ended_seen`]), so a wrong one
-//! can be found. It is held to when the look
+//! look that saw it ([`ended_seen`]), and in `cadence landed`, so a
+//! wrong one can be found. It is held to when the look
 //! was opened and not when it was laid, since a look pointed at again
 //! keeps the time of its first laying; so a look laid before the
 //! landing reached him, on whatever it was, sees it if he opens it
-//! after. The time read can run a minute late (`known`), so a look he
-//! opened in the minute before a change reached him can read as opened
-//! after. A look pointed at again stands unopened, and a look's file
+//! after. The time read is a session's clock's, a minute late or, with
+//! no session of his running, as late as the next one's start
+//! (`known`), so a look he opened just before a change reached him can
+//! read as opened after. A look pointed at again stands unopened, and a look's file
 //! goes with its quest, so a landing seen one hour can count again a
 //! later one: the count errs towards counting. A page he opens by a
 //! press leaves no record yet, so such a landing is seen only by its

@@ -9,9 +9,10 @@
 //! The hour holds the longest run to his rule (`hour/measures/to_see.rs`),
 //! and this reads the same landings by the same rule, with what this
 //! machine knows of them as the hour reads it. What of that it couldn't
-//! read it says itself, before its rows or in its JSON's `unread`, and
-//! journalctl's own complaints it drops: its stderr holds only its own
-//! words.
+//! read, and each landing that ended a run by his having seen it, it
+//! says itself, under its rows or in its JSON's `unread` and `seen`,
+//! and journalctl's own complaints it drops: its stderr holds only its
+//! own words.
 
 use jiff::Timestamp;
 use serde_json::{Value, json};
@@ -45,7 +46,7 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
     // wait is said over both, but for the JSON form, whose stderr
     // carries only an error.
     let reading = (!context.format().is_json())
-        .then(|| context.wait("reading two days of the mesh's messages"))
+        .then(|| context.wait("reading two days of landings and what this machine knows of them"))
         .and_then(Result::ok);
     let landed = match to_see::read(&mesh, now) {
         Ok(landed) => landed,
@@ -58,23 +59,19 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
             );
         }
     };
-    // journalctl's own complaints are dropped and what didn't read is
-    // said here instead: to a person once the wait is over, and in the
-    // JSON.
-    // Which landing he has seen is the hour's journal's to say.
+    // journalctl's own complaints are dropped, and what didn't read is
+    // said in the answer instead, with each landing that ended a run by
+    // his having seen it: a run a look cut short would else be missing
+    // from the one command that lists runs, with no reason given.
     let read = to_see::known::read(&folder, &state_home, now, &landed, reach::quietly);
     if let Some(reading) = reading {
         let _ = reading.done(&format!("read {}", changes(landed.len())));
-    }
-    if !context.format().is_json() {
-        for why in &read.unread {
-            eprintln!("cadence: {why}");
-        }
     }
     let answer = Answer {
         runs: pieces::rows(&landed, &read.known),
         unsaid: to_see::unsaid_by(&landed),
         unread: &read.unread,
+        seen: &read.seen,
         landed: &landed,
         now,
     };
@@ -91,13 +88,14 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
 /// What the look answers with: the landings, oldest first, each
 /// session's run of one or more pieces, longest first, each session's
 /// that didn't say what they gave him, the most first, why each source
-/// of what the machine knows of them didn't read, and when it was read,
-/// in seconds.
+/// of what the machine knows of them didn't read, each landing that
+/// ended a run by his having seen it, and when it was read, in seconds.
 struct Answer<'a> {
     landed: &'a [Landing],
     runs: Vec<Row>,
     unsaid: Vec<Run>,
     unread: &'a [String],
+    seen: &'a [String],
     now: i64,
 }
 
@@ -128,6 +126,8 @@ impl Answer<'_> {
     /// each source of the machine's own knowledge didn't read, where
     /// one didn't: with core's merges unread every landing is a piece
     /// of its own, which a script couldn't else tell from real pieces.
+    /// `seen` says each landing that ended a run by his having seen it,
+    /// as the hour's journal says it (`pieces::ended_seen`).
     fn json(&self) -> Value {
         let landings: Vec<Value> = self
             .landed
@@ -171,6 +171,7 @@ impl Answer<'_> {
             "runs": runs,
             "unsaid": unsaid,
             "unread": self.unread,
+            "seen": self.seen,
         })
     }
 
@@ -186,7 +187,9 @@ impl Answer<'_> {
     /// The answer for a person: how many landed and how many gave him
     /// something; those that did, newest first, each with what it gave;
     /// then each run of one or more pieces that gave him nothing; then
-    /// each session's that didn't say, which are in no run.
+    /// each session's that didn't say, which are in no run; then what
+    /// of the machine's own records didn't read, and each landing that
+    /// ended a run by his having seen it.
     fn said(&self, pen: &Pen, room: Room) -> String {
         let title = pen.title("Landed in the last day");
         if self.landed.is_empty() {
@@ -271,6 +274,7 @@ impl Answer<'_> {
             seen,
             by_session(runs, "In a row", "Pieces"),
             by_session(unsaid, "Didn't say", "Changes"),
+            self.unread.iter().chain(self.seen).cloned().collect(),
         ])
     }
 }

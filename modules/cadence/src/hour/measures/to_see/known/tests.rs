@@ -179,6 +179,7 @@ fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when()
         a_look("OTHER01", &stands),
         a_look("WRITER1", r#","state":"opened","openedAt":"ten""#),
         a_look("WRITER1", &format!(r#"{stands},"openedBy":"word""#)),
+        a_look("WRITER1", &format!(r#"{stands},"openedBy":"him""#)),
         a_look("WRITER1", at_ten),
         "not a look".to_owned(),
     ];
@@ -192,7 +193,18 @@ fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when()
         opened(&texts, &sessions, ten(1)),
         one,
         "only the look he opened himself, of a session asked of, that stands opened \
-         with a time that reads, is one"
+         with a time that reads and names nobody who opened it, is one"
+    );
+    // A look's file is any session's to write, and its id is said in
+    // the hour's journal.
+    let forged = format!(
+        r#"{{"id":"a\ncadence: b {}","address":"WRITER1"{stands}}}"#,
+        "c".repeat(80)
+    );
+    assert_eq!(
+        opened(&[forged], &sessions, ten(1))[0].look,
+        format!("a?cadence??b?{} (opened, by its openedAt)", "c".repeat(51)),
+        "a look's id wasn't said as one short word of one line"
     );
     assert_eq!(
         [
@@ -227,6 +239,8 @@ fn a_look_that_left_his_list_is_one_he_opened_only_where_his_opening_it_took_it_
         // One that only shows, opened in the launcher: resolved as seen
         // before the harness's clock stamps when it was opened.
         left("seen", ""),
+        // One resolved as seen that does say when it was opened.
+        left("seen", at_ten),
         left("answered: Keep It", at_ten),
         // One answered from away, by a reader of his list elsewhere,
         // says no time he opened it; nor does one he answers before
@@ -256,6 +270,7 @@ fn a_look_that_left_his_list_is_one_he_opened_only_where_his_opening_it_took_it_
         at,
         [
             ("a (resolved, by its resolvedAt)", ten(1)),
+            ("a (resolved, by its openedAt)", ten(0)),
             ("a (resolved, by its openedAt)", ten(0)),
         ],
         "a look resolved as seen wasn't read by when it was resolved, or one he answered \
@@ -341,7 +356,11 @@ fn when_a_change_reached_him_is_asked_only_of_a_session_with_a_look_he_opened() 
 #[test]
 fn a_change_on_his_machine_with_a_look_opened_after_is_read_through_as_seen() {
     let root = tempfile::tempdir().expect("a scratch folder");
-    let built = git(&mirror(root.path()), &["rev-parse", "main~2"]);
+    let dir = mirror(root.path());
+    let built = git(&dir, &["rev-parse", "main~2"]);
+    let merged: i64 = git(&dir, &["log", "-1", "--format=%ct", "main~2"])
+        .parse()
+        .expect("when the first change merged");
     let now = crate::now_ms() / 1000 + 1;
     let looks = root.path().join("pi/agentic-harness.pi/looks");
     fs::create_dir_all(&looks).expect("a folder of looks");
@@ -352,21 +371,17 @@ fn a_change_on_his_machine_with_a_look_opened_after_is_read_through_as_seen() {
         landing(0, "WRITER1", "core.nix#1", None),
         landing(1, "WRITER1", "core.nix#2", None),
     ];
-    // An update built the first change's merge, and none a later one;
-    // his install hasn't moved. Each journal answers as journalctl
-    // writes it, so each is read by its own reader.
+    // An update built the first change's merge as it merged, and none a
+    // later one; his install hasn't moved. Each journal answers as
+    // journalctl writes it, so each is read by its own reader.
     let journalctl = |asked: &[&str]| -> Ended {
-        let since = asked
-            .iter()
-            .find_map(|one| one.strip_prefix("--since=@"))
-            .and_then(|at| at.parse::<i64>().ok());
         assert!(
-            since.is_some_and(|since| (now - 3600..=now).contains(&since)),
+            asked.contains(&format!("--since=@{merged}").as_str()),
             "a journal wasn't read from when the oldest change asked of merged: {asked:?}"
         );
         if asked.contains(&"update-to-main.service") {
             let said = format!(r#"{{"step":"done","followed":{{"core":"{built}"}}}}"#);
-            Ok((Some(0), format!("{}.0 host update[1]: {said}\n", now - 5)))
+            Ok((Some(0), format!("{merged}.0 host update[1]: {said}\n")))
         } else {
             Ok((Some(1), "-- No entries --\n".to_owned()))
         }
@@ -378,9 +393,8 @@ fn a_change_on_his_machine_with_a_look_opened_after_is_read_through_as_seen() {
             &[] as &[String],
             &[format!(
                 "core.nix#1 by WRITER1 is read as seen and ends that session's run: it \
-                 reached his machine at {} and he opened the look a (opened, by its \
+                 reached his machine at {merged} and he opened the look a (opened, by its \
                  openedAt) at {}, in seconds",
-                now - 5,
                 now - 1
             )][..]
         ),
@@ -390,7 +404,7 @@ fn a_change_on_his_machine_with_a_look_opened_after_is_read_through_as_seen() {
     let known = &read.known;
     assert_eq!(
         known.reached,
-        BTreeMap::from([("core.nix#1".to_owned(), now - 5)]),
+        BTreeMap::from([("core.nix#1".to_owned(), merged)]),
         "what reached his machine wasn't kept as the machine said it of each merge"
     );
     assert_eq!(

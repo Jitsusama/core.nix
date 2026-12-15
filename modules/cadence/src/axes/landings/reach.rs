@@ -43,8 +43,8 @@ use crate::watch::down::ended;
 const READ_WITHIN: Duration = Duration::from_secs(60);
 
 /// What a run of journalctl gave: the code it exited with, none where a
-/// signal ended it, and what it wrote; or why it couldn't be run, or
-/// that it was stopped at its deadline.
+/// signal ended it, and what it wrote; or why it couldn't be run or
+/// read, or that it was stopped at its deadline.
 pub type Ended = io::Result<(Option<i32>, String)>;
 
 /// journalctl run with `asked`, stopped after [`READ_WITHIN`], for the
@@ -80,7 +80,7 @@ pub struct Reach {
 fn journal(asked: &[&str], run: impl FnOnce(&[&str]) -> Ended) -> Result<String, String> {
     let (code, said) = run(asked).map_err(|error| match error.kind() {
         io::ErrorKind::TimedOut => error.to_string(),
-        _ => format!("journalctl couldn't be run: {error}"),
+        _ => format!("journalctl gave no answer: {error}"),
     })?;
     let asked: Vec<String> = asked.iter().map(|one| (*one).to_owned()).collect();
     answered(&asked, code, said.as_bytes(), b"")
@@ -286,8 +286,8 @@ mod tests {
         assert!(
             absent
                 .as_ref()
-                .is_err_and(|why| why.starts_with("journalctl couldn't be run: ")),
-            "a journalctl that couldn't be run didn't say that it couldn't: {absent:?}"
+                .is_err_and(|why| why.starts_with("journalctl gave no answer: ")),
+            "a journalctl that couldn't be run didn't say that it gave none: {absent:?}"
         );
         let stopped = journal(&["--grep=a"], |_| {
             Err(std::io::Error::new(

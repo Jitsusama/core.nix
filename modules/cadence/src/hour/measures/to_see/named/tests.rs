@@ -391,7 +391,8 @@ fn the_hour_hands_its_landings_what_its_environment_names() {
     let ruled = |to: Option<&str>, told: Option<&str>| {
         let mut lines = Vec::new();
         let told = |name: &str| told.filter(|_| name == FILE).map(str::to_owned);
-        crate::hour::read_apart(&mut lines, dir.path(), &untold, to, (now, now), told);
+        let none = crate::hour::tests::no_journal;
+        crate::hour::read_apart(&mut lines, dir.path(), &untold, to, (now, now), told, none);
         let found = lines.iter().find(|m| m.key == super::super::KEY);
         found.map(|m| (m.now, m.target))
     };
