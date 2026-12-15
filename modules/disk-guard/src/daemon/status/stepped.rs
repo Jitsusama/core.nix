@@ -127,8 +127,8 @@ fn a_step_found_out_at_two_beats_with_its_status_reached_between_is_a_guard_at_w
     said.extend([("/c", 60.0), ("/d", 90.0)].map(|(folder, now)| found(&guard, folder, now)));
     let named = format!(
         "{}disk-guard: the heartbeat's thread found the step out at 2 of its last 2 \
-         beats, over 30 s, the step's thread reaching neither its status nor a beat \
-         of a pass between them: it is out now on a lookup of /d, for 9 s",
+         beats, the step's thread having reached neither its status nor a beat of a \
+         pass for at least 30 s: it is out now on a lookup of /d, for 9 s",
         crate::WARNING_LEVEL
     );
     assert_eq!(
@@ -301,6 +301,63 @@ fn a_folder_the_step_is_out_looking_up_is_named_as_a_lookup() {
         "a folder the step is out looking up isn't named as a lookup at the second \
          beat to find it so, or as it answers; or the heartbeat's thread asks a disk \
          while the step is out on the look"
+    );
+}
+
+// Each look the step makes for a folder's disk is named as a
+// lookup of what it asks: the folder at its first, each
+// directory above a disk first watched in turn, and the place
+// a disk whose folder fails its lookup was mounted. Held as
+// one asking of the folder, a directory above that didn't
+// answer was said as a folder that had; and held as a measure,
+// as a disk whose room went unread.
+#[test]
+fn each_look_for_a_folders_disk_is_named_as_a_lookup_of_what_it_asks() {
+    let home = tempfile::tempdir().unwrap();
+    let scratch = home.path().join("scratch");
+    let mut guard = watching(home.path());
+    let looks = Arc::new(Mutex::new(Vec::new()));
+    let (looked, beaten) = (Arc::clone(&looks), Arc::clone(&guard.beaten));
+    guard.lookup_with(Arc::new(move |path| {
+        let mut beaten = beaten.lock().unwrap();
+        let said = [1.0e10, 2.0e10].map(|now| beaten.asks(now, By::Heartbeat).1);
+        looked
+            .lock()
+            .unwrap()
+            .push((path.to_owned(), said.concat()));
+        crate::pool::pool(path)
+    }));
+    let tick = crate::clock::Tick {
+        wall: 0.0,
+        monotonic: 0.0,
+        suspended: 0.0,
+        boot: String::new(),
+    };
+    guard.watch(&tick);
+    let mounted = guard.watched.values().map(|disk| disk.path.clone()).next();
+    std::fs::remove_dir(&scratch).unwrap();
+    std::os::unix::fs::symlink(&scratch, &scratch).unwrap();
+    guard.watch(&tick);
+    let looks = std::mem::take(&mut *looks.lock().unwrap());
+    let warns = crate::WARNING_LEVEL;
+    let misnamed = looks.iter().filter(|(asked, said)| {
+        let named = format!(
+            "{warns}disk-guard: {} hasn't answered a lookup for ",
+            asked.display()
+        );
+        let unanswered = said.iter().filter(|line| line.contains("hasn't answered"));
+        unanswered
+            .map(|line| line.starts_with(&named))
+            .collect::<Vec<bool>>()
+            != [true]
+    });
+    let asked = |look: Option<&(PathBuf, Vec<String>)>| look.map(|(asked, _)| asked.clone());
+    assert_eq!(
+        (misnamed.count(), asked(looks.first()), asked(looks.last())),
+        (0, Some(scratch), mounted),
+        "a look for a folder's disk wasn't named, at the second beat to find the step \
+         out on it, as a lookup of the very path it asked; or the first wasn't of the \
+         folder, or the last of where its disk was mounted: {looks:?}"
     );
 }
 
@@ -666,5 +723,76 @@ fn a_heartbeat_that_unwinds_is_followed_by_the_next() {
         made.load(Ordering::Relaxed),
         2,
         "a beat that unwound took the heartbeat's thread with it, and none was made after"
+    );
+}
+
+// A run's line weighs the beats from the first to find the step
+// out since its last line, and its next naming is a gap on from
+// that line, two after a plain one. Named next at twice the
+// beats so far, the crawl behind a folder that held the step
+// through four beats was named at its first beat and not again
+// until its sixth. Weighed with the quiet beats before it, or
+// named at a gap a plain line had doubled, the crawl behind a
+// survey's quiet beats was said plainly for as long as the
+// survey had lasted, or as its run had said lines.
+#[test]
+fn a_crawl_behind_quiet_beats_is_warned_of_two_beats_after_a_plain_line() {
+    let (_home, guard) = of_two_disks();
+    let beaten = || guard.beaten.lock().unwrap();
+    // The beat numbered `at`, thirty seconds after the one before,
+    // which finds the step out on a folder of its own where `out`,
+    // and what it says that isn't of one asking.
+    let beat = |at: u32, out: bool| {
+        let (folder, now) = (PathBuf::from(format!("/{at}")), f64::from(at) * 30.0);
+        if out {
+            beaten().steps((&folder, Asking::Place), now);
+        }
+        let mut said = beaten().asks(now + 9.0, By::Heartbeat).1;
+        if out {
+            beaten().returned(&folder, By::Step).unwrap();
+        }
+        said.retain(|line| !line.contains(" hasn't answered "));
+        said.into_iter().map(move |line| (at, line))
+    };
+    let held = Path::new("/held");
+    beaten().steps((held, Asking::Place), 0.0);
+    let mut said: Vec<(u32, String)> = (0..4).flat_map(|at| beat(at, false)).collect();
+    beaten().returned(held, By::Step).unwrap();
+    let quiet = |at: &u32| *at == 11 || (13..32).contains(at) || (41..51).contains(at);
+    said.extend((4..55).flat_map(|at| beat(at, !quiet(&at))));
+    drop(Beaten::stepped(&guard.beaten));
+    said.extend(beat(55, false));
+    let run = |level: &str, (out, beats): (u32, u32), lasted: &str, at: u32| {
+        let line = format!(
+            "{level}disk-guard: the heartbeat's thread found the step out at {out} of \
+             its last {beats} beats, the step's thread having reached neither its \
+             status nor a beat of a pass for at least {lasted}: it is out now on a \
+             lookup of /{at}, for 9 s"
+        );
+        (at, line)
+    };
+    let ended = "disk-guard: the heartbeat's thread finds the step's thread reached its \
+                 status or a beat of a pass again, 27 m 30 s after it first found the \
+                 step out";
+    let warns = crate::WARNING_LEVEL;
+    let expected = vec![
+        run(warns, (5, 5), "2 m", 4),
+        run(warns, (2, 2), "3 m", 6),
+        run(warns, (4, 4), "5 m", 10),
+        run("", (8, 27), "19 m", 38),
+        run(warns, (2, 2), "20 m", 40),
+        run(warns, (4, 4), "27 m", 54),
+        (55, ended.to_owned()),
+    ];
+    assert_eq!(
+        said, expected,
+        "the crawl behind a folder that held the step through four beats wasn't \
+         named at its first beat, two beats on and four beats on from that, each \
+         line counting the beats from the first to find the step out since the \
+         last; or the crawl behind one such beat and nineteen quiet ones wasn't \
+         said plainly at the gap of eight, as eight of twenty-seven; or wasn't \
+         warned of two beats after that plain line, as two of two; or the crawl \
+         behind ten quiet beats more wasn't warned of four beats in, as four of \
+         four; or the run's end wasn't said"
     );
 }

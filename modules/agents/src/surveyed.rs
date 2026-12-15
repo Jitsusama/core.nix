@@ -1497,7 +1497,7 @@ mod tests {
         // said: the machines' answers throughout.
         let unread = [json!("\u{2026}"), json!("muted")];
         let stuck = [json!("1 stuck"), json!("warning")];
-        let carried = [json!("3 today"), json!("program")];
+        let carried = [json!("3 from here today"), json!("program")];
         let mut inputs = contract::inputs();
         assert_eq!(
             [check_says(&inputs, "cells"), check_says(&inputs, "carries")],
@@ -1757,16 +1757,18 @@ mod tests {
         let records = made(&stale, &["mycelium", "drawer:mycelium:machines"]);
         let row = &keyed(&records, "row:mycelium:machines")["row"];
         assert_eq!(
-            row["side"].as_array().map(Vec::len),
-            Some(2),
-            "the row says no rate spend-watch no longer stands by"
+            (row["side"].as_array().map(Vec::len), &row["side"][2]),
+            (Some(3), &json!({"said": "\u{2026}", "keep": 0})),
+            "the row says no rate spend-watch no longer stands by, and the mark for one \
+             that can't be said in its place"
         );
         assert_eq!(row["drawer"], json!("drawer:mycelium:machines"));
         let drawer = &keyed(&records, "drawer:mycelium:machines")["drawer"];
+        let head = "5 hold cells \u{b7} 37% of 400 cores \u{b7} \u{2026}";
         assert_eq!(
             drawer["facts"],
             json!([
-                {"name": "Machines", "said": "5 hold cells \u{b7} 37% of 400 cores"},
+                {"name": "Machines", "said": head},
                 {"name": "Rent", "said": "\u{2026}"},
             ]),
             "its drawer says rent is unread, where he looks for it"

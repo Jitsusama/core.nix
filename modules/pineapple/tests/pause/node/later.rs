@@ -5,7 +5,7 @@
 
 use std::fs::{self, File};
 use std::os::unix::fs::symlink;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, Landed, Looking, unreached};
 use pineapple::pause::{self, Plan};
@@ -24,8 +24,17 @@ pub(super) fn record(state: &Path) -> Value {
 
 /// What each of `gives` says is known of its machine holding the
 /// stop though the give failed.
-fn landed(gives: &[Carried]) -> Vec<Landed> {
+pub(super) fn landed(gives: &[Carried]) -> Vec<Landed> {
     gives.iter().map(|one| one.landed).collect()
+}
+
+/// Puts a lock that names itself, which nothing opens, where the
+/// press made the pause folder's, and answers where.
+pub(super) fn shut(state: &Path) -> PathBuf {
+    let lock = state.join("paused/.lock");
+    fs::remove_file(&lock).expect("the lock the press made");
+    symlink(".lock", &lock).expect("a lock that names itself, which nothing opens");
+    lock
 }
 
 /// Whether the press's record holds `machine` as asked; nothing where
@@ -326,9 +335,7 @@ fn a_pause_folder_whose_lock_cant_be_opened_is_told_and_no_machine_asked() {
     let state = scratch("node-later-no-lock");
     let (mut here, mut carrier) = pressed_alone(&state, 1);
     let named = naming(&["bare"]);
-    let lock = state.join("paused/.lock");
-    fs::remove_file(&lock).expect("the lock the press made");
-    symlink(".lock", &lock).expect("a lock that names itself, which nothing opens");
+    let lock = shut(&state);
 
     let gives = look(&mut carrier, &named, &state, 1_000, &mut here);
 
@@ -338,12 +345,13 @@ fn a_pause_folder_whose_lock_cant_be_opened_is_told_and_no_machine_asked() {
             gives[0].failed.as_deref().map(|why| {
                 why.starts_with("couldn't hold the pause's folder to ask it to stop: ")
             }),
+            gives[0].landed,
             runs_on(&here, "bare"),
             pressed(&state, "bare"),
         ),
-        (1, Some(true), 0, None),
+        (1, Some(true), Landed::No, 0, None),
         "a lock that can't be opened is told, and the machine is asked by no road \
-         and noted nowhere: {gives:?}"
+         and noted nowhere, so nothing says it may hold the stop: {gives:?}"
     );
     fs::remove_file(&lock).expect("the lock that names itself");
 
@@ -365,19 +373,17 @@ fn a_lock_that_cant_be_opened_is_told_of_a_machine_asked_before_as_one_that_may_
     let named = naming(&["bare"]);
     here.dropped = Some("machine=bare");
     let dropped = look(&mut carrier, &named, &state, 1_000, &mut here);
-    let lock = state.join("paused/.lock");
-    fs::remove_file(&lock).expect("the lock the press made");
-    symlink(".lock", &lock).expect("a lock that names itself, which nothing opens");
+    shut(&state);
 
-    let shut = look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
+    let unopened = look(&mut carrier, &named, &state, 1_000 + AGAIN_MS, &mut here);
 
     assert_eq!(
-        (landed(&dropped), landed(&shut), runs_on(&here, "bare")),
-        (vec![Landed::Maybe], vec![Landed::Maybe], 1),
+        (landed(&dropped), landed(&unopened), runs_on(&here, "bare")),
+        (vec![Landed::MayThis], vec![Landed::MayBefore], 1),
         "a run whose link dropped once it began may have landed, which its own \
          line says, and leaves the machine named as asked, so a look that can't so \
          much as open the lock, and asks it nothing, tells of it as a machine that \
-         may hold the stop still"
+         may hold the stop still, from the ask before and not from this one"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -456,12 +462,14 @@ fn a_machine_that_cant_be_noted_as_asked_is_asked_nothing() {
             gives[0].failed.as_deref().map(|why| {
                 why.starts_with("couldn't note that it is asked, so it wasn't asked to stop: ")
             }),
+            gives[0].landed,
             (keeps_at(&here, "bare"), runs_on(&here, "bare")),
             pressed(&state, "bare"),
         ),
-        (1, Some(true), (1, 0), None),
+        (1, Some(true), Landed::No, (1, 0), None),
         "a machine the press's record can't name as asked is asked by no road, \
-         since no resume would undo it there, and that is told: {gives:?}"
+         since no resume would undo it there, and that is told, with nothing to \
+         say it may hold the stop: {gives:?}"
     );
     fs::remove_dir(&staged).expect("the record can be staged again");
 
@@ -542,10 +550,11 @@ fn an_ask_that_never_ran_is_told_of_a_machine_nothing_says_holds_the_stop() {
             (vec![Landed::No], Some(false)),
             (vec![Landed::No], Some(false))
         ],
-        "a run that never ran on the machine can't have landed, so it is told as \
-         one that couldn't be given the stop and no more, and is kept as not \
-         asked: the ask a minute on, failing the same way, finds no ask before \
-         it to say the machine may hold the stop from"
+        "a run mycelium says never ran is read as one that can't have landed, a \
+         reading and no certainty, so it is told as one that couldn't be given \
+         the stop and no more, and is kept as not asked: the ask a minute on, \
+         failing the same way, finds no ask before it to say the machine may hold \
+         the stop from"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -576,7 +585,7 @@ fn a_machine_whose_run_failed_unnoted_too_is_told_as_one_that_may_hold_the_stop(
             runs_on(&here, "macbook"),
             pressed(&state, "macbook"),
         ),
-        (true, true, Landed::Maybe, 1, Some(true)),
+        (true, true, Landed::MayThis, 1, Some(true)),
         "a machine whose run failed once it began, where that couldn't be noted \
          either, is told as one that couldn't be given the stop and may hold it \
          from that run, never as one given it, with both, its run's failure \
@@ -605,8 +614,8 @@ fn a_machine_given_the_stop_unnoted_is_journalled_so_and_then_as_one_that_may_ho
              so it stays named as asked, which a resume undoes: "
         ),
         format!(
-            "<4>couldn't give macbook the stop {ALL}, which it may hold from this ask or \
-             one before, tried again in a minute, told again hourly while it fails the same \
+            "<4>couldn't give macbook the stop {ALL}, which it may hold from an ask \
+             before, tried again in a minute, told again hourly while it fails the same \
              way: \
              couldn't note that it is asked, so it wasn't asked to stop: "
         ),
@@ -645,7 +654,9 @@ fn a_run_that_lands_unnoted_ends_the_longer_wait_its_failing_runs_set() {
     let unnoted = look(&mut carrier, &named, &state, minute(3), &mut here);
     here.block = None;
     fs::remove_dir(&staged).expect("the record can be staged again");
-    here.refusing = Some("run --need machine=macbook");
+    // A run that never ran, so only the record says it may hold it.
+    here.refusing = None;
+    here.unreached = Some("machine=macbook");
     let failed = look(&mut carrier, &named, &state, minute(4), &mut here);
 
     assert_eq!(
@@ -653,7 +664,7 @@ fn a_run_that_lands_unnoted_ends_the_longer_wait_its_failing_runs_set() {
         (
             Some(2 * AGAIN_MS),
             vec![Landed::Now],
-            vec![Landed::Maybe],
+            vec![Landed::MayBefore],
             Some(AGAIN_MS)
         ),
         "a run that landed, though unnoted, ends the wait its failing runs had \

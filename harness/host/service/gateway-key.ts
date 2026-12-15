@@ -109,8 +109,9 @@ export interface GatewayKeyOptions {
 	failedLate?: (why: string) => void;
 	/**
 	 * Told the first time a command the host hasn't kept gives no
-	 * key, and again only once it has printed one since or another
-	 * command is run: one told as the host started, or one told late
+	 * key, and again only once it has printed one since, another
+	 * command is run or none was told in between: one told as the
+	 * host started, or one told late
 	 * and never kept, whose failures reach their requests alone
 	 * otherwise. `why` is what the journal may hold of the failure,
 	 * as `failedLate`'s is, and `late` whether the config is read
@@ -341,6 +342,8 @@ function resolverOf(
 				? "the host reads it at its next request"
 				: "restart the host";
 			const why = `the host's environment holds no key and ${told.untold ?? NO_TOKEN_COMMAND}; once tokenCommand there names the launcher's command that prints the key, as the list of its words, ${mend}`;
+			// A command named again after none was told is said anew.
+			saidFailing = undefined;
 			throw new Error(`${UNRESOLVED}: ${why}`);
 		}
 		let key: string;
@@ -430,6 +433,49 @@ class NoKey extends Error {
 		super(said);
 		this.journal = journal;
 	}
+}
+
+/** How a request's failure opens a command's own last line, where it says no more. */
+const SAID = "the launcher's command said: ";
+
+/** How it opens one after saying how the command ended. */
+const SAYING_LAST = "saying last: ";
+
+/** What stands in the host's journal where a launcher's own line was. */
+const LINE_KEPT_BACK =
+	"(a line of the launcher's own, which this journal never holds: run the command by hand, as the host's user, to see it)";
+
+/**
+ * `text` as the host's journal may hold it. A request's failure
+ * carries a launcher's own last line to its session, and what
+ * reports a failed request to the journal says it by that message,
+ * whole or inside words of its own: a parked conversation's warm, a
+ * first prompt that fails, a subagent's key. So each line of `text`
+ * is cut from where such a failure opens the launcher's line
+ * ({@link SAID}, {@link SAYING_LAST}) to its end, which says how to
+ * see it. The first such opening on a line is the host's, since the
+ * launcher's line follows it, so a line that says the opening words
+ * itself is cut with the rest. Only an opening that follows the
+ * words every such failure begins with ({@link UNRESOLVED}) is one:
+ * a line holding the opening words alone, as a folder's name may, is
+ * written whole, where a cut would lose the host's own words after
+ * them. Words that say both in that order are cut still.
+ */
+export function withoutLaunchersLine(text: string): string {
+	const failure = text.indexOf(UNRESOLVED);
+	if (failure < 0) return text;
+	let begins = 0;
+	const cut = (line: string): string => {
+		const from = Math.max(0, failure - begins);
+		begins += line.length + 1;
+		const ends = [SAID, SAYING_LAST]
+			.map((opens) => [line.indexOf(opens, from), opens.length] as const)
+			.filter(([at]) => at >= 0)
+			.map(([at, length]) => at + length);
+		if (ends.length === 0) return line;
+		return `${line.slice(0, Math.min(...ends))}${LINE_KEPT_BACK}`;
+	};
+	return text.split("\n").map(cut).join("\n");
 }
 
 /** The longest line of a command's own that a request's failure carries. */
@@ -537,7 +583,7 @@ function whyNoKey(
 	const ranLong = error?.killed === true;
 	const printedMore = more && !error;
 	if (typeof said === "string" && !ranLong && !printedMore && !journal)
-		return `the launcher's command said: ${said}`;
+		return `${SAID}${said}`;
 	const printed =
 		long === undefined
 			? `printed more than a key, which is one word of at most ${KEY_AT_MOST} plain ASCII characters and opens with no exclamation mark,`
@@ -556,6 +602,6 @@ function whyNoKey(
 				? "and said a last line, which a request's failure carries where it may and this journal never does"
 				: said === null
 					? "and its last line is kept from here, since it runs long, isn't plain or says the command's words back"
-					: `saying last: ${said}`;
+					: `${SAYING_LAST}${said}`;
 	return `${named} ${ended} ${why}; it is for the person to run by hand, as the host's user, to see why`;
 }

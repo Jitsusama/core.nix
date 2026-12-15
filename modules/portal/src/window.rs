@@ -134,8 +134,8 @@ pub enum Told {
     /// What the clipboard here held when he pressed Ctrl+V over a
     /// cell on another machine.
     Pasted(clipboard::Read),
-    /// A caller at the portal's door asked that a cell be shown.
-    Outside(door::Asked),
+    /// What a caller at the portal's door or its socket asked of it.
+    Outside(door::Outside),
 }
 
 /// What a window opens on.

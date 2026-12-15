@@ -19,6 +19,7 @@ import {
 import type { CarriedShell } from "../../../lib/internal/shell/carried.ts";
 import { findJobHost, type JobSpec } from "../../../lib/jobs/index.ts";
 import { leaveEnds } from "../../../lib/jobs/leaving.ts";
+import { takesUpCarried } from "../../../lib/jobs/take-up.ts";
 import { waitsOf } from "../../../lib/jobs/waits.ts";
 import {
 	type CutOffSession,
@@ -111,6 +112,127 @@ describe("a carry to another machine, as the job workflow answers it", () => {
 		await session.fire("session_shutdown", { reason: "quit" });
 		expect(leaveEnds(session.events, "s1", [END])).toBeUndefined();
 		expect(session.appended).toEqual([]);
+	});
+});
+
+describe("a job whose work any machine takes up, as a carry leaves it", () => {
+	/** What a wait for word hands on, as its extension reads it. */
+	const WAIT = { kind: "mesh-sense-wait", until: 9, cell: "CELL" } as const;
+	/** The same as another machine takes it up, with nothing of this node's. */
+	const ELSEWHERE = { ...WAIT, cell: "CELL", elsewhere: true } as const;
+	const LABEL = "word of 2 senses";
+
+	/** A session whose host runs one such job, and what its carry was told. */
+	async function waiting(what: () => typeof WAIT | undefined = () => WAIT) {
+		const session = activate();
+		await session.fire("session_start", { reason: "startup" });
+		const handed: string[] = [];
+		const job = findJobHost(session.events)?.start({
+			kind: "sense",
+			label: LABEL,
+			toolCallId: "call-1",
+			carry: {
+				anywhere: () => what() && ELSEWHERE,
+				what,
+				handed: () => handed.push("handed"),
+			},
+		});
+		return { session, handed, id: job?.id };
+	}
+
+	/** The log `left` wrote, opened where it landed; the jobs run again there. */
+	async function landedOn(left: CutOffSession) {
+		const landed = activate(logOf(left));
+		const again: string[] = [];
+		takesUpCarried(landed.events, WAIT.kind, (work) =>
+			work.cell === WAIT.cell
+				? { start: (job) => void again.push(job.id) }
+				: undefined,
+		);
+		await landed.fire("session_start", { reason: "startup" });
+		return { landed, again };
+	}
+
+	it("is left as its work, unhanded, and run again under its id where the session lands", async () => {
+		const { session, handed, id } = await waiting();
+
+		expect(leaveEnds(session.events, "s1", [])).toBeTypeOf("function");
+		expect(entries(session, CARRIED_ENTRY)).toEqual([
+			{
+				at: expect.any(Number),
+				jobs: [
+					{
+						id,
+						kind: "sense",
+						label: LABEL,
+						toolCallId: "call-1",
+						work: ELSEWHERE,
+					},
+				],
+				results: [],
+			},
+		]);
+		expect(handed, "the carry's close stops it here").toEqual([]);
+
+		const { landed, again } = await landedOn(session);
+		expect(again, "run again, under the id it had").toEqual([id]);
+		expect(findJobHost(landed.events)?.running?.()).toEqual([
+			{ id, kind: "sense", label: LABEL },
+		]);
+		expect(landed.said, "no end is said of it").toEqual([]);
+	});
+
+	it("is not run again from a record taken back, for a carry that didn't go", async () => {
+		const { session } = await waiting();
+
+		leaveEnds(session.events, "s1", [])?.();
+		expect((await landedOn(session)).again).toEqual([]);
+	});
+
+	it("is no job of this machine alone, and none with no work to hand on now", async () => {
+		const { session } = await waiting(() => undefined);
+		findJobHost(session.events)?.start({
+			kind: "subagent",
+			label: "a fleet",
+			carry: { what: () => WAIT, handed: () => {} },
+		});
+
+		expect(leaveEnds(session.events, "s1", [])).toBeUndefined();
+		expect(session.appended).toEqual([]);
+	});
+
+	it("is no job that ended, whose result is left to be said as any is", async () => {
+		const session = activate();
+		await session.fire("session_start", { reason: "startup" });
+		session.session.busy = true;
+		findJobHost(session.events)
+			?.start({
+				kind: "sense",
+				label: LABEL,
+				carry: {
+					anywhere: () => ELSEWHERE,
+					what: () => WAIT,
+					handed: () => {},
+				},
+			})
+			.finish({ summary: "Word came of one sense." });
+
+		expect(leaveEnds(session.events, "s1", [])).toBeTypeOf("function");
+		expect(entries(session, CARRIED_ENTRY)).toEqual([
+			expect.objectContaining({ jobs: [], results: [expect.anything()] }),
+		]);
+	});
+
+	it("is said as one a carry to another machine loses nothing of, while it has work to hand on", async () => {
+		const { session } = await waiting();
+		expect(waitsOf(session.events, "s1")).toEqual([
+			expect.objectContaining({ label: LABEL, laidAgain: true }),
+		]);
+
+		const none = await waiting(() => undefined);
+		expect(waitsOf(none.session.events, "s1")?.[0]).not.toHaveProperty(
+			"laidAgain",
+		);
 	});
 });
 

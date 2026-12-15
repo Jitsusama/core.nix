@@ -19,6 +19,8 @@ read a cell's records. Each module beside it keeps one part apart:
   node to wake a parked cell.
 - `source.rs`: how each source is read, the node's own `changes` or
   one the machine's table of senses says.
+- `retaken.rs`: the person's table of open units taken again, in place
+  of the one read before, as its file is rewritten.
 - `rest.rs`: the one file what changes hold rests in.
 - `again.rs`: what rested of a node before, until its sense is said
   again or has waited long enough.

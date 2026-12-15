@@ -150,6 +150,8 @@ pub struct Asked {
     /// The app on its screen this minute, where it answered on and the
     /// daemon asked it which.
     pub app: Option<ScreenApp>,
+    /// The apps it says it has, where the daemon's look found them.
+    pub apps: Vec<ScreenApp>,
 }
 
 /// Where a Samsung TV says what it is.
@@ -245,6 +247,7 @@ pub fn ask<E>(
                 reply: Reply::Silent("eero lists it without an address to ask it at".to_owned()),
                 address: None,
                 app: None,
+                apps: Vec::new(),
             }),
         }
     }
@@ -307,6 +310,7 @@ fn met(heard: &Heard, mac: String, reply: Reply) -> Asked {
         reply,
         address: None,
         app: None,
+        apps: Vec::new(),
     }
 }
 
@@ -361,6 +365,7 @@ pub fn read(asked: Vec<Asked>, now: u64) -> (Option<Source>, Vec<Found>) {
                 found.push(Found {
                     television: Television {
                         app: one.app,
+                        apps: one.apps,
                         ..tv.television
                     },
                     ..tv
@@ -377,6 +382,7 @@ pub fn read(asked: Vec<Asked>, now: u64) -> (Option<Source>, Vec<Found>) {
                             power: None,
                             answering: false,
                             app: None,
+                            apps: Vec::new(),
                         },
                         detail: None,
                         ..tv
@@ -464,6 +470,7 @@ fn television(mac: String, answer: &str) -> Result<Found, String> {
             power,
             answering: true,
             app: None,
+            apps: Vec::new(),
         },
         detail: Some(Value::Object(detail)),
     })

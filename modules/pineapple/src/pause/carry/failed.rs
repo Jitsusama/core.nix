@@ -73,20 +73,61 @@ impl Failed {
 /// may not have stopped until how it took the stop is noted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Landed {
-    /// Nothing says it holds the stop.
+    /// Nothing says it holds the stop: no ask before this one is on
+    /// record, and this one sent nothing or is read as one that
+    /// can't have landed. Of a run mycelium says never ran that is
+    /// a reading and no certainty: one whose link dropped as it
+    /// began ends the same way (`Failed::left_nothing`).
     No,
-    /// It may, from this ask or one before it: this one failed where
-    /// it may have landed all the same (`Took::reached`), or the
-    /// press's record named the machine as asked already, and an ask
-    /// that can't have landed says nothing of the one before it,
-    /// which may have (`later.rs`). The record names more machines
-    /// than were reached where a note of it took no write, the
-    /// press's last or the one after an ask that never ran, so this
-    /// errs toward a machine said as one that may hold a stop no ask
-    /// put there, which is asked again all the same.
-    Maybe,
+    /// It may, from this ask: it failed where it may have landed all
+    /// the same (`Took::reached`), and the press's record named the
+    /// machine as asked by none before it.
+    MayThis,
+    /// It may, from an ask before this one: the press's record named
+    /// the machine as asked already (`later.rs`), and this look sent
+    /// it nothing, or asked it by a run read as one that can't have
+    /// landed, which says nothing of the one before. The record
+    /// names more machines than were reached where a note of it took
+    /// no write, the press's last or the one after an ask that never
+    /// ran, and a write that failed can't mend that, so this errs
+    /// toward a machine said as one that may hold a stop no ask put
+    /// there, which is asked again all the same.
+    MayBefore,
+    /// It may, from this ask or one before it, each as above.
+    MayEither,
     /// It does: it answered that it holds the stop, and only how it
     /// took it couldn't be noted in the press's record, for want of
-    /// a lock or a write (`UNNOTED` in `later.rs`).
+    /// a lock or a write (`UNNOTED` in `later.rs`). Known at that
+    /// look alone: nothing keeps it in mind, so the look after goes
+    /// by the record, which names the machine as asked and no more,
+    /// and one that fails then tells of it as one that may hold the
+    /// stop from an ask before.
     Now,
+}
+
+impl Landed {
+    /// What is known of a machine whose ask failed: whether `this`
+    /// ask may have landed all the same, and whether the press's
+    /// record named the machine as asked `before` it.
+    pub(super) fn may(this: bool, before: bool) -> Self {
+        match (this, before) {
+            (false, false) => Self::No,
+            (true, false) => Self::MayThis,
+            (false, true) => Self::MayBefore,
+            (true, true) => Self::MayEither,
+        }
+    }
+
+    /// What a line that couldn't give the stop says of it after the
+    /// stop's name: which ask the machine may hold it from, and
+    /// nothing where none says it may or it holds it for certain,
+    /// which its line says another way.
+    pub(super) fn said(self) -> &'static str {
+        match self {
+            Self::MayThis => ", which it may hold from this ask",
+            Self::MayBefore => ", which it may hold from an ask before",
+            Self::MayEither => ", which it may hold from this ask or one before",
+            Self::No | Self::Now => "",
+        }
+    }
 }

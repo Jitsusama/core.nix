@@ -96,6 +96,30 @@ pub struct Asked {
     pub answer: Sender<Result<Came, Refusal>>,
 }
 
+/// A line a caller asked the window to say on its row.
+#[derive(Debug)]
+pub struct Line {
+    /// The words: one line of them, held to what a row takes
+    /// before the window hears of it.
+    pub words: String,
+    /// The process that asked, where the socket says which.
+    pub by: Option<u32>,
+    /// When it asked: a window that hears it only once `PATIENCE`
+    /// has passed says nothing for it.
+    pub at: Instant,
+    /// Where the window says that it said the line, or why not.
+    pub answer: Sender<Result<(), Refusal>>,
+}
+
+/// What a caller asked of the window from outside.
+#[derive(Debug)]
+pub enum Outside {
+    /// That it show a cell.
+    Show(Asked),
+    /// That it say a line on its row.
+    Say(Line),
+}
+
 /// What came of an ask the window took.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Came {

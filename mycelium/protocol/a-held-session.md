@@ -854,7 +854,13 @@ login there does, so where the person's machine or network goes
 without a close the mark stays locked, and the hold counted, until
 that login ends.
 `mycelium holds` lists every record whose
-holder still runs, and `mycelium holds <id>` prints one. A record is
+holder still runs, and `mycelium holds <id>` prints one. Where the
+realm's folder of holds is there and can't be listed or searched, as
+one another account shut, `mycelium holds` lists nothing, says on
+stderr that what is held can't be read, naming the folder, and exits
+77, the commands' code for a thing refused: it says nothing then of
+whether anything is held, where an exit of 0 with no line says none
+is. A folder that isn't there holds none, and it exits 0. A record is
 read only as a plain file of at most 8 MiB, opened without waiting
 and through no link: a pipe, a link or a file that goes on, left
 among the records, is passed over as one that doesn't parse is,

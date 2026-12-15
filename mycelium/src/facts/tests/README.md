@@ -72,6 +72,25 @@ The tests of what a machine says of itself past those in
   and through each reader that holds the record whole first.
   No profile, a build that is gone and a build that names no commit
   say nothing and tell no log.
+- `says_its_work_disk.rs`: what a machine says of its work disk. A
+  measure says the size and the free space of the disk holding the
+  data home its node looks in for another account's queue record,
+  only where that is another disk than its home's, the folder the
+  record lies in made or not, its node told of a record elsewhere
+  or not; one disk holding both, no record looked for and a home
+  that can't be read each say nothing, the key absent. The data
+  home and the home are each read where a link at its name leads,
+  and nothing above the data home is: one that doesn't stand says
+  nothing, a pipe at its name holds nobody, and what the system
+  gives no size says nothing, which only Linux has a folder to show
+  by. A record keeps such a word another node said, a key more
+  within it read past and a disk with all of it free among them,
+  through a plain read and through each reader that holds the
+  record whole first; a word in another shape, of no size, with more
+  free than its size, or past reading is none said, and the log is
+  told once of each, heard on a thread of its own. That what is
+  free leaves out what only root may write is held only where the
+  disk the tests run on keeps some for root.
 - `reads_the_mark.rs`: how the mark of the person, here or away, is
   read off its file. A file met empty as it is written is read once
   more, by the clock and the wait a case hands the reading and,

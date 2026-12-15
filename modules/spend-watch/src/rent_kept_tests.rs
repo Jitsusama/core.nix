@@ -122,8 +122,9 @@ fn rent_is_summed_from_the_spans_between_samples() {
     );
     assert_eq!(
         (rent.said.rate.as_str(), rent.said.today.as_str()),
-        ("about $3.50 an hour", "about $1.75"),
-        "rent wasn't said as about"
+        ("about $3.50 an hour", "about $1.75+"),
+        "rent wasn't said as about, or a day whose first sample came at ten to two \
+         wasn't said as a floor"
     );
     let own = rent.machines.get("rent-pur3w9-1796490109");
     assert_eq!(

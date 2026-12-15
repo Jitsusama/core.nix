@@ -219,7 +219,10 @@ async fn sessions_not_judged_again_are_said_on_their_machine_by_name() {
         steps += 1;
     }
     tokio::time::resume();
-    failing.await.expect("wanted the failing to run whole");
+    let ran = tokio::time::timeout(PATIENCE, failing)
+        .await
+        .unwrap_or_else(|_| panic!("wanted the failing to end, {steps} steps in"));
+    ran.expect("wanted the failing to run whole");
     drop(reads);
     assert_eq!(
         why_told(&osprey),

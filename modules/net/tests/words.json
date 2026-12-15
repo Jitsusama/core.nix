@@ -102,6 +102,17 @@
       "name": "Standby"
     },
     {
+      "id": "home:apps",
+      "in": "home:television",
+      "name": "Apps",
+      "said": { "silent": "not answering", "unknown": "not known yet" }
+    },
+    {
+      "id": "home:app",
+      "in": "home:apps",
+      "name": "{app}"
+    },
+    {
       "id": "home:volume",
       "in": "home:television",
       "name": "Volume"
@@ -150,6 +161,23 @@
       "name": "Pause",
       "verb": "pause",
       "glyph": "pause"
+    },
+    {
+      "id": "verb:home-open",
+      "command": "open",
+      "in": "home:apps",
+      "name": "Open",
+      "verb": "open"
+    },
+    {
+      "id": "verb:home-close",
+      "command": "close",
+      "in": "home:apps",
+      "name": "Close",
+      "verb": "close",
+      "glyph": "close",
+      "act": "ending",
+      "ends": "close"
     }
   ]
 }

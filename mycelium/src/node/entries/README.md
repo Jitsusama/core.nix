@@ -47,6 +47,17 @@ What `../entries.rs` keeps apart from itself, each a module of it:
   time, its bytes or its session carried, is cut after the last
   entry sent whole, so its asker asks again after that one. The
   reader is killed with its process group however its answer ends.
+- `refused.rs`: the asks a worker socket refused, counted for the
+  node's log by the hold that asked alone, so no name a session
+  makes up is written there and no hold fills the log by asking.
+  One line of a hold, then its refused asks counted for a minute
+  and said beside its next line, or by themselves as another hold's
+  ask is refused once that minute is over. Sixteen lines within a
+  minute over all holds and sixty-four holds remembered; what is
+  past either is summed and said in one line when a line may be
+  said again. A hold whose id is in no id's shape is counted by
+  nothing, so the memory is bounded in bytes. It keeps no clock of
+  its own.
 - `turns.rs`: the turns an ask takes, each kind's its own. The
   person's asks here, those its maker's link makes for the person
   and those a link makes for a session each have four reads and
