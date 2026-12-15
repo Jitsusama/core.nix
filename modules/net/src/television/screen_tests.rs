@@ -56,8 +56,8 @@ fn an_app_on_screen_whose_first_ask_failed_is_asked_again_in_the_same_look() {
         showing: Some(app("a", "A", true, true)),
         running: vec!["a".to_owned(), "b".to_owned()],
         installed: Some(its_apps()),
-        since_swept: 0,
         owned: true,
+        ..Screen::default()
     };
     let screen = looked(&["a", "b", "c", "d"], &last, AMPLE, |id| {
         asked.lock().expect("held").push(id);
@@ -86,6 +86,8 @@ fn an_app_that_fails_beside_others_answering_stays_among_the_tvs_own() {
     let asked = Mutex::new(Vec::new());
     let last = Screen {
         installed: Some(its_apps()),
+        has: its_apps(),
+        owned: true,
         ..Screen::default()
     };
     let screen = looked(&["a", "b", "c", "d"], &last, AMPLE, |id| {
@@ -95,9 +97,13 @@ fn an_app_that_fails_beside_others_answering_stays_among_the_tvs_own() {
         }
         Ok(Some(app(id, &id.to_uppercase(), false, false)))
     });
+    // `a` answered as an app at the look before, so it's still the TV's.
     assert_eq!(
-        (screen.map(|screen| screen.installed), taken(&asked)),
-        (Ok(Some(its_apps())), vec!["a", "b", "c", "d"]),
+        (
+            screen.map(|screen| (screen.installed, screen.has)),
+            taken(&asked)
+        ),
+        (Ok((Some(its_apps()), its_apps())), vec!["a", "b", "c", "d"]),
         "one app failing among answers failed the look or dropped the app"
     );
 }
@@ -159,8 +165,8 @@ fn a_first_round_that_takes_the_time_keeps_the_tvs_apps_for_the_next_look() {
         showing: Some(app("a", "A", true, true)),
         running: vec!["a".to_owned()],
         installed: Some(vec!["a".to_owned(), "b".to_owned(), "c".to_owned()]),
-        since_swept: 0,
         owned: true,
+        ..Screen::default()
     };
     // The first ask starts well within the bound and answers only once
     // it has passed, so the second round finds no time left. Two
@@ -296,6 +302,16 @@ fn a_doubling_look_that_finds_an_app_holds_what_it_didnt_hear_in_the_tvs_order()
     assert!(
         found.owned && next.owned,
         "a TV owning to apps wasn't taken to, so its next look swept every app"
+    );
+    // `b` only timed out, at each look, so it's held to ask again and
+    // never said to be an app the TV has.
+    assert_eq!(
+        (found.has, next.has),
+        (
+            ["a", "h"].map(str::to_owned).into(),
+            ["a", "h"].map(str::to_owned).into()
+        ),
+        "an ask held to make again was said to be an app the TV has"
     );
 }
 
