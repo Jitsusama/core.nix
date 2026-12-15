@@ -18,12 +18,14 @@
 //! the node answers as kept is what its next start reads: a decline
 //! held in memory alone would be lost with the node, and the post it
 //! took back would stand again.
+//!
+//! Each time one is kept, every bidding that stands is handed to what
+//! tells the node's links ([`Biddings::telling`]), for each to tell
+//! the machine at its other end.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-#[cfg(test)]
-use std::sync::Arc;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use jiff::{SignedDuration, Timestamp};
 use serde_json::Value;
@@ -88,6 +90,9 @@ const WORDS: own_file::Words = own_file::Words {
 /// The change and the person a bidding is kept by.
 type Key = (String, String);
 
+/// What is handed every bidding that stands, as a file lays each out.
+type Tell = Box<dyn Fn(Arc<Vec<Value>>) + Send + Sync>;
+
 /// The biddings standing, by change and person, as kept in their file.
 pub struct Biddings {
     file: PathBuf,
@@ -98,6 +103,9 @@ pub struct Biddings {
     held: Mutex<BTreeMap<Key, Bidding>>,
     /// Told each time what stands changes.
     said: watch::Sender<u64>,
+    /// What tells the node's links, handed every bidding that stands
+    /// each time one is kept: none where the node keeps no link.
+    tell: Option<Tell>,
 }
 
 impl Biddings {
@@ -121,7 +129,24 @@ impl Biddings {
             keeps,
             held: Mutex::new(held),
             said: watch::Sender::new(0),
+            tell: None,
         }
+    }
+
+    /// These biddings with `tell` handed every one that stands, at
+    /// once as of `now` and again each time one is kept, in the order
+    /// kept: how the node's links learn what to tell the machines
+    /// they reach. One that lapses is handed to nobody, and is left
+    /// out of what is handed next.
+    #[must_use]
+    pub fn telling(
+        mut self,
+        now: Timestamp,
+        tell: impl Fn(Arc<Vec<Value>>) + Send + Sync + 'static,
+    ) -> Self {
+        tell(standing(&self.lock(), now));
+        self.tell = Some(Box::new(tell));
+        self
     }
 
     /// A watch told each time a bidding is kept or one goes.
@@ -218,6 +243,11 @@ impl Biddings {
             )));
         }
         *held = next;
+        if let Some(tell) = &self.tell {
+            // Handed before the next is kept, so the latest handed is
+            // the latest kept.
+            tell(standing(&held, now));
+        }
         drop(held);
         self.said.send_modify(|said| *said += 1);
         Ok(bid)
@@ -247,6 +277,17 @@ impl Biddings {
         // the bidding that panicked, so carrying on with it is sound.
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// Each bidding of `held` that stands at `now`, as the file lays one
+/// out, in the order of its change and person.
+fn standing(held: &BTreeMap<Key, Bidding>, now: Timestamp) -> Arc<Vec<Value>> {
+    let standing = held.values().filter(|bid| stands(bid, now));
+    Arc::new(
+        standing
+            .filter_map(|bid| serde_json::to_value(bid).ok())
+            .collect(),
+    )
 }
 
 /// Whether `bid` stands at `now`: bid less than [`STANDS`] before.
@@ -290,20 +331,6 @@ fn read(file: &Path, said: Vec<Value>) -> BTreeMap<Key, Bidding> {
         );
     }
     held
-}
-
-#[cfg(test)]
-impl Biddings {
-    /// These biddings with `tell` handed every one that stands. A
-    /// stand-in: nothing is handed on yet.
-    #[must_use]
-    pub fn telling(
-        self,
-        _now: Timestamp,
-        _tell: impl Fn(Arc<Vec<Value>>) + Send + Sync + 'static,
-    ) -> Self {
-        todo!("every one that stands, at once and each time one is kept")
-    }
 }
 
 #[cfg(test)]

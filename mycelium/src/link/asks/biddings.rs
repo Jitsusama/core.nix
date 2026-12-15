@@ -7,11 +7,13 @@
 //! A link this machine's node keeps gives its node what it hears. One
 //! the other machine dialled runs apart from the node, which takes a
 //! bidding from no process but its own, so such a link lets each go
-//! and says so once. No end tells one yet.
+//! and says so once. What an end tells of its own node's is in
+//! `biddings/told.rs`.
 
 use crate::client::Client;
 use crate::lend::Hands;
 use crate::link::hands::ToNode;
+use crate::link::membership::Hello;
 use crate::link::{Arrivals, End};
 use crate::store::Store;
 use crate::wire::{Bidden, Request, Response};
@@ -20,6 +22,10 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU8, Ordering};
 use tokio::sync::mpsc::error::TrySendError;
 use tokio::sync::{mpsc, watch};
+
+mod told;
+
+pub(in crate::link) use told::{Woke, wakes_of};
 
 /// How many biddings heard wait on this machine's node at once. One
 /// heard while as many wait is let go, so an end that tells them
@@ -46,6 +52,9 @@ pub(in crate::link) struct ForNode {
     /// Which reasons a bidding was let go for have been said on this
     /// link, a bit each, so each is said once.
     said: AtomicU8,
+    /// What this end holds of telling the other end the biddings its
+    /// own node keeps.
+    telling: told::Telling,
 }
 
 /// What [`ForNode`] gives, as what hands it to the node reads it.
@@ -65,11 +74,22 @@ pub(in crate::link) fn for_node() -> (ForNode, FromEnd) {
         hands,
         biddings,
         said: AtomicU8::new(0),
+        telling: told::Telling::default(),
     };
     let from_end = FromEnd {
         hands: handed,
         biddings: told,
     };
+    (for_node, from_end)
+}
+
+/// What an end gives its machine's node and what reads it, as
+/// [`for_node`] has them, the end holding what it tells the other end
+/// as that end's hello, `other`, and whether this end's way in
+/// releases its machine (`releases`) have it.
+pub(in crate::link) fn for_end(other: &Hello, releases: bool) -> (ForNode, FromEnd) {
+    let (mut for_node, from_end) = for_node();
+    for_node.telling = told::Telling::opening(other, releases);
     (for_node, from_end)
 }
 
@@ -83,6 +103,12 @@ impl ForNode {
                 TrySendError::Full(_) => LetGo::Crowded,
                 TrySendError::Closed(_) => LetGo::Uncarried,
             })
+    }
+
+    /// Whether this end made the other end's machine, as the way it
+    /// came in by says, whatever the two hellos show.
+    const fn made(&self) -> bool {
+        self.telling.made
     }
 
     /// Whether `why` is yet to be said on this link, which marks it
@@ -194,7 +220,7 @@ impl<S: Store> End<S> {
     /// node's to read and refuse.
     pub(in crate::link) fn take_bidding(&self, bidding: Value) {
         let own = (self.shows, self.made_by_other());
-        let made_here = self.arrivals == Arrivals::Tells;
+        let made_here = self.arrivals == Arrivals::Tells || self.handed_on.made();
         let taken = whose(self.proven, made_here, own, self.node.is_some())
             .and_then(|()| short(&bidding))
             .and_then(|()| self.handed_on.bid(bidding));
@@ -278,8 +304,8 @@ impl Unkepts {
     /// many there were: what the node refuses holds words of the
     /// bidding itself, so a machine that told another with each
     /// would else write a line a bidding. `why` is shown by its first
-    /// [`WHY_SHOWN`] letters, none of them one that ends a line, since
-    /// some of it is the other machine's to write.
+    /// [`WHY_SHOWN`] letters, none of them one that ends a line or
+    /// doesn't show, since some of it is the other machine's to write.
     fn heard(&mut self, kind: Unkept, from: &str, why: &str) -> Option<String> {
         let many = &mut self.0[kind as usize];
         *many = many.saturating_add(1);
@@ -289,7 +315,7 @@ impl Unkepts {
         }
         let shown = why.chars().take(WHY_SHOWN);
         let why: String = shown
-            .map(|c| if c.is_control() { ' ' } else { c })
+            .map(|c| if crate::declared::escaped(c) { ' ' } else { c })
             .collect();
         let of = kind.of();
         let count = match many {
@@ -304,11 +330,6 @@ impl Unkepts {
         ))
     }
 }
-
-#[cfg(test)]
-mod told;
-#[cfg(test)]
-use told::Woke;
 
 #[cfg(test)]
 mod tests;
