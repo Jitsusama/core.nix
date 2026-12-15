@@ -118,7 +118,13 @@ leads its `side` with the same two items, its line as it last stood.
 | `footprint/disk`        | what holds disk                                                 | while stepped in      |
 
 A lens's holder is `standing/<standing>`, `network/<name>`,
-`machine/<name>`, or a figure's name, as `heaviest` and `costliest`.
+`machine/<name>`, `budget/<name>`, or a figure's name, as `heaviest`
+and `costliest`.
+`lens/budget/<name>` holds the live cells that draw on that budget, by
+what spend-watch's `budgets.json` says of each session (`sessions`,
+a session's id to its budget's name), in the order and with the amounts
+of `lens/costliest`; none while that file is unread, and an ended cell
+is in no such list. Its head says the tally every lens says.
 `lens/costliest` holds every cell that hasn't ended, the one that spent
 the most today first by spend-watch's `sessionsOver`, each saying that
 after how long it has stood; a cell the watch says nothing of comes after
@@ -658,7 +664,10 @@ On a cell's page as the daemon makes it today:
   chose, the newest line of its quest's Journey, Plan has a drawer,
   `drawer:cell:<ADDRESS>:plan`, titled Plan, its one fact Journey with
   that line whole, and Peek is Plan's first act; a record that says
-  none has no such drawer and no Peek.
+  none has no such drawer and no Peek. Runs, its jobs in the machine's
+  queue, and Queue, its place in line, each step to the launcher's
+  `queue` where they say anything; one that says "none" is a figure
+  Return copies, since nothing of its stands there.
 - Talks With lists the live cells of the networks of shape `ties` that
   hold it, twelve at the most; Started By is the cell the record's
   `started_by` names, the book of its machine's node; else who the record's
@@ -787,7 +796,13 @@ writes, as the top's AI Spend says it, or holds no `sessionsOver` that
 is an object, the cut by session a cell's figure is read from,
 whatever total such a file holds for the top, and nothing while the screen is
 shared, whatever was read, where the row keeps its place with an empty
-side and its drawer leaves the fact out; Footprint sums what its cells
+side and its drawer leaves the fact out. Under it, ahead of those
+cells, stand This Hour, Week and Month (`spend:hour`, `spend:week`,
+`spend:month`), each the sum of what spend-watch's `sessionsOver` says
+of that span for the cells the page holds now, said by the rule its
+today is: a cell that ended or left since the span began is in no sum,
+and the watch names only sessions that spent in the last seven days.
+Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
 says "…" while one of them is unread; Health says how many of its cells are stuck and how
 many of its machines are out of reach, and "…" with neither to say
@@ -817,14 +832,21 @@ small to say, saying some of it has no rate, Rent Today (`spend:rent-today`), Re
 This Month (`spend:rent-month`), each as rent sums it and bare, so
 short by what the rate leaves out where the Note stands,
 Rented Since (`spend:rented-since`, the cloud's making time as a
-moment) and Made For (`spend:made-for`); then its costliest cells.
+moment) and Made For (`spend:made-for`); then This Hour, Week and
+Month, as a network's page says them of its cells; then its costliest
+cells.
 Made For is a door: its side is the cell's name, its `thing` is
 `cell:<ADDRESS>`, and its acts are a step to that cell's page, then a
 copy of its address. Rent knows only a word cut from the machine's
 name, so the row is made only where the realm holds a cell going by
 that word. Footprint holds Processor, Memory, Disk, the three
 pressures (`footprint:pressure:cpu`, `:memory`, `:io`, each a whole
-percent), Agents' Slice, Traffic, Queue and What Holds Disk. Health says
+percent), Agents' Slice, Traffic, Queue and What Holds Disk. Traffic
+is what its network carried a day since it booted ("42.0 GB a day"):
+the bytes the node's `booted` says it received and sent, over the
+time from that boot to the record's own measure. It says "…" of a
+machine that says no boot (a Mac, an older node), one out of reach,
+and one up under an hour, whose burst is no day's reading. Health says
 its reach or what it is short of and, under it, when it was last
 measured, its last step with when, and the commits it runs.
 Its names are Name and System. Its acts are Start a Session Here and
@@ -1123,8 +1145,11 @@ reaches none: a sum short of a machine is never said as the whole, and
 Processors then draws no line of readings from before. Queue sums the
 queues the node has read and says "…" where it has read none: a machine
 that keeps no queue's record says nothing of one for good, so the sum is
-of the queues there are. Traffic, and what holds disk on another
-machine, have no source yet and say "…". Disk says last what the disks
+of the queues there are. Traffic sums the same way what each machine
+that says any carries a day, as a machine's page says it, and "…"
+where none does; the top's Footprint row says it third, only where a
+machine says any. What holds disk on another machine has no source
+yet and says "…". Disk says last what the disks
 no machine uses cost an hour ("loose disks about $0.80 an hour"),
 where rent says they cost anything; rent counts no such disks, so no
 number of them is said.

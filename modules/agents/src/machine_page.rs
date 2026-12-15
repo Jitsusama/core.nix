@@ -7,8 +7,8 @@
 //! (`machine/<name>/networks`, `machine/<name>/machines`) and the page
 //! itself stays small.
 //!
-//! A figure with no source yet says "…" and holds its place: traffic,
-//! what holds its disk, the agents' slice of a machine other than this
+//! A figure with no source yet says "…" and holds its place: what
+//! holds its disk, the agents' slice of a machine other than this
 //! one, and the rent of a lent machine spend-watch doesn't list. Rent
 //! (rent.rs) stands under AI Spend: what it costs an hour, as its row
 //! in Machines says it, today and this month, since when it is rented
@@ -26,9 +26,11 @@ use crate::networks_place;
 use crate::page::{self, Row, figure, hued, kept, part, said};
 use crate::ready::{self, Made};
 use crate::rent::{self, Rented};
+use crate::spend_spans;
 use crate::spoken::Spoken;
 use crate::standing::Standing;
 use crate::survey::{self, Cell, SpendSeen, Survey, share};
+use crate::traffic;
 
 /// The commit a machine runs, as short as a person reads one.
 const SHORT_COMMIT: usize = 7;
@@ -42,6 +44,8 @@ pub fn place(survey: &Survey, name: &str) -> Option<Made> {
     let page = Page::of(survey, name)?;
     let mut rows = vec![page.cells(), page.networks(), page.machines(), page.spend()];
     rows.extend(page.rented());
+    let seen = survey.spend_seen;
+    rows.extend(spend_spans::rows(survey, &page.place, &page.cells, seen));
     rows.extend(page.spent());
     rows.extend(page.footprint());
     rows.extend(page.health());
@@ -430,6 +434,7 @@ impl<'s, 'a> Page<'s, 'a> {
                 )
             });
         let heavy = survey::in_hand(machine).map_or_else(unread, |hand| heavy(spoken, hand));
+        let traffic = traffic::said(spoken, traffic::a_day(machine));
         for (limit, value) in pressures(spoken, machine) {
             let (id, fact) = (
                 format!("pressure:{limit}"),
@@ -439,7 +444,7 @@ impl<'s, 'a> Page<'s, 'a> {
         }
         let rest = [
             ("slice", "slice", slice),
-            ("traffic", "traffic", unread()),
+            ("traffic", "traffic", traffic),
             ("queue", "queue", heavy),
             ("holds", "holds-disk", unread()),
         ];
@@ -696,7 +701,7 @@ mod tests {
         assert_eq!(
             row(&made, "footprint:traffic")["side"],
             json!([{"said": "\u{2026}"}]),
-            "a figure with no source yet holds its place"
+            "a machine that says no boot says no traffic and holds its place"
         );
     }
 

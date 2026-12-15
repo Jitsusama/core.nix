@@ -180,10 +180,8 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     let held = held.filter_map(|cell| Some((cell.session.id().to_owned(), realm.hold(cell)?)));
     let holds: HashMap<String, Hold> = held.collect();
     let mut slices: HashMap<String, Hold> = measured.told_slices.clone();
-    slices.extend(
-        here.zip(measured.slice())
-            .map(|(here, slice)| (here.to_owned(), slice)),
-    );
+    let own = here.zip(measured.slice());
+    slices.extend(own.map(|(here, slice)| (here.to_owned(), slice)));
     let spend = inputs.spend.as_ref().filter(|_| !inputs.sharing);
     // What a spend-watch that has stopped left: no figure of it is one
     // of now, but the rent it held is rent unread, never no rent.
@@ -255,6 +253,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         rent_lapsed: Rent::lapsed(spend, realm.now_ms).or_else(|| Rent::left(left)),
         rent_listed: rent::listed(spend.or(left)),
         spend_seen: spend_seen(inputs.spend.as_ref(), inputs.sharing),
+        spend,
         spent: &|session| spent(spend, session),
         landed: &landed,
         acts_of: &|lead| acts_of(realm, lead),

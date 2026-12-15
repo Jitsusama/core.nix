@@ -560,3 +560,31 @@ fn a_page_an_ended_session_also_went_by_is_the_living_ones_and_says_so_first() {
         "and it holds as many rows as the living one's page with nobody else at its address"
     );
 }
+
+// The plan has a cell lead to its heavy work; the rows said how much it
+// ran and where it stood in line, and led nowhere.
+#[test]
+fn a_cells_heavy_work_leads_to_the_queue_and_none_leads_nowhere() {
+    let steps = |address: &str, id: &str| {
+        let place = format!("cell/{address}");
+        let row = contract::made(&place, &[])[&format!("row:{place}:{id}")]["row"].clone();
+        let said = row["side"][0]["said"].clone();
+        (
+            said,
+            row["acts"][0]["key"].clone(),
+            row["acts"][0]["to"].clone(),
+        )
+    };
+    for (id, said) in [("runs", "1 waiting"), ("queue", "2nd in line")] {
+        assert_eq!(
+            steps("LAMP02", id),
+            (json!(said), json!("verb:more"), json!("queue")),
+            "{id}: a cell with work in the queue steps to the queue first"
+        );
+        assert_eq!(
+            steps("TIDE01", id),
+            (json!("none"), json!("verb:copy"), Value::Null),
+            "{id}: a cell with none there copies what it says and steps nowhere"
+        );
+    }
+}
