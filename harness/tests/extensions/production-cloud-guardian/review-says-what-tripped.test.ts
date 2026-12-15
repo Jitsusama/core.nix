@@ -1,0 +1,299 @@
+/**
+ * What the guard says of a change it holds: to the person, on the
+ * row that asks for their Enter, and to the session, in its one
+ * line. A row that said only "Production Cloud Change" cost the
+ * person a walk to the session to learn which command, and a
+ * session told only the file's name could not tell a slip from a
+ * wrong reading of text the file only writes out.
+ */
+
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { createProductionCloudGuardian } from "../../../extensions/production-cloud-guardian/review.ts";
+import {
+	type GuardReport,
+	setGuardReportSink,
+} from "../../../lib/guardian/report.ts";
+import { goAway, resetAway } from "../../../lib/internal/away/state.ts";
+import {
+	declareGuards,
+	GUARDS,
+} from "../../../lib/internal/guardian/guards.ts";
+import { clear } from "../../../lib/internal/guardian/registry.ts";
+
+// A made-up production project, as the person's settings would name one.
+const DISABLE =
+	"gcloud secrets versions disable 3 --secret signing --project acme-prod";
+const DELETE = "gcloud compute instances delete cp-1 --project acme-prod";
+
+const folder = mkdtempSync(join(tmpdir(), "pi-cloud-tripped-"));
+/** A program that runs nothing in the cloud: it writes out a page whose words name a grave call. */
+const WRITES_OUT = [
+	"import json",
+	"",
+	`STEPS = "Then remove the old key and disable the old version (${DISABLE})."`,
+	'print(json.dumps({"steps": STEPS}))',
+	"",
+].join("\n");
+writeFileSync(join(folder, "gen.py"), WRITES_OUT);
+writeFileSync(join(folder, "odd name.py"), WRITES_OUT);
+writeFileSync(
+	join(folder, "joined.py"),
+	[
+		"import subprocess",
+		"subprocess.run([",
+		'    "gcloud", "secrets", "versions",',
+		'    "disable", "3", "--secret", "signing",',
+		'    "--project", "acme-prod",',
+		"])",
+		"",
+	].join("\n"),
+);
+// A call that is meant, on a scratch thing, above one that is a slip.
+writeFileSync(
+	join(folder, "two.py"),
+	[
+		"import subprocess",
+		'subprocess.run("gcloud compute instances delete scratch-vm --project sandbox", shell=True)',
+		"",
+		'subprocess.run("gcloud projects delete acme-prod", shell=True)',
+		"",
+	].join("\n"),
+);
+// A call longer than a session's line has room to quote whole.
+const LONG = `${DISABLE} --quiet --verbosity debug --format json --log-http --impersonate-service-account builder`;
+writeFileSync(join(folder, "long.py"), `run("${LONG}")\n`);
+// A shell script that names a grave call in a comment above the one it runs.
+writeFileSync(
+	join(folder, "deploy.sh"),
+	`#!/bin/bash\n# was: gcloud compute instances delete old-scratch\nset -eu\n${DELETE}\n`,
+);
+// A path longer than a row has room for.
+const DEEP = "a-folder-with-a-long-name-of-its-own/and-another-under-it";
+mkdirSync(join(folder, DEEP), { recursive: true });
+writeFileSync(join(folder, DEEP, "gen.py"), WRITES_OUT);
+writeFileSync(
+	join(folder, "many.py"),
+	`${"# gcloud is named here\n".repeat(201)}run("${DISABLE}")\n`,
+);
+
+const guardian = createProductionCloudGuardian(
+	() => ({ projects: [{ id: "acme-prod", number: "111122223333" }] }),
+	() => {},
+);
+
+type Ctx = Parameters<typeof guardian.review>[1];
+const here = { hasUI: false, cwd: folder } as unknown as Ctx;
+
+/** The first line a session is told where `command` is not run. */
+async function told(command: string): Promise<string> {
+	const parsed = guardian.parse(command, here);
+	if (!parsed) throw new Error(`nothing found in ${command}`);
+	const result = await guardian.review(parsed, here);
+	const reason = result && "reason" in result ? result.reason : "";
+	return reason.split("\n")[0] ?? "";
+}
+
+/** What is held for the person where `command` is tried while they are away. */
+async function held(command: string): Promise<GuardReport | undefined> {
+	declareGuards(GUARDS.productionCloud);
+	const reports: GuardReport[] = [];
+	setGuardReportSink((report) => reports.push(report));
+	goAway("finish the plan");
+	const parsed = guardian.parse(command, here);
+	if (!parsed) throw new Error(`nothing found in ${command}`);
+	await guardian.review(parsed, here);
+	return reports.find((report) => report.kind === "held");
+}
+
+afterEach(() => {
+	setGuardReportSink(undefined);
+	resetAway();
+	clear();
+});
+
+afterAll(() => {
+	rmSync(folder, { recursive: true, force: true });
+});
+
+describe("what a session is told of a change found in a program's script", () => {
+	it("names the line and the words read there as a grave call", async () => {
+		const line = await told("python3 gen.py");
+
+		expect(line).toContain("a script file it runs (gen.py)");
+		expect(line).toContain(
+			`In gen.py, 1 place reads as such a call, the first on line 3, as \`${DISABLE}\`.`,
+		);
+	});
+
+	it("says why words a file only writes out are held, and who tells which", async () => {
+		expect(await told("python3 gen.py")).toContain(
+			"A program's file is read by its text, so words it only writes out are held as a call it runs is; the person is shown the same line and words, to tell which.",
+		);
+	});
+
+	it("reads a call written over the lines of a list as one", async () => {
+		expect(await told("python3 joined.py")).toContain(
+			`In joined.py, 1 place reads as such a call, the first on line 3, as \`${DISABLE}\`.`,
+		);
+	});
+
+	it("says how many places read as a grave call, the first being one of them", async () => {
+		expect(await told("python3 two.py")).toContain(
+			"In two.py, 2 places read as such a call, the first on line 2, as `gcloud compute instances delete scratch-vm --project sandbox shell=True`.",
+		);
+	});
+
+	it("quotes at most 120 characters of the words, marked as cut", async () => {
+		const line = await told("python3 long.py");
+
+		expect(LONG.length, "the call is longer than is quoted").toBeGreaterThan(
+			120,
+		);
+		expect(line).toContain(
+			`the first on line 1, as \`${LONG.slice(0, 120)}…\`. A program's`,
+		);
+	});
+
+	it("says a file with no plain name as that", async () => {
+		const line = await told("python3 'odd name.py'");
+
+		expect(line).toContain(
+			"In a file with no plain name, 1 place reads as such a call, the first on line 3,",
+		);
+		expect(line).not.toContain("odd name");
+	});
+
+	it("says the file as it stands, where another read first shows no call now", async () => {
+		writeFileSync(join(folder, "was.py"), WRITES_OUT);
+		const parsed = guardian.parse("python3 was.py; python3 gen.py", here);
+		if (!parsed) throw new Error("nothing found");
+		writeFileSync(join(folder, "was.py"), "print('nothing of the cloud')\n");
+
+		const result = await guardian.review(parsed, here);
+		const reason = result && "reason" in result ? result.reason : "";
+
+		expect(reason).toContain("a script file it runs (was.py, gen.py)");
+		expect(reason).toContain(
+			"In gen.py, 1 place reads as such a call, the first on line 3,",
+		);
+	});
+
+	it("stays one line", async () => {
+		const parsed = guardian.parse("python3 gen.py", here);
+		if (!parsed) throw new Error("nothing found");
+		const result = await guardian.review(parsed, here);
+		const reason = result && "reason" in result ? result.reason : "";
+
+		expect(reason.split("\n")).toHaveLength(2);
+		expect(reason.split("\n")[1]).toContain("It runs unasked only as");
+	});
+
+	it("names no way to have the file read otherwise", async () => {
+		const line = await told("python3 gen.py");
+
+		expect(line).not.toContain("run it again");
+		expect(line).not.toContain("read it wrongly");
+	});
+
+	it("names no line where the file names cloud programs too often to read", async () => {
+		const line = await told("python3 many.py");
+
+		expect(line).toContain("a script file it runs (many.py)");
+		expect(line).not.toContain("the first on line");
+	});
+
+	it("names no line of a shell script, which is read as a shell runs it", async () => {
+		const line = await told("bash deploy.sh");
+
+		expect(line).toContain("a script file it runs (deploy.sh)");
+		expect(line).not.toContain("the first on line");
+	});
+
+	it("names no line where the change is in the command's own words", async () => {
+		const line = await told(DELETE);
+
+		expect(line).toContain("Not run: this deletes");
+		expect(line).not.toContain("the first on line");
+	});
+});
+
+/** The title `command` is held under, without the number it is held as. */
+async function row(command: string): Promise<string | undefined> {
+	return (await held(command))?.title?.replace(/^#\d+ /, "");
+}
+
+describe("what the person's row says of a change held for them", () => {
+	it("says the file, the line and the call's first 36 characters where a program's script tripped it", async () => {
+		expect(await row("python3 gen.py")).toBe(
+			"Production Cloud Change: gen.py line 3: gcloud secrets versions disable 3 --…",
+		);
+	});
+
+	it("says that more places read so, where they do", async () => {
+		expect(await row("python3 two.py")).toBe(
+			"Production Cloud Change: two.py line 2, first of 2: gcloud compute instances delete scra…",
+		);
+	});
+
+	it("says a long path by its last 24 characters", async () => {
+		expect(await row(`python3 ${DEEP}/gen.py`)).toBe(
+			"Production Cloud Change: …-another-under-it/gen.py line 3: gcloud secrets versions disable 3 --…",
+		);
+	});
+
+	it("says a file with no plain name as that", async () => {
+		expect(await row("python3 'odd name.py'")).toBe(
+			"Production Cloud Change: a file with no plain name line 3: gcloud secrets versions disable 3 --…",
+		);
+	});
+
+	it("fits a launcher's line of 120 characters after its own 22, the line and the call's opening on it", async () => {
+		const said = await row(`python3 ${DEEP}/gen.py`);
+
+		expect(said?.length, said).toBeLessThanOrEqual(98);
+	});
+
+	it("is the command where the change is in its own words", async () => {
+		expect(await row(DELETE)).toBe(`Production Cloud Change: ${DELETE}`);
+	});
+
+	it("is the command where a shell script holds the change", async () => {
+		expect(await row("bash deploy.sh")).toBe(
+			"Production Cloud Change: bash deploy.sh",
+		);
+	});
+
+	it("cuts a long command at 72 characters", async () => {
+		expect(await row(`${DELETE} --zone us-central1-a --quiet`)).toBe(
+			"Production Cloud Change: gcloud compute instances delete cp-1 --project acme-prod --zone us-centr…",
+		);
+	});
+
+	it("says a command written over lines on one", async () => {
+		expect(
+			await row(
+				"gcloud compute instances delete cp-1 \\\n  --project acme-prod",
+			),
+		).toBe(
+			"Production Cloud Change: gcloud compute instances delete cp-1 \\ --project acme-prod",
+		);
+	});
+
+	it("shows them how many places, the first one's line and its words, under the calls", async () => {
+		const report = await held("python3 two.py");
+
+		expect(report?.body).toContain(
+			"Read as such a call in 2 places of two.py, the first on line 2:\n\n```\ngcloud compute instances delete scratch-vm --project sandbox shell=True\n```",
+		);
+	});
+
+	it("shows them a shell script's call as read, and no line", async () => {
+		const report = await held("bash deploy.sh");
+
+		expect(report?.body).toContain(DELETE);
+		expect(report?.body).not.toContain("Read as such a call");
+	});
+});
