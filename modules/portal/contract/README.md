@@ -297,8 +297,8 @@ cell that came is joined is answered the same way. Each show it answers
 so it says in the login's journal, with the process that asked, the cell
 and what its caller heard: one a minute of those told `opening` and one a
 minute of those let go, a later one saying how many like it went unsaid
-before it, and the wait's end how many it never came to say. An ostiole
-begun on what
+before it, and the wait's end how many it never came to say, its count
+in `PORTAL_WAITED_UNSAID`. An ostiole begun on what
 reads as an address, one plain word of 64 letters at the most, waiting or
 not, says it in its record as `opening`, in capitals, from before any
 caller is heard, so a caller that picks a window by its record picks this
