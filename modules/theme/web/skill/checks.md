@@ -63,17 +63,43 @@ through axe-core and its own console.
    words set centred, a short rule and a mark may sit narrower on the
    column's axis; and things side by side fill their rows, with no last
    row of fewer. The same holds inside each box that draws edges of its
-   own: a frame, each thing set side by side and a part that scrolls
-   each hold one column, on which every block inside begins and ends,
-   or across the whole of which it runs, so no card hides a second
-   width. A table that scrolls in its own line is measured by what
-   scrolls it, and one line of words that begins on the column's left
-   edge or ends on its right is no second edge, whatever box it is set
-   in. It looks into a box that clips and a band from edge to edge of
+   own: a frame, each thing set side by side and a part that has
+   something to scroll each hold one column, on which every block
+   inside begins and ends, or across the whole of which it runs, so no
+   card hides a second width. Each thing set side by side is read as a
+   block before it is looked into, so a card that is one table, one
+   list or a row of its own is held as that; the things that stand
+   alone in their lines of a grid or a flex box stack, and share one
+   column, so one pair side by side frees no page laid out in a grid,
+   though a button or a chip alone in its line chooses no column and
+   is held as a line, on the row's own edges where nothing else stacks,
+   and may begin or end where a thing set beside another in that row,
+   or a block inside one, does;
+   words set straight in a box, in no paragraph, are a block of it,
+   main's own and a float's among them, measured where the box sets
+   them and named by their own opening; and a box that could scroll
+   and has nothing to buys no column.
+   A table that scrolls in its own line is measured by what scrolls it,
+   and a box set in a line hides no table, drawing or paragraph. One
+   line of words inside the column that begins on its left edge, ends
+   on its right or sits on its axis is no second edge, whatever box it
+   is set in, unless a drawing stands in the same block; a button, a
+   link or a label that holds one line is one line too, whatever lays
+   out its mark and its label, read inside its padding where it draws
+   no frame, a picture behind it counted as one and an outline as none,
+   and so is a framed line no wider than
+   it would be left to itself, its mark counted, where a note set to a
+   width of its own, a least one too, is a frame however short its
+   line.
+   A rule chooses no column. It names four blocks of each kind of
+   fault, each with how many more say the same line, and counts the
+   rest. It
+   looks into a box that clips and a band from edge to edge of
    the window as into the page, counts a list laid out as a row as a
    row, and tells a main with nothing to measure so. A head, a nav and
    a foot are left alone only where they frame the
-   whole page, standing in main itself or in a box that holds over half
+   whole page and hold under half its letters themselves, standing in
+   main itself or in a box that holds over half
    its letters; among its words each is a block, as a note set aside
    (`aside`) and a floated figure are. It names each block that leaves
    the column by its width and how far in it starts beside the column's

@@ -380,6 +380,19 @@ QtObject {
         expect("as are a gallop's four, a lick, a wash, a scratch and a yawn",
             [...gallop, "licking", "washing", "scratchingA", "scratchingB", "yawning"]
                 .map(name => whole(Drawings.poses[name])), Array(9).fill(true));
+        // Her head keeps near level through her gallop, as a running cat's does: her ears' tips
+        // are never more than two rows apart from one drawing to the next, where they fell six
+        // from her launch to her flight; and each is drawn whole, where her head's edge and her
+        // tail's tip were cut off at the drawing's side (Joel, 2026-12-14: "even then i want it
+        // to look nicer"; "ensure every frame transition looks beautiful").
+        const ears = gallop.map(name => Drawings.poses[name]
+            .findIndex(row => Array.from(row.slice(0, 19)).some(letter => letter !== ".")));
+        expect("through her gallop her head keeps within two rows from a drawing to the next",
+            [ears, ears.every((row, i) => Math.abs(row - ears[(i + 1) % 4]) <= 2)],
+            [[9, 8, 10, 10], true]);
+        expect("and none of its four is cut off at her drawing's side",
+            gallop.filter(name => Drawings.poses[name].some(row =>
+                [row[0], row[31]].some(letter => letter !== "." && letter !== "@"))), []);
         expect("and a paw raised, fore and hind, a wash's top, a bat's middle and a swat to her tail",
             ["pawRaised", "hindRaised", "washingUp", "battingMid", "battingRight"]
                 .map(name => whole(Drawings.poses[name])), Array(5).fill(true));

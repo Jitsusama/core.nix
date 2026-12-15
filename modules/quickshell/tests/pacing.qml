@@ -1457,6 +1457,71 @@ QtObject {
         check(failures, "and a fill with no landing", taken(null, "normal"), "");
         check(failures, "an opening that is no fill takes the line's own",
             WakeTurns.takenIn(false, inNormal, "normal"), "");
+        // How long the turn running now has held the thread, of what
+        // KeyTimes says of the turns held from now on: the last it names,
+        // the running one, and nothing where it names none.
+        const held = [[], [[100, 111]], [[40, 60], [100, 102.5]], [[100, 99]]]
+            .map(turns => WakeTurns.turnHeld(turns)).join(" ");
+        check(failures, "the turn running now has held the thread as long as the last turn"
+            + " said ran, and not at all where none is said", held, "0 11 2.5 0");
+        // A fill its frame brings waits a turn where the turn it's asked in
+        // has held the thread, asked again each turn and never past three,
+        // so a daemon that speaks every turn holds no fill off for good.
+        const fillWaited = [[11, 0], [2, 1], [3, 2], [11, 3], [0, 0], [0, 2]]
+            .map(one => WakeTurns.fillWaits(one[0], one[1])).join(" ");
+        check(failures, "a fill its frame brings waits a turn where the turn it's asked in has"
+            + " held the thread, and never a fourth", fillWaited,
+            "true true true false false false");
+        const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
+        const wired = ["fillPresented = false; fillUnpresented.stop(); fillDue(by); }",
+            "} else { fillDue(\"frame\"); }",
+            "function fillDue(by) { if (!opening || open) return; const held ="
+            + " WakeTurns.turnHeld(KeyTimes.heldTurns(KeyTimes.now(), Infinity));"
+            + " if (WakeTurns.fillWaits(held, fillTurnsWaited)) {",
+            "fillTurnsWaited += 1; fillTurning = by; fillTurn.restart(); return; }",
+            "fillTurnsWaited = 0; filled(by); }",
+            "WallTimer { id: fillTurn interval: 0 onTriggered: root.fillTurned() }",
+            "const by = fillTurning; fillTurning = \"\"; if (by !== \"\") fillDue(by); }",
+            "fillPresented = false; fillUnpresented.stop(); fillTurning = \"\";"
+            + " fillTurnsWaited = 0; fillTurn.stop();"];
+        check(failures, "the launcher asks that rule of each fill a frame brings and again of"
+            + " one that waited, only while a fill is still due, gives one that waits a turn"
+            + " of the loop's own clock, and lets none over to the next opening",
+            wired.filter(line => !view.includes(line)).join(" | "), "");
+        walkParts(failures, view);
+    }
+
+    // A walk's step says each part of its work by a name of its own, each
+    // cut where the step's own line cuts it and a passed step's apart from
+    // the last's, and a step that is no walk's reads no clock. Asking where
+    // a place leads, and the search that lists where a walk stopped, are
+    // said beside them.
+    function walkParts(failures, view) {
+        const walked = ["if (steppedAsLed(row)) return went();"
+            + " const walkFrom = walk?.begun ? KeyTimes.now() : -1;"
+            + " const whose = passing ? \"a passed step's\" : \"the last step's\";"
+            + " const things = asThing(row, held.length === 0 || collecting);",
+            "const into = inside(row, things, spent);"
+            + " const walkRows = walkSpan(`${whose} rows`, walkFrom);",
+            "const made = Date.now(); const walkMade = walkSpan(`${whose} places`, walkRows);"
+            + " newlyHeld = Wanted.heldAnew(row.from ?? null, held);",
+            "const pushed = Date.now(); const walkHeld = walkSpan(`${whose} holding`, walkMade);"
+            + " if (row.from) row.from.opened();",
+            "row.stepped(); const opened = Date.now();"
+            + " const walkOpened = walkSpan(`${whose} place opening`, walkHeld);"
+            + " searchParts = null; if (!passing) { listedAsStep(() => listStepped(row));"
+            + " walkSpan(\"a walk's search\", walkOpened); } searchParts = trials.stepped(",
+            "function walkSpan(name, from) { if (from < 0) return -1; feltSpan(name, from);"
+            + " return KeyTimes.now(); }",
+            "if (!enter(row, { passing: depth < rows.length - 1, stood: stood, begun })) {",
+            "const stopped = KeyTimes.now(); searchParts = null;"
+            + " listedAsStep(() => listHeld()); feltSpan(\"a walk's search\", stopped);",
+            "const leadAt = KeyTimes.now(); const { leading, rows } = leadingTo(name)"
+            + " ?? { leading: null, rows: [] }; feltSpan(\"where the place leads\", leadAt);"];
+        check(failures, "a walk's step is felt as its rows, its places, its holding, its"
+            + " place opening and its search, a passed step's apart from the last's, and a"
+            + " step that is no walk's says none",
+            walked.filter(line => !view.includes(line)).join(" | "), "");
     }
 
     // A kept opening's sources wake in the order home's rows read them,

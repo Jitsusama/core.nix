@@ -190,3 +190,171 @@ fn what_came_of_an_ask_from_outside_is_journalled_in_a_word_of_three() {
     }
     journal::tests::gone(&folder);
 }
+
+#[test]
+fn a_cell_the_window_can_t_ask_its_node_for_is_refused_and_not_said_to_be_opening() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 15));
+    opened.until("ready");
+    // What asks the node has ended, as it has in a portal that is
+    // ending: the window holds the cell and can open none.
+    opened.asked = mpsc::channel().1;
+    let answered = asks_outside(&mut opened, "MIRROR");
+    let cant = "it can no longer ask its node, so it opens no cell at MIRROR";
+    let words = format!("{cant}; ask another window or open one");
+    let wont = refused(Code::NodeSilent, &words);
+    assert_eq!(answered.try_recv(), Ok(wont), "a cell it can't ask for");
+    assert_eq!(opened.window.opening, None, "it holds one as opening");
+    notes(&opened, &["nothing is left to ask the node"]);
+}
+
+#[test]
+fn a_silent_node_s_held_cell_is_asked_for_and_a_late_ask_for_none_held_is_late() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 15));
+    opened.until("ready");
+    // Heard late, an ask is said so whatever it named: nothing is
+    // judged of a cell for a caller that was told nothing came.
+    let long = door::PATIENCE + Duration::from_secs(1);
+    if let Some(since) = Instant::now().checked_sub(long) {
+        let answered = asked_outside_at(&mut opened, "NOPE01", since);
+        let late = refused(Code::TooLate, "its window heard too late to answer");
+        assert_eq!(answered.try_recv(), Ok(late), "late, for no cell held");
+    }
+    // A node gone silent is asked all the same for a cell the
+    // window holds: the join opens it once the node answers.
+    opened.asked();
+    let silent = Told::Node(Heard::Silent);
+    opened.window.hear(silent).expect("it hears");
+    let answered = asks_outside(&mut opened, "MIRROR");
+    let opening = Ok(Ok(Came::Opening));
+    assert_eq!(answered.try_recv(), opening, "a held cell, its node silent");
+    assert_eq!(opened.asked(), ["join MIRROR"], "what the node was asked");
+}
+
+#[test]
+fn an_ask_from_outside_for_the_cell_shown_calls_off_one_an_ask_from_outside_began() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 15));
+    opened.until("ready");
+    // Read by the terminal before either ask was answered.
+    let before = Instant::now();
+    let answered = asks_outside(&mut opened, "MIRROR");
+    let opening = Ok(Ok(Came::Opening));
+    assert_eq!(answered.try_recv(), opening, "a cell it doesn't show");
+    assert_eq!(opened.asked(), ["join MIRROR"], "what the node was asked");
+    // Asked next for the cell it shows still, it says that one is
+    // shown: the mirror's join, answered after, must open nothing.
+    let answered = asks_outside(&mut opened, "GATE01");
+    let shown = Ok(Ok(Came::Shown));
+    assert_eq!(answered.try_recv(), shown, "the cell shown still");
+    assert_eq!(opened.window.opening, None, "the mirror opens still");
+    notes(&opened, &["shown from outside"]);
+    // No key of his called it off, so what he was typing as the
+    // two asks moved the window is nobody's to its end: an i among
+    // it would give the gate what follows.
+    let mode = |opened: &Opened| opened.window.modes.mode.clone();
+    opened.pressed_at(KeyCode::Char('i'), before);
+    assert_eq!(mode(&opened), Mode::Normal, "an i typed as it was left");
+    // Once he could have read the line, i gives the keys as anywhere.
+    let later = Instant::now() + Duration::from_secs(60);
+    opened.pressed_at(KeyCode::Char('i'), later);
+    assert_eq!(mode(&opened), Mode::Cell, "an i typed once he had read it");
+    let joins = joins(&opened, "MIRROR", "echo mirror; sleep 30");
+    opened.window.hear(joins).expect("it hears");
+    let on = &opened.window.cell.address;
+    assert_eq!(on, "GATE01", "a join called off was opened");
+}
+
+#[test]
+fn an_ask_from_outside_for_the_cell_shown_leaves_a_cell_his_own_key_is_opening() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 15));
+    opened.until("ready");
+    runs(&mut opened, "e MIRROR");
+    assert_eq!(opened.asked(), ["join MIRROR"], "what his command asked");
+    // A program asks for the cell shown still: it is shown, and
+    // what he asked for himself is no program's to call off.
+    let answered = asks_outside(&mut opened, "GATE01");
+    let shown = Ok(Ok(Came::Shown));
+    assert_eq!(answered.try_recv(), shown, "the cell shown still");
+    let his = Some("MIRROR".to_owned());
+    assert_eq!(opened.window.opening, his, "the cell he asked for");
+    opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+    opened.until("at MIRROR");
+    let on = &opened.window.cell.address;
+    assert_eq!(on, "MIRROR", "the cell his command opened");
+}
+
+#[test]
+fn an_ask_from_outside_for_a_session_that_ended_leaves_the_window_its_turn_to_another() {
+    // The rooms' session has ended for good, and the window turns
+    // to its other buffer, the gate, whose join is yet to answer.
+    let mut opened = on_rooms_that_end_with(0);
+    super::super::naming::falls_a_fourth_time(&mut opened);
+    assert_eq!(opened.asked(), ["join GATE01"], "the turn to the gate");
+    // Asked from outside for the rooms, which it shows until the
+    // gate comes: the turn is the window's own and goes on, where
+    // calling it off would end the window and its buffers with it.
+    let answered = asks_outside(&mut opened, "ROOMS1");
+    let shown = Ok(Ok(Came::Shown));
+    assert_eq!(answered.try_recv(), shown, "the cell shown still");
+    let turning = Some("GATE01".to_owned());
+    assert_eq!(opened.window.opening, turning, "the buffer it turns to");
+    opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+    opened.until("the gate again");
+    let on = &opened.window.cell.address;
+    assert_eq!(on, "GATE01", "the buffer it turned to");
+}
+
+// Two asks from outside inside one join's wait ended the window all
+// the same: the first, for another cell, made the turn's open its
+// own, and the second then called it off.
+#[test]
+fn two_asks_from_outside_as_the_window_turns_from_a_session_that_ended_leave_it_open() {
+    let mut opened = on_rooms_that_end_with(0);
+    super::super::naming::falls_a_fourth_time(&mut opened);
+    // A program asks for the gate, the very buffer it turns to: the
+    // open is that ask's now, and still all that keeps the window.
+    let answered = asks_outside(&mut opened, "GATE01");
+    let opening = Ok(Ok(Came::Opening));
+    assert_eq!(answered.try_recv(), opening, "the buffer it turns to");
+    // Asked next for the rooms, shown until the gate comes, it calls
+    // nothing off: with no open left the window would end.
+    let answered = asks_outside(&mut opened, "ROOMS1");
+    let shown = Ok(Ok(Came::Shown));
+    assert_eq!(answered.try_recv(), shown, "the cell shown still");
+    let turning = Some("GATE01".to_owned());
+    assert_eq!(opened.window.opening, turning, "the open that keeps it");
+    opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+    opened.until("the gate again");
+    let on = &opened.window.cell.address;
+    assert_eq!(on, "GATE01", "the buffer it came to");
+}
+
+#[test]
+fn a_window_s_record_says_what_an_ask_from_outside_made_of_it_as_its_caller_is_answered() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 15));
+    opened.until("ready");
+    let state = State::of("out-rec");
+    // Journals nowhere, so the case writes nothing to the journal of the
+    // session that runs it, and takes shows it lets drop: the ask below
+    // is handed to the window itself, never over the socket.
+    let served = crate::served::Served::silent(Some(&state.0), None);
+    opened.window.shows.serves(served.taking(drop));
+    let (answer, answered) = mpsc::channel();
+    let asked = door::Asked {
+        address: "MIRROR".to_owned(),
+        by: None,
+        at: Instant::now(),
+        answer,
+    };
+    // The window's answer alone, with nothing of what follows each
+    // thing it hears: a caller that reads the record as it is
+    // answered reads what it was just told.
+    opened.window.asked_from_outside(&asked);
+    let opening = Ok(Ok(Came::Opening));
+    assert_eq!(answered.try_recv(), opening, "what its caller is told");
+    let named = std::process::id().to_string();
+    let socket = state.0.join("portal/windows").join(named);
+    let mut caller = daemon_client::Client::connect(&socket);
+    let listed = caller.ask(&json!({"id": 7, "ask": "list", "kind": "window"}));
+    let opens = &listed["records"][0]["opening"];
+    assert_eq!(*opens, "MIRROR", "its record as it answered: {listed}");
+}

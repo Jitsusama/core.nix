@@ -28,7 +28,7 @@ const BUDGETS_VERSION: u64 = 1;
 /// How old open work's count may be and still be a reading of now: past
 /// this the Open Work page's own row says its count stopped coming
 /// (OpenWork.qml), the pass that writes it running each quarter hour.
-const OPEN_WORK_STALE_MS: i64 = 40 * 60 * 1000;
+pub const OPEN_WORK_STALE_MS: i64 = 40 * 60 * 1000;
 
 /// Receptors, by the state the node says of each (`receptor` records,
 /// mycelium's receptors.md): one `failing` is bad, one `off` is worth a
@@ -182,7 +182,11 @@ pub fn counted(head: Option<&Value>, count: &str) -> Option<usize> {
 /// `head:spec`): worth a look while any is, and never bad. All being in
 /// spec is known only where cadence read each of his readings that has
 /// a source (`read` of `of`), where it says how many it did: one whose
-/// source failed has no figure and drops out of `out` unsaid.
+/// source failed has no figure and drops out of `out` unsaid. Where
+/// each was read and none is out, and cadence says some readings are
+/// counted by nothing yet (`uncounted`, written as 0 too; one that is
+/// no count says nothing), the check says how many and no more: well,
+/// since none is out, and short of the whole, with cadence's phrase.
 #[must_use]
 pub fn spec(spoken: &Spoken, head: Option<&Value>) -> Option<Reading> {
     let out = counted(head, "out")?;
@@ -197,7 +201,21 @@ pub fn spec(spoken: &Spoken, head: Option<&Value>) -> Option<Reading> {
         (Some(read), Some(of)) => read == of,
         _ => !said_how_many,
     };
-    each_read.then(|| Reading::new(Health::Good, spoken.word("agents:health:spec/good")))
+    if !each_read || head.get("uncounted").is_some_and(|count| !count.is_u64()) {
+        return None;
+    }
+    let uncounted = head["uncounted"].as_u64().filter(|count| *count > 0);
+    let Some(uncounted) = uncounted.and_then(|count| usize::try_from(count).ok()) else {
+        let good = spoken.word("agents:health:spec/good");
+        return Some(Reading::new(Health::Good, good));
+    };
+    let count = spoken.whole(uncounted);
+    let said = spoken.say("agents:health:spec/uncounted", &[("count", &count)]);
+    let whole = crate::drawer::one_line(head["said"].as_str().unwrap_or_default());
+    Some(Reading {
+        short: Some(whole),
+        ..Reading::new(Health::Good, said)
+    })
 }
 
 /// How much open work should be moving with no live session on it, as
@@ -555,6 +573,41 @@ mod tests {
     }
 
     #[test]
+    fn spec_says_how_many_readings_nothing_counts_only_where_all_counted_are_in_spec() {
+        let spoken = spoken();
+        let whole = "all counted in spec, 3 not counted yet";
+        let head = |out: u64, read: u64, said: Value| {
+            let head = json!({"out": out, "read": read, "of": 5, "uncounted": 3,
+                "unread": false, "said": said});
+            super::spec(&spoken, Some(&head))
+        };
+        assert_eq!(
+            head(0, 5, json!(whole)),
+            Some(Reading {
+                short: Some(whole.to_owned()),
+                ..Reading::new(Health::Good, "3 not counted yet")
+            }),
+            "well, since none is out, in the launcher's words, with cadence's own phrase \
+             of the whole kept for its drawer"
+        );
+        assert_eq!(
+            head(0, 5, Value::Null).and_then(|reading| reading.short),
+            Some(String::new()),
+            "a headline with no words is still short of the whole"
+        );
+        assert_eq!(
+            head(2, 5, json!("2 out of spec")),
+            Some(Reading::new(Health::Watch, "2 out of spec")),
+            "what is out is said first, as cadence's own headline does"
+        );
+        assert_eq!(
+            head(0, 4, json!("4 of 5 read")),
+            None,
+            "and one that couldn't be read leaves the check unread, as it did"
+        );
+    }
+
+    #[test]
     fn spec_reads_cadences_own_count_of_what_is_out() {
         let spoken = spoken();
         let spec = |head: Value| super::spec(&spoken, Some(&head));
@@ -579,6 +632,11 @@ mod tests {
             "an older cadence says nothing of whether it was read"
         );
         assert_eq!(spec(json!({"unread": false})), None, "no count");
+        assert_eq!(
+            spec(json!({"out": 0, "read": 5, "of": 5, "uncounted": 0, "unread": false})),
+            Some(Reading::new(Health::Good, "all in spec")),
+            "cadence writes how many nothing counts where that is none too"
+        );
         let some =
             |out: u64, read: u64| json!({"out": out, "read": read, "of": 5, "unread": false});
         assert_eq!(

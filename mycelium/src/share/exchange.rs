@@ -47,6 +47,7 @@ use crate::node::document::{
 use crate::record::Intent;
 use crate::wire::Draft;
 
+mod emptied;
 mod ended_here;
 mod kept_word;
 mod made_here;
@@ -4119,6 +4120,10 @@ pub struct Exchange {
     /// this link, by quest and file, so another hash of it said and missed
     /// again isn't told again until a copy of it is taken.
     told_untrue: BTreeSet<(String, String)>,
+    /// What this link said of the files the other end, a worker,
+    /// held cut to nothing, each thing once a file
+    /// ([`emptied::Said`]).
+    cut_said: emptied::Said,
     /// The hash of the last copy of the other end's put beside this
     /// end's, and the name it is beside under, by quest and file, so one
     /// still beside isn't asked again though its text, read back, names
@@ -5121,7 +5126,6 @@ impl Exchange {
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
-        let left = pieces.left_or_none(STAGED_FOR, &other);
         Self {
             watch: Watch::new(places.scratch.clone(), places.quests.clone()),
             places,
@@ -5129,11 +5133,11 @@ impl Exchange {
             deleted_whole: SentDeleted::at_the_word_of(&other),
             // Boxed, so the talk a link holds is no larger for it.
             no_body: Box::new(SentNoBody::by(&other)),
+            left: pieces.left_or_none(STAGED_FOR, &other),
             other,
             told: BTreeMap::new(),
             findings: Vec::new(),
             pieces,
-            left,
             unsaid: BTreeMap::new(),
             too_large: BTreeMap::new(),
             handed: BTreeMap::new(),
@@ -5159,6 +5163,7 @@ impl Exchange {
             said_again: BTreeSet::new(),
             untrue: BTreeMap::new(),
             told_untrue: BTreeSet::new(),
+            cut_said: emptied::Said::default(),
             beside_as: BTreeMap::new(),
             apart_beside: BTreeMap::new(),
             unseen_said: BTreeSet::new(),
@@ -13172,11 +13177,6 @@ impl Exchange {
     /// stands where the other's only begins it ([`Whole::Stands`]), and
     /// the other's is taken where it is the longer. Anything else
     /// settles as it did.
-    ///
-    /// A worker's copy of a record's file that holds nothing is never
-    /// taken over one here that holds something
-    /// ([`Self::cut_to_nothing`]): it goes beside, as one written
-    /// apart does.
     fn read_settled(
         &self,
         settled: Settled,
@@ -13184,9 +13184,6 @@ impl Exchange {
         body: Option<&[u8]>,
         base: Option<&str>,
     ) -> io::Result<Whole> {
-        if matches!(settled, Settled::Take) && self.cut_to_nothing(quest, shared, body)? {
-            return Ok(Whole::As(Settled::Beside));
-        }
         let merge = match settled {
             Settled::Merge(merge) if self.settles() => merge,
             Settled::Beside if self.settles() => return Ok(appended(quest, shared, body)),
@@ -13225,32 +13222,6 @@ impl Exchange {
         })
     }
 
-    /// Whether `body`, a worker's copy of the record's file `shared`
-    /// that would be taken whole, holds nothing where this end's
-    /// holds something. A file cut to nothing loses what a deleted
-    /// one does, and a worker's deletion is never taken
-    /// ([`Self::may_write`]): on 10 December 2026, 58 of a worker's
-    /// copies, cut to nothing there after it had said it held this
-    /// end's, came home as its writing once it was given the quest
-    /// to write. It goes beside, so this end's stands and is said
-    /// newer, the worker takes it back, and the quest's sessions are
-    /// told of the copy as of any put beside: not where anything
-    /// that opens already stands beside the file under a name of
-    /// that worker's copies, whatever it holds. One a worker hands
-    /// over for
-    /// a carry is its own to write as it likes, and a file this end
-    /// holds empty or not at all loses nothing to an empty one.
-    fn cut_to_nothing(
-        &self,
-        quest: &Quest,
-        shared: &Shared,
-        body: Option<&[u8]>,
-    ) -> io::Result<bool> {
-        let empty =
-            self.worker && shared.place == Place::Record && body.is_some_and(<[u8]>::is_empty);
-        Ok(empty && quest.seen_of(shared)?.is_some_and(|seen| seen.len > 0))
-    }
-
     /// Keeps the journey of quest `id` taken whole from the other end,
     /// `text`, as the last both ends had: in `ledger` as ever, and for a
     /// worker as the one it holds on this link, under the hash of
@@ -13281,7 +13252,8 @@ impl Exchange {
     /// read ([`Self::read_settled`]), a worker's README taking no mark
     /// off ([`Self::keeping_mark`]) and none being written whose
     /// front matter would land open or whose first line a look
-    /// would read no end of ([`Self::keeping_front`]).
+    /// would read no end of ([`Self::keeping_front`]); but a worker's
+    /// copy cut to nothing is let be first ([`Self::letting_be`]).
     fn whole_of(
         &mut self,
         (id, key): (&str, &str),
@@ -13291,6 +13263,7 @@ impl Exchange {
         body: Option<&[u8]>,
     ) -> io::Result<Whole> {
         let settled = self.settled(shared, ours, theirs, (ledger, key));
+        let settled = self.letting_be((id, key), (quest, shared), settled, body)?;
         let base = self.journey_base(id, ledger);
         let whole = self.read_settled(settled, (quest, shared), body, base)?;
         let sent = (body, theirs.hash.as_deref());
@@ -13638,7 +13611,7 @@ impl Exchange {
             Whole::As(Settled::Merge(_) | Settled::Beside) if self.yields(&held, key) => None,
             Whole::As(Settled::Take) => {
                 self.ends_by_worker((id, key), &mut held, body)?;
-                let written = self.write_whole((id, key), (&quest, &shared), body, mode)?;
+                let written = self.take_over((id, key), (&quest, &shared), &held, (body, mode))?;
                 self.lands((id, key), (&quest, &shared), &mut held, body);
                 if is_journey(&shared) {
                     let text = body.map(|body| String::from_utf8_lossy(body).into_owned());
@@ -16259,6 +16232,7 @@ mod tests {
     use super::super::watch::HEARD_WITHIN;
     use rustix::io::Errno;
 
+    mod emptied_then_written;
     mod ended_unread;
     mod made_here;
     mod made_here_aside;
@@ -43284,15 +43258,14 @@ mod tests {
                 Some(grown.clone()),
                 "skiff's {path} stands, tern's holding nothing"
             );
-            assert_eq!(
-                skiff.read(&theirs_beside(path, "tern")).as_deref(),
-                Some(""),
-                "tern's is kept beside it, as any written apart is"
+            assert!(
+                none_beside(&skiff, path, "tern"),
+                "wanted no copy of tern's {path} laid beside skiff's"
             );
             assert_eq!(
-                tern.read(path),
-                Some(grown),
-                "and tern takes skiff's {path} back"
+                tern.read(path).as_deref(),
+                Some(""),
+                "wanted tern's {path} left as tern cut it, nothing laid over it"
             );
         }
     }
@@ -43303,8 +43276,8 @@ mod tests {
     // newer and the worker takes it; the worker's that went on from this
     // end's is taken, as before. F6, F22: a worker's emptied copy begins
     // every file, and was read as one this end had appended to, so what
-    // the worker took out came back with no copy and nobody told. It goes
-    // beside, as any other file written apart.
+    // the worker took out came back with no copy and nobody told. It is
+    // let be: this end's stands and nothing is laid over the worker's.
     #[test]
     fn a_workers_copy_that_only_begins_this_ends_takes_it_whole() {
         const NOTES: &str = "attachments/notes.md";
@@ -43328,19 +43301,21 @@ mod tests {
                 for _ in 0..4 {
                     talk(&mut near, &mut far);
                 }
+                let let_be = away.is_empty() && !home.is_empty();
+                let afar = if let_be { "" } else { both };
                 assert_eq!(
                     (
                         skiff.read(path).as_deref(),
                         far_machine.read(path).as_deref()
                     ),
-                    (Some(both), Some(both)),
-                    "skiff and {worker} hold one {path}, {worker} having written {away:?}"
+                    (Some(both), Some(afar)),
+                    "wanted skiff holding {both:?} of {path} and {worker} {afar:?}, {worker} \
+                     having written {away:?}"
                 );
-                let emptied = home.is_empty() || away.is_empty();
                 assert_eq!(
                     skiff.read(&theirs_beside(path, worker)).as_deref(),
-                    emptied.then_some(away),
-                    "only where either copy was emptied is {worker}'s kept beside skiff's"
+                    home.is_empty().then_some(away),
+                    "wanted {worker}'s kept beside skiff's only where skiff's was emptied"
                 );
                 // A worker whose name sorts first settles its own end as
                 // any node does, and keeps skiff's beside what it wrote.

@@ -178,26 +178,28 @@
         xdg.configHome = "/srv/kestrel";
       };
       # Every setting the harness reads from the home's own config alone,
-      # declared at once.
+      # declared at once and each turned off: an empty list, a null and
+      # a false each cross the module system here and nothing else is
+      # declared, so a module that dropped them before it judged would
+      # build the machine it should refuse.
       every = {
         workplace = {
-          hidden = [ { home = ".local/state/tideline/"; } ];
-          changeHost = "changes.shoal.example";
-          tokenCommand = [
-            "skiff"
-            "print-key"
-          ];
-          modelProxy = "https://models.tideline.example/apis";
+          hidden = [ ];
+          changeHost = null;
+          tokenCommand = null;
+          modelProxy = null;
         };
-        fence.repositoryHomes = [ "/srv/osprey" ];
-        work.nodeWordFrees = true;
+        fence.repositoryHomes = [ ];
+        work.nodeWordFrees = false;
       };
       everyName = map ownAlone.name ownAlone.rows;
       everyElsewhere = map (check: check.message) (refused (sectionsWith moved every));
       # Which of them a machine's settings declare, by the names its
-      # refusal would say: a null, a false and an empty list among them,
-      # which the home's own config would take as the setting turned off,
-      # and a section that is no set, which would take its every key.
+      # refusal would say: each turned on, and a null, a false and an
+      # empty list among them, which the home's own config would take as
+      # the setting turned off, and a section, or the sections, that are no set, which would take
+      # every key under them and are named in the keys' place, `rows`
+      # saying how many settings that counts.
       declares = [
         {
           what = "every one of them";
@@ -208,6 +210,29 @@
           what = "a change host alone";
           settings.sections.workplace.changeHost = "changes.shoal.example";
           names = [ "sections.workplace.changeHost" ];
+        }
+        {
+          what = "a key's command";
+          settings.sections.workplace.tokenCommand = [
+            "skiff"
+            "print-key"
+          ];
+          names = [ "sections.workplace.tokenCommand" ];
+        }
+        {
+          what = "a hidden place";
+          settings.sections.workplace.hidden = [ { home = ".local/state/tideline/"; } ];
+          names = [ "sections.workplace.hidden" ];
+        }
+        {
+          what = "a repository home";
+          settings.sections.fence.repositoryHomes = [ "/srv/shoal" ];
+          names = [ "sections.fence.repositoryHomes" ];
+        }
+        {
+          what = "a node's word of true";
+          settings.sections.work.nodeWordFrees = true;
+          names = [ "sections.work.nodeWordFrees" ];
         }
         {
           what = "a key's command of null";
@@ -237,12 +262,14 @@
         {
           what = "a work section of null";
           settings.sections.work = null;
-          names = [ "sections.work.nodeWordFrees" ];
+          names = [ "sections.work as no set" ];
+          rows = 1;
         }
         {
           what = "a workplace section that is a list";
           settings.sections.workplace = [ ];
-          names = lib.filter (lib.hasPrefix "sections.workplace.") everyName;
+          names = [ "sections.workplace as no set" ];
+          rows = 4;
         }
         {
           what = "another setting of the workplace";
@@ -257,7 +284,8 @@
         {
           what = "sections that are a list";
           settings.sections = [ ];
-          names = [ ];
+          names = [ "sections as no set" ];
+          rows = builtins.length ownAlone.rows;
         }
         {
           what = "nothing";
@@ -266,21 +294,84 @@
         }
       ];
       misdeclared = lib.filter (
-        case: map ownAlone.name (ownAlone.declared case.settings) != case.names
+        case:
+        ownAlone.names case.settings != case.names
+        || builtins.length (ownAlone.declared case.settings) != case.rows or (builtins.length case.names)
       ) declares;
-      # The refusal whole, for two settings turned off, which says what the
-      # home's own file goes on saying and no word of what a value would do.
-      turnedOff = ownAlone.refusal {
-        declared = ownAlone.declared {
-          sections = {
-            workplace.tokenCommand = null;
-            work.nodeWordFrees = false;
-          };
+      # Each of those machines is refused with its config home moved
+      # where it declares any, and never at the home's own.
+      refusedAt =
+        configHome: case:
+        ownAlone.refuses {
+          inherit (case) settings;
+          inherit configHome;
+          ownConfigHome = "/home/osprey/.config";
         };
+      misrefused = lib.filter (
+        case: refusedAt "/srv/kestrel" case != (case.names != [ ]) || refusedAt "/home/osprey/.config/" case
+      ) declares;
+      # The refusal whole, which says what the home's own file goes on
+      # saying and no word of what a value would do: for every setting,
+      # so each row's words are held in the list's order, and for a
+      # section that is no set, named in the place of a key nobody wrote.
+      worded = [
+        {
+          what = "every one of them";
+          settings.sections = every;
+          wanted = "jitsusama.pi.harness.settings declares sections.workplace.hidden, sections.workplace.changeHost, sections.workplace.tokenCommand, sections.workplace.modelProxy, sections.fence.repositoryHomes, sections.work.nodeWordFrees, which the harness reads from /home/osprey/.config/pi/agentic-harness.pi/config.json alone, and xdg.configHome is /srv/kestrel, where these settings are written. Nothing would read them there, so that file, as an earlier switch or a hand left it, and not this machine's settings, would go on saying the places hidden from fenced commands; the host a fence's token is minted for; the command a host resolves its key by; the base a real-model soak sends its requests to; the repository homes kept read-only outside the home folder; whether a node's word frees a tree outright. Leave xdg.configHome at /home/osprey/.config on this machine, or declare none of them and lay what each is to say in that file by hand, outside the fence.";
+        }
+        {
+          what = "a work section of null";
+          settings.sections.work = null;
+          wanted = "jitsusama.pi.harness.settings declares sections.work as no set, which the harness reads from /home/osprey/.config/pi/agentic-harness.pi/config.json alone, and xdg.configHome is /srv/kestrel, where these settings are written. Nothing would read them there, so that file, as an earlier switch or a hand left it, and not this machine's settings, would go on saying whether a node's word frees a tree outright. Leave xdg.configHome at /home/osprey/.config on this machine, or declare none of them and lay what each is to say in that file by hand, outside the fence.";
+        }
+      ];
+      wordsOf =
+        case:
+        ownAlone.refusal {
+          inherit (case) settings;
+          configHome = "/srv/kestrel";
+          ownConfigHome = "/home/osprey/.config";
+        };
+      misworded = lib.filter (case: wordsOf case != case.wanted) worded;
+      # Which config homes are the home's own: a closing stroke aside,
+      # and no other spelling.
+      homes = [
+        {
+          configHome = "/home/osprey/.config";
+          own = true;
+        }
+        {
+          configHome = "/home/osprey/.config/";
+          own = true;
+        }
+        {
+          configHome = "/home/osprey/.config//";
+          own = true;
+        }
+        {
+          configHome = "/home/osprey/.configs";
+          own = false;
+        }
+        {
+          configHome = "/home/osprey";
+          own = false;
+        }
+        {
+          configHome = "/srv/kestrel";
+          own = false;
+        }
+      ];
+      mishomed = lib.filter (
+        case: ownAlone.atOwn case.configHome "/home/osprey/.config" != case.own
+      ) homes;
+      # What the module is wanted to say of the machine that declares
+      # them all with its config home moved.
+      everyWanted = ownAlone.refusal {
+        settings.sections = every;
         configHome = "/srv/kestrel";
-        ownConfigHome = "/home/osprey/.config";
+        ownConfigHome = "${atHome.home.homeDirectory}/.config";
       };
-      turnedOffWanted = "jitsusama.pi.harness.settings declares sections.workplace.tokenCommand, sections.work.nodeWordFrees, which the harness reads from /home/osprey/.config/pi/agentic-harness.pi/config.json alone, and xdg.configHome is /srv/kestrel, where these settings are written. Nothing would read them there, so that file, as an earlier switch or a hand left it, and not this machine's settings, would go on saying the command a host resolves its key by; whether a node's word frees a tree outright. Leave xdg.configHome at /home/osprey/.config on this machine, or declare none of them and lay what each is to say in that file by hand, outside the fence.";
       refused = home: lib.filter (check: !check.assertion) home.assertions;
       # Each way the settings fail the shape, and the mend said for it.
       mends = [
@@ -339,8 +430,16 @@
       ];
       mismended = lib.filter (case: hidden.mend case.settings != case.mend) mends;
       # Every such setting declared in shape at the home's own config
-      # home, and another setting with the config home moved: both build.
-      atHome = sectionsWith { } every;
+      # home, spelt with a closing stroke, so a module that compared the
+      # two spellings itself would refuse it, and another setting with
+      # the config home moved: both build. A machine at the home's own
+      # as it is spelt unasked is `said`, refused once, for its shape.
+      atHome = sectionsWith (
+        { config, ... }:
+        {
+          xdg.configHome = "${config.home.homeDirectory}/.config/";
+        }
+      ) every;
       otherElsewhere = declaringWith moved { ownMachine = "tern"; };
       said = map (check: check.message) (
         refused (declaring {
@@ -372,30 +471,43 @@
       "The settings the harness reads from the home's own config alone are counted wrongly for a machine that declares: ${
         lib.concatMapStringsSep "; " (
           case:
-          "${case.what} (wanted [${lib.concatStringsSep ", " case.names}], counted [${
-            lib.concatMapStringsSep ", " ownAlone.name (ownAlone.declared case.settings)
-          }])"
+          "${case.what} (wanted [${lib.concatStringsSep ", " case.names}], named [${lib.concatStringsSep ", " (ownAlone.names case.settings)}], counting ${toString (builtins.length (ownAlone.declared case.settings))} settings where ${
+            toString (case.rows or (builtins.length case.names))
+          } were wanted)"
         ) misdeclared
-      }. Mend `declares` or `rows` in modules/pi/harness-own-alone.nix.";
-    assert lib.assertMsg (turnedOff == turnedOffWanted)
-      "A machine that turns two settings off with its config home moved is refused in other words than wanted: \"${turnedOff}\". Mend `refusal` or a row's `says` in modules/pi/harness-own-alone.nix, or the words wanted here.";
+      }. Mend `declaredBy` or `rows` in modules/pi/harness-own-alone.nix.";
+    assert lib.assertMsg (misrefused == [ ])
+      "A machine is refused, or built, against what it declares of the settings the harness reads from the home's own config alone, where it declares: ${
+        lib.concatMapStringsSep "; " (
+          case:
+          "${case.what} (with its config home moved wanted ${
+            lib.boolToString (case.names != [ ])
+          }, refused ${lib.boolToString (refusedAt "/srv/kestrel" case)}; at the home's own wanted false, refused ${lib.boolToString (refusedAt "/home/osprey/.config/" case)})"
+        ) misrefused
+      }. Mend `refuses` in modules/pi/harness-own-alone.nix.";
+    assert lib.assertMsg (misworded == [ ])
+      "A machine with its config home moved is refused in other words than wanted, where it declares: ${
+        lib.concatMapStringsSep "; " (case: "${case.what} (said \"${wordsOf case}\")") misworded
+      }. Mend `refusal` or a row's `says` in modules/pi/harness-own-alone.nix, or the words wanted here.";
+    assert lib.assertMsg (mishomed == [ ])
+      "A config home is taken wrongly as the home's own /home/osprey/.config, or as another: ${
+        lib.concatMapStringsSep "; " (
+          case: "${case.configHome} (wanted ${lib.boolToString case.own})"
+        ) mishomed
+      }. Mend `atOwn` in modules/pi/harness-own-alone.nix.";
+    assert lib.assertMsg (everyElsewhere == [ everyWanted ])
+      "A machine declaring every setting the harness reads from the home's own config alone, each turned off, with its config home elsewhere isn't refused once in harness-own-alone.nix's words for them all: wanted \"${everyWanted}\", said [${
+        lib.concatMapStringsSep ", " (said: "\"${said}\"") everyElsewhere
+      }]. Mend the second assertion in modules/pi/harness-settings.nix, which is to hand `refuses` and `refusal` the machine's settings and both config homes, untouched.";
 
     holds "pi-harness-hides-only-rows-it-reads"
-      "A machine declaring a hidden place out of shape builds (${toString (builtins.length said)} refusals, wanted one naming the shape), or one naming its list under a slipped key isn't told that slip's mend (${toString (builtins.length slipSaid)} refusals, wanted one ending by it), or one declaring every setting the harness reads from the home's own config alone with its config home elsewhere isn't refused once in harness-own-alone.nix's words for them all (${toString (builtins.length everyElsewhere)} refusals), or one declaring them all at its own config home is refused (${toString (builtins.length (refused atHome))}), or one declaring another setting with its config home elsewhere is (${toString (builtins.length (refused otherElsewhere))}), or one declaring none is (${toString (builtins.length (refused (account workstation)))}). Mend the two assertions in modules/pi/harness-settings.nix, whose first ends by hidden.mend of the settings and whose second says harness-own-alone.nix's refusal."
+      "A machine declaring a hidden place out of shape builds (${toString (builtins.length said)} refusals, wanted one naming the shape), or one naming its list under a slipped key isn't told that slip's mend (${toString (builtins.length slipSaid)} refusals, wanted one ending by it), or one declaring every setting the harness reads from the home's own config alone at its own config home, spelt with a closing stroke, is refused (${toString (builtins.length (refused atHome))}), or one declaring another setting with its config home elsewhere is (${toString (builtins.length (refused otherElsewhere))}), or one declaring none is (${toString (builtins.length (refused (account workstation)))}). Mend the two assertions in modules/pi/harness-settings.nix, whose first ends by hidden.mend of the settings and whose second says harness-own-alone.nix's refusal."
       (
         builtins.length said == 1
         && lib.hasInfix "a list of at most 16 rows" (lib.head said)
         && lib.hasSuffix "Declare sections.workplace.hidden in that shape, or leave it out." (lib.head said)
         && builtins.length slipSaid == 1
         && lib.hasSuffix "Name the list hidden, spelt so, in sections.workplace." (lib.head slipSaid)
-        &&
-          everyElsewhere == [
-            (ownAlone.refusal {
-              declared = ownAlone.rows;
-              configHome = "/srv/kestrel";
-              ownConfigHome = "${atHome.home.homeDirectory}/.config";
-            })
-          ]
         && refused atHome == [ ]
         && refused otherElsewhere == [ ]
         && refused (account workstation) == [ ]

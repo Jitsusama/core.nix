@@ -46,8 +46,7 @@ const BOWING = "puppyPlayBowing";
 // up as her walk rounds them (MarginCatWays.js), so no drawing shows for
 // less.
 function trot(cells) {
-    const pace = Math.min(Math.max(cells / (MarginCat.CRUISES / MarginCat.MS), MarginCat.AMBLES),
-        MarginCat.HURRIES);
+    const pace = MarginCat.pace(cells);
     const steps = MarginCat.STEPS;
     const stride = Math.min(Math.max(Math.ceil((pace * MarginCat.STRIDE_SECONDS) / steps - 1e-6),
         MarginCat.SHORTEST_STRIDE / steps), MarginCat.LONGEST_STRIDE / steps);
@@ -121,7 +120,8 @@ function frame(playing, t) {
     }
     const c = playing.cell;
     const p = (t - beat.begins) / (beat.ends - beat.begins);
-    const x = Posed.onCells(track.from + (track.to - track.from) * p, track.from, track.to, c);
+    const on = track.from + (track.to - track.from) * p;
+    const x = Posed.onCells(on, track.from, track.to, playing.grain ?? c);
     const near = playing.puppy.near;
     const coming = track.to === near && track.from !== near;
     const strides = cells => Math.floor(Math.max(cells, 0) / playing.puppy.stride + 1e-6);

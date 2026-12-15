@@ -3,6 +3,20 @@
 Tests of `../../exchange.rs` past those in its own `tests`, one file to
 an area, each a module of that `tests` that shares its helpers:
 
+- `emptied_then_written.rs`: what stands of a record's file a
+  worker's writer emptied and wrote after, the two ends talking
+  between the two. Home lets the empty copy be, laying nothing
+  beside its own and nothing over the worker's, and says so once;
+  a command that held the file open writes into the file its name
+  still reaches, though home's copy changed while it ran; and one
+  that opened the file anew for its write is taken as ever. What a
+  worker writes into a file it held cut takes the place of home's
+  copy only once that copy is kept in the node's own folder, which
+  the log says each time and the quest's sessions are told once a
+  link; a write into a file never held cut keeps nothing; where the
+  copy can't be kept nothing is written, and where the write fails
+  no copy stays; and what is kept so counts toward the size a
+  quest's kept files are held to.
 - `ended_unread.rs`: a quest whose ledger is there and can't be
   read, as text that is no ledger or as a folder at its name. Its
   README is taken to say nothing of the shared quest, as one whose

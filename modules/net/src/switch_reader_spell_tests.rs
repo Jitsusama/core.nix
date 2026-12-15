@@ -53,7 +53,7 @@ fn replayed(spell: Spell, rounds: &[Report]) -> (Spell, Vec<String>) {
 
 /// When the switch last answered in each test's story.
 const ANSWERED: u64 = 1_000;
-const HOUR: u64 = switch::SILENT_FOR;
+pub(super) const HOUR: u64 = switch::SILENT_FOR;
 
 #[test]
 fn a_silence_is_told_once_at_an_hour_with_when_it_last_answered() {
@@ -480,7 +480,7 @@ fn only_a_report_of_pages_unanswered_says_the_box_kept_and_the_address_read() {
     }
 }
 
-fn file(name: &str) -> Record {
+pub(super) fn file(name: &str) -> Record {
     let folder =
         std::env::temp_dir().join(format!("net-switch-spell-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
@@ -493,13 +493,17 @@ fn file(name: &str) -> Record {
 }
 
 /// The spell `path` keeps, read as a restarted reader reads it.
-fn restarted(path: &std::path::Path) -> Spelled {
+pub(super) fn restarted(path: &std::path::Path) -> Spelled {
     Spelled::read(Some(Record::named(path.to_path_buf(), "it", "saying it")))
 }
 
 /// The reader's report after `spelled` takes a round at home at `read_at`
 /// that found the switch `state`, and what the journal was told.
-fn taken(spelled: &mut Spelled, state: SourceState, read_at: u64) -> (Report, Vec<String>) {
+pub(super) fn taken(
+    spelled: &mut Spelled,
+    state: SourceState,
+    read_at: u64,
+) -> (Report, Vec<String>) {
     let mut said = round(state, read_at);
     let told = spelled.after(&mut said, true);
     (said, told)
@@ -620,7 +624,7 @@ fn a_reader_restarted_every_ten_minutes_tells_an_hour_of_its_rounds() {
 /// The file at `path` as a write leaves it: each write puts a new one in
 /// its place, so its inode tells a write that changed nothing from none.
 /// A second name holds each inode read, so no later write is given it.
-fn written(path: &std::path::Path) -> (u64, String) {
+pub(super) fn written(path: &std::path::Path) -> (u64, String) {
     use std::os::unix::fs::MetadataExt;
     let inode = fs::metadata(path).expect("the file is there").ino();
     let held = path.with_extension(inode.to_string());
@@ -652,9 +656,14 @@ fn a_signed_out_switch_or_rounds_away_write_the_spell_once() {
     for at in (0..=10 * 60).step_by(60) {
         taken(&mut spelled, Unreachable, at);
     }
+    let home = written(&path);
     let mut said = round(Unreachable, 11 * 60);
     spelled.after(&mut said, false);
     let left = written(&path);
+    assert_ne!(
+        left.0, home.0,
+        "the first round away didn't write that rounds are paused"
+    );
     for at in (12 * 60..=40 * 60).step_by(60) {
         spelled.after(&mut round(Unreachable, at), false);
     }
@@ -663,11 +672,13 @@ fn a_signed_out_switch_or_rounds_away_write_the_spell_once() {
         left,
         "rounds away, which add nothing, were written down past the first"
     );
-    let (said, _) = taken(&mut restarted(&path), Unreachable, 41 * 60);
+    // Within a gap of the last round heard at home, which a restart from
+    // the file that round left would add as heard.
+    let (said, _) = taken(&mut restarted(&path), Unreachable, 12 * 60);
     assert_eq!(
         said.silent_for,
         Some(10 * 60),
-        "a restart home after rounds away added time across them"
+        "a restart home after a round away added time across it"
     );
 }
 

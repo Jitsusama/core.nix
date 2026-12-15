@@ -246,6 +246,7 @@ in
     ];
     includes = [
       "modules/*/site/*.html"
+      "modules/net/home-site/*.html"
       "modules/call-under-load/page.html"
     ];
   };

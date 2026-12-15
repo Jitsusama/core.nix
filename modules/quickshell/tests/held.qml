@@ -808,6 +808,54 @@ QtObject {
             `${across.jumps.map(one => one.held.map(at => at.row.name).join("/")).join(" ")}; `
                 + `${across.last}`, "Agents/s2; null");
 
+        // A thing that says something new beside it is handed over made
+        // anew: the steps that list its key list it, the rows beside it
+        // and the steps that don't are the ones they were.
+        const clock = row("clock", "10:02");
+        const door = row("cells:here", "unread");
+        const busier = row("cells:here", "5 cells");
+        const stood = [{ row: row("machine", ""), rows: [clock, door] },
+            { row: door, rows: [clock] }, { row: row("bare", "") }];
+        const sided = Held.sided(stood, busier);
+        check("a row handed over anew takes the place of the one a step lists by its key",
+            [read(sided.slice(0, 2)), sided[0].rows[1] === busier, sided[0].rows[0] === clock,
+                sided[1] === stood[1], sided[2] === stood[2], stood[0].rows[1] === door]
+                .join(" "), "machine=[clock cells:here] cells:here=unread[clock] true true "
+                + "true true true");
+        check("and where no step lists one, nothing is made again",
+            [Held.sided(stood, row("elsewhere", "")), Held.sided([], busier)].map(String)
+                .join(" "), "null null");
+        const keyless = [{ row: row("answer", ""), rows: [{ name: "figure" }, clock] }];
+        check("nor is a row with no key handed into the place of the rows that have none",
+            [Held.sided(keyless, { name: "other" }), Held.sided(keyless, null),
+                Held.sided(keyless, undefined)].map(String).join(" "), "null null null");
+
+        // Ctrl+] on a row that lands keeps a way back only where its
+        // landing went somewhere: a door that reached no row of Agents
+        // answers false, and stays.
+        check("a landing that says it went nowhere is followed and keeps no way back; any "
+            + "other answer keeps one, as a row followed another way does",
+            [false, undefined, true, null, 0, ""]
+                .map(ran => Held.keepsWayBack(Held.ofLanding(ran)))
+                .concat([Held.keepsWayBack(true), !!Held.ofLanding(false)]).join(" "),
+            "false true true true true true true true");
+
+        // A row whose Return does an act holds it inside; a door holds none.
+        const talks = { key: "verb:talk" };
+        const through = { key: "cells:here:door", through: true };
+        const unheld = (one, inside) => Held.returnUnheld(one, inside);
+        check("a row whose Return does an act its step lacks is named, one whose step holds "
+            + "it isn't, nor one with no Return of its own",
+            [unheld({ returns: talks }, []), unheld({ returns: talks }, [{ key: "verb:pause" }]),
+                unheld({ returns: talks }, [{ key: "verb:pause" }, talks]), unheld({}, [])]
+                .join(" "), "true true false false");
+        check("a door's Return is the door going through, which no step holds or need",
+            unheld({ lands: true, returns: through }, []), false);
+        check("but only a door's own: a row that lands with an act for its Return, and one "
+            + "whose Return says it goes through though the row is no door, are still named",
+            [unheld({ lands: true, returns: talks }, []), unheld({ returns: through }, [])]
+                .join(" "), "true true");
+
         // The steps a chord drew for a kept place stand through its fill's
         // opening, which sets the same place at once; any other opening
         // empties what it finds, and one finding none has none to keep. With

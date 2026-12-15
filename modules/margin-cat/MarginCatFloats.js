@@ -13,6 +13,7 @@
 .import "MarginCatWays.js" as Ways
 .import "MarginCatFalls.js" as Falls
 .import "MarginCatLedges.js" as Ledges
+.import "MarginCatPosed.js" as Posed
 
 // The highest it leaps up, in its heights, as its routes do.
 const LEAPS_UP = Ledges.LEAPS_UP;
@@ -79,50 +80,6 @@ function clears(way, cols, at) {
     }
 }
 
-// The ledge of `cols` straight over `x`, all of its box on it, the
-// nearest above `y` and no more than `reach` above it: { x, y }, or null.
-function over(cols, x, y, reach) {
-    let found = null;
-    for (const column of cols) {
-        if (x < column.left - 0.5 || x + reach.wide > column.right + 0.5) {
-            continue;
-        }
-        for (const ledge of Routes.ledges(column, reach.at)) {
-            if (ledge.y < y - 1e-6 && y - ledge.y <= reach.up && (!found || ledge.y > found.y)) {
-                found = { x, y: ledge.y };
-            }
-        }
-    }
-    return found;
-}
-
-// The ledge of `cols` straight under `x`, all of its box on it, the
-// nearest below `y`, or else the floor, where the screen has one: { x, y },
-// or null. Without the floor, a floating window in front of windows
-// taller than it had no side to climb, and the cat climbed the gap behind
-// it, through its face (the GPU rig, 2026-11-14).
-function below(cols, x, y, at) {
-    let near = null;
-    for (const column of cols) {
-        if (x < column.left - 0.5 || x + at.wide > column.right + 0.5) {
-            continue;
-        }
-        for (const ledge of Routes.ledges(column, at)) {
-            if (ledge.y > y + 1e-6 && (!near || ledge.y < near.y)) {
-                near = { x, y: ledge.y };
-            }
-        }
-    }
-    return near ?? (at.height === undefined ? null : { x, y: Routes.floor(at) });
-}
-
-// Where the cat stands at either end of each column's top. Qt's engine
-// has no flatMap, so they are gathered with reduce.
-function tops(cols, at) {
-    return cols.reduce((found, column) =>
-        found.concat([column.left, column.right - at.wide]), []);
-}
-
 // Off the floating window it stands on, or the one closed from under it
 // (`at.floated`, as they were), before it sets off for `to` on another
 // window: straight up onto the nearest ledge over its top within a leap,
@@ -149,11 +106,11 @@ function off(way, cols, to, at) {
         return true;
     };
     const reach = { wide: at.wide, at, up: LEAPS_UP * at.tall };
-    const xs = closed ? [way.x] : tops(cols, at).concat([way.x])
+    const xs = closed ? [way.x] : Ledges.tops(cols, at).concat([way.x])
         .map(x => Math.min(Math.max(x, from.left), from.right - at.wide));
     let up = null;
     for (const x of xs) {
-        const ledge = over(cols, x, way.y, reach);
+        const ledge = Ledges.over(cols, x, way.y, reach);
         if (ledge && (!up || Math.abs(x - way.x) < Math.abs(up.x - way.x))) {
             up = ledge;
         }
@@ -218,7 +175,7 @@ function drops(way, cols, at) {
     falls(way, { x: way.x, y: ground.y });
     Ways.holds(way, "lands", MarginCat.LANDS);
     if (ground.kind === "floor") {
-        Ways.holds(way, "shakes", Falls.SHAKES);
+        Falls.shakes(way);
     }
 }
 
@@ -264,9 +221,9 @@ function onto(from, to, cols, at) {
     }
     const y = Routes.stands(it.top, at);
     const all = { wide: at.wide, at, up: Infinity };
-    const xs = [to.x].concat(tops(cols, at))
+    const xs = [to.x].concat(Ledges.tops(cols, at))
         .map(x => Math.min(Math.max(x, it.left), it.right - at.wide));
-    const above = xs.map(x => over(cols, x, y, all)).filter(one => one !== null);
+    const above = xs.map(x => Ledges.over(cols, x, y, all)).filter(one => one !== null);
     if (above.length > 0) {
         const near = above.reduce((most, one) =>
             Math.abs(one.x - to.x) < Math.abs(most.x - to.x) ? one : most);
@@ -274,7 +231,7 @@ function onto(from, to, cols, at) {
     }
     const sides = [-1, 1].map(side => ({ side, x: side < 0 ? it.left - at.wide : it.right }))
         .filter(one => Routes.onScreen(one.x, at))
-        .map(one => Object.assign(one, { ledge: below(cols, one.x, y, at) }))
+        .map(one => Object.assign(one, { ledge: Ledges.below(cols, one.x, y, at) }))
         .filter(one => one.ledge !== null)
         .sort((one, other) => Math.abs(one.x - from.x) - Math.abs(other.x - from.x));
     const leaps = sides.find(one => one.ledge.y - y <= LEAPS_UP * at.tall);
@@ -287,11 +244,15 @@ function onto(from, to, cols, at) {
 
 // From `way.via`, where it's come to, onto the floating window and along
 // its top to its seat: dropped, landing crouched, a beat longer from past
-// a leap's height; leapt up beside its edge, then over it; or climbed and
-// over its edge. A leap that went across as it rose cut over the corner
-// of its face for 230 ms, drawn over the tiled windows there (VKCF3Z
-// 4125043c: never over the floating window's own face).
-function lands(way, plan) {
+// a leap's height; leapt up beside its edge, then over it (springs()); or
+// climbed and over its edge. A leap that went across as it rose cut over
+// the corner of its face for 230 ms, drawn over the tiled windows there
+// (VKCF3Z 4125043c: never over the floating window's own face). Its side
+// she climbs as she does a tiled window's: she rears to it in the drawings
+// that round a corner (Posed.rounds), out of her walk where `strides` says
+// she came to it in her stride (MarginCatPaths.js's), and comes over its top
+// nose first at her pace, facing along it, to land only where she stops.
+function lands(way, plan, strides) {
     const at = way.at;
     const it = plan.float;
     const began = way.legs.length;
@@ -313,22 +274,31 @@ function lands(way, plan) {
             walks(way, way.x, y);
             Ways.goes(way, edge, y);
         } else if (plan.how === "leaps") {
-            Ways.holds(way, "crouches", MarginCat.CROUCHES);
-            Ways.leap(way, { x: way.x, y: it.top - at.tall }, RISES);
-            Ways.leap(way, { x: edge, y }, RISES / 2, "over");
-            Ways.holds(way, "lands", MarginCat.LANDS);
+            springs(way, { x: way.x, y: it.top - at.tall }, { x: edge, y });
         } else {
             // Climbed no higher than the screen shows, where it would
             // climb on the spot, and over its edge within its walk there.
             const top = it.top - at.tall;
+            const last = () => way.legs[way.legs.length - 1];
+            const strode = strides(way);
             Ways.clings(way, plan.side, -1);
+            const [level, sided] = Posed.rounds(-plan.side, way, true);
+            if (way.y - at.tall / 2 > top && way.y > 0) {
+                Ways.leap(way, { x: way.x, y: way.y - at.tall / 2 }, 0, "rears");
+                Object.assign(last(), { stages: [level, level, sided], flows: strode });
+            }
             Ways.climb(way, { rows: [it] }, Math.max(top, Math.min(way.y, 0)), RISES);
             way.y = Math.min(way.y, top);
-            Ways.clings(way, plan.side, 1);
             if (y < 0) {
+                Ways.clings(way, plan.side, 1);
                 walks(way, edge, y);
             } else {
+                const hauls = strides(way);
+                const crossed = (Math.abs(edge - way.x) + Math.abs(y - way.y)) / at.cell;
+                Object.assign(way, { facing: -plan.side, turn: 0 });
                 Ways.leap(way, { x: edge, y }, RISES / 2, "over");
+                Object.assign(last(), { stages: [sided, level] },
+                    hauls ? { flows: true, paced: true, crossed } : {});
                 Ways.holds(way, "lands", MarginCat.LANDS);
             }
         }
@@ -342,6 +312,20 @@ function lands(way, plan) {
     // Over the tiled windows the whole way on, in front of them
     // (MarginCat.above).
     aboard(way, began);
+}
+
+// Crouched beside a floating window's edge she springs straight up it till her paws are
+// level with its top (`via`) and comes over onto it (`landing`) in the one leap: stretched
+// as she rises, tucked over its corner and reaching down onto its top, where she lands, and
+// never stretched a second time in the air (Joel, 2026-12-15: "we need to make sure that
+// jumping on to any surface makes sense too").
+function springs(way, via, landing) {
+    Ways.holds(way, "crouches", MarginCat.CROUCHES);
+    Ways.leap(way, via, RISES);
+    Ways.leap(way, landing, RISES / 2, "over");
+    way.legs[way.legs.length - 1].stages = ["tucked", "falling"]
+        .map(pose => ({ pose, facing: way.facing, turn: 0 }));
+    Ways.holds(way, "lands", MarginCat.LANDS);
 }
 
 // Whether `way` to `to` is STEPS cells up or down or less as the screen
@@ -467,13 +451,8 @@ function follows(way, stop, now) {
         walks(way, stop.via.x, stop.how === "leapsOn" ? landing.y : stop.via.y);
         walks(way, landing.x, landing.y);
     } else if (stop.how === "leapsOn") {
-        // Straight up beside its edge till its paws are level with its
-        // top, and over, as lands() leaps on.
         way.facing = -stop.side;
-        Ways.holds(way, "crouches", MarginCat.CROUCHES);
-        Ways.leap(way, stop.via, RISES);
-        Ways.leap(way, landing, RISES / 2, "over");
-        Ways.holds(way, "lands", MarginCat.LANDS);
+        springs(way, stop.via, landing);
     } else if (stop.how === "hopsOff" && cramped(way, stop.via, RISES / 2, at)) {
         // No room over it for a hop: off its end, and dropped.
         way.facing = Math.sign(stop.via.x - way.x) || way.facing;

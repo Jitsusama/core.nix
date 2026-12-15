@@ -161,6 +161,11 @@ fn write_heard(
 pub struct Answered {
     pub sessions: bool,
     pub carries: bool,
+    /// Whether the sessions' list was a reading as its watch last went
+    /// away: the last word of it, which a place that keeps its rows
+    /// while the node is away may go on saying, and a list never read
+    /// has none of.
+    pub sessions_left: bool,
 }
 
 /// What each source last said.

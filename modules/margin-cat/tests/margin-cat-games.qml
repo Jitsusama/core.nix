@@ -178,7 +178,19 @@ QtObject {
                 last("watches").yarn.turn, at(beat("crouches").begins).yarn.pose],
             [[3, 2, 1], 0, "yarn"]);
         expect("a bat sends it seven cells on",
-            [at(beat("bats").begins).pose, last("watches").yarn.x], ["battingLeft", 117]);
+            [last("bats").pose, last("watches").yarn.x], ["battingLeft", 117]);
+        // Her eye is on it, her face turned to it and her tail's tip twitching; her bat brings
+        // her paw up, through and out low, and she sets it down as she watches the yarn go,
+        // and after she's pinned it (Joel, 2026-12-15: "the batting does not look like her
+        // paw is attached to her"; 2026-12-14: "action in every part of her body").
+        const drawnIn = name => during(played, name).map(frame => frame.drawing)
+            .filter((drawing, i, them) => i === 0 || drawing !== them[i - 1]);
+        expect("eyeing her yarn her face is turned to it and her tail's tip twitches",
+            drawnIn("eyes"), ["eyeing", "eyeingSwish", "eyeing", "eyeingSwish"]);
+        expect("her bat brings her paw up, through and out low, and she sets it down after",
+            [drawnIn("bats"), drawnIn("watches").slice(0, 2), drawnIn("sends").slice(0, 2)],
+            [["pawRaised", "battingMid", "battingLeft"], ["pawRaised", "lookingAbout"],
+                ["pawRaised", "sitting"]]);
         expect("it crouches a cell back",
             [at(beat("crouches").begins).pose, last("crouches").x], ["pouncing", 99]);
         const wiggling = played.beats.filter(each => each.name === "wiggles");
@@ -204,6 +216,14 @@ QtObject {
         expect("the cat and the yarn each move in whole cells",
             all.every(frame => Number.isInteger(frame.x) && Number.isInteger(frame.y)
                 && Number.isInteger(frame.yarn.x)), true);
+        // Half a cell where the screen says her drawing's pixels (Joel, 2026-12-15: "i want to
+        // make sure we have a good amount of frames").
+        const fine = frames(Games.play("yarn", Seated.sat({ grain: 0.5 })));
+        const halves = pick => fine.map(frame => pick(frame) * 2);
+        expect("and by her drawing's pixels, half a cell, where her screen says them",
+            [halves(frame => frame.x), halves(frame => frame.yarn.x)]
+                .map(all => [all.every(Number.isInteger), all.some(x => x % 2 !== 0)]),
+            [[true, true], [true, true]]);
         expect("no drawing of either shows for less than two frames at 60 Hz",
             [shortest(all, frame => frame.pose) >= 33,
                 shortest(all, frame => frame.yarn.pose) >= 33], [true, true]);
@@ -434,7 +454,13 @@ QtObject {
         expect("she turns half round out of her watch to walk up to it, and into her bat",
             [drawnAt(walks.begins - 67), drawnAt(walks.begins - 66), drawnAt(walks.begins - 1),
                 drawnAt(walks.ends), drawnAt(walks.ends + 65), drawnAt(walks.ends + 66)],
-            ["earFlick", "halfTurned", "halfTurned", "halfTurned", "halfTurned", "battingLeft"]);
+            ["earFlick", "halfTurned", "halfTurned", "halfTurned", "halfTurned", "pawRaised"]);
+        const swung = frames(played).filter(frame => frame.beat === "bats")
+            .map(frame => frame.drawing);
+        expect("and half turned first she still swings through each of her bat's drawings",
+            ["pawRaised", "battingMid", "battingLeft"]
+                .map(drawing => swung.filter(one => one === drawing).length >= 33),
+            [true, true, true]);
         expect("two cells short of it, and the bat sends it three more",
             [played.to, rested(played), at(played, played.ends).done],
             [{ x: 104, y: 20 }, 117, true]);

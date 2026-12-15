@@ -245,8 +245,11 @@ fn a_window_answers_each_show_of_the_contract_s_as_the_example_says_it() {
                 let _ = asked.answer.send(came);
             }
         };
+        // A full window holds its shows for the replay, however
+        // slow the builder: none ends at the door's five seconds.
         let patience = match when {
             Some("window-slow") => SLOW,
+            Some("window-busy") => HELD,
             _ => door::PATIENCE,
         };
         let state = State::of(&format!("s{at}"));

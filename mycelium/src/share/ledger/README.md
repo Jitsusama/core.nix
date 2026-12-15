@@ -10,6 +10,9 @@ What `../ledger.rs` keeps in files of their own:
   machine's ledgers.
 - `stamp.rs`: what tells one written ledger's file from another
   without reading it.
+- `workers.rs`: what a worker given a quest says it holds of this
+  machine's copies: which copy its next write is built on, and
+  which file it holds cut to nothing.
 - `stopped.rs`: what is kept of a quest as its sharing stops here,
   its README's state and every other file's of its record, and what
   a quest shared again starts each from.

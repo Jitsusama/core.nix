@@ -45,7 +45,7 @@ fn unasked() -> String {
 
 /// The moment `secs` after `from`, the thread having read `megabytes` by
 /// then, with nothing else the kernel would count.
-fn mark(from: Instant, secs: u64, megabytes: u64) -> Mark {
+pub(super) fn mark(from: Instant, secs: u64, megabytes: u64) -> Mark {
     Mark {
         at: from + Duration::from_secs(secs),
         used: Used {

@@ -43,6 +43,8 @@
   # For You's rows taken out and the asks put off are each written by it.
   "Kept.js"
   "Mending.js"
+  # When Daemon.qml tries a link again that reached nothing.
+  "Tries.js"
   "Watchers.qml"
   "launcher/Provider.qml"
   "launcher/Member.js"
@@ -119,6 +121,7 @@
   "launcher/Moved.js"
   "launcher/Beneath.js"
   "launcher/Found.js"
+  "launcher/FirstRead.js"
   "launcher/NeedsYou.js"
   "launcher/Lately.js"
   "Drafts.qml"

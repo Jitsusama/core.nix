@@ -14,14 +14,15 @@
 # again as git writes, for the local sites' Code page (src/serve.rs says
 # how).
 #
-# Each refresh also says to the machine's realm, as its GitHub receptor, how
-# many open changes the owners declared for that realm hold, how many ask
-# the declared login's review and which, each as owner/name#N, followed by
-# @login where a person's account wrote it, which a mycelium from #1257 on
-# takes. A sound read names those owners too, so mycelium can clear what it
-# kept; a failed read names neither (src/receptor.rs). The declared login
-# and the owners come from here alone, never from a file repos reads, and a
-# machine declaring no realm or no login says nothing.
+# Each refresh also says to the machine's realm, as its GitHub receptor,
+# how many open changes the owners declared for that realm hold, how many
+# ask the declared login's review, or a declared team's, and which, each
+# as owner/name#N, followed by @login where a person's account wrote it,
+# which a mycelium from #1257 on takes. A sound read names those owners
+# too, so mycelium can clear what it kept; a failed read names neither
+# (src/receptor.rs). The declared login, teams and owners come from here
+# alone, never from a file repos reads, and a machine declaring no realm
+# or no login says nothing.
 { mycelium }:
 {
   config,
@@ -36,6 +37,7 @@ let
     throughGh
     receptorLogin
     receptorOwners
+    receptorTeams
     ;
   realm = config.jitsusama.mycelium.realm or null;
   # What the refresh's unit gives it to say the receptor with, set in the
@@ -47,12 +49,18 @@ let
   myceliumProgram = lib.getExe mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
   owner = lib.types.strMatching "[A-Za-z0-9._-]+";
   owned = name: owners: "${name}=${lib.concatStringsSep "," owners}";
-  receptor = lib.optionals (realm != null && receptorLogin != null) [
-    "MYCELIUM=${myceliumProgram}"
-    "MYCELIUM_REALM=${realm}"
-    "REPOS_RECEPTOR_LOGIN=${receptorLogin}"
-    "REPOS_RECEPTOR_OWNERS=${lib.concatStringsSep ";" (lib.mapAttrsToList owned receptorOwners)}"
-  ];
+  teams = lib.concatStringsSep "," receptorTeams;
+  # The teams, joined by ',' into one word as well, are given only where
+  # one is declared.
+  receptor = lib.optionals (realm != null && receptorLogin != null) (
+    [
+      "MYCELIUM=${myceliumProgram}"
+      "MYCELIUM_REALM=${realm}"
+      "REPOS_RECEPTOR_LOGIN=${receptorLogin}"
+      "REPOS_RECEPTOR_OWNERS=${lib.concatStringsSep ";" (lib.mapAttrsToList owned receptorOwners)}"
+    ]
+    ++ lib.optional (receptorTeams != [ ]) "REPOS_RECEPTOR_TEAMS=${teams}"
+  );
   # The command's settings, as defaults a caller may still set for one
   # run. gh is named only where a machine lists repositories for it, so
   # it's never asked elsewhere.
@@ -128,6 +136,21 @@ in
       brings this in (`systemctl --user restart` of the realm's node,
       which drains first), or its feeding of GitHub's changes stands
       still until its next start.
+    '';
+  };
+
+  options.jitsusama.repos.receptorTeams = lib.mkOption {
+    type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9](-?[A-Za-z0-9])*/[A-Za-z0-9._-]+");
+    default = [ ];
+    example = [ "some-company/some-team" ];
+    description = ''
+      The GitHub teams, each as its organisation's login and its slug,
+      whose asked reviews the GitHub receptor counts and names to
+      mycelium as it does the declared login's, as GitHub matches them,
+      case aside. A change asking one of them is fed to a desk as one
+      asking the login. None by default, and the receptor then counts
+      only reviews asked of the login. Where GitHub won't name a team to
+      the App's token, its asks go uncounted, as with none declared.
     '';
   };
 

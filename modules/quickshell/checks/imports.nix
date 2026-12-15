@@ -25,6 +25,7 @@
   "Daemon.qml" = [
     "Hearing.js"
     "Mending.js"
+    "Tries.js"
   ];
   "Devices.js" = [ "Crossing.js" ];
   "Drafts.qml" = [
@@ -240,6 +241,7 @@
   ];
   "launcher/Doors.qml" = [
     "launcher/Doors.js"
+    "launcher/MeshAddress.js"
     "launcher/ReadyRows.js"
   ];
   "launcher/DrawerSaid.js" = [
@@ -445,6 +447,7 @@
     "launcher/ActForms.js"
     "launcher/ActsSaid.js"
     "launcher/Beneath.js"
+    "launcher/FirstRead.js"
     "launcher/Found.js"
     "launcher/KeysServed.js"
     "launcher/Moved.js"
