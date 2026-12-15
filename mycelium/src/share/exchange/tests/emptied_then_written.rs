@@ -1,7 +1,14 @@
 //! What stands of a record's file a worker's writer emptied and
-//! wrote after, while the two ends talked between the two.
+//! wrote after, while the two ends talked between the two: home
+//! lets the worker's empty copy be, laying nothing beside its own
+//! and nothing over the worker's, so a writer that holds the file
+//! open writes into the file its name still reaches.
+
+use std::io::Write as _;
 
 use super::*;
+
+const NEWER: &str = "what home wrote meanwhile\n";
 
 const NOTES: &str = "attachments/notes.md";
 const BEFORE: &str = "the last run's output\n";
@@ -49,5 +56,124 @@ fn a_file_a_worker_makes_empty_where_home_holds_none_is_taken() {
         skiff.read(MADE).as_deref(),
         Some(""),
         "wanted the empty file tern made taken by skiff, which held none of that name"
+    );
+}
+
+/// Runs on tern a command whose output, [`AFTER`], goes into
+/// [`NOTES`]: the file is emptied and held open as a shell does,
+/// the two ends talk while the command runs, it writes and ends,
+/// and they talk again. Answers what tern's file read while the
+/// command ran and as it had written.
+fn ran_into_the_file(
+    tern: &Machine,
+    near: &mut Exchange,
+    far: &mut Exchange,
+) -> (Option<String>, Option<String>) {
+    let held = tern.places.quests.join(QUEST).join(NOTES);
+    let mut writer = fs::File::create(held).expect("the file emptied and held open");
+    talked_out(near, far);
+    let meanwhile = tern.read(NOTES);
+    writer
+        .write_all(AFTER.as_bytes())
+        .expect("the command writes");
+    drop(writer);
+    let written = tern.read(NOTES);
+    talked_out(near, far);
+    (meanwhile, written)
+}
+
+// A command whose output goes into a file empties the file as it
+// begins and holds it open until it ends. A copy laid over the name
+// while it runs lands by a rename, and what the command then writes
+// goes into a file no name reaches: so nothing is laid there, and
+// the output stands on tern and comes home.
+#[test]
+fn what_a_command_writes_into_a_file_it_emptied_and_held_open_stands() {
+    let (skiff, tern, mut near, mut far) = both_holding_the_last_run();
+    let (meanwhile, written) = ran_into_the_file(&tern, &mut near, &mut far);
+    assert_eq!(
+        (
+            meanwhile.as_deref(),
+            written.as_deref(),
+            tern.read(NOTES).as_deref(),
+            skiff.read(NOTES).as_deref()
+        ),
+        (Some(""), Some(AFTER), Some(AFTER), Some(AFTER)),
+        "wanted tern's file empty while the command ran, then the command's output on \
+         tern as it wrote, on tern after the two talked, and on skiff"
+    );
+}
+
+// The same command, home's copy changing while it runs: nothing of
+// home's is laid over the name either. The command's output, built
+// on the copy home held before, is then one written apart: home's
+// stands, the output is kept beside it, and only then does tern
+// take home's.
+#[test]
+fn what_a_command_writes_stands_though_homes_copy_changed_while_it_ran() {
+    let (skiff, tern, mut near, mut far) = both_holding_the_last_run();
+    skiff.write(NOTES, NEWER);
+    let (meanwhile, written) = ran_into_the_file(&tern, &mut near, &mut far);
+    assert_eq!(
+        (meanwhile.as_deref(), written.as_deref()),
+        (Some(""), Some(AFTER)),
+        "wanted tern's file empty while the command ran and its output there as it wrote"
+    );
+    assert_eq!(
+        (
+            skiff.read(NOTES).as_deref(),
+            skiff.read(&theirs_beside(NOTES, "tern")).as_deref(),
+            tern.read(NOTES).as_deref()
+        ),
+        (Some(NEWER), Some(AFTER), Some(NEWER)),
+        "wanted home's newer copy standing, the command's output kept beside it, and \
+         tern holding home's once its own was kept"
+    );
+}
+
+// What home does with the empty copy itself: nothing is written,
+// nothing is laid beside, nothing goes back, and its log says so
+// once.
+#[test]
+fn a_workers_copy_cut_to_nothing_is_let_be_and_said_once() {
+    let (skiff, tern, mut near, mut far) = both_holding_the_last_run();
+    tern.write(NOTES, "");
+    talked_out(&mut near, &mut far);
+    assert_eq!(
+        (skiff.read(NOTES).as_deref(), tern.read(NOTES).as_deref()),
+        (Some(BEFORE), Some("")),
+        "wanted skiff's copy standing and tern's left as tern cut it"
+    );
+    assert!(
+        none_beside(&skiff, NOTES, "tern"),
+        "wanted no copy of tern's laid beside skiff's"
+    );
+    let said = crate::lines::said_holding("cut to nothing");
+    let line = format!(
+        "left record/{NOTES} of {QUEST} as tern, a worker given it to write, holds it, \
+         cut to nothing: this machine's copy stands, nothing is laid over the worker's, \
+         and what it next writes there is taken"
+    );
+    assert_eq!(
+        said,
+        [line.as_str()],
+        "wanted the log told once, in these words"
+    );
+
+    // Written and cut again on the same link: taken, let be, and
+    // the log told nothing more of that file.
+    tern.write(NOTES, AFTER);
+    talked_out(&mut near, &mut far);
+    tern.write(NOTES, "");
+    talked_out(&mut near, &mut far);
+    assert_eq!(
+        (skiff.read(NOTES).as_deref(), tern.read(NOTES).as_deref()),
+        (Some(AFTER), Some("")),
+        "wanted what tern wrote between taken, and its second emptying let be"
+    );
+    assert_eq!(
+        crate::lines::said_holding("cut to nothing"),
+        [line],
+        "wanted the log told once a link of one file, however often it is cut"
     );
 }

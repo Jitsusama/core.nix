@@ -43285,15 +43285,14 @@ mod tests {
                 Some(grown.clone()),
                 "skiff's {path} stands, tern's holding nothing"
             );
-            assert_eq!(
-                skiff.read(&theirs_beside(path, "tern")).as_deref(),
-                Some(""),
-                "tern's is kept beside it, as any written apart is"
+            assert!(
+                none_beside(&skiff, path, "tern"),
+                "wanted no copy of tern's {path} laid beside skiff's"
             );
             assert_eq!(
-                tern.read(path),
-                Some(grown),
-                "and tern takes skiff's {path} back"
+                tern.read(path).as_deref(),
+                Some(""),
+                "wanted tern's {path} left as tern cut it, nothing laid over it"
             );
         }
     }
@@ -43304,8 +43303,8 @@ mod tests {
     // newer and the worker takes it; the worker's that went on from this
     // end's is taken, as before. F6, F22: a worker's emptied copy begins
     // every file, and was read as one this end had appended to, so what
-    // the worker took out came back with no copy and nobody told. It goes
-    // beside, as any other file written apart.
+    // the worker took out came back with no copy and nobody told. It is
+    // let be: this end's stands and nothing is laid over the worker's.
     #[test]
     fn a_workers_copy_that_only_begins_this_ends_takes_it_whole() {
         const NOTES: &str = "attachments/notes.md";
@@ -43329,19 +43328,21 @@ mod tests {
                 for _ in 0..4 {
                     talk(&mut near, &mut far);
                 }
+                let let_be = away.is_empty() && !home.is_empty();
+                let afar = if let_be { "" } else { both };
                 assert_eq!(
                     (
                         skiff.read(path).as_deref(),
                         far_machine.read(path).as_deref()
                     ),
-                    (Some(both), Some(both)),
-                    "skiff and {worker} hold one {path}, {worker} having written {away:?}"
+                    (Some(both), Some(afar)),
+                    "wanted skiff holding {both:?} of {path} and {worker} {afar:?}, {worker} \
+                     having written {away:?}"
                 );
-                let emptied = home.is_empty() || away.is_empty();
                 assert_eq!(
                     skiff.read(&theirs_beside(path, worker)).as_deref(),
-                    emptied.then_some(away),
-                    "only where either copy was emptied is {worker}'s kept beside skiff's"
+                    home.is_empty().then_some(away),
+                    "wanted {worker}'s kept beside skiff's only where skiff's was emptied"
                 );
                 // A worker whose name sorts first settles its own end as
                 // any node does, and keeps skiff's beside what it wrote.
