@@ -25,9 +25,11 @@ path.
 moved, `../tests/empties-a-machine-asks.sh` to whom it asks and where it
 lands them, `../tests/empties-a-machine-arrives.sh` to what it makes of an
 arrival under way, `../tests/empties-a-machine-brings.sh` to what it says a
-carry brought of a session's scratch and
+carry brought of a session's scratch,
 `../tests/empties-a-machine-keeps.sh` to what it keeps of what stayed and
-says of letting the machine go, each on
+says of letting the machine go and
+`../tests/empties-a-machine-again.sh` to how it goes round its sessions
+again, each on
 `../tests/empties-a-machine-kit.sh` with a stand-in `mycelium`,
 `../tests/a-node-an-emptying-asks.sh`, and
 `../callers.nix` holds each call it makes to what the locked program takes.
@@ -39,7 +41,8 @@ No machine's configuration takes the command: whoever runs it builds
 For each session, in turn: `mycelium share QUEST --to MACHINE
 --for-a-session --wait` gives the quest to the landing machine, `mycelium
 carry QUEST --to MACHINE --why WORDS` asks the carry, which costs the
-session no turn, and `mycelium sessions -o json` is read each five seconds
+session no turn, and `mycelium sessions -o json` is read each second for
+two minutes, then each five seconds,
 until the session stands on the landing machine and on no other. Where a
 folder of arrivals is named, the arrival's file must say it came whole, in a
 file written since the carry was asked. The landing machine writes that file
@@ -155,8 +158,21 @@ between. A release is decided from that file, runs later.
   holds a line that is no address ends the run at 64 with nothing asked,
   dry or not, so a broken file never reads as their typing to nobody. The
   run's second line says the file, its time and whom it names.
-- **It asks no session a third time inside an hour**, by the askings it
-  keeps in its state folder; a later run asks one passed over.
+- **It goes round its sessions again, a minute apart.** A session in a
+  turn or with a command out is not cut: it is passed over, or refuses the
+  carry itself, and a minute may free it. So where a time round leaves
+  such a session, or one the node refused for the turn it keeps or as one
+  it hadn't heard was given, the run reads the list again a minute after
+  that time round began and judges every session anew, for `--again`
+  seconds from its start, 1800 unless said, and thirty times at the most.
+  A session passed over for any other why keeps no run going, and one
+  moved is on the machine left no more. It says a session's why once, and
+  again only where it changed. Its last lines count a session asked more
+  than once as one, by how its last asking ended, and say how often it
+  went round and how many carries it asked. `--again` under 60 asks each
+  session once.
+- **It asks no session past thirty times in thirty minutes**, by the
+  askings it keeps in its state folder; a later run asks one passed over.
 - **It asks a carry again for one refusal only.** The machine left may hear
   that the landing machine was given the quest a moment after that machine
   holds it, and a node that doesn't take its maker's asking for that word
@@ -176,14 +192,16 @@ between. A release is decided from that file, runs later.
   word. A refusal stops no run, however many refuse: a session that holds
   work it won't leave is ordinary, each run asks its sessions in one order,
   and a run that stopped at a count would stop at the same sessions each
-  time and never reach those after them. A session is asked once a run, and
-  twice an hour by every run of one state folder.
+  time and never reach those after them. A session is asked once a time
+  round, and thirty times in thirty minutes at the most by every run of
+  one state folder.
 - **It stops short for a turn the node keeps.** The node keeps the turn of
   two machines for a carry it never sees end, an hour at the most, and
-  refuses the next between them. A carry it refuses so stops the run
-  short: it gives and asks nothing more, says each session not asked and
-  when to ask again, and ends 75. A dry run reads no turn, so it may say
-  it would ask a carry the node would refuse.
+  refuses the next between them. A carry it refuses so ends that time
+  round: it gives and asks nothing more in it, says each session not asked
+  and when to ask again, and asks them as it next goes round. Where the
+  last time round ends so, the run ends 75. A dry run reads no turn, so it
+  may say it would ask a carry the node would refuse.
 - **It takes neither machine on trust.** Both must be ready and say
   `arrives_fenced`, and the landing one must carry no taint whose effect is
   `never`, say that a carry onto it lays a session's trees and lack nothing
