@@ -125,7 +125,7 @@ fn merged(core_log: &str) -> BTreeMap<&str, String> {
 #[cfg(test)]
 mod tests {
     use super::super::clean;
-    use super::super::to_see::tests::{HOUR, TEN, landing, mesh, put};
+    use super::super::to_see::tests::{HOUR, MINUTE, TEN, landing, mesh, put};
     use super::*;
 
     /// Core's main with three pull requests merged, newest last.
@@ -217,7 +217,7 @@ mod tests {
     #[test]
     fn an_hour_with_nothing_to_move_is_handed_back_as_it_was() {
         let landed = [landing(0, "WRITER1", "core.nix#11", None)];
-        for unread in ["", "not an hour", r#"{"measures":7}"#] {
+        for unread in ["", "not an hour", r#"{"measures":7}"#, "[]", "7"] {
             assert_eq!(
                 by_writer(unread, LOG, &landed),
                 unread,
@@ -238,8 +238,8 @@ mod tests {
         let root = &dir.path().join("pi/agentic-harness.pi");
         // Landed forty hours before the hour, and forty-nine, the second
         // spoken of again within the two days.
-        let wide = mesh("WRITER1", "core.nix#11", None, true);
-        put(root, "2026-12-06", TEN, "WRITER1", &wide);
+        let wide = "WRITER1 landed core.nix#11. For the person: none.";
+        put(root, "2026-12-06", TEN, "WRITER1", wide);
         let third = mesh("WRITER2", "core.nix#13", None, false);
         put(root, "2026-12-05", TEN - 9 * HOUR, "WRITER2", &third);
         let recap = "WRITER2 landed core.nix#13 yesterday. For the person: none.";
@@ -260,6 +260,41 @@ mod tests {
             read(&health, LOG, &dir.path().join("nowhere"), now),
             health,
             "with the mesh unread a change left its folders' owner"
+        );
+    }
+
+    #[test]
+    fn a_change_merged_for_its_writer_is_the_writers_only_once_who_landed_it_says() {
+        let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
+        let root = &dir.path().join("pi/agentic-harness.pi");
+        let now = (TEN + 2 * HOUR) / 1000;
+        let health = health("files-per-change");
+        // The mesh's note of the merge, which names who merged it.
+        let merge = mesh("GATE01", "core.nix#11", None, true);
+        put(root, "2026-12-06", TEN, "GATE01", &merge);
+        assert_eq!(
+            read(&health, LOG, dir.path(), now),
+            health,
+            "a change whose merger named no writer left its folders' owner for the \
+             session that merged it, which neither wrote it nor keeps its folders"
+        );
+        let decoy = "DECOY01 landed core.nix#11. For the person: none.";
+        put(root, "2026-12-06", TEN + MINUTE, "STRANGE1", decoy);
+        assert_eq!(
+            read(&health, LOG, dir.path(), now),
+            health,
+            "a session that didn't land a change said whose it was and was believed"
+        );
+        let whose = "WRITER1 landed core.nix#11. For the person: none.";
+        put(root, "2026-12-06", TEN + 2 * MINUTE, "GATE01", whose);
+        assert_eq!(
+            clean(&read(&health, LOG, dir.path(), now))[0].behind,
+            [
+                "bbbbbbbbbbbb Slow: 9 files · KEEPER1",
+                "cccccccccccc Third: 15 files · PORTAL1",
+                "aaaaaaaaaaaa Wide: 24 files · WRITER1",
+            ],
+            "a change its merger said the writer of wasn't asked of that writer"
         );
     }
 }
