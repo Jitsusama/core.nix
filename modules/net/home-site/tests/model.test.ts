@@ -118,7 +118,7 @@ it("makes a game console on the network a place by its role, after it those away
     read.places.map((each) => each.id),
     [HALL, LIVING, SWITCH, DECK],
   );
-  assert.equal(place(SWITCH, read).name, "Switch");
+  assert.equal(place(SWITCH, read).name, "Switch", "the console on wasn't named by its record");
   assert.deepEqual(place(SWITCH, read).is, {
     kind: "console",
     on: true,

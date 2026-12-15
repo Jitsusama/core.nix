@@ -125,7 +125,7 @@ it("names two consoles away of one name each by its id, and neither by the name"
   const read = house(RECORDS, [...AWAY, { ...AWAY[0], key: `away:${other}`, id: other }]);
   for (const id of [DECK, other]) {
     assert.equal(fragmentOf(read, place(id, read)), id, `${id} took the name both hold`);
-    assert.equal(namedBy(read, `#device=${id}`)?.id, id);
+    assert.equal(namedBy(read, `#device=${id}`)?.id, id, `${id}'s own address didn't land`);
     assert.equal(naming(read, place(id, read)), id, `${id} was named by a word both answer`);
   }
   assert.equal(namedBy(read, "#device=steam-deck"), undefined, "the name both hold landed");
