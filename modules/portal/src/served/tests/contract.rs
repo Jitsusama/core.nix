@@ -12,7 +12,10 @@
 //! is `given`, as the file's answers show that window's record: it
 //! shows the cell where the record says it shows it already and
 //! opens it otherwise, or does what the example's `when` says is
-//! so. What is answered is held to the example whole, its words
+//! so: a slow one holds the ask and says nothing for the whole of
+//! a wait cut short here, one that lets an ask go unheard drops
+//! it, and a busy one is asked as many shows as it holds first.
+//! What is answered is held to the example whole, its words
 //! among them: a refusal's code and words are the contract's, and
 //! only the window's key is this process's own.
 //!
@@ -26,6 +29,7 @@
 
 use std::sync::mpsc;
 
+use super::super::show::MOST;
 use super::*;
 use crate::door::{Came, Code, Refusal};
 
@@ -40,7 +44,21 @@ const OF: [&str; 3] = ["window", "ostioles", "door"];
 const KEYS: [&str; 7] = ["of", "case", "given", "when", "ask", "answer", "then"];
 
 /// What a line's `when` may say is so.
-const WHEN: [&str; 4] = ["no-cell", "node-silent", "window-slow", "asker-a-session"];
+const WHEN: [&str; 6] = [
+    "no-cell",
+    "node-silent",
+    "window-slow",
+    "window-unheard",
+    "window-busy",
+    "asker-a-session",
+];
+
+/// The wait a slow window standing in is given, in place of the
+/// door's five seconds: the replay sits it out whole.
+const SLOW: Duration = Duration::from_millis(50);
+
+/// How long a step that should come at once is waited for.
+const SOON: Duration = Duration::from_secs(20);
 
 /// Every example, with the line it is on, each held to an `of`,
 /// keys and a `when` this replay knows.
@@ -130,7 +148,7 @@ fn a_window_answers_each_ask_of_the_contract_s_that_isn_t_a_show_in_the_example_
         let first = &example["answer"]["records"][0];
         let terminal = first["terminal"].as_u64().map(u32::try_from);
         let terminal = terminal.and_then(Result::ok);
-        let mut served = Served::open(Some(&state.0), terminal);
+        let mut served = quiet(Some(&state.0), terminal);
         if first.is_object() {
             served.tell(&stood(first));
         }
@@ -166,9 +184,10 @@ fn given(examples: &[(usize, Value)], example: &Value) -> Value {
 }
 
 /// What the window standing in says came of a show of `address`,
-/// as `window` stands and `when` says is so; none where it takes
-/// the ask and says nothing. A `when` with no arm here fails: one
-/// the page gains is made so before a line of it passes.
+/// as `window` stands and `when` says is so; none where it says
+/// nothing, whether it holds the ask or lets it go. A `when` with
+/// no arm here fails: one the page gains is made so before a line
+/// of it passes.
 fn came(window: &Value, when: Option<&str>, address: &str) -> Option<Result<Came, Refusal>> {
     let wont = |code| {
         let words = "as the line door says it".to_owned();
@@ -177,10 +196,11 @@ fn came(window: &Value, when: Option<&str>, address: &str) -> Option<Result<Came
     match when {
         Some("no-cell") => wont(Code::NoCell),
         Some("node-silent") => wont(Code::NodeSilent),
-        Some("window-slow") => None,
-        // A session's ask never reaches the window: were it told,
-        // it would show the cell as it does for any other.
-        None | Some("asker-a-session") => {
+        Some("window-slow" | "window-unheard") => None,
+        // A session's ask never reaches the window, nor does one
+        // past what it holds: were it told either, it would show
+        // the cell as it does for any other.
+        None | Some("asker-a-session" | "window-busy") => {
             let shows = window["shows"]["address"] == address;
             Some(Ok(if shows { Came::Shown } else { Came::Opening }))
         }
@@ -206,18 +226,28 @@ fn a_window_answers_each_show_of_the_contract_s_as_the_example_says_it() {
         let window = given(&examples, example);
         let address = example["ask"]["address"].as_str().unwrap_or_default();
         let says = came(&window, when, address);
-        // An asker that isn't the person, and an address that is
-        // none, are each refused with no window told.
-        let untold = [json!("not-the-persons"), json!("bad-address")];
+        // An asker that isn't the person, an address that is none
+        // and a show past what the window holds are each refused
+        // with no window told.
+        let untold = ["not-the-persons", "bad-address", "busy"].map(Value::from);
         let tells = usize::from(!untold.contains(&wanted["error"]["code"]));
         let (hear, heard) = mpsc::channel();
-        // A window that says nothing lets the ask go unanswered,
-        // which is told at once and not after its five seconds.
+        // A window that is slow, or holds all it takes, keeps each
+        // ask unanswered to the replay's end; one that lets an ask
+        // go unheard drops it here.
+        let keeps = matches!(when, Some("window-slow" | "window-busy"));
+        let (keep, _kept) = mpsc::channel();
         let tell = move |asked: Asked| {
-            let _ = hear.send(asked.address);
-            if let Some(came) = says.clone() {
+            let _ = hear.send(asked.address.clone());
+            if keeps {
+                let _ = keep.send(asked);
+            } else if let Some(came) = says.clone() {
                 let _ = asked.answer.send(came);
             }
+        };
+        let patience = match when {
+            Some("window-slow") => SLOW,
+            _ => door::PATIENCE,
         };
         let state = State::of(&format!("s{at}"));
         let terminal = window["terminal"].as_u64().map(u32::try_from);
@@ -226,7 +256,16 @@ fn a_window_answers_each_show_of_the_contract_s_as_the_example_says_it() {
         // the login's own would keep a refusal no window ever gave.
         let silent = Journal::default();
         let served = Served::journalled(Some(&state.0), terminal, silent);
-        let _served = served.taking_by(tell, whose);
+        let _served = served.taking_by(tell, whose, patience);
+        // As many shows as the window holds, asked by another and
+        // each held, so the example's is one more.
+        let mut other = caller(&state);
+        let fills = if when == Some("window-busy") { MOST } else { 0 };
+        for id in 1..=fills {
+            other.send(&json!({"id": id, "ask": "show", "address": address}));
+            let told = heard.recv_timeout(SOON);
+            assert!(told.is_ok(), "{case}: show {id} never reached the window");
+        }
         let answer = caller(&state).ask(&example["ask"]);
         if wanted["shown"].is_object() {
             // The window that answers is the one given, which here

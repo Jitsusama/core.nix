@@ -970,6 +970,28 @@ and writes its line without them, and one taken forward again gives
 them anew to each end noted within the week. An end kept as having
 left says none.
 
+The `gone` kind holds each session another machine ran whose
+presence a link let go here, keyed `gone:<session>`. A record says
+a link let the session's presence go here; it does not say the
+session ended. A link lets a presence go as the machine it is with
+says the session ended, and as that machine names it no more when
+a link with it begins again, and the record judges nothing of
+which: what ended is the `end` kind's to say, on the machine that
+ran the session, and nothing that purges, claims or tells reads
+this kind. Nor is it the word `gone` a session's `stuck` says,
+which is of a session this machine ran. A record says the
+`session`; the `machine` whose link let it go; `presence`, what
+that machine last said of the session, whole; and `since`, when
+the store let it go, in milliseconds since the epoch, at which it
+is heard. A session is listed once, by the later word where the
+links of two machines let it go, and only while no presence of it
+stands in the node's reading: one a link carries again, from
+whichever machine, is listed no more as it is asked. The store
+keeps a session let go a week, and the record goes with it. The
+node takes in what the store let go at its look each minute, so a
+record comes up to a minute after its `since`, and the kind is
+told where a look lists other than the look before.
+
 How one session stands is asked by its id: `{"Stands": [session]}`,
 256 ids at most, answered `{"Stands": {session: stands}}`, each id
 once, where `stands` says how it `is`, exactly one of five. `{"is":
@@ -1999,8 +2021,8 @@ still served. A kind the node holds itself, `session`, `machine`,
 `arrangement`, `cell`,
 `unanswered`, `said`,
 `event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`,
-`wanted` or `hypha`, can't be served, and a node told to serve one
-doesn't start.
+`wanted`, `hypha` or `gone`, can't be served, and a node told to serve
+one doesn't start.
 
 A served record that waits on an act says which in `doneWhen`, an
 object naming its `probe`, and the node judges it each time the

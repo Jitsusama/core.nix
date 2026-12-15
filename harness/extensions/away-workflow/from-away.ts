@@ -12,8 +12,8 @@
  * restarting takes words written before the person left. They answer
  * what the session asked, as a typed line does.
  *
- * An answer of their own to a look or a row of the session's comes as
- * an extension's message too, and the mesh says that on the bus as
+ * An answer of their own to a look of the session's comes as an
+ * extension's message too, and the mesh says that on the bus as
  * well. It answers what the session asked from when it was given, as
  * their words do, and is no typed line: a pick says nothing of where
  * they are, and its reply is listed as answering them only where they
