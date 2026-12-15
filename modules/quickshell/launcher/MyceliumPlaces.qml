@@ -711,15 +711,15 @@ Scope {
         const whole = led === null ? served
             : Object.assign({}, served, { acts: [led].concat(served.acts ?? []) });
         const said = typeof worded === "function" ? worded(whole, ready) : whole;
+        // How it stood on the launcher's own is forgotten as it's made, and kept anew only
+        // if it stands on it still (lentRow): one served again with another step, or as
+        // no row, was asked after at every collection's change (a council, 2026-12-15).
+        if (lentAs[ready.place])
+            delete lentAs[ready.place][key];
         if (said === null)
             return null;
         const to = Mycelium.stepTo(ready.actsOf(said))?.to ?? "";
         const how = to === "" ? "" : Mycelium.taken(ready.place, said.thing, to);
-        // How it stood on the launcher's own is forgotten as it's made, and kept anew only
-        // if it stands on it still (lentRow): one served again with another step was
-        // asked after at every collection's change (a council, 2026-12-15).
-        if (lentAs[ready.place])
-            delete lentAs[ready.place][key];
         if (how === "ours") {
             lentOut[ready.place] = lentOut[ready.place] ?? Object.create(null);
             lentOut[ready.place][key] = true;

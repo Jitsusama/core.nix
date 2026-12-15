@@ -1615,7 +1615,11 @@ ShellRoot {
             + " of its own made again, stepping into that row's",
             names(held?.verbs?.() ?? []), ["Raise"]);
         // Spend's rows say a change, and it says nothing itself, as Code says of no
-        // repository arriving: the budget is gone and Spend's own row has come.
+        // repository arriving: the budget is gone and Spend's own row has come. The top's
+        // AI Spend is read first, so it stands made a line as the change is heard: unmade,
+        // the next read would make it of the row come, with nothing heard.
+        Expect.same("the top's AI Spend stands a line while the launcher holds no row for it",
+            !named(places.rows(), "AI Spend")?.verbs, true);
         root.budget = null;
         root.spend = theAgents.member({
             key: "spend",

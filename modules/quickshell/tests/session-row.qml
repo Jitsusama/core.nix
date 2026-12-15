@@ -271,10 +271,23 @@ QtObject {
             ".find(one => one.settings.name === name) ?? null;",
             "under: row => provider.placeUnder(row)",
             "onTalksMovesChanged: places.underMoved()",
-            "onSaidToChanged: places.underMoved()"]
+            "onSaidToChanged: places.underMoved()",
+            // A quest's row and a repository's are read from their collection's
+            // `served` rows, which is what the places hear say each change
+            // (MyceliumPlaces.qml's lentCame): read by another name than is
+            // heard, a row's own coming late would leave it a line.
+            "return held?.served?.rowAt(`row:quests:${ours.quest}`) ?? null;",
+            "return held?.served?.rowAt(`row:code:${ours.repository}`) ?? null;"]
             .filter(said => !view.includes(said)).join(" | ");
         if (heard !== "")
             failures.push(`the view hears what the rows it stands in for wait on: ${heard}`);
+        // And each of those collections names its served rows so, which is the
+        // one word that hearing hangs on.
+        const alias = "readonly property alias served: ready";
+        const unnamed = ["code-view.txt", "quests-view.txt"]
+            .filter(file => !Beside.text(Qt.resolvedUrl(file)).includes(alias)).join(" ");
+        if (unnamed !== "")
+            failures.push(`a collection Agents reads a row of names its served rows: ${unnamed}`);
         // Carry Home's own wiring is the view's alone to hold, as no check
         // lays a session on a second machine: it takes the act where the
         // daemon serves it on a row of its own too, sends it only to this
