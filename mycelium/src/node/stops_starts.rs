@@ -8,11 +8,11 @@
 //! `dry`, read whole at each look ([`word`]): no folder, no word or
 //! any other word is off, and taking the word away ends its looks at
 //! the next one with no restart. The word is taken only from a file
-//! this node's user or root owns and no other may write, as the
-//! taints file is, which keeps out another account and not a
-//! session of this one: nothing in this build acts on the word, and
-//! the word that arms a node is not to be one more word of this
-//! file.
+//! this node's user or root owns and no other may write, in a folder
+//! held to the same, each opened past no link, which keeps out
+//! another account and not a session of this one: nothing in this
+//! build acts on the word, and the word that arms a node is not to
+//! be one more word of this file.
 //!
 //! While it looks it says in its machine's record when it last did
 //! ([`facts::StopsAndStarts`], through [`Slot`]), judges whether it
@@ -20,10 +20,13 @@
 //! ([`facts::acts`]), reads the realm's balance as a follower does
 //! and holds the pack's verdict over its own looks
 //! ([`balance::Watch`]), and keeps a line in that folder of what it
-//! would do ([`Line`]). It judges one record of each name, and of
-//! another machine only one a link spoke of since this node began
-//! ([`judged`]): a record outlives its node, and a session may write
-//! one.
+//! would do ([`Line`]). It judges one record of each name, and only
+//! one a link spoke of since this node began ([`judged`]): a record
+//! outlives its node, and a session may write one. And it is the
+//! one to act on nothing until it has looked for [`HEARD_WITHIN`]
+//! ([`Line::listening`]): a node just started has met no machine a
+//! link hasn't spoken of yet, and would else judge itself alone at
+//! every restart.
 //!
 //! It stands back, the one to act on nothing, at each look where
 //! another machine that says the word is unknown still. Each such
@@ -113,18 +116,63 @@ enum Word {
 
 /// What `folder`'s word says: [`DRY`] alone, or followed by one
 /// line's end, has a node look. A file another user owns, or that
-/// its group or anyone may write, is not taken.
+/// its group or anyone may write, is not taken, nor is one in a
+/// folder so owned or so written, nor one a link stands for.
 fn word(folder: &Path) -> Word {
-    match discovery::read_within(&folder.join(WORD_FILE), WORD_HOLDS) {
+    match word_of(folder, rustix::process::getuid().as_raw()) {
         Ok(word) if word.strip_suffix('\n').unwrap_or(&word) == DRY => Word::Dry,
         Ok(_) => Word::Untaken(format!("it reads another word than {DRY}")),
         Err(Untaken::Unread(error)) => match error.kind() {
             io::ErrorKind::NotFound => Word::None,
-            io::ErrorKind::InvalidData => Word::Untaken(error.to_string()),
+            io::ErrorKind::InvalidData | io::ErrorKind::PermissionDenied => {
+                Word::Untaken(error.to_string())
+            }
             _ => Word::Unread(error.to_string()),
         },
         Err(refused) => Word::Untaken(refused.to_string()),
     }
+}
+
+/// The text of `folder`'s word as the user `me` takes it: the
+/// folder opened as a folder and its file opened within it, each
+/// past no link, and each judged as it was opened, so neither can
+/// be put in the other's place between the judging and the read. A
+/// folder is held to what its file is: this user's or root's, and
+/// written by no other.
+fn word_of(folder: &Path, me: u32) -> Result<String, Untaken> {
+    use std::io::Read as _;
+    use std::os::unix::fs::MetadataExt as _;
+    let refused = |why| Untaken::Unread(io::Error::new(io::ErrorKind::PermissionDenied, why));
+    let unread = |error: rustix::io::Errno| match error {
+        rustix::io::Errno::LOOP | rustix::io::Errno::NOTDIR => {
+            refused("a link, or what is no folder, stands where it or its folder goes")
+        }
+        error => Untaken::Unread(error.into()),
+    };
+    let past_no_link = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let within = rustix::fs::open(folder, past_no_link | OFlags::DIRECTORY, Mode::empty())
+        .map_err(unread)?;
+    let held = rustix::fs::fstat(&within).map_err(unread)?;
+    if ![0, me].contains(&held.st_uid) {
+        return Err(refused("another user owns its folder"));
+    }
+    if held.st_mode & 0o022 != 0 {
+        return Err(refused("its group or anyone may write its folder"));
+    }
+    let flags = past_no_link | OFlags::NONBLOCK | OFlags::NOCTTY;
+    let opened = rustix::fs::openat(&within, WORD_FILE, flags, Mode::empty()).map_err(unread)?;
+    let opened = fs::File::from(opened);
+    let about = opened.metadata().map_err(Untaken::Unread)?;
+    discovery::judged(about.is_file(), about.uid(), about.mode(), me)?;
+    let mut said = Vec::new();
+    (opened.take(WORD_HOLDS.saturating_add(1)))
+        .read_to_end(&mut said)
+        .map_err(Untaken::Unread)?;
+    if said.len() as u64 > WORD_HOLDS {
+        return Err(Untaken::TooLong(WORD_HOLDS));
+    }
+    String::from_utf8(said)
+        .map_err(|error| Untaken::Unread(io::Error::new(io::ErrorKind::InvalidData, error)))
 }
 
 /// What one look found, as its kept line says it.
@@ -137,13 +185,16 @@ pub(super) struct Line {
     machine: String,
     /// The word it looked by: [`DRY`], so nothing was asked.
     word: &'static str,
-    /// Whether this node was the one to act ([`facts::acts`]).
+    /// Whether this node was the one to act ([`facts::acts`]), which
+    /// it never is while [`Line::listening`].
     acts: bool,
-    /// Whether it listens still, the one to act on nothing: never
-    /// said yet.
+    /// Whether it began to look less than [`HEARD_WITHIN`] ago, and
+    /// so is the one to act on nothing whatever it has seen: a link
+    /// may not have spoken yet of a machine that looks.
     #[serde(skip_serializing_if = "is_none")]
     listening: bool,
-    /// The machine it stood down to: never said yet.
+    /// The machine it stood down to: the first by name that it
+    /// hears looking and that is before its own.
     #[serde(skip_serializing_if = "Option::is_none")]
     yields_to: Option<String>,
     /// The machines that kept it from acting, unknown still:
@@ -166,16 +217,16 @@ fn is_none<Count: Default + PartialEq>(count: &Count) -> bool {
 }
 
 /// The records of `machines` a look judges: one of each name that
-/// could be a machine's, the first as they are given, and of a
-/// machine other than `own` only one a link spoke of since this node
-/// began. Two records under one name would be met anew at each
-/// look, and one unheard is whatever was last written under its
-/// name.
-fn judged(own: &str, machines: &[facts::Machine]) -> Vec<facts::Machine> {
+/// could be a machine's, the first as they are given, and only one
+/// a link spoke of since this node began. Two records under one
+/// name would be met anew at each look, and one unheard is whatever
+/// was last written under its name. The node's own is never heard,
+/// and nothing is judged of it: its own name is read past.
+fn judged(machines: &[facts::Machine]) -> Vec<facts::Machine> {
     let mut names = BTreeSet::new();
     (machines.iter())
         .filter(|one| names_a_machine(&one.name) && names.insert(one.name.as_str()))
-        .filter(|one| one.name == own || one.heard.is_this_run())
+        .filter(|one| one.heard.is_this_run())
         .cloned()
         .collect()
 }
@@ -184,6 +235,8 @@ fn judged(own: &str, machines: &[facts::Machine]) -> Vec<facts::Machine> {
 /// a node that starts again, or whose word was off, begins anew.
 #[derive(Debug, Default)]
 pub(super) struct Looking {
+    /// When it first looked.
+    began: Option<Instant>,
     looks: Looks,
     watch: Watch,
     stood: StoodBack,
@@ -202,8 +255,13 @@ impl Looking {
         mut reading: Reading,
         now: Instant,
     ) -> (Line, Option<String>) {
-        self.looks.see(&judged(own, machines), now);
+        let began = *self.began.get_or_insert(now);
+        let listening = now.saturating_duration_since(began) < HEARD_WITHIN;
+        self.looks.see(&judged(machines), now);
         let seen = self.looks.seen(now);
+        let yields_to = (seen.iter())
+            .find(|(name, seen)| name.as_str() < own && *seen == Seen::Heard)
+            .map(|(name, _)| name.clone());
         let mut unknown: Vec<String> = (seen.iter())
             .filter(|(name, seen)| name != own && *seen == Seen::Unknown)
             .map(|(name, _)| name.clone())
@@ -216,9 +274,9 @@ impl Looking {
             at: reading.at,
             machine: own.to_owned(),
             word: DRY,
-            acts: facts::acts(own, &seen),
-            listening: false,
-            yields_to: None,
+            acts: !listening && facts::acts(own, &seen),
+            listening,
+            yields_to,
             unknown,
             unknown_more,
             would: reading.pack.and_then(|pack| pack.would),
@@ -372,17 +430,22 @@ impl Looped {
     /// look, begun anew where it didn't look at the look before, and
     /// what its log is told where it begins.
     fn dry(&mut self, folder: &Path, now: Timestamp) -> (&mut Looking, Option<String>) {
-        self.told = None;
+        let missed = self.told.take().is_some();
         self.slot.lay(Some(now));
-        let begun = self.looking.is_none().then(|| {
-            format!(
+        let said = match (&self.looking, missed) {
+            (None, _) => Some(format!(
                 "looks each {} s at what it would stop or start among the machines that cost \
                  money, by the word in {}, and asks no machine and no provider anything",
                 LOOKS_EVERY.as_secs(),
                 folder.display()
-            )
-        });
-        (self.looking.get_or_insert_with(Looking::default), begun)
+            )),
+            (Some(_), true) => Some(format!(
+                "looks again at what it would stop or start: the word in {} is read again",
+                folder.display()
+            )),
+            (Some(_), false) => None,
+        };
+        (self.looking.get_or_insert_with(Looking::default), said)
     }
 
     /// The word in `folder` is off at a look, there being none or
