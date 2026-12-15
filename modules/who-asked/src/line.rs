@@ -131,13 +131,13 @@ mod tests {
         assert_eq!(
             own["error"]["message"],
             "a line on a window's row is the person's own programs' to say, and PI_BASH_CALL \
-             is set where this was asked from: point them at it with a look, which they open \
+             is set where this was asked from: say it to them with a look, which they open \
              themselves"
         );
         assert_eq!(
             started["error"]["message"],
             "a line on a window's row is the person's own programs' to say, and PI_BASH_CALL \
-             is set for process 900, which started the one that asked: point them at it with \
+             is set for process 900, which started the one that asked: say it to them with \
              a look, which they open themselves"
         );
     }

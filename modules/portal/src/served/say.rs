@@ -242,6 +242,10 @@ mod tests {
             ("a\u{2028}b", "a line separator"),
             ("a\u{3000}b", "a wide space"),
             ("e\u{301}", "a mark apart from its letter"),
+            ("a\u{345}", "a mark below that counts as a letter"),
+            ("\u{5d1}\u{5b0}", "a point under a Hebrew letter"),
+            ("\u{628}\u{64b}", "a mark over an Arabic letter"),
+            ("\u{627}\u{653}", "a mark that stacks on an Arabic letter"),
             ("a\u{3164}b", "a filler that draws as nothing"),
             ("a\u{1f44d}b", "a picture"),
         ];
