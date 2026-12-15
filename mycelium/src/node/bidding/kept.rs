@@ -14,20 +14,27 @@
 //! past this node's clock, since it would outlast every bid made after
 //! it on a machine whose clock is right.
 //!
+//! One a link brought is kept with the machine that told it, in the
+//! file as in memory, and is handed to no link: a node tells the
+//! machines it reaches only what was bid at it. So no machine's word
+//! is passed on as another's, and nothing a link brings wakes a link.
+//!
 //! A bid the file can't take is refused and what stood stands, so what
 //! the node answers as kept is what its next start reads: a decline
 //! held in memory alone would be lost with the node, and the post it
 //! took back would stand again.
 //!
-//! Each time one is kept, every bidding that stands is handed to what
-//! tells the node's links ([`Biddings::telling`]), for each to tell
-//! the machine at its other end.
+//! Each time what was bid here changes, every bidding bid here that
+//! stands is handed to what tells the node's links
+//! ([`Biddings::telling`]), for each to tell the machine at its other
+//! end.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use jiff::{SignedDuration, Timestamp};
+use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::watch;
 
@@ -90,7 +97,26 @@ const WORDS: own_file::Words = own_file::Words {
 /// The change and the person a bidding is kept by.
 type Key = (String, String);
 
-/// What is handed every bidding that stands, as a file lays each out.
+/// A bidding as it is kept: with the machine whose link brought it,
+/// none where it was bid at this node.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Kept {
+    bid: Bidding,
+    from: Option<String>,
+}
+
+/// A kept bidding as the file lays it out: a bidding's own fields,
+/// and `from` only where a link brought it.
+#[derive(Serialize)]
+struct Laid<'a> {
+    #[serde(flatten)]
+    bid: &'a Bidding,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    from: Option<&'a str>,
+}
+
+/// What is handed every bidding bid here that stands, as a file lays
+/// each out.
 type Tell = Box<dyn Fn(Arc<Vec<Value>>) + Send + Sync>;
 
 /// The biddings standing, by change and person, as kept in their file.
@@ -100,11 +126,12 @@ pub struct Biddings {
     /// couldn't be read or moved aside, so it is left as it is and
     /// every bid is refused.
     keeps: bool,
-    held: Mutex<BTreeMap<Key, Bidding>>,
+    held: Mutex<BTreeMap<Key, Kept>>,
     /// Told each time what stands changes.
     said: watch::Sender<u64>,
-    /// What tells the node's links, handed every bidding that stands
-    /// each time one is kept: none where the node keeps no link.
+    /// What tells the node's links, handed every bidding bid here
+    /// that stands each time those change: none where the node keeps
+    /// no link.
     tell: Option<Tell>,
 }
 
@@ -120,7 +147,8 @@ impl Biddings {
     /// be seen once it is written anew; one that can't be opened, or
     /// moved aside, is left where it is and never written, and every
     /// bid is then refused. An entry that reads as no bidding is left
-    /// out by itself, the log saying how many were.
+    /// out by itself, the log saying how many were; one with no `from`
+    /// was bid here.
     pub fn at(file: PathBuf) -> Self {
         let (said, keeps) = own_file::read(&file, &WORDS);
         let held = read(&file, said);
@@ -133,10 +161,12 @@ impl Biddings {
         }
     }
 
-    /// These biddings with `tell` handed every one that stands, at
-    /// once as of `now` and again each time one is kept, in the order
-    /// kept: how the node's links learn what to tell the machines
-    /// they reach. One that lapses is handed to nobody, and is left
+    /// These biddings with `tell` handed every one bid here that
+    /// stands, at once as of `now` and again each time those change,
+    /// in the order kept: how the node's links learn what to tell the
+    /// machines they reach. One a link brought is handed to nobody,
+    /// and keeping one hands on nothing unless it takes the place of
+    /// one bid here. One that lapses is handed to nobody, and is left
     /// out of what is handed next.
     #[must_use]
     pub fn telling(
@@ -172,22 +202,23 @@ impl Biddings {
         let held = self.lock();
         let past = held
             .get(&key)
-            .and_then(|held| held.at.checked_add(SignedDuration::from_millis(1)).ok());
+            .and_then(|held| held.bid.at.checked_add(SignedDuration::from_millis(1)).ok());
         bid.at = past.map_or(now, |past| past.max(now));
-        let kept = self.keep(held, bid, now);
+        let kept = self.keep(held, Kept { bid, from: None }, now);
         kept.map_err(|why| why.to_string())
     }
 
-    /// Takes `bid`, which a link brought, at `now`, and answers the one
-    /// then held for its change and person: `bid` where it was bid
-    /// later than the one held, written to the file before this
-    /// answers, and else the one held, which stays, no watch told.
+    /// Takes `bid`, which a link brought from the machine `from`, at
+    /// `now`, and answers the one then held for its change and person:
+    /// `bid` where it was bid later than the one held, written to the
+    /// file with `from` before this answers, and else the one held,
+    /// which stays, no watch told.
     ///
     /// Refused, saying why, where it lapsed, where it says it was bid
     /// more than [`AHEAD`] past `now`, where [`MOST`] stand, each bid
     /// later, and where the file can't take it. What stood then
     /// stands, and no watch is told.
-    pub fn bid(&self, bid: Bidding, now: Timestamp) -> Result<Bidding, Unkept> {
+    pub fn bid(&self, bid: Bidding, from: &str, now: Timestamp) -> Result<Bidding, Unkept> {
         if !stands(&bid, now) {
             return Err(Unkept::Lapsed);
         }
@@ -197,10 +228,11 @@ impl Biddings {
         self.writes().map_err(Unkept::Unwritten)?;
         let held = self.lock();
         let later = held.get(&(bid.change.clone(), bid.person.clone()));
-        if let Some(later) = later.filter(|held| !bid.replaces(held)) {
-            return Ok(later.clone());
+        if let Some(later) = later.filter(|held| !bid.replaces(&held.bid)) {
+            return Ok(later.bid.clone());
         }
-        self.keep(held, bid, now)
+        let from = Some(from.to_owned());
+        self.keep(held, Kept { bid, from }, now)
     }
 
     /// Refuses where the file may not be written.
@@ -220,18 +252,19 @@ impl Biddings {
     /// person, written to the file first, and tells the watch.
     fn keep(
         &self,
-        mut held: MutexGuard<'_, BTreeMap<Key, Bidding>>,
-        bid: Bidding,
+        mut held: MutexGuard<'_, BTreeMap<Key, Kept>>,
+        kept: Kept,
         now: Timestamp,
     ) -> Result<Bidding, Unkept> {
-        let key = (bid.change.clone(), bid.person.clone());
+        let key = (kept.bid.change.clone(), kept.bid.person.clone());
         let mut next = held.clone();
-        next.insert(key.clone(), bid.clone());
+        next.insert(key.clone(), kept.clone());
         bound(&mut next, now);
         if !next.contains_key(&key) {
             return Err(Unkept::Crowded);
         }
-        let list: Vec<&Bidding> = next.values().collect();
+        let list: Vec<Laid<'_>> = next.values().map(Kept::laid).collect();
+        let list: Vec<&Laid<'_>> = list.iter().collect();
         if let Err(error) = own_file::written(&self.file, &list, &WORDS) {
             said!(
                 "{} can't be written ({error}); a bid is refused, and what stood there stands",
@@ -242,15 +275,16 @@ impl Biddings {
                  once it can be"
             )));
         }
+        let moved = !here(&held).eq(here(&next));
         *held = next;
-        if let Some(tell) = &self.tell {
+        if moved && let Some(tell) = &self.tell {
             // Handed before the next is kept, so the latest handed is
             // the latest kept.
             tell(standing(&held, now));
         }
         drop(held);
         self.said.send_modify(|said| *said += 1);
-        Ok(bid)
+        Ok(kept.bid)
     }
 
     /// Each bidding standing at `now` as the daemon interface holds it,
@@ -259,8 +293,8 @@ impl Biddings {
     pub fn records(&self, now: Timestamp) -> BTreeMap<String, daemon::Record> {
         self.lock()
             .values()
-            .filter(|bid| stands(bid, now))
-            .filter_map(|bid| {
+            .filter(|kept| stands(&kept.bid, now))
+            .filter_map(|Kept { bid, .. }| {
                 let id = Value::from(vec![bid.change.as_str(), bid.person.as_str()]).to_string();
                 let fields = serde_json::to_value(bid).ok()?;
                 let heard = bid.at.as_millisecond();
@@ -272,17 +306,46 @@ impl Biddings {
             .collect()
     }
 
-    fn lock(&self) -> MutexGuard<'_, BTreeMap<Key, Bidding>> {
+    fn lock(&self) -> MutexGuard<'_, BTreeMap<Key, Kept>> {
         // A panic while holding it leaves what stood as it was before
         // the bidding that panicked, so carrying on with it is sound.
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
-/// Each bidding of `held` that stands at `now`, as the file lays one
-/// out, in the order of its change and person.
-fn standing(held: &BTreeMap<Key, Bidding>, now: Timestamp) -> Arc<Vec<Value>> {
-    let standing = held.values().filter(|bid| stands(bid, now));
+impl Kept {
+    /// This bidding as the file lays it out.
+    fn laid(&self) -> Laid<'_> {
+        Laid {
+            bid: &self.bid,
+            from: self.from.as_deref(),
+        }
+    }
+
+    /// What `one`, an entry of the file, says was kept: none where it
+    /// reads as no bidding, or says a `from` that is no text.
+    fn of(mut one: Value) -> Option<Self> {
+        let from = match one.as_object_mut()?.remove("from") {
+            None => None,
+            Some(Value::String(from)) => Some(from),
+            Some(_) => return None,
+        };
+        let bid = serde_json::from_value(one).ok()?;
+        Some(Self { bid, from })
+    }
+}
+
+/// Each bidding of `held` bid at this node, in the order of its change
+/// and person: none a link brought.
+fn here(held: &BTreeMap<Key, Kept>) -> impl Iterator<Item = &Bidding> {
+    let here = held.values().filter(|kept| kept.from.is_none());
+    here.map(|kept| &kept.bid)
+}
+
+/// Each bidding of `held` bid at this node that stands at `now`, as
+/// the file lays one out, in the order of its change and person.
+fn standing(held: &BTreeMap<Key, Kept>, now: Timestamp) -> Arc<Vec<Value>> {
+    let standing = here(held).filter(|bid| stands(bid, now));
     Arc::new(
         standing
             .filter_map(|bid| serde_json::to_value(bid).ok())
@@ -297,12 +360,12 @@ fn stands(bid: &Bidding, now: Timestamp) -> bool {
 
 /// Holds `held` to its bounds at `now`: none that lapsed, and no more
 /// than [`MOST`], the one bid longest ago going first.
-fn bound(held: &mut BTreeMap<Key, Bidding>, now: Timestamp) {
-    held.retain(|_, bid| stands(bid, now));
+fn bound(held: &mut BTreeMap<Key, Kept>, now: Timestamp) {
+    held.retain(|_, kept| stands(&kept.bid, now));
     while held.len() > MOST {
         let oldest = held
             .iter()
-            .min_by_key(|(_, bid)| bid.at)
+            .min_by_key(|(_, kept)| kept.bid.at)
             .map(|(key, _)| key.clone());
         let Some(oldest) = oldest else { return };
         held.remove(&oldest);
@@ -310,16 +373,16 @@ fn bound(held: &mut BTreeMap<Key, Bidding>, now: Timestamp) {
 }
 
 /// What `said`, the entries `file` lists, say was bid.
-fn read(file: &Path, said: Vec<Value>) -> BTreeMap<Key, Bidding> {
+fn read(file: &Path, said: Vec<Value>) -> BTreeMap<Key, Kept> {
     let entries = said.len();
-    let mut held = BTreeMap::new();
-    for bid in said
-        .into_iter()
-        .filter_map(|one| serde_json::from_value::<Bidding>(one).ok())
-    {
-        let key = (bid.change.clone(), bid.person.clone());
-        if held.get(&key).is_none_or(|held| bid.replaces(held)) {
-            held.insert(key, bid);
+    let mut held: BTreeMap<Key, Kept> = BTreeMap::new();
+    for kept in said.into_iter().filter_map(Kept::of) {
+        let key = (kept.bid.change.clone(), kept.bid.person.clone());
+        if held
+            .get(&key)
+            .is_none_or(|held| kept.bid.replaces(&held.bid))
+        {
+            held.insert(key, kept);
         }
     }
     if held.len() < entries {

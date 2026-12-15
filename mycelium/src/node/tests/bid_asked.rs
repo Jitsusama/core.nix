@@ -328,8 +328,15 @@ fn a_bidding_a_link_heard_is_kept_with_the_person_and_instant_it_was_told_with()
         "it is answered as told, the instant its own"
     );
     let file = fs::read(dir.join("biddings-work.json")).expect("the file reads");
-    let listed: Vec<Bidding> = serde_json::from_slice(&file).expect("it lists biddings");
-    assert_eq!(listed, vec![show.clone()], "the file holds it as told");
+    let listed: Value = serde_json::from_slice(&file).expect("it lists biddings");
+    let mut with = serde_json::to_value(&show).expect("a bidding writes");
+    let fields = with.as_object_mut().expect("a bidding is a map");
+    fields.insert("from".to_owned(), Value::from("osprey"));
+    assert_eq!(
+        listed,
+        Value::Array(vec![with]),
+        "the file holds it as told, with the machine that told it"
+    );
     let earlier = told(Mode::Post, before - jiff::SignedDuration::from_secs(1));
     let said = serde_json::to_value(&earlier).expect("a bidding writes");
     assert_eq!(
