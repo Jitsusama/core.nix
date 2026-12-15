@@ -64,7 +64,6 @@ impl Guard {
         });
         Box::new(move || {
             beat();
-            let now = wall_now();
             // The lock is let go before a disk is asked which it is. One
             // that won't say has no day to keep, and is watched all the
             // same. A place whose disk was unmounted since the status
@@ -75,6 +74,8 @@ impl Guard {
                 let read = read(&measure, &path);
                 (path, read)
             });
+            // Read once the status is had, which a write can hold.
+            let now = wall_now();
             least.beat(now, places);
             if let Some(written) = written.as_mut() {
                 written.beat(now, &disks(&beaten));

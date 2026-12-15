@@ -10,7 +10,7 @@ use std::path::PathBuf;
 /// A status row whose room, `free` of a thousand, was read by the
 /// measure at `read`, unmeasured since the first and last at the
 /// second of the two measures `failed` gives.
-fn row(free: u64, read: u32, failed: Option<(u32, u32)>) -> FilesystemStatus {
+pub(super) fn row(free: u64, read: u32, failed: Option<(u32, u32)>) -> FilesystemStatus {
     let unmeasured = failed.map(|(began, last)| Unmeasured {
         since: f64::from(began),
         why: format!("failed at {last}"),

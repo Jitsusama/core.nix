@@ -113,7 +113,7 @@ struct Missed {
 /// pass leaves no line of it or of why, and one failing still as the
 /// pass ends is said to begin failing at the next step's own
 /// measure, hours on.
-#[derive(Default)]
+#[derive(Debug, Default, PartialEq)]
 pub(super) struct Missing(BTreeMap<PathBuf, Missed>);
 
 impl Missing {

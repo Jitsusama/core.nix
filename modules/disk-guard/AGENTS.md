@@ -2619,20 +2619,21 @@ or launchd, and [`home.nix`][2] the account's.
   after it, as in a step long for another reason, the beats hold
   only the last failure of the next, so its `since` is that one,
   late by as long as the beats went on failing after the read. A
-  beat that finds the status in other hands, a step writing it or
-  another beat measuring, gives way and writes nothing, the next
-  coming ten or thirty seconds on; a pass's measure gives way the
-  same, and is then told by the pass's end as its room alone.
-  A step gives way to none, and waits for the status at every write
-  of it: before its passes, as each pass is told and as it ends,
-  and as the step ends. A beat measures every disk the status says
-  while it holds the status, a pass's own beat on the step's thread
-  as the heartbeat's on its own, so behind one held by a disk that
-  won't answer the guard clears nothing more from its next write
-  until that measure returns: a pass already told clears on, its
-  own beats giving way and stamping nothing, only where the
-  heartbeat's thread is the one held. That thread, having given
-  way, waits the same for the status before it keeps its days.
+  beat measures every disk the status says, a pass's own beat on
+  the step's thread as the heartbeat's on its own, with the status
+  let go: it takes the status up for each answer and for its
+  write, so a step, which waits for the status as it looks for
+  disks that went and at every write of it, waits behind no
+  measure, and a pass at work as another disk stops answering is
+  journalled as it ends. While one beat's
+  measure is out no other beat measures: each stamps and writes
+  the status as it stands, the first says once which disk hasn't
+  answered and for how long, and the beat that asked says once it
+  answers; a pass's own measures are told all the same. The disk
+  out is said with the room last read of it until it answers. An
+  answer that finds a newer word of its disk in the status, a
+  pass's or a step's, says nothing. A step measures each disk
+  itself as it begins, and waits there for one that won't answer.
   A measure is numbered once it returns, under no lock the other
   thread shares, so two that end within an instant of each other
   may be numbered backwards, which the next measure mends. The

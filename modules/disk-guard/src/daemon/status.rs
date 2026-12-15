@@ -3,6 +3,7 @@
 
 use super::asked::mark;
 pub use super::passes::LastPass;
+use super::unmeasured::Moment;
 use super::{Guard, Why, ending, held_off, wall_now};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
@@ -17,7 +18,7 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Arc, PoisonError, TryLockError};
+use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 use std::{fs, io};
 
@@ -596,34 +597,27 @@ impl Guard {
         let stayed = Arc::clone(&self.remeasure.stayed);
         let measure = Arc::clone(&self.measure);
         Box::new(move || {
-            let now = wall_now();
-            // A beat that finds the status in other hands leaves it to
-            // them: behind a beat whose disk won't answer, a pass's
-            // own would wait at its first with nothing cleared. The
-            // step waits for the status all the same, at every write.
-            let mut beaten = match beaten.try_lock() {
-                Ok(beaten) => beaten,
-                Err(TryLockError::Poisoned(left)) => left.into_inner(),
-                Err(TryLockError::WouldBlock) => return,
-            };
-            let Beaten { status, missed } = &mut *beaten;
-            let saved = match status.as_mut() {
+            let held = || beaten.lock().unwrap_or_else(PoisonError::into_inner);
+            // A disk is asked with the status let go: held through
+            // its measure, one that won't answer kept the step from
+            // every write of the status, a pass at work unjournalled.
+            let (asked, unanswered) = held().asks(wall_now());
+            if let Some(unanswered) = unanswered {
+                say!("{unanswered}");
+            }
+            for (nth, disk) in asked.iter().enumerate() {
+                let found = measure(disk);
+                let (at, next) = (Moment::now(wall_now()), asked.get(nth + 1));
+                let judged = (&bands, home.as_deref());
+                let answered = held().answered(disk, (&found, at), next, judged);
+                if let Some(answered) = answered {
+                    say!("{answered}");
+                }
+            }
+            let (mut beaten, now) = (held(), wall_now());
+            let saved = match beaten.status.as_mut() {
                 None => restamp(&path, now),
                 Some(status) => {
-                    let beaten_for = now - status.heartbeat;
-                    status.heartbeat = now;
-                    for filesystem in &mut status.filesystems {
-                        // A band's forecast is a span from when it was
-                        // made, so it counts down beat by beat through a
-                        // long pass rather than standing still.
-                        filesystem.forecast = filesystem
-                            .forecast
-                            .map(|left| left - beaten_for)
-                            .filter(|left| *left > 0.0);
-                        let (found, judged) =
-                            (measure(&filesystem.path), (&bands, home.as_deref()));
-                        Beaten::takes(missed, filesystem, &found, judged, now);
-                    }
                     let rooms: Vec<_> = status
                         .filesystems
                         .iter()

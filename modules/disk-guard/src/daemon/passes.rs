@@ -696,12 +696,14 @@ impl Guard {
         let home = self.home.clone();
         let measure = move |path: &Path| {
             let found = measure(path);
+            // On the step's clock, as its own measure is; and one
+            // place for the pass and the beats' status alike, so the
+            // step's write finds neither's word of this read newer.
+            let at = Moment::now(wall + stepped.elapsed().as_secs_f64());
             if found.is_ok() {
-                // On the step's clock, as its own measure is.
-                let at = Moment::now(wall + stepped.elapsed().as_secs_f64());
                 *last.lock().unwrap_or_else(PoisonError::into_inner) = Some(at);
             }
-            Beaten::told_by_pass(&beaten, path, &found, (&bands, home.as_deref()));
+            Beaten::told_by_pass(&beaten, path, (&found, at), (&bands, home.as_deref()));
             found
         };
         let disk = Filesystem::new(path).measured_by(Arc::new(measure));

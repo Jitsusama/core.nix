@@ -7,9 +7,13 @@ use crate::giving_way_steps::{resting, room};
 use crate::surveying::after;
 use crate::unmeasured::{held, watching};
 use disk_guard::daemon::Guard;
+use std::fs;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
+
+/// Set in the process whose lines a case reads.
+const SAYING: &str = "DISK_GUARD_TEST_WEIGHED_SAYS";
 
 /// A beat for a measure to run, as one comes in the midst of a pass,
 /// and whether the disk fails its measures, as it does while that
@@ -294,35 +298,76 @@ fn a_pass_whose_measure_fails_with_no_beat_since_says_the_disk_unmeasured() {
     );
 }
 
-// A beat that finds the status in other hands leaves it to them:
-// the heartbeat's thread is held by a disk that won't answer, and
-// the pass's own pacer beats on the step's. Waiting for the status,
-// that beat never returns, and neither does this case.
+// A beat asks a disk with the status let go: the heartbeat's thread
+// is held by a disk that won't answer, and the pass's own pacer
+// beats on the step's, writes the status as it stands and measures
+// nothing, the first saying which disk is out. Only the first
+// measure is held, so one a beat made beside it is counted and
+// waited for by none. A beat that held the status through its
+// measure is the one thing no assert here says: behind it the
+// pacer's never returns.
 #[test]
-fn a_beat_made_while_another_holds_the_status_gives_way() {
+fn a_beat_made_while_anothers_measure_is_out_writes_and_measures_nothing() {
+    let name = "weighed::a_beat_made_while_anothers_measure_is_out_writes_and_measures_nothing";
     let home = Home::new();
     let (mut guard, _) = watching(&home);
     guard.step(&tick(), &CALM).unwrap();
     let measures = Arc::new(AtomicU64::new(0));
-    let (held, holds) = mpsc::channel();
+    let (asked, asks) = mpsc::channel();
     let (answer, answers) = mpsc::channel();
     let (made, answers) = (Arc::clone(&measures), Mutex::new(answers));
     guard.measure_with(Arc::new(move |_| {
-        made.fetch_add(1, Ordering::Relaxed);
-        held.send(()).unwrap();
-        answers.lock().unwrap().recv().unwrap();
-        Ok(room(10))
+        if made.fetch_add(1, Ordering::Relaxed) == 0 {
+            asked.send(()).unwrap();
+            answers.lock().unwrap().recv().unwrap();
+        }
+        Ok(room(12))
     }));
     let (heartbeat, mut pacers) = (guard.beating(), guard.beating());
     let heartbeat = thread::spawn(heartbeat);
-    holds.recv().unwrap();
+    asks.recv().unwrap();
+    let (written, stamped) = (
+        home.root.join("status.json"),
+        home.status()["heartbeat"].as_f64(),
+    );
+    fs::remove_file(&written).unwrap();
     pacers();
-    let within = measures.load(Ordering::Relaxed);
+    pacers();
+    let wrote = written.exists().then(|| {
+        let status = home.status();
+        (held(&status).0, status["heartbeat"].as_f64() > stamped)
+    });
+    let within = (measures.load(Ordering::Relaxed), wrote);
     answer.send(()).unwrap();
     heartbeat.join().unwrap();
+    let answered = (measures.load(Ordering::Relaxed), held(&home.status()).0);
+    pacers();
     assert_eq!(
-        (within, measures.load(Ordering::Relaxed)),
-        (1, 1),
-        "a beat made while another's measure held the status measured the disk too"
+        (within, answered, measures.load(Ordering::Relaxed)),
+        (
+            (1, Some((Some(room(10).free), true))),
+            (1, Some(room(12).free)),
+            2
+        ),
+        "a beat made while another's measure was out measured the disk too, or wrote no \
+         status with the room last read and a heartbeat after the step's; or the answer \
+         wasn't taken once it came, or the beat after it measured nothing"
+    );
+    if std::env::var_os(SAYING).is_some() {
+        return;
+    }
+    let said = crate::said_in(name, SAYING, "1");
+    let said: Vec<_> = (said.lines())
+        .filter(|line| line.contains("disk-guard: measuring "))
+        .collect();
+    let warns = disk_guard::WARNING_LEVEL;
+    assert!(
+        said.len() == 2
+            && said[0].starts_with(&format!("{warns}disk-guard: measuring "))
+            && said[0].contains(": unanswered for ")
+            && said[1].starts_with("disk-guard: measuring ")
+            && said[1].contains(": answered after "),
+        "two beats made while another's measure was out didn't say once, as a warning, \
+         that the disk hadn't answered, with one line after as it did: {said:?}"
     );
 }

@@ -200,14 +200,13 @@ impl Guard {
         for (device, watched) in &mut seen {
             watched.looked_up(tick, unfound.get(device).map(String::as_str));
         }
-        // Only where a disk goes is the beats' record asked for: a
-        // step waits for it behind a beat that measures.
-        if !self.watched.is_empty() {
-            let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
-            for watched in self.watched.values_mut() {
-                watched.goes(&mut beaten.missed);
-            }
+        // What is left went. The beats' record is had behind no
+        // more than a beat's write, as at each write of the status.
+        let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
+        for watched in self.watched.values_mut() {
+            watched.goes(&mut beaten.missed);
         }
+        drop(beaten);
         // A guard started with spent builds unjudged knows only that some
         // disk holds them, so every disk it watches judges its own again;
         // a disk no longer watched has none left here to judge.

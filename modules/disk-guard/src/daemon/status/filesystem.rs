@@ -72,9 +72,10 @@ impl FilesystemStatus {
         &mut self,
         space: &Space,
         bands: &crate::config::Bands,
-        now: f64,
+        at: Moment,
         home: Option<&Path>,
     ) {
+        let now = at.wall;
         let band = Thresholds::new(bands, space.total).band(space, self.band);
         // A measure that read is one, whichever step or beat couldn't,
         // and what a beat set aside of its fill is said again: left
@@ -99,7 +100,7 @@ impl FilesystemStatus {
         }
         self.waiting = held_off(self.held, band);
         self.band = band;
-        self.read = Moment::now(now);
+        self.read = at;
         self.free = space.free;
         self.total = space.total;
         self.size = space.total;
@@ -117,13 +118,13 @@ impl FilesystemStatus {
         self.says = crate::words::filesystem(&self.told(now), home);
     }
 
-    /// Takes a beat's measure that failed with `error` at `now`: it is
+    /// Takes a beat's measure that failed with `error` at `last`: it is
     /// said as unmeasured since then, or since the measure before it
     /// that failed, with why this one did, as a step says it. Left as
     /// it stood, its room read as measured at every beat of a pass
     /// that runs for hours.
-    pub fn unread(&mut self, error: &std::io::Error, now: f64, home: Option<&Path>) {
-        let (why, last) = (error.to_string(), Moment::now(now));
+    pub fn unread(&mut self, error: &std::io::Error, last: Moment, home: Option<&Path>) {
+        let (why, now) = (error.to_string(), last.wall);
         let (since, began, aside) = match self.unmeasured.take() {
             Some(said) => (said.since, said.began, said.aside),
             None => (now, last, Some(self.ahead_at(now))),
