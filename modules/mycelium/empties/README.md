@@ -28,7 +28,9 @@ until the session stands on the landing machine and on no other. Where a
 folder of arrivals is named, the arrival's file must say it came whole, in a
 file written since the carry was asked. Only then is the next asked. Its
 last lines count the sessions moved, those read back whole by an arrival's
-file apart from those read back by the list alone.
+file apart from those read back by the list alone. A list of the node's
+that can't be read, or that it answers with no list in it, ends the run at
+69, and the count is said there too.
 
 ## What It Never Does
 
