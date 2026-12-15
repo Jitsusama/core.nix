@@ -1,6 +1,15 @@
 # What the Book Owes a Hold That Lives: Tests Kept Apart
 
-Three modules of `../tests.rs`, kept apart so that file stays short.
+Four modules of `../tests.rs`, kept apart so that file stays short.
+
+`began.rs` holds the tests of whether one session asked the start
+that began another: yes of the session a start's line says asked
+it, and of no other; not known of a line that says no asking session
+and of a session the book never heard of; a session of the same id
+on another machine is another; a start that brought the session back
+began it for nobody; starts that disagree are never a yes; a book
+read back answers as it did; and the answer holds for as long as the
+book holds the line.
 
 `bounded.rs` holds the tests of the most the book holds past its
 bound: the bound bites only once the node has settled, the holds
