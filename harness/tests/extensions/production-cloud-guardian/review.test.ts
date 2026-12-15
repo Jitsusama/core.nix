@@ -210,7 +210,7 @@ describe("a panel nobody answers", () => {
 			"Held as #1",
 		);
 		expect(heldCalls().map((call) => call.title)).toEqual([
-			"Production Cloud Change",
+			`Production Cloud Change: ${DELETE}`,
 		]);
 	});
 });

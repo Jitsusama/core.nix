@@ -263,17 +263,22 @@
   # a hardware model, the example itself or another module, so it meets the
   # others there and two that clash fail the example, not a machine
   # (tests/repository/every-module-meets-the-others.sh). A made-up module
-  # whose own folder alone names it shows that folder doesn't count.
+  # whose own folder alone names it shows that folder doesn't count. One
+  # kept apart is held to the opposite, that no example takes it, which a
+  # made-up example that names one shows.
   every-module-meets-the-others =
     let
       script = "${lib.getExe pkgs.bash} ${./every-module-meets-the-others.sh}";
-      # foo, which only its own folder names, and bar, which foo's names.
+      # foo, which only its own folder names, and bar, which foo's names;
+      # baz, kept apart, which an example names, and qux, which none does.
       madeUp = {
         outputs = pkgs.writeText "made-up" (
           lib.concatLines (
             map (name: "nixosModules ${name}") [
               "foo"
               "bar"
+              "baz apart"
+              "qux apart"
             ]
           )
         );
@@ -281,9 +286,17 @@
           No role, hardware, example or other module brings these, so they meet
           the rest only on a machine; import each in an example (examples/):
             nixosModules.foo
+          A role, a hardware model or an example names these, each kept apart
+          since it would make that machine another at every commit; take it out:
+            nixosModules.baz
         '';
       };
-      offered = system: map (name: "${system} ${name}") (lib.attrNames self.${system});
+      # The modules handed what differs at every commit, which a machine
+      # built here would carry: each is held to the opposite of the rest.
+      apart.nixosModules = [ "mycelium-built-from" ];
+      kept = system: name: lib.elem name (apart.${system} or [ ]);
+      line = system: name: "${system} ${name}" + lib.optionalString (kept system name) " apart";
+      offered = system: map (line system) (lib.attrNames self.${system});
       outputs = lib.concatMap offered [
         "homeModules"
         "nixosModules"
@@ -294,8 +307,10 @@
       ${script} ${../..} ${pkgs.writeText "outputs" (lib.concatLines outputs)}
       mkdir -p made-up/roles made-up/hardware made-up/examples made-up/modules/foo
       touch made-up/flake.nix; echo '"../foo/a.nix" "../bar/a.nix"' >made-up/modules/foo/b.nix
+      echo 'core.nixosModules.baz' >made-up/examples/a.nix
       if ${script} made-up ${madeUp.outputs} 2>said; then
-        echo "It counted a module that only its own folder names as brought." >&2; exit 1
+        echo "It passed a module only its own folder names, or one kept apart an example names." >&2
+        exit 1
       fi
       diff ${madeUp.said} said
       touch $out

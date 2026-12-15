@@ -37,7 +37,11 @@
   session's command asked, or that such a command started with the session's names taken
   off while that command still runs, and stays where it was, refuses an address longer than
   a cell's, one show more than the eight it holds unanswered and an ask it lets go unheard,
-  each at once and by a code of its own,
+  each at once and by a code of its own, gives a show's place back however the show ends,
+  journals a show refused for who asked it and a caller hung up on once a minute a kind
+  with how many went unsaid, names no cell in the journal's address field where a refused
+  show named none, says once as it starts that its own process carries a session's name
+  where it does,
   and refuses a name no cell or several answer to,
   a node that isn't answering or says nothing, and a line with no terminal
 ''

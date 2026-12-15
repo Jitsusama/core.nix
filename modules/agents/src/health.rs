@@ -139,8 +139,8 @@ pub struct Signs<'a> {
     /// this machine and its headlines aren't both read, awaited or
     /// past its wait (measured.rs); or a half of Asked For is here
     /// and unread with no count over none beside it (signs.rs); or
-    /// the node's watch of its receptors has yet to answer
-    /// (surveyed.rs). No ill is ruled out then.
+    /// the node's watch of its receptors has yet to answer with
+    /// records that read (surveyed.rs). No ill is ruled out then.
     pub unsure: bool,
     /// Why Spec can't be said, and why Asked For can't or is said as a
     /// floor, as the facts of each one's drawer (causes.rs): none while
@@ -312,7 +312,9 @@ fn stroke(health: Health) -> f64 {
 /// its three lists and how starts stand by its own answer. Receptors
 /// is the node's too and can't stand here, since a node that says no
 /// receptor leaves it unread for good: its watch's first answer is
-/// waited on apart (`Signs::unsure`). Queue reads the machines'
+/// waited on apart (`Signs::unsure`), so a node that refuses that
+/// watch, or never answers it, holds all well back for as long.
+/// Queue reads the machines'
 /// records, and is unread for good where no machine says a queue.
 const NODES: [&str; 4] = ["machines", "cells", "carries", "starts"];
 
@@ -331,8 +333,9 @@ fn glance_of(spoken: &Spoken, checks: &[Check], unsure: bool) -> Glance {
         // unread. Its cells and its carries are the node's lists as
         // its machines are, each by a watch of its own: one of them
         // unread beside machines read is a list the node has yet to
-        // answer, which may hold a stuck cell or a carry refused.
-        // Another check unread holds nothing back: its source may not
+        // answer, which may hold a stuck cell or a carry refused. How
+        // its starts stand is its own answer too, and unread it may
+        // be a stop. Another check unread holds nothing back: its source may not
         // be on this machine at all, and Health would then never say
         // all is well.
         let read = |id: &str| {
@@ -1281,7 +1284,7 @@ mod tests {
     }
 
     #[test]
-    fn all_well_is_said_when_no_check_is_ill() {
+    fn all_well_is_said_only_of_a_node_that_answered_all_it_says() {
         let read = Read::new();
         let survey = read.survey();
         let machines: Vec<&Value> = vec![survey.machine("lighthouse").expect("it is listed")];
@@ -1306,13 +1309,13 @@ mod tests {
             "with the node's machines, cells, carries and starts read and well, the checks \
              whose sources are silent here hold nothing back, and there is no strip to draw"
         );
-        let none = Some(&[][..]);
-        let asked = [
-            (false, none, Some(false)),
+        let empty = Some(&[][..]);
+        let lacking = [
+            (false, empty, Some(false)),
             (true, None, Some(false)),
-            (true, none, None),
+            (true, empty, None),
         ];
-        let short = asked.map(|(cells_read, carries, starts_stopped)| {
+        let short = lacking.map(|(cells_read, carries, starts_stopped)| {
             let signs = Signs {
                 starts_stopped,
                 cells_read,

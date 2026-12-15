@@ -15,6 +15,7 @@ use crate::last::State;
 mod bounds;
 mod contract;
 mod hung_up;
+mod paced;
 mod show;
 mod whose;
 
@@ -24,6 +25,12 @@ fn socket(state: &State) -> PathBuf {
     let named = std::process::id().to_string();
     state.0.join("portal/windows").join(named)
 }
+
+/// How long a window is given to answer a show where a case
+/// holds its shows itself: far longer than any step is allowed,
+/// so one it holds is held until the case answers it or ends, on
+/// a builder however slow.
+const HELD: Duration = Duration::from_secs(600);
 
 /// A window served as [`Served::open`] serves one, that journals
 /// nowhere: a case run on a machine with a journal writes nothing

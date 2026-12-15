@@ -227,9 +227,19 @@ impl Measured {
             // again (daemon-serve's standing), so this is since when.
             Told::Stands(Stood::Away(_), at) => self.away = Some(at),
             Told::Stands(Stood::Answers, _) => self.away = None,
-            Told::Receptors(answer) => {
-                self.receptors.get_or_insert_default().took(&answer);
-            }
+            // Held to the interface as the node's other lists are
+            // (sources.rs's `reads`): records that don't each say a key
+            // leave no reading, and what moved since is taken only into
+            // a list that read.
+            Told::Receptors(answer) => match crate::sources::reads("receptors", &answer) {
+                Some(false) => self.receptors = None,
+                Some(true) => {
+                    self.receptors.get_or_insert_default().took(&answer);
+                }
+                None => {
+                    self.receptors.as_mut().map(|held| held.took(&answer));
+                }
+            },
             // A watch asked again is answered with every record first,
             // so the next answer is the whole of them.
             Told::ReceptorsStand(Stood::Away(_)) => self.receptors = None,

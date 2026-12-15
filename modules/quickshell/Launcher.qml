@@ -275,6 +275,7 @@ Scope {
             if (source.startsInstead === null)
                 source.startsInstead = entry => Sessions.portalPressed(String(entry?.id ?? ""));
             source.answered.connect(() => root.reanswer(source));
+            source.sided.connect(row => root.sidedBy(source, row));
             source.changed.connect(() => root.refreshed(source));
             source.foundMore.connect(fresh => root.foundMore(fresh, source));
             source.answerDropped.connect(came => root.answerDropped(source, came));
@@ -803,6 +804,26 @@ Scope {
         held = steps;
         reshow(steps.length);
         return true;
+    }
+
+    // A thing a source holds says something new beside it (Provider.qml's
+    // sided): the steps held that list a row of its key list `row`, the
+    // thing made anew, in its place, and are shown again. Nothing else is
+    // touched: the choices aren't stale and nothing is joined, since the
+    // row found by typing is the source's own thing, which it wrote its
+    // side into. Nothing is made where no step held lists it, as at home,
+    // which an answer asked again leaves too (reanswer). Timed as a change
+    // is, so the updates measure counts it.
+    function sidedBy(source, row) {
+        const steps = open && !asking ? Held.sided(held, row) : null;
+        if (steps === null)
+            return;
+        updatedFrom(source);
+        const sidedAt = KeyTimes.now();
+        Report.say(`sided by ${source.settings.name}`);
+        held = steps;
+        reshow(steps.length);
+        updateDrawn(source.settings.name, true, sidedAt);
     }
 
     // The headline as a row of its own, for Return and the footer. Return
@@ -1692,9 +1713,10 @@ Scope {
                             in: names.join(" \u203a ")
                         });
                     // A row whose Return does one of its acts holds that
-                    // act in its step too, so it can be chosen there.
-                    if (deeper && row.returns
-                        && !inside.some(one => one.key === row.returns.key))
+                    // act in its step too, so it can be chosen there; a
+                    // door's Return is the door, and no act
+                    // (Held.js's returnUnheld).
+                    if (deeper && Held.returnUnheld(row, inside))
                         skipped.push({
                             id,
                             words: `${row.name} (${verbOf(row)}, not held inside)`,

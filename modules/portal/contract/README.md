@@ -117,7 +117,7 @@ lets the ask go and `too-slow` where it says nothing.
 | Code              | When                                                  |
 | ----------------- | ----------------------------------------------------- |
 | `bad-address`     | the ask names no one address of at most 64 letters, figures, `-` and `_` |
-| `busy`            | the window holds eight shows unanswered already: nothing is moved, and the ask is good again in a moment |
+| `busy`            | the window holds eight shows unanswered already, or the one address passes on sixteen: nothing is moved, and the ask is good again in a moment |
 | `no-cell`         | the window's node holds no cell at the address         |
 | `node-silent`     | its node isn't answering, and the window holds no cell at the address |
 | `no-answer`       | the window let the ask go unheard, as one that is ending does: nothing is moved |
@@ -154,6 +154,17 @@ descends from no session can still move which cell a window shows, which
 is all it can do here, and a session's unfenced command can start one
 through the login's service manager.
 
+A show the window refuses for who asked it is said in the window's
+journal, with the process that asked, the cell it named and why. Each
+reason is said once a minute at most, and the next line of it ends with
+how many like it went unsaid since the last. Its field `PORTAL_ASKED`
+holds the address, and is empty where the ask named no cell as a cell is
+named. A window whose own process carries one of those names says so in
+its journal once, as its socket is first served: if he began that
+window, his login's environment holds a session's names, and every show
+asked from that login is refused, his own press too, until a window is
+begun from a login without them.
+
 ## The One Address
 
 A client that would rather not find each window asks one daemon,
@@ -176,27 +187,31 @@ shows the address or is opening it, else the one of greatest `touched`;
 where two tie, the one `focused`, then the one that began later. It asks
 the window `show` and the address on a connection of its own and says
 back what the window answered, whole, under the asker's `id`. A window
-it can't connect to, one whose socket another process listens on, and
-one that hangs up with no answer are each passed over for the next. One
-that takes the ask and says nothing is `too-slow`, and no other is
-tried, since the cell may yet come up in that one. One that takes no
+it can't connect to, one whose socket another process listens on, one
+that hangs up with no answer and listens no more, and one that answers
+`no-answer`, having moved nothing, are each passed over for the next; a
+`no-answer` is said back, the first window's, only where no other
+window took the show. One that takes the ask and says nothing, or hangs
+up while its socket listens on, is `too-slow`, and no other is tried,
+since the cell may yet come up in that one. One that takes no
 connection, or not the ask, in time is `too-slow` as well, with nothing
 shown. The daemon waits six seconds in all, however many windows it
 tries.
 
-What a window answers ends the ask, a refusal as much as a show:
-`no-cell` from the one asked is said back though a window on another
-node might hold the cell, since one ask has one answer. A caller that
-knows which window it means names it. One that names none takes the
-daemon's choice, and a window a session began can win that, since a
-window just begun was touched last: so a caller with a screen of its
-own, which knows the window he pressed in, names that window.
+What a window answers ends the ask, a refusal as much as a show, but
+`no-answer`: `no-cell` from the one asked is said back though a window
+on another node might hold the cell, since one ask has one answer. A
+caller that knows which window it means names it. One that names none
+takes the daemon's choice, and a window a session began can win that,
+since a window just begun was touched last: so a caller with a screen
+of its own, which knows the window he pressed in, names that window.
 
-Three codes are the daemon's own to say: `no-window`, at once, where
+Four codes are the daemon's own to say: `no-window`, at once, where
 none is open or the one named isn't, and it opens none, opening a
-window being the caller's; `bad-address` where the ask says no address;
-and `too-slow`. It checks its own caller as a window does before it
-asks any.
+window being the caller's; `bad-address` where the ask says no one
+address of at most 64 letters; `busy`, at once and with no window
+asked, where it passes on sixteen shows already; and `too-slow`. It
+checks its own caller as a window does before it asks any.
 
 A window whose socket stands and that answers no watch through thirty
 seconds of being asked is followed no longer, until its socket is made

@@ -755,14 +755,16 @@ says "…" while one of them is unread; Health says how many of its cells are st
 many of its machines are out of reach, and "…" with neither to say
 where the node has said no machine, or the network names any cell and
 the node's watch of its sessions has yet to answer or is away beside a
-node that answers, as Health's Cells reads that list; its names are Name, Shape and
+node that answers, as Health's Cells reads that list, or the node is
+away and that list was no reading as its watch went; its names are Name, Shape and
 Last Changed; its one act is Map.
 
 A machine's page: AI Spend says its rent by the hour and today, as
 spend-watch's `rent` says them, then its cells' sum; a machine lent
 that rent doesn't list, or while rent is no reading of now, says "…",
 as does one rent lists, or last listed, with no figure to say, whatever
-the node's record says of it,
+the node's record says of it, and any machine while rent says nothing
+of which are rented, the one rule Idle's amount reads its fold by,
 and one of Joel's own none, or "…" too where spend-watch's collection
 wasn't read at all, is the one a spend-watch on hold writes or holds
 no `sessionsOver` that is an object: none is
@@ -960,8 +962,11 @@ that doesn't read or with one marked `unpriced`, the sum would be short of it an
 "…" stands in the amount's place, so a sum withheld is not taken for
 none to say; it does too where rent is held and is no reading of now
 and a lent machine, or one that rent last listed, is in the fold, or
-rent then lists no machine at all, as a watch on hold writes it: which
-of the fold is rented is not known there. That mark gives way first when the
+rent then says nothing of which machines are rented: written unread
+or with no hour and listing none, as a watch on hold writes it, or left
+out by a hold that doesn't say it rents nothing. Which of the fold is
+rented is not known there. Rent that summed its hours and listed no
+machine is a list of none however old, and rules out his own. That mark gives way first when the
 row is short of room (`keep` 0, the count's 2 and the cores' 1), since
 alone it would read as the fold unread. Where no rent is held, or none
 there is lent or was listed while rent is unread, or the sum comes to
@@ -995,12 +1000,15 @@ no word of rent is said either, and that row's side says nothing. A
 spend-watch on hold says so by `hold` at its collection's top, or, in a
 build from before that key, by its one finding keyed `held`; the
 daemon reads either. One whose config rents nothing writes no rent and
-says `rents` false, and reads as renting nothing. A hold that writes no
-rent and says no `rents` is a build's from before unread rent was
-written at all, which wrote none on hold whatever it rented: whether
-there is rent to read isn't known there, so Machines gives the fact
-Rent saying "…" with no note under it, rather than nothing as of an
-account that rents none. That older build wrote none either on a pass
+says `rents` false, and reads as renting nothing. Any other hold that
+writes no rent doesn't say whether there is rent to read: a build from
+before unread rent was written wrote none on hold whatever it rented,
+one from before the keys wrote none where it rented nothing, the two
+alike to a reader, and one that says `rents` true owes rent it left
+out. So Machines gives the fact Rent saying "…" with no note under it,
+the side chosen over nothing as of an account that rents none: a
+machine that rents nothing and comes up beside such a file reads so
+until the new watch writes. The oldest build wrote none either on a pass
 whose hours it couldn't sum, which nothing in its collection tells, so
 that one still reads as renting nothing. The two daemons are built and
 switched as one, yet the file that older build left stands until the
@@ -1105,7 +1113,10 @@ node last said is no reading of now, and neither is the empty list of
 a watch yet to answer, which would say none stuck and none today. An
 answer whose records don't each say a string `key` is outside the
 interface and leaves its list unread, one read before too, until that
-watch says its records again.
+watch says its records again; the receptors' list is held to the same,
+and the journal says each refusal once, by its list's name, until a
+reading between. Records that are no list say nothing of one, as the
+watch itself takes them.
 Starts is asked of the node five seconds after each answer, or after
 five seconds' wait for one: what it last said, to that poll or to Let
 Them Start, is held through one ask it fails and is no reading after a
@@ -1178,14 +1189,21 @@ is today's is the status written beside it (`status.json`), whose
 `heartbeat` moves at each write: as a pass ends, and every half minute
 between passes. The watch runs while a status with another heartbeat
 has landed within two minutes, counted on the machine's running time
-from the read that heard it, as the shell counts it: a sleep stops
-that clock as it stops the watch, and a step of the wall's clock moves
-nothing. The stamp is weighed against the daemon's clock once, at the
-first status the daemon reads: over two minutes old or over five
-ahead, the watch is not known to run until it writes again. A pass
-writes no status until it ends, so a pass over a minute and a half
-reads as a stop until it does, and so does a watch starting, until
-its first pass.
+from the read that heard it: a sleep stops that clock as it stops the
+watch, and a step of the wall's clock moves nothing. The shell's piece
+weighs every stamp against the wall's clock instead, so the two can
+say otherwise after a long pass, until the next heartbeat. The daemon
+weighs the stamp against its clock only while it holds no heartbeat
+and no look of its own has found the status absent, since such a
+status may have lain there before it started: over two minutes old or
+over five ahead, the watch is not known to run until it writes again.
+One that lands after a look found none was written since and counts
+from its read. A pass writes no status until it ends, and the
+heartbeat before it may be most of a minute old as it begins, so a
+pass of much over a minute can read as a stop until it does, and so
+does a watch starting, until its first pass. A watch whose passes fail
+goes on beating, and its last collection is vouched for as long. The
+journal says each judgement, stopped and running again, once.
 
 Once the watch has stopped, the collection is as one not written to
 every reader of spend: AI Spend and each cell's spend say "…". Rent
