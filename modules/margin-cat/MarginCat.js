@@ -344,6 +344,27 @@ function paced(p, ramps) {
     return rises + steady * (p - risen);
 }
 
+// A row of a drawing with ink on it: any letter but the clear one.
+const INKED = /[^.]/;
+
+// How many rows of a `drawing` are clear over its ink. None for a drawing with no ink.
+function clearOver(drawing) {
+    return Math.max(0, drawing.findIndex(row => INKED.test(row)));
+}
+
+// The drawings of a leap, in which alone the cat's square may go over the screen's top.
+const ALOFT = ["leaping", "tucked", "falling"];
+
+// How many rows over the screen's top the cat's square may be put, drawn as `pose` in
+// `drawing`: as many as a leap's drawing leaves clear over its ink, so the screen cuts none of
+// her and a leap in a gap no deeper than she is tall still rises (MarginCatWays.js's
+// ROOM_OVER). None in any other drawing, so one sitting on a top over the screen's is drawn
+// at the screen's top as it was, whatever it does there (MarginCatFloats.js counts on that),
+// and never moves as its drawing changes.
+function over(pose, drawing) {
+    return ALOFT.includes(pose) ? clearOver(drawing) : 0;
+}
+
 // A drawing turned the way the cat faces: the theme draws its profiles
 // facing left, so one going right is drawn mirrored, cell for cell.
 function turned(drawing, way) {

@@ -7,11 +7,12 @@ mod support;
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixDatagram, UnixListener};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use portal::cell::{Joined, Size};
+use portal::frame::Frame;
 use serde_json::json;
 use support::{Folder, cell, start};
 use test_pace::Timed;
@@ -143,6 +144,7 @@ fn started(home: &Folder, socket: &Path) -> Joined {
         &format!("PORTAL_JOURNAL={}", runtime.join("journal").display()),
         &format!("KITTY_LISTEN_ON=unix:{}", runtime.join("kitty").display()),
         "TERM=xterm-kitty",
+        "KITTY_PID=4100",
         PORTAL,
         "--socket",
         &socket.display().to_string(),
@@ -238,4 +240,130 @@ fn a_portal_that_runs_shows_the_cell_its_door_is_asked_for_and_journals_who_aske
             && entry.contains("\nPORTAL_ASKED_CAME=refused\n")
     });
     assert!(refused, "the refusal wasn't journalled: {entries:?}");
+}
+
+/// A portal begun on the gate, against a node standing in that
+/// holds these `others` beside it, in a home of the test's own:
+/// the portal, its node, that home and its runtime folder.
+fn on_the_gate(others: &[serde_json::Value]) -> (Joined, support::StandIn, Folder, PathBuf) {
+    let gate = cell("GATE01", "\u{3c0} - Gate on a Room - core.nix", "quiet");
+    let held: Vec<_> = [gate].into_iter().chain(others.iter().cloned()).collect();
+    let joins = json!(["sh", "-c", "echo the held cell; cat"]);
+    // Each is held here and joined the same way, so any can be shown.
+    let session = |cell: &serde_json::Value| {
+        let key = format!("session:{}", cell["id"].as_str().unwrap_or_default());
+        json!({"key": key, "held": "h1", "here": true, "attach": joins})
+    };
+    let sessions: Vec<_> = held.iter().map(session).collect();
+    let node = start(json!(held), json!(sessions));
+    let home = Folder::new();
+    let runtime = home.0.join("run");
+    std::fs::create_dir(&runtime).expect("a runtime folder");
+    let portal = started(&home, &node.socket);
+    (portal, node, home, runtime)
+}
+
+/// Waits for the portal run under `runtime` to say at a socket of
+/// its own that it shows the gate: that socket, and its record.
+fn serving_the_gate(runtime: &Path) -> (PathBuf, serde_json::Value) {
+    let started = Timed::start();
+    // Its socket is named by its process, which only it says, and is
+    // there before its window is: the record says the gate once it is.
+    loop {
+        let sockets = std::fs::read_dir(runtime.join("portal/windows")).ok();
+        let socket = sockets.and_then(|mut sockets| sockets.next()?.ok());
+        let said = socket.map(|socket| {
+            let mut caller = daemon_client::Client::connect(&socket.path());
+            let hello = caller.ask(&json!({"id": 1, "ask": "hello"}));
+            assert_eq!(hello["domain"], "ostiole-window", "its domain: {hello}");
+            let listed = caller.ask(&json!({"id": 2, "ask": "list", "kind": "window"}));
+            (socket.path(), listed["records"][0].clone())
+        });
+        match said {
+            Some(said) if said.1["shows"]["address"] == "GATE01" => return said,
+            said => assert!(
+                started.within(PATIENCE),
+                "no socket of the portal's said it shows the gate: it {}; it said {said:?}",
+                started.said(PATIENCE)
+            ),
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn a_portal_that_runs_serves_how_its_window_stands_at_a_socket_of_its_own() {
+    let (_portal, _node, _home, runtime) = on_the_gate(&[]);
+    let (socket, record) = serving_the_gate(&runtime);
+    let process = socket.file_name().unwrap_or_default().to_string_lossy();
+    assert_eq!(
+        record["key"],
+        format!("window:{process}"),
+        "its key: {record}"
+    );
+    assert_eq!(
+        record["process"].to_string(),
+        process,
+        "its process: {record}"
+    );
+    // Its terminal's, as that terminal names itself to what it runs.
+    assert_eq!(record["terminal"], 4100, "its terminal: {record}");
+    assert_eq!(
+        record["shows"]["name"], "Gate on a Room",
+        "its cell: {record}"
+    );
+    assert_eq!(
+        record["buffers"],
+        json!(["GATE01"]),
+        "its buffers: {record}"
+    );
+}
+
+/// How long an idle host may take from a show asked at a window's
+/// socket to the frame that says where the cell stands: no wait
+/// he can feel between his Return in the launcher and the window.
+const A_MOMENT: Duration = Duration::from_millis(50);
+
+#[test]
+fn a_portal_that_runs_shows_the_cell_its_socket_is_asked_for_and_draws_so_within_a_moment() {
+    let mirror = cell("MIRROR", "\u{3c0} - The Mirror Builds - world", "quiet");
+    let (portal, _node, _home, runtime) = on_the_gate(&[mirror]);
+    let (socket, record) = serving_the_gate(&runtime);
+    let mut caller = daemon_client::Client::connect(&socket);
+    // What its terminal shows: the window's line says of a cell
+    // that it was asked for from outside, opening it and once shown.
+    let drawn = || {
+        let mut frame = Frame::new(80, 25);
+        portal.draw(&mut frame);
+        let rows: Vec<_> = (0..25).map(|row| frame.row_text(row)).collect();
+        rows.join("\n")
+    };
+    let said_so = || drawn().contains("from outside");
+    assert!(!said_so(), "its line spoke of outside before any show");
+    let asked = Timed::start();
+    let shown = caller.ask(&json!({"id": 9, "ask": "show", "address": "MIRROR"}));
+    while !said_so() {
+        assert!(
+            asked.within(A_MOMENT),
+            "no frame said the mirror was asked for: it {}; answered {shown}; it drew\n{}",
+            asked.said(A_MOMENT),
+            drawn()
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(
+        asked.within(A_MOMENT),
+        "the frame came late: it {}",
+        asked.said(A_MOMENT)
+    );
+    let came = &shown["shown"];
+    assert_eq!(came["window"], record["key"], "which window: {shown}");
+    let state = came["state"].as_str().unwrap_or_default();
+    let either = ["shown", "opening"].contains(&state);
+    assert!(either, "what came of it: {shown}");
+    // And the record says the mirror, opening or shown.
+    let listed = caller.ask(&json!({"id": 10, "ask": "list", "kind": "window"}));
+    let stands = &listed["records"][0];
+    let on = [&stands["opening"], &stands["shows"]["address"]];
+    assert!(on.contains(&&json!("MIRROR")), "its record: {stands}");
 }

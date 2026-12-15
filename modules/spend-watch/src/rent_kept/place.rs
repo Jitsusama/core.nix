@@ -119,9 +119,10 @@ pub(super) enum Mark {
     /// it is counted again.
     Stands,
     /// One is kept that reads and is stamped ahead of the clock: a
-    /// reading from the file's start passes over all the file holds as
-    /// it begins (`took`), so nothing of it is counted, twice or once,
-    /// by a pass whose clock is behind the stamp. Each pass of such a
+    /// reading from the file's start passes over every line the file
+    /// has held whole since it began (`took`), so nothing of that is
+    /// counted, twice or once, by a pass whose clock is behind the
+    /// stamp. Each pass of such a
     /// reading judges by its own clock: with the stamp no longer ahead
     /// it [`Self::Stands`].
     Ahead,
@@ -163,17 +164,24 @@ impl Mark {
     /// be read. So a second count is said as what comes if the file
     /// holds what was counted; and under a stamp ahead, what holds
     /// whichever clock the pass that reads the file has: still ahead,
-    /// it passes over all the file holds, and no longer ahead, over
-    /// every sample no later than it. Said of a file there as fact, a
-    /// pass that took no line claimed a count, and a later pass's
-    /// clock counted what it said wouldn't be (round 000432, F5, F2).
+    /// it passes over every line the file has held whole since that
+    /// reading began, which a file met shorter part-way lessens (round
+    /// 000440, F5), and no longer ahead, over every sample no later
+    /// than it. Said of a
+    /// file there as fact, a pass that took no line claimed a count,
+    /// and a later pass's clock counted what it said wouldn't be
+    /// (round 000432, F5, F2). Said without the length the reading
+    /// begins at, it claimed what a file gains past that length, which
+    /// is counted as the stamp is let go ([`Unmarked::LetGo`]; round
+    /// 000435, F2).
     fn says(self) -> &'static str {
         match self {
             Self::Stands => "no sample at or before the last one counted is counted again",
             Self::Ahead => {
-                "the last sample counted is stamped ahead of the clock, so no sample at or \
-                 before it is counted when the file is read from its start, which is every \
-                 sample it holds while the clock is behind that stamp"
+                "the last sample counted is stamped ahead of the clock, so a reading from \
+                 the file's start passes over every line the file has held whole since \
+                 that reading began while the stamp stays ahead, and over every sample at \
+                 or before it once it no longer is"
             }
             Self::Unread => {
                 "no last sample counted is kept that reads, so a span counted before is \
@@ -191,7 +199,7 @@ impl Mark {
 /// # Errors
 ///
 /// When the hours can't be read.
-pub(super) fn hours_kept(history: &History) -> Result<bool, String> {
+fn hours_kept(history: &History) -> Result<bool, String> {
     let any = "SELECT EXISTS (SELECT 1 FROM rent_seen)";
     history.db.query_row(any, [], |row| row.get(0)).map_err(sql)
 }
@@ -219,27 +227,91 @@ pub(super) fn said(place: u64, how: Left, mark: Mark, samples: &Path) -> String 
     )
 }
 
-/// Whether a first sample taken counts again what was counted before:
-/// no last sample counted is kept that reads, though hours counted
-/// may be. The pass that takes that sample says so ([`recount`]), as
-/// it takes it, whatever place it reads from: the one that forgot a
-/// place could say only what would come. Asked as the place was
-/// looked for, or once a line of any kind was held, it spoke on
-/// passes that counted nothing, as of a file holding no whole line
-/// yet, or a first line that is no sample, and was then silent on the
-/// pass that counted (rounds 000422, F1; 000432, F9). So it is said
-/// once, by the pass that keeps a last sample that reads, and again
-/// only while the history can't be written.
-pub(super) fn recounts(history: &History, now: f64) -> bool {
-    Mark::of(history, now) == Mark::Unread
+/// Why a first sample is taken with no last sample in hand where one
+/// was counted before, so that what follows it may be counted again.
+#[derive(Clone, Copy)]
+pub(super) enum Unmarked {
+    /// No last sample counted is kept that reads, though hours counted
+    /// may be.
+    Unread,
+    /// The last sample counted is stamped ahead of the clock and was
+    /// let go, for a line past the length the file had as its reading
+    /// from the start began (`took`).
+    LetGo,
 }
 
-/// What the journal is told as a first sample of `samples` is taken
-/// where a second count may be made ([`recounts`]).
-pub(super) fn recount(samples: &Path) -> String {
+/// Why a first sample taken may count again what was counted before
+/// with nothing let go, if it may: no last sample counted is kept that
+/// reads. The pass that takes that sample says so ([`recount`]), as it takes
+/// it, whatever place it reads from: the one that forgot a place
+/// could say only what would come. Asked as the place was looked for,
+/// or once a line of any kind was held, it spoke on passes that
+/// counted nothing, as of a file holding no whole line yet, or a
+/// first line that is no sample, and was then silent on the pass that
+/// counted (rounds 000422, F1; 000432, F9). So it is said once, by
+/// the pass that keeps a last sample that reads, and again only while
+/// the history can't be written.
+pub(super) fn unmarked(history: &History, now: f64) -> Option<Unmarked> {
+    (Mark::of(history, now) == Mark::Unread).then_some(Unmarked::Unread)
+}
+
+/// Where a first sample taken lies against what the file has held
+/// since its reading from the start began: the length it had then, or
+/// the least it was met at since (`took`). That is all that may be
+/// read a second time.
+#[derive(Clone, Copy)]
+pub(super) enum Lies {
+    /// Within it, of so many bytes: what follows up to there may have
+    /// been counted before.
+    Within(u64),
+    /// Past it: what follows was gained since, and is read once. A
+    /// writer that writes again what it wrote before isn't known of.
+    Past,
+    /// The history keeps no such length, so which isn't known.
+    Unknown,
+}
+
+impl Lies {
+    /// Where a sample whose line `begins` so many bytes in lies against
+    /// `held`, the bytes the file has held since its reading from the
+    /// start began, if the history keeps them.
+    pub(super) fn of(held: Option<u64>, begins: u64) -> Self {
+        match held {
+            Some(held) if begins < held => Self::Within(held),
+            Some(_) => Self::Past,
+            None => Self::Unknown,
+        }
+    }
+}
+
+/// What the journal is told as a first sample of `samples` is taken,
+/// `at` bytes in, with no last sample in hand, and `why`. The span up
+/// to it is lost wherever it lies. What is counted again turns on
+/// where: the byte alone doesn't tell, since a reading from the start
+/// goes on over passes and a sample past a place kept may lie within
+/// it (round 000440, F14, F10). So the line says which the pass knows
+/// ([`Lies`]), and claims a second count only within what the file
+/// has held since that reading began: past it, as at a clock put right
+/// over a file only added to, it says what follows was gained since
+/// (F7).
+pub(super) fn recount(samples: &Path, (at, lies): (u64, Lies), why: Unmarked) -> String {
+    let why = match why {
+        Unmarked::Unread => "no last sample counted is kept that reads",
+        Unmarked::LetGo => "the last sample counted, stamped ahead of the clock, is let go",
+    };
+    let after = match lies {
+        Lies::Within(held) => format!(
+            "it lies within the {held} bytes the file has held since its reading from the \
+             start began, so any span after it that was counted before is counted again"
+        ),
+        Lies::Past => "it lies past all the file has held since its reading from the start \
+                       began, so what follows it was gained since"
+            .to_owned(),
+        Lies::Unknown => "any span after it that was counted before is counted again".to_owned(),
+    };
     format!(
-        "{OPENS}{} has a sample taken where no last sample counted is kept that reads, so \
-         any span read from there on that was counted before is counted again",
+        "{OPENS}{} has a sample taken {at} bytes in where {why}: the span up to it isn't \
+         counted, and {after}",
         samples.display()
     )
 }

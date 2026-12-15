@@ -4389,6 +4389,7 @@ fn a_fresh_measure_moves_the_band_a_status_shows() {
         unmeasured: Some(disk_guard::daemon::Unmeasured {
             since: 1800.0,
             why: "no room read".to_owned(),
+            aside: None,
         }),
         ..filling_disk()
     };
@@ -4488,6 +4489,28 @@ fn a_fresh_measure_drops_a_forecast_whose_moment_has_passed() {
     assert_eq!(
         status.floor_at, None,
         "a disk above Nix's floor at its forecast's moment hasn't reached it"
+    );
+}
+
+// When a disk reaches the floor Nix keeps is passed on as a moment
+// still to come: kept at a beat that can't measure the disk, it
+// counted down on a disk nobody could see.
+#[test]
+fn a_beat_that_cant_measure_a_disk_says_no_time_to_nixs_floor() {
+    let mut status = above_nixs_floor();
+    (status.forecast, status.full_at) = (Some(30.0), Some(2000.0));
+    status.unread(&std::io::Error::other("no room read"), 1900.0, None);
+    let ahead = (
+        status.fill_per_hour,
+        status.forecast,
+        status.full_at,
+        status.floor_at,
+    );
+    assert_eq!(
+        (ahead, status.unmeasured.map(|said| said.since)),
+        ((None, None, None, None), Some(1900.0)),
+        "a beat that couldn't measure a disk left it a fill, a forecast, a time until \
+         full or a time to Nix's floor, or didn't say it unmeasured since then"
     );
 }
 
@@ -6723,6 +6746,38 @@ fn a_writer_the_guard_thawed_for_room_is_never_frozen_again() {
             "freeze disk-guard-freeze-700.scope [700, 701]",
             "thaw disk-guard-freeze-700.scope"
         ]
+    );
+}
+
+// A writer let go as thawed already is journalled in the band its
+// disk was judged in. One nothing has measured, as a guard just
+// started finds a disk it can't measure, was written as healthy,
+// the band it starts in, beside a writer held for it as for a full
+// one.
+#[test]
+fn a_writer_let_go_on_a_disk_nothing_has_measured_is_journalled_as_on_a_full_one() {
+    let home = Home::new();
+    let manager = Manager::default();
+    drop(froze_a_writer(&home, &manager));
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    guard.measure_with(std::sync::Arc::new(|_| {
+        Err(std::io::Error::other("no room read"))
+    }));
+    manager
+        .thawed
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    guard.step(&resting(60.0), &CALM).unwrap();
+    let journal = home.journal();
+    let thaws: Vec<_> = (journal.iter())
+        .filter(|line| line["kind"] == "thaw")
+        .map(|line| line["band"].as_str())
+        .collect();
+    assert_eq!(
+        (thaws, home.status()["filesystems"].as_array().map(Vec::len)),
+        (vec![Some("critically-full")], Some(0)),
+        "a writer somebody thawed, on a disk the guard has never measured, isn't let \
+         go once, journalled as on a critically full disk: {journal:?}"
     );
 }
 

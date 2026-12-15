@@ -172,7 +172,8 @@ pub fn budgets(spoken: &Spoken, budgets: &Value, sharing: bool, now_ms: i64) -> 
 /// which says nothing of whether it was read. One past the
 /// second cadence let it stand until never comes here: each making
 /// leaves it out first ([`crate::heads::Headline::of_now`]).
-fn counted(head: Option<&Value>, count: &str) -> Option<usize> {
+#[must_use]
+pub fn counted(head: Option<&Value>, count: &str) -> Option<usize> {
     let head = head.filter(|head| head["unread"] == false)?;
     usize::try_from(head[count].as_u64()?).ok()
 }
@@ -216,22 +217,83 @@ pub fn open_work(count: Option<&Value>, now_ms: i64) -> Option<usize> {
     usize::try_from(count["active"].as_u64()?).ok()
 }
 
-/// Asked For: what he asked for that no one is on, by cadence's own
-/// count of it (`off` on `head:asked`) and `open_work`'s, summed. Worth
-/// a look while either says any, and never bad. An ill known is said
-/// though the other is unread; all having someone on them is known only
-/// where both say none.
-#[must_use]
-pub fn asked(spoken: &Spoken, head: Option<&Value>, open_work: Option<usize>) -> Option<Reading> {
-    let off = counted(head, "off");
-    let unowned = off.unwrap_or(0).saturating_add(open_work.unwrap_or(0));
-    if unowned > 0 {
-        let count = spoken.whole(unowned);
-        let said = spoken.say("agents:health:asked-for/bad", &[("count", &count)]);
-        return Some(Reading::new(Health::Watch, said));
+/// One of Asked For's two counts, cadence's or open work's, as its
+/// source stands: not on this machine at all, so it counts for
+/// nothing and the other's count is the whole; here and not a reading
+/// of now; or read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Half {
+    Absent,
+    Unread,
+    Read(usize),
+}
+
+impl Half {
+    /// A source that is `here` or not, and its `count` where read.
+    #[must_use]
+    pub fn of(here: bool, count: Option<usize>) -> Self {
+        match count {
+            Some(count) => Self::Read(count),
+            None if here => Self::Unread,
+            None => Self::Absent,
+        }
     }
-    let said = spoken.word("agents:health:asked-for/good");
-    (off.is_some() && open_work.is_some()).then(|| Reading::new(Health::Good, said))
+}
+
+/// What Asked For makes of its two halves: its reading, none where it
+/// is unread, and whether it is `unsure` of a well, a half here and
+/// unread with no count over none beside it, so that Health can't say
+/// all is well.
+#[derive(Debug, Default, PartialEq)]
+pub struct Asked {
+    pub reading: Option<Reading>,
+    pub unsure: bool,
+}
+
+/// Asked For: what he asked for that no one is on, by cadence's own
+/// count of it (`off` on `head:asked`) and open work's, summed. Worth
+/// a look while the two say any, and never bad. A sum short of a half
+/// that is here and unread is never said as the sum, as the top's
+/// first making said open work's 19 of 257 before cadence had answered
+/// (2026-12-14): while cadence is `awaited` nothing is said of it, so
+/// no count flashes and grows; after, a half that counts over none is
+/// said as the floor it is, the count and a plus, since an ill known
+/// and unsaid is an ill hidden, and with none counted, or no half read
+/// at all, nothing is said and the well is unsure: knowing less never
+/// reads better than knowing one half is none.
+#[must_use]
+pub fn asked(spoken: &Spoken, cadence: Half, open_work: Half, awaited: bool) -> Asked {
+    let halves = [cadence, open_work];
+    let read = |half: &Half| match half {
+        Half::Read(count) => Some(*count),
+        Half::Absent | Half::Unread => None,
+    };
+    let counts: Vec<usize> = halves.iter().filter_map(read).collect();
+    let short = halves.contains(&Half::Unread);
+    let unowned = counts
+        .iter()
+        .fold(0_usize, |sum, count| sum.saturating_add(*count));
+    if short && (awaited || unowned == 0) {
+        return Asked {
+            reading: None,
+            unsure: true,
+        };
+    }
+    if counts.is_empty() {
+        return Asked::default();
+    }
+    let reading = if unowned == 0 {
+        Reading::new(Health::Good, spoken.word("agents:health:asked-for/good"))
+    } else {
+        let plus = if short { "+" } else { "" };
+        let count = format!("{}{plus}", spoken.whole(unowned));
+        let said = spoken.say("agents:health:asked-for/bad", &[("count", &count)]);
+        Reading::new(Health::Watch, said)
+    };
+    Asked {
+        reading: Some(reading),
+        unsure: false,
+    }
 }
 
 #[cfg(test)]
@@ -588,40 +650,93 @@ mod tests {
 
     #[test]
     fn asked_for_sums_what_cadence_and_open_work_say_no_one_is_on() {
+        use Half::{Absent, Read, Unread};
         let spoken = spoken();
-        let head = |off: u64| json!({"open": 7, "off": off, "unread": false});
         let asked =
-            |head: Option<Value>, open_work| super::asked(&spoken, head.as_ref(), open_work);
+            |cadence, open_work, awaited| super::asked(&spoken, cadence, open_work, awaited);
+        let said = |health, said: &str| Asked {
+            reading: Some(Reading::new(health, said)),
+            unsure: false,
+        };
         assert_eq!(
-            asked(Some(head(1)), Some(2)),
-            Some(Reading::new(Health::Watch, "3 with no one on it")),
-            "the two in the one count"
+            asked(Read(1), Read(2), false),
+            said(Health::Watch, "3 with no one on it"),
+            "both read: the two in the one count"
         );
         assert_eq!(
-            asked(Some(head(0)), Some(0)),
-            Some(Reading::new(Health::Good, "all with someone on it")),
+            asked(Read(0), Read(0), false),
+            said(Health::Good, "all with someone on it"),
             "well only where both say none"
         );
         assert_eq!(
-            asked(None, Some(19)),
-            Some(Reading::new(Health::Watch, "19 with no one on it")),
-            "an ill known is said though cadence is unread"
+            [
+                asked(Unread, Read(19), false),
+                asked(Read(4), Unread, false)
+            ],
+            [
+                said(Health::Watch, "19+ with no one on it"),
+                said(Health::Watch, "4+ with no one on it")
+            ],
+            "once the wait is over, one half read over none beside one unread is said as \
+             the floor it is, never as the sum: an ill known isn't hidden"
+        );
+        let unsure = || Asked {
+            reading: None,
+            unsure: true,
+        };
+        assert_eq!(
+            [asked(Unread, Read(19), true), asked(Unread, Read(0), true)],
+            [unsure(), unsure()],
+            "inside the wait nothing short is said, so no count flashes and grows"
         );
         assert_eq!(
-            asked(Some(head(4)), None),
-            Some(Reading::new(Health::Watch, "4 with no one on it")),
-            "and though open work is"
+            [asked(Unread, Read(0), false), asked(Read(0), Unread, false)],
+            [unsure(), unsure()],
+            "a half that reads none beside one unread says nothing, and the well is unsure"
         );
         assert_eq!(
-            (asked(None, Some(0)), asked(Some(head(0)), None)),
-            (None, None),
-            "a well not known isn't said"
+            [asked(Absent, Read(19), false), asked(Read(0), Absent, true)],
+            [
+                said(Health::Watch, "19 with no one on it"),
+                said(Health::Good, "all with someone on it")
+            ],
+            "a source not on this machine counts for nothing: the other's count is the whole"
         );
+        assert_eq!(
+            [
+                asked(Unread, Unread, false),
+                asked(Unread, Absent, false),
+                asked(Absent, Unread, false)
+            ],
+            [unsure(), unsure(), unsure()],
+            "a half here and unread with no other read is no well known either: knowing \
+             less never reads better than knowing one half is none"
+        );
+        assert_eq!(
+            asked(Absent, Absent, false),
+            Asked::default(),
+            "with neither source on this machine nothing is said, and nothing holds a \
+             well back"
+        );
+    }
+
+    #[test]
+    fn a_headline_cadence_says_is_unread_counts_for_nothing() {
         let kept = json!({"open": 7, "off": 4, "unread": true});
+        let read = json!({"open": 7, "off": 4, "unread": false});
         assert_eq!(
-            asked(Some(kept), Some(0)),
-            None,
-            "a headline cadence says is unread counts for nothing"
+            [&kept, &read].map(|head| counted(Some(head), "off")),
+            [None, Some(4)],
+            "its last count stands on it, and is no reading of now"
+        );
+        assert_eq!(
+            [
+                Half::of(true, None),
+                Half::of(false, None),
+                Half::of(false, Some(4))
+            ],
+            [Half::Unread, Half::Absent, Half::Read(4)],
+            "a count read is read wherever its source is said to be"
         );
     }
 }

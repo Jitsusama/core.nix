@@ -15,6 +15,7 @@
 //! (`key`).
 
 use std::io::Write;
+use std::time::Instant;
 
 use crossterm::event::{Event, KeyEventKind};
 
@@ -68,6 +69,18 @@ impl<Out: Write> Window<Out> {
     /// Whether what he types goes to the cell shown.
     pub(super) fn types_to_the_cell(&self) -> bool {
         self.modes.mode == Mode::Cell
+    }
+
+    /// Gives the cell's screen the window's own cursor while the keys
+    /// are the window's, and takes it away while they're the cell's:
+    /// asked after anything that can move the keys or put another cell
+    /// in the window, so the screen shown always has it or hasn't as
+    /// the mode says.
+    pub(super) fn stand(&self) {
+        self.joined.stand(self.modes.mode != Mode::Cell);
+        // The cell may have drawn since the window last looked, and
+        // cleared the lines he was reading to draw them again.
+        self.joined.keep(Instant::now());
     }
 
     /// Says to the journal whose the keys are where that isn't as it

@@ -242,6 +242,13 @@ pub enum Frame {
         ask: u64,
         /// The entries asked.
         asked: crate::wire::Entries,
+        /// The session that asks, by its id, where the asking
+        /// end's node proved one. Left out when none does. It is
+        /// sent only to an end that says `entries_as`: an older
+        /// one passes over the key.
+        #[serde(default, deserialize_with = "crate::link::entries::asker_said")]
+        #[serde(skip_serializing_if = "Option::is_none")]
+        asker: Option<String>,
     },
     /// What the entries asked of this end's machine say as its
     /// reader says them, how they ended last. No more pieces are
@@ -551,6 +558,29 @@ pub enum Frame {
         /// [`kept::MOST_TOLD`]: crate::carry::kept::MOST_TOLD
         carries: Vec<Value>,
     },
+}
+
+#[cfg(test)]
+impl Frame {
+    /// A presence that says its body alone: `session`'s `body`, with
+    /// no lease, no hold, no starter, no hold stood in before and no
+    /// return beside it, as [`says_its_body_alone`] weighs one.
+    pub(crate) fn presence(session: impl Into<String>, body: Value) -> Self {
+        let alone = Self::Presence {
+            session: session.into(),
+            body,
+            leases: None,
+            held: None,
+            started_by: None,
+            held_before: Vec::new(),
+            returning: None,
+        };
+        assert!(
+            says_its_body_alone(&alone),
+            "a presence built to say its body alone: {alone:?}"
+        );
+        alone
+    }
 }
 
 /// Whether a presence says no lease: an end says a stub with a list of

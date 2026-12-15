@@ -124,6 +124,7 @@ pub mod hindsight;
 pub mod hold;
 pub mod hosted_attach;
 pub mod hyphae;
+pub mod idle_bounds;
 pub mod install;
 pub mod lend;
 pub mod lines;

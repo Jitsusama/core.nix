@@ -30,8 +30,8 @@ use crate::wire::{Response, Started};
 pub(super) enum Begins {
     /// On this machine, in a folder within its asker's tree.
     Here(PathBuf),
-    /// On a room beside this one, in a tree that room cuts for a zone.
-    Beside { room: String, zone: PathBuf },
+    /// On a machine beside this one, in a tree it cuts for a zone.
+    Beside { machine: String, zone: PathBuf },
     /// On this machine, with no repository: below no tree, in a folder
     /// of its own the node makes ([`crate::node::no_repository`]).
     Own,
@@ -556,7 +556,7 @@ pub(super) fn begins<S: Store>(
     }
     match asked.zone.as_deref().filter(|zone| cut::is_a_zone(zone)) {
         Some(zone) => Ok(Begins::Beside {
-            room: named.to_owned(),
+            machine: named.to_owned(),
             zone: zone.to_owned(),
         }),
         None => Err(format!(

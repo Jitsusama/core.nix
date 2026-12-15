@@ -567,6 +567,58 @@ mod tests {
         );
     }
 
+    // A folder searched and written in but not read can't be opened to
+    // be flushed, though the file in it is still written and renamed.
+    #[test]
+    fn a_bid_whose_folder_cant_be_flushed_is_kept_and_the_log_says_so() {
+        use std::os::unix::fs::PermissionsExt;
+        if rustix::process::geteuid().is_root() {
+            eprintln!(
+                "a_bid_whose_folder_cant_be_flushed_is_kept_and_the_log_says_so judged \
+                 nothing: this account is uid 0, which a folder's mode shuts nothing to"
+            );
+            return;
+        }
+        let dir = tempfile::tempdir().expect("a folder");
+        let now = at("2026-12-14T15:01:00Z");
+        let post = bid(TIDE, Mode::Post, at("2026-12-14T15:00:00Z"));
+        let kept = holding(dir.path(), std::slice::from_ref(&post));
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o300)).expect("moded");
+        let asked = kept.bid_here(bid(TIDE, Mode::Decline, now), now);
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).expect("its own again");
+        let decline = asked.expect("a bid its file took was refused for the folder's flush");
+        let logged = crate::lines::said_holding("folder can't be flushed to the disk");
+        assert_eq!(
+            logged.len(),
+            1,
+            "the log doesn't say the folder once: {logged:?}"
+        );
+        assert!(
+            logged
+                .first()
+                .is_some_and(|line| line.contains("biddings.json's folder")),
+            "the log doesn't name the file whose folder it is: {logged:?}"
+        );
+        assert!(
+            logged.first().is_some_and(|line| line.ends_with(
+                "; the bid is kept, and a power loss before the disk settles may bring back \
+                 what stood there"
+            )),
+            "the log doesn't say the bid is kept and what a power loss may do: {logged:?}"
+        );
+        assert_eq!(
+            of(&kept, TIDE, now).as_ref(),
+            Some(&decline),
+            "the node holds other than the bid it answered as kept"
+        );
+        drop(kept);
+        assert_eq!(
+            of(&biddings(dir.path()), TIDE, now).as_ref(),
+            Some(&decline),
+            "the next start doesn't read the bid answered as kept"
+        );
+    }
+
     #[test]
     fn a_file_that_is_no_list_is_kept_aside_before_anything_writes() {
         let dir = tempfile::tempdir().expect("a folder");

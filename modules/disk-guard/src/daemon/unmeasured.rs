@@ -8,14 +8,30 @@ use crate::band::{Band, Space};
 use crate::clock::Tick;
 use std::io;
 
-/// A disk as unmeasured, as the status file says it while no step can
-/// measure it: since when, in wall seconds, and why its last measure
-/// failed. Its room and its band are as last measured before then,
-/// or as a pass asked for since left them.
+/// A disk as unmeasured, as the status file says it while no measure
+/// of it reads, a step's or a beat's: since when, in wall seconds, and
+/// why its last measure failed. Its room and its band are as last
+/// measured before then, or as a pass asked for since left them.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Unmeasured {
     pub since: f64,
     pub why: String,
+    /// What a beat that couldn't measure it set aside of how it
+    /// filled, for the beat that measures it again to say. No step
+    /// sets any aside: each works its own out afresh.
+    #[serde(skip)]
+    pub aside: Option<Aside>,
+}
+
+/// How a disk filled, as its status row said before a beat couldn't
+/// measure it: its fill an hour, and when its next band starts, when
+/// it is full and when it reaches Nix's floor, each in wall seconds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Aside {
+    pub(super) fill_per_hour: Option<f64>,
+    pub(super) next_at: Option<f64>,
+    pub(super) full_at: Option<f64>,
+    pub(super) floor_at: Option<f64>,
 }
 
 /// The measure of a disk as one that fails.
@@ -49,18 +65,25 @@ impl Watched {
     }
 
     /// Takes a step's measure of it that failed at `tick` with `error`.
-    /// The step's band stands and it has no room to judge by; what the
-    /// status last said of it is kept as left, the newest thing known,
-    /// through every step that fails. Said as it begins and a day on,
-    /// and not at every step, which come five seconds apart.
+    /// It has no room to judge by; what the status last said of it is
+    /// kept as left, the newest thing known, through every step that
+    /// fails, and its band is the step's too: held as the last step
+    /// to measure found it, a disk its pass then cleared was short
+    /// of room to everything but the thaw for as long as the outage
+    /// ran. Said as it begins and a day on, and not at every step,
+    /// which come five seconds apart.
     fn wont_measure(&mut self, tick: &Tick, error: &io::Error) {
         (self.left, self.space) = (self.as_left().or(self.left), None);
+        if let Some((_, band)) = self.left {
+            self.band = band;
+        }
         let why = error.to_string();
         let said = self.unmeasured.said.take();
         let since = said.map_or(tick.wall, |said| said.since);
         self.unmeasured.said = Some(Unmeasured {
             since,
             why: why.clone(),
+            aside: None,
         });
         let path = self.path.display();
         // A pass's last measure is a measure too; a disk nothing has

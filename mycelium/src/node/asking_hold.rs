@@ -195,6 +195,23 @@ impl<S: Store> Shared<S> {
             hosted,
         }
     }
+
+    /// The session this node proves asks at its own socket, as it
+    /// proves one that ends a hold ([`Shared::asking_session`]), and
+    /// the address of the cell that session answers to, for a sprout
+    /// asked `by` an agent to say which session asked it
+    /// ([`said_asking`]). None of the person's sprout, which is
+    /// proved no session's; none where no session is proved to ask;
+    /// and none where the one proved answers to no cell's address.
+    pub(super) async fn asking_cell(&self, by: By) -> Option<(String, String)> {
+        if by == By::Person {
+            return None;
+        }
+        let session = self.asking_session().await.ok()?;
+        let sessions = self.lock().state.sessions();
+        let address = self.known_address(&sessions, &session)?.to_owned();
+        crate::forage::is_address(&address).then_some((session, address))
+    }
 }
 
 impl Among {
@@ -210,12 +227,17 @@ impl Among {
 /// before it counted that sprout's start, for that start to say of
 /// its asking ([`said_asking`]): how the asker's hold stood, where
 /// it read one, and the surface it proved asks, where the sprout
-/// named one and the proof held ([`super::asker::surface`]).
+/// named one and the proof held ([`super::asker::surface`]); and
+/// which session asks, where the node proved one of a cell's ask
+/// ([`Shared::asking_cell`]).
 pub(super) struct Asking {
     /// How its asker's hold stood.
     pub(super) stood: Option<Stood>,
     /// The surface the node proved asks it.
     pub(super) surface: Option<String>,
+    /// The session the node proved asks it, by its id, and the
+    /// address of the cell that session answers to.
+    pub(super) session: Option<(String, String)>,
 }
 
 /// How the asker of a sprout at the node's own socket stood, as
@@ -582,9 +604,12 @@ fn is_its_own(
 /// asked from stood, as this node read it for `asking`
 /// ([`of_client`], [`Stood::of`]); of the person's it says none, and
 /// says in its place the surface this node proved asked the sprout,
-/// where it proved one. A sprout this node itself asks for a session
-/// of its own is said apart, since its command hands that session
-/// no seed ([`Shared::sprout_asked`]).
+/// where it proved one. Of a cell's sprout it says which session
+/// asks too, where this node proved one for `asking` and that
+/// session answers to the cell the start counts toward. A sprout
+/// this node itself asks for a session of its own is said apart,
+/// since its command hands that session no seed
+/// ([`Shared::sprout_asked`]).
 pub(super) fn said_asking(
     who: (By, Option<&str>),
     at: i64,
@@ -598,12 +623,17 @@ pub(super) fn said_asking(
         return None;
     }
     let by = super::starts::found_asking(who.0, who.1)?;
+    // Said only where the session proved to ask answers to the cell
+    // this start counts toward: of any other the two readings differ,
+    // and which session asked can no longer be said.
+    let session = asking.and_then(|read| read.session.as_ref());
+    let session = session.filter(|(_, cell)| who.1 == Some(cell.as_str()));
     Asked {
         by,
         at,
         words: crate::sprout::seed_hash(command),
         surface: asking.and_then(|read| read.surface.clone()),
-        asking_session: None,
+        asking_session: session.map(|(id, _)| id.clone()),
         asker,
     }
     .fit()

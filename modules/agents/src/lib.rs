@@ -62,6 +62,7 @@
 //! - `desk`: the cells Joel starred and was with lately, kept by address.
 //! - `tally`: how many cells of a list stand each way, and how it's said.
 //! - `cell_row`: a cell's row, the same in every place that shows one.
+//! - `cell_spend`: what spend-watch says one cell spent, for its page and its row.
 //! - `cells_place`: the place Cells, three groups of cells then counts.
 //! - `lens`: one list of cells for a holder, twelve rows then a fold.
 //! - `mycelium`: the top of Agents, eight rows, and Home's row for it.
@@ -87,6 +88,7 @@
 //!   says it, read only while that is a reading of now.
 //! - `heads`: cadence's two headlines, watched while Health is on screen.
 //! - `open_work`: open work's count, heard as its file lands.
+//! - `beside`: where the two are found, and whether each is on this machine.
 //! - `footprint`: the place Footprint, what the whole takes of its machines.
 //! - `node`: the node followed, every kind of record Agents reads of it.
 //! - `measured`: the node's machines and the agents' holds, as last told.
@@ -99,11 +101,13 @@ pub mod approval;
 pub mod arrangement;
 pub mod asker;
 pub mod asks;
+pub mod beside;
 pub mod carried;
 pub mod carried_place;
 pub mod carries;
 pub mod cell_page;
 pub mod cell_row;
+pub mod cell_spend;
 pub mod cells;
 pub mod cells_place;
 pub mod cells_search;

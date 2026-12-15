@@ -1,12 +1,13 @@
-//! A room's node easing its machine. It serves no quests' record, as
-//! a room's node is started serving none, reads for itself the
-//! machine that made it and runs its sessions as another account: so
-//! its look tells who orchestrates by its own record of
-//! claims and its lanes' words alone, and says so on each line, and
-//! its carry takes a seat's quest as the seat itself says it, where
-//! the seat's hold is the node's own word, as a carry a program asks
-//! of that seat does. Until 10 December 2026 such a node's look chose
-//! nobody, and its carry refused before any seat was told.
+//! A worker machine's node easing its machine. It serves no quests'
+//! record, as a worker machine's node is started serving none, reads
+//! for itself the machine that made it and runs its sessions as
+//! another account: so its look tells who orchestrates by its own
+//! record of claims and its lanes' words alone, and says so on each
+//! line, and its carry takes a session's quest as the session itself
+//! says it, where the session's hold is the node's own word, as a
+//! carry a program asks of that session does. Until 10 December 2026
+//! such a node's look chose nobody, and its carry refused before any
+//! session was told.
 
 use super::super::worker::Holdings;
 use super::super::worker::tests::reads::client_with;
@@ -16,7 +17,7 @@ use super::run_whole::QUEST;
 use super::weighed::skiff_given_a_session;
 use super::*;
 
-/// What a room's look says it told who orchestrates by.
+/// What a worker machine's look says it told who orchestrates by.
 const BY_CLAIMS: &str =
     "this node's own claims and its lanes' words alone, as it serves no quests' record";
 
@@ -24,12 +25,13 @@ const BY_CLAIMS: &str =
 const NO_FENCE: &str = "8WRKR2: \"the session doesn't say which fence it runs in, so where it \
                         lands can't be judged\"";
 
-/// Skiff as a room ([`skiff_worker_machine`]), over its processor, its one seat
-/// present and saying of itself what a look may choose a session by:
-/// its window out of the person's focus for half an hour, nothing
-/// the person wrote in it, and each background run it keeps marked.
-/// The seat's connection is kept open, as its pi keeps it. Skiff
-/// shares the seat's quest itself ([`shares_its_quest`]).
+/// Skiff as a worker machine ([`skiff_worker_machine`]), over its
+/// processor, its one session present and saying of itself what a
+/// look may choose a session by: its window out of the person's
+/// focus for half an hour, nothing the person wrote in it, and each
+/// background run it keeps marked. The session's connection is kept
+/// open, as its pi keeps it. Skiff shares the session's quest itself
+/// ([`shares_its_quest`]).
 pub(super) async fn skiff_over_with_a_session_to_choose(
     dir: &Path,
     store: &Memory,
@@ -62,8 +64,9 @@ pub(super) async fn skiff_over_with_a_session_to_choose(
 }
 
 /// Has skiff, all it keeps in `dir`, share [`QUEST`] itself, as the
-/// room its maker gave a seat's quest does: it keeps a ledger of it
-/// that is no quest above another's and waits on no copy.
+/// worker machine its maker gave a session's quest does: it keeps a
+/// ledger of it that is no quest above another's and waits on no
+/// copy.
 pub(super) fn shares_its_quest(dir: &Path) {
     let state = dir.join("places").join("state");
     let ledgers = crate::share::ledger::Ledgers::in_state(&state);
@@ -71,18 +74,18 @@ pub(super) fn shares_its_quest(dir: &Path) {
     held.keep().expect("its ledger is kept");
 }
 
-/// Skiff with its seat present ([`skiff_given_a_session`]), sharing the
-/// seat's quest itself ([`shares_its_quest`]).
+/// Skiff with its session present ([`skiff_given_a_session`]),
+/// sharing the session's quest itself ([`shares_its_quest`]).
 async fn skiff_sharing(dir: &Path, store: &Memory) -> carries_itself::PlayedSession {
     let machine = skiff_given_a_session(dir, store).await;
     shares_its_quest(dir);
     machine
 }
 
-/// Has a machine a look's helper says has room declare what a room
-/// beside skiff does, as [`skiff_worker_machine`] keeps tern: what skiff
-/// itself declares in `dir`, that it takes carries and that a
-/// carried session starts there.
+/// Has a machine a look's helper says has room declare what a
+/// machine beside skiff does, as [`skiff_worker_machine`] keeps tern:
+/// what skiff itself declares in `dir`, that it takes carries and
+/// that a carried session starts there.
 pub(super) fn as_a_machine_beside(dir: &Path) -> impl Fn(&mut facts::Machine) {
     let said = crate::declared::read(&dir.join("declared.json")).expect("it declares");
     let mut said = serde_json::to_value(said).expect("written");
@@ -102,7 +105,7 @@ async fn a_machines_look_chooses_its_session_telling_who_orchestrates_by_its_cla
     assert_eq!(
         (&line["choice"], &line["session"], &line["to"]),
         (&json!("carry"), &json!("01b2"), &json!("tern")),
-        "a room's look chooses its seat for the room beside with room: {line}"
+        "a worker machine's look chooses its session for the machine beside with room: {line}"
     );
     assert_eq!(
         (&line["orchestrators_by"], &line["orchestrators_unknown"]),
@@ -111,9 +114,10 @@ async fn a_machines_look_chooses_its_session_telling_who_orchestrates_by_its_cla
     );
 }
 
-// The cost of that rule is said on the page: a seat only the quests'
-// record at home names as orchestrating is carried as any seat. One
-// that claimed a quest to this node is kept here by its claim.
+// The cost of that rule is said on the page: a session only the
+// quests' record at home names as orchestrating is carried as any
+// session. One that claimed a quest to this node is kept here by
+// its claim.
 #[tokio::test]
 async fn a_machines_look_keeps_a_session_that_claimed_to_orchestrate_a_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -143,7 +147,7 @@ async fn a_machines_look_keeps_a_session_that_claimed_to_orchestrate_a_quest() {
             &json!("nothing"),
             &json!("7WRKR1 orchestrates other sessions")
         ),
-        "a seat that claimed a quest here stays, the look saying why: {line}"
+        "a session that claimed a quest here stays, the look saying why: {line}"
     );
     assert_eq!(
         line["orchestrators_by"],
@@ -170,11 +174,12 @@ fn short_of_its_memory(socket: &Path) {
     .expect("written");
 }
 
-// A seat only the quests' record at home names as orchestrating is
-// told from no other on a room, and a room's node wakes a parked
-// seat for fewer lines than home wakes one. So a room short of
-// memory, with no machine beside that has room, puts no seat to
-// sleep: its look chooses none, and its line says why.
+// A session only the quests' record at home names as orchestrating
+// is told from no other on a worker machine, and a worker machine's
+// node wakes a parked session for fewer lines than home wakes one.
+// So a worker machine short of memory, with no machine beside that
+// has room, puts no session to sleep: its look chooses none, and its
+// line says why.
 #[tokio::test]
 async fn a_machines_look_short_of_memory_puts_no_session_to_sleep() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -195,7 +200,7 @@ async fn a_machines_look_short_of_memory_puts_no_session_to_sleep() {
     }
     assert!(
         lines.iter().all(|line| line["choice"] != "sleep"),
-        "a room's look chooses no seat for a sleep: {lines:?}"
+        "a worker machine's look chooses no session for a sleep: {lines:?}"
     );
     let last = lines.last().expect("a line");
     assert!(
@@ -213,9 +218,9 @@ async fn a_machines_look_short_of_memory_puts_no_session_to_sleep() {
     );
 }
 
-// A carry takes a room's seat only where its hold is the node's own
-// word, so the look gives no fence to a session that said its
-// presence some other way, and it lands nowhere.
+// A carry takes a worker machine's session only where its hold is
+// the node's own word, so the look gives no fence to a session that
+// said its presence some other way, and it lands nowhere.
 #[tokio::test]
 async fn a_machines_look_chooses_no_session_whose_hold_is_not_its_nodes_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -253,17 +258,17 @@ async fn a_machines_node_carries_its_session_by_the_quest_the_session_says_it_ru
     };
     let eased = match machine.carry_to_ease_or(&chosen, None).await {
         Ok(eased) => eased,
-        Err(unmade) => panic!("a room's node carries its seat: {}", String::from(unmade)),
+        Err(unmade) => panic!("its node carries its session: {}", String::from(unmade)),
     };
     assert_eq!(
         (eased.quest.as_str(), eased.whole, eased.fence),
         (QUEST, false, Some(crate::declared::Kind::Fence)),
-        "by the quest its seat says, none of the quest's own trees riding, in the \
-         fence its node started the seat's hold in"
+        "by the quest its session says, none of the quest's own trees riding, in the \
+         fence its node started the session's hold in"
     );
     let steers = told_its_session(dir.path());
     let [steer] = steers.as_slice() else {
-        panic!("its seat is told once: {steers:?}");
+        panic!("its session is told once: {steers:?}");
     };
     assert_eq!(
         (&steer["act"], &steer["to"], &steer["why"], &steer["by"]),
@@ -297,9 +302,9 @@ async fn a_machines_node_carries_its_session_by_the_quest_the_session_says_it_ru
     );
 }
 
-// A room reads for itself the machine that made it. A node that
-// keeps no name of one and serves no quests' record is one set up
-// short: its look tells nobody as orchestrating and its carry
+// A worker machine reads for itself the machine that made it. A node
+// that keeps no name of one and serves no quests' record is one set
+// up short: its look tells nobody as orchestrating and its carry
 // refuses, both as they did.
 #[tokio::test]
 async fn a_node_no_machine_made_that_serves_no_record_eases_nobody() {
@@ -331,7 +336,7 @@ async fn a_node_no_machine_made_that_serves_no_record_eases_nobody() {
     assert_eq!(
         machine.carry_to_ease(&chosen, None).await,
         Err("this node serves no quests' record, so 7WRKR1 isn't carried".to_owned()),
-        "and its carry refuses before its seat is told"
+        "and its carry refuses before its session is told"
     );
     assert!(
         nothing_told_or_kept(dir.path()),
@@ -339,7 +344,7 @@ async fn a_node_no_machine_made_that_serves_no_record_eases_nobody() {
     );
 }
 
-/// The carry a look on skiff would choose of its seat, to tern.
+/// The carry a look on skiff would choose of its session, to tern.
 pub(super) fn its_session_to_tern() -> easing::Chosen {
     easing::Chosen {
         session: "01b2".to_owned(),
@@ -368,11 +373,11 @@ const SAID_FIRST: &str = "this node serves no quests' record, and its record of 
                           made it was kept on the first word of an end that said it did";
 
 // A record of its maker kept on the first word of an end that said it
-// made this machine is one a room beside says as readily as its
+// made this machine is one a machine beside says as readily as its
 // maker, and the node reads no maker by it elsewhere. So such a node
-// is no room: its look tells nobody as orchestrating, its carry
-// refuses, and each says which record. Until 10 December 2026 any
-// name kept made it one.
+// is no worker machine: its look tells nobody as orchestrating, its
+// carry refuses, and each says which record. Until 10 December 2026
+// any name kept made it one.
 #[tokio::test]
 async fn a_maker_kept_on_an_ends_first_word_makes_no_worker_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -393,7 +398,7 @@ async fn a_maker_kept_on_an_ends_first_word_makes_no_worker_machine() {
     assert!(
         matches!(&refused, Err(why) if why.strip_prefix("7WRKR1 isn't carried: ")
             .is_some_and(|why| why.starts_with(SAID_FIRST) && why.ends_with("the node stopped"))),
-        "and its carry refuses before its seat is told: {refused:?}"
+        "and its carry refuses before its session is told: {refused:?}"
     );
     assert!(
         nothing_told_or_kept(dir.path()),
@@ -402,11 +407,12 @@ async fn a_maker_kept_on_an_ends_first_word_makes_no_worker_machine() {
 }
 
 // Where sessions run as the node's own account one of them may write
-// what a seat says of itself, and what says its hold's fence. A made
-// node that serves no record is no room there: its look tells nobody
-// as orchestrating, so it puts none to sleep either, and its carry
-// refuses in the same words. Until 10 December 2026 its look told
-// who orchestrates by its claims and gave every session no fence.
+// what a session says of itself, and what says its hold's fence. A
+// made node that serves no record is no worker machine there: its
+// look tells nobody as orchestrating, so it puts none to sleep
+// either, and its carry refuses in the same words. Until 10 December
+// 2026 its look told who orchestrates by its claims and gave every
+// session no fence.
 #[tokio::test]
 async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_worker_machine() {
     const OWN_ACCOUNT: &str = "this node serves no quests' record, and skiff's sessions run as \
@@ -430,7 +436,7 @@ async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_worker_machine(
     assert_eq!(
         machine.carry_to_ease(&its_session_to_tern(), None).await,
         Err(format!("7WRKR1 isn't carried: {OWN_ACCOUNT}")),
-        "and its carry refuses before its seat is told"
+        "and its carry refuses before its session is told"
     );
     assert!(
         nothing_told_or_kept(dir.path()),
@@ -440,8 +446,8 @@ async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_worker_machine(
 
 // What its machine declares is the third thing a node reads its
 // maker by: a made node whose machine doesn't declare a worker's is
-// no room either, and its look and its carry say so. The carry's
-// words name the seat first, then why.
+// no worker machine either, and its look and its carry say so. The
+// carry's words name the session first, then why.
 #[tokio::test]
 async fn a_made_node_whose_machine_declares_no_workers_is_no_worker_machine() {
     const NO_WORKERS: &str = "this node serves no quests' record, and what this machine \
@@ -450,7 +456,7 @@ async fn a_made_node_whose_machine_declares_no_workers_is_no_worker_machine() {
     let store = Memory::default();
     let (machine, _holdings, _session) =
         skiff_over_with_a_session_to_choose(dir.path(), &store).await;
-    // Tern beside it still declares what a room does.
+    // Tern beside it still declares what a worker machine does.
     let beside = as_a_machine_beside(dir.path());
     let declared = dir.path().join("declared.json");
     let mut said = crate::declared::read(&declared).expect("it declares");
@@ -475,7 +481,7 @@ async fn a_made_node_whose_machine_declares_no_workers_is_no_worker_machine() {
     assert_eq!(
         machine.carry_to_ease(&its_session_to_tern(), None).await,
         Err(format!("7WRKR1 isn't carried: {NO_WORKERS}")),
-        "and its carry refuses before its seat is told"
+        "and its carry refuses before its session is told"
     );
     assert!(
         nothing_told_or_kept(dir.path()),
@@ -483,8 +489,8 @@ async fn a_made_node_whose_machine_declares_no_workers_is_no_worker_machine() {
     );
 }
 
-// What a room's carry refuses of itself, each before its seat is
-// told: pinned as they stood, since no test read them.
+// What a worker machine's carry refuses of itself, each before its
+// session is told: pinned as they stood, since no test read them.
 
 // A session in no hold its node started: the fence it runs in is
 // some program's word, as its look judged it.
@@ -522,8 +528,9 @@ async fn a_machines_carry_refuses_a_session_whose_hold_is_not_its_nodes_word() {
     );
 }
 
-// A seat whose presence says a quest that is no plain name: a room
-// has no record to hold it against, so it takes none on that word.
+// A session whose presence says a quest that is no plain name: a
+// worker machine has no record to hold it against, so it takes none
+// on that word.
 #[tokio::test]
 async fn a_machines_carry_refuses_a_session_that_says_no_plain_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -557,17 +564,17 @@ async fn a_machines_carry_refuses_a_session_that_says_no_plain_quest() {
              name, so it isn't carried"
                 .to_owned()
         ),
-        "a quest that is no plain name is taken on no seat's word"
+        "a quest that is no plain name is taken on no session's word"
     );
     assert!(
         nothing_told_or_kept(dir.path()),
-        "and its seat is told nothing, nor any carry kept"
+        "and its session is told nothing, nor any carry kept"
     );
 }
 
-// A room beside that holds the most sessions it holds: its node
-// refuses what it can tell would be refused there, before that room
-// is asked or the seat told.
+// A machine beside that holds the most sessions it holds: its node
+// refuses what it can tell would be refused there, before that
+// machine is asked or the session told.
 #[tokio::test]
 async fn a_machines_carry_refuses_a_machine_beside_that_is_full() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -586,19 +593,20 @@ async fn a_machines_carry_refuses_a_machine_beside_that_is_full() {
     assert_eq!(
         machine.carry_to_ease(&its_session_to_tern(), None).await,
         Err("tern holds the 1 sessions it holds at most, so 7WRKR1 isn't carried there".to_owned()),
-        "a room its node can tell is full is refused before the seat is told"
+        "a machine its node can tell is full is refused before the session is told"
     );
     assert!(
         nothing_told_or_kept(dir.path()),
-        "and its seat is told nothing, nor any carry kept"
+        "and its session is told nothing, nor any carry kept"
     );
 }
 
-// A room beside starts a seat's arrival only where their maker said
-// it was given the seat's quest, which this room reads before it
-// asks that room or tells the seat. Heron stands beside skiff as
-// tern does, and kestrel never said it was given the quest, so the
-// carry is refused with nothing told and nothing kept.
+// A machine beside starts a session's arrival only where their maker
+// said it was given the session's quest, which this worker machine
+// reads before it asks that machine or tells the session. Heron
+// stands beside skiff as tern does, and kestrel never said it was
+// given the quest, so the carry is refused with nothing told and
+// nothing kept.
 #[tokio::test]
 async fn a_machines_carry_refuses_a_machine_its_maker_never_gave_the_sessions_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -614,11 +622,11 @@ async fn a_machines_carry_refuses_a_machine_its_maker_never_gave_the_sessions_qu
             "the machine that made skiff never said heron was given {QUEST}, so skiff \
              carries none of it there to ease itself"
         )),
-        "a room its maker never gave the quest is refused before the seat is told"
+        "a machine its maker never gave the quest is refused before the session is told"
     );
     assert!(
         nothing_told_or_kept(dir.path()),
-        "and its seat is told nothing, nor any carry kept"
+        "and its session is told nothing, nor any carry kept"
     );
 }
 
@@ -640,19 +648,19 @@ async fn a_machines_carry_refuses_where_what_its_maker_gave_cant_be_read() {
              now, as this node's log says why, so skiff carries none of {QUEST} there to ease \
              itself"
         )),
-        "a record that can't be read gives no room the quest"
+        "a record that can't be read gives no machine the quest"
     );
     assert!(
         nothing_told_or_kept(dir.path()),
-        "and its seat is told nothing, nor any carry kept"
+        "and its session is told nothing, nor any carry kept"
     );
 }
 
-// The same word's other half: its look leaves out a room their maker
-// never said was given the seat's quest, rather than choose a carry
-// its node refuses each time it is asked. Heron has room as tern
-// does and was never given the quest; with tern's mark gone too, no
-// room is left and the look says why of each.
+// The same word's other half: its look leaves out a machine their
+// maker never said was given the session's quest, rather than choose
+// a carry its node refuses each time it is asked. Heron has room as
+// tern does and was never given the quest; with tern's mark gone
+// too, no machine is left and the look says why of each.
 #[tokio::test]
 async fn a_machines_look_passes_over_a_machine_its_maker_never_gave_the_sessions_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -684,6 +692,6 @@ async fn a_machines_look_passes_over_a_machine_its_maker_never_gave_the_sessions
         none["choice"] == "nothing"
             && why.contains(&never("tern"))
             && why.contains(&never("heron")),
-        "with no room given the quest, the look carries nothing, saying why: {none}"
+        "with no machine given the quest, the look carries nothing, saying why: {none}"
     );
 }

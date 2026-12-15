@@ -62,22 +62,20 @@ impl Watched {
         self.left.take().map_or(self.band, |(_, band)| band)
     }
 
-    /// Its band as last known before any pass of a step, which a thaw
-    /// judges by: the step's own where it measured, which spent what
-    /// was left, and what the status last said of it where the step
-    /// couldn't, whose own band is from before the last pass. None
-    /// where nothing has measured it yet, as a guard just started
-    /// finds a disk it can't measure: the band it starts in stands
-    /// for no measure, and thawed by it a writer would fill a disk
-    /// that may be full.
+    /// Its band as last known, by a step's measure or a pass's since,
+    /// which a thaw judges by, and whoever must tell a disk nothing
+    /// has measured from a healthy one. None where nothing has
+    /// measured it yet, as a guard just started finds a disk it
+    /// can't measure: the band it starts in stands for no measure,
+    /// and thawed by it a writer would fill a disk that may be
+    /// full.
     pub(in crate::daemon) fn known_band(&self) -> Option<Band> {
         self.as_left().or(self.left).map(|(_, band)| band)
     }
 
     /// Whether the last pass to measure it left it out of critically
-    /// full, so that nobody is frozen for it: at that pass's step, and
-    /// at each after it that can't measure the disk, whose band is
-    /// from before the pass.
+    /// full, so that nobody is frozen for it at that pass's step,
+    /// whose band is from before the pass.
     pub(in crate::daemon) fn left_eased(&self) -> bool {
         self.left
             .is_some_and(|(_, band)| band < Band::CriticallyFull)

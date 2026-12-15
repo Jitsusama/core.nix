@@ -227,16 +227,57 @@ async fn linked_to_a_kestrel_the_case_answers(dir: &Path) -> (PathBuf, Running, 
     (near_socket, near, kestrels)
 }
 
+/// How long kestrel's end of the link is waited on for what a case
+/// wants of it next, a little short of the [`PATIENCE`] the case's
+/// asker may stand still ([`while_it_comes`]). The asker stands
+/// still on a word of the far end's only from after this wait
+/// began, so where that word never comes this wait runs out first:
+/// its words, which name what was wanted, are the ones a failure
+/// reads, ahead of the asker's, which say only that it stood still.
+const FAR_PATIENCE: Duration = PATIENCE.saturating_sub(Duration::from_secs(3));
+
+/// When a wait on kestrel's end that begins now runs out
+/// ([`FAR_PATIENCE`]).
+fn far_by() -> tokio::time::Instant {
+    tokio::time::Instant::now() + FAR_PATIENCE
+}
+
+/// Waits on an asker's thread for the word the case's far end sends
+/// at `word` once `what` is so. Two waits run out ahead of this one:
+/// the far end's own ([`FAR_PATIENCE`]), which says what it lacked,
+/// and the one that holds the asker ([`while_it_comes`]), which says
+/// it stood still. Either fails the case, which lets its far end
+/// go, so this hears the word's sender gone and ends the thread by
+/// pointing at what was printed before it. Its own clock is past
+/// both and binds nothing: it ends a thread nothing else would.
+fn waits_on_the_far_end(word: &std::sync::mpsc::Receiver<()>, what: &str) {
+    use std::sync::mpsc::RecvTimeoutError;
+
+    let within = PATIENCE * 2;
+    match word.recv_timeout(within) {
+        Ok(()) => {}
+        Err(RecvTimeoutError::Disconnected) => panic!(
+            "wanted {what}, and the case let its far end go first: what failed it is \
+             printed before these words"
+        ),
+        Err(RecvTimeoutError::Timeout) => panic!(
+            "wanted {what}, and its far end sent no word of it in {within:?}, though \
+             no wait ahead of this one failed the case"
+        ),
+    }
+}
+
 /// The next line kestrel's end of the link says to the node the case
-/// stands in for, `what` the case wants of it. A hang-up, a read that
-/// failed and an end that says nothing in a test's patience each
-/// fail in their own words.
+/// stands in for, `what` the case wants of it, waited on until `by`.
+/// A hang-up, a read that failed and an end that says nothing by
+/// then each fail in their own words.
 async fn line_said(
     lines: &mut tokio::io::Lines<BufReader<tokio::net::UnixStream>>,
     what: &str,
+    by: tokio::time::Instant,
 ) -> String {
-    let Ok(read) = tokio::time::timeout(PATIENCE, lines.next_line()).await else {
-        panic!("wanted {what}, and kestrel's end said nothing in {PATIENCE:?}");
+    let Ok(read) = tokio::time::timeout_at(by, lines.next_line()).await else {
+        panic!("wanted {what}, and kestrel's end said nothing in {FAR_PATIENCE:?}");
     };
     match read {
         Ok(Some(line)) => line,
@@ -249,17 +290,20 @@ async fn line_said(
 /// in for at `kestrels`, once it asked that node a fed run: the lines
 /// after its ask and, by the socket under them, where the case
 /// answers. Held open and unanswered, they keep that run standing.
+/// Its reaching that node and its ask are waited on in turn until
+/// `by`, the one moment for both.
 async fn asked_a_fed_run(
     kestrels: &UnixListener,
+    by: tokio::time::Instant,
 ) -> tokio::io::Lines<BufReader<tokio::net::UnixStream>> {
     use tokio::io::AsyncBufReadExt as _;
 
-    let asked = tokio::time::timeout(PATIENCE, kestrels.accept()).await;
-    let (asked, _) = asked
-        .expect("kestrel's end reaches its node in time")
-        .expect("it connects");
+    let Ok(asked) = tokio::time::timeout_at(by, kestrels.accept()).await else {
+        panic!("wanted kestrel's end to reach its node, and none did in {FAR_PATIENCE:?}");
+    };
+    let (asked, _) = asked.expect("it connects");
     let mut lines = BufReader::new(asked).lines();
-    let line = line_said(&mut lines, "the run's ask").await;
+    let line = line_said(&mut lines, "the run's ask", by).await;
     let run: Value = serde_json::from_str(&line)
         .unwrap_or_else(|why| panic!("wanted the run's ask in JSON, and {line:?} is none: {why}"));
     assert!(
@@ -284,16 +328,13 @@ async fn a_piece_no_far_end_said_it_takes_is_none_of_the_count_a_record_ends_wit
     let (handed, hands) = std::sync::mpsc::channel::<()>();
     let said = said_of(&near_socket, (ask, "kestrel"), move |asker| {
         // Only once kestrel's node was handed the run, so its end
-        // of the link could have said it takes a piece. This waits
-        // longer than either wait of the far end, so where the run
-        // never reaches kestrel's node the far end, which knows
-        // which wait ran out, is the one that says so.
-        (hands.recv_timeout(PATIENCE * 2)).expect("kestrel's node is handed the run");
+        // of the link could have said it takes a piece.
+        waits_on_the_far_end(&hands, "kestrel's node handed the run");
         asker.feeds(b"four");
         (asker.says.shutdown(std::net::Shutdown::Write)).expect("it hangs up");
     });
     let holds = async {
-        let lines = asked_a_fed_run(&kestrels).await;
+        let lines = asked_a_fed_run(&kestrels, far_by()).await;
         handed.send(()).expect("the asker waits on this");
         // Held open and unanswered until the case ends.
         lines
@@ -352,20 +393,22 @@ async fn each_piece_the_far_end_said_it_takes_is_counted_as_it_goes_on_to_the_li
         for (which, piece) in [("first", b"four"), ("second", b"more")] {
             asker.feeds(piece);
             // Only once kestrel's node was handed the piece, so it had
-            // gone on from skiff's node to the link. This waits twice
-            // as long as the far end does for a piece, so where one
-            // never goes on the far end, which read what came in its
-            // place, is the one that says so.
-            let heard = goes_on.recv_timeout(PATIENCE * 2);
-            assert!(
-                heard.is_ok(),
-                "wanted kestrel's node handed the {which} piece: {heard:?}"
+            // gone on from skiff's node to the link.
+            waits_on_the_far_end(
+                &goes_on,
+                &format!("kestrel's node handed the {which} piece"),
             );
         }
         (asker.says.shutdown(std::net::Shutdown::Write)).expect("it hangs up");
     });
     let holds = async {
-        let mut lines = asked_a_fed_run(&kestrels).await;
+        // The run's ask and its first piece are waited on until the
+        // one moment, taken before the asker is answered; each piece
+        // after until one taken before the asker hears that the
+        // piece ahead of it went on. So each wait here began before
+        // its asker stood still on it.
+        let mut by = far_by();
+        let mut lines = asked_a_fed_run(&kestrels, by).await;
         let running = json!({"Ok": {"Running": {"machine": "kestrel"}}});
         let answers = lines.get_mut().get_mut();
         let answered = answers.write_all(format!("{running}\n").as_bytes()).await;
@@ -374,7 +417,7 @@ async fn each_piece_the_far_end_said_it_takes_is_counted_as_it_goes_on_to_the_li
             "wanted the run answered as running: {answered:?}"
         );
         for (which, given) in [("first", b"four"), ("second", b"more")] {
-            let line = line_said(&mut lines, &format!("the {which} piece handed on")).await;
+            let line = line_said(&mut lines, &format!("the {which} piece handed on"), by).await;
             let piece: Value = serde_json::from_str(&line).unwrap_or_else(|why| {
                 panic!("wanted the {which} piece in JSON, and {line:?} is none: {why}")
             });
@@ -383,6 +426,7 @@ async fn each_piece_the_far_end_said_it_takes_is_counted_as_it_goes_on_to_the_li
                 json!({"Piece": STANDARD.encode(given)}),
                 "wanted the {which} piece its asker gave handed to kestrel's node, in its turn"
             );
+            by = far_by();
             let told = went_on.send(());
             assert!(
                 told.is_ok(),

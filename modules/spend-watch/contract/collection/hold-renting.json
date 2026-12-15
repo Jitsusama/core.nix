@@ -1,0 +1,64 @@
+{
+  "v": 2,
+  "now": [],
+  "findings": [
+    {
+      "key": "held",
+      "name": "Watch on hold",
+      "side": "newer history",
+      "note": "a newer spend-watch keeps it; run that one",
+      "copy": "spend-watch is on hold: a newer one keeps its history, at shape 13 where this one reads up to 12",
+      "role": "warning"
+    }
+  ],
+  "more": [],
+  "quiet": [
+    {
+      "key": "held",
+      "name": "Watch on hold",
+      "side": "newer history",
+      "note": "a newer spend-watch keeps it; run that one",
+      "copy": "spend-watch is on hold: a newer one keeps its history, at shape 13 where this one reads up to 12",
+      "role": "warning"
+    }
+  ],
+  "shown": ["held"],
+  "summaryRows": ["held"],
+  "reports": {
+    "summary": {
+      "id": "summary",
+      "title": "AI spend",
+      "headline": "On hold: a newer spend-watch keeps the history",
+      "rows": [],
+      "markdown": "spend-watch is on hold: a newer one keeps its history, at shape 13 where this one reads up to 12\n",
+      "words": ""
+    }
+  },
+  "sessions": {},
+  "sessionsOver": {},
+  "rent": {
+    "unread": true,
+    "rate": null,
+    "today": 0.0,
+    "month": 0.0,
+    "hours": [],
+    "machines": {},
+    "loose": 0.0,
+    "seen": "",
+    "from": "",
+    "said": { "rate": "", "today": "", "month": "" },
+    "notes": [
+      "spend-watch is on hold while a newer one keeps its history, so the machines' rent isn't read."
+    ]
+  },
+  "hold": true,
+  "rents": true,
+  "today": "",
+  "agentsToday": "",
+  "sessionsToday": {},
+  "helpers": {},
+  "families": {},
+  "periods": [],
+  "cuts": [],
+  "examples": []
+}

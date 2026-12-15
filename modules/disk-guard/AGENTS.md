@@ -151,7 +151,10 @@ or launchd, and [`home.nix`][2] the account's.
   neither is there, as after a boot. A guard whose `--state` is named by
   hand keeps none for the boot, so one tried beside the machine's own
   writes nothing where that one reads; a state moved by the environment
-  alone isn't told from the machine's own.
+  alone isn't told from the machine's own. Its status is another
+  matter: a guard tried by hand writes the account's where the
+  account's own does, on a Mac whatever the environment says, unless
+  its config leaves `status_file` off.
 - **A tree's stamp is its subvolume's.** A folder that is a Btrfs
   subvolume of its own holding no other, as every tree a broker clones
   is, is stamped by the subvolume's record instead (`subvolume::whole`):
@@ -2517,7 +2520,12 @@ or launchd, and [`home.nix`][2] the account's.
   write. `src/swap.rs` holds it.
 - **Status.** Each daemon keeps a status file, the account's in its
   runtime directory and the system's in `/run/disk-guard`, which the
-  desktop and `disk-guard status` read. A thread of its own writes it
+  desktop and `disk-guard status` read. A Mac has no runtime
+  directory, so the account's is in the folder macOS keeps for the
+  account's temporary files, asked of macOS itself before any
+  variable: a shell's `TMPDIR` may be a harness's own, and the
+  command would read where no daemon writes. `XDG_RUNTIME_DIR`, then
+  `TMPDIR`, decide only where macOS names no folder. A thread of its own writes it
   again every 30 seconds for as long as the daemon runs, from its first
   moment, on what the last daemon left until it has its own, each stamped
   as it's written: so the heartbeat says what the unit's state does, and
@@ -2548,10 +2556,31 @@ or launchd, and [`home.nix`][2] the account's.
   disk read to the bar and the page as one fewer and to the notices
   as healthy. No reach is due for it at such a step, and a writer
   is frozen for it, spared or thawed as it last stood, and stays
-  frozen for one nothing has measured yet. Its `since` is the first
-  failure after the last measure that read and its `why` the last
-  failure's; the room said is from before then, or as a pass asked
-  for since left it. The guard says the failure as a warning
+  frozen for one nothing has measured yet. The step takes the band
+  its last pass left for its own, so whatever else reads a disk's
+  band (who writes being sampled, the store's count standing down,
+  a survey walking its roots as for a disk short of room, a
+  holders' measure being owed) judges by the newest known and not
+  by the step before that pass. A disk nothing has measured yet
+  ranks over a roomy one, and under one known nearly or critically
+  full, where a writer found frozen is held for the fullest disk it
+  writes on, and is journalled as critically full where its writer
+  is let go; to everything else it is no
+  disk yet, and counts as healthy. A beat whose measure fails
+  says the same of it, since through a pass only the beats write the
+  status. A beat or a step whose measure reads says it measured at
+  once, a beat with the fill and forecasts a failed beat set aside,
+  unless the disk answers with another size or the failure is older
+  than the two hours a fill is taken over; a step that began before
+  a beat's failure, as one whose pass ends does, keeps the beat's
+  word. Its `since` is the first failure, a beat's or a step's, after
+  the last step's measure that read and its `why` the last failure's;
+  the room said is from before then, or as a pass asked for since
+  left it. A step judges a beat's word by when the step began, since
+  no row says when its room was read: a step that fails again after
+  a beat read says its own first failure and its own room, and a
+  pass's last measure gives way to a beat that failed during the
+  pass, each until the next beat or step measures. The guard says the failure as a warning
   as it begins and a day on, and plainly once the disk has measured
   on for a minute; a disk no step
   ever measured is told by that line alone. A disk stays watched, with all that is held of it,
@@ -2560,9 +2589,11 @@ or launchd, and [`home.nix`][2] the account's.
   is gone lies on no disk, and a disk is held no longer once another
   answers where it was mounted (`src/daemon/watching.rs`). The guard
   says the failing lookup as a warning as it begins and a day on,
-  and plainly once the folders have been found for a minute. A disk
+  and plainly once no lookup has failed for a minute, whether the
+  folder was found or went. A disk
   watched no longer while either telling stood is said to go in one
-  warning, named by where it was watched and unmeasured still only
+  warning, named by where it was watched, with the failures still
+  open, and unmeasured still only
   where its last measure failed. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,

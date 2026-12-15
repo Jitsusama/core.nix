@@ -2,7 +2,7 @@
 
 use super::odd_tests::{a_line, lines, month};
 use super::said_tests::{AGAIN, AHEAD_OF, NEVER, STANDS, UNREAD, left, told};
-use super::said_tests::{begun, held, let_go, stamped_ahead};
+use super::said_tests::{begun, held, let_go, stamped_ahead, within};
 use super::*;
 use crate::rent::tests::{machine, renting, sample};
 use std::io::Write;
@@ -317,7 +317,7 @@ fn a_history_with_hours_and_no_last_sample_says_what_is_counted_again() {
     let noted = rent.notes.last().cloned();
     let again = told(&history, &renting);
     let mut said = left(AGAIN.0, 2 * a_line(), AGAIN.1, UNREAD);
-    said.push(begun());
+    said.push(begun(0, &within(3 * a_line())));
     assert_eq!(
         (again, told(&history, &renting), month(&history, &renting)),
         ((Ok(2), said), (Ok(0), Vec::new()), 2.625),
@@ -365,7 +365,7 @@ fn a_file_back_under_a_last_sample_that_does_not_read_is_said_as_it_counts_again
     let wanted = |what, next| {
         (
             [(Ok(0), left(what, 2 * a_line(), next, UNREAD)), quiet()],
-            [(Ok(1), vec![begun()]), quiet()],
+            [(Ok(1), vec![begun(0, &within(2 * a_line()))]), quiet()],
             1.75,
         )
     };
@@ -381,8 +381,8 @@ fn a_file_back_under_a_last_sample_that_does_not_read_is_said_as_it_counts_again
 }
 
 // A last sample stamped ahead of the clock keeps a file begun again
-// from counting anything it holds while the clock is behind that
-// stamp, and the pass says that: said as a mark that stands, the
+// from counting anything it holds as that reading begins, while the
+// stamp stays ahead, and the pass says that: said as a mark that stands, the
 // journal's one line read as nothing lost where the file's spans
 // were dropped (round 000417, F21).
 #[test]
@@ -528,7 +528,7 @@ fn a_file_begun_again_under_a_last_sample_that_does_not_read_says_what_is_counte
         (again, told(&history, &renting), month(&history, &renting))
     };
     let mut said = left(AGAIN.0, 2 * a_line(), AGAIN.1, UNREAD);
-    said.push(begun());
+    said.push(begun(0, &within(3 * a_line())));
     let counted_again = ((Ok(2), said), (Ok(0), Vec::new()), 2.625);
     assert_eq!(
         [read(true), read(false)],

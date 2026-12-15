@@ -2,7 +2,8 @@
 // the worst of them has left and how the guard stands. It hears what the
 // account's guard and the machine's write in their status files from the
 // machine daemon (Watchers.qml), so it reads no file and asks nothing, and a
-// disk both watch is as the worse of them says. While a disk is filling the
+// disk both watch is as the worse of them says, or as the one that
+// measures it does where the other can't. While a disk is filling the
 // guard is only doing its routine
 // work, so the piece just says how much is free, unless the disk will be
 // nearly full within a day, when it's true and Now shows it with when
@@ -20,11 +21,16 @@
 // once, and only a unit that says it isn't running shows, since every switch
 // restarts the guards
 // (Joel, 2026-10-28: "why do i sometimes see disks not watching, wtf does
-// that mean?"). Nothing else asks for him, since nothing else needs him. It also
+// that mean?"). It's true as well once a guard has gone a minute
+// unable to measure a disk, which gets no pass from it until it can:
+// the row says so, beside the room the disk last had where no guard
+// measures it, and its words how long. Nothing else asks for
+// him, since nothing else needs him. It also
 // holds what the guards measured filling the disks, for the launcher's
 // Disk to list. Keep, Release and Clear are acts the machine daemon carries
 // out with the account's guard, so the piece spawns nothing.
 import qs
+import Quickshell
 import QtQuick
 import "../FileFacts.js" as FileFacts
 import "DiskWords.js" as DiskWords
@@ -36,14 +42,22 @@ Piece {
 
     readonly property var bands: ["healthy", "filling", "nearly-full", "critically-full"]
     readonly property var said: [account.said, machine.said].filter(status => status !== null)
-    readonly property var disks: {
+    // Each disk as the guards say it, one entry a path: { disk, measured },
+    // the entry that speaks for it and whether its guard measures it.
+    readonly property var merged: {
         const byPath = {};
-        for (const status of said)
-            for (const disk of status.filesystems ?? [])
-                if (!(disk.path in byPath) || worse(disk, byPath[disk.path]))
-                    byPath[disk.path] = disk;
+        for (const status of [account, machine])
+            for (const disk of status.said?.filesystems ?? []) {
+                // A guard gone quiet measures nothing now, whatever its
+                // status last said.
+                const told = { disk: disk,
+                    measured: !status.silent && !DiskWords.unmeasured(disk) };
+                if (!(disk.path in byPath) || tells(told, byPath[disk.path]))
+                    byPath[disk.path] = told;
+            }
         return Object.values(byPath);
     }
+    readonly property var disks: merged.map(told => told.disk)
     // The disk that speaks for the rest: the worst band's, and in one band
     // the system disk's, so a small build disk with room never reads as a
     // nearly full machine (VKCF3Z, 2026-11-12: 20 GB free on the build
@@ -72,6 +86,41 @@ Piece {
     }
     readonly property bool fullSoon: filling !== null
         && filling.full_at - Date.now() / 1000 < day
+    // Each guard's own word of each disk it says no step of its can
+    // measure.
+    readonly property var unmeasured: DiskWords.unmeasuredAmong(said)
+    // The disks a status says so of as other than the object a guard
+    // writes, each by its path: the row then says the disk unmeasured
+    // with no time, and the journal says which and why.
+    readonly property string unmeasuredUnread: unmeasured
+        .filter(disk => typeof disk.unmeasured !== "object" || Array.isArray(disk.unmeasured))
+        .map(disk => DiskWords.pathSaid(disk.path)).join(", ")
+    onUnmeasuredUnreadChanged: {
+        if (unmeasuredUnread !== "")
+            console.warn(`disk: a guard's status says ${unmeasuredUnread} unmeasured as no`
+                + " object; the row says it unmeasured, with no time");
+    }
+    // The disks no guard measures, as `disks` says them: by figures a
+    // guard holds from before, or a guard gone quiet left.
+    readonly property var dark: merged.filter(told => !told.measured).map(told => told.disk)
+    // The one of them the row says unmeasured, or null: of those a
+    // guard says so of, gone their minute, the one that leads.
+    readonly property var unseen: DiskWords.unmeasuredUnseen(dark, unmeasured, wall,
+        (one, other) => leads(one, other))
+    // The unmeasured disk the row says, or null: one no guard measures
+    // first, since its figures are the old ones, and else one that a
+    // guard of two can't.
+    readonly property var blind: unseen
+        ?? DiskWords.unmeasuredLead(unmeasured, wall, (one, other) => leads(one, other))
+    // Whether no guard measures it, so the room said of it is as old;
+    // where another still does, the room is that guard's and measured.
+    readonly property bool blindAlone: unseen !== null
+    // Whether it is the disk the row speaks for, by figures held from
+    // before: its word then outlasts them, and leads the hint.
+    readonly property bool blindLeads: unseen !== null && unseen.path === worst?.path
+    // Its path as the piece's lines say it: a status's own text, so in
+    // plain characters.
+    readonly property string blindAt: blind === null ? "" : DiskWords.pathSaid(blind.path)
     // Each guard writes its status at least every 30 seconds while it runs,
     // so a quiet one's unit is asked about, and it counts only once its unit
     // says it stopped.
@@ -112,7 +161,7 @@ Piece {
         status.holders_at ?? 0), 0)
 
     present: said.length > 0
-    active: pressed || soon || fullSoon || silent || frozen.length > 0
+    active: pressed || soon || fullSoon || silent || frozen.length > 0 || blind !== null
     role: criticallyFull || frozen.length > 0 ? "alert" : active ? "warning" : "text"
     // Only critically full or frozen wants Joel, and then at once.
     wants: criticallyFull || frozen.length > 0
@@ -128,6 +177,12 @@ Piece {
             said: Drawers.filled((Words.of("on:disk").said ?? {}).free,
                 { amount: shown(worst.free) }),
             keep: 1
+        }]).concat(blind === null ? [] : [{
+            // Held figures never stand without it. Said of another
+            // disk, or of one guard of two, it is the first to go: the
+            // figures beside it are measured, and the worst disk's.
+            said: DiskWords.unmeasuredSaid(blind.path, blind.path === worst.path, blindAlone),
+            keep: blindLeads ? 3 : 0
         }])
 
     title: "Disks"
@@ -138,10 +193,12 @@ Piece {
     // none, so no screen draws these words: they are held to the same
     // reading as the row's for whatever reads a piece's hint.
     hint: frozen.length > 0 ? DiskWords.frozenFor(frozen)
+        : blindLeads ? blindHint()
         : short ? `${worst.path} is short of room: ${shown(worst.free)} free`
         : accountStopped ? "The disk guard stopped, so nothing keeps the disks from filling"
         : machineStopped ? "The machine's disk guard stopped, so nothing keeps the disks"
             + " from filling; restarting the machine starts it again"
+        : blind !== null ? blindHint()
         : value
     context: {
         const parts = [];
@@ -150,6 +207,11 @@ Piece {
         // The worst disk filling says one forecast, its band's, which is the
         // nearer, with how fast it fills.
         const same = banding && filling !== null && filling.path === worst.path;
+        if (blind !== null) {
+            const lasted = DiskWords.unmeasuredFor(blind, wall);
+            parts.push(`${blindAt} unmeasured` + (blindAlone ? "" : " by one guard")
+                + (lasted === null ? "" : ` for ${duration(lasted)}`));
+        }
         if (banding)
             parts.push(`${banded(next)} in ${duration(worst.forecast)}`
                 + (same ? ` at ${shown(filling.fill_per_hour)} an hour` : ""));
@@ -285,6 +347,45 @@ Piece {
 
     function worse(one, other) {
         return bands.indexOf(one.band) > bands.indexOf(other.band);
+    }
+
+    // Whether `one` speaks for a disk another guard says `other` of,
+    // each a { disk, measured }: the one whose guard measures it, over
+    // figures held from before a measure failed or a guard went quiet,
+    // and of two alike the worse.
+    function tells(one, other) {
+        return one.measured === other.measured ? worse(one.disk, other.disk) : one.measured;
+    }
+
+    // The hint for the disk a guard can't measure: the room it last had
+    // and how long ago where no guard measures it, and else that one
+    // guard clears nothing there, the room being the other's to say.
+    function blindHint() {
+        if (unseen === null)
+            return `One disk guard can't measure ${blindAt}, so it clears nothing there`;
+        const lasted = DiskWords.unmeasuredFor(unseen, wall);
+        return `The guard can't measure ${blindAt}: it ` + (lasted === null
+            ? `last had ${shown(unseen.free)} free`
+            : `had ${shown(unseen.free)} free ${duration(lasted)} ago`);
+    }
+
+    // The time, in wall seconds, for what counts how long a disk has
+    // gone unmeasured. It is read again as a status is told and as the
+    // minute's clock turns, and what reads it is worked out again with
+    // it: a guard's status is told only as it changes, and an
+    // unmeasured disk's is the one that doesn't. The clock turns on the
+    // minute, so a disk no status is told of is first said between one
+    // minute and two after its measure failed.
+    property real wall: {
+        void clock.date;
+        void said;
+        return Date.now() / 1000;
+    }
+
+    SystemClock {
+        id: clock
+        enabled: piece.unmeasured.length > 0
+        precision: SystemClock.Minutes
     }
 
     function leads(one, other) {

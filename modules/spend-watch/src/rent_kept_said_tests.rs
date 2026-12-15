@@ -68,10 +68,11 @@ pub(super) const STANDS: &str = "no sample at or before the last one counted is 
 pub(super) const UNREAD: &str = "no last sample counted is kept that reads, so a span counted \
                                  before is counted again if the file read from its start \
                                  holds it";
-pub(super) const AHEAD_OF: &str = "the last sample counted is stamped ahead of the clock, so \
-                                   no sample at or before it is counted when the file is read \
-                                   from its start, which is every sample it holds while the \
-                                   clock is behind that stamp";
+pub(super) const AHEAD_OF: &str = "the last sample counted is stamped ahead of the clock, so a \
+                                   reading from the file's start passes over every line the \
+                                   file has held whole since that reading began while the \
+                                   stamp stays ahead, and over every sample at or before it \
+                                   once it no longer is";
 pub(super) const NEVER: &str = "no sample was counted before, so none is counted again";
 
 /// Keeps the place a reading stopped at from being written, so a pass
@@ -118,13 +119,194 @@ pub(super) fn stamped_ahead(history: &History) {
     history.set_meta(LAST, &ahead).expect("it is kept");
 }
 
-/// What a pass says as it takes a first sample where no last sample
-/// counted is kept that reads.
-pub(super) fn begun() -> String {
-    "the machines' samples file samples has a sample taken where no last sample counted is \
-     kept that reads, so any span read from there on that was counted before is counted \
-     again"
-        .to_owned()
+/// What a pass says as it takes a first sample `at` bytes in with no
+/// last sample in hand, `why` it has none, and what comes `after`
+/// by where the sample lies ([`within`], [`PAST`], [`UNHELD`]).
+fn taken(at: u64, why: &str, after: &str) -> String {
+    format!(
+        "the machines' samples file samples has a sample taken {at} bytes in where {why}: \
+         the span up to it isn't counted, and {after}"
+    )
+}
+
+/// What a line of a first sample taken says where it lies within the
+/// `held` bytes the file has held since its reading from the start
+/// began.
+pub(super) fn within(held: u64) -> String {
+    format!(
+        "it lies within the {held} bytes the file has held since its reading from the start \
+         began, so any span after it that was counted before is counted again"
+    )
+}
+
+/// What such a line says of a sample past all of that.
+pub(super) const PAST: &str = "it lies past all the file has held since its reading from the \
+                               start began, so what follows it was gained since";
+
+/// What such a line says where the history keeps no such length.
+const UNHELD: &str = "any span after it that was counted before is counted again";
+
+/// What a pass says as it takes a first sample `at` bytes in where no
+/// last sample counted is kept that reads, and what comes `after`.
+pub(super) fn begun(at: u64, after: &str) -> String {
+    taken(at, "no last sample counted is kept that reads", after)
+}
+
+/// What a pass says as it takes a first sample `at` bytes in past a
+/// last sample stamped ahead of the clock, let go, and what comes
+/// `after`.
+fn freed(at: u64, after: &str) -> String {
+    let why = "the last sample counted, stamped ahead of the clock, is let go";
+    taken(at, why, after)
+}
+
+// The mark a last sample stamped ahead of the clock makes stands only
+// to the length the file had as its reading from the start began. The
+// line of the place forgotten says that bound, and the pass that lets
+// the mark go for a line past it says so as it takes a first sample,
+// with where: a file met part-written and grown, or one that gained
+// samples as it was read a pass at a time, has what it grew by
+// counted under that same clock. Said as «every sample it holds while
+// the clock is behind that stamp», the first line promised what the
+// next pass undid, and that pass said nothing of a span it counted
+// again (round 000435, F2, F7, F12, F17). Only the part-written file
+// counts a span again, seventy to fifty-five twice: its first sample
+// lies within what the file held as the reading began, and the line
+// says so. The file crossed a pass at a time is the healthy case: its
+// first sample lies past that length, the one span it counts was
+// never counted, and the line claims no second count (round 000440,
+// F8, F14).
+#[test]
+fn the_pass_that_lets_a_stamp_ahead_go_says_where_and_the_line_before_claims_no_more() {
+    let heard_over = |steps: &[(String, u64)]| {
+        let dir = tempfile::tempdir().expect("a folder is made");
+        let (renting, history) = unknown(dir.path());
+        stamped_ahead(&history);
+        let mut passes = Vec::new();
+        for (at, (bytes, most)) in steps.iter().enumerate() {
+            if at == 0 {
+                std::fs::write(&renting.samples, bytes).expect("the samples are written anew");
+            } else {
+                add(&renting.samples, bytes.as_bytes());
+            }
+            passes.push(heard(&history, &renting, |say| {
+                took(&history, &renting, NOW, *most, say)
+            }));
+        }
+        (passes, month(&history, &renting))
+    };
+    // The span counted before the stamp, seventy minutes back to
+    // fifty-five, met part-written and grown: counted again.
+    let ending = lines(&[70.0]);
+    let (half, rest) = ending.split_at(ending.len() / 2);
+    let part_written = heard_over(&[
+        (lines(&[85.0]) + half, MOST),
+        (rest.to_owned() + &lines(&[55.0]), MOST),
+    ]);
+    let crossed = heard_over(&[
+        (lines(&[85.0, 70.0]), a_line()),
+        (lines(&[55.0, 40.0]), MOST),
+    ]);
+    let wanted = |at: u64, after: &str| {
+        let forgot = left(AGAIN.0, 2 * a_line(), AGAIN.1, AHEAD_OF);
+        (vec![(Ok(0), forgot), (Ok(1), vec![freed(at, after)])], 1.75)
+    };
+    let half = u64::try_from(half.len()).expect("half a line's length is a count of bytes");
+    assert_eq!(
+        (part_written, crossed),
+        (
+            wanted(a_line(), &within(a_line() + half)),
+            wanted(2 * a_line(), PAST)
+        ),
+        "the pass that let a stamp ahead go past the length its reading began at said \
+         nothing of the span it counted again, or not where, or claimed a second count of \
+         a span past that length, or the line before it claimed more than that length"
+    );
+}
+
+// A clock put right over a file only added to lets the stamp ahead go
+// at the first line the file gained, and counts nothing again. The
+// pass that takes the first sample after says the span up to it is
+// lost and that what follows was gained since, once: said as «any
+// span after it that was counted before is counted again», every
+// such recovery read as a second count, and no case heard it (round
+// 000440, F7). A gained line that is no sample lets the stamp go and
+// keeps nothing of that, so the pass that then takes a first sample
+// says it, where that sample begins (F3). A history that keeps no
+// length the reading began at can't say where the sample lies, and
+// says what it said before.
+#[test]
+fn a_clock_put_right_over_a_file_only_added_to_claims_no_second_count() {
+    let heard_after = |gained: &[&str], unheld: bool| {
+        let dir = tempfile::tempdir().expect("a folder is made");
+        let renting = renting_at(&dir.path().join("samples.jsonl"));
+        let history = History::memory();
+        add(&renting.samples, line(-600.0, "RUNNING").as_bytes());
+        let mut passes = vec![told_at(&history, &renting, NOW + 36_000.0)];
+        if unheld {
+            let gone = "DELETE FROM meta WHERE key = ?1";
+            history.db.execute(gone, [ANEW]).expect("the length goes");
+        }
+        for lines in gained {
+            add(&renting.samples, lines.as_bytes());
+            passes.push(told(&history, &renting));
+        }
+        passes.push(told(&history, &renting));
+        passes
+    };
+    let quiet = || (Ok(0), Vec::new());
+    let two = lines(&[25.0, 10.0]);
+    let first = |at: u64, after: &str| (Ok(1), vec![freed(at, after)]);
+    assert_eq!(
+        (
+            heard_after(&[&two], false),
+            heard_after(&["not a sample\n", &two], false),
+            heard_after(&[&two], true)
+        ),
+        (
+            vec![quiet(), first(a_line(), PAST), quiet()],
+            vec![quiet(), quiet(), first(a_line() + 13, PAST), quiet()],
+            vec![quiet(), first(a_line(), UNHELD), quiet()]
+        ),
+        "a clock put right over a file only added to said nothing of the span lost, or \
+         claimed a second count of what the file gained since, or said it twice, or a \
+         line that is no sample spent the saying, or a history without the length said \
+         where the sample lies"
+    );
+}
+
+// The pass that lets a stamp ahead go keeps nothing of that until it
+// keeps the sample it took: while the history can't be written the
+// stamp stays kept ahead, so each pass lets it go again and says the
+// line above its own failing, and once the sample is kept, no more.
+// The guide says so of both reasons for the line, and only the other
+// had a case (round 000440, F22).
+#[test]
+fn a_stamp_let_go_is_said_at_each_pass_that_fails_to_keep_the_sample_it_took() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    add(&renting.samples, line(-600.0, "RUNNING").as_bytes());
+    let ahead = told_at(&history, &renting, NOW + 36_000.0);
+    add(&renting.samples, lines(&[25.0, 10.0]).as_bytes());
+    held(&history);
+    let said = || {
+        let (counted, said) = told(&history, &renting);
+        (counted.ok(), said)
+    };
+    let unkept = [said(), said()];
+    let_go(&history);
+    let first = || vec![freed(a_line(), PAST)];
+    assert_eq!(
+        (ahead, unkept, [said(), said()]),
+        (
+            (Ok(0), Vec::new()),
+            [(None, first()), (None, first())],
+            [(Some(1), first()), (Some(0), Vec::new())]
+        ),
+        "a stamp ahead let go wasn't said at each pass that failed to keep the sample it \
+         took and once as it was kept, or a pass that failed kept the letting go"
+    );
 }
 
 // The line of a place forgotten claims no count, whatever became of
@@ -155,18 +337,25 @@ fn a_place_forgotten_claims_no_count_of_a_file_met_holding_a_part_line() {
             told_at(&history, &renting, later),
             told_at(&history, &renting, later),
         ];
-        (part, whole)
+        (part, whole, month(&history, &renting))
     };
     let quiet = || (Ok(0), Vec::new());
-    let wanted = |counted, said: Vec<String>| {
+    // The month tells the span after the stamp, ten minutes, from the
+    // one before it counted again, fifteen, which one count can't
+    // (round 000435, F3, F8).
+    let wanted = |counted, said: Vec<String>, month: f64| {
         let forgot = left(AGAIN.0, 2 * a_line(), AGAIN.1, counted);
-        ([(Ok(0), forgot), quiet()], [(Ok(1), said), quiet()])
+        ([(Ok(0), forgot), quiet()], [(Ok(1), said), quiet()], month)
     };
     assert_eq!(
         [read(false), read(true)],
-        [wanted(UNREAD, vec![begun()]), wanted(AHEAD_OF, Vec::new())],
+        [
+            wanted(UNREAD, vec![begun(0, &within(3 * a_line()))], 1.75),
+            wanted(AHEAD_OF, Vec::new(), 1.458)
+        ],
         "a pass that took no line of a file written anew claimed a count, or the pass \
-         that took its first sample didn't say the one it made"
+         that took its first sample didn't say the one it made, or counted a span at or \
+         before a stamp the clock had passed"
     );
 }
 
@@ -174,7 +363,11 @@ fn a_place_forgotten_claims_no_count_of_a_file_met_holding_a_part_line() {
 // one that takes bytes: a first line that is no sample spent the
 // once-only line on a pass that counted nothing and kept a place
 // past the start, so the pass that then counted again said nothing
-// (round 000432, F9).
+// (round 000432, F9). The samples here were gained after the reading
+// began, at thirteen bytes, and the line says so and claims no second
+// count; a file met whole, opening with a line that is no sample, has
+// its first sample past the start and within what was held, and there
+// the line does claim one (round 000440, F10, F14).
 #[test]
 fn a_first_line_that_is_no_sample_leaves_the_count_to_the_pass_that_takes_one() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -189,22 +382,34 @@ fn a_first_line_that_is_no_sample_leaves_the_count_to_the_pass_that_takes_one() 
         (no_sample, sampled),
         (
             (Ok(0), Vec::new()),
-            [(Ok(1), vec![begun()]), (Ok(0), Vec::new())]
+            [(Ok(1), vec![begun(13, PAST)]), (Ok(0), Vec::new())]
         ),
         "a first line that is no sample was told a count, or the pass that then took \
-         a first sample under no last one that reads said nothing"
+         a first sample under no last one that reads said nothing, or not where, or \
+         claimed a second count of samples gained since"
+    );
+    let whole = dir.path().join("whole.jsonl");
+    let (renting, history) = (renting_at(&whole), History::memory());
+    history.set_meta(LAST, "not a sample").expect("it is kept");
+    add(&renting.samples, b"not a sample\n");
+    add(&renting.samples, lines(&[70.0, 55.0]).as_bytes());
+    assert_eq!(
+        told(&history, &renting),
+        (Ok(1), vec![begun(13, &within(13 + 2 * a_line()))]),
+        "a first sample past the start of a file read whole from its start wasn't said \
+         as within what the file held, where what follows may be counted again"
     );
 }
 
 // A file begun with no place kept, under a last sample that doesn't
-// read, is said by the pass that takes a line of it, as it goes to
-// count: said as the place was looked for, it spoke at every pass of
-// a file holding no whole line yet, each time of a count that hadn't
-// come (round 000422, F1). While the history can't be written the
-// pass says it again above its own failing, and once it is kept, no
-// more.
+// read, is said by the pass that takes a first sample of it, as it
+// takes it: said as the place was looked for, it spoke at every pass
+// of a file holding no whole line yet, each time of a count that
+// hadn't come (round 000422, F1). While the history can't be written
+// the pass says it again above its own failing, and once it is kept,
+// no more.
 #[test]
-fn a_file_begun_with_no_place_kept_is_said_by_the_pass_that_takes_a_line_of_it() {
+fn a_file_begun_with_no_place_kept_is_said_by_the_pass_that_takes_a_first_sample_of_it() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let renting = renting_at(&dir.path().join("samples.jsonl"));
     let history = History::memory();
@@ -220,14 +425,15 @@ fn a_file_begun_with_no_place_kept_is_said_by_the_pass_that_takes_a_line_of_it()
     let unkept = [said(), said()];
     let_go(&history);
     let quiet = || (Ok(0), Vec::new());
+    let first = || begun(0, &within(2 * a_line()));
     assert_eq!(
         (part, unkept, [said(), said()]),
         (
             [quiet(), quiet()],
-            [(None, vec![begun()]), (None, vec![begun()])],
-            [(Some(1), vec![begun()]), (Some(0), Vec::new())]
+            [(None, vec![first()]), (None, vec![first()])],
+            [(Some(1), vec![first()]), (Some(0), Vec::new())]
         ),
-        "a file begun with no place kept was said by a pass that took no line of it, or \
+        "a file begun with no place kept was said by a pass that took no sample of it, or \
          wasn't said at each pass that failed to keep it and once as it was counted"
     );
 }
@@ -293,16 +499,16 @@ fn a_file_away_under_a_last_sample_ahead_says_what_holds_whenever_it_is_back() {
     );
 }
 
-// What of the last sample stands only words a line, so hours that
-// can't be asked fail no taking in: they are taken for kept, the
-// place of a file gone is forgotten with a second count said as what
-// may come, and the pass goes on to the summing, which fails on the
-// same hours and tells the journal why. On main the taking failed
-// before the place was forgotten, at every pass (round 000422, F14).
-// It is a pass that is run, through tables made: the case before ran
-// none (round 000432, F6).
+// What of the last sample stands only words a line, so asking it
+// under hours that can't be asked fails no pass: they are taken for
+// kept, the place of a file gone is forgotten with a second count
+// said as what may come, and the pass goes on to the summing, which
+// fails on the same hours and tells the journal why. On main the
+// taking failed before the place was forgotten, at every pass (round
+// 000422, F14). It is a pass that is run, through tables made: the
+// case before ran none (round 000432, F6).
 #[test]
-fn hours_that_cannot_be_asked_fail_no_taking_and_the_summing_says_why() {
+fn a_file_gone_under_hours_that_cannot_be_asked_is_forgotten_and_the_summing_says_why() {
     let history = unasked();
     history.set_meta(READ, "7").expect("a place is kept");
     let renting = renting_at(Path::new("/nowhere/samples.jsonl"));
@@ -337,22 +543,56 @@ fn hours_that_cannot_be_asked_fail_no_taking_and_the_summing_says_why() {
     );
 }
 
-// The notes' own arm for hours that can't be asked, which a pass
-// reaches only if the summing before it read them: it says they
-// couldn't be read and the end of why, and not that no sample was
-// read yet, which is a history that counted nothing (round 000422,
-// F18; 000432, F13).
+// With the file there the same hours do fail the taking, once the
+// file holds a whole line to take: the hours can't be written, at
+// every pass, since the place is never kept. A pass that takes a
+// first sample says so, then its own failing, then the summing's, a
+// line each; the case before ran no file, and read as if no taking
+// failed on such hours (round 000435, F19). A file whose one line is
+// no sample fails the same with no sample said, so what fails is the
+// writing of the hours and not one span's keeping alone; a file
+// holding no whole line yet fails no taking, and only the summing
+// speaks (round 000440, F2, F9). Each failing line is held to why,
+// the table the hours are a view of being gone: cut to its opening
+// alone, the case passed whatever made the taking fail (F17).
 #[test]
-fn hours_unasked_are_noted_with_why_and_not_as_no_sample_read() {
-    let renting = renting_at(Path::new("/nowhere/samples.jsonl"));
-    let noted = notes(&unasked(), &renting, (None, None), &Zone::utc(), NOW);
-    let unread = "No last sample is kept, and whether hours counted are couldn't be read, so \
-                  nothing is said of now: ";
-    let why = noted.last().and_then(|note| note.strip_prefix(unread));
-    assert!(
-        why.is_some_and(|why| why.contains("gone") && why.ends_with('.')),
-        "hours that couldn't be asked, under no last sample, were noted as no sample \
-         read yet, or without why: {noted:?}"
+fn a_file_there_under_hours_that_cannot_be_asked_fails_its_taking_at_every_pass() {
+    let passes = |holds: &str| {
+        let dir = tempfile::tempdir().expect("a folder is made");
+        let renting = renting_at(&dir.path().join("samples.jsonl"));
+        add(&renting.samples, holds.as_bytes());
+        let history = unasked();
+        let pass = || {
+            let (rent, said) = heard(&history, &renting, |say| {
+                passed(&history, &renting, &Zone::utc(), NOW, say)
+            });
+            let opens = |line: &String| {
+                let opening = [FAILED, "summing the machines' rent: "];
+                let found = opening.into_iter().find(|opens| line.starts_with(opens));
+                let hours = found.filter(|_| line.ends_with("no such table: main.gone"));
+                hours.map_or_else(|| line.clone(), str::to_owned)
+            };
+            (rent.unread, said.iter().map(opens).collect::<Vec<_>>())
+        };
+        ([pass(), pass()], history.meta(LAST))
+    };
+    let (failed, summing) = (FAILED.to_owned(), "summing the machines' rent: ".to_owned());
+    let each = |said: Vec<String>| ([(true, said.clone()), (true, said)], None);
+    let first = begun(0, &within(2 * a_line()));
+    assert_eq!(
+        [
+            passes(&lines(&[70.0, 55.0])),
+            passes("not a sample\n"),
+            passes("{\"at\"")
+        ],
+        [
+            each(vec![first, failed.clone(), summing.clone()]),
+            each(vec![failed, summing.clone()]),
+            each(vec![summing])
+        ],
+        "a file there under hours that couldn't be asked didn't fail its taking at each \
+         pass once it held a whole line, a line each for a sample taken, the taking and \
+         the summing, or failed a taking that had no line to take"
     );
 }
 

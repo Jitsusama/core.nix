@@ -19,7 +19,6 @@ src/hold/holder.rs 5
 src/hold/named.rs 2
 src/link/asks/asking.rs 1
 src/link/asks/carries.rs 1
-src/link/asks/roads.rs 1
 src/link/asks/starting.rs 3
 src/link/membership.rs 2
 src/link/mod.rs 22
@@ -35,7 +34,6 @@ src/node/end_how.rs 2
 src/node/ended/every.rs 2
 src/node/ended/every/how.rs 2
 src/node/mod.rs 23
-src/node/sensed/found.rs 2
 src/node/sensed/tests/fences.rs 2
 src/node/sensed/tests/held.rs 4
 src/node/tests/end_how.rs 1
@@ -43,16 +41,11 @@ src/node/tests/made_as_copies.rs 3
 src/node/tests/stands_asked.rs 2
 src/node/tests/stop_names.rs 2
 src/node/tests/takes_said.rs 1
-src/node/worker/sprout.rs 2
-src/node/worker/sprout/beside.rs 2
 src/node/worker/tests/park.rs 1
-src/node/worker/tests/park/its_own.rs 1
 src/node/worker/tests/stands/held_for.rs 4
 src/node/worker/tests/stands/outlived.rs 8
-src/placement/said.rs 2
-src/rejoin.rs 20
+src/rejoin.rs 19
 src/rejoin/windows.rs 3
-src/room.rs 2
 src/share/exchange.rs 10
 src/starts_of.rs 2
 src/steer.rs 1

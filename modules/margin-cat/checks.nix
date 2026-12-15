@@ -66,7 +66,7 @@ onLinux {
           ./tests/margin-cat-tiles.qml
         ];
       };
-      # The theme's drawings of the yarn and the string, which
+      # The theme's drawings of the yarn and the butterfly, which
       # margin-cat-games.qml draws as the screen does, and every drawing of the margin's animals
       # (modules/theme/animals.nix), whole rather than by a list of names
       # that a new pose would have to join: the cat sitting, leaning and
@@ -78,7 +78,7 @@ onLinux {
       glyphs = import ../theme/glyphs.nix { inherit (pkgs) lib; };
       drawings = pkgs.writeText "MarginCatDrawings.js" ''
         .pragma library
-        // The yarn's drawings and the string's, and every animal's, from
+        // The yarn's drawings and the butterfly's, and every animal's, from
         // modules/theme.
         var pixels = ${
           builtins.toJSON (
@@ -86,9 +86,10 @@ onLinux {
               "yarn"
               "yarnRollingA"
               "yarnRollingB"
-              "string"
-              "stringWigglingA"
-              "stringWigglingB"
+              "yarnRollingC"
+              "yarnThread"
+              "butterfly"
+              "butterflyUp"
             ] (name: glyphs.${name}.pixels)
           )
         };

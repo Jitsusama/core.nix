@@ -16,7 +16,6 @@
 //! place is on screen.
 
 use std::collections::HashMap;
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
@@ -29,7 +28,6 @@ use serde_json::{Value, json};
 use crate::clock;
 use crate::heads;
 use crate::holds::{self, Reading, Wanted};
-use crate::open_work;
 use crate::sources::Heard;
 use crate::survey::{self, Hold};
 
@@ -103,8 +101,10 @@ pub enum Told {
     /// maker that shows a hold keeps it reading.
     Reads(Arc<Wanted>),
     /// What cadence's headlines' follower waits on, said once as it
-    /// starts, so a maker that shows Health keeps them watched.
-    Shows(Arc<Wanted>),
+    /// starts, so a maker that shows Health keeps them watched, and
+    /// whether cadence's socket was there then: systemd holds it from
+    /// login where cadence is on this machine.
+    Shows(Arc<Wanted>, bool),
     /// What that follower says: a headline, or that its watch still
     /// stands, which is told so the places are made again.
     Cadence(heads::Said),
@@ -195,6 +195,12 @@ pub struct Measured {
     /// Open work's count, as its file holds it, none while it has none.
     pub open_work: Option<Value>,
     shown: Arc<Wanted>,
+    /// Whether cadence's socket was there as its follower began or it
+    /// has served a headline since, and whether open work's count was
+    /// ever heard: a source never here leaves Health nothing to wait
+    /// for, and counts for nothing in Asked For.
+    cadence_seen: bool,
+    open_work_heard: bool,
     shared_at: Option<Instant>,
     heard: Tellings,
     read: Option<Reading>,
@@ -229,15 +235,28 @@ impl Measured {
             Told::ReceptorsStand(Stood::Away(_)) => self.receptors = None,
             Told::Holds(reading) => self.read(reading),
             Told::Reads(wanted) => self.wanted = wanted,
-            Told::Shows(shown) => self.shown = shown,
-            Told::Cadence(heads::Said::Head("spec", head)) => self.spec = head,
-            Told::Cadence(heads::Said::Head(_, head)) => self.asked = head,
+            Told::Shows(shown, there) => {
+                self.shown = shown;
+                self.cadence_seen |= there;
+            }
+            Told::Cadence(heads::Said::Head(place, head)) => {
+                self.cadence_seen |= head.is_some();
+                let kept = if place == "spec" {
+                    &mut self.spec
+                } else {
+                    &mut self.asked
+                };
+                *kept = head;
+            }
             // A watch that answers again holds nothing until its answer
             // comes. One that still stands is counted above, which is
             // all it is told for: the places are made again, and one
             // that shows Health says so.
             Told::ReceptorsStand(Stood::Answers) | Told::Cadence(heads::Said::Still) => {}
-            Told::OpenWork(count) => self.open_work = count,
+            Told::OpenWork(count) => {
+                self.open_work_heard |= count.is_some();
+                self.open_work = count;
+            }
         }
     }
 
@@ -312,6 +331,34 @@ impl Measured {
     /// a while.
     pub fn shows_health(&self) {
         self.shown.want(Instant::now());
+    }
+
+    /// Whether cadence is on this machine and its two headlines aren't
+    /// both `read` for no fault of cadence's: nothing shows Health, so
+    /// their watch isn't held, or it was asked less than the paces a
+    /// watch may go unanswered before `now`. Health then knows no ill
+    /// of them, and can't say all is well. A headline cadence serves
+    /// unread ends no wait, nor does one taken back: cadence answers a
+    /// new watch at once with what it holds, stale too, and reads after.
+    #[must_use]
+    pub fn awaits_cadence(&self, read: bool, now: Instant) -> bool {
+        let within =
+            |since: Instant| now.saturating_duration_since(since) < holds::PACE * heads::UNANSWERED;
+        self.cadence_here() && !read && self.shown.wanted_since(now).is_none_or(within)
+    }
+
+    /// Whether cadence is on this machine: its socket was there as its
+    /// follower began, or a headline of it is or was in hand.
+    #[must_use]
+    pub fn cadence_here(&self) -> bool {
+        self.cadence_seen || self.spec.is_some() || self.asked.is_some()
+    }
+
+    /// Whether open work's count is kept on this machine: one is in
+    /// hand, or was heard and has gone or stopped reading whole.
+    #[must_use]
+    pub fn open_work_here(&self) -> bool {
+        self.open_work_heard || self.open_work.is_some()
     }
 
     /// What the session mycelium holds under `held` takes of this
@@ -389,7 +436,7 @@ pub fn follow(node: &Path, to: &Sender<Heard>) {
         Told::ReceptorsStand,
         told.clone(),
     );
-    follow_beside(&told);
+    crate::beside::follow(&told);
     // A file not there holds nothing: a machine without control groups
     // has no slice to read, and its holds stay unread.
     let slice = std::fs::read_to_string(OWN_CGROUP)
@@ -409,81 +456,6 @@ pub fn follow(node: &Path, to: &Sender<Heard>) {
             }
         }
     });
-}
-
-/// Follows what other programs of this machine say for Health's Spec
-/// and Asked For: cadence's headlines, on its socket among the
-/// daemons', while a place shows Health, and open work's count, in the
-/// state folder, each where systemd's own `%t` and `%S` put it for the
-/// units that write them. A machine with no runtime folder has no
-/// headlines and one with no home no count, each of which the journal
-/// is told as the daemon starts. Both checks are unread too where the
-/// daemon follows no node, as this is begun beside the node's watches:
-/// a machine in no realm has no agents for Health to be of.
-fn follow_beside(told: &Sender<Told>) {
-    let (socket, count) = beside(|named| std::env::var_os(named));
-    for line in unfound(socket.is_some(), count.is_some()) {
-        eprintln!("{line}");
-    }
-    if let Some(socket) = socket {
-        let shown = Arc::new(Wanted::default());
-        if told.send(Told::Shows(Arc::clone(&shown))).is_ok() {
-            let told = told.clone();
-            thread::spawn(move || {
-                heads::follow(&socket, &shown, |said| {
-                    told.send(Told::Cadence(said)).is_ok()
-                });
-            });
-        }
-    }
-    if let Some(count) = count {
-        let told = told.clone();
-        let followed =
-            open_work::follow(count, move |count| told.send(Told::OpenWork(count)).is_ok());
-        if let Err(why) = followed {
-            eprintln!("agents: can't hear open work's count, so Asked For says none of it: {why}");
-        }
-    }
-}
-
-/// What the journal is told as the daemon starts of a source it can't
-/// look for, given whether cadence's socket and open work's count have
-/// a place: which folder the environment doesn't name and what Health
-/// reads less for it, since the check says the same "…" as for a
-/// source that is only quiet.
-fn unfound(socket: bool, count: bool) -> Vec<&'static str> {
-    let lines = [
-        (
-            socket,
-            "agents: XDG_RUNTIME_DIR names no whole path of a runtime folder, so cadence's \
-             headlines aren't followed: Health's Spec is unread, and its Asked For says only \
-             what open work counts",
-        ),
-        (
-            count,
-            "agents: neither XDG_STATE_HOME nor HOME names a whole path, so open work's count \
-             isn't followed: Health's Asked For says only what cadence counts",
-        ),
-    ];
-    let lacking = lines.into_iter().filter(|(found, _)| !found);
-    lacking.map(|(_, line)| line).collect()
-}
-
-/// Where cadence's socket and open work's count are, by the folders an
-/// environment names, `named` giving what it says of one: the runtime
-/// folder's, and the state folder's or else the home's. A folder named
-/// by no whole path, an empty one among them, is no folder, so nothing
-/// is read from wherever the daemon happens to run.
-fn beside(named: impl Fn(&str) -> Option<OsString>) -> (Option<PathBuf>, Option<PathBuf>) {
-    let folder = |of: &str| {
-        let folder = named(of).map(PathBuf::from);
-        folder.filter(|folder| folder.is_absolute())
-    };
-    let socket = folder("XDG_RUNTIME_DIR");
-    let socket = socket.map(|runtime| runtime.join("daemons").join("cadence-spec.sock"));
-    let state =
-        folder("XDG_STATE_HOME").or_else(|| Some(folder("HOME")?.join(".local").join("state")));
-    (socket, state.map(|state| open_work::kept_in(&state)))
 }
 
 /// Reads the slice on a thread of its own while a place shows a hold.
@@ -615,78 +587,6 @@ mod tests {
         assert_eq!(
             measured.busy_shares[19], 0.25,
             "a machine out of reach is in no share"
-        );
-    }
-
-    #[test]
-    fn cadence_and_open_work_are_found_only_under_folders_named_by_whole_paths() {
-        let found = |said: &[(&str, &str)]| {
-            let said: HashMap<&str, &str> = said.iter().copied().collect();
-            let (socket, count) = beside(|named| said.get(named).map(OsString::from));
-            let text = |path: Option<PathBuf>| path.map(|path| path.display().to_string());
-            (text(socket), text(count))
-        };
-        let own = |path: &str| Some(path.to_owned());
-        assert_eq!(
-            found(&[
-                ("XDG_RUNTIME_DIR", "/run/user/1000"),
-                ("HOME", "/home/joel")
-            ]),
-            (
-                own("/run/user/1000/daemons/cadence-spec.sock"),
-                own("/home/joel/.local/state/open-work-page/count.json")
-            ),
-            "where systemd puts each for the unit that writes it"
-        );
-        assert_eq!(
-            found(&[("XDG_STATE_HOME", "/var/state"), ("HOME", "/home/joel")]),
-            (None, own("/var/state/open-work-page/count.json")),
-            "a state folder named is the one, and no runtime folder is no socket"
-        );
-        assert_eq!(
-            found(&[
-                ("XDG_RUNTIME_DIR", "run"),
-                ("XDG_STATE_HOME", ""),
-                ("HOME", "/home/joel")
-            ]),
-            (
-                None,
-                own("/home/joel/.local/state/open-work-page/count.json")
-            ),
-            "a folder named by no whole path is none, so the home's is read in its place"
-        );
-        assert_eq!(
-            found(&[("XDG_RUNTIME_DIR", ""), ("HOME", "state")]),
-            (None, None),
-            "and nothing is read from wherever the daemon runs"
-        );
-    }
-
-    #[test]
-    fn a_source_with_no_folder_named_is_said_by_its_folder_and_what_health_loses() {
-        assert_eq!(
-            unfound(true, true),
-            Vec::<&str>::new(),
-            "nothing is said where both have a place"
-        );
-        let [socket] = unfound(false, true)[..] else {
-            panic!("one line where only cadence's socket has no place");
-        };
-        assert!(
-            socket.contains("XDG_RUNTIME_DIR") && socket.contains("Spec is unread"),
-            "which names the runtime folder and the check it leaves unread: {socket}"
-        );
-        let [count] = unfound(true, false)[..] else {
-            panic!("one line where only open work's count has no place");
-        };
-        assert!(
-            count.contains("HOME") && count.contains("only what cadence counts"),
-            "which names the home and what Asked For still says: {count}"
-        );
-        assert_eq!(
-            unfound(false, false),
-            [socket, count],
-            "and each is said where neither has"
         );
     }
 

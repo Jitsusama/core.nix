@@ -93,15 +93,7 @@ async fn dialled_by_skiff(
 /// Skiff's word of `session`, its body `body` with its id.
 fn skiffs_word(session: &str, mut body: Value) -> Frame {
     body["session"] = json!(session);
-    Frame::Presence {
-        session: session.to_owned(),
-        body,
-        leases: None,
-        held: None,
-        started_by: None,
-        held_before: Vec::new(),
-        returning: None,
-    }
+    Frame::presence(session.to_owned(), body)
 }
 
 /// The next line of the sessions held twice that kestrel's node hears

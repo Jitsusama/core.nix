@@ -13,6 +13,7 @@ import "MarginCat.js" as MarginCat
 import "MarginCatDrawings.js" as Drawings
 import "MarginCatGames.js" as Games
 import "MarginCatPlays.js" as Plays
+import "MarginCatWays.js" as Ways
 import "Seated.js" as Seated
 
 QtObject {
@@ -116,24 +117,41 @@ QtObject {
         const near = Games.play("yarn", Seated.sat({ column: { left: 92, top: 30, width: 48 } }));
         expect("from far, it comes faster, at most a fifth of a cell a millisecond",
             [beat("waits").ends - beat("waits").begins, near.beats[0].ends], [8910, 1200]);
-        expect("it turns as it rolls, toward the cat",
+        const turns = ["yarn", "yarnRollingA", "yarnRollingB", "yarnRollingC"];
+        expect("it turns as it rolls, through all four of its drawings, never mirrored",
             [Array.from(new Set(rolling.map(frame => frame.yarn.pose))).sort(),
-                rolling[1].yarn.facing], [["yarnRollingA", "yarnRollingB"], -1]);
-        // Whether each drawing of a roll from `from` covers `every` cells.
+                rolling[1].yarn.facing], [turns, -1]);
+        // Whether each drawing of a roll leftward from `from` covers `every` cells, each an
+        // eighth of a turn on from the last, as a wheel rolling left turns.
         const turnsBy = (them, from, every) => them.every(frame => frame.yarn.pose
-            === ["yarnRollingA", "yarnRollingB"][
-                Math.max(0, Math.ceil(Math.abs(from - frame.yarn.x) / every - 1e-6) - 1) % 2]);
+            === turns[
+                Math.max(0, Math.ceil(Math.abs(from - frame.yarn.x) / every - 1e-6) - 1) % 4]);
         expect("each drawing of its roll the same ground, two cells from near, seven from far",
             [turnsBy(during(near, "waits"), 141, 2), turnsBy(rolling, 1001, 7)], [true, true]);
+        // Joel, 2026-12-14: "having a trailing string that stsays the same length makes no
+        // sense". The shell lays the thread from where it's held to the ball.
+        expect("its thread is held at the edge it came out from, whichever side that is",
+            [at(0).yarn.thread, last("sends").yarn.thread, Games.frame(left, 0).yarn.thread],
+            [1000, 1000, 0]);
+        expect("and no end is drawn on the ball, which stands in the middle of its square",
+            turns.map(name => Drawings.pixels[name].map(row => row.search(/[^.]/))
+                .filter(from => from >= 0).reduce((least, from) => Math.min(least, from))
+                + Drawings.pixels[name].map(row => row.length - 1 - row.search(/[^.]\.*$/))
+                    .filter(from => from < 32).reduce((least, from) => Math.min(least, from))),
+            [16, 16, 16, 16]);
         expect("the cat sits as it sat while it comes",
             [at(100).pose, at(100).facing, at(100).x], ["sitting", 0, 100]);
         expect("then turns its head to it, ears up",
             [at(beat("notices").begins).pose, at(beat("notices").begins).facing],
             ["earFlick", 1]);
-        expect("and eyes it as long as it thinks, the yarn lying still",
-            [beat("eyes").ends - beat("eyes").begins, at(beat("eyes").begins).yarn.pose,
-                at(beat("eyes").begins).yarn.facing], [650, "yarn", -1]);
-        expect("and lies, once batted, as it rolled", at(beat("crouches").begins).yarn.facing, 1);
+        expect("and eyes it as long as it thinks, the yarn lying as it stopped",
+            [beat("eyes").ends - beat("eyes").begins, last("waits").yarn.turn,
+                at(beat("eyes").begins).yarn.pose], [650, 3, "yarnRollingC"]);
+        expect("batted on, it turns back the other way, and lies as it stopped again",
+            [during(played, "watches").map(frame => frame.yarn.turn)
+                .filter((turn, i, them) => i === 0 || turn !== them[i - 1]),
+                last("watches").yarn.turn, at(beat("crouches").begins).yarn.pose],
+            [[3, 2, 1], 0, "yarn"]);
         expect("a bat sends it seven cells on",
             [at(beat("bats").begins).pose, last("watches").yarn.x], ["battingLeft", 117]);
         expect("it crouches a cell back",
@@ -153,8 +171,8 @@ QtObject {
         expect("holds it with the paw on its side", at(beat("pins").begins).pose,
             "battingLeft");
         const sent = during(played, "sends");
-        expect("and sends it back behind its column's edge",
-            [sent[sent.length - 1].yarn.x, sent[1].yarn.facing], [1000, 1]);
+        expect("and sends it back behind its column's edge, winding its thread up",
+            [sent[sent.length - 1].yarn.x, sent[sent.length - 1].yarn.thread], [1000, 1000]);
         expect("it's done where it landed, the yarn gone",
             [at(played.ends).done, at(played.ends).x, played.to, at(played.ends).yarn],
             [true, 113, { x: 113, y: 20 }, null]);
@@ -193,12 +211,12 @@ QtObject {
             { restsIn: { yarn: 1 } })));
         expect("while it rests, its other moves, never the yarn",
             Array.from(new Set(lately)).sort(),
-            ["dash", "hop", "hops", "pounce", "puppy", "string", "wander"]);
+            ["butterfly", "dash", "hop", "hops", "pounce", "puppy", "wander"]);
         const bothRest = chances.map(chance => move(Plays.scene("idle", draws(0.8, chance), "",
             { restsIn: { yarn: 1, puppy: 1 } })));
         expect("while both rest, neither",
             Array.from(new Set(bothRest)).sort(),
-            ["dash", "hop", "hops", "pounce", "string", "wander"]);
+            ["butterfly", "dash", "hop", "hops", "pounce", "wander"]);
         expect("its rest over, the yarn again", Plays.scene("idle", draws(0.8, 0.7), "",
             { restsIn: { yarn: 0 } }).name, "yarn");
         expect("one's rest begun keeps the other's, and what's left of each runs down by the clock",
@@ -353,12 +371,16 @@ QtObject {
         const at = (played, t) => Games.frame(played, t);
         expect("a click on the cat rolls its yarn in, noticed and eyed",
             fetched.beats.map(each => each.name), ["waits", "notices", "eyes"]);
-        expect("from just behind its column's edge, never appearing at rest",
-            [at(fetched, 0).yarn.x, at(fetched, 0).yarn.pose], [1001, "yarnRollingA"]);
-        expect("and lies by its paws once it's done, the cat sitting where it sat",
+        expect("from just behind its column's edge, its thread held there",
+            [at(fetched, 0).yarn.x, at(fetched, 0).yarn.thread], [1001, 1000]);
+        expect("and lies by its paws once it's done, as it stopped, the cat sitting where it sat",
             [at(fetched, fetched.ends + 5000).yarn, fetched.to, at(fetched, fetched.ends).pose],
-            [{ x: 110, y: 20, pose: "yarn", facing: -1, within: { left: 0, right: 1000 } },
-                { x: 100, y: 20 }, null]);
+            [{ x: 110, y: 20, within: { left: 0, right: 1000 }, pose: "yarnRollingC",
+                facing: -1, turn: 3, thread: 1000 }, { x: 100, y: 20 }, null]);
+        const lain = at(fetched, fetched.ends + 5000).yarn;
+        const on = at(Games.chase(Seated.sat(), lain, -1, 0), 0).yarn;
+        expect("a click's play takes it up as it lay, its thread held where it was",
+            [on.turn, on.pose, on.thread], [3, "yarnRollingC", 1000]);
         expect("with no room to lie, no yarn",
             Games.fetch(Seated.sat({ column: { left: 95, top: 30, width: 16 } })), null);
         const lying = { x: 110, facing: -1 };
@@ -454,26 +476,39 @@ QtObject {
             [true, true, true, 592]);
     }
 
-    // A hop a cell straight up from a crouch, landing crouched where it sat
-    // (VKCF3Z, 5e211585), as a leap's arc and drawings.
+    // A hop three cells straight up from a crouch, landing crouched where it
+    // sat (VKCF3Z, 5e211585), as a leap's arc and drawings (Joel, 2026-12-14:
+    // "the cat's jump looks very low and also seems like the cat's geometry is
+    // off, like it is getting squished down"; it was a cell, and at his
+    // laptop's scale the screen's top held it to none).
     function hop(expect) {
         const played = Games.play("hop", Seated.sat());
         const hopping = during(played, "hops");
         expect("a hop's beats, in order", played.beats.map(each => each.name),
             ["crouches", "hops", "lands"]);
-        expect("a cell up and back where it sat, never along",
+        expect("three cells up and back where it sat, never along",
             [Math.min(...hopping.map(frame => frame.y)),
-                hopping.every(frame => frame.x === 100), played.to], [19, true, { x: 100, y: 20 }]);
+                hopping.every(frame => frame.x === 100), played.to], [17, true, { x: 100, y: 20 }]);
         expect("drawn as a leap is",
             hopping.every(frame => ["leaping", "tucked", "falling"].includes(frame.pose)), true);
         expect("crouched either side of it",
             [Games.frame(played, 0).pose, Games.frame(played, played.ends - 1).pose],
             ["pouncing", "pouncing"]);
-        // A cat as tall as its gap, as the finer one is at a scale of 1, has
-        // no room above it: its hop still leaves the ground, its ears off the
-        // screen's top for the moment, since drawn level it hopped nowhere.
-        expect("with no room above it, it still hops a cell, its ears off the top",
+        // A cat as tall as its gap, as she is on his laptop, has no room
+        // above her square: her hop still leaves the ground, her square over
+        // the screen's top as far as her leap's drawings are clear in theirs,
+        // so the screen cuts none of her.
+        expect("with no room above its square, it still hops three cells",
             Math.min(...frames(Games.play("hop", Seated.sat({ seat: { x: 100, y: 0 } })))
-                .map(frame => frame.y)), -1);
+                .map(frame => frame.y)), -3);
+        const aloft = ["leaping", "tucked", "falling"];
+        expect("and its leap's drawings are clear that far over its ears, and more",
+            [Ways.ROOM_OVER, aloft.every(name => MarginCat.over(name, Drawings.poses[name])
+                > Ways.ROOM_OVER * MarginCat.FINE)], [3, true]);
+        // Sitting on a top over the screen's she's drawn at the screen's top,
+        // whatever she does there, so she never moves as her drawing changes.
+        expect("in no other drawing is its square put over the screen's top",
+            Object.keys(Drawings.poses).filter(name => !aloft.includes(name)
+                && MarginCat.over(name, Drawings.poses[name]) !== 0), []);
     }
 }
