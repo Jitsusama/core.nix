@@ -164,7 +164,13 @@ export function onSessionStart(
 			[]) as readonly Entry[];
 		const session = sessionKeyOf(started);
 		// A log rolled over into a fresh one carries on as the same peer.
-		const previous = previousSession(carriedBy(branch, CARRY_NAME));
+		// A fork of the fresh log lives beside it and carries on as none:
+		// what stands under the earlier session's name is the fresh one's
+		// to take.
+		const header = started.sessionManager.getHeader?.();
+		const previous = forkOfRolled(branch, header)
+			? undefined
+			: previousSession(carriedBy(branch, CARRY_NAME));
 		if (previous) {
 			carryLeases(m.board, previous, session);
 			carryOwnChanges(m, previous, session);
@@ -172,7 +178,6 @@ export function onSessionStart(
 		// Its looks are handed on off the thread, and only the first word
 		// of its looks waits on that: a folder that never reads back
 		// holds no start. Its clock is given the handing on to try again.
-		const header = started.sessionManager.getHeader?.();
 		const hand = previous
 			? () => carryLooks(m, previous, session, { branch, header })
 			: undefined;
@@ -192,9 +197,7 @@ export function onSessionStart(
 			branch,
 			session,
 			owner,
-			// A fork of the fresh log lives beside it: the fresh log's
-			// session is the peer the earlier one became, and says so.
-			previous: forkOfRolled(branch, header) ? undefined : previous,
+			previous,
 		});
 		// A focus report that came before it was on the mesh again.
 		m.screen.onMesh(peer);
