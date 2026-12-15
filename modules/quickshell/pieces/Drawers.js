@@ -80,8 +80,11 @@ function disk(state, told) {
     if (!worst) {
         return null;
     }
-    const left = typeof worst.full_at === "number" ? worst.full_at - told.now : 0;
-    const filling = Number(worst.fill_per_hour) || 0;
+    // A disk no guard measures (`unmeasured`) is held as last measured, so
+    // when it is full and how fast it fills are said of no one's figures.
+    const known = state.unmeasured !== true;
+    const left = known && typeof worst.full_at === "number" ? worst.full_at - told.now : 0;
+    const filling = known ? Number(worst.fill_per_hour) || 0 : 0;
     // Each holder an item the drawer wraps between, never inside, its
     // path giving way from its middle where alone it's too wide (VKCF3Z,
     // 2026-11-08).
