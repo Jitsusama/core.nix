@@ -7,7 +7,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use super::super::{Machine, Sources, measure};
+use super::super::{Machine, Sources, SystemFiles, measure};
 
 /// A commit, whole.
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -35,8 +35,13 @@ fn moment(home: &Path) -> std::path::PathBuf {
 /// What is measured of a machine whose system's two files are the
 /// ones under `home`.
 fn a_system_under(home: &Path) -> Sources {
-    let _ = home;
-    Sources::nowhere()
+    Sources {
+        system: SystemFiles {
+            commit: names(home),
+            since: moment(home),
+        },
+        ..Sources::nowhere()
+    }
 }
 
 /// What a machine measured `times` over says it was built from, as
