@@ -162,8 +162,11 @@ Provider {
             return false;
         }
         const came = { held: launcher.held, here: launcher.placeLeft() };
-        launcher.goTo({ trail: ["collection:agents"].concat(rows.map(row =>
-            launcher.steadyId(row))), spot: "" });
+        // The walk ends in the last of them (`onto`), so one pressed inside
+        // Agents, as Its Cell on a landing is, goes on from the steps he
+        // stands on, where it walked from home (B3QV1X, 2026-12-15).
+        launcher.goTo({ trail: ["collection:agents"].concat(rows.slice(0, -1).map(row =>
+            launcher.steadyId(row))), onto: rows[rows.length - 1], spot: "" });
         if (tagged)
             launcher.tagsBack = launcher.tagsBack.concat([came]);
         return true;
@@ -438,6 +441,7 @@ Provider {
             hue: "action",
             stays: true,
             changes: false,
+            through: true,
             run: () => provider.through(agents => agents.cellWalk(cell, String(name || cell)), true)
         });
     }

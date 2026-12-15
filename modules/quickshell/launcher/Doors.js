@@ -42,6 +42,33 @@ function rests(row) {
     return (row?.side ?? []).every(item => item?.said === undefined);
 }
 
+// How many of a walk's `trail`, its steps' steady ids from home, the
+// `steps` held already stand on, counted from home: a door pressed inside
+// Agents walks on from there, so nothing above where the two part ways
+// is made again. None where he stands elsewhere, the walk then from home.
+// The last one kept must offer the trail's next as it stands
+// (`offers`, of a step and an id), since its rows are those made when it
+// was stepped into: where it doesn't, the walk goes on from the step
+// above it, which makes it anew.
+function along(steps, trail, offers) {
+    let kept = 0;
+    while (kept < steps.length && kept < trail.length && steps[kept].key === trail[kept]) {
+        kept += 1;
+    }
+    while (kept > 0 && kept < trail.length && !offers(steps[kept - 1], trail[kept])) {
+        kept -= 1;
+    }
+    return kept;
+}
+
+// Whether an act that keeps the launcher only goes somewhere: a row that
+// lands where it leads, or a door gone through, which says so. It changed
+// no row, so the launcher shows nothing again for it, as it does after an
+// act that may have.
+function goesOnly(row) {
+    return row?.lands === true || row?.through === true;
+}
+
 // A host's own `rows` with its `door` after them, or as they are where
 // there's none. The door comes last so the rows above it keep their
 // places when it joins a moment after them.

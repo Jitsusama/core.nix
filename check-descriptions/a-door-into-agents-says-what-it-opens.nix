@@ -16,7 +16,11 @@
   door last inside its repository, after the repository's own rows, the one door however
   often its rows are asked for; a network rests where its row says no tally of its cells,
   whichever place served it; Return through one keeps where it was pressed, as a row of its
-  own that says it is the door going through; Its Cell is second among a row's acts, opens
+  own that says it is the door going through; a door's walk ends in the page it opens,
+  so the launcher goes on from the steps of it he stands on, the last of them one that
+  offers the next as it stands; Its Cell, a door and a door's Return each only go
+  somewhere, where an act that stays may have changed a row; Its Cell is second among a
+  row's acts, opens
   that cell's page, and is absent where no address is known or one is out of an address's
   shape; a press that reaches no row of Agents goes nowhere, keeps no way back, says
   Agents is unread and answers that it went nowhere, a door followed and a door's Return

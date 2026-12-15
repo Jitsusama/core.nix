@@ -372,6 +372,25 @@ ShellRoot {
         Expect.same("Its Cell is second among a row's acts, and first where it had none",
             [Doors.withAct(["go", "talk"], "cell"), Doors.withAct([], "cell"),
                 Doors.withAct(["go"], null)], [["go", "cell", "talk"], ["cell"], ["go"]]);
+        const stands = keyed => keyed.map(key => ({ key: key }));
+        const trail = ["collection:agents", "row:mycelium:cells"];
+        const all = () => true;
+        Expect.same("a walk goes on from the steps of its trail he stands on, counted from "
+            + "home: both in the part or under it, Agents alone from another part, and none "
+            + "from elsewhere, from home or from a step that only shares the part",
+            [stands(trail), stands(trail.concat(["cell:TIDE01"])),
+                stands([trail[0], "row:mycelium:networks", "network:repo.kelp"]),
+                stands([trail[0]]), stands(["collection:machine", trail[1]]), []]
+                .map(held => Doors.along(held, trail, all))
+                .concat([Doors.along(stands(trail), [], all)]), [2, 2, 1, 1, 0, 0, 0]);
+        const deep = trail.concat(["cell:TIDE01"]);
+        const asked = [];
+        const offers = (step, id) => asked.push([step.key, id]) > 0 && step.key !== trail[1];
+        Expect.same("a step kept must offer the trail's next as it stands, or the walk goes on "
+            + "from the one above it; the trail's last kept is asked of nothing, and nor is "
+            + "home", [Doors.along(stands(trail), deep, offers), Doors.along(stands(deep), deep,
+                offers), Doors.along(stands(trail), deep, () => false), asked],
+            [1, 3, 0, [[trail[1], deep[2]], [trail[0], trail[1]]]]);
         const said = verb => Doors.withAct([{ verb: "open" }, { verb: "go to" }], "cell", verb)
             .map(one => one.verb ?? one);
         Expect.same("and first where the launcher leads the step with what Return does",
@@ -422,8 +441,9 @@ ShellRoot {
         root.listsThen = root.listsMade;
         const went = door.run();
         Expect.same("it opens this machine's page by the name the node calls it, and says "
-            + "it went", [theLauncher.walked?.trail, theLauncher.walked?.spot, went],
-            [["collection:agents", "row:mycelium:machines", "machine:harbour"], "", true]);
+            + "it went, by a walk that ends in the page", [theLauncher.walked?.trail,
+                theLauncher.walked?.onto?.key, theLauncher.walked?.spot, went],
+            [["collection:agents", "row:mycelium:machines"], "machine:harbour", "", true]);
         Expect.same("followed by Ctrl+], the launcher keeps where it left by itself",
             theLauncher.tagsBack, []);
         door.returns.run();
@@ -498,8 +518,9 @@ ShellRoot {
             [null, null]);
         moving.returns.run();
         Expect.same("it opens the cells of its network, under the network's page",
-            [theLauncher.walked?.trail, theLauncher.tagsBack.length], [["collection:agents",
-                "row:mycelium:networks", "network:repo.kelp", "row:network/repo.kelp:cells"], 1]);
+            [theLauncher.walked?.trail, theLauncher.walked?.onto?.key,
+                theLauncher.tagsBack.length], [["collection:agents", "row:mycelium:networks",
+                "network:repo.kelp"], "row:network/repo.kelp:cells", 1]);
         cell();
         root.moved = 0;
         wait("a door left behind");
@@ -526,11 +547,18 @@ ShellRoot {
             [act.key, act.wordsId, act.name, act.verb, act.hue, act.stays, act.changes],
             ["verb:agent:cell:TIDE01", "verb:agent:cell", "Its Cell", "more", "action", true,
                 false]);
+        const door = doors.things[0];
+        Expect.same("Its Cell, a door and a door's Return each only go somewhere, so the "
+            + "launcher shows nothing again for them; an act that stays and may have changed "
+            + "a row doesn't", [act, door, door.returns, { stays: true, run: () => true },
+                { stays: true, changes: false }, null].map(row => Doors.goesOnly(row)),
+            [true, true, true, false, false, false]);
         theLauncher.tagsBack = [];
         act.run();
         Expect.same("it opens that cell's page and keeps where it was pressed",
-            [theLauncher.walked?.trail, theLauncher.tagsBack.length], [["collection:agents",
-                "row:mycelium:cells", "cell:TIDE01", "Tide Tables"], 1]);
+            [theLauncher.walked?.trail, theLauncher.walked?.onto?.key,
+                theLauncher.tagsBack.length], [["collection:agents", "row:mycelium:cells",
+                "cell:TIDE01"], "Tide Tables", 1]);
         Expect.same("it is listed second, after what Return does",
             keys(doors.withCell([{ key: "go" }, { key: "talk" }], "TIDE01", "Tide Tables")),
             ["go", "verb:agent:cell:TIDE01", "talk"]);
