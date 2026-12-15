@@ -215,6 +215,8 @@ fn answering(read_at: u64) -> switch::Report {
         state: SourceState::Answering,
         reason: None,
         status: None,
+        answered_at: None,
+        since: None,
     }
 }
 
@@ -589,6 +591,8 @@ fn a_switch_report_is_heard_only_fresh_by_the_wall_clock_in_this_nets_shape() {
             state,
             reason: None,
             status: None,
+            answered_at: None,
+            since: None,
         })
     };
     let cases = [

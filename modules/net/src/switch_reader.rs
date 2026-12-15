@@ -23,6 +23,10 @@ use crate::record::Record;
 use crate::sources::switch::{self, Pages, Report};
 use crate::time;
 
+#[path = "switch_reader_spell.rs"]
+mod spell;
+use spell::{SPELL, Spelled};
+
 /// How often the switch is read, as often as net's daemon reads its report.
 const EVERY: Duration = Duration::from_secs(60);
 
@@ -369,6 +373,13 @@ pub fn run(address: &str) -> Result<(), String> {
             "signing in only to it until a restart",
         )
     }));
+    let mut spelled = Spelled::read(std::env::var_os("STATE_DIRECTORY").map(|folder| {
+        Record::named(
+            PathBuf::from(folder).join(SPELL),
+            "when the switch last answered",
+            "saying since when it hasn't only until a restart",
+        )
+    }));
     if let Some(said) = keeping.told(address) {
         eprintln!("{said}");
     }
@@ -383,7 +394,7 @@ pub fn run(address: &str) -> Result<(), String> {
             known: keeping.known.as_deref(),
             there: listed,
         };
-        let said = round(
+        let mut said = round(
             &agent,
             address,
             password().as_deref(),
@@ -392,6 +403,9 @@ pub fn run(address: &str) -> Result<(), String> {
             &here,
         );
         for said in keeping.after(&said, listed(address)) {
+            eprintln!("{said}");
+        }
+        for said in spelled.after(&mut said) {
             eprintln!("{said}");
         }
         // Each change of state goes to the journal, so a spell that has
@@ -479,6 +493,8 @@ fn round(
         state,
         reason,
         status,
+        answered_at: None,
+        since: None,
     };
     // A status takes no secret to serve, so a box elsewhere holding the
     // switch's address may serve one, from a session of its own or none:

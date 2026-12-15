@@ -102,6 +102,12 @@ pub fn network(said: Said, now: u64) -> Network {
         offline: eero.offline,
     };
     room::work_out(&mut network);
+    // A switch silent past an hour at home wants hands at it, which no
+    // reading room works out shows, so it's said beside what room found.
+    if let Some(silent) = switch::unanswered(&network.sources, now) {
+        network.concerns.push(silent);
+        network.concerns = model::worst_first(std::mem::take(&mut network.concerns));
+    }
     network
 }
 
@@ -204,7 +210,7 @@ mod tests {
 
     use std::fs;
 
-    use crate::model::{Role, SourceState};
+    use crate::model::{ConcernKind, Role, SourceState};
     use crate::sources::switch;
 
     /// When the golden record was collected: five seconds after the
@@ -259,6 +265,8 @@ mod tests {
                 state: SourceState::Answering,
                 reason: None,
                 status: Some(status),
+                answered_at: Some(NOW - 3),
+                since: None,
             }),
             receivers: vec![(sony::tests::MAC.into(), Ok(sony::tests::answers()))],
             printers: vec![(hp::tests::MAC.into(), Ok(hp::tests::answers()))],
@@ -659,6 +667,20 @@ mod tests {
         assert!(
             !network.sources[2].carrying,
             "the gateway's cable in runs at 100 of 1000"
+        );
+    }
+
+    #[test]
+    fn a_switch_silent_an_hour_at_home_is_named_worth_a_look() {
+        let mut said = contract();
+        if let Ok(report) = &mut said.switch {
+            (report.state, report.status) = (SourceState::Unreachable, None);
+            report.since = Some(NOW - switch::SILENT_FOR);
+        }
+        let network = network(said, NOW);
+        assert!(
+            (network.concerns.iter()).any(|concern| concern.kind == ConcernKind::Unanswered),
+            "the switch silent an hour beside an answering modem went unnamed"
         );
     }
 

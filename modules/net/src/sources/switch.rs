@@ -14,7 +14,12 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::model::{Device, LinkState, Port, PortKind, Role, Source, SourceState};
+use terminal_kit::time::span;
+
+use crate::model::{
+    Concern, ConcernKind, Device, LinkState, Port, PortKind, Role, Source, SourceState,
+};
+use crate::sources::modem;
 
 /// The source's name.
 pub const NAME: &str = "switch";
@@ -58,6 +63,14 @@ pub struct Report {
     pub state: SourceState,
     pub reason: Option<String>,
     pub status: Option<Status>,
+    /// When the switch last served its status, as far as the reader has
+    /// kept it, restarts and boots included; `None` before it ever has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answered_at: Option<u64>,
+    /// The first round of this state, where it isn't answering, kept as
+    /// `answered_at` is; a reader older than this gives neither.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<u64>,
 }
 
 /// The switch as its pages say it.
@@ -391,11 +404,11 @@ pub fn read(
                 } else {
                     report.state
                 },
-                read_at: None,
-                // The report says only when its reader last looked, not
-                // when this began, so this minute it is, and the daemon
+                read_at: report.answered_at,
+                // A reader older than `since` says only when it last
+                // looked, so this minute it is then, and the daemon
                 // carries the earlier minute's over.
-                since: Some(now),
+                since: Some(report.since.unwrap_or(now)),
                 reason: report
                     .reason
                     .or_else(|| Some("its reader gave no status".into())),
@@ -480,6 +493,41 @@ fn device(status: &Status, read_at: u64) -> Device {
     }
 }
 
+/// How long the switch's pages may stay silent at home before net names
+/// it as worth a look: past a round's hiccup and a restart, and well short
+/// of the days a silence went unseen while only the foot of the page said
+/// it, from 9 to 15 Dec.
+pub const SILENT_FOR: u64 = 60 * 60;
+
+/// What net says of the switch where its pages haven't answered for
+/// `SILENT_FOR` or more, at `now`, with the modem answering beside it, so
+/// at home: away, every switch at home is silent and nothing is wrong. A
+/// switch signed out wants its password, not hands, so it's said only
+/// unreachable. The cure is said with it, since it's one only hands at the
+/// switch can give: its pages may stop while it goes on switching, as from
+/// 9 Dec, and its eero port read at full speed all the while.
+pub fn unanswered(sources: &[Source], now: u64) -> Option<Concern> {
+    let named = |name: &str| sources.iter().find(|source| source.name == name);
+    let home = named(modem::ID).is_some_and(|modem| modem.state == SourceState::Answering);
+    let switch = named(NAME).filter(|switch| switch.state == SourceState::Unreachable)?;
+    let silent = now.saturating_sub(switch.since?);
+    (home && silent >= SILENT_FOR).then(|| Concern {
+        kind: ConcernKind::Unanswered,
+        device: NAME.into(),
+        on: None,
+        other: None,
+        says: format!(
+            "The switch hasn't answered for {}; its pages can stop while it still switches, \
+             and turning it off and on at its plug mends that.",
+            span(silent)
+        ),
+    })
+}
+
+#[cfg(test)]
+#[path = "switch_silent_tests.rs"]
+mod silent_tests;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -506,6 +554,8 @@ mod tests {
             state: SourceState::Answering,
             reason: None,
             status: Some(status),
+            answered_at: Some(1_794_700_000),
+            since: None,
         }
     }
 
@@ -702,6 +752,8 @@ mod tests {
             state: SourceState::SignedOut,
             reason: Some("no password is set for it".into()),
             status: None,
+            answered_at: None,
+            since: None,
         };
         let (source, device) = read(Ok(report), 1_794_700_005, Some(5));
         assert_eq!(source.state, SourceState::SignedOut);
