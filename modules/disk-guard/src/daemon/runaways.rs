@@ -555,7 +555,7 @@ impl Guard {
                     Some(Told::Begins) => {
                         say!("{WARNING_LEVEL}disk-guard: reading who writes: {error}; {stand}");
                     }
-                    Some(Told::Lasts { since, failed }) => say!(
+                    Some(Told::Lasts { since, failed, .. }) => say!(
                         "{WARNING_LEVEL}disk-guard: reading who writes: {error}; {stand}, \
                          {failed} steps unread since {}",
                         crate::clock::stamp(since)

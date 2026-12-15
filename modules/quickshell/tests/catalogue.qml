@@ -465,6 +465,8 @@ QtObject {
         expect("nor one that does nothing", Catalogue.acts({ name: "Idle" }), false);
         expect("one still being read isn't held against it", Catalogue.acts({ name: "Load",
             side: "\u2026", figure: true, verb: "close", run: does }), true);
+        expect("nor one whose unread side waits undrawn for its first figure",
+            Catalogue.acts({ name: "Load", side: "", sideWaits: true }), true);
         expect("a window's Close acts", Catalogue.acts({ name: "Close", verb: "close",
             run: does }), true);
         expect("the long lists are named", ["emoji", "notices"].map(Catalogue.long),

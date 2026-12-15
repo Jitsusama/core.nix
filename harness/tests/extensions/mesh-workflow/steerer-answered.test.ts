@@ -1,12 +1,12 @@
 /**
- * An answer of the person's own from away, to a look or to a want of
- * the session's, is their word to it as a typed line is: the steerer
- * says so on the bus, with when it was given, so what the session had
- * asked of them is no longer said as waiting while the turn their
- * answer started runs. On 14 December a session's question stood in
- * its presence for fourteen minutes after its person picked on the
- * look the question pointed at, and every reader of presences listed
- * it as needing them.
+ * An answer of the person's own from away to a look of the session's,
+ * named by its id or by the want that says it, is their word to it as
+ * a typed line is: the steerer says so on the bus, with when it was
+ * given, so what the session had asked of them is no longer said as
+ * waiting while the turn their answer started runs. On 14 December a
+ * session's question stood in its presence for fourteen minutes after
+ * its person picked on the look the question pointed at, and every
+ * reader of presences listed it as needing them.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -154,8 +154,11 @@ describe("an answer of the person's own from away", () => {
 		).toEqual([PICKED]);
 	});
 
-	// A peer's answer is told to the session as any answer is, and is
-	// no word of its person's.
+	// No inbox hands a session an answer signed by a cell
+	// (lib/mesh/steer.ts reads an answer from the person and the
+	// machine alone), so this holds the steerer's own guard, should
+	// one ever come: it is told to the session as any answer is, and
+	// is no word of its person's.
 	it("is not said for an answer somebody else wrote", () => {
 		const looks = folder();
 		const look = pointAt(looks, asking, { session: SESSION });

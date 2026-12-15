@@ -59,7 +59,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"HyphaPiece": {"quest", "document", "begins", "hash", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, one piece of a document too long for one answer: the piece that begins `begins` bytes into its text, with the `hash` its first piece gave where this asks a later one ([A Long Document, a Piece an Ask](the-socket/hyphae.md#a-long-document-a-piece-an-ask)); `asked_by` as `Hypha` has it |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a worker machine this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, named in any list of the table where `fences` says its cell runs in `"fence"` or `"none"`, open to every cell where it says `"strict"` or nothing; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
-| `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); only the person's own login is answered |
+| `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); the person's own login is answered any session's; an asker the node proves is a session is answered those of a session it started, judged as `EntriesAs` is, here or by the node of the machine that runs it; any other is refused |
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
 | `{"EntriesAs": {"from", "asker", "asked", "proven", "made"}}` | `Entering` and then `Entered` lines to the last, or an `Err`: what `EntriesFor` asks, asked by this machine's end of a link for the session `asker` on the machine at its other end, an ask of its own so that none is answered as the person's; read only for the session this node's book of starts says asked the start of the hold the one asked for began in, by the node's own record, and every other refused, naming whose quest to ask (The Daemon Interface) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
@@ -1928,6 +1928,22 @@ of its store or one that says no revision, from a node too old to say,
 and through an end too old to carry it. A reader takes 0 as none, and
 believes a time more than a day after its own clock in nothing: no
 take lets such a build in.
+
+Its `built_from` is the commit of the repository its system was built
+from and since when, where `revision` is the node's own build and may
+be of another commit: `commit`, its forty letters whole, and `since`,
+the second the switch that first brought that commit ran, in whole
+seconds since 1970 began. Whatever measures the machine reads them
+then, the commit from `/etc/mycelium/system.json` and the second from
+`/var/lib/mycelium-system/since`, since a node outlives the switch
+that brings a new system. `since` is absent where the second file
+stands for no commit or another's. `built_from` itself is absent
+where the system lays no commit, as one built from a tree with
+changes no commit holds; where the file names no commit whole, which
+the node's log is told, each such line once an hour; from a node
+built before the word; and where a node hears a word that names no
+commit whole. A reader takes its absence as not known, never as not
+running that commit.
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the

@@ -33,6 +33,9 @@
 //! another account than the node, only of a session in the hold that
 //! is its seat ([`sessions_held`]).
 //!
+//! A session another machine ran whose presence a link let go here is
+//! listed apart ([`gone`]), which says nothing of whether it ended.
+//!
 //! A lane that ended with no end asked is told another way, to the
 //! cells this node's book says started and own it ([`lost`]): a quest's
 //! orchestrator hears only of a quest served here.
@@ -54,6 +57,7 @@ mod either_name;
 pub mod every;
 pub mod finding;
 mod goings;
+pub mod gone;
 pub mod lost;
 pub mod relayed;
 pub mod sessions_held;

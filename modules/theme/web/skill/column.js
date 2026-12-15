@@ -9,7 +9,8 @@
 // screen, so nothing sits a little wider or a little narrower than the
 // words. The same holds inside each box that draws edges of its own: a
 // frame, a card in a row and a part that scrolls each hold one column, so
-// none hides a second width behind its edge. A main in which it finds
+// none hides a second width behind its edge, and words set straight in a
+// box are measured where that box sets them. A main in which it finds
 // nothing to measure is told so, never passed. An interface has no column
 // and answers nothing. It ends without a semicolon, since an eval asked
 // for one expression answers nothing for a statement.
@@ -38,7 +39,9 @@
     element.textContent.replace(/\s+/gu, " ").replaceAll('"', "'").trim().slice(0, 40) ||
     element.localName;
   // A box as laid out, before any transform, so a part still arriving by
-  // its motion isn't taken for one the layout moved (layout.js).
+  // its motion isn't taken for one the layout moved (layout.js). An offset
+  // is told from inside the border of what it is an offset in, so each
+  // such border is added on the way out.
   const laid = (element) => {
     const box = element.getBoundingClientRect();
     if (!(element instanceof HTMLElement)) {
@@ -52,8 +55,8 @@
     let left = 0;
     let top = 0;
     for (let at = element; at !== null; at = at.offsetParent) {
-      left += at.offsetLeft;
-      top += at.offsetTop;
+      left += at.offsetLeft + (at === element ? 0 : at.clientLeft);
+      top += at.offsetTop + (at === element ? 0 : at.clientTop);
     }
     return { left, top, width: element.offsetWidth, height: element.offsetHeight };
   };
@@ -151,14 +154,14 @@
   // by side, and a frame. A plain box that only holds others is looked
   // into, and so is each box that would hide the page behind it: a band
   // painted across the window, whose words still sit on the column, a box
-  // that clips, which a reader can't scroll, and one with no box of its
-  // own. A part that scrolls is a table's where a table is all it holds.
-  // A list laid out as a row is things side by side before it is words,
-  // and a box set in a line is a run of words unless it is a table or a
-  // row of cards, told from a button or a chip by a cell that holds a
-  // drawing or words set as a block. A plain box in the page's flow that
-  // holds no block and has words set in it is words; a band's own line,
-  // and a link alone in a row, are not.
+  // that clips, which a reader can't scroll, one that could scroll and
+  // has nothing to, and one with no box of its own. A part that scrolls
+  // is a table's where a table is all it holds. A list laid out as a row
+  // is things side by side before it is words, and a box set in a line is
+  // a run of words unless it holds a block: a table, a drawing or words
+  // set as one, which a button or a chip never does. Words set straight
+  // in a box that is looked into are words too, measured inside that
+  // box's border and padding, beside whatever blocks it holds.
   const opened = new Set();
   const bleeds = (box) => box.left <= slack && box.left + box.width >= across - slack;
   const big = (element) => {
@@ -167,42 +170,60 @@
   };
   const blocky = (cell) =>
     cell.matches(words) ||
-    cell.querySelector(words) !== null ||
+    cell.querySelector(`${words}, table`) !== null ||
     [cell, ...cell.querySelectorAll(pictures)].some((one) => one.matches(pictures) && big(one));
-  const cardRow = (element) => sideBySide(element) && cellsOf(element).some(blocky);
   const tabled = (element) => {
     const held = cellsOf(element);
     return held.length === 1 && held[0].matches("table");
   };
-  const plain = (element, style) =>
-    ["block", "flow-root", "list-item"].includes(style.display) &&
-    style.float === "none" &&
-    !framed(element) &&
-    !laysOut.includes(look(element.parentElement).display);
-  const says = (element) =>
-    [...element.childNodes].some(
-      (node) =>
-        (node.nodeType === 3 && node.data.trim() !== "") ||
-        (node.nodeType === 1 && look(node).display === "inline" && letters(node) > 0),
-    );
+  // The letters set straight in a box, in no block of their own, and
+  // where the box sets them: inside its border and its padding.
+  const stacks = ["block", "flow-root", "list-item", "flex", "grid"];
+  const loose = (element) =>
+    [...element.childNodes].reduce((sum, node) => {
+      if (node.nodeType === 3) {
+        return sum + node.data.trim().length;
+      }
+      const run = node.nodeType === 1 && look(node).display === "inline";
+      return sum + (run ? letters(node) : 0);
+    }, 0);
+  const inside = (element) => {
+    const box = laid(element);
+    return element instanceof HTMLElement && element.clientWidth > 0
+      ? { ...box, left: box.left + element.clientLeft, width: element.clientWidth }
+      : box;
+  };
+  const ownWords = (element) => {
+    const style = look(element);
+    const pad = (side) => Number.parseFloat(style[side]) || 0;
+    const edges = inside(element);
+    const box = {
+      ...edges,
+      left: edges.left + pad("paddingLeft"),
+      width: edges.width - pad("paddingLeft") - pad("paddingRight"),
+    };
+    return { element, kind: "words", box, frames: false, own: loose(element) };
+  };
+  const kids = (parent) => [...parent.children].filter(flows);
   const row = "things side by side";
-  const walk = (parent, framesThePage, found) => {
-    for (const child of [...parent.children].filter(flows)) {
+  const walk = (children, framesThePage, found) => {
+    for (const child of children) {
       const box = laid(child);
       const style = look(child);
       const block = (kind) => found.push({ element: child, kind, box, frames: framesThePage });
-      const scrolling = ["auto", "scroll"].includes(style.overflowX);
+      const scrolling =
+        ["auto", "scroll"].includes(style.overflowX) && child.scrollWidth > child.clientWidth;
       const table = child.matches("table") || style.display === "inline-table";
       const inLine = style.display.startsWith("inline") && !table;
       if (framesThePage && child.matches(furniture)) {
         // The page's own head, nav or foot.
       } else if (style.display === "contents") {
-        walk(child, framesThePage, found);
+        walk(kids(child), framesThePage, found);
       } else if (child.matches(pictures)) {
         if (big(child)) {
           block("a drawing");
         }
-      } else if ((inLine && !cardRow(child)) || box.width <= 1) {
+      } else if ((inLine && !blocky(child)) || box.width <= 1) {
         // A run of words in a line, or what is kept for a screen reader.
       } else if (child.localName === "hr") {
         // A rule cuts what overflows it by the browser's own sheet.
@@ -220,30 +241,35 @@
       } else if (framed(child) && !bleeds(box) && !opened.has(child)) {
         block("a frame");
       } else {
-        const before = found.length;
-        walk(child, framesThePage && holdsMost(child), found);
-        if (found.length === before && plain(child, style) && says(child)) {
-          block("words");
+        walk(kids(child), framesThePage && holdsMost(child), found);
+        if (stacks.includes(style.display) && style.float === "none" && loose(child) > 0) {
+          found.push(ownWords(child));
         }
       }
     }
   };
 
   // The column is where most of the words are set, by their letters;
-  // drawings alone have the one most of them share.
+  // drawings alone have the one most of them share. A rule has no
+  // letters and chooses no column while anything else stands beside it.
   const key = ({ box }) => `${Math.round(box.left)}:${Math.round(box.left + box.width)}`;
+  const rule = ({ element }) => element.localName === "hr";
   const columnOf = (found) => {
     const weights = new Map();
-    const said = found.filter(({ kind }) => kind === "words");
-    for (const one of said.length > 0 ? said : found) {
-      const weight = one.kind === "words" ? letters(one.element) : 1;
+    const said = found.filter((one) => one.kind === "words" && !rule(one));
+    const drawn = found.filter((one) => !rule(one));
+    const voters = [said, drawn, found].find((some) => some.length > 0) ?? [];
+    for (const one of voters) {
+      const weight = one.kind === "words" ? (one.own ?? letters(one.element)) : 1;
       weights.set(key(one), (weights.get(key(one)) ?? 0) + weight);
     }
     const most = Math.max(0, ...weights.values());
-    return found.find((one) => weights.get(key(one)) === most)?.box;
+    return voters.find((one) => weights.get(key(one)) === most)?.box;
   };
-  // The one line words set, where they set one: its left and right ends
-  // as drawn. A line has no box a reader sees, only its own two ends.
+  // The one line words set, where they set one: its left and right
+  // ends, told from the element's own left as laid out, so a line and
+  // a box are read the same way. A line has no box a reader sees, only
+  // its own two ends.
   const lineOf = (element) => {
     const rows = [];
     const texts = page.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -263,24 +289,42 @@
       }
     }
     const [only] = rows;
-    return rows.length === 1
-      ? { left: only.left + scrollX, right: only.right + scrollX }
-      : undefined;
+    if (rows.length !== 1) {
+      return undefined;
+    }
+    const from = laid(element).left - element.getBoundingClientRect().left;
+    return { left: only.left + from, right: only.right + from };
   };
 
-  // What one line draws: words' own two ends, and the box of a frame
-  // that holds one line of words and no block, which is a button or a
-  // chip wherever it is set.
+  // What one line draws: words' own two ends, unless they stand beside
+  // a drawing in one block, and the box of a button or a chip: a frame
+  // that holds one line and no block and is a control, or is as wide
+  // as what it holds and no wider. A framed note set to a width of its
+  // own is a frame, however short its line.
+  const controls = "a, button, summary, label";
   const bare = (element) => {
     const held = [];
-    walk(element, false, held);
+    walk(kids(element), false, held);
     return held.length === 0;
   };
-  const drawn = ({ element, kind, box }) => {
+  const hugs = (element, box) => {
+    const style = look(element);
+    const sides = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"];
+    const edges = sides.reduce((sum, side) => sum + (Number.parseFloat(style[side]) || 0), 0);
+    const range = page.createRange();
+    range.selectNodeContents(element);
+    return box.width - edges - range.getBoundingClientRect().width <= 2 * slack;
+  };
+  const pictured = (element) => [...element.querySelectorAll(pictures)].some(big);
+  const drawn = ({ element, kind, box, own }) => {
     if (kind === "words" && element.localName !== "hr") {
-      return lineOf(element);
+      return own === undefined && pictured(element) ? undefined : lineOf(element);
     }
-    const chip = kind === "a frame" && bare(element) && lineOf(element) !== undefined;
+    const chip =
+      kind === "a frame" &&
+      bare(element) &&
+      lineOf(element) !== undefined &&
+      (element.matches(controls) || hugs(element, box));
     return chip ? { left: box.left, right: box.left + box.width } : undefined;
   };
 
@@ -294,18 +338,17 @@
   const judge = (found, column, { whole, where, cure }) => {
     const columnRight = column.left + column.width;
     const near = (one, other) => Math.abs(one - other) <= slack;
-    const rule = ({ element }) => element.localName === "hr";
     const centred = ({ element, kind, box }) =>
       kind === "words" &&
       (rule({ element }) || look(element).textAlign === "center") &&
       box.left >= column.left - slack &&
       near(box.left + box.width / 2, column.left + column.width / 2);
     const aLine = (one) => {
-      const { box } = one;
-      const fits = box.left >= column.left - slack && box.left + box.width <= columnRight + slack;
-      const line = fits ? drawn(one) : undefined;
+      const line = drawn(one);
       return (
         line !== undefined &&
+        line.left >= column.left - slack &&
+        line.right <= columnRight + slack &&
         (near(line.left, column.left) ||
           near(line.right, columnRight) ||
           near((line.left + line.right) / 2, column.left + column.width / 2))
@@ -344,35 +387,47 @@
 
   // Each box that draws edges of its own holds a column of its own, and
   // so do the boxes inside it: a frame and a part that scrolls by what
-  // they hold inside their borders, a row by each of its cells. What is
-  // not words may run across the whole of such a box, as across the
-  // window.
+  // they hold inside their borders, their own loose words among it, and
+  // a row by each of its cells. A cell is read as any block is before
+  // it is looked into: one that is words, a table or a drawing is that
+  // block whole, and one that lays out a row of its own is a row, as a
+  // frame or a part that scrolls is where it lays its own out side by
+  // side. What is not words may run across the whole of such a box, as
+  // across the window.
   const holds = { "a frame": "the frame", "a part that scrolls": "the part that scrolls" };
   const inner = "set every block inside it on that column, or across the whole of it";
-  const inside = (element) => {
-    const box = laid(element);
-    return element instanceof HTMLElement
-      ? { left: box.left + element.clientLeft, width: element.clientWidth }
-      : box;
+  const heldIn = (one) => {
+    const rowed = one.kind === row || (one.kind in holds && sideBySide(one.element));
+    if (rowed) {
+      return cellsOf(one.element).map((cell) => {
+        const held = [];
+        walk([cell], one.frames && holdsMost(cell), held);
+        return { box: cell, held, name: "the cell" };
+      });
+    }
+    if (!(one.kind in holds)) {
+      return [];
+    }
+    const held = [];
+    walk(kids(one.element), one.frames && holdsMost(one.element), held);
+    if (loose(one.element) > 0) {
+      held.push(ownWords(one.element));
+    }
+    return [{ box: one.element, held, name: holds[one.kind] }];
   };
   const within = (found) => {
     for (const one of found) {
-      const cells = one.kind === row ? cellsOf(one.element) : [];
-      const boxes = one.kind in holds ? [one.element] : cells;
       if (one.kind === row) {
         filled(one);
       }
-      for (const box of boxes) {
-        const held = [];
-        walk(box, one.frames && holdsMost(box), held);
+      for (const { box, held, name } of heldIn(one)) {
         const column = columnOf(held);
         const edges = inside(box);
         const whole = (each) =>
           each.box.left <= edges.left + slack &&
           each.box.left + each.box.width >= edges.left + edges.width - slack;
         if (column !== undefined) {
-          const where = `the column inside ${holds[one.kind] ?? "the cell"} it is in`;
-          judge(held, column, { whole, where, cure: inner });
+          judge(held, column, { whole, where: `the column inside ${name} it is in`, cure: inner });
         }
         within(held);
       }
@@ -398,7 +453,7 @@
   const settled = () => {
     for (;;) {
       const found = [];
-      walk(main, true, found);
+      walk(kids(main), true, found);
       const column = columnOf(found);
       const band =
         column && found.find((one) => one.kind === "a frame" && wholeBy(column, one));
@@ -418,7 +473,14 @@
     cure: "set every block of a page to read on the column's two edges, or across the whole window",
   });
   within(top.found);
-  missing.push(...[...off].slice(0, 4));
-  missing.push(...[...short].slice(0, 4));
+  // Four of each are said, and how many more wait behind them, so a
+  // page of like cards isn't taken for mended four at a time.
+  const most = 4;
+  const said = (lines, what) => {
+    const all = [...lines];
+    const more = all.length > most ? [`and ${all.length - most} more ${what}`] : [];
+    return [...all.slice(0, most), ...more];
+  };
+  missing.push(...said(off, "that leave their column"), ...said(short, "rows left part empty"));
   return missing;
 })()

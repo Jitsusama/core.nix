@@ -64,6 +64,21 @@ function listed(records) {
             cell: typeof one.shows?.address === "string" ? one.shows.address : "" }));
 }
 
+// What an answer of the one address holds in a list's place: "" for one
+// that lists, and for no answer at all, else its error's code, as a daemon
+// answers an ask it doesn't take (docs/daemons.md), or "no list". An error
+// is not none open: read as an empty list it opened an ostiole beside
+// those that ran (a council, 2026-12-15). The code is held to a code's
+// shape, since it is said to the journal and the words are a daemon's.
+const coded = /^[a-z][a-z-]{0,39}$/;
+function unlisted(answer) {
+    if (answer === null || answer === undefined || Array.isArray(answer.records)) {
+        return "";
+    }
+    const code = answer.error?.code;
+    return typeof code === "string" && coded.test(code) ? code : "no list";
+}
+
 // `then`, run by the first call alone: an answer and the wait for it each
 // end an ask, and whichever comes second finds it ended.
 function once(then) {

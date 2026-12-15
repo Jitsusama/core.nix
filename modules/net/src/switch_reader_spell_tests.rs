@@ -275,6 +275,22 @@ fn rounds_away_neither_add_to_the_count_nor_end_it() {
 }
 
 #[test]
+fn one_round_away_between_two_at_home_adds_nothing_across_it() {
+    use SourceState::Unreachable;
+    let (spell, _) = replayed(
+        Spell::default(),
+        &minutely(0, 10 * 60, |at| round(Unreachable, at)),
+    );
+    let (spell, _) = spell.after(&round(Unreachable, 11 * 60), false);
+    let (spell, _) = spell.after(&round(Unreachable, 12 * 60), true);
+    assert_eq!(
+        (spell.since, spell.silent_for, spell.quiet),
+        (Some(0), 10 * 60, true),
+        "a round away a minute long was counted as heard, or ended the count"
+    );
+}
+
+#[test]
 fn a_round_made_as_the_network_comes_up_at_home_gives_net_no_count() {
     use SourceState::Unreachable;
     let mut spelled = Spelled::read(None);
@@ -396,7 +412,7 @@ fn an_answer_hours_before_a_silence_isnt_said_from_ahead_of_the_clock() {
 }
 
 #[test]
-fn a_silence_kept_from_ahead_of_the_clock_begins_anew() {
+fn a_silence_kept_from_ahead_of_the_clock_is_dated_anew_and_its_count_paused() {
     let (spell, _) = replayed(
         Spell::default(),
         &minutely(5 * HOUR - 20 * 60, 5 * HOUR, |at| {
@@ -431,69 +447,6 @@ fn an_answering_round_says_no_silence() {
         told.is_none(),
         "an answer was journalled as a silence: {told:?}"
     );
-}
-
-/// The kernel's routes on a machine at home, on the switch's network, as
-/// a little-endian machine lists them: its own network reached directly,
-/// and the rest through the gateway at 10.0.0.1.
-const HOME_ROUTES: &str =
-    "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT
-wlan0\t00000000\t0100000A\t0003\t0\t0\t600\t00000000\t0\t0\t0
-wlan0\t0000000A\t00000000\t0001\t0\t0\t600\t00FFFFFF\t0\t0\t0
-";
-
-/// The same away, on a network of 10.9.8.0, through its gateway at
-/// 10.9.8.1.
-const AWAY_ROUTES: &str =
-    "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT
-wlan0\t00000000\t0108090A\t0003\t0\t0\t600\t00000000\t0\t0\t0
-wlan0\t0008090A\t00000000\t0001\t0\t0\t600\t00FFFFFF\t0\t0\t0
-";
-
-#[test]
-fn a_round_is_at_home_where_the_kernel_reaches_the_switch_with_no_gateway_between() {
-    let header = HOME_ROUTES.lines().next().expect("a header");
-    let host_through_a_gateway =
-        format!("{HOME_ROUTES}wg0\t1E00000A\t0100000A\t0007\t0\t0\t0\tFFFFFFFF\t0\t0\t0\n");
-    let down = HOME_ROUTES.replace("\t0001\t", "\t0000\t");
-    let cheaper_through_a_gateway =
-        format!("{HOME_ROUTES}eth0\t0000000A\t0100000A\t0003\t0\t0\t100\t00FFFFFF\t0\t0\t0\n");
-    for (case, table, address, home) in [
-        ("on its own network", HOME_ROUTES, "10.0.0.30", true),
-        ("read with a port", HOME_ROUTES, "10.0.0.30:8080", true),
-        ("away on another", AWAY_ROUTES, "10.0.0.30", false),
-        ("with no network at all", header, "10.0.0.30", false),
-        (
-            "where a narrower route goes through a gateway",
-            host_through_a_gateway.as_str(),
-            "10.0.0.30",
-            false,
-        ),
-        (
-            "where its own network's route is down",
-            down.as_str(),
-            "10.0.0.30",
-            false,
-        ),
-        (
-            "where a cheaper route as wide goes through a gateway",
-            cheaper_through_a_gateway.as_str(),
-            "10.0.0.30",
-            false,
-        ),
-        (
-            "read by a name, which tells nothing",
-            AWAY_ROUTES,
-            "switch.home",
-            true,
-        ),
-    ] {
-        assert_eq!(
-            on_link(table, address),
-            home,
-            "a round {case} wasn't told as made at home, or away, as it is"
-        );
-    }
 }
 
 #[test]
@@ -581,36 +534,64 @@ fn a_restart_goes_on_with_the_silence_and_the_last_answer_within_the_hour() {
         (Some(answered + 60), Some(60), Some(answered)),
         "the restarted reader's report began the silence anew"
     );
-    let counted = fs::read_to_string(&path).expect("a restart's first round was written down");
-    // Within the same quarter hour of the count, so nothing new is kept.
+    let counted = written(&path);
+    // Both rounds are in the half-`GAP` slot from 8250, so nothing new is
+    // kept until a round past it.
+    let slot = |at: u64| at / (GAP / 2);
+    assert_eq!(
+        (slot(answered + 120), slot(answered + 240)),
+        (slot(answered + 180), slot(answered + 180) + 1),
+        "the case's rounds aren't where it means them"
+    );
     taken(&mut spelled, Unreachable, answered + 180);
     assert_eq!(
-        fs::read_to_string(&path).expect("the file is there"),
+        written(&path),
         counted,
-        "a round going on with the silence wrote it down again"
+        "a round going on with the silence within its slot wrote it down again"
+    );
+    taken(&mut spelled, Unreachable, answered + 240);
+    assert_ne!(
+        written(&path).0,
+        counted.0,
+        "a round heard past the slot didn't write the count down"
     );
 }
 
 #[test]
-fn a_restart_goes_on_with_all_the_count_a_minute_on_and_pauses_it_a_day_on() {
+fn a_restart_goes_on_with_all_the_count_within_half_a_gap_and_loses_at_most_that_after() {
     use SourceState::Unreachable;
-    let kept = file("gap");
-    let path: PathBuf = kept.file().to_path_buf();
-    let mut spelled = Spelled::read(Some(kept));
-    for at in (0..=20 * 60).step_by(60) {
-        taken(&mut spelled, Unreachable, at);
-    }
-    for (case, at, count) in [
-        ("a minute", 21 * 60 + 7, 21 * 60 + 7),
-        // The restart a minute on wrote its round down, so a day on pauses
-        // at what it counted.
-        ("a day", 21 * 60 + 24 * HOUR, 21 * 60 + 7),
-    ] {
+    for (number, (case, until, at, count)) in [
+        (
+            "a minute after a round written",
+            20 * 60,
+            21 * 60 + 7,
+            21 * 60 + 7,
+        ),
+        ("a day after it", 20 * 60, 20 * 60 + 24 * HOUR, 20 * 60),
+        // Rounds to seven minutes were last written at five, so a restart
+        // within a gap of that write goes on and one past it pauses.
+        (
+            "140 s after a round not written",
+            7 * 60,
+            7 * 60 + 140,
+            7 * 60 + 140,
+        ),
+        ("200 s after it", 7 * 60, 7 * 60 + 200, 5 * 60),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let kept = file(&format!("gap-{number}"));
+        let path: PathBuf = kept.file().to_path_buf();
+        let mut spelled = Spelled::read(Some(kept));
+        for minute in (0..=until).step_by(60) {
+            taken(&mut spelled, Unreachable, minute);
+        }
         let (said, _) = taken(&mut restarted(&path), Unreachable, at);
         assert_eq!(
             (said.since, said.silent_for),
             (Some(0), Some(count)),
-            "a restart {case} on lost the silence or its count, or counted the time between"
+            "a restart {case} lost more of the count than it may, or counted the time between"
         );
     }
 }
@@ -636,21 +617,121 @@ fn a_reader_restarted_every_ten_minutes_tells_an_hour_of_its_rounds() {
     );
 }
 
+/// The file at `path` as a write leaves it: each write puts a new one in
+/// its place, so its inode tells a write that changed nothing from none.
+/// A second name holds each inode read, so no later write is given it.
+fn written(path: &std::path::Path) -> (u64, String) {
+    use std::os::unix::fs::MetadataExt;
+    let inode = fs::metadata(path).expect("the file is there").ino();
+    let held = path.with_extension(inode.to_string());
+    if !held.exists() {
+        fs::hard_link(path, held).expect("a second name for the file");
+    }
+    (inode, fs::read_to_string(path).expect("the file reads"))
+}
+
 #[test]
-fn a_signed_out_switch_writes_its_spell_once() {
+fn a_signed_out_switch_or_rounds_away_write_the_spell_once() {
+    use SourceState::{SignedOut, Unreachable};
     let kept = file("signed-out");
     let path: PathBuf = kept.file().to_path_buf();
     let mut spelled = Spelled::read(Some(kept));
-    taken(&mut spelled, SourceState::SignedOut, 0);
-    let first = fs::read_to_string(&path).expect("a first round was written down");
+    taken(&mut spelled, SignedOut, 0);
+    let first = written(&path);
     for at in (60..=20 * 60).step_by(60) {
-        taken(&mut spelled, SourceState::SignedOut, at);
+        taken(&mut spelled, SignedOut, at);
     }
     assert_eq!(
-        fs::read_to_string(&path).expect("the file is there"),
+        written(&path),
         first,
         "a switch signed out, whose spell doesn't move, was written down again"
     );
+    let kept = file("away");
+    let path: PathBuf = kept.file().to_path_buf();
+    let mut spelled = Spelled::read(Some(kept));
+    for at in (0..=10 * 60).step_by(60) {
+        taken(&mut spelled, Unreachable, at);
+    }
+    let home = written(&path);
+    let mut said = round(Unreachable, 11 * 60);
+    spelled.after(&mut said, false);
+    let left = written(&path);
+    assert_ne!(
+        left.0, home.0,
+        "the first round away didn't write that rounds are paused"
+    );
+    for at in (12 * 60..=40 * 60).step_by(60) {
+        spelled.after(&mut round(Unreachable, at), false);
+    }
+    assert_eq!(
+        written(&path),
+        left,
+        "rounds away, which add nothing, were written down past the first"
+    );
+    // Within a gap of the last round heard at home, which a restart from
+    // the file that round left would add as heard.
+    let (said, _) = taken(&mut restarted(&path), Unreachable, 12 * 60);
+    assert_eq!(
+        said.silent_for,
+        Some(10 * 60),
+        "a restart home after a round away added time across it"
+    );
+}
+
+#[test]
+fn every_write_of_the_spell_goes_onto_the_disk() {
+    use SourceState::{Answering, Unreachable};
+    let kept = file("durably");
+    let path: PathBuf = kept.file().to_path_buf();
+    let mut spelled = Spelled::read(Some(kept));
+    let mut last = None;
+    // Each round writes for one reason alone: the last moves only the
+    // count's half-gap mark, from 3660 to 3780.
+    for (case, state, at) in [
+        ("a first answer", Answering, 0),
+        ("an answer an hour on", Answering, HOUR),
+        ("a silence begun", Unreachable, HOUR + 60),
+        ("the count leaving nothing", Unreachable, HOUR + 120),
+        ("the count's half-gap mark", Unreachable, HOUR + 180),
+    ] {
+        taken(&mut spelled, state, at);
+        let now = written(&path).0;
+        assert_ne!(Some(now), last, "{case} wasn't written");
+        last = Some(now);
+        assert_eq!(
+            spelled.file.as_ref().and_then(Record::durably),
+            Some(true),
+            "{case} was written plainly, which a power cut can leave empty"
+        );
+    }
+}
+
+#[test]
+fn a_spell_file_cut_short_is_said_and_the_silence_counted_anew_from_the_round() {
+    use SourceState::Unreachable;
+    for (case, left) in [("empty", ""), ("cut short", r#"{"answered_at":1"#)] {
+        let kept = file(&format!("cut-{}", left.len()));
+        let path: PathBuf = kept.file().to_path_buf();
+        fs::write(&path, left).expect("a spell as a power cut leaves it");
+        let (said, told) = taken(&mut restarted(&path), Unreachable, HOUR);
+        assert_eq!(
+            (said.since, said.silent_for, said.answered_at),
+            (Some(HOUR), Some(0), None),
+            "a spell file {case} wasn't taken as no silence"
+        );
+        assert!(
+            told.iter().any(|line| line.contains("isn't a spell")),
+            "a spell file {case} went unsaid: {told:?}"
+        );
+        let again: Spell =
+            serde_json::from_str(&fs::read_to_string(&path).expect("the file is there"))
+                .expect("the file is a spell again");
+        assert_eq!(
+            again.since,
+            Some(HOUR),
+            "the round after a spell file {case} didn't write it whole"
+        );
+    }
 }
 
 #[test]

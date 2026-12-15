@@ -11,6 +11,7 @@ use crate::decide::Fill;
 use crate::pool::pool;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::PoisonError;
 use std::{fs, io};
 
 /// The pool the folder `path` lies on. A path that isn't there, or is
@@ -71,7 +72,7 @@ impl Watched {
                 "{WARNING_LEVEL}disk-guard: looking up {why}; {disk} stays watched as the \
                  disk it lay on"
             ),
-            Some(Told::Lasts { since, failed }) => say!(
+            Some(Told::Lasts { since, failed, .. }) => say!(
                 "{WARNING_LEVEL}disk-guard: looking up {why}; {disk} stays watched as the \
                  disk it lay on, {failed} steps since {}",
                 crate::clock::stamp(since)
@@ -87,14 +88,17 @@ impl Watched {
     /// that stays. It is named by where it was watched: another disk
     /// may answer there, and be watched there, by now. What failed is
     /// said as still open, not as why it went: a folder removed takes
-    /// its disk as a device lost does.
-    fn goes(&mut self) {
+    /// its disk as a device lost does. What its beats couldn't
+    /// measure since the last write, in `missing`, is counted in a
+    /// measure's outage still open.
+    fn goes(&mut self, missing: &mut super::unmeasured::Missing) {
         let unfound = self.lookups.ends();
         let unfound = unfound.map(|over| {
             let lasted = lasted(&over, "step");
             format!("looking up its folders, {lasted}")
         });
-        let said: Vec<String> = unfound.into_iter().chain(self.went_unmeasured()).collect();
+        let unmeasured = self.went_unmeasured(missing);
+        let said: Vec<String> = unfound.into_iter().chain(unmeasured).collect();
         if !said.is_empty() {
             say!(
                 "{WARNING_LEVEL}disk-guard: the disk watched at {} is watched no longer, \
@@ -196,7 +200,14 @@ impl Guard {
         for (device, watched) in &mut seen {
             watched.looked_up(tick, unfound.get(device).map(String::as_str));
         }
-        self.watched.values_mut().for_each(Watched::goes);
+        // Only where a disk goes is the beats' record asked for: a
+        // step waits for it behind a beat that measures.
+        if !self.watched.is_empty() {
+            let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
+            for watched in self.watched.values_mut() {
+                watched.goes(&mut beaten.missed);
+            }
+        }
         // A guard started with spent builds unjudged knows only that some
         // disk holds them, so every disk it watches judges its own again;
         // a disk no longer watched has none left here to judge.

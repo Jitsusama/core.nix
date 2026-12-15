@@ -770,7 +770,9 @@ a figure, said only of a day that was read. While the screen is shared
 it says nothing, whatever was read, the row keeping its
 place with an empty side and its drawer leaving the fact out, since
 none is an amount and a false one there. Under it stand rent's figures first, each
-only where rent says it: Rent (`spend:rent`, the rate an hour), Rent
+only where rent says it: Rent (`spend:rent`, the rate an hour), a Note
+(`spend:rent-note`) under it only where that rate is a floor, saying
+some of it has no rate, Rent
 Today (`spend:rent-today`), Rent This Month (`spend:rent-month`),
 Rented Since (`spend:rented-since`, the cloud's making time as a
 moment) and Made For (`spend:made-for`); then its costliest cells.
@@ -943,11 +945,18 @@ of what the cloud lists, which a lent machine rent doesn't list is no
 part of, and no sum over Machines' rows. A
 machine's row says its own rate last, where rent lists a machine of its
 name, one out of reach or stopped too, whose disks are paid for either
-way. Idle's fold says, after how many it holds and their cores, the sum
+way. Where spend-watch marks a rate as leaving out something its table
+has no rate for (`rent.unpriced` true for the whole, a machine's own
+`unpriced` for its row), the figure is a floor and wears a plus,
+"about $153+ an hour", never the bare figure: the headline's, built
+then from `rent.rate`, a machine's on its row, its page and its Rent,
+and Footprint's loose disks under the whole's mark. A key left out
+changes nothing said, since a build from before the keys writes none.
+Idle's fold says, after how many it holds and their cores, the sum
 of the rates of those rent says still run: the most that stopping
 them could save. Where a lent machine in the fold is one rent doesn't
-list, or any machine there is one rent lists as stopped or with a rate
-that doesn't read, the sum would be short of it and is not said, and
+list, or any machine there is one rent lists as stopped, with a rate
+that doesn't read or with one marked `unpriced`, the sum would be short of it and is not said, and
 "…" stands in the amount's place, so a sum withheld is not taken for
 none to say; it does too where rent is held and is no reading of now
 and a lent machine, or one that rent last listed, is in the fold, or
@@ -1010,8 +1019,10 @@ never its disks' part, so Idle's sum is more than a stop would save.
 Two more follow from reading a sample: a machine stopped or made since
 the last one says its old rate, or none, until the next, up to an hour
 where the sampler is late; and a running machine whose shape the table
-doesn't price is said at its disks' rate alone, which only a note in
-Machines' drawer tells. Rent Today and Rent This Month are
+doesn't price is said at its disks' rate alone, as a floor where
+spend-watch marks it and bare where an older build wrote the
+collection, which only a note in
+Machines' drawer tells then. Rent Today and Rent This Month are
 spend-watch's sums as of its last pass, so for the two minutes a
 stopped watch's rent still stands, past midnight they are yesterday's
 and last month's. When spend-watch itself stops, Rent is unread over
@@ -1061,7 +1072,10 @@ start from inside Starts land him back on Health. A machine
 out of reach that holds no cell is not ill health; one that holds a cell
 is bad, and stays in Machines' list rather than its fold. One stopped is
 said as one out of reach wherever a machine is said, so it is judged as
-one.
+one. Well, Machines says "all in reach" only where none is out of
+reach: with some that hold no cell it keeps its tick and says how many,
+"2 out of reach hold no cell", so the check and Machines' own row never
+say two things of them.
 
 Links is no check. The node says a link's state by its machine's
 readiness and nothing else, so a link down is a machine out of reach,
@@ -1196,7 +1210,35 @@ read, one it kept over a read that failed, and one nobody watched as
 its rows went stale. Spec says all in spec only where cadence read
 each of his readings that has a source (`read` equal to `of`, where it
 says them): one whose source failed has no figure and would drop out
-of `out` unsaid.
+of `out` unsaid. Where each was read, none is out and cadence says
+some readings are counted by nothing yet (`uncounted` above 0; it
+writes 0 too), Spec says "3 not counted yet" and no more: uncoloured,
+under cadence's own mark `pending` in `muted` and never the tick,
+which would vouch for what nothing counted, and still `good` in
+`held.health`, so it is no worry on the top. It is then the one check
+with a drawer, served in its row, its one fact Spec saying the
+headline's own phrase whole ("all counted in spec, 3 not counted
+yet"), and Peek its second act. What is out is said first, and one
+that couldn't be read leaves Spec unread, as cadence's headline has
+them.
+
+A check short of a source for good is no dead end. Past the wait for
+cadence, Spec while unread, and Asked For while unread or said as a
+floor, serve a drawer and Peek whose facts say which source is short,
+one fact for each, named by the source. Cadence says "not answering"
+where no headline of that place is in hand, and "not read yet" where
+cadence answers and says the place unread or its reading ran out,
+with cadence's own `why` after a dot where it gives one ("not read
+yet · failed") and, once a reading's last second has passed, a fact
+Since with that second as `{"as": "moment", "at": ms}`. Open Work,
+where its count was once heard on this machine and is no reading
+now, says "record stopped coming" where its pass says so, "count
+stopped coming" where its file went or its pass last ran over forty
+minutes ago, with Since and that pass's time, and "not read yet" for
+any other. No cause is said within the wait, of a source that isn't
+on this machine, or of a check read whole, which then has no drawer.
+When cadence stopped answering is not known to the daemon, so that
+fact has no Since; the journal says each cause as it happens.
 
 The two headlines are watched on cadence-spec's socket, on one watch
 of both, only while Health or Agents' top is on screen, since a watch

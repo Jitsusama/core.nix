@@ -7,7 +7,9 @@
 
 use std::cmp::Reverse;
 use std::fs;
+use std::io;
 use std::net::Ipv4Addr;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use terminal_kit::time::span;
@@ -35,50 +37,208 @@ pub(super) const GAP: u64 = 5 * 60;
 /// switch's own network.
 const ROUTES: &str = "/proc/self/net/route";
 
-/// Whether the routes `table`, as the kernel lists them, reach `address`
-/// with no gateway between: on the switch's own network, as at home, and
-/// not across another's, as away, where its pages go unanswered as surely
-/// as a stopped switch's and say nothing of it. The route the kernel would
-/// take is the narrowest that's up and holds the address, the lowest
-/// metric among those as wide; none, as with no network at all, is away.
-/// An address that isn't IPv4 tells nothing, so it's taken as at home, as
-/// every round was before this was asked.
-fn on_link(table: &str, address: &str) -> bool {
+/// The kind of link the kernel gives Ethernet and Wi-Fi alike in each
+/// link's `type` (`ARPHRD_ETHER`), and bridges, veths and taps beside
+/// them; a tunnel's or a modem's is another.
+const WIRED_OR_WIFI: u32 = 1;
+
+/// A route the kernel refuses traffic by (`RTF_REJECT`), listed with no
+/// gateway as a link's own network is.
+const REFUSES: u32 = 0x200;
+
+/// Where a round to the switch's address is made, as the kernel's routes
+/// say, each with the line the journal says of it once it's so.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Place {
+    /// On the switch's own network: the route reaches it directly over a
+    /// wired or Wi-Fi link, as at home.
+    Home(String),
+    /// Elsewhere, where its pages go unanswered as surely as a stopped
+    /// switch's and say nothing of it.
+    Away(String),
+    /// Untold, as where the routes can't be read: taken as at home, as
+    /// every round was before this was asked, rather than as away, which
+    /// would keep a true silence from ever being told.
+    Untold(String),
+}
+
+impl Place {
+    /// Whether a round made here counts toward the switch's silence.
+    pub(super) const fn near(&self) -> bool {
+        !matches!(self, Self::Away(_))
+    }
+
+    /// What the journal says of it.
+    pub(super) fn said(&self) -> &str {
+        match self {
+            Self::Home(said) | Self::Away(said) | Self::Untold(said) => said,
+        }
+    }
+
+    /// Where a round is made, read both before and after it: away where
+    /// either says so, since its asks may fail on a network gone, or not
+    /// yet come, by the time it ends.
+    pub(super) fn either(self, after: Self) -> Self {
+        if self.near() { after } else { self }
+    }
+}
+
+/// Where the last round was made, as the journal was last told it.
+#[derive(Debug, Default)]
+pub(super) struct Placed(Option<Place>);
+
+impl Placed {
+    /// Takes a round read `before` and `after` it as made where either
+    /// says, answering whether it counts toward the switch's silence and
+    /// what to journal: where it's made, at the first round and at each
+    /// change, so a count that doesn't grow at home can be told why.
+    pub(super) fn after(&mut self, before: Place, after: Place) -> (bool, Option<String>) {
+        let place = before.either(after);
+        let near = place.near();
+        let said = (self.0.as_ref() != Some(&place)).then(|| place.said().to_owned());
+        self.0 = Some(place);
+        (near, said)
+    }
+}
+
+/// Where the routes `table`, as the kernel lists them, put a round to
+/// `address`, reading a link's kind with `kind`. The route the kernel
+/// would take is the narrowest holding the address, the lowest metric
+/// among those as wide. It's home where that reaches the address directly,
+/// with no gateway between, over a wired or Wi-Fi link on a device of its
+/// own, and not as a default, a refusal or a route with no link, as a
+/// blackhole's: a tunnel's, a modem's or a bridge's routes have no gateway
+/// either. None, as with no network at all, is away.
+fn on_link(table: &str, address: &str, kind: impl Fn(&str) -> Option<Link>) -> Place {
     let host = address.split(':').next().unwrap_or(address);
-    let Ok(host) = host.parse::<Ipv4Addr>() else {
-        return true;
+    let Ok(ip) = host.parse::<Ipv4Addr>() else {
+        return Place::Untold(format!(
+            "{host} isn't an IPv4 address, so every round counts toward the switch's silence \
+             as if made at home"
+        ));
     };
     // The kernel prints each address as the four bytes it holds, read as
-    // one number in the machine's own order.
-    let host = u32::from_ne_bytes(host.octets());
-    table
+    // one number in the machine's own order, and a metric past 2^31 as a
+    // negative one.
+    let ip = u32::from_ne_bytes(ip.octets());
+    let taken = table
         .lines()
         .skip(1)
         .filter_map(|line| {
             let fields: Vec<&str> = line.split_whitespace().collect();
             let hex = |at: usize| u32::from_str_radix(fields.get(at)?, 16).ok();
             let (destination, gateway, flags) = (hex(1)?, hex(2)?, hex(3)?);
-            let (metric, mask) = (fields.get(6)?.parse::<u32>().ok()?, hex(7)?);
-            (flags & 0x1 != 0 && host & mask == destination).then_some((
+            let metric = fields.get(6)?.parse::<i64>().ok()?.rem_euclid(1 << 32);
+            let mask = hex(7)?;
+            (ip & mask == destination).then_some((
                 mask.count_ones(),
                 Reverse(metric),
-                gateway == 0,
+                gateway,
+                flags,
+                fields[0],
             ))
         })
-        .max_by_key(|(width, metric, _)| (*width, *metric))
-        .is_some_and(|(_, _, direct)| direct)
+        .max_by_key(|(width, metric, ..)| (*width, *metric));
+    let away = |why: String| {
+        Place::Away(format!(
+            "rounds don't count toward the switch's silence while {why}"
+        ))
+    };
+    match taken {
+        None => away(format!("no route reaches {host}")),
+        Some((_, _, _, flags, _)) if flags & REFUSES != 0 => {
+            away(format!("the routes refuse {host}"))
+        }
+        // The kernel lists a route on no link as `*`: a blackhole, which
+        // drops what's sent, or a throw, which hands it to a later rule's
+        // table. The reader reads the main table alone and can't tell the
+        // two apart, so it takes the commoner, as nothing core lays a throw
+        // or a rule after main.
+        Some((.., "*")) => away(format!(
+            "the routes list {host} on no link, as a blackhole is"
+        )),
+        Some((_, _, gateway, ..)) if gateway != 0 => {
+            away(format!("the routes reach {host} through a gateway"))
+        }
+        Some((0, _, _, _, link)) => {
+            away(format!("the routes reach {host} only by {link}'s default"))
+        }
+        Some((.., link)) => match kind(link) {
+            Some(Link {
+                kind: WIRED_OR_WIFI,
+                hardware: Some(true),
+            }) => Place::Home(format!(
+                "rounds count toward the switch's silence: the routes reach {host} directly over \
+                 {link}"
+            )),
+            Some(Link {
+                kind: WIRED_OR_WIFI,
+                hardware: Some(false),
+            }) => away(format!(
+                "the routes reach {host} over {link}, a link made in the machine, as a bridge \
+                 or a tap is, not a wired or Wi-Fi one"
+            )),
+            Some(Link {
+                kind: WIRED_OR_WIFI,
+                hardware: None,
+            })
+            | None => Place::Untold(format!(
+                "the kind of {link}, the link the routes reach {host} over, can't be read, so \
+                 every round counts toward the switch's silence as if made at home"
+            )),
+            Some(_) => away(format!(
+                "the routes reach {host} over {link}, which isn't a wired or Wi-Fi link"
+            )),
+        },
+    }
 }
 
-/// Whether a round to `address` now is made on the switch's own network,
-/// as the service's routes say.
-pub(super) fn near(address: &str) -> bool {
-    // A table that can't be read, as a sandbox may hide it, tells nothing
-    // of where the round was made, so it's taken as at home, as every round
-    // was before this was asked, rather than as away, which would keep a
-    // true silence from ever being told.
-    fs::read_to_string(ROUTES)
-        .ok()
-        .is_none_or(|table| on_link(&table, address))
+/// A link as the kernel says it: its `type`, and whether it sits on a
+/// device of its own, as a wired or Wi-Fi card does and a bridge, a veth
+/// or a tap made in the machine doesn't, though their type is the same.
+/// Where that can't be read it's none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Link {
+    kind: u32,
+    hardware: Option<bool>,
+}
+
+/// The link `link` as the service's `/sys` says it; none where its kind
+/// can't be read, as for one gone since the routes were.
+fn link_of(link: &str) -> Option<Link> {
+    let folder = Path::new("/sys/class/net").join(link);
+    // A kind that can't be read tells nothing, which the place says as
+    // untold.
+    let kind = fs::read_to_string(folder.join("type"))
+        .ok()?
+        .trim()
+        .parse()
+        .ok()?;
+    let hardware = match fs::symlink_metadata(folder.join("device")) {
+        Ok(_) => Some(true),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Some(false),
+        Err(_) => None,
+    };
+    Some(Link { kind, hardware })
+}
+
+/// Where a round to `address` is made now, as the service's routes and
+/// links say.
+pub(super) fn place(address: &str) -> Place {
+    placed(fs::read_to_string(ROUTES), address, link_of)
+}
+
+/// Where the routes `read`, or why they couldn't be, put a round to
+/// `address`, reading each link with `link`.
+fn placed(read: io::Result<String>, address: &str, link: impl Fn(&str) -> Option<Link>) -> Place {
+    match read {
+        Ok(table) => on_link(&table, address, link),
+        Err(error) => Place::Untold(format!(
+            "the kernel's routes can't be read ({}), so every round counts toward the switch's \
+             silence as if made at home",
+            error.kind()
+        )),
+    }
 }
 
 /// When the switch last answered, and where it isn't answering, how, since
@@ -162,12 +322,12 @@ impl Spell {
     /// each round it answers, so it's written once an hour while it does,
     /// and a restart into a silence says it last answered within the hour.
     /// The count is written with its last heard round each half a `GAP`
-    /// while rounds at home are heard, so a restart within a `GAP` of the
-    /// last of them, however often, goes on with all of it, the time since
-    /// the write added as heard; one later pauses, losing at most that half.
-    /// The count grows only with those rounds, so it's written past them
-    /// only as it ends: a switch signed out, or rounds away, write nothing
-    /// past their first.
+    /// while rounds at home are heard, so a restart within half a `GAP` of
+    /// the last of them, however often, goes on with all of it, the time
+    /// since the write added as heard, and one later loses at most that
+    /// half. The count grows only with those rounds, so it's written past
+    /// them only as it ends: a switch signed out, or rounds away, write
+    /// nothing past their first.
     fn kept(self) -> Self {
         Self {
             answered_at: self.answered_at.map(|at| at / switch::SILENT_FOR),
@@ -203,25 +363,41 @@ pub(super) struct Spelled {
     spell: Spell,
     file: Option<Record>,
     written: Option<Spell>,
+    unread: Option<String>,
 }
 
 impl Spelled {
     /// What `file` keeps now: one missing or unreadable keeps nothing, so
     /// the reader begins the silence it finds at its first round. Run with
-    /// no state folder, by hand, it keeps nothing past the run.
+    /// no state folder, by hand, it keeps nothing past the run. One there
+    /// but not a spell, as a power cut can leave it, is said at the first
+    /// round, so whoever reads why a silence began anew learns it.
     pub(super) fn read(file: Option<Record>) -> Self {
-        let spell = file
+        let (spell, unread) = file
             .as_ref()
             // Not there, or unreadable, it holds no silence: the worst that
             // costs is one said as begun at the first round, which no
             // password or status rides on, and the journal dates anyway.
-            .and_then(|file| fs::read_to_string(file.file()).ok())
-            .and_then(|said| serde_json::from_str(&said).ok())
-            .unwrap_or_default();
+            .and_then(|file| Some((file.file(), fs::read_to_string(file.file()).ok()?)))
+            .map_or(
+                (Spell::default(), None),
+                |(path, said)| match serde_json::from_str(&said) {
+                    Ok(spell) => (spell, None),
+                    Err(error) => (
+                        Spell::default(),
+                        Some(format!(
+                            "{} isn't a spell ({error}), so the switch's silence is counted \
+                             anew from this round",
+                            path.display()
+                        )),
+                    ),
+                },
+            );
         Self {
             spell,
             file,
             written: None,
+            unread,
         }
     }
 
@@ -236,11 +412,14 @@ impl Spelled {
         // nothing of one made as the network comes up at home, whose
         // report it may take a moment later with the modem answering.
         said.silent_for = spell.since.filter(|_| near).map(|_| spell.silent_for);
-        let mut journal: Vec<String> = line.into_iter().collect();
+        let mut journal: Vec<String> = self.unread.take().into_iter().chain(line).collect();
         if let Some(file) = self.file.as_mut()
             && self.written.map(Spell::kept) != Some(Spell::kept(spell))
         {
             let written = serde_json::to_string(&spell).unwrap_or_default() + "\n";
+            // Each write replaces the one file, so each goes onto the disk
+            // whole: a power cut just after a plain one could leave it empty,
+            // losing the count, when it began and whether it was told.
             journal.extend(file.keep_durably(&written));
             self.written = (!file.failing()).then_some(spell);
         }
@@ -251,3 +430,7 @@ impl Spelled {
 #[cfg(test)]
 #[path = "switch_reader_spell_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "switch_reader_place_tests.rs"]
+mod place_tests;

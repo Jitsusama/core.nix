@@ -426,6 +426,15 @@ areas sharing one would hide one from a reader:
   the record itself, while its mission moves none: a session's
   record says one digest with a mission, with another and with
   none, and its cell's says no digest at all.
+- `gone_kind.rs`: the sessions a link let go, as the `gone` kind
+  lists them. One another machine ran whose presence a link dropped
+  is listed with that machine, the presence whole and since when;
+  one a link carries again is listed no more as it is asked, before
+  any look; one the links of two machines let go is listed once, by
+  the later word; who watches the kind is told by each look that
+  finds the gone moved, one that changes no session the node reads
+  among them, and by no other; and hello names the kind with the
+  fields that move.
 - `every_end.rs`: every session a node saw end for good. One that
   ended here is kept whatever its quest, as first seen, past the
   node's own life and for thirty days; on a room, the session a hold
@@ -1230,9 +1239,11 @@ areas sharing one would hide one from a reader:
   saying a link's words, and any asker on a machine that keeps no
   maker, as the person's own keeps none. Four are read at once and
   a fifth is refused at once.
-- `entries_said.rs`: a session's entries said as data. Only the
-  person's own login is answered, and an agent's process refused
-  as a recall's is; an ask naming what is no id is refused before
+- `entries_said.rs`: a session's entries said as data. The
+  person's own login is answered, and an agent's process the node
+  proves no session for is refused, saying who is read what
+  (`entries_said/as_session.rs` holds a session's own ask); an ask
+  naming what is no id is refused before
   a reader hears it, as is a session the record shows on a machine
   no link reaches and any ask of a node given no reader; what the reader
   says comes whole and unchanged in pieces of a bounded size, then

@@ -426,6 +426,17 @@ def test_a_pairs_label_ends_where_its_figure_does(tab: Page) -> None:
     assert edges(tab, ".paired .label")["right"] == edges(tab, ".paired figure")["right"]
 
 
+def test_a_pairs_drawing_fills_its_figure_whatever_width_it_names(tab: Page) -> None:
+    """A drawing exported 200 px wide ends where its figure and the label over it do."""
+    bare = '<svg viewBox="0 0 320 200">'
+    named = sample().replace(bare, '<svg width="200" height="125" viewBox="0 0 320 200">')
+    assert named != sample(), "sites.md's pair no longer draws an svg with a viewBox alone"
+    opened(tab, named)
+    drawn, figure = edges(tab, ".paired svg"), edges(tab, ".paired figure")
+    ends = (drawn["left"], drawn["right"])
+    assert ends == (figure["left"], figure["right"]), f"the drawing stands at {ends} in {figure}"
+
+
 def test_a_drawing_in_two_forms_is_wide_at_a_desk_and_narrow_on_a_phone(tab: Page) -> None:
     opened(tab, sample())
     assert forms(tab) == {"wide": True, "narrow": False}

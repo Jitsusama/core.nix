@@ -94,6 +94,12 @@ pub struct Change {
     /// shown, so no file or answer holds a login it didn't before.
     #[serde(skip)]
     pub review_asked_of: Vec<String>,
+    /// The teams whose review GitHub says it asks, each as its
+    /// organisation's login and its slug, `org/slug`: held for the GitHub
+    /// receptor as a refresh reads them, and never kept or shown, as the
+    /// logins aren't. Empty where GitHub wouldn't name a team.
+    #[serde(skip)]
+    pub review_asked_through: Vec<String>,
     /// Whether GitHub says a person's account, a `User`, wrote it, and
     /// no App's, mannequin's or organisation's, any of which can go by a
     /// login shaped as a person's: held for the GitHub receptor as a

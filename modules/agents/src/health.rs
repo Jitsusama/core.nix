@@ -90,6 +90,11 @@ pub struct Reading {
     pub health: Health,
     pub said: String,
     pub to: Option<String>,
+    /// Set where it is well only of what its source counted: the
+    /// source's own phrase of the whole, empty where it gave none. Such
+    /// a one is no worry and no tick either, since a tick vouches for
+    /// what nothing counted.
+    pub short: Option<String>,
 }
 
 impl Reading {
@@ -100,6 +105,7 @@ impl Reading {
             health,
             said: said.into(),
             to: None,
+            short: None,
         }
     }
 }
@@ -136,6 +142,11 @@ pub struct Signs<'a> {
     /// the node's watch of its receptors has yet to answer
     /// (surveyed.rs). No ill is ruled out then.
     pub unsure: bool,
+    /// Why Spec can't be said, and why Asked For can't or is said as a
+    /// floor, as the facts of each one's drawer (causes.rs): none while
+    /// it is read whole, awaited, or its source isn't on this machine.
+    pub spec_why: Vec<Value>,
+    pub asked_why: Vec<Value>,
 }
 
 /// No check's reading in hand yet: every one of them says "…".
@@ -149,6 +160,8 @@ pub static UNREAD_SIGNS: Signs<'static> = Signs {
     spec: None,
     asked: None,
     unsure: false,
+    spec_why: Vec::new(),
+    asked_why: Vec::new(),
 };
 
 /// One check: its id, where it steps in to, and how it reads, none while
@@ -159,6 +172,8 @@ struct Check {
     reading: Option<Reading>,
     /// What the headline says of it where that is shorter than its row.
     brief: Option<String>,
+    /// Why its source has no whole reading, as its drawer's facts.
+    why: Vec<Value>,
 }
 
 /// Where Return on a check steps in to.
@@ -180,6 +195,7 @@ impl Check {
             steps: Steps::To(own.unwrap_or_else(|| to.to_owned())),
             reading,
             brief: None,
+            why: Vec::new(),
         }
     }
 
@@ -193,7 +209,17 @@ impl Check {
     fn ill(&self) -> bool {
         matches!(self.health(), Health::Watch | Health::Bad)
     }
+
+    /// Its source's phrase of the whole, where it is well only of what
+    /// was counted ([`Reading::short`]).
+    fn short(&self) -> Option<&str> {
+        self.reading.as_ref()?.short.as_deref()
+    }
 }
+
+/// The mark of a check well only of what its source counted: cadence's
+/// own for a headline so, which the shell draws on cadence's rows.
+const PENDING: &str = "pending";
 
 /// The nine checks, in their order.
 fn checks(survey: &Survey) -> Vec<Check> {
@@ -226,6 +252,7 @@ fn checks(survey: &Survey) -> Vec<Check> {
             },
             reading: signs.starts_stopped.map(|stopped| starts(spoken, stopped)),
             brief: None,
+            why: Vec::new(),
         },
         Check::of(
             "carries",
@@ -233,8 +260,14 @@ fn checks(survey: &Survey) -> Vec<Check> {
             carries.map(|carries| carried(survey, carries)),
         ),
         Check::of("budgets", "spend", signs.budgets.clone()),
-        Check::of("spec", "spec", signs.spec.clone()),
-        Check::of("asked", "asked", signs.asked.clone()),
+        Check {
+            why: signs.spec_why.clone(),
+            ..Check::of("spec", "spec", signs.spec.clone())
+        },
+        Check {
+            why: signs.asked_why.clone(),
+            ..Check::of("asked", "asked", signs.asked.clone())
+        },
     ]
 }
 
@@ -363,12 +396,14 @@ fn name(spoken: &Spoken, id: &str) -> String {
 }
 
 /// The mark a check wears: caution while it is worth a look or bad,
-/// Health's own tick while it is well, and unread the mark of the place
-/// it judges, which says only what it is a check of.
+/// Health's own tick while it is well, pending while it is well only
+/// of what was counted, and unread the mark of the place it judges,
+/// which says only what it is a check of.
 fn mark<'a>(spoken: &'a Spoken, check: &Check) -> &'a str {
     let judged = CHECKS.iter().find(|(id, ..)| *id == check.id);
     let thing = match (check.health(), judged) {
         (Health::Watch | Health::Bad, _) => return page::CAUTION,
+        (Health::Good, _) if check.short().is_some() => return PENDING,
         (Health::Unread, Some((.., place))) => place,
         _ => THING,
     };
@@ -379,6 +414,8 @@ fn mark<'a>(spoken: &'a Spoken, check: &Check) -> &'a str {
 fn row(spoken: &Spoken, check: &Check) -> Row {
     let health = check.health();
     let (hue, side_hue) = match health {
+        // No tick and no colour: nothing is wrong, and not all is known.
+        Health::Good if check.short().is_some() => ("muted", None),
         Health::Good => (page::PROGRAM, None),
         Health::Watch => ("warning", Some("warning")),
         Health::Bad => ("alert", Some("alert")),
@@ -398,15 +435,29 @@ fn row(spoken: &Spoken, check: &Check) -> Row {
     // One with no act serves an empty list, as every part with nothing
     // under it does, never a row without the key: one shape for the
     // shell to read.
-    let acts = match &check.steps {
+    let mut acts = match &check.steps {
         Steps::To(place) => vec![page::step_to(place)],
         Steps::Under => vec![page::step()],
         Steps::Nowhere => Vec::new(),
     };
-    Row::new(PLACE, check.id, "check", &name(spoken, check.id))
+    let name = name(spoken, check.id);
+    // A check has a drawer only where that says more than its row: its
+    // source's phrase of the whole, or why its source has no whole
+    // reading, so one unread for good is no dead end.
+    let whole = check.short().filter(|whole| !whole.is_empty());
+    let facts = match whole {
+        Some(whole) => vec![json!({"name": name, "said": whole})],
+        None => check.why.clone(),
+    };
+    let drawer = (!facts.is_empty()).then(|| {
+        acts.push(page::peek());
+        json!({"title": name, "facts": facts})
+    });
+    Row::new(PLACE, check.id, "check", &name)
         .marked(mark, hue)
         .side(vec![side])
         .acts(acts)
+        .with_some("drawer", drawer)
         .with("held", json!({"health": held}))
 }
 
@@ -453,6 +504,7 @@ fn machines(survey: &Survey) -> (Option<Reading>, Option<String>) {
     }
     let machines = part.things.iter().filter(|thing| thing.kind == "machine");
     let mut away_holding = 0;
+    let mut away_idle = 0;
     let mut ill: Vec<(Health, String)> = Vec::new();
     for thing in machines {
         // One stopped is said as one out of reach wherever a machine is
@@ -462,7 +514,9 @@ fn machines(survey: &Survey) -> (Option<Reading>, Option<String>) {
         if away {
             // One out of reach is judged by whether it holds a cell, and
             // by nothing its last measure said.
-            away_holding += usize::from(!survey.held_by(own(thing)).is_empty());
+            let holds = !survey.held_by(own(thing)).is_empty();
+            away_holding += usize::from(holds);
+            away_idle += usize::from(!holds);
             continue;
         }
         if let Some(look) = thing
@@ -492,7 +546,16 @@ fn machines(survey: &Survey) -> (Option<Reading>, Option<String>) {
         let said = Spoken::dotted(&[worst.clone(), more.unwrap_or_default()]);
         return (Some(Reading::new(*health, said)), None);
     }
-    let said = spoken.word("agents:health:machines/good");
+    // Well with some out of reach that hold no cell is still well, and
+    // says so: "all in reach" is said only where none is out of reach.
+    let said = match away_idle {
+        0 => spoken.word("agents:health:machines/good"),
+        1 => spoken.word("agents:health:machines/idleOne"),
+        idle => {
+            let count = spoken.whole(idle);
+            spoken.say("agents:health:machines/idle", &[("count", &count)])
+        }
+    };
     (Some(Reading::new(Health::Good, said)), None)
 }
 
@@ -599,6 +662,8 @@ mod tests {
             spec: good("all in spec"),
             asked: good("all with someone on it"),
             unsure: false,
+            spec_why: Vec::new(),
+            asked_why: Vec::new(),
         }
     }
 
@@ -688,6 +753,97 @@ mod tests {
             made.beside[0]["head"]["said"],
             json!("Machines 1 out of reach \u{b7} Cells 1 stuck"),
             "a check not read is not among the ill"
+        );
+    }
+
+    #[test]
+    fn a_check_well_only_of_what_was_counted_wears_no_tick_and_is_no_worry() {
+        let read = Read::new();
+        let whole = "all counted in spec, 3 not counted yet";
+        let made = |short: Option<&str>| {
+            let spec = Reading {
+                short: short.map(str::to_owned),
+                ..Reading::new(Health::Good, "3 not counted yet")
+            };
+            let signs = Signs {
+                spec: Some(spec),
+                ..signs()
+            };
+            let survey = Survey {
+                signs: &signs,
+                ..read.survey()
+            };
+            let glance = glance(&survey);
+            let spec = check(&place(&survey), "spec").clone();
+            (spec, glance.head(), glance.hue)
+        };
+        let (spec, head, hue) = made(Some(whole));
+        let step = json!({"key": "verb:more", "step": "rows", "to": "spec"});
+        assert_eq!(
+            [&spec["side"], &spec["glyph"], &spec["hue"], &spec["held"]],
+            [
+                &json!([{"said": "3 not counted yet"}]),
+                &json!("pending"),
+                &json!("muted"),
+                &json!({"health": "good"})
+            ],
+            "how many, uncoloured, under cadence's own mark for it and never the tick"
+        );
+        assert_eq!(
+            [&spec["acts"], &spec["drawer"]],
+            [
+                &json!([step, {"key": "verb:details", "step": "drawer"}]),
+                &json!({"title": "Spec", "facts": [{"name": "Spec", "said": whole}]})
+            ],
+            "its drawer says cadence's phrase whole, which is more than the row"
+        );
+        // Unread for a cause, or said as a floor: the drawer says why.
+        let why = json!({"name": "Cadence", "said": "not answering"});
+        let signs = Signs {
+            spec: None,
+            spec_why: vec![why.clone()],
+            asked_why: vec![why.clone()],
+            ..signs()
+        };
+        let survey = Survey {
+            signs: &signs,
+            ..read.survey()
+        };
+        let caused = place(&survey);
+        let drawer = |id: &str, title: &str| {
+            let row = check(&caused, id);
+            assert_eq!(
+                [&row["acts"][1], &row["drawer"]],
+                [
+                    &json!({"key": "verb:details", "step": "drawer"}),
+                    &json!({"title": title, "facts": [why]})
+                ],
+                "a check short of a source says which in its drawer, read or not: {row}"
+            );
+        };
+        drawer("spec", "Spec");
+        drawer("asked", "Asked For");
+        let (well, well_head, well_hue) = made(None);
+        assert_eq!(
+            [&well["glyph"], &well["hue"], &well["acts"], &well["drawer"]],
+            [
+                &json!("fine"),
+                &json!("program"),
+                &json!([step]),
+                &Value::Null
+            ],
+            "one well of the whole keeps the tick and has no drawer"
+        );
+        assert_eq!(
+            (head, hue),
+            (well_head, well_hue),
+            "and Health's headline is as it is with Spec well: it is no worry"
+        );
+        let (wordless, ..) = made(Some(""));
+        assert_eq!(
+            [&wordless["glyph"], &wordless["acts"], &wordless["drawer"]],
+            [&json!("pending"), &json!([step]), &Value::Null],
+            "with no phrase of cadence's there is no drawer to open"
         );
     }
 
@@ -808,11 +964,42 @@ mod tests {
         let machines = check(&made, "machines");
         assert_eq!(
             machines["side"],
-            json!([{"said": "all in reach"}]),
-            "skiff and dory are out of reach and hold nothing"
+            json!([{"said": "2 out of reach hold no cell"}]),
+            "skiff and dory are out of reach and hold nothing, which is well and is \
+             not all in reach"
         );
         assert_eq!(machines["held"], json!({"health": "good"}));
         assert_eq!(machines["hue"], json!("program"));
+        // The same with fewer of them out of reach: one, then none.
+        let said = |back: &[&str]| {
+            let reached = |one: &&Value| {
+                let mut one = (*one).clone();
+                if back.iter().any(|name| one["name"] == *name) {
+                    one["state"] = json!("reachable");
+                }
+                one
+            };
+            let machines: Vec<Value> = survey.machines.iter().map(reached).collect();
+            let survey = Survey {
+                machines: machines.iter().collect(),
+                cells: &cells,
+                ..read.survey()
+            };
+            let machines = check(&place(&survey), "machines").clone();
+            [
+                machines["side"][0]["said"].clone(),
+                machines["glyph"].clone(),
+            ]
+        };
+        assert_eq!(
+            [said(&["skiff"]), said(&["skiff", "dory"])],
+            [
+                [json!("1 out of reach holds no cell"), json!("fine")],
+                [json!("all in reach"), json!("fine")]
+            ],
+            "one is said as one, and all in reach only where none is out of reach, \
+             each under the tick"
+        );
     }
 
     #[test]

@@ -367,6 +367,7 @@ pub fn run(address: &str) -> Result<(), String> {
     );
     let agent = agent();
     let mut told = None;
+    let mut placed = spell::Placed::default();
     let mut keeping = Keeping::read(std::env::var_os("STATE_DIRECTORY").map(|folder| {
         Record::named(
             PathBuf::from(folder).join(KNOWN),
@@ -391,6 +392,7 @@ pub fn run(address: &str) -> Result<(), String> {
         if let Some(said) = keeping.reread(address) {
             eprintln!("{said}");
         }
+        let before = spell::place(address);
         let here = Here {
             known: keeping.known.as_deref(),
             there: listed,
@@ -406,7 +408,8 @@ pub fn run(address: &str) -> Result<(), String> {
         for said in keeping.after(&said, listed(address)) {
             eprintln!("{said}");
         }
-        for said in spelled.after(&mut said, spell::near(address)) {
+        let (near, place) = placed.after(before, spell::place(address));
+        for said in place.into_iter().chain(spelled.after(&mut said, near)) {
             eprintln!("{said}");
         }
         spell::located(&mut said, keeping.known.as_deref(), address);
