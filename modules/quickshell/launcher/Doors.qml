@@ -469,13 +469,14 @@ Provider {
         return Doors.withAct(acts, provider.cellAct(address, name), verb);
     }
 
-    // A row's `acts` with Its Cell for the cell at work in the tree git
-    // names `tree` from home, as a branch in Code that another tree has
-    // out holds it: the one session here, running or parked, whose
-    // folder is that tree (Doors.js's inTree). Read as the row's step is
-    // listed, so a session begun there since joins at the next listing.
+    // A row's `acts` with Its Cell for the cell at work in the tree at
+    // `tree`, its folder as git names it, as a branch in Code that
+    // another tree has out holds it: the one session here, running or
+    // parked, whose folder is that tree (Doors.js's inTree). Read as the
+    // row's step is listed, so a session begun there since joins at the
+    // next listing.
     function withTreeCell(acts, tree, verb) {
-        const cell = Doors.inTree(Sessions.running.concat(Sessions.parked), tree, Sessions.home);
+        const cell = Doors.inTree(Sessions.running.concat(Sessions.parked), tree);
         return cell === null ? acts : provider.withCell(acts, cell.address, cell.title, verb);
     }
 }

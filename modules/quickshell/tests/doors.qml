@@ -385,16 +385,20 @@ ShellRoot {
         const fix = { address: "FIX01", here: true, presence: { cwd: "/home/joel/trees/fix/" } };
         const far = { address: "FAR01", here: false, presence: { cwd: "/home/joel/trees/fix" } };
         const reef = { address: "REEF01", presence: { cwd: "/srv/reef" } };
+        const homed = { address: "HOME01", presence: { cwd: "/home/joel" } };
         Expect.same("the cell at work in a tree is the one session here whose folder it is, "
-            + "the tree named from home or whole; none where none or two are there, where the "
-            + "one there is on another machine, in a folder above it, or of no tree",
-            [Doors.inTree([reef, far, fix], "~/trees/fix", "/home/joel")?.address,
-                Doors.inTree([reef, fix], "/srv/reef/", "/home/joel")?.address,
-                Doors.inTree([reef, far], "~/trees/fix", "/home/joel"),
-                Doors.inTree([fix, fix], "~/trees/fix", "/home/joel"),
-                Doors.inTree([fix], "~/trees", "/home/joel"),
-                Doors.inTree([{ address: "NONE01", presence: {} }], "", "/home/joel")],
-            ["FIX01", "REEF01", null, null, null, null]);
+            + "as git names it, whatever slashes end either; none where none or two are "
+            + "there, where the one there is on another machine, in a folder under the tree "
+            + "or over it, as one begun in home is, or of no tree or one named from home",
+            [Doors.inTree([reef, far, fix, homed], "/home/joel/trees/fix")?.address,
+                Doors.inTree([reef, fix], "/srv/reef//")?.address,
+                Doors.inTree([reef, far], "/home/joel/trees/fix"),
+                Doors.inTree([fix, fix], "/home/joel/trees/fix"),
+                Doors.inTree([fix], "/home/joel/trees"),
+                Doors.inTree([homed], "/home/joel/trees/fix"),
+                Doors.inTree([{ address: "NONE01", presence: {} }], ""),
+                Doors.inTree([fix], "~/trees/fix")],
+            ["FIX01", "REEF01", null, null, null, null, null, null]);
         const stands = keyed => keyed.map(key => ({ key: key }));
         const trail = ["collection:agents", "row:mycelium:cells"];
         const all = () => true;
@@ -656,23 +660,29 @@ ShellRoot {
         // A branch in Code that another tree has out: Its Cell where one
         // cell works in that tree, after the switch its Return asks.
         const switches = () => [{ key: "verb:code:switch", verb: "switch" }];
-        const branch = held => keys(theCode.doored({ verb: "switch", verbs: switches },
-            { kind: "branch", held: held }).verbs());
+        // Read as the launcher lists a row inside Switch Branch, by its
+        // targets, which must be what Tab's step into it lists too.
+        const branch = held => {
+            const made = theCode.doored({ verb: "switch", verbs: switches, targets: switches },
+                { kind: "branch", held: held });
+            return made.targets === made.verbs ? keys(made.targets()) : "two lists";
+        };
         const fixing = { address: "fix01", title: "Fix the Nets", here: true,
             presence: { cwd: `${Sessions.home}/trees/fix` } };
         Sessions.running = [fixing];
         Expect.same("a branch a tree has out holds Its Cell for the one cell at work in that "
             + "tree, after its switch; one in a tree no cell works in, and one no tree has "
-            + "out, hold their own acts alone", [branch({ tree: "~/trees/fix" }),
-                branch({ tree: "~/trees/old" }), branch({ path: "/c" })],
+            + "out, hold their own acts alone", [branch({ tree: `${Sessions.home}/trees/fix` }),
+                branch({ tree: `${Sessions.home}/trees/old` }), branch({ path: "/c" })],
             [["verb:code:switch", "verb:agent:cell:FIX01"], ["verb:code:switch"],
                 ["verb:code:switch"]]);
         Sessions.parked = [Object.assign({}, fixing, { address: "fix02" })];
         Expect.same("nor does one in a tree that two cells work in, one of them parked",
-            branch({ tree: "~/trees/fix" }), ["verb:code:switch"]);
+            branch({ tree: `${Sessions.home}/trees/fix` }), ["verb:code:switch"]);
         Sessions.running = [];
         Expect.same("and a parked cell alone in its tree is its cell",
-            branch({ tree: "~/trees/fix" }), ["verb:code:switch", "verb:agent:cell:FIX02"]);
+            branch({ tree: `${Sessions.home}/trees/fix` }),
+            ["verb:code:switch", "verb:agent:cell:FIX02"]);
         Sessions.parked = [];
         // Agents' top not read yet in this shell's life: the walk has no
         // part to stand under, so the press stays and the foot says so.

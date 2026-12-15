@@ -95,19 +95,25 @@ function withDoor(rows, door) {
     return door === null ? rows : rows.concat([door]);
 }
 
-// The slashes a folder may end on, which name no other folder.
-const SLASHES = /\/+$/u;
+// A folder without the slashes it ends on, which name no other folder:
+// counted off its end, since a pattern for them is tried from every
+// slash of a run and the path is one a session's own record says.
+function plain(path) {
+    const said = String(path ?? "");
+    let end = said.length;
+    while (end > 0 && said[end - 1] === "/") {
+        end -= 1;
+    }
+    return said.slice(0, end);
+}
 
-// The one of `sessions` at work in the tree git names `tree` from `home`,
-// as Code holds it of a branch another tree has out: the session on this
-// machine whose folder is that tree. None where none is there, and none
-// where more than one is, since a door that could open either of two
-// says nothing true of which.
-function inTree(sessions, tree, home) {
-    const plain = path => String(path ?? "").replace(SLASHES, "");
-    const said = String(tree ?? "");
-    const from = said === "~" || said.startsWith("~/") ? `${home}${said.slice(1)}` : said;
-    const folder = plain(from);
+// The one of `sessions` at work in the tree at `tree`, its folder as git
+// names it, as Code holds it of a branch another tree has out: the
+// session on this machine whose folder is that tree, letter for letter.
+// None where none is there, and none where more than one is, since a
+// door that could open either of two says nothing true of which.
+function inTree(sessions, tree) {
+    const folder = plain(tree);
     if (folder === "") {
         return null;
     }

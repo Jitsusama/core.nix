@@ -604,7 +604,8 @@ fn a_branch_is_a_row_that_switches_to_it_saying_when_it_was_written() {
     let parent = "row:code:github:Jitsusama/core.nix:branches";
     let listed = [
         json!({"name": "main", "at_s": 2, "here": true, "elsewhere": null, "path": "/c"}),
-        json!({"name": "fix", "at_s": 1, "here": false, "elsewhere": "~/t/fix", "path": "/c"}),
+        json!({"name": "fix", "at_s": 1, "here": false, "elsewhere": "~/t/fix",
+            "tree": "/data/joel/t/fix", "path": "/c"}),
         json!({"name": "old", "at_s": null, "here": false, "elsewhere": null, "path": "/c"}),
     ];
     let rows = branches(parent, &listed, &words());
@@ -649,11 +650,11 @@ fn a_branch_is_a_row_that_switches_to_it_saying_when_it_was_written() {
     assert_eq!(
         (&rows[1]["held"], &rows[0]["held"]),
         (
-            &json!({"path": "/c", "branch": "fix", "tree": "~/t/fix"}),
+            &json!({"path": "/c", "branch": "fix", "tree": "/data/joel/t/fix"}),
             &json!({"path": "/c", "branch": "main"})
         ),
-        "the tree that holds a branch isn't held for its cell's door, or one is held of \
-         the branch the checkout is on"
+        "the tree that holds a branch isn't held as git names it for its cell's door, \
+         or one is held of the branch the checkout is on"
     );
     assert_eq!(rows.len(), 3, "each branch listed isn't a row");
 }
