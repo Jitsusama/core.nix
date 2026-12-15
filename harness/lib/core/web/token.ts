@@ -60,7 +60,8 @@ const TOKEN = /^[\x21-\x7e]{1,8192}$/;
  * with everything it started (`lib/core/exec/spawn.ts`). What it
  * started in a group of its own is not stopped, and where that
  * holds the command's output open its end never comes: the read
- * waits no longer than the wall and a little, and has no token.
+ * waits no longer than the wall and three seconds more, and has
+ * no token.
  */
 export async function minted(
 	command: readonly string[],
