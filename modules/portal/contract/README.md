@@ -68,7 +68,7 @@ not measured.
 | `process`  | the window's process id, a number                         |
 | `terminal` | its terminal's process id as the terminal says it, a number; null where it says none |
 | `shows`    | the cell it shows: `address`, `session`, `name`, and `machine`, null where the window wasn't told one; the whole null only from when the window begins until the first thing it hears |
-| `opening`  | the address of a cell it is opening and doesn't show yet, the one it waits for where it was begun to wait for an address, else null |
+| `opening`  | the address of a cell it is opening and doesn't show yet, the one its portal was begun on where that was an address, until the first thing the window hears, else null |
 | `typing`   | `window` while his keys are the window's, `cell` while they go to the cell |
 | `focused`  | whether its terminal has the focus, as the terminal last said; a window begun in a terminal that never had it says true until it is focused and left once |
 | `touched`  | when a key, press or paste of his last came there, in milliseconds since 1970, floored to the second; when it began, until one does |
@@ -291,11 +291,11 @@ asks another window or opens one: a show of another cell, any show asked
 of an ostiole that waits for whichever session comes first, and any asked
 of one started on a cell's name and not its address. Each is answered as
 it is asked, whatever its node does: one that isn't answering, or that
-takes a connection and says nothing, holds no caller. One that waits for
-an address says it in its record as `opening`, in capitals, from before
-any caller is heard, so a caller that picks a window by its record picks
-this one for that cell; one that waits for a name, or for whichever
-session comes, says null there.
+takes a connection and says nothing, holds no caller. An ostiole begun on
+an address, waiting or not, says it in its record as `opening`, in
+capitals, from before any caller is heard, so a caller that picks a
+window by its record picks this one for that cell; one begun on a name,
+or on none, says null there.
 
 `ostiole --to PID ADDRESS` asks it and ends 0 where the window shows the
 cell or is opening it, 77 where it refused, 69 where no window answered at
