@@ -108,17 +108,10 @@ pub fn journalled(
     } else {
         "answered neither shown nor refused".to_owned()
     };
+    // Who asked is said already where the kernel named nobody.
     let since = match why {
         None | Some(Refused::Unnamed) => String::new(),
-        Some(Refused::Unread(_)) => ": it ended or can't be read".to_owned(),
-        Some(Refused::ASessionS {
-            asked,
-            mark,
-            carrier,
-        }) if carrier == asked => format!(": it carries {mark}"),
-        Some(Refused::ASessionS { mark, carrier, .. }) => {
-            format!(": process {carrier}, which started it, carries {mark}")
-        }
+        Some(why) => format!(": {}", why.journalled()),
     };
     let of = of.map_or_else(String::new, |of| format!(", asked of process {of}"));
     format!("a show of {cell} asked by {by} was {how}{of}{since}")

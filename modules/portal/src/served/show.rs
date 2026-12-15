@@ -169,25 +169,8 @@ pub(super) fn refused(journal: &Journal, said: &Value, by: &Asker, why: &Refused
     let named = said["address"].as_str();
     let named = named.filter(|named| door::names_a_cell(named));
     let process = by.caller.as_ref().map(|caller| caller.process);
-    journal.outside(named.unwrap_or("no cell"), process, Some(&carried(why)));
+    journal.outside(named.unwrap_or("no cell"), process, Some(&why.journalled()));
     who_asked::refusal(why)
-}
-
-/// Why a show was refused for who asked it, as the journal says
-/// it beside the process that asked.
-fn carried(why: &Refused) -> String {
-    match why {
-        Refused::Unnamed => "the kernel names no process that asked".to_owned(),
-        Refused::Unread(_) => "it ended or can't be read".to_owned(),
-        Refused::ASessionS {
-            asked,
-            mark,
-            carrier,
-        } if carrier == asked => format!("it carries {mark}"),
-        Refused::ASessionS { mark, carrier, .. } => {
-            format!("process {carrier}, which started it, carries {mark}")
-        }
-    }
 }
 
 /// What `said`, a show the process `by` asked, is answered, without
