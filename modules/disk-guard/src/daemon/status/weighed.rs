@@ -10,7 +10,7 @@ use std::path::PathBuf;
 /// A status row whose room, `free` of a thousand, was read by the
 /// measure at `read`, unmeasured since the first and last at the
 /// second of the two measures `failed` gives.
-fn row(free: u64, read: u32, failed: Option<(u32, u32)>) -> FilesystemStatus {
+pub(super) fn row(free: u64, read: u32, failed: Option<(u32, u32)>) -> FilesystemStatus {
     let unmeasured = failed.map(|(began, last)| Unmeasured {
         since: f64::from(began),
         why: format!("failed at {last}"),
@@ -235,7 +235,11 @@ fn a_fill_set_aside_is_said_for_two_hours_from_when_it_was_worked_out() {
             free: 500,
             btrfs: None,
         };
-        row.measured(&room, &crate::config::Bands::default(), 7250.0, None);
+        let read = Moment {
+            wall: 7250.0,
+            ..at(100)
+        };
+        row.measured(&room, &crate::config::Bands::default(), read, None);
         row.fill_per_hour
     };
     assert_eq!(
