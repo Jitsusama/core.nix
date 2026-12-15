@@ -261,8 +261,9 @@ mod tests {
         let (later, by_then) = (RefCell::new(Some(later)), RefCell::new(Vec::new()));
         let pause = || {
             by_then.borrow_mut().push(said.borrow().len());
-            let later = later.borrow_mut().take().map(Told::Outside);
-            drop(later.map(|later| tell.send(later)));
+            if let Some(later) = later.borrow_mut().take() {
+                tell.send(Told::Outside(later)).expect("it's heard");
+            }
         };
         let watched = || {
             if later.borrow().is_some() {
