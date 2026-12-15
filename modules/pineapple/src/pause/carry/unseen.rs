@@ -4,7 +4,14 @@
 //! the look gives no machine that stop's resume, or its end, and a
 //! stop that stands is owed afresh to each machine it goes to now,
 //! its note written anew with those alone, and left as it is where
-//! the stop goes to none, which its line says. That give writes the
+//! this daemon asks no machine to take the stop, which its line
+//! says: Joel's stop on everything is such a one where each machine
+//! listed is its press's to hold or to ask, or was left unasked
+//! (`reached` in `every.rs`), though it stands on them. Taking the
+//! note away ends that line too, and with it goes the stamp the
+//! stop was last sent under, which a note that is JSON keeps though
+//! it reads as none (`note.rs`), so the stop given afresh is then
+//! ordered by the clock alone. That give writes the
 //! note before it asks a machine, so the look tells these ahead of
 //! its gives (`look.rs`): a restart among them finds a note that
 //! reads. The notes' folder where
@@ -21,8 +28,9 @@
 //! say each machine holds each stop as it is kept here, is told
 //! nothing. The daemon looks under such a plan as under any other
 //! (src/serve.rs), giving nothing. Its line says what ends it: a
-//! daemon started under a plan that names one, or the notes taken
-//! away.
+//! daemon started under a plan that names one, or, where the
+//! folder lists, the notes taken away, with what that costs: no
+//! machine noted in them is given a resume or an end after.
 //! Until this was said, each passed in silence at
 //! every look, and only a resume typed, or `pineapple stops`, named
 //! such a note by its path (`resume_owed` in `kept.rs`).
@@ -82,7 +90,11 @@ impl Carrier {
             };
             if unlisted.is_some() || !gone.is_empty() || stops.iter().any(owed) {
                 let unknown = unlisted.map_or_else(
-                    || "; taking the notes away ends this line and gives none".to_owned(),
+                    || {
+                        "; taking the notes away ends this line, and gives no machine in \
+                         them a resume or an end after"
+                            .to_owned()
+                    },
                     |error| {
                         format!(
                             "; nor does the folder list whole, so what is owed isn't known: \
@@ -116,8 +128,8 @@ impl Carrier {
                 Some(record) if stands(record) => format!(
                     "the stop {name} is owed afresh to each machine it goes to now, and one \
                      given it before that it goes to no longer is given no more of it; \
-                     this line ends once the stop goes to a machine, or the note is \
-                     taken away"
+                     this line ends once this daemon asks a machine to take the stop, \
+                     or the note is taken away"
                 ),
                 Some(_) => unowed("the resume", name),
                 None => unowed("the end", name),
