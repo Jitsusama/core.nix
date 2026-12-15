@@ -637,12 +637,14 @@ ShellRoot {
     function check() {
         try {
             if (step < 0) {
-                // The one address is waited for as the node's sessions are:
-                // a press before it greets the shell is told nothing answers
-                // there, and opens what Go To opened before.
-                if (ostioles.greeted === 0 || !sessions.every(one =>
-                    find(one.presence.addresses[0])
-                    || Sessions.parkedAs(one.presence.addresses[0])))
+                // The one address is waited for as the node's sessions are,
+                // and after them, since it is the shell's sessions, begun as
+                // they are first read, that connect to it: a press before it
+                // greets the shell is told nothing answers there, and opens
+                // what Go To opened before.
+                if (!sessions.every(one => find(one.presence.addresses[0])
+                    || Sessions.parkedAs(one.presence.addresses[0]))
+                    || ostioles.greeted === 0)
                     return;
                 chosen();
                 Sessions.portalWords = entry;
