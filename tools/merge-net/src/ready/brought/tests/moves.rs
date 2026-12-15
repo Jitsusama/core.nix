@@ -316,8 +316,8 @@ fn a_move_git_refuses_over_a_file_is_the_last_thing_said_and_the_file_kept() {
     let did = moved(
         &|arguments| crate::git_at(&repo, arguments),
         &asked,
-        "head",
-        &|| merged(&asked, "head", &merge.tree, &crate::gits::git),
+        "topic",
+        &|| merged(&asked, "topic", &merge.tree, &crate::gits::git),
         &|_| {
             *ran.borrow_mut() += 1;
             (true, None)
@@ -442,19 +442,19 @@ fn a_tree_that_moved_while_the_merge_was_weighed_is_moved_nowhere() {
         leaves: false,
         takes: true,
     };
-    let merges = || merged(&asked, "head", &merge.tree, &crate::gits::git);
+    let merges = || merged(&asked, "topic", &merge.tree, &crate::gits::git);
     let git = |arguments: &[&str]| crate::git_at(&repo, arguments);
-    let slipped = moved(&git, &asked, "head", &merges, &|_| (true, None));
+    let slipped = moved(&git, &asked, "topic", &merges, &|_| (true, None));
     let after = git_in(&repo, &["rev-parse", "HEAD"]);
     // The tree at the commit again, on another branch, then on none.
     git_in(&repo, &["reset", "-q", "--hard", &head]);
     git_in(&repo, &["switch", "-q", "-c", "spare"]);
-    let switched = moved(&git, &asked, "head", &merges, &|_| (true, None));
+    let switched = moved(&git, &asked, "topic", &merges, &|_| (true, None));
     git_in(&repo, &["switch", "-q", "--detach"]);
-    let detached = moved(&git, &asked, "head", &merges, &|_| (true, None));
+    let detached = moved(&git, &asked, "topic", &merges, &|_| (true, None));
     let stands = [
         git_in(&repo, &["rev-parse", "spare"]),
-        git_in(&repo, &["rev-parse", "head"]),
+        git_in(&repo, &["rev-parse", "topic"]),
         git_in(&repo, &["rev-parse", "HEAD"]),
     ];
     let _ = fs::remove_dir_all(&repo);
@@ -471,7 +471,7 @@ fn a_tree_that_moved_while_the_merge_was_weighed_is_moved_nowhere() {
                 "merge-net couldn't take origin's main in here itself, and this tree \
                  isn't as it was: it was at {} with nothing uncommitted, and git status \
                  says how it stands now; merge-net does nothing more here: this tree \
-                 moved to {}, on head, while the merge was weighed",
+                 moved to {}, on topic, while the merge was weighed",
                 short(&head),
                 short(&back)
             )),

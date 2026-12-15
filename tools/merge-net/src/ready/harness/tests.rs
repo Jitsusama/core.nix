@@ -436,7 +436,7 @@ fn main_is_the_heads_while_its_harness_is_what_the_head_left_and_not_once_it_mov
     fs::write(repo.join("harness/a/b.ts"), "a\n").unwrap();
     git_in(&repo, &["add", "w", "harness"]);
     let left = commit(&repo, "a");
-    git_in(&repo, &["checkout", "-q", "-b", "head"]);
+    git_in(&repo, &["checkout", "-q", "-b", "topic"]);
     let head = commit(&repo, "b");
     git_in(&repo, &["checkout", "-q", "-"]);
     let beside = commit(&repo, "c");
@@ -479,7 +479,7 @@ fn a_file_the_head_takes_into_the_harness_that_main_changed_outside_cuts_the_hea
     fs::write(repo.join("harness/b.ts"), "a\n").unwrap();
     git_in(&repo, &["add", "w.ts", "harness"]);
     commit(&repo, "a");
-    git_in(&repo, &["checkout", "-q", "-b", "head"]);
+    git_in(&repo, &["checkout", "-q", "-b", "topic"]);
     git_in(&repo, &["mv", "w.ts", "harness/w.ts"]);
     let head = commit(&repo, "b");
     git_in(&repo, &["checkout", "-q", "-"]);

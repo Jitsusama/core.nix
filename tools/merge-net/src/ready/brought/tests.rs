@@ -54,7 +54,7 @@ pub(in crate::ready::brought) fn main_gains(
     }
     git_in(repo, &["commit", "-qm", "main moves"]);
     let main = git_in(repo, &["rev-parse", "HEAD"]);
-    git_in(repo, &["checkout", "-q", "head"]);
+    git_in(repo, &["checkout", "-q", "topic"]);
     main
 }
 
@@ -120,7 +120,7 @@ fn main_is_taken_in_on_the_branch_of_a_tree_at_the_head_and_its_run_started_ther
         [
             format!("{head} {main}"),
             format!("chore: take main in at {}", short(&main)),
-            "head".to_owned(),
+            "topic".to_owned(),
             String::new(),
             "first\nours\ntheirs".to_owned(),
         ],
@@ -136,8 +136,8 @@ fn main_is_taken_in_on_the_branch_of_a_tree_at_the_head_and_its_run_started_ther
         did,
         Brought::Taken {
             said: format!(
-                "merge-net took origin's main, {}, in here itself, as {new} on head, a \
-                 merge that isn't pushed: push head, and ask merge-net ready of {new}, \
+                "merge-net took origin's main, {}, in here itself, as {new} on topic, a \
+                 merge that isn't pushed: push topic, and ask merge-net ready of {new}, \
                  which waits for a run of merge-net's own seen going at it from this \
                  folder; each VM test merge-net needs names runs at {new} too, in \
                  another tree or here once that run has ended; its run goes",
@@ -428,7 +428,7 @@ fn a_tree_that_isnt_readys_to_move_is_left_as_it_is_and_no_run_started() {
     came.push(brought(&repo, &head, &main, [false, false]));
     let stands = [
         git_in(&repo, &["rev-parse", "HEAD"]),
-        git_in(&repo, &["rev-parse", "refs/heads/head"]),
+        git_in(&repo, &["rev-parse", "refs/heads/topic"]),
         git_in(&repo, &["rev-parse", "refs/heads/main"]),
         git_in(&repo, &["rev-list", "--all", "--merges", "--count"]),
     ];
@@ -479,7 +479,7 @@ fn a_tree_whose_asker_didnt_ask_is_left_once_nothing_else_would_leave_it() {
     came.push(plain([false, true]));
     git_in(&repo, &["switch", "-qc", "lock-follows/nixpkgs-0a1b2c3d"]);
     came.push(plain([false, false]));
-    git_in(&repo, &["switch", "-q", "head"]);
+    git_in(&repo, &["switch", "-q", "topic"]);
     // A file a merge would write over is said as to an asker that asked.
     write(&repo, "theirs", "nobody's\n");
     ignore(&repo, "theirs\n");
@@ -501,7 +501,7 @@ fn a_tree_whose_asker_didnt_ask_is_left_once_nothing_else_would_leave_it() {
         .collect();
     assert_eq!(
         (&told[0], &told[2], &told[3]),
-        (&Some(unasked::unasked("head")), &None, &None),
+        (&Some(unasked::unasked("topic")), &None, &None),
         "a tree its asker didn't ask to have moved wasn't told how to ask, or a \
          program's own clone was told something"
     );
