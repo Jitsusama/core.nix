@@ -1139,6 +1139,34 @@ def the_watch_ends_itself_at_what_it_is_held_to(realm: Realm) -> None:
             ends(watching, re.escape("  the node refused the watch: unknown-ask"))
 
 
+def a_machine_slow_to_read_costs_the_watch_that_log_and_never_its_end(realm: Realm) -> None:
+    far = realm.machine("far-one")
+    far.log(1, written=LONG_QUIET)
+    # Its necromass reads no log in any time a pass has: a long log on a busy machine.
+    slow = realm.root / "necromass-slow"
+    slow.write_text(f"#!{shutil.which('sh')}\nexec sleep {LONG:.0f}\n")
+    slow.chmod(0o755)
+    realm.reads_with(str(slow))
+    # The watch gives the read what is left of the machine's seconds, the least an ask is
+    # given here, and stops it there a little sooner; the log waits for a later pass.
+    paces = ("--gives-a-machine=4", "--stops-after=30")
+    with watched(realm, "--json", *paces) as watching:
+        [whole] = watching.passed()
+        [log] = whole["logs"]
+        short = "its necromass was given 2 seconds there, of the 120 a read may take"
+        assert (log["did"], log["why"]) == ("later", f"{short}, and wasn't done"), log
+        # It watches on, having ended on nothing.
+        with watching.hears({"records": []}):
+            watching.said.line_with("the node is watched")
+        assert watching.process.poll() is None, "the watch ended on a machine slow to read"
+    assert realm.asked_of("far-one") == ["lists", "about", "reads"], realm.asked_of("far-one")
+    # It is no failure counted against the log, so a pass asked for reads it afresh.
+    kept = realm.root / "kept/far-one.json"
+    assert not kept.exists() or named(1) not in kept.read_text(), kept.read_text()
+    realm.reads_with(realm.necromass)
+    assert realm.became("far-one") == {("far-one", session(1)): "wrote"}
+
+
 def a_pass_of_every_machine_that_reaches_none_is_said_once(realm: Realm) -> None:
     # One machine out of reach is said as itself, and is no pass that reached none.
     realm.machine("far-one", reached=False)
@@ -1644,6 +1672,7 @@ def main() -> None:
         a_log_necromass_fails_on_is_passed_over_and_costs_no_other,
         the_watch_goes_on_past_a_pass_that_fails,
         the_watch_ends_itself_at_what_it_is_held_to,
+        a_machine_slow_to_read_costs_the_watch_that_log_and_never_its_end,
         a_pass_of_every_machine_that_reaches_none_is_said_once,
         a_start_before_the_node_answers_gathers_once_it_does,
         what_the_watch_cant_finish_is_tried_so_often_and_said,

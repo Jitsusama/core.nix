@@ -7,9 +7,11 @@
 # record a device, link, source, concern and console away, and Home's rows for
 # the launcher, on its socket in the runtime folder, in the daemon interface every daemon speaks
 # (docs/daemons.md), so a page or the launcher watches what moves rather
-# than reading the file. It listens on nothing else, and its only requests
-# are plain reads of the modem's pages on the home network, so it's
-# background work, in background.slice, behind everything Joel uses. Away
+# than reading the file. It listens on nothing else, and its rounds' only
+# requests are plain reads on the home network, so it's background work,
+# in background.slice, behind everything Joel uses; its one kind of write,
+# a Home row's act on the thermostat or the TV, is a few small HomeKit or
+# remote messages, which wait on the device far more than on the CPU. Away
 # from home the modem doesn't answer, and the record says so.
 {
   config,

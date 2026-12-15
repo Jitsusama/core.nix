@@ -34,7 +34,9 @@
 //! (src/home/rows.rs), are records of the kind `row` beside them, made
 //! each round where the daemon was handed the launcher's words, and kept
 //! so each row keeps its order. A watch names the row kind to hear them,
-//! so the network page's watches aren't woken by them.
+//! so the network page's watches aren't woken by them. Home's asks are
+//! taken only beside them (src/home/act.rs), and what a done act changed
+//! is served at once, over a round's reading taken before it.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -45,10 +47,12 @@ use ready_rows::kept::Kept;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use crate::home::act::ASK;
+use crate::home::act::{self, ASK};
 use crate::home::rows::rows;
 use crate::home::words::Words;
+use crate::homekit::heard::Reading;
 use crate::model::{Network, SourceState};
+use crate::sources::homekit::figures;
 
 /// The daemon as its clients know it.
 pub const DOMAIN: Domain = Domain {
@@ -75,6 +79,19 @@ struct Held {
     home: Kept,
     sources: Value,
     uplink: Option<Value>,
+    /// The house as served now, which Home's acts find each device in.
+    house: Option<Network>,
+    /// Each thermostat as an act left it, by its device's id, served over
+    /// a round's reading taken before or in the act's second, if any.
+    set: BTreeMap<String, Reading>,
+}
+
+/// What a done act changed, served before the next round reads it.
+pub enum Mend {
+    /// A thermostat as it read just after the write, boxed for its size.
+    Thermostat(Box<Reading>),
+    /// A TV's power as it was set.
+    Power(&'static str),
 }
 
 impl Held {
@@ -92,30 +109,87 @@ impl Held {
 
 impl Served {
     /// Serves through `shared`, making Home's rows in `words` where it's
-    /// handed them. Home's asks, each a write to a device that may wait
-    /// seconds, are answered each on a thread of its own.
+    /// handed them, and taking Home's asks only then, since without its
+    /// rows nothing offers them. Each, a write to a device that may wait
+    /// seconds, is answered on a thread of its own.
     pub fn new(shared: Arc<Shared>, words: Option<Words>) -> Arc<Self> {
-        shared.slow(&[ASK]);
         let held = Held {
             sources: json!({}),
             ..Held::default()
         };
-        Arc::new(Self {
+        let served = Arc::new(Self {
             shared,
             words,
             held: Mutex::new(held),
-        })
+        });
+        if served.words.is_some() {
+            served.shared.slow(&[ASK]);
+            served
+                .shared
+                .peered(&[ASK], act::peered(Arc::downgrade(&served)));
+        }
+        served
     }
 
-    /// Serves this round's network, and Home's rows of it, keeping the
-    /// uplink as it stands.
+    /// Serves this round's network and Home's rows of it, keeping the uplink.
+    /// A thermostat an act set since the round read it is served as the act
+    /// left it, answering as the round found, until a round reads it after.
     pub fn network(&self, network: &Network) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        held.network = records(network);
-        if let Some(words) = &self.words {
-            held.home.take(rows(network, words), Vec::new());
+        let mut network = network.clone();
+        held.set.retain(|id, reading| {
+            let found = network.devices.iter_mut().find(|device| &device.id == id);
+            let Some(said) = found.and_then(|device| device.thermostat.as_mut()) else {
+                return false;
+            };
+            let kept = said.read_at.is_none_or(|then| then <= reading.read_at);
+            if kept {
+                *said = figures(reading, said.answering);
+            }
+            kept
+        });
+        self.serve(&mut held, network);
+    }
+
+    /// The house as served now, or none before the first round.
+    pub fn house(&self) -> Option<Network> {
+        let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        held.house.clone()
+    }
+
+    /// Serves what a done act changed of the device `id`, and Home's rows
+    /// with it, before the act is answered.
+    pub fn mended(&self, id: &str, mend: Mend) {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut network = held.house.clone();
+        let mut devices = network.iter_mut().flat_map(|house| &mut house.devices);
+        let Some(device) = devices.find(|device| device.id == id) else {
+            return;
+        };
+        match mend {
+            Mend::Thermostat(reading) => {
+                device.thermostat = Some(figures(&reading, true));
+                held.set.insert(id.to_owned(), *reading);
+            }
+            Mend::Power(power) => {
+                if let Some(television) = device.television.as_mut() {
+                    television.power = Some(power.to_owned());
+                }
+            }
         }
-        held.sources = sources(network);
+        if let Some(house) = network {
+            self.serve(&mut held, house);
+        }
+    }
+
+    /// Serves `network` whole, and Home's rows of it.
+    fn serve(&self, held: &mut Held, network: Network) {
+        held.network = records(&network);
+        if let Some(words) = &self.words {
+            held.home.take(rows(&network, words), Vec::new());
+        }
+        held.sources = sources(&network);
+        held.house = Some(network);
         self.shared.change(held.whole(), held.sources.clone());
     }
 
@@ -294,6 +368,10 @@ fn sorted(a: &str, b: &str) -> (String, String) {
         (b.to_owned(), a.to_owned())
     }
 }
+
+#[cfg(test)]
+#[path = "serve_home_tests.rs"]
+mod home_tests;
 
 #[cfg(test)]
 mod tests {

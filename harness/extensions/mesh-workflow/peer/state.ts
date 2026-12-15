@@ -43,7 +43,6 @@ import {
 	type ParkNowAsk,
 } from "../../../lib/internal/session/park.ts";
 import { sayWriteFailed } from "../../../lib/internal/write-whole.ts";
-import { findJobHost } from "../../../lib/jobs/host.ts";
 import { loadedQuest } from "../../../lib/mesh/address.ts";
 import type { Crossings } from "../../../lib/mesh/crossing.ts";
 import { createDamper } from "../../../lib/mesh/damping.ts";
@@ -111,7 +110,7 @@ import { createTalks, talkUnwritten } from "../talks.ts";
 import type { HubTiming } from "../tools/above.ts";
 import { uncountedTelling } from "../uncounted-told.ts";
 import { type Waiting, watchSettling } from "../wait.ts";
-import { carryNoteBy, carryTells } from "./carry-tells.ts";
+import { carryJobs, carryNoteBy, carryTells } from "./carry-tells.ts";
 import { handLinesSaid } from "./hand-lines.ts";
 import type { Left, MeshPaths, MeshState } from "./mesh.ts";
 import { orderedHolds } from "./ordered-holds.ts";
@@ -570,16 +569,7 @@ export function createState(
 		carriedHandOver,
 		...startAgainFor(() => m.ctx),
 		carryOn: (text) => pi.sendUserMessage(text),
-		// Every job still running; the carry names only those that read as
-		// waits, since a fleet or a round is carried rather than stopped, so
-		// only a shell job's label is read when its command wasn't kept.
-		stopping: () => {
-			const waits = new Set(waitingCalls.values());
-			return (findJobHost(pi.events)?.running?.() ?? []).map((job) => ({
-				label: job.label,
-				waits: job.kind === "shell" ? waits.has(job.id) || undefined : false,
-			}));
-		},
+		...carryJobs(pi.events, waitingCalls, sessionOf),
 		note: carryNoteBy(pi),
 	});
 	// The hold this window's moves keep on a session's reload, which knows

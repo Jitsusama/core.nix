@@ -10,6 +10,7 @@ import {
 	type OrderedCarryHost,
 } from "../../../extensions/mesh-workflow/ordered-carry.ts";
 import { isAutomatedText } from "../../../lib/internal/automated.ts";
+import type { LeftEnd } from "../../../lib/jobs/leaving.ts";
 
 /** Jobs as the job list names them, none judged by its whole command. */
 const labelled = (...labels: string[]) => labels.map((label) => ({ label }));
@@ -154,6 +155,101 @@ describe("the waits an ordered carry's close stops", () => {
 			"carry to skiff",
 			"close: an ordered carry to skiff by WCJQSG, for its camera work needs the Mac",
 		]);
+	});
+});
+
+describe("what an ordered carry leaves for the session's start where it lands", () => {
+	/** A session whose host keeps what it is asked to leave. */
+	function leaving(over: Partial<OrderedCarryHost> = {}) {
+		const left: (readonly LeftEnd[])[] = [];
+		const one = session({
+			leave: (ends) => {
+				one.did.push("leave");
+				left.push(ends);
+				return () => one.did.push("take back");
+			},
+			...over,
+		});
+		return { ...one, left };
+	}
+
+	it("is the end of each wait its close stops, under the job's own id, before its work is carried", async () => {
+		const one = leaving({
+			stopping: () => [
+				{ id: "j3", label: "sleep 600", waits: true },
+				{ id: "j4", label: "three lanes", waits: false },
+				{ id: "j5", label: "npm test" },
+				{ label: "sleep 5" },
+			],
+		});
+
+		await one.ordering.order(ORDER);
+
+		expect(one.did.slice(0, 3)).toEqual(["note", "leave", "carry to skiff"]);
+		expect(one.left).toEqual([
+			[{ jobId: "j3", label: "sleep 600", text: expect.any(String) }],
+		]);
+		const text = one.left[0]?.[0]?.text;
+		expect(text, "says what was stopped, and for where").toContain(
+			"The carry to skiff stopped `sleep 600`, a background command that only waited: it did not come with the session",
+		);
+		expect(text, "and what to do of it").toContain("Start it again here");
+		expect(one.did, "a carry that went takes nothing back").not.toContain(
+			"take back",
+		);
+	});
+
+	it("is asked for with no wait to stop, for a result not yet said", async () => {
+		const one = leaving();
+
+		await one.ordering.order(ORDER);
+
+		expect(one.did.slice(0, 2)).toEqual(["leave", "carry to skiff"]);
+		expect(one.left).toEqual([[]]);
+	});
+
+	it("is taken back when the carry then fails", async () => {
+		const one = leaving({
+			stopping: () => [{ id: "j3", label: "sleep 600", waits: true }],
+			carry: async () => {
+				throw new Error("no quest is loaded");
+			},
+		});
+
+		await one.ordering.order(ORDER);
+
+		expect(one.did).toEqual(["note", "leave", "take back", "note"]);
+		expect(one.refused).toEqual([
+			"its work couldn't be carried: no quest is loaded",
+		]);
+	});
+
+	it("is taken back where the carry went and is then found never to have left", async () => {
+		const one = leaving({
+			stopping: () => [{ id: "j3", label: "sleep 600", waits: true }],
+		});
+		await one.ordering.order(ORDER);
+		expect(one.did, "a carry that went").not.toContain("take back");
+
+		one.ordering.neverLeft();
+
+		expect(
+			one.did.filter((step) => step === "take back"),
+			"its waits still run here, so no start says they ended",
+		).toHaveLength(1);
+	});
+
+	it("is not asked for where the note of what stops can't be written", async () => {
+		const one = leaving({
+			stopping: () => [{ id: "j3", label: "sleep 600", waits: true }],
+			note: () => {
+				throw new Error("the session file is gone");
+			},
+		});
+
+		await one.ordering.order(ORDER);
+
+		expect(one.left).toEqual([]);
 	});
 });
 

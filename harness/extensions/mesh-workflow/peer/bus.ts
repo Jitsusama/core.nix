@@ -75,6 +75,7 @@ import { tellRepository } from "../landing-notes.ts";
 import { ended } from "../talks.ts";
 import { tellAsker } from "../tells.ts";
 import { meshWakers, type Own } from "../wakers.ts";
+import { waitsInPresence } from "./carry-tells.ts";
 import { offerFooter } from "./footer-tones.ts";
 import type { Handing } from "./handing.ts";
 import { endLooksOfQuests, resolveLooksAt } from "./looks.ts";
@@ -294,7 +295,9 @@ export function onBus(m: MeshState, f: Handing) {
 	// made nothing is kept: its start asks for them (start-kept.ts).
 	if (m.pi.events) {
 		onWaits(m.pi.events, ({ session, waits }) => {
-			if (m.peer && session === m.peer.session) m.peer.setWaits(waits);
+			if (m.peer && session === m.peer.session) {
+				waitsInPresence(m, m.peer, waits);
+			}
 		});
 	}
 

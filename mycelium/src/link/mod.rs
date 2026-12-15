@@ -5380,22 +5380,16 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// `body`, a presence the other end sent, with the held id, the
-    /// starter and what `before` holds, as the link heard them of it,
-    /// in place of any it says of itself.
+    /// `body`, a presence the other end sent, with the held id and
+    /// what `before` holds, as the link heard them of it, and the
+    /// starter this end keeps of it ([`Self::starter_kept`]), in place
+    /// of any it says of itself.
     fn stamped(
-        &mut self,
         mut body: Value,
         held: Option<String>,
         started_by: Option<String>,
         before: Before,
     ) -> Value {
-        // A starter means something only for a hold, and only an
-        // address is a cell's.
-        let started_by = match (started_by, held.as_deref()) {
-            (Some(by), Some(held)) if forage::is_address(&by) => self.starter_kept(by, held),
-            _ => None,
-        };
         // The held id and the starter are the link's to say, never the
         // presence's.
         if let Some(fields) = body.as_object_mut() {

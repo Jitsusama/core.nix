@@ -281,36 +281,8 @@ fn a_starts_own_steps_tell_the_journal_of_no_silence() {
     );
 }
 
-// After a start the silence is counted from the daemon's beginning
-// or, where it held for a newer watch's history, from when the hold
-// last said its status: a hold says one each heartbeat for as long as
-// it lasts. Counted from the beginning, the first pass after a hold
-// of three hours told the journal no status had been said for 180
-// minutes, a status having been said half a minute before (round
-// 000506, F1, F13). The loop's own use of this is read, not run.
-#[test]
-fn a_start_that_held_counts_its_silence_from_when_the_hold_last_said_its_status() {
-    let began = Instant::now();
-    let held_until = began + Duration::from_secs(10_800);
-    let told = |mut lapse: Lapse, from: Instant, secs: u64| {
-        lapse
-            .line("logs", from + Duration::from_secs(secs))
-            .map(|line| line.contains("no pass has worked for 11 minutes"))
-    };
-    let short = FAILING.as_secs() - 1;
-    let after = |held| Lapse::after_start(began, held);
-    assert_eq!(
-        [
-            told(after(Some(held_until)), held_until, short),
-            told(after(Some(held_until)), held_until, short + 1),
-            told(after(None), began, short),
-            told(after(None), began, short + 1),
-        ],
-        [None, Some(true), None, Some(true)],
-        "a start that held didn't count its silence from when the hold last said its \
-         status, or one that didn't from the daemon's beginning"
-    );
-}
+// What a silence after a start is counted from, and what its line
+// says of that, is held beside these, in `daemon_lapse_tests.rs`.
 
 // A pass that begins once no pass has worked for as long as the
 // heartbeat goes on holds no status to say, and is the pass a reader
@@ -409,8 +381,9 @@ fn pass_told(
 // told the journal again, a line a pass, 30 to 300 seconds apart, for
 // as long as an outage lasted, where the code before said none (round
 // 000503, F4, F17). A pass that works begins the count anew, from
-// the end of its clearing: a pass that begins two seconds short of
-// eleven minutes after that tells nothing, and the next silence is
+// the end of its clearing: a pass that begins three seconds short of
+// eleven minutes after that, its step ending two short, tells
+// nothing, and the next silence is
 // told as eleven minutes, not as the twenty-five since the case
 // began. The clearing ended by the wall's clock, moments after the
 // case began, so the count read the same begun anew or only untold,

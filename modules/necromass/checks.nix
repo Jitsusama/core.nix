@@ -65,7 +65,9 @@ onLinux {
   # and said once where the node didn't answer, ends itself as its unit
   # reads it, saying which, where one machine's part of a pass ran past
   # its seconds or its bytes, a run was refused or the node refuses the
-  # watch, a pass asked for going on past each,
+  # watch, a pass asked for going on past each, gives an ask no longer
+  # than is left of what the watch gives a machine, so one slow to read a
+  # log leaves it for a later pass, uncounted, and the watch goes on,
   # and has every log's line for a machine being let go, naming who let
   # it go on what still ran there, and ending as one owed a line wherever
   # it can't tell that none is, whoever reads its answer

@@ -177,6 +177,40 @@ export function keepUnsaid(
 	return true;
 }
 
+/**
+ * Write, before a carry to another machine copies the log, the end of
+ * each job its close stops and the results not yet said, as a carry
+ * with no jobs: the session's start where it lands says each
+ * (lib/jobs/leaving.ts). Returns how to take the record back, as one
+ * taken up, for a carry that didn't go: the session still runs here,
+ * its jobs with it, and a later start on this log would say ends that
+ * never were. Nothing where there is nothing to write, or the log
+ * can't be written, which leaves both as they were.
+ */
+export function leaveBehind(
+	outbox: Pick<Outbox, "waiting">,
+	ends: readonly JobResult[],
+	append: (type: string, data: { readonly at: number }) => void,
+	now: number,
+): (() => void) | undefined {
+	const results = [...outbox.waiting(), ...ends];
+	if (results.length === 0) return undefined;
+	const left: Carried = { at: now, jobs: [], results };
+	try {
+		append(CARRIED_ENTRY, left);
+	} catch {
+		// A log that can't be written keeps nothing for where it lands.
+		return undefined;
+	}
+	return () => {
+		try {
+			append(TAKEN_ENTRY, { at: now });
+		} catch {
+			// The carry's refusal still goes; a start here says them once.
+		}
+	};
+}
+
 /** Say on `bus` the jobs `session` carried away, once their record is written. */
 export function sayCarried(
 	bus: { emit(channel: string, data: unknown): void },

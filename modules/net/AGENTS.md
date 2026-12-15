@@ -450,18 +450,49 @@ value's act asks `{ "ask": "home", "do": "set", "device", "control",
 "to" }`, with the control's row as it will stand, so the launcher draws
 the change at once and puts it back if refused; a key's asks `{ "ask":
 "home", "do": "press", "device", "key" }`. The daemon answers each on a
-thread of its own (`src/home/act.rs`), finding the device in the record
-it last wrote: a thermostat set through its pairing as `home devices
+thread of its own (`src/home/act.rs`), finding the device in the house
+it serves now: a thermostat set through its pairing as `home devices
 NAME heat 21` does, and a TV's act run as that very line, `home devices
 ID press KEY` or `wake`, through Home's own commands with no terminal, so
-the row does what the command does. A TV's power set to standby presses
-its power key only while it says it's on, since the key turns it either
-way. Each answers `done` or an error whose `said` the row shows. Every
-word is the
+the row does what the command does. One device's acts are made one at a
+time, in the order they came, and another device's don't wait on them. A
+TV's power set to standby presses its power key only while it says it's
+on, since the key turns it either way. What a done act changed is served
+before it's answered (`Served::mended`): a thermostat as it read just
+after the write, kept over any round's reading taken before it or in its
+second, answering as each such round found it, and given up once a round
+holds no thermostat there; and a TV's power as set. Without that the
+launcher, which holds the row drawn as it will stand for five seconds,
+would put a change that worked back until the next minute's round. Each
+answers `done` or an error whose `said` the row shows, with why where
+there is one, coded by how it failed: `refused`, `bad-ask`, `no-device`,
+`unavailable`, `try-again`, `no-record` or `failed`. Every word is the
 launcher's, from the words file `net daemon --words` is handed
-(`launcher/words/home.json`); without one it serves no rows. Its tests
-read net's slice of it, `tests/words.json`, which
+(`launcher/words/home.json`); without one, or with one holding none of
+Home's things, it serves no rows and takes no act, so its socket is
+read-only. Its tests read net's slice of it, `tests/words.json`, which
 `the-daemons-test-the-launchers-words` holds to the launcher's own.
+
+The socket lends the house's pairings to whatever reaches it. A session
+pi fences reaches it only where its fence binds `%t/daemons`, and the
+sites' gate (../local-sites/src/gate.rs) passes a page only `hello`,
+`watch`, `unwatch`, `list`, `get`, `health` and `act`, never `home`. Any
+other program his account runs reaches it as it reaches `home`, which is
+why every act is told.
+
+Every act is told to a journal with who asked it and how it ended
+(`src/home/told.rs`), since any program his account runs can set the
+heat, press the TV's keys, wake it or forget a pairing. A row's ask, or
+anything else on the daemon's socket, is a line of the daemon's,
+`net: home: set heat to 21 asked of ID by PROGRAM (process N), the
+person's own: done`, naming the process the kernel says asked
+(../who-asked) and, where a pi session's command asked, the mark it
+carries. An act typed is an entry under the name `home`, read with
+`journalctl -t home`, naming the process that started `home`, with its
+device, process, session mark and end as fields of their own. The daemon
+runs a row's act through Home's commands untold, so an act is told once.
+A session's command is told, not refused: agents drive the house as he
+does. A line that only reads is told nowhere.
 
 The house has a page of its own, [`home-site/`][home-site], served at
 `/home/` beside the network page and fed by the same `/feed/net`: each

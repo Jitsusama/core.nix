@@ -191,10 +191,19 @@ pub struct Collection {
     /// launcher's Agents to say beside it. While the screen is shared the
     /// shell shows none of it.
     pub sessions: BTreeMap<String, String>,
-    /// What each pi session that spent in the last seven days spent in
-    /// the last hour, today, this week and this month, as figures, for
-    /// the launcher's Agents to cut by session, network and machine.
+    /// What each pi session that spent this month, or in the last seven
+    /// days, spent in the last hour, today, this week and this month,
+    /// as figures, for the launcher's Agents to cut by session, network
+    /// and machine.
     pub sessions_over: BTreeMap<String, report::Spans>,
+    /// Whom `sessions_over` names: `month`, each session that spent a
+    /// cent since the month's first day, so a reader may take a session
+    /// it doesn't name as having spent nothing this month. A build
+    /// before 15 December named only the last seven days' spenders in
+    /// the same shape and said no such key; a watch on hold, which
+    /// read nothing, says none either.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sessions_over_names: Option<&'static str>,
     /// What the machines rented for the work cost, where the config says
     /// how they're listed and priced, before a first sample too, with
     /// why: the daemon's pass sets it, from the hours it keeps, and a
@@ -1187,6 +1196,7 @@ pub fn collection(
             .collect(),
         sessions: report::by_session(picture, Period::Today),
         sessions_over: report::spans_by_session(picture),
+        sessions_over_names: Some("month"),
         rent: None,
         hold: false,
         rents: None,
@@ -1313,6 +1323,7 @@ pub fn held(shape: i64, renting: Option<&crate::rent::Renting>) -> Collection {
         reports: BTreeMap::from([("summary".to_owned(), summary)]),
         sessions: BTreeMap::new(),
         sessions_over: BTreeMap::new(),
+        sessions_over_names: None,
         rent: crate::rent_kept::held(renting),
         hold: true,
         rents: Some(renting.is_some()),

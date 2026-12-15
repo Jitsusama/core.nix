@@ -47,7 +47,7 @@ fn reaching(name: &str) -> (PathBuf, String, String) {
     put(&repo, "notes/old.txt", "no crate's\n");
     put(&repo, "a/gone.rs", "a's\n");
     let main = put(&repo, "a/src/lib.rs", "a's\n");
-    git_in(&repo, &["checkout", "-q", "-b", "head"]);
+    git_in(&repo, &["checkout", "-q", "-b", "topic"]);
     put(&repo, "a/src/lib.rs", "the head's, reading c/old.rs\n");
     put(&repo, "docs/both.md", "the head's, by notes/old.txt\n");
     put(

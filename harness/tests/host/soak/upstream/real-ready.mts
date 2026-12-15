@@ -19,8 +19,11 @@
  * passed: the soak's own words name every place a key may lie, the
  * ones not passed among them. One the whole shell is refused too,
  * as where the machine names no base, is said as it is, since moving
- * a key mends none of it. The
- * stand-in is asked of the whole shell either way: a stand-in it
+ * a key mends none of it; where the whole shell is refused
+ * otherwise than the names passed are, as for a key no header
+ * carries, its own refusal follows, and the sentence says what
+ * mends it: a usable key under a name passed, which the key the
+ * shell holds is not. The stand-in is asked of the whole shell either way: a stand-in it
  * holds is a slip to mend before anything real is started from it.
  */
 import { ownConfig } from "../../../../lib/internal/workplace/own-config.ts";
@@ -30,6 +33,10 @@ const PASSED = "--passed=";
 
 /** What follows a refusal asked of the passed names alone. */
 const ASKED_OF_PASSED = `This was asked of the variables ${PASSED} names and no other, as a service passed only those would ask it: put a key this shell holds as a bearer or under another name under PI_PROXY_API_KEY for this command alone, as tests/host/soak/README.md shows, then run again.`;
+
+/** What comes between a refusal of the names passed and the whole shell's other one. */
+const WHOLE_SHELL_OTHERWISE =
+	"Asked of every variable this shell holds it is refused as well, and otherwise, so the key this shell holds is none to move: a usable key under a name passed mends it. The shell's own refusal:";
 
 /** What something thrown says. */
 const saidBy = (thrown: unknown): string =>
@@ -62,8 +69,11 @@ try {
 		if (word === undefined) throw error;
 		try {
 			upstreamOf("asked-only", process.env, ownConfig);
-		} catch {
-			throw error;
+		} catch (whole) {
+			if (saidBy(whole) === saidBy(error)) throw error;
+			throw new Error(
+				`${saidBy(error)} ${WHOLE_SHELL_OTHERWISE} ${saidBy(whole)}`,
+			);
 		}
 		throw new Error(`${saidBy(error)} ${ASKED_OF_PASSED}`);
 	}
