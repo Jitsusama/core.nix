@@ -2044,6 +2044,13 @@ A change found while hearing the other end is said at the next look:
   there; one that can't be read is written over, readable by its owner.
   A file with no mode, as from an end older than `mode` or a merged journey,
   keeps its own. A change of mode alone waits for the file's next write.
+  Laid in a folder that gives its group write and passes its group on
+  to what is made in it, a file gives that group what its mode gives
+  its owner: on a worker machine the node lays a file, and the sessions
+  that write it are another account, of the folder's group. So a file
+  home keeps to its owner alone is read and written by the sessions of
+  a worker given the quest, and a file laid by an older build keeps its
+  mode until the node next writes it.
   Each file is written under a hidden name beside it, flushed to its
   disk and then renamed into place. Where its mode can't be set, or
   its write, flush or rename fails, the hidden file is removed, tried
