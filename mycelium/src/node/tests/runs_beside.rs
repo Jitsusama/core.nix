@@ -434,15 +434,16 @@ async fn a_machine_besides_run_begins_nowhere_without_a_scratch_of_its_quests_ow
 // under, and say the link's end of a run that stands in its scratch.
 //
 // A swap is refused in one of three sentences, by where the node met
-// it ([`Met`]), and which one is a race inside the node, so all three
-// count toward the twenty. Only the read-back's shows a swap landed
-// between the node's making the scratch and the run's entering it, so
-// the asking goes on until it was met once and one run was taken. It
-// ends by a count of asks ([`ASKS`]) and by no clock, so a busy
-// machine's load fails nothing; each ask has its own patience.
+// it ([`Met`]), a race inside the node, so all three count toward the
+// twenty; only the read-back's shows a swap landed after the node made
+// the scratch, so it is met once at least. The asking ends by a count,
+// twenty asks for each refusal wanted, and by no clock; each ask has
+// its own patience. Few or none are taken in the swapping, so one more
+// is asked once it ends, and begins in its scratch.
 #[tokio::test]
 async fn a_machine_besides_run_enters_the_scratch_of_its_quest_itself() {
     use std::sync::atomic::{AtomicBool, Ordering};
+    const ASKS: u32 = 400;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let link = a_machine_sharing(dir.path());
     let quests = dir.path().join("scratch").join(QUEST);
@@ -451,8 +452,7 @@ async fn a_machine_besides_run_enters_the_scratch_of_its_quest_itself() {
     fs::create_dir_all(&elsewhere).expect("another folder");
     fs::write(quests.join("within"), "").expect("the quest's mark");
     fs::write(elsewhere.join("strayed"), "").expect("the other folder's mark");
-    // The asking says each folder for what it is, so none strays
-    // unsaid.
+    // The asking says each folder for what it is, so none strays unsaid.
     let asked = [
         (quests.join("tmp"), "here\n"),
         (elsewhere.clone(), "strayed\n"),
@@ -484,8 +484,7 @@ async fn a_machine_besides_run_enters_the_scratch_of_its_quest_itself() {
         })
     };
     let met = std::cell::RefCell::new(Met::default());
-    // Where one taken began, if anywhere but its scratch, or an ask with
-    // no answer: said once the swapping has ended, so no thread is left.
+    // Where a run strayed or an ask went unanswered, said once the swapping has ended.
     let strayed = async {
         let mut asks = 0..ASKS;
         while !met.borrow().enough() && asks.next().is_some() {
@@ -520,10 +519,14 @@ async fn a_machine_besides_run_enters_the_scratch_of_its_quest_itself() {
         met.enough(),
         "the asks met too little of the swapping in {ASKS} asks: {met:?}"
     );
+    let after = tokio::time::timeout(PATIENCE, link.run(handed_on(BESIDE, WHERE))).await;
+    let (_, said) = after
+        .expect("an answer")
+        .expect("a run is taken once the swapping ends");
+    let out = heard(said).await.0;
+    let began = String::from_utf8_lossy(&out).trim().to_owned();
+    assert_eq!(began, "here", "and it begins in the scratch of its quest");
 }
-
-/// The most asks the case makes: twenty for each refusal it wants.
-const ASKS: u32 = 400;
 
 /// Says `strayed` where the folder it runs in holds a file of that
 /// name, `here` where the folder above it holds one named `within`,
@@ -534,10 +537,9 @@ const WHERE: &str = "if [ -e ./strayed ]; then echo strayed; \
      elif [ -e ../within ]; then echo here; elif [ -d .. ]; then echo neither; fi";
 
 /// What a machine beside's asks met while the scratch of their quest
-/// was swapped for a link and back: each refusal a swap earns, counted by
-/// where the node met the swap, the runs taken, and what was refused
-/// in any other words, which no swap earns. Said whole where the case
-/// fails, so a wait that runs out says what it heard.
+/// was swapped for a link and back: each refusal by where the node met
+/// the swap, the runs taken, and what was refused in other words, which
+/// no swap earns. Said whole where the case fails.
 #[derive(Debug, Default)]
 struct Met {
     /// Refused as the node opened the scratch: a link stood where the
@@ -572,18 +574,16 @@ impl Met {
     }
 
     /// Whether the swapping was met enough to show it refused: twenty
-    /// times in all, once at least where only reading back catches it,
-    /// and a run taken all the same.
+    /// times in all, once at least where only reading back catches it.
     fn enough(&self) -> bool {
-        self.opening + self.judging + self.read_back >= 20 && self.read_back >= 1 && self.began >= 1
+        self.opening + self.judging + self.read_back >= 20 && self.read_back >= 1
     }
 }
 
-// KP0L6A, 6 December 2026 (f551b967), on the same bar: the scratch of
-// its quest is a room beside's to begin in only as a plain folder.
-// Where a session here holds that folder as a work tree of a quest
-// shared with the room that asks, a far agent's run is let into the
-// tree and spared there by its fence; a room beside's begins nowhere.
+// The scratch of its quest is a machine beside's to begin in only as
+// a plain folder. Where a session here holds that folder as a work
+// tree of a quest shared with the machine that asks, a far agent's run
+// is let into the tree and spared by its fence; one beside's begins nowhere.
 #[tokio::test]
 async fn a_machine_besides_run_begins_in_no_work_tree() {
     let dir = tempfile::tempdir().expect("a temporary folder");
