@@ -14,17 +14,46 @@ let
   # The places this machine declares it hides of its own.
   rows = settings.sections.workplace.hidden or [ ];
   namesHidden = rows != [ ];
-  # What the harness reads from the home's own config alone, each by what
-  # a machine declaring it elsewhere would do without.
-  ownAlone = {
-    hidden = "no place would be hidden";
-    changeHost = "no fenced command would be handed a token for the change host";
-    tokenCommand = "a host with no key in its environment would fail each request";
-  };
-  # Those of them this machine declares.
+  # What the harness reads from the home's own config alone, each by its
+  # section, its key and what a machine declaring it elsewhere would do
+  # without. The list is kept by hand beside the harness's readers, which
+  # no check ties to it: harness/lib/internal/fence/fence-hidden.ts for
+  # the places hidden, harness/lib/internal/workplace/own-config.ts for
+  # the workplace's other two, and harness/lib/core/work/node-frees-config.ts
+  # for the node's word. A setting the harness comes to read so, and this
+  # doesn't name, builds with its config home moved.
+  ownAlone = [
+    {
+      section = "workplace";
+      key = "hidden";
+      without = "none of these places would be hidden";
+    }
+    {
+      section = "workplace";
+      key = "changeHost";
+      without = "no fence token would be minted for this change host";
+    }
+    {
+      section = "workplace";
+      key = "tokenCommand";
+      without = "no host would resolve its key by this command";
+    }
+    {
+      section = "work";
+      key = "nodeWordFrees";
+      without = "a node's word would free a tree as that file says, not as this does";
+    }
+  ];
+  # Those of them this machine declares: a hidden list that names a
+  # place, and any other that is there at all, since a null laid in the
+  # home's own config turns a setting off and one laid elsewhere doesn't.
   declaredOwnAlone = lib.filter (
-    key: if key == "hidden" then namesHidden else (settings.sections.workplace.${key} or null) != null
-  ) (lib.attrNames ownAlone);
+    setting:
+    if setting.key == "hidden" then
+      namesHidden
+    else
+      (settings.sections.${setting.section} or { }) ? ${setting.key}
+  ) ownAlone;
   ownConfigHome = "${config.home.homeDirectory}/.config";
   file = "${config.xdg.configHome}/pi/agentic-harness.pi/config.json";
   # Whether the file is one config holding the declared list, whole.
@@ -57,9 +86,12 @@ in
       `~/.config/pi/agentic-harness.pi/config.json` alone, the one file its
       fence keeps from every command, so the build fails too where they are
       declared and `xdg.configHome` is anywhere else. The same holds for
-      `sections.workplace.changeHost` and `sections.workplace.tokenCommand`,
-      the host a fence's token is minted for and the command a host's key
-      is resolved by, which the harness reads from that file alone too.
+      `sections.workplace.changeHost`, `sections.workplace.tokenCommand` and
+      `sections.work.nodeWordFrees`: the host a fence's token is minted
+      for, the command a host's key is resolved by and whether a node's
+      word frees a tree outright, which the harness reads from that file
+      alone too. Each counts as declared where it is there at all, a null
+      included.
 
       The build judges a row's shape alone. The harness also refuses, on
       the machine, a row the disk doesn't bear out: one that ends in "/"
@@ -128,8 +160,12 @@ in
       }
       {
         assertion = declaredOwnAlone == [ ] || config.xdg.configHome == ownConfigHome;
-        message = "jitsusama.pi.harness.settings declares ${lib.concatStringsSep ", " declaredOwnAlone} in sections.workplace, which the harness reads from ${ownConfigHome}/pi/agentic-harness.pi/config.json alone, and xdg.configHome is ${config.xdg.configHome}, where these settings are written. Nothing would read them: ${
-          lib.concatMapStringsSep "; " (key: ownAlone.${key}) declaredOwnAlone
+        message = "jitsusama.pi.harness.settings declares ${
+          lib.concatMapStringsSep ", " (
+            setting: "sections.${setting.section}.${setting.key}"
+          ) declaredOwnAlone
+        }, which the harness reads from ${ownConfigHome}/pi/agentic-harness.pi/config.json alone, and xdg.configHome is ${config.xdg.configHome}, where these settings are written. Nothing would read them there, and that file would stay as an earlier switch or a hand left it: ${
+          lib.concatMapStringsSep "; " (setting: setting.without) declaredOwnAlone
         }. Leave xdg.configHome at ${ownConfigHome} on this machine, or declare none of them.";
       }
     ];
