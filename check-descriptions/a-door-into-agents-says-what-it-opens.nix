@@ -23,7 +23,10 @@
   somewhere, where an act that stays may have changed a row; Its Cell is second among a
   row's acts, opens
   that cell's page, and is absent where no address is known or one is out of an address's
-  shape; a press that reaches no row of Agents goes nowhere, keeps no way back, says
+  shape; a branch in Code that another tree has out holds Its Cell after its switch, for
+  the one cell on this machine, running or parked, whose folder is that tree, and none
+  where no cell or two work there, the one there is on another machine or in a folder
+  above it; a press that reaches no row of Agents goes nowhere, keeps no way back, says
   Agents is unread and answers that it went nowhere, a door followed and a door's Return
   too; Code lists the repository he is in again by Agents' answer alone, and
   only where its door says something else than it was listed saying; a shut launcher
