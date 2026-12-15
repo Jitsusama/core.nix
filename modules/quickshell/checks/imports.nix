@@ -240,6 +240,7 @@
   ];
   "launcher/Doors.qml" = [
     "launcher/Doors.js"
+    "launcher/MeshAddress.js"
     "launcher/ReadyRows.js"
   ];
   "launcher/DrawerSaid.js" = [
