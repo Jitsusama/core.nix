@@ -176,6 +176,8 @@ PRIMED_BY_FRAMES = "in 2 frames"
 # Said of a card drawn whole, as it is while nothing shares the screen.
 PRIMED_WHOLE = ", whole"
 PRIMED = timedelta(seconds=10)
+# What the shell says of the places it drew as it kept them, before it draws home.
+PLACES_DRAWN_SAID = "places were drawn ahead as the shell kept them"
 
 # What the shell says once it has collected after a closing (Launcher.qml's collectClosed), and
 # how long past the drawing's end a case watches for one: the card's fall to clear swaps a frame,
@@ -565,6 +567,30 @@ def test_the_card_is_drawn_before_its_first_opening(shell: Shell) -> None:
     ]
     assert not collected, (
         f"the card's fall to clear collected as a closing: {collected}\n{shell.tail()}"
+    )
+
+
+def test_each_place_kept_as_the_shell_starts_is_drawn_as_home_is(shell: Shell) -> None:
+    """Each chord's place is drawn as the shell keeps it, so its first chord isn't Qt's first.
+
+    Only home was drawn ahead, so a shell's first chord into a place laid and drew that place's
+    rows for the first time: Joel's first openings on two shells took 35 and 32 ms to their
+    frames, 13 and 7 of it rendering, where later ones took 12 to 14 (2026-12-15). The pass
+    says how many places it drew, and whether it left any undrawn, before it draws home. It
+    reads the start's own lines, so it holds wherever it runs among the cases here.
+    """
+    deadline = time.monotonic() + PRIMED.total_seconds()
+    while PRIMED_SAID not in (log := shell.log.read_bytes().decode(errors="replace")):
+        assert time.monotonic() < deadline, f"the card was never drawn ahead:\n{shell.tail()}"
+        time.sleep(launcher_on_niri.POLL)
+    said = [line for line in log.splitlines() if PLACES_DRAWN_SAID in line]
+    assert said, f"the shell never said which places it drew ahead:\n{shell.tail()}"
+    drawn = re.search(rf"launcher: (\d+) {re.escape(PLACES_DRAWN_SAID)}(.*)$", said[0])
+    assert drawn is not None, f"the places drawn ahead are said in other words: {said[0]}"
+    assert int(drawn[1]) >= 1, f"no place was drawn ahead as the shell started: {said[0]}"
+    assert drawn[2] == "", f"a place was kept and left undrawn: {said[0]}"
+    assert log.index(PLACES_DRAWN_SAID) < log.index(PRIMED_SAID), (
+        f"home was drawn ahead before the places were:\n{shell.tail()}"
     )
 
 
