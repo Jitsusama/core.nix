@@ -101,8 +101,8 @@ impl<Out: Write> Window<Out> {
             // No node that is slow to answer: the window has no
             // way left to ask it, and the line has said so.
             let code = door::Code::NodeSilent;
-            let cant = "its node can't be asked, so it opens no cell at";
-            let words = format!("{cant} {address}; ask another");
+            let cant = "it can no longer ask its node, so it opens no cell at";
+            let words = format!("{cant} {address}; ask another window or open one");
             return Err(door::Refusal { code, words });
         }
         self.modes.stand(&[&opening, ASKED, "Esc leaves it"]);
