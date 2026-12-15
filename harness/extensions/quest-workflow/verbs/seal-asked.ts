@@ -20,6 +20,12 @@
  * closing with something open and never for blessing a quest that
  * has nothing open, which seals as it did.
  *
+ * What can't be read is not known, and not known is open: a README,
+ * a primary plan, a folder of quests, a record of what it proposed
+ * or a record of what waits on them that is there and can't be read
+ * each holds the conclude, said as what it is and never as a count
+ * (lib/mesh/open-on-quest.ts).
+ *
  * What this does not stop yet. Open is counted from the quest's own
  * record, and none of what it counts is delivery: a quest whose plan
  * is checked and whose changes are merged, with nothing of it on a
@@ -54,7 +60,7 @@ import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../../lib/internal/session/wants.ts";
 import { FROM_PERSON, questAddress } from "../../../lib/mesh/address.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
-import { openOnQuest } from "../../../lib/mesh/open-on-quest.ts";
+import { openOnQuest, questsListed } from "../../../lib/mesh/open-on-quest.ts";
 import { waitingFolder } from "../../../lib/mesh/waiting.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { logOf } from "../lifecycle.ts";
@@ -99,20 +105,29 @@ function askedByPerson(questsRoot: string, id: string): boolean {
  * `whom` it waits on: none where nothing does.
  */
 function openOn(state: QuestState, quest: string, whom: string): string[] {
-	const { planUnchecked, liveChildren, changes, waiting } = openOnQuest(
-		{
-			questDir: state.questDir ?? undefined,
-			index: discoverQuests(state.questsRoot).index,
-			ownChanges: ownChangesBeside(stateDir("looks")),
-			waiting: waitingFolder(),
-		},
-		quest,
-	);
+	const { planUnchecked, planUnread, liveChildren, changes, waiting } =
+		openOnQuest(
+			{
+				questDir: state.questDir ?? undefined,
+				index: questsListed(state.questsRoot),
+				ownChanges: ownChangesBeside(stateDir("looks")),
+				waiting: waitingFolder(),
+			},
+			quest,
+		);
 	const open: string[] = [];
-	if (planUnchecked > 0) {
+	if (planUnchecked === undefined) {
+		open.push(
+			planUnread === "readme"
+				? "a README that can't be read"
+				: "a primary plan it names that can't be found or read",
+		);
+	} else if (planUnchecked > 0) {
 		open.push(`${count(planUnchecked, "item")} of its plan unchecked`);
 	}
-	if (liveChildren > 0) {
+	if (liveChildren === undefined) {
+		open.push("a folder of quests that can't be read");
+	} else if (liveChildren > 0) {
 		open.push(`${count(liveChildren, "child quest")} still live`);
 	}
 	if (changes === undefined) {
@@ -120,7 +135,11 @@ function openOn(state: QuestState, quest: string, whom: string): string[] {
 	} else if (changes > 0) {
 		open.push(`${count(changes, "change")} it proposed that may be open`);
 	}
-	if (waiting > 0) open.push(`${count(waiting, "thing")} waiting on ${whom}`);
+	if (waiting === undefined) {
+		open.push(`a record of what waits on ${whom} that can't be read`);
+	} else if (waiting > 0) {
+		open.push(`${count(waiting, "thing")} waiting on ${whom}`);
+	}
 	return open;
 }
 

@@ -1,6 +1,8 @@
 # net, built from this directory, its tests run as it builds. Its command
 # line takes the shape every command's does (../terminal-kit), and its
-# daemon serves as every daemon does (../daemon-serve), and its tests time
+# daemon serves as every daemon does (../daemon-serve) and reads who asked
+# each of Home's acts as the ostioles read who asked a show (../who-asked),
+# and its tests time
 # their steps by the test pace (../test-pace), so the source is cut from
 # the modules folder holding them all, and built from this one. The test
 # pace is taken as its library alone, not its own tests, since net's tests
@@ -47,6 +49,8 @@ rustPlatform.buildRustPackage rec {
         ../terminal-kit/src
         ../test-pace/Cargo.toml
         ../test-pace/src/lib.rs
+        ../who-asked/Cargo.toml
+        ../who-asked/src
       ]
       ++ lib.optionals house [ ./site/tests/net.json ]
     );

@@ -9,7 +9,7 @@ use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::time::Duration;
 
-use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, PassedOver};
+use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, Landed, PassedOver};
 use pineapple::pause::{self, Plan, Runs};
 use serde_json::json;
 
@@ -226,9 +226,9 @@ fn a_pause_folder_held_once_a_machine_has_answered_leaves_it_asked_again() {
             1,
             Some(
                 "couldn't note how it took the stop, so it stays named as asked, which \
-                 a resume undoes, and is asked again: the pause's folder is held by another"
+                 a resume undoes: the pause's folder is held by another"
             ),
-            true,
+            Landed::Now,
             1,
             Some(true),
             vec!["mac".to_owned()],

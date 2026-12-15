@@ -21,8 +21,9 @@ the line, shown whole, for you to copy and run.
 - **A TV is a screen**, aglow while it's on, dark with its standby light
   while it waits.
 - **A game console is a pad**, lit while it's on the network. It holds no
-  control yet, and its row says only on or away; opened, one on gives its
-  model and address, and one away when it was last on.
+  control yet, and its row says only on or away, with how old eero's word
+  of one on is, as nothing else asks it; opened, one on gives its model
+  and address, and one away when it was last on.
 - **A device drawn in dashes stopped answering**, or is a console away.
   What it says is what it last said, and its row says so first.
 - **A device opens in place** to its controls, each a mark, a name, where
@@ -47,7 +48,8 @@ the line, shown whole, for you to copy and run.
 
 A TV's apps and keys are offered only while it says it's on, since net
 refuses them in standby, and so is its power key, since the key turns it
-either way. A value no line is sure to reach says so in its line's place.
+either way. A value no line is sure to reach says so in its line's place,
+and an app whose id net won't take says net can't name it.
 
 ## Keys
 

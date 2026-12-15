@@ -43,6 +43,10 @@ terminal-kit = { path = "../terminal-kit" }
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 # The modem's status pages, over plain HTTP on the home network, so no TLS.
 ureq = { version = "3", default-features = false }
+# Which process asked an act of Home's of the daemon, by the kernel's word,
+# and whether a pi session's command did, for the journal (src/home/told.rs),
+# read as the ostioles read who asked a show (../who-asked).
+who-asked = { path = "../who-asked" }
 
 [dev-dependencies]
 # How long a timed step may take on a machine as busy as the one testing.

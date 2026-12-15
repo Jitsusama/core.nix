@@ -2,15 +2,18 @@
 //! ready-row form (../ready-rows): a row for each device in the house, a
 //! row inside it for each control it declares, and inside each control a
 //! row for each value it may be set to, whose ask the daemon takes
-//! (src/home/act.rs). Every word is the launcher's own, handed to the
+//! (src/home/act.rs); and a row for each key a TV's rows press, its volume
+//! up and down, play and pause, the rest of its remote waiting for a
+//! surface of the launcher's own. A value or a key found from outside says
+//! whose it is in its note. Every word is the launcher's own, handed to the
 //! daemon (src/home/words.rs), and no row reads the clock: when a device
 //! was read goes as a time the shell words.
 
 use serde_json::{Value, json};
 
-use super::act::ASK;
+use super::act::{ASK, PRESSED};
 use super::words::Words;
-use super::{Control, Kind, Place, places};
+use super::{Control, Kind, POWER, Place, places};
 use crate::model::{Device, Network};
 
 /// The place Home's rows are in, as the launcher watches it.
@@ -18,6 +21,15 @@ pub const PLACE: &str = "home";
 
 /// The verb a value's row sets its control to.
 const SET: &str = "verb:home-set";
+
+/// The verb a key's row presses it by, each as the launcher's media and
+/// sound rows word theirs: a step of the volume, or play and pause.
+const PRESSES: [(&str, &str); 4] = [
+    ("volume-up", "verb:home-louder"),
+    ("volume-down", "verb:home-quieter"),
+    ("play", "verb:home-resume"),
+    ("pause", "verb:home-pause"),
+];
 
 /// How many steps either side of where a set point stands its rows
 /// offer: three degrees each way, at half a degree a step.
@@ -36,7 +48,12 @@ pub fn rows(network: &Network, words: &Words) -> Vec<Value> {
         .flat_map(|(place, device)| {
             let mut rows = vec![device_row(place, device, words)];
             for control in &place.controls {
-                rows.extend(control_rows(place, control, words));
+                match control {
+                    Control::Keys { name, keys } => {
+                        rows.extend(key_rows(place, name, keys, words));
+                    }
+                    _ => rows.extend(control_rows(place, control, words)),
+                }
             }
             rows
         })
@@ -114,11 +131,11 @@ fn thermostat_side(place: &Place, device: &Device, words: &Words) -> Vec<Value> 
         return Vec::new();
     };
     // Said by the word the thermostat runs by, idle, heating or cooling,
-    // each a phrase of the launcher's words.
+    // each a phrase of the launcher's words; any other is said as it is.
     let doing = thermostat
         .running
         .as_deref()
-        .map(|running| words.said(thing, running, &[]));
+        .map(|running| phrased(words, thing, running, &RUNNING));
     [
         thermostat
             .temperature_c
@@ -143,8 +160,10 @@ fn set_to(place: &Place, words: &Words) -> Option<String> {
         })
     };
     let mode = place.controls.iter().find_map(|control| match control {
-        Control::Choice { now, .. } => now.as_deref(),
-        Control::Number { .. } => None,
+        Control::Choice {
+            name: "mode", now, ..
+        } => now.as_deref(),
+        _ => None,
     });
     let to = |celsius: f64| words.said(thing, "setTo", &[("n", &degrees(words, celsius))]);
     match mode? {
@@ -181,7 +200,7 @@ fn television_side(device: &Device, words: &Words) -> Vec<Value> {
         television
             .power
             .as_deref()
-            .map(|power| words.said(thing, power, &[])),
+            .map(|power| phrased(words, thing, power, &POWER)),
         showing,
     ]
     .into_iter()
@@ -190,13 +209,29 @@ fn television_side(device: &Device, words: &Words) -> Vec<Value> {
     .collect()
 }
 
-/// A device's drawer: its figures, each labelled, and its address.
+/// The words a thermostat runs by, each a phrase of its thing's.
+const RUNNING: [&str; 3] = ["idle", "heating", "cooling"];
+
+/// A device's own `word` said as the phrase of `thing` it names where it's
+/// one of `known`, and as it is otherwise, so what answers at a device's
+/// address can't pick any other phrase of the launcher's, such as one
+/// with braces left to fill.
+fn phrased(words: &Words, thing: &str, word: &str, known: &[&str]) -> String {
+    if known.contains(&word) {
+        words.said(thing, word, &[])
+    } else {
+        word.to_owned()
+    }
+}
+
+/// A device's drawer: its figures, each named, and its address. A fact is
+/// served as every ready row's is, a `name` and what it `said`, which the
+/// launcher draws as a label and a value.
 fn drawer(place: &Place, device: &Device, words: &Words) -> Value {
     let thing = thing(place.kind);
     // Each figure is labelled by a thing of its own, named as the
     // launcher names a part, since a label is a name and not a value.
-    let fact =
-        |label: &str, value: String| json!({"label": words.name(label, &[]), "value": value});
+    let fact = |label: &str, value: String| json!({"name": words.name(label, &[]), "said": value});
     let mut facts = Vec::new();
     if let Some(thermostat) = &device.thermostat {
         facts.extend(
@@ -219,13 +254,53 @@ fn drawer(place: &Place, device: &Device, words: &Words) -> Value {
             .into_iter()
             .flatten()
             .collect();
-            facts.push(json!({"label": sensor.name, "value": said.join(", ")}));
+            facts.push(json!({"name": sensor.name, "said": said.join(", ")}));
         }
     }
     if let Some(address) = device.addresses.first() {
         facts.push(fact(ADDRESS, address.clone()));
     }
     json!({"title": place.name, "facts": facts})
+}
+
+/// Whose a row inside a device is, its device and its control, said in
+/// its note, so one found from outside, beside the same of another
+/// device, says which.
+fn whose(place: &Place, control: &str, words: &Words) -> Value {
+    json!([
+        {"said": place.name},
+        {"said": words.name(&format!("home:{control}"), &[])},
+    ])
+}
+
+/// A row for each of `keys` a TV's rows press, each its own act, a step
+/// in from the device: the volume's steps, and play and pause. Its note
+/// is its device alone, since its keys stand in no row of their own that
+/// a note could name. Its hidden words are its control's name and the
+/// key's own, `volume volume up`, so what's typed for a key finds it.
+fn key_rows(place: &Place, control: &str, keys: &[&str], words: &Words) -> Vec<Value> {
+    keys.iter()
+        .filter(|typed| PRESSED.contains(typed))
+        .filter_map(|typed| {
+            let (_, verb) = PRESSES.iter().find(|(pressed, _)| pressed == typed)?;
+            Some(json!({
+                "key": key(place, &[typed]),
+                "thing": verb,
+                "place": PLACE,
+                "kind": "press",
+                "name": words.name(verb, &[]),
+                "hue": "action",
+                "parent": key(place, &[]),
+                "depth": 1,
+                "note": [{"said": place.name}],
+                "held": {"keywords": format!("{control} {}", typed.replace('-', " "))},
+                "acts": [{
+                    "key": verb,
+                    "ask": {"ask": ASK, "do": "press", "device": place.device, "key": typed},
+                }],
+            }))
+        })
+        .collect()
 }
 
 /// A control's row, then a row for each value it may be set to.
@@ -246,6 +321,7 @@ fn control_rows(place: &Place, control: &Control, words: &Words) -> Vec<Value> {
             now,
             ..
         } => (*name, levels(*least, *most, *step, *now)),
+        Control::Keys { .. } => return Vec::new(),
     };
     let mut rows = vec![control_row(place, control, None, words)];
     rows.extend(
@@ -288,6 +364,7 @@ fn control_row(place: &Place, control: &Control, to: Option<&str>, words: &Words
             let celsius = to.and_then(|typed| typed.parse().ok()).or(*now);
             (*name, celsius.map(|celsius| degrees(words, celsius)))
         }
+        Control::Keys { name, .. } => (*name, None),
     };
     let thing = format!("home:{name}");
     json!({
@@ -315,7 +392,7 @@ fn value_row(
     words: &Words,
 ) -> Value {
     let (thing, named) = match control {
-        Control::Choice { .. } => {
+        Control::Choice { .. } | Control::Keys { .. } => {
             let thing = format!("home:{name}:{value}");
             let named = words.name(&thing, &[]);
             (thing, named)
@@ -339,6 +416,7 @@ fn value_row(
         "parent": key(place, &[name]),
         "depth": 2,
         "side": side,
+        "note": whose(place, name, words),
         "held": {
             "keywords": format!("{name} {value}"),
             "fill": {"control": name, "value": value},

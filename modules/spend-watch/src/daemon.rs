@@ -820,10 +820,12 @@ fn weekly(
 /// instead would only be started again every few seconds by systemd.
 /// It answers when it last said so, none where it held for nothing:
 /// what the first pass's silence is counted from
-/// ([`Lapse::after_start`]).
+/// ([`Lapse::after_start`]). A hold that ends tells the journal so
+/// ([`hold_ended`]), read here and not run: no case turns a hold.
 fn hold(config: &Config) -> Result<Option<Instant>, String> {
     let path = config.history();
     let mut writer = Writer::new();
+    let began = Instant::now();
     let mut told = false;
     let mut said = None;
     while let Some(shape) = History::newer(&path) {
@@ -840,7 +842,33 @@ fn hold(config: &Config) -> Result<Option<Instant>, String> {
         said = Some(Instant::now());
         std::thread::sleep(HEARTBEAT);
     }
+    if told {
+        eprintln!("{}", hold_ended(&path, began.elapsed()));
+    }
     Ok(said)
+}
+
+/// The journal's line as a hold of `held` ends: the history at `path`
+/// is at a shape this watch reads again. The hold's last status is
+/// what the first pass's silence is counted from, and the journal
+/// held no word of when that was: its one line of a hold was of the
+/// beginning (round 000510, F20).
+fn hold_ended(path: &Path, held: Duration) -> String {
+    format!(
+        "{} is at a shape this spend-watch reads again, {:.1} s after it was found \
+         kept by a newer one, so the start goes on",
+        path.display(),
+        held.as_secs_f64()
+    )
+}
+
+/// When a start's turn ends: `by`, or where it `held` for a newer
+/// watch's history, a whole turn from `now`. Taken before the hold
+/// alone, a hold past ten minutes left the opening of the history no
+/// wait at all, so a history busy then failed the start (round
+/// 000510, F16, F21). `turned`'s own use of this is read, not run.
+fn turn_by(by: Instant, held: Option<Instant>, now: Instant) -> Instant {
+    held.map_or(by, |_| now + TURN)
 }
 
 /// One turn of a watch on hold, as of `now`: it writes for the shell
@@ -1258,7 +1286,8 @@ fn repace(history: &History, feeds: &mut [Feed], pace: Pace, now: f64) -> Pace {
 /// `turn`; then the history opened, waited for while another connection
 /// keeps it busy and brought to this shape where it was older, as the
 /// step `history`. Both are the `start`'s own steps. With them, when
-/// the hold last said its status, where it held ([`hold`]).
+/// the hold last said its status, where it held ([`hold`]): the
+/// opening then has a turn of its own ([`turn_by`]).
 fn turned(
     config: &Config,
     start: &mut Steps,
@@ -1268,6 +1297,7 @@ fn turned(
     config.runtime()?;
     let held = hold(config)?;
     start.ended("turn");
+    let by = turn_by(by, held, Instant::now());
     let history = opened_in_turn(&config.history(), by)?;
     start.ended("history");
     Ok((lock, history, held))
@@ -2651,3 +2681,7 @@ mod rent_tests;
 #[cfg(test)]
 #[path = "daemon_beats_tests.rs"]
 mod beats_tests;
+
+#[cfg(test)]
+#[path = "daemon_lapse_tests.rs"]
+mod lapse_tests;

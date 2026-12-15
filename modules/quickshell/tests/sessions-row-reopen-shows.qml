@@ -206,8 +206,11 @@ ShellRoot {
     // with no `id` its session is the one the shell minted, which
     // `meant` and `also`, a thing more it holds, are given.
     readonly property var steps: [
+        // Its pi began long before the press, as one a hold resumes did:
+        // only a start is held to a pi begun since its press.
         { path: "a row reopened with two ostioles open, neither on its cell",
-            id: "s-one", address: "ROWONE",
+            id: "s-one", address: "ROWONE", more: { presence: { session: "s-one",
+                addresses: ["ROWONE"], owner: { startedAt: 1 } } },
             meant: () => ({ raised: [51], begun: [], said: [root.resumed("s-one"),
                 `showed ROWONE in the ostiole in window 51 and raised it, ${root.of}`],
                 shows: ["ROWONE window:9002"], due: [] }) },
@@ -646,7 +649,7 @@ ShellRoot {
                 Sessions.portalWords = [];
             },
             meant: () => ({ raised: [], begun: ["a window of its own"],
-                said: ["resumed session s-plain", "joined session s-plain held as h-row"],
+                said: ["resumed session s-plain", "joined session s-plain held as s-plain"],
                 shows: [], due: [] }) }
     ]
     property int step: -1
@@ -700,8 +703,7 @@ ShellRoot {
                     return;
                 Sessions.asksNode = (command, then) => {
                     root.nodeAsked = root.nodeAsked.concat([command.join(" ")]);
-                    then(command.includes("start")
-                        ? JSON.stringify({ Ok: { Started: { held: "h-row" } } }) : "");
+                    then(command.includes("start") ? GoToCases.startTook(command) : "");
                 };
                 GoToCases.desk(Sessions, Niri, terminals);
                 at.windows = running;
@@ -723,7 +725,7 @@ ShellRoot {
                 pressed = Object.assign({}, pressed, { told: true, began: due });
                 (one.then ?? (() => {}))();
                 if (one.untold !== true)
-                    tells(due, one.address);
+                    tells(due, one.address, one.more);
             }
             const saw = one.saw ?? came;
             const ended = one.ended ? pressed.told && one.ended()

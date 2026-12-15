@@ -1137,8 +1137,11 @@ its node keeps a link to in that process, none whose link another
 process carries to it; any other end names the first by name. A
 machine it made for the person is served every quest and is named
 none. It looks at who was given what as the link opens, when it first
-says a quest, and every tenth look after, so a set that changed is
-said again, whole, within ten looks. Which machines are linked it
+says a quest, on the first look after a quest is given or taken back
+on this machine, a gift said again among them, and every tenth look
+after, so a give or a taking back is said, whole, within a look, and a
+set that changed any other way within ten looks. Which machines are
+linked it
 reads on every look, and a set cut by others than are linked now it
 cuts anew at once, as it last found it and with no mark read: a worker machine
 that links later is named on the next look to the worker machines that had
@@ -2457,7 +2460,7 @@ the quest was offered:
   result, one it named and one it holds already, and the wait leaves
   those out with the rest. A reader marked `attachments` in `given`
   is counted its attachments whole, as the link sends them, and
-  still nothing of its scratch. A file of a quest's record that a
+  still nothing of its scratch. A file of the quest that a
   worker cut to nothing from the very copy this machine holds is
   counted as held and named in `cut_there`, up to 20 of them with
   how many there are as `cut_there_in_all`: the worker's own writer

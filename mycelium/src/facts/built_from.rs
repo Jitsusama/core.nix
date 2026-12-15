@@ -165,7 +165,9 @@ fn told<R>(
 /// it is not read. A link is followed, since a system lays its files
 /// as links into its store, and a pipe laid there is never waited
 /// on. A link that stands there and leads to no file is a fault,
-/// where no file at all is none: something laid it to name one.
+/// where no file at all is none: something laid it to name one. A
+/// file laid there between the two looks is no link, and is read at
+/// the next measure.
 fn text(file: &Path) -> Result<Option<String>, String> {
     match crate::plain_file::read_within(file, MOST) {
         Ok(None) => Err(format!("holds more than {MOST} bytes")),
@@ -173,7 +175,8 @@ fn text(file: &Path) -> Result<Option<String>, String> {
             .map(Some)
             .map_err(|_| "holds bytes that are no UTF-8".to_owned()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            if file.symlink_metadata().is_ok() {
+            let link = |said: std::fs::Metadata| said.file_type().is_symlink();
+            if file.symlink_metadata().is_ok_and(link) {
                 Err("is a link that leads to no file".to_owned())
             } else {
                 Ok(None)
@@ -218,9 +221,12 @@ fn is_moment(second: u64) -> bool {
 
 /// The second the switch that brought `commit` ran, where `said` is
 /// the one line that says it of that commit: the commit, a space,
-/// and digits alone that count a moment ([`is_moment`]).
+/// and digits alone that count a moment ([`is_moment`]). A line in
+/// that shape whose digits count past the last moment says so, in
+/// words of its own: nothing is wrong with its shape.
 fn since_said(said: &str, commit: &str) -> Result<u64, &'static str> {
     const SHAPE: &str = "is no one line of a commit and a count of seconds";
+    const PAST: &str = "counts a moment later than a calendar holds";
     let line = said.strip_suffix('\n').unwrap_or(said);
     let (of, seconds) = line.split_once(' ').ok_or(SHAPE)?;
     if !is_commit(of) || seconds.is_empty() || !seconds.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -229,11 +235,12 @@ fn since_said(said: &str, commit: &str) -> Result<u64, &'static str> {
     if of != commit {
         return Err("is of another commit than the system's");
     }
-    seconds
-        .parse()
-        .ok()
-        .filter(|&second| is_moment(second))
-        .ok_or(SHAPE)
+    // Digits alone that no count holds are later still.
+    match seconds.parse::<u64>() {
+        Ok(0) => Err(SHAPE),
+        Ok(second) if is_moment(second) => Ok(second),
+        _ => Err(PAST),
+    }
 }
 
 /// Whether the log is to be told `line` now, of a file here that is

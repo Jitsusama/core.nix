@@ -22,6 +22,10 @@
 //! both. The holds are read only while something that shows them is
 //! watched, so the lens asks for them as it's made.
 //!
+//! `lens/budget/<name>` holds the cells that draw on one budget, as
+//! spend-watch's budgets say which each session draws on, costliest
+//! first as `lens/costliest` is: a budget's Draws On It.
+//!
 //! The lens of the ended leads with the sessions there are to reopen,
 //! which no record of the node's holds any more, each holding what it
 //! is reopened from, and ahead of them with one row for reopening them
@@ -48,6 +52,9 @@ pub const PLACE: &str = "lens";
 /// The part that names a lens's fold.
 const REST: &str = "rest";
 
+/// The kind of holder a budget is: `lens/budget/<name>`.
+const BUDGET: &str = "budget";
+
 /// Whether `holder` is named by just these parts.
 fn is(holder: &[String], parts: &[&str]) -> bool {
     holder.iter().map(String::as_str).eq(parts.iter().copied())
@@ -68,6 +75,7 @@ impl By {
         match holder {
             [only] if only == "costliest" => Some(Self::Spent),
             [only] if only == "heaviest" => Some(Self::Held),
+            [kind, _] if kind == BUDGET => Some(Self::Spent),
             _ => None,
         }
     }
@@ -134,13 +142,27 @@ pub const REST_MOST: usize = 50;
 /// haven't ended, which a list of what runs there never shows; only the
 /// lens of the ended lists them.
 fn held<'r, 'a>(realm: &'r Realm<'a>, holder: &[String]) -> Option<Vec<&'r Cell<'a>>> {
-    if By::of(holder).is_some() {
-        return Some(realm.live().collect());
-    }
     let [kind, name] = holder else {
-        return None;
+        return By::of(holder).map(|_| realm.live().collect());
     };
     match kind.as_str() {
+        // The budget each session draws on is spend-watch's to say, by
+        // the session's whole id; one it names no budget of draws on
+        // none that is known, and is in no budget's list. With no
+        // such book there is no such place: an empty list would say
+        // nothing draws on it.
+        BUDGET => {
+            let draws = realm
+                .inputs
+                .budgets
+                .as_ref()?
+                .get("sessions")?
+                .as_object()?;
+            let drawing = |cell: &&Cell| {
+                draws.get(cell.session.id()).and_then(Value::as_str) == Some(name.as_str())
+            };
+            Some(realm.live().filter(drawing).collect())
+        }
         "standing" => {
             let stands = Standing::of_id(name)?;
             Some(realm.standing(stands).collect())

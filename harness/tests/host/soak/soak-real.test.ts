@@ -248,8 +248,9 @@ describe("a real-model answer, as it comes back", () => {
 
 	// Each row is a way a gateway says a key back; the last three are
 	// what the scrub leaves, so its reach is held from both sides. The
-	// three before those are keys whose own characters spell an
-	// escape: each is read whole only where a character may be read
+	// rows before those, from the percent on, are keys whose own
+	// characters spell an escape, and the places a row may begin and
+	// end: each is read whole only where a character may be read
 	// either way, as it stands or as its escape spells it.
 	it.each([
 		[
@@ -305,6 +306,44 @@ describe("a real-model answer, as it comes back", () => {
 			'ab%41cd"ef',
 			'{"error":"no key ab%41cd\\"ef"}',
 			`{"error":"no key ${KEY_SAID_BACK}"}`,
+		],
+		// The walk stands at two places after the percent, and each of
+		// these two needs the other one.
+		[
+			"a percent's own code after it, as it stands",
+			"a%25bcdefg",
+			"key a%25bcdefg.",
+			`key ${KEY_SAID_BACK}.`,
+		],
+		[
+			"a percent's own code after it, the percent spelt by it",
+			"a%25bcdefg",
+			"key a%2525bcdefg.",
+			`key ${KEY_SAID_BACK}.`,
+		],
+		[
+			"its first character behind a backslash, none of which is left",
+			"/osprey-tern",
+			"key \\/osprey-tern.",
+			`key ${KEY_SAID_BACK}.`,
+		],
+		[
+			"its last character an escaped backslash, both halves taken",
+			"osprey-tern\\",
+			"key osprey-tern\\\\ refused",
+			`key ${KEY_SAID_BACK} refused`,
+		],
+		[
+			"an escaped backslash just before it, which stays a pair",
+			"(osprey-tern",
+			'{"error":"no key \\\\(osprey-tern"}',
+			`{"error":"no key \\\\${KEY_SAID_BACK}"}`,
+		],
+		[
+			"an escaped backslash whole before it, which gains no third",
+			"u0041-osprey",
+			"no key \\\\u0041-osprey.",
+			`no key \\\\${KEY_SAID_BACK}.`,
 		],
 		[
 			"seven of its characters, which are left",
@@ -606,9 +645,47 @@ describe("a real-model answer, as it comes back", () => {
 			answer.text(),
 			"pi's side ends as the upstream's did, so no half answer reads as a whole one",
 		).rejects.toThrow();
+		// The failure's own words follow, which tell a hang-up from a
+		// stall; they are the network's, and held whole in the next case.
 		expect(side.refusals).toEqual([
-			{ tag: "c0-t1", status: 200, said: ANSWER_CUT_OFF },
+			{
+				tag: "c0-t1",
+				status: 200,
+				said: expect.stringContaining(
+					`${ANSWER_CUT_OFF} Its stream ended saying: `,
+				),
+			},
 		]);
+	});
+
+	// The network's words are no place a key is known to lie, and are
+	// scrubbed and cut to their start all the same, as a refusal's are.
+	it("keeps the key from a cut answer's cause, and hands on its start alone", async () => {
+		const key = "tern-osprey-kestrel";
+		const base = "http://127.0.0.1:9";
+		const real = globalThis.fetch;
+		vi.stubGlobal("fetch", async (...told: Parameters<typeof fetch>) => {
+			if (!String(told[0]).startsWith(base)) return real(...told);
+			const words = `reset at ${key} ${"x".repeat(600)}`;
+			const body = new ReadableStream<Uint8Array>({
+				pull: (controller) => controller.error(new Error(words)),
+			});
+			return new Response(body, { status: 200 });
+		});
+		const side = await soakSide({ baseUrl: base, key, model: "haiku" });
+
+		// Cut before a word of the answer was sent, pi's request fails
+		// at its head or in its body, by which the cut reaches first.
+		await expect(
+			asked(side.base).then((answer) => answer.text()),
+			"pi's side is cut too",
+		).rejects.toThrow();
+		expect(side.refusals[0]?.said).toBe(
+			`${ANSWER_CUT_OFF} Its stream ended saying: reset at ${KEY_SAID_BACK} ${"x".repeat(600)}`.slice(
+				0,
+				500,
+			),
+		);
 	});
 });
 

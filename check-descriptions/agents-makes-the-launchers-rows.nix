@@ -229,7 +229,15 @@
   no heartbeat has landed beside it for two minutes of the machine's running time,
   a status that can't be opened vouching for nothing and one that lands after a look
   found it gone counting from its read,
-  the costliest lens saying it once and the heaviest after what the cell holds, a cell's
+  the costliest lens saying it once and the heaviest after what the cell holds, a
+  budget's lens listing the live cells spend-watch says draw on it and no other, and
+  no place at all with no book of who draws on what, a
+  cell's jobs and its place in line leading to the queue only where it says any, a
+  machine's traffic said a day since its boot, of none that says no boot, is out of
+  reach or has been up under a day, and summed on Footprint over those that say any,
+  a network's and a machine's cells' spend summed by the hour, the week and the month
+  and said as its today is, the month unread over a cell the watch's book doesn't
+  name, a cell's
   drawer's eyebrow is its address and then its machine, as written, and the
   bounds at a thousand and five thousand cells are held
   with one cell in ten holding an answer he hasn't read

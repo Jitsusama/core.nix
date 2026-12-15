@@ -95,6 +95,27 @@ function withDoor(rows, door) {
     return door === null ? rows : rows.concat([door]);
 }
 
+// The slashes a folder may end on, which name no other folder.
+const SLASHES = /\/+$/u;
+
+// The one of `sessions` at work in the tree git names `tree` from `home`,
+// as Code holds it of a branch another tree has out: the session on this
+// machine whose folder is that tree. None where none is there, and none
+// where more than one is, since a door that could open either of two
+// says nothing true of which.
+function inTree(sessions, tree, home) {
+    const plain = path => String(path ?? "").replace(SLASHES, "");
+    const said = String(tree ?? "");
+    const from = said === "~" || said.startsWith("~/") ? `${home}${said.slice(1)}` : said;
+    const folder = plain(from);
+    if (folder === "") {
+        return null;
+    }
+    const there = sessions
+        .filter(one => one?.here !== false && plain(one?.presence?.cwd) === folder);
+    return there.length === 1 ? there[0] : null;
+}
+
 // A host's `acts` with `act`, the door to the cell its row is of, where
 // it's second once the launcher leads a step with what Return does
 // (Catalogue.js's leading and closingFirst): after what Return does

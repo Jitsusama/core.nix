@@ -194,9 +194,8 @@ fn a_builds_file_that_names_no_commit_whole_is_no_fact_and_the_log_is_told_why()
 }
 
 // A fault of the build's file is told to the log once, however often
-// the machine is measured within the hour, on the list the system's
-// two files are told by: a node measures its machine each time one
-// is asked of it.
+// the machine is measured within the hour: a node measures its
+// machine each time one is asked of it.
 #[test]
 fn a_fault_of_the_builds_file_is_told_to_the_log_once_however_often_it_is_measured() {
     let home = tempfile::tempdir().expect("a folder");
@@ -206,22 +205,28 @@ fn a_fault_of_the_builds_file_is_told_to_the_log_once_however_often_it_is_measur
         let measuring = scope.spawn(|| {
             for _ in 0..5 {
                 let machine = serde_json::to_value(measure("tern", &sources));
-                let says = machine.expect("a machine's record")["starts_under"].clone();
-                assert_eq!(says, Value::Null, "a short commit names none");
+                let machine = machine.expect("a machine's record");
+                assert_eq!(
+                    machine.get("starts_under"),
+                    None,
+                    "a short commit names none, so no such key is said"
+                );
             }
             crate::lines::said()
         });
         measuring.join().expect("the measuring ended")
     });
+    let file = profile(home.path()).join("share/agentic-harness/commit");
+    let line = format!(
+        "{} names no commit of forty of 0-9 and a-f alone, so this machine says nothing of \
+         the commit its harness was built from",
+        file.display()
+    );
     let of_the_harness: Vec<_> = told
         .iter()
         .filter(|line| line.contains("harness"))
         .collect();
-    assert_eq!(
-        of_the_harness.len(),
-        1,
-        "one line for five measures: {told:?}"
-    );
+    assert_eq!(of_the_harness, [&line], "one line for five measures");
 }
 
 // A record keeps what another node said a machine's sessions start

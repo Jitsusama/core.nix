@@ -58,6 +58,8 @@ fn each_session_says_what_it_spent_over_each_span() {
         ("01a1271f-bbbb", NOW - 5.0 * DAY, 3.0),
         // The 4th alone: this month, and not in the last seven days.
         ("01a1271f-cccc", NOW - 10.0 * DAY, 5.0),
+        // The 24th of September alone: neither.
+        ("01a1271f-dddd", NOW - 20.0 * DAY, 9.0),
     ] {
         turn(&history, session, at, total);
     }
@@ -82,8 +84,37 @@ fn each_session_says_what_it_spent_over_each_span() {
                 "hour": figure(0.0, ""), "today": figure(0.0, ""),
                 "week": figure(0.0, ""), "month": figure(3.0, "$3.00"),
             },
+            // Named for its month alone: left out, a reader that sums a
+            // network's month couldn't tell a session that spent nothing
+            // this month from one that spent before the last seven days.
+            "01a1271f-cccc": {
+                "hour": figure(0.0, ""), "today": figure(0.0, ""),
+                "week": figure(0.0, ""), "month": figure(5.0, "$5.00"),
+            },
         }),
-        "a session's spans weren't each said, or one that spent nothing in seven days was"
+        "a session's spans weren't each said, or one that spent this month and not in \
+         the last seven days wasn't named, or one that spent in neither was"
+    );
+}
+
+// In a month's first days the last seven reach into the month before:
+// a session that spent then alone is still named, for its week and
+// its hour, though its month says nothing. Read here on Friday 2
+// October, of a session that spent on Tuesday 29 September.
+#[test]
+fn a_session_that_spent_in_the_last_seven_days_and_not_this_month_is_still_named() {
+    let history = History::memory();
+    let read_at = NOW - 12.0 * DAY;
+    turn(&history, "01a1271f-eeee", read_at - 3.0 * DAY, 7.0);
+    let config = config();
+    let picture = Picture::read(&history, &config, read_at).expect("the picture reads");
+    let collected = collection(&picture, &[], &config);
+    let spans = collected.sessions_over.get("01a1271f-eeee");
+    assert_eq!(
+        spans.map(|spans| (spans.week.said.as_str(), spans.month.said.as_str())),
+        Some(("$7.00", "")),
+        "a session that spent last month, in the last seven days, wasn't named with \
+         its week and no month"
     );
 }
 

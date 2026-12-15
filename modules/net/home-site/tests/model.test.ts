@@ -102,6 +102,7 @@ it("makes a game console on the network a place by its role, after it those away
     kind: "console",
     on: true,
     lastOn: undefined,
+    readAt: 1_699_999_700,
     model: "Switch OLED",
   });
   // net's record of one away carries its model and hardware addresses, which the sites' feed
@@ -112,6 +113,7 @@ it("makes a game console on the network a place by its role, after it those away
     kind: "console",
     on: false,
     lastOn: 1_699_989_200,
+    readAt: undefined,
     model: undefined,
   });
   assert.deepEqual(away.addresses, []);
@@ -142,6 +144,19 @@ it("keeps a console the devices hold on, and drops one away it can't name", () =
   assert.equal(twice.places.filter((each) => each.id === SWITCH).length, 1);
   const { is } = place(SWITCH, twice);
   assert.ok(is.kind === "console" && is.on);
+  // Docked, a console is on by its dock's address and net adds the Wi-Fi one it left to its
+  // own, while a watch a moment behind still holds it away by that Wi-Fi address.
+  const docked = CONSOLES.map((each) => ({
+    ...each,
+    macs: ["02:00:00:00:00:0f", "02:00:00:00:00:1F"],
+  }));
+  const left = { ...AWAY[0], key: "away:mac:02:00:00:00:00:1f", id: "mac:02:00:00:00:00:1f" };
+  const once = house([...RECORDS, ...docked], [left]);
+  assert.deepEqual(
+    once.places.map((each) => each.id),
+    [HALL, LIVING, SWITCH],
+    "a docked console was drawn away by the address it left",
+  );
   const nameless = house(RECORDS, [{ key: "away:x", kind: "away", id: "x" }]);
   assert.deepEqual(
     nameless.places.map((each) => each.id),

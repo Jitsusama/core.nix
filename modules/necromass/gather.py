@@ -314,6 +314,7 @@ FIELDS = frozenset(
         "how",
         "end_reason",
         "ended_by",
+        "last_reading",
         "earlier",
         "turns",
         "eaten_usd",
