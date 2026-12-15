@@ -10,7 +10,9 @@ use crate::words::span;
 /// pass since: how many found it out, how many there were, when
 /// the first was, how many are to have found it out before a run
 /// is named next and how many more before the naming after,
-/// how many of each the last line said of it had counted,
+/// how many had found it out by the last line said of it and
+/// how many beats there were before the first to find it out
+/// since,
 /// whether a beat has named one, and how many times that thread
 /// has reached either, with how many it had by the first beat.
 /// It reaches its status as
@@ -26,12 +28,14 @@ use crate::words::span;
 /// warned of at two beats every minute and a half where such a
 /// beat began the run anew, and once in all where the beats that
 /// found it out had to run on to be named again. So a line says
-/// how many of the beats since the last found the step out, and
-/// not that they ran, and warns only where at least half did:
+/// how many of the beats, from the first to find the step out
+/// since the run's last line, found it out, and not that they
+/// ran, and warns only where more than half did:
 /// two beats minutes apart that each met an asking of a guard
 /// at work, in a survey that reaches no status for as long, are
 /// two of many, and said so plainly; weighed over the whole
-/// run, the crawl behind such a stretch was said plainly for as
+/// run, or from the last line through the quiet beats after
+/// it, the crawl behind such a stretch was said plainly for as
 /// long as the stretch had lasted. Nor is any of it counted by the
 /// status's stamp: a step with no news stamps none for half a
 /// minute, so two beats that each met an asking of a working
@@ -55,14 +59,15 @@ pub(super) struct Run {
 impl Run {
     /// Takes a beat of the heartbeat's made at `now`, which found
     /// the step `out` or in, and answers the run where this beat
-    /// may name it (`Out::found_in_run`): how many beats since
-    /// its last line found the step out, of how many, and when
-    /// its first did; and what is
-    /// said of a named run this beat finds over. A run may be
-    /// named from the second beat to find the step out, and
-    /// after a line is said of it, from two such beats on, then
-    /// four, each gap twice the last (`named`): named once, a
-    /// step that crawled for an hour left one line a minute in.
+    /// may name it (`Out::found_in_run`): how many beats found
+    /// the step out, of how many, from the first to find it out
+    /// since its last line, and when the first of all did; and
+    /// what is said of a named run this beat finds over. A run
+    /// may be named from the second beat to find the step out,
+    /// and after a line is said of it, from two such beats on,
+    /// then four after a warning, each gap twice the last
+    /// (`named`): named once, a step that crawled for an hour
+    /// left one line a minute in.
     /// Its end is said by the beat that
     /// finds the step's thread reached what ends it, and timed to
     /// that beat from the first of all that found the step out:
@@ -98,6 +103,9 @@ impl Run {
         if !out {
             return (None, ended);
         }
+        if self.out == self.said.0 {
+            self.said.1 = self.beats.saturating_sub(1);
+        }
         self.out = self.out.saturating_add(1);
         let names = self.out >= self.next;
         let (out, beats) = self.said;
@@ -109,10 +117,21 @@ impl Run {
         (names.then_some(since), ended)
     }
 
+    /// Whether a line that counts a run so (`beats`) is a
+    /// warning: more than half its beats found the step out.
+    pub(super) fn warns((out, beats, _): (u32, u32, f64)) -> bool {
+        out.saturating_mul(2) > beats
+    }
+
     /// Holds the run as named, so that its end is said, its next
-    /// line counting the beats from this one, and its next naming
-    /// a gap of beats that find the step out on,
-    /// which doubles. Counted from a line said and not from a
+    /// line counting from the first beat after this one to find
+    /// the step out, and its next naming a gap of such beats on:
+    /// twice the last gap after a line that `warned`, and two
+    /// after a plain one. A plain line that doubled it left the
+    /// crawl behind a survey, three plain lines in, unnamed for
+    /// its first sixteen beats; and counted from the line, the
+    /// quiet beats after one were weighed against the crawl
+    /// behind them. Counted from a line said and not from a
     /// beat that could have said one: an asking out through
     /// eight beats is named as itself, and with each of them
     /// doubling it, the crawl after it was first named eight
@@ -120,11 +139,12 @@ impl Run {
     /// count the beats one asking was out through, and after a
     /// folder that held the step for two hours, the crawl behind
     /// it was named once and then not for two hours more.
-    pub(super) fn named(&mut self) {
+    pub(super) fn named(&mut self, warned: bool) {
         self.named = true;
         self.said = (self.out, self.beats);
-        self.next = self.out.saturating_add(self.gap);
-        self.gap = self.gap.saturating_mul(2);
+        let gap = if warned { self.gap } else { 2 };
+        self.next = self.out.saturating_add(gap);
+        self.gap = gap.saturating_mul(2);
     }
 
     /// Counts the step's thread reaching its status, or a beat of
@@ -147,24 +167,37 @@ mod tests {
     // beat that could have named it and said no line, or to
     // twice the beats so far, the crawl behind a folder that
     // held the step went unnamed for as long as the folder had.
-    // Each naming counts the beats since the last line said.
+    // Each naming counts the beats from the first to find the
+    // step out since the last line said, and a plain line puts
+    // the gap back to two: counted from the line, or its gap
+    // doubled, the crawl behind a quiet stretch was said plainly
+    // at a gap that had grown, and warned of a gap twice that on.
     #[test]
     fn a_run_is_named_a_doubling_gap_of_beats_after_a_line_was_last_said() {
         let (out, said, none) = ((true, false), (true, true), (false, false));
         let found = [
-            none, out, none, none, out, said, none, out, said, out, out, out, said,
+            none, out, none, none, out, said, none, out, said, out, out, out, said, none, out,
+            none, none, none, none, none, none, none, none, out, out, out, out, out, out, said,
+            out, said,
         ];
         let (mut run, mut beat) = (Run::default(), 0.0);
         let named = found.map(|(out, said)| {
             beat += 30.0;
             let named = run.beats(out, beat).0;
-            if said && named.is_some() {
-                run.named();
+            if let (true, Some(named)) = (said, named) {
+                run.named(Run::warns(named));
             }
             named
         });
-        let expected = [(4, (2, 4)), (5, (3, 5)), (8, (2, 3)), (12, (4, 4))];
-        let mut unnamed = [None; 13];
+        let expected = [
+            (4, (2, 4)),
+            (5, (3, 5)),
+            (8, (2, 2)),
+            (12, (4, 4)),
+            (29, (8, 16)),
+            (31, (2, 2)),
+        ];
+        let mut unnamed = [None; 32];
         for (beat, (out, beats)) in expected {
             unnamed[beat] = Some((out, beats, 60.0));
         }
@@ -173,9 +206,12 @@ mod tests {
             "a beat that found the step in began a run, or ended one's count; or a \
              run wasn't held out to be named at each beat from the second to find \
              the step out until a line was said, at the third of five; or wasn't \
-             next two such beats on, two of the three since that line, and then \
-             four, all four since; or wasn't timed from the first that found the \
-             step out"
+             next two such beats on, both counted from the first to find the step \
+             out since that line, and then four, all four; or the crawl behind \
+             eight quiet beats wasn't named at the gap of eight as eight of sixteen, \
+             the beat before the stretch's first out left out; or that plain line \
+             didn't put the gap back to two; or a run wasn't timed from the first \
+             that found the step out"
         );
     }
 }

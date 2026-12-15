@@ -2,6 +2,7 @@
 //! that finds it so says of it, what is said as it answers, and
 //! what the step says as it goes out behind the heartbeat's.
 
+use super::run::Run;
 use crate::WARNING_LEVEL;
 use crate::words::span;
 use std::io;
@@ -106,16 +107,18 @@ impl Out {
     }
 
     /// What a beat of the heartbeat's that names a run (`Run`),
-    /// begun at `since`, `out` of whose `beats` since its last
-    /// line found the step out, says at `now`, where this asking
+    /// begun at `since`, `out` of whose last `beats` found the
+    /// step out (`Run::beats`), says at `now`, where this asking
     /// is another than the beat before found: each asking is out
     /// by itself, and a step whose folders took seconds each to
     /// look up was found out at every beat on another, its
     /// status reached at none and no line of any. Said of the run
     /// and not of this asking, whose answer ends nothing: said to
     /// have answered, the run read as over with the step out
-    /// still. A warning where at least half those beats found the
-    /// step out, and a plain line where fewer did: a guard at
+    /// still. The run began no later than `since`, so the line
+    /// says at least that long. A warning where more than half
+    /// those beats found the step out (`Run::warns`), and a
+    /// plain line otherwise: a guard at
     /// work in a survey reaches no status for minutes, and two
     /// beats of many that each met an asking of its, warned of,
     /// read as a guard held.
@@ -126,12 +129,12 @@ impl Out {
         let (out, beats, since) = run;
         let (path, lasted) = (self.path.display(), span(now - self.since));
         let asked = self.asking.words().2;
-        let level = ["", WARNING_LEVEL][usize::from(out.saturating_mul(2) >= beats)];
+        let level = ["", WARNING_LEVEL][usize::from(Run::warns(run))];
         Some(format!(
             "{level}disk-guard: the heartbeat's thread found the step out at \
              {out} of its last {beats} beats, the step's thread having reached \
-             neither its status nor a beat of a pass for {}: it is out now on a \
-             {asked} {path}, for {lasted}",
+             neither its status nor a beat of a pass for at least {}: it is out \
+             now on a {asked} {path}, for {lasted}",
             span(now - since)
         ))
     }
@@ -537,32 +540,32 @@ mod tests {
         );
     }
 
-    // A run is warned of where at least half the beats since its
-    // last line found the step out, and said plainly where fewer
-    // did. A guard at work
+    // A run is warned of where more than half the beats its line
+    // counts found the step out, and said plainly otherwise. A
+    // guard at work
     // in a survey reaches no status for minutes: two of its beats
     // that each met an asking, warned of, read as a guard held.
     #[test]
     fn a_run_few_of_whose_beats_found_the_step_out_is_said_plainly() {
         let mut out = Out::asked(Path::new("/a"), 100.0, By::Step).of(Asking::Place);
         out.unanswered(109.0);
-        let said = [(2, 4, 49.0), (2, 5, 19.0)].map(|run| out.found_in_run(109.0, run));
+        let said = [(2, 3, 49.0), (2, 4, 19.0)].map(|run| out.found_in_run(109.0, run));
         let line = |level: &str, beats: u32, over: &str| {
             Some(format!(
                 "{level}disk-guard: the heartbeat's thread found the step out at 2 of its \
                  last {beats} beats, the step's thread having reached neither its \
-                 status nor a beat of a pass for {over}: it is out now on a lookup of \
-                 /a, for 9 s"
+                 status nor a beat of a pass for at least {over}: it is out now on a \
+                 lookup of /a, for 9 s"
             ))
         };
         assert_eq!(
             said,
             [
-                line(crate::WARNING_LEVEL, 4, "1 m"),
-                line("", 5, "1 m 30 s")
+                line(crate::WARNING_LEVEL, 3, "1 m"),
+                line("", 4, "1 m 30 s")
             ],
-            "a run two of whose four beats found the step out wasn't warned of, or \
-             one with two of five was"
+            "a run two of whose three beats found the step out wasn't warned of, or \
+             one with two of four was"
         );
     }
 

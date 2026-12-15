@@ -93,8 +93,8 @@ impl Beaten {
             for out in out.iter_mut().filter(|out| out.by == By::Step) {
                 let found = out.unanswered(now);
                 let named = run.and_then(|run| out.found_in_run(now, run));
-                if named.is_some() {
-                    stepless.named();
+                if let (Some(run), Some(_)) = (run, &named) {
+                    stepless.named(Run::warns(run));
                 }
                 said.extend(found.or(named));
             }
@@ -450,7 +450,7 @@ mod tests {
     // neither its status nor a beat of a pass between them, are
     // named as a run, at the second and then two such beats
     // on, then four, with what the step is out on then and how
-    // many beats since its last line found it so. An asking
+    // many of its last beats found it so. An asking
     // named only so isn't said to have answered, which read as
     // the run over; one out still at the beat after is named as
     // itself, and answers as any. A named run's end is said by
@@ -511,8 +511,8 @@ mod tests {
             vec![format!(
                 "{warns}disk-guard: the heartbeat's thread found the step out at {out} of \
                  its last {beats} beats, the step's thread having reached neither its \
-                 status nor a beat of a pass for {over}: it is out now on a lookup of \
-                 {folder}, for 9 s"
+                 status nor a beat of a pass for at least {over}: it is out now on a \
+                 lookup of {folder}, for 9 s"
             )]
         };
         let ended = |lasted: &str| {
