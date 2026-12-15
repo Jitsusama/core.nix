@@ -1962,10 +1962,12 @@ line before any field of it is asked, and no field's reader mends
 that. A word that is an object keyed by
 `$serde_json::private::RawValue`, the name one library keeps for a
 word's own text, is read as the plain object it looks like under
-either kind of reader, and costs no record. `built_from` is the
-machine's own word of itself, read from files a session with root
-there can write: a reader shows it as what the machine says, and
-never takes it as proof of what it runs.
+either kind of reader, and costs no record. Under `updated` and
+`taken`, which a record says again as they were said, a word that is
+or holds such an object is read as none said, so it is passed on to
+no reader. `built_from` is the machine's own word of itself, read
+from files a session with root there can write: a reader shows it as
+what the machine says, and never takes it as proof of what it runs.
 
 Its `starts_under` is the commit of core the harness the next
 session on it starts under was built from, and since when: `commit`,

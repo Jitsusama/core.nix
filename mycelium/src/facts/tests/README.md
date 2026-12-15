@@ -51,8 +51,9 @@ The tests of what a machine says of itself past those in
   through the one reader is read. Under the keys a record keeps as
   said and the ones it reads into a shape of its own, a word past
   reading costs a record read from text only itself; one shaped as
-  the private name's map costs no reader its record, kept as the
-  object it looks like or read as none said; and one in another
+  the private name's map costs no reader its record and is read as
+  none said, a kept word that is or holds one being passed on to no
+  reader; and one in another
   shape under a typed key is none said. A word this build knows is
   kept under each key, and a key kept as said that says null is not
   said again. A record read from a value keeps a machine
