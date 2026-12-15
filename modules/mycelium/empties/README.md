@@ -9,13 +9,15 @@ path.
 | File            | What it holds                                            |
 | --------------- | -------------------------------------------------------- |
 | `a-machine.sh`  | the program: what it is asked, the order it asks in and  |
-|                 | where it stops; it reads the two parts below from its    |
+|                 | where it stops; it reads the three parts below from its  |
 |                 | own folder, and ends 69 naming one it can't read         |
 | `judges.sh`     | its part that says which machine is fit and which        |
 |                 | session is asked, from the node's lists                  |
 | `reads-back.sh` | its part that reads one carry back: where the session    |
 |                 | stands, what it says of its carry, its arrival's file,   |
 |                 | and what it keeps of the paths that file says stayed     |
+| `ends.sh`       | its part that counts what a run did and says its last    |
+|                 | lines                                                    |
 | `checks.nix`    | the check that runs the program's cases                  |
 | `package.nix`   | the program built as a command, with what it runs        |
 

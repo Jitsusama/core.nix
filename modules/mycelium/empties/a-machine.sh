@@ -95,8 +95,8 @@
 # sessions, it ends 64 and asks nothing. Where a machine is not fit it
 # ends 77, where a list of the node's can't be read, or is answered
 # with no list in it, 69, and stopped short for a turn the node
-# keeps, 75. It reads two parts of itself from its own folder
-# (judges.sh, reads-back.sh), and one it can't read ends it 69 with
+# keeps, 75. It reads three parts of itself from its own folder
+# (judges.sh, reads-back.sh, ends.sh), and one it can't read ends it 69 with
 # nothing asked. Its last lines count the sessions
 # moved, those read back whole by an arrival's file apart from those
 # read back by the list alone, and are said however a run that began
@@ -310,10 +310,11 @@ say() {
 
 # Its parts, kept beside it and read from its own folder once it knows
 # what it was asked: which machine is fit and which session is asked
-# (judges.sh), and how one carry is read back (reads-back.sh). One
-# that can't be read ends the run at 69 with nothing asked.
+# (judges.sh), how one carry is read back (reads-back.sh) and how
+# the run ends (ends.sh). One that can't be read ends the run at 69
+# with nothing asked.
 here=$(dirname -- "${BASH_SOURCE[0]}")
-for part in judges reads-back; do
+for part in judges reads-back ends; do
 	if [[ ! -r "$here/$part.sh" ]]; then
 		echo "empties-a-machine: its part $here/$part.sh can't be read;" \
 			"take its folder whole" >&2
@@ -324,6 +325,8 @@ done
 . "$here/judges.sh"
 # shellcheck source=SCRIPTDIR/reads-back.sh
 . "$here/reads-back.sh"
+# shellcheck source=SCRIPTDIR/ends.sh
+. "$here/ends.sh"
 
 if ((dry == 1)); then
 	say "empties $from onto $to, dry: nothing is asked"
@@ -331,96 +334,12 @@ else
 	say "empties $from onto $to"
 fi
 [[ -z "$typed_to" ]] || say "by $typed_to of $typed_at the person typed in a day to: $typed_names"
-moved=0 by_file=0 passed=0 stopped=0 unlisted=0 short="" left=()
-# How many sessions the run was to move, once its list is read, how
-# many it asked a carry of, how many of those refused it themselves
-# and of how many the node refused it.
-total=-1 tried=0 refused=0 denied=0
-# Of those read back by a file: how many brought their scratch, of how
-# many the file said nothing of one, and the paths that stayed behind.
-came=0 unsaid=0 behind=0
 # How long a session whose arrival's file says it is under way is
 # waited for, from its asking (RETRIES.md).
 arriving_within=3600
-# What may be needed and stayed on the machine left: how many paths,
-# how many sessions' scratch whole, of which sessions, and how many
-# rows the file that keeps them may hold, a session adding 65 at the
-# most (RETRIES.md).
-needed=0 wholes=0 barred=() full=0 kept_most=4096
-# The run's last lines, and its end: what moved, what still stands on
-# the machine left where that is read, and each session left.
-closes() {
-	local remain one all
-	say "moved $moved, $by_file read back whole by an arrival's file and" \
-		"$((moved - by_file)) by the list alone; passed over $passed"
-	# A refusal stops no run, so a look at the end reads here how far
-	# the run got: each session that refused is said left below, with
-	# its why.
-	if ((total >= 0)); then
-		say "asked a carry of $tried of $total: $refused refused it themselves, the node" \
-			"refused it of $denied; not asked $((total - tried))"
-	fi
-	# Said apart, so that a reader of the end alone doesn't take every
-	# session moved to mean that nothing of theirs is left on $from.
-	if ((by_file > 0)); then
-		one="$behind paths"
-		((behind != 1)) || one="1 path"
-		say "of their scratch: that of $came came, of $unsaid its arrival's file says nothing," \
-			"and $one stayed on $from"
-	fi
-	# Whether the machine left may be let go, by what stayed on it:
-	# each line under 240 letters, with four sessions named at the
-	# most. A whole scratch is no path, so each is counted apart and
-	# left out at none.
-	if ((needed > 0 || wholes > 0)); then
-		one=""
-		if ((needed > 0)); then
-			one="$needed paths that may be needed"
-			((needed != 1)) || one="1 path that may be needed"
-		fi
-		if ((wholes > 0)); then
-			all="all of $wholes sessions' scratch"
-			((wholes != 1)) || all="all of 1 session's scratch"
-			one="${one:+$one and }$all"
-		fi
-		remain=$(printf '%s, ' "${barred[@]:0:4}")
-		remain=${remain%, }
-		if ((${#barred[@]} > 4)); then
-			remain+=" and $((${#barred[@]} - 4)) more"
-		fi
-		say "$from is not to be released: $one stayed there, of $remain"
-		say "$from goes once a later row of stayed-needed.tsv says each was laid" \
-			"elsewhere or isn't needed"
-	elif ((moved > 0)); then
-		say "nothing that may be needed stayed on $from of the sessions this run moved"
-	fi
-	remain=$(listed sessions 2>/dev/null)
-	if [[ -n "$remain" ]]; then
-		remain=$(jq -r --arg from "$from" \
-			'[.Ok.Sessions[] | select(.machine == $from) | .address] | join(" ")' \
-			<<<"$remain")
-		say "still on $from by the list: ${remain:-none}"
-	else
-		say "what still stands on $from isn't read: the node's list of sessions can't be"
-		unlisted=1
-	fi
-	for one in "${left[@]+"${left[@]}"}"; do
-		say "left: $one"
-	done
-	say "no machine was stopped or unmarked, and no tree on $from was looked at:" \
-		"a tree of no living session may hold work that was never pushed"
-	if ((stopped == 1)); then
-		exit 1
-	fi
-	if [[ -n "$short" ]]; then
-		say "stopped short for a turn the node keeps: ask again $short"
-		exit 75
-	fi
-	if ((unlisted == 1 || full == 1)); then
-		exit 69
-	fi
-	exit 0
-}
+# How many rows the file that keeps what stayed and may be needed
+# may hold, a session adding 65 at the most (RETRIES.md).
+kept_most=4096
 taken=$(unready)
 if [[ "$taken" == unlisted ]]; then
 	unlisted=1
