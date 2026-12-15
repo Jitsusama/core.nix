@@ -185,7 +185,7 @@ export function keepUnsaid(
 function takenUpAnywhere(jobs: Pick<Jobs, "list">): CarriedJob[] {
 	const left: CarriedJob[] = [];
 	for (const { id, state, spec } of jobs.list()) {
-		if (state !== "running" || spec.carry?.anywhere !== true) continue;
+		if (state !== "running" || spec.carry?.anywhere === undefined) continue;
 		const work = spec.carry.what();
 		if (work === undefined) continue;
 		const call = spec.toolCallId;

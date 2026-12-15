@@ -118,6 +118,8 @@ describe("a carry to another machine, as the job workflow answers it", () => {
 describe("a job whose work any machine takes up, as a carry leaves it", () => {
 	/** What a wait for word hands on, as its extension reads it. */
 	const WAIT = { kind: "mesh-sense-wait", until: 9, cell: "CELL" } as const;
+	/** The same as another machine takes it up, with nothing of this node's. */
+	const ELSEWHERE = { ...WAIT, cell: "CELL", elsewhere: true } as const;
 	const LABEL = "word of 2 senses";
 
 	/** A session whose host runs one such job, and what its carry was told. */
@@ -129,7 +131,11 @@ describe("a job whose work any machine takes up, as a carry leaves it", () => {
 			kind: "sense",
 			label: LABEL,
 			toolCallId: "call-1",
-			carry: { anywhere: true, what, handed: () => handed.push("handed") },
+			carry: {
+				anywhere: () => what() && ELSEWHERE,
+				what,
+				handed: () => handed.push("handed"),
+			},
 		});
 		return { session, handed, id: job?.id };
 	}
@@ -155,7 +161,13 @@ describe("a job whose work any machine takes up, as a carry leaves it", () => {
 			{
 				at: expect.any(Number),
 				jobs: [
-					{ id, kind: "sense", label: LABEL, toolCallId: "call-1", work: WAIT },
+					{
+						id,
+						kind: "sense",
+						label: LABEL,
+						toolCallId: "call-1",
+						work: ELSEWHERE,
+					},
 				],
 				results: [],
 			},
@@ -197,7 +209,11 @@ describe("a job whose work any machine takes up, as a carry leaves it", () => {
 			?.start({
 				kind: "sense",
 				label: LABEL,
-				carry: { anywhere: true, what: () => WAIT, handed: () => {} },
+				carry: {
+					anywhere: () => ELSEWHERE,
+					what: () => WAIT,
+					handed: () => {},
+				},
 			})
 			.finish({ summary: "Word came of one sense." });
 

@@ -135,7 +135,7 @@ function waitOf(
  */
 function losesNothing(job: JobEntry): boolean {
 	const { kind, label, carry } = job.spec;
-	if (carry?.anywhere === true) return carry.what() !== undefined;
+	if (carry?.anywhere !== undefined) return carry.what() !== undefined;
 	return kind === "shell" && wholeWait(label) && isCarriedShell(carry?.what());
 }
 

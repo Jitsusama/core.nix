@@ -439,23 +439,18 @@ function carryOf(
 	under: () => Armed | undefined,
 ): JobCarry {
 	const { state } = at;
-	return {
-		what: () =>
-			under()?.ended()
-				? undefined
-				: ({
-						kind: SENSE_WAIT_WORK,
-						until: still
-							? clock(at).getTime() + WAIT_MOST_SECONDS * 1000
-							: until,
-						...(still ? { still } : {}),
-						cell,
-						seen: { ...state.seen },
-						...(state.own ? { own: [...state.own] } : {}),
-					} satisfies CarriedWait),
-		handed: () => under()?.stop(),
-		anywhere: true,
-	};
+	const what = () =>
+		under()?.ended()
+			? undefined
+			: ({
+					kind: SENSE_WAIT_WORK,
+					until: still ? clock(at).getTime() + WAIT_MOST_SECONDS * 1000 : until,
+					...(still ? { still } : {}),
+					cell,
+					seen: { ...state.seen },
+					...(state.own ? { own: [...state.own] } : {}),
+				} satisfies CarriedWait);
+	return { what, handed: () => under()?.stop(), anywhere: what };
 }
 
 /** What a wait says as its job's result. */
