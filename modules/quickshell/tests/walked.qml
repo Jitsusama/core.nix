@@ -305,7 +305,11 @@ QtObject {
         // answered row bears (a council, 2026-12-14). The line's head is
         // no row of Ask's, whose reply always has parts. Each term was
         // written into the launcher with no case of its own, where a
-        // fault of it stayed green (a hand fault, 2026-12-14).
+        // fault of it stayed green (a hand fault, 2026-12-14). An answer
+        // or a row that isn't there at all is no reply either, said so
+        // and not thrown: thrown inside a walk from outside, its asker
+        // got nothing where a refusal and its reason were owed (a
+        // council, 2026-12-15).
         const asks = { name: "ask" };
         const reply = { asker: asks };
         const row = { answered: true, asker: asks };
@@ -313,18 +317,22 @@ QtObject {
             [[reply, row], [reply, { answered: true, asker: { name: "battery" } }],
                 [reply, { answered: true }], [reply, { asker: asks }],
                 [reply, { name: "head" }], [{ asker: { name: "meaning" } }, row],
-                [null, row], [reply, null]]
+                [null, row], [reply, null], [undefined, row], [reply, undefined]]
                 .map(one => Reached.onAsksReply(one[0], asks, one[1])),
-            [true, false, false, false, false, false, false, false]);
-        // A caller with no Ask to name, as a launcher with Ask off has,
-        // stands on no reply of Ask's: an asker nobody names read equal
-        // to an Ask that wasn't there, so the mark alone passed, held
-        // only by a guard a line above the call (a council, 2026-12-14).
-        expect("with no Ask, no row is Ask's reply, whatever names no asker",
+            [true, false, false, false, false, false, false, false, false, false]);
+        // A caller that hands in no Ask stands on no reply of Ask's,
+        // though the answer and the row it hands in name no asker
+        // either: absent reads equal to absent. No shape the launcher
+        // makes reaches that, since its answers name their source
+        // (Launcher.qml's heard) and its answered rows an asker or null
+        // (answered); with Ask off it said no already, as the last row
+        // holds (a council, 2026-12-15).
+        expect("with no Ask, an answer and a row that name no asker are not Ask's reply",
             [[{}, undefined, { answered: true }],
-                [{ asker: null }, null, { answered: true, asker: null }]]
+                [{ asker: null }, null, { answered: true, asker: null }],
+                [{ asker: { name: "battery" } }, undefined, { answered: true, asker: null }]]
                 .map(one => Reached.onAsksReply(one[0], one[1], one[2])),
-            [false, false]);
+            [false, false, false]);
         // Said offered only where the walk got and the act's row is the
         // one under his Return: a place reached whose rows lack it leaves
         // another selected, or none, which the answer would have him
