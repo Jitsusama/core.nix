@@ -1575,6 +1575,34 @@ mod tests {
         );
     }
 
+    // Made as the daemon makes it: what rent last listed reaches Idle
+    // from the collection itself, where each place's own cases hand a
+    // survey the list ready made.
+    #[test]
+    fn idle_reads_what_rent_last_listed_from_the_collection_itself() {
+        let idle = |listed: bool| {
+            let inputs = contract::inputs_but(|realm| {
+                let machines = realm["machine"].as_object_mut().expect("machines");
+                machines.retain(|name, _| name == "harbour");
+                let own = json!({"name": "shag", "state": "ready", "worker": false,
+                    "cpu": {"cores": 8, "busy": 0.0}});
+                machines.insert("shag".to_owned(), own);
+                realm["spend"]["rent"]["seen"] = json!("2026-12-14T10:59:59Z");
+                if listed {
+                    realm["spend"]["rent"]["machines"]["shag"] = json!({"rate": 0.02});
+                }
+            });
+            let records = made(&inputs, &["machines"]);
+            keyed(&records, "row:machines:fold:idle")["row"]["side"][2].clone()
+        };
+        assert_eq!(
+            [idle(true), idle(false)],
+            [json!({"said": "\u{2026}", "keep": 0}), Value::Null],
+            "rent gone stale, a machine of his own by the node's word that rent last \
+             listed costs what can't be said; one it never listed costs none to say"
+        );
+    }
+
     #[test]
     fn rent_that_is_stale_absent_or_on_a_shared_screen_says_no_figure_anywhere() {
         fn aged(realm: &mut Value) {
