@@ -50,7 +50,7 @@ ShellRoot {
     // and its drawer in the row, saying each folder that went (modules/agents/src's
     // closed_row.rs).
     readonly property var moorings: ({
-            key: "row:networks/rest/orchestrations:closed:MOOR01", kind: "row", row: {
+            key: "row:networks/rest/orchestration:closed:MOOR01", kind: "row", row: {
                 kind: "closed-orchestrator", name: "Moorings", acts: [],
                 side: [{ said: "~/trees/moorings is gone" }],
                 held: { address: "MOOR01", closed: { address: "MOOR01",
@@ -613,9 +613,12 @@ ShellRoot {
         id: theSpend
 
         signal changed
-        readonly property QtObject served: QtObject {
-            signal heard(var changed, var gone)
-        }
+        readonly property QtObject served: spendRows
+    }
+    QtObject {
+        id: spendRows
+
+        signal heard(var changed, var gone)
     }
 
     // Nothing here waits forever: a case that never comes fails, by name.
@@ -1619,7 +1622,7 @@ ShellRoot {
             name: "AI Spend",
             verbs: () => [theAgents.thing({ key: "by-model", name: "By Model" })]
         });
-        theSpend.served.heard([], []);
+        spendRows.heard([], []);
         root.waiting = "a collection's rows heard";
     }
     // Both ways, and at the top as in a place stepped into: a step whose own went is a line
