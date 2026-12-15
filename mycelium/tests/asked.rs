@@ -163,6 +163,21 @@ fn a_journal_stream_inherited_onto_another_stderr_marks_no_line() {
         stderr.starts_with("mycelium: "),
         "no journal marks: {stderr}"
     );
+    // And so does a refusal a command says in its own words, by an arm
+    // of its own: `made`'s of a help flag beside another word.
+    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["made", "-h", "stopped", "--by", "the person"])
+        .env("HOME", home.path())
+        .env("JOURNAL_STREAM", "0:0")
+        .env_remove("MYCELIUM_REALM")
+        .output()
+        .expect("mycelium runs");
+    let stderr = said(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(64), "{stderr}");
+    assert!(
+        stderr.starts_with("mycelium: "),
+        "no journal marks on a command's own refusal: {stderr}"
+    );
 }
 
 #[test]
