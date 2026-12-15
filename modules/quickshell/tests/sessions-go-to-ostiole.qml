@@ -21,8 +21,9 @@ pragma ComponentBehavior: Bound
 // whose window niri no longer lists its ostiole; a wake answered too
 // late, or after the focus moved, opens its ostiole without the focus,
 // said to the journal, or leaves one already on the cell unraised, while
-// a layer giving the keys back to the window they were in moves nothing
-// and one taking them since the press does, as he types in it;
+// a layer giving the keys back to the window they were in moves nothing,
+// nor one that has them still, and one taking them since the press
+// does, as he types in it, on an empty workspace and after another too;
 // one the node tells of running before it answers still opens no window
 // of its own; one refused opens none and keeps the window asked
 // for before; a press on a cell that wakes another going by its address
@@ -160,6 +161,9 @@ ShellRoot {
                     state: "parked" } }),
             GoToCases.napping(here, "s-layer", "NAPLAYER"),
             GoToCases.napping(here, "s-typing", "NAPTYPING"),
+            GoToCases.napping(here, "s-both", "NAPBOTH"),
+            GoToCases.napping(here, "s-empty", "NAPEMPTY"),
+            GoToCases.napping(here, "s-next", "NAPNEXT"),
             GoToCases.napping(here, "s-listed", "NAPLISTED"),
             GoToCases.napping(here, "s-early", "NAPEARLY"),
             GoToCases.napping(here, "s-nap-own", "NAPOWN"),
@@ -417,7 +421,53 @@ ShellRoot {
                 && Sessions.parkedAs("NAPTYPING")?.presence?.title === "again"
                 && root.journal("NAPTYPING") === "opened an ostiole on NAPTYPING, held here, "
                 + "left where it opened: the focus moved since the press"
-                && node.steers.length === 13 && node.steers[12] === "NAPTYPING wake" }
+                && node.steers.length === 13 && node.steers[12] === "NAPTYPING wake" },
+        { address: "NAPBOTH",
+            path: "a cell parked here, pressed from a layer that has the keys still at the answer",
+            wakes: true,
+            sets: () => {
+                root.keys(null, 90);
+                node.after = { NAPBOTH: root.again("s-both", "NAPBOTH") };
+            },
+            clears: () => root.keys(null, null),
+            ends: (raised, spawned, named) => root.opened("NAPBOTH", raised, spawned, named)
+                && !root.behind(spawned, named)
+                && Sessions.parkedAs("NAPBOTH")?.presence?.title === "again"
+                && node.steers.length === 14 && node.steers[13] === "NAPBOTH wake" },
+        { address: "NAPEMPTY",
+            path: "a cell parked here, pressed on an empty workspace, a layer of the shell's "
+                + "taking the keys before the answer",
+            wakes: true,
+            sets: () => {
+                node.after = { NAPEMPTY: root.again("s-empty", "NAPEMPTY") };
+            },
+            then: () => {
+                Sessions.layersTaken += 1;
+            },
+            ends: (raised, spawned, named) => root.opened("NAPEMPTY", raised, spawned, named)
+                && root.behind(spawned, named)
+                && Sessions.parkedAs("NAPEMPTY")?.presence?.title === "again"
+                && root.journal("NAPEMPTY") === "opened an ostiole on NAPEMPTY, held here, "
+                + "left where it opened: the focus moved since the press"
+                && node.steers.length === 15 && node.steers[14] === "NAPEMPTY wake" },
+        { address: "NAPNEXT",
+            path: "a cell parked here, pressed from a layer, another of the shell's taking "
+                + "the keys before the answer",
+            wakes: true,
+            sets: () => {
+                root.keys(null, 90);
+                node.after = { NAPNEXT: root.again("s-next", "NAPNEXT") };
+            },
+            then: () => {
+                Sessions.layersTaken += 1;
+            },
+            clears: () => root.keys(null, null),
+            ends: (raised, spawned, named) => root.opened("NAPNEXT", raised, spawned, named)
+                && root.behind(spawned, named)
+                && Sessions.parkedAs("NAPNEXT")?.presence?.title === "again"
+                && root.journal("NAPNEXT") === "opened an ostiole on NAPNEXT, held here, "
+                + "left where it opened: the focus moved since the press"
+                && node.steers.length === 16 && node.steers[15] === "NAPNEXT wake" }
     ]
     property int step: -1
     // How much niri had been asked as the step's Go To was pressed, and

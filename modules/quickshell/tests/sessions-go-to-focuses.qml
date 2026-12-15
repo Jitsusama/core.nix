@@ -8,8 +8,11 @@ pragma ComponentBehavior: Bound
 // that draws it never had niri's token to take the focus itself (Joel,
 // 2026-11-18 10:44: "it isn't coming to the forefront"). One that comes too
 // late, after Joel moved the focus himself, or after a later Go To, stays
-// where it opened. It exits 0 once that holds, and otherwise 1, saying what
-// didn't.
+// where it opened. Moving is his keys going to another window or into a
+// layer of the shell's taken since, as he types in it, on an empty
+// workspace too; a layer that had them at the press and gave them back,
+// as the talk line does, moved nothing, so its window comes forward. It
+// exits 0 once that holds, and otherwise 1, saying what didn't.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -21,8 +24,9 @@ ShellRoot {
     id: root
 
     // Each Go To in turn: the session, the window niri lists for it, and
-    // whether it should come to the front. `before` runs between Go To and
-    // the listing, as what happens meanwhile.
+    // whether it should come to the front. `sets` runs ahead of the Go To,
+    // and `before` between it and the listing, as what happens meanwhile.
+    // One with `said` is judged as it's listed, by what the journal is told.
     readonly property var steps: [
         { address: "HOSTED", window: 60, forward: true, path: "a hosted session's view" },
         { address: "AWAY", window: 61, forward: true, path: "a far session's join" },
@@ -32,18 +36,43 @@ ShellRoot {
         { address: "MOVED", window: 64, forward: false, path: "a window after Joel moved",
             before: () => {
                 Sessions.goToPatience = 30000;
-                Niri.focused = 99;
+                root.keys(99, 99);
             } },
         { address: "FIRST", window: 65, forward: false, path: "a window a later Go To replaced",
             before: () => {
-                Niri.focused = null;
+                root.keys(null, null);
                 root.goingTo("SECOND");
+            } },
+        { address: "LAYER", window: 66, forward: true,
+            path: "a window asked from a layer that then gave the keys back",
+            sets: () => root.keys(null, 90),
+            before: () => root.keys(90, 90) },
+        { address: "TYPED", window: 67, forward: false,
+            path: "a window after a layer of the shell's took the keys",
+            said: "Go To's window 67 left where it opened: the focus moved",
+            before: () => {
+                Sessions.layersTaken += 1;
+                root.keys(null, 90);
+            } },
+        { address: "EMPTY", window: 68, forward: false,
+            path: "a window asked on an empty workspace, a layer of the shell's taken since",
+            said: "Go To's window 68 left where it opened: the focus moved",
+            sets: () => root.keys(null, null),
+            before: () => {
+                Sessions.layersTaken += 1;
             } }
     ]
     property int step: 0
     property bool listed: false
     // When the window being waited on was listed, for its focus to follow.
     property real listedAt: 0
+
+    // Where niri's stand-in says his keys are: the window focused, none
+    // while a layer has them, and the window they were in.
+    function keys(focused, current) {
+        Niri.focused = focused;
+        Niri.current = current;
+    }
 
     function find(address) {
         return Sessions.running.find(session => session.address === address);
@@ -57,7 +86,10 @@ ShellRoot {
             GoToCases.away(here, "s-away", "AWAY"), GoToCases.held(here, "s-held", "HELD"),
             GoToCases.hosted(here, "s-late", "LATE"), GoToCases.away(here, "s-moved", "MOVED"),
             GoToCases.hosted(here, "s-first", "FIRST"),
-            GoToCases.away(here, "s-second", "SECOND")];
+            GoToCases.away(here, "s-second", "SECOND"),
+            GoToCases.hosted(here, "s-layer", "LAYER"),
+            GoToCases.away(here, "s-typed", "TYPED"),
+            GoToCases.hosted(here, "s-empty", "EMPTY")];
     }
 
     // The window niri was last told to open for a spawn, by app id.
@@ -99,6 +131,12 @@ ShellRoot {
         const waited = Date.now() - listedAt;
         if (one.forward && focused(one.window))
             return true;
+        if (one.said !== undefined) {
+            Expect.expect(`${one.path} stayed where it opened, said`,
+                !focused(one.window) && Report.said.includes(one.said),
+                JSON.stringify([Niri.acts, Report.said]));
+            return true;
+        }
         if (one.forward)
             Expect.expect(`${one.path} came to the front once niri listed it`, waited < 1000,
                 JSON.stringify(Niri.acts));
@@ -118,6 +156,7 @@ ShellRoot {
             if (!listed) {
                 if (!find(one.address))
                     return;
+                (one.sets ?? (() => {}))();
                 const open = goingTo(one.address);
                 (one.before ?? (() => {}))();
                 list(one.window, open.app_id, open.reference.Id);

@@ -392,6 +392,12 @@ Singleton {
     // a Joel who moves the focus himself meanwhile stops it anyway. Cases
     // shorten it to see one too late.
     property int goToPatience: 30000
+    // How many times a surface of the shell's own that he types in, the
+    // launcher's card or the talk line, has taken the keys since the
+    // shell began, counted where each does. niri says the same of a
+    // layer with the keys and of an empty workspace, so a guard on his
+    // focus reads this beside what niri says.
+    property int layersTaken: 0
     // Focuses the window Go To opened once niri lists it, unless the focus
     // has moved since he asked, as when he went on to other work himself,
     // or it came too late, either of which leaves it where it opened, said.
