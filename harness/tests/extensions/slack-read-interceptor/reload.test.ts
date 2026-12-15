@@ -12,7 +12,7 @@ import { withSession } from "../../../lib/core/session/index.ts";
 import { announceJobHost } from "../../../lib/jobs/index.ts";
 import { APART_MS } from "../../../lib/mesh/read-watching.ts";
 import { announceSenseWatcher } from "../../../lib/mesh/sense-watch.ts";
-import { REARM_EVERY_MS } from "../../../lib/mesh/unit-word.ts";
+import { REARM_EVERY_MS, REARM_MS } from "../../../lib/mesh/unit-word.ts";
 import { type FakePi, fakePi } from "../../support/fake-pi.ts";
 import {
 	latest,
@@ -49,11 +49,11 @@ const THREAD = {
 };
 
 /**
- * A load of the extension over a bus of its own, with a watcher and
- * the job host answering on it, until pi replaces it: every use of
- * its bus then throws as pi's does.
+ * A load of the extension over a bus of its own, with the job host
+ * answering on it and, unless `answering` says not yet, a watcher,
+ * until pi replaces it: every use of its bus then throws as pi's does.
  */
-function load() {
+function load(answering = true) {
 	const senses = standInWatcher();
 	const { events } = fakePi();
 	let replaced = false;
@@ -76,11 +76,16 @@ function load() {
 			},
 		},
 	});
-	announceSenseWatcher(events, () => senses.watcher);
+	const answers = () => {
+		announceSenseWatcher(events, () => senses.watcher);
+	};
+	if (answering) answers();
 	announceJobHost(events, jobs.host);
 	slackReadInterceptor(pi, { settled: async () => ({ workspace: "acme" }) });
 	return {
 		senses,
+		/** Have its watcher answer from now, as the mesh's does once begun. */
+		answers,
 		/** Start its session, or start it again as a reload does. */
 		started: async () => {
 			const [start] = pi.recorded.handlers.get("session_start") ?? [];
@@ -111,27 +116,65 @@ function thrownBy(act: () => void): unknown {
 	}
 }
 
+/**
+ * A load whose watch for word of the thread was promised under a job,
+ * its watcher then gone with it and its bus replaced by pi.
+ */
+async function replacedWhileWatching() {
+	const old = load();
+	await old.started();
+	await old.handed(THREAD);
+	const second = old.handed(THREAD);
+	await stands(latest(old.senses));
+	await second;
+	latest(old.senses).heard.lost("the load that watched it ended");
+	old.replace();
+	return old;
+}
+
+const SENSE = `${UNIT} on=latest,replies`;
+
 describe("a watch for word of a Slack thread, through a reload", () => {
 	it("looks for a watcher on the bus of a load pi has replaced with no throw, and watches on through the next load's", async () => {
-		const old = load();
-		await old.started();
-		await old.handed(THREAD);
-		const second = old.handed(THREAD);
-		await stands(latest(old.senses));
-		await second;
-		// The old load's watcher ends with it, and pi replaces its bus.
-		latest(old.senses).heard.lost("the load that watched it ended");
-		old.replace();
+		await replacedWhileWatching();
 
 		const looked = thrownBy(() => vi.advanceTimersByTime(REARM_EVERY_MS));
 		const next = load();
 		await next.started();
 
 		expect(looked, "what its look for a watcher threw").toBeUndefined();
-		expect(next.senses.live().map((one) => one.said)).toEqual([
-			`${UNIT} on=latest,replies`,
-		]);
+		expect(next.senses.live().map((one) => one.said)).toEqual([SENSE]);
 		expect(jobs.started, "the one job it promised word under").toHaveLength(1);
 		expect(jobs.outcomes, "what that job has said").toEqual([]);
+	});
+
+	// The mesh's watcher answers only once its own start has run, which
+	// may be after this extension's: the look that began on the replaced
+	// bus is then the only thing that finds it.
+	it("looks on past a replaced bus, and takes a watcher that answers only after the next load's start", async () => {
+		await replacedWhileWatching();
+		vi.advanceTimersByTime(REARM_EVERY_MS);
+		const next = load(false);
+		await next.started();
+		const before = next.senses.live().map((one) => one.said);
+
+		next.answers();
+		vi.advanceTimersByTime(REARM_EVERY_MS);
+
+		expect(before, "watched before a watcher answers").toEqual([]);
+		expect(next.senses.live().map((one) => one.said)).toEqual([SENSE]);
+		expect(jobs.outcomes, "what its job has said").toEqual([]);
+	});
+
+	it("says nothing tells of the thread a minute after its watcher went, where no load takes it up", async () => {
+		await replacedWhileWatching();
+
+		const looked = thrownBy(() => vi.advanceTimersByTime(REARM_MS));
+
+		expect(looked, "what its looks for a watcher threw").toBeUndefined();
+		expect(jobs.outcomes).toHaveLength(1);
+		expect(jobs.outcomes[0]?.summary).toMatch(
+			/^Nothing on this machine tells of .* any more\. /,
+		);
 	});
 });
