@@ -278,9 +278,9 @@ it, keeping none. A show of the very address it waits for is told
 the cell ever comes. Any other is let go unheard at once, so its caller
 asks another window or opens one: a show of another cell, any show asked
 of an ostiole that waits for whichever session comes first, and any asked
-of one started on a cell's name and not its address. While its node isn't
-answering, it hears a show between its asks of the node, two seconds
-apart.
+of one started on a cell's name and not its address. Each is answered as
+it is asked, whatever its node does: one that isn't answering, or that
+takes a connection and says nothing, holds no caller.
 
 `ostiole --to PID ADDRESS` asks it and ends 0 where the window shows the
 cell or is opening it, 77 where it refused, 69 where no window answered at

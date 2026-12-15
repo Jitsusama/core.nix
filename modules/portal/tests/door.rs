@@ -152,7 +152,7 @@ fn its_line_tells_a_door_whose_window_said_nothing_from_no_door_at_all() {
     assert!(said.contains(takes), "65 letters said: {said}");
 }
 
-/// Starts `portal gate` on a pseudo-terminal, in `home` and against
+/// Starts `portal GATE01` on a pseudo-terminal, in `home` and against
 /// the node at `socket`, with what it says of itself sent to the
 /// socket `journal` under its runtime folder, as Joel runs it.
 fn started(home: &Folder, socket: &Path) -> Joined {
