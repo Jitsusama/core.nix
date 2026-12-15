@@ -239,22 +239,26 @@ mod tests {
         }
     }
 
-    /// `i` and `a` begin an object over a selection, so one spent
-    /// waits for the key after it as it would have: `ip` for a
-    /// paragraph puts nothing, and both keys are said not here,
-    /// as they are of an object where nothing is selected.
+    /// `i` and `a` begin an object over a selection and with none
+    /// type to the cell, so one spent is named as any key spent
+    /// is and waits for no second: pressed once more it is spent
+    /// by its own name, never as a pair with itself, and the `p`
+    /// of `ip` for a paragraph is spent as the put it would be.
     #[test]
-    fn an_object_s_key_spent_waits_for_its_second_which_is_spent_with_it() {
+    fn an_object_s_key_spent_is_named_and_waits_for_no_second() {
         let quiet = TermMode::empty();
-        for (way, said) in [('i', "i p not here"), ('a', "a p not here")] {
+        for (way, said) in [('i', "i once more"), ('a', "a once more")] {
             let (mut modes, took) = shown();
             let soon = took + Duration::from_millis(100);
-            assert_eq!(modes.take(&letter(way), quiet, soon), [], "{way} typed");
-            assert_eq!(modes.mode, Mode::Normal, "{way} got the keys");
-            assert_eq!(noted(&modes), [WHY], "what {way} says alone");
+            for press in 1..=2 {
+                let did = modes.take(&letter(way), quiet, soon);
+                assert_eq!(did, [], "{way} typed, press {press}");
+                assert_eq!(modes.mode, Mode::Normal, "{way} got the keys");
+                assert_eq!(noted(&modes), [said, WHY], "{way}, press {press}");
+            }
             let did = modes.take(&letter('p'), quiet, soon);
             assert_eq!(did, [], "the p after {way} was put");
-            assert_eq!(noted(&modes), [said], "what the pair says");
+            assert_eq!(noted(&modes), ["p once more", WHY], "p after {way}");
         }
         // After `g` it is `gi`, which a selection doesn't take.
         let (mut modes, took) = shown();
@@ -347,10 +351,94 @@ mod tests {
         assert_eq!(modes.mode, Mode::Normal, "o got the keys");
     }
 
+    /// Ctrl+V spent is a chord, no plain `v`: a `v` pressed at
+    /// once after it begins a selection, as it was pressed to.
+    /// Held, its repeats put nothing however long it is held,
+    /// nor does the chord heard again inside half a second,
+    /// which is how a terminal that names no repeat says one;
+    /// pressed anew past that, it puts.
+    #[test]
+    fn a_chord_spent_is_no_plain_key_and_held_puts_nothing() {
+        let quiet = TermMode::empty();
+        let chord = |kind| {
+            let mut held = KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL);
+            held.kind = kind;
+            Event::Key(held)
+        };
+        // As the window hears a key: one still held is nobody's.
+        let heard = |modes: &mut Modes, key: &Event, at: Instant| {
+            (!modes.still_held(key, at)).then(|| modes.take(key, quiet, at))
+        };
+        let (pressed, said) = (chord(KeyEventKind::Press), ["Ctrl+v once more", WHY]);
+        let (mut modes, took) = shown();
+        let soon = took + Duration::from_millis(100);
+        assert_eq!(heard(&mut modes, &pressed, soon), Some(vec![]), "it put");
+        let began = heard(&mut modes, &letter('v'), soon);
+        let selects = vec![Does::Select(Span::Letters)];
+        assert_eq!(began, Some(selects), "v after the chord began nothing");
+        let (mut modes, took) = shown();
+        let soon = took + Duration::from_millis(100);
+        assert_eq!(heard(&mut modes, &pressed, soon), Some(vec![]), "it put");
+        let long = took + Duration::from_secs(3);
+        let repeat = chord(KeyEventKind::Repeat);
+        let did = heard(&mut modes, &repeat, long);
+        assert_eq!(did, Some(vec![]), "held, it put");
+        assert_eq!(noted(&modes), said, "what the chord held says");
+        let again = long + Duration::from_millis(500);
+        let did = heard(&mut modes, &pressed, again);
+        assert_eq!(did, Some(vec![]), "heard again as a press, it put");
+        let anew = again + Duration::from_millis(501);
+        let did = heard(&mut modes, &pressed, anew);
+        assert_eq!(did, Some(vec![Does::Puts(1)]), "pressed anew, seen");
+    }
+
+    /// `g v` asks for the last selection again, which the screen
+    /// may hold no more, and `g V` is no pair: neither is one
+    /// standing, so a key pressed for the one that went is spent
+    /// after either. Where the window says one stands again, the
+    /// word of the one that went goes, and his keys are his.
+    #[test]
+    fn a_selection_asked_for_again_ends_nothing_until_one_stands() {
+        let (quiet, gave) = (TermMode::empty(), [Does::Scroll(Move::Bottom)]);
+        for second in ['v', 'V'] {
+            let (mut modes, went) = gone();
+            modes.take(&letter('g'), quiet, went);
+            modes.take(&letter(second), quiet, went);
+            assert_eq!(modes.selects(), None, "g {second} selected by itself");
+            let did = modes.take(&letter('o'), quiet, went);
+            assert_eq!(did, [], "o typed after a g {second} that selected nothing");
+            assert_eq!(modes.mode, Mode::Normal, "o after g {second} got the keys");
+            assert_eq!(noted(&modes), ["o once more", WHY], "o after g {second}");
+        }
+        let (mut modes, went) = gone();
+        let again = [letter('g'), letter('v')].map(|key| modes.take(&key, quiet, went));
+        assert_eq!(again, [vec![], vec![Does::Reselect]], "g v");
+        assert_eq!(noted(&modes), [WHY], "g v took the word with none standing");
+        modes.selected_again(Span::Letters);
+        assert_eq!(noted(&modes), [] as [&str; 0], "one stands, the word too");
+        modes.take(&key(KeyCode::Esc, NONE), quiet, went);
+        let did = modes.take(&letter('o'), quiet, went);
+        assert_eq!(did, gave, "o after one made again and ended by him");
+    }
+
+    /// What went was of the screen he stood on: once the window
+    /// shows another cell with the keys its own, a key is pressed
+    /// for what it does there, and the line says nothing of a
+    /// selection that was never that cell's.
+    #[test]
+    fn what_went_is_forgotten_as_another_cell_is_shown() {
+        let (mut modes, went) = gone();
+        modes.keep();
+        let did = modes.take(&letter('o'), TermMode::empty(), went);
+        assert_eq!(did, [Does::Scroll(Move::Bottom)], "o in the cell shown");
+        assert_eq!(modes.mode, Mode::Cell, "o kept the keys there");
+        assert_eq!(noted(&modes), [] as [&str; 0], "the word came with him");
+    }
+
     /// A selection begun again is one he sees: the word of the one
-    /// that went goes at the key that begins it, `g v` as `v`,
-    /// and nothing is spent once his own key has ended it, or
-    /// ended one the window made again.
+    /// that went goes at the `v` that begins it, and nothing is
+    /// spent once his own key has ended it, or ended one the
+    /// window made again.
     #[test]
     fn a_selection_begun_again_ends_what_he_had_not_seen_go() {
         let (quiet, gave) = (TermMode::empty(), [Does::Scroll(Move::Bottom)]);
@@ -361,10 +449,6 @@ mod tests {
         modes.take(&escape, quiet, went);
         let did = modes.take(&letter('o'), quiet, went);
         assert_eq!(did, gave, "o after v and his own Escape");
-        let (mut modes, went) = gone();
-        let again = [letter('g'), letter('v')].map(|key| modes.take(&key, quiet, went));
-        assert_eq!(again, [vec![], vec![Does::Reselect]], "g v");
-        assert_eq!(noted(&modes), [] as [&str; 0], "g v kept the word");
         let (mut modes, went) = gone();
         modes.selected_again(Span::Letters);
         modes.take(&escape, quiet, went);
