@@ -115,27 +115,40 @@ pub(super) fn notes(
              and count nothing."
         ));
     }
-    let (unpriced, dropped) = (&short.unpriced, short.dropped);
-    let named: Vec<String> = unpriced
-        .iter()
-        .take(NAMED)
-        .map(|name| name.chars().take(NAME).collect())
-        .collect();
-    if !named.is_empty() {
-        let more = match unpriced.len() - named.len() {
-            0 => String::new(),
-            more => format!(" and {more} more"),
-        };
+    if !short.unpriced.is_empty() {
         notes.push(format!(
-            "The table has no rate for {}{more}, which counts as nothing.",
-            named.join(", ")
+            "The table has no rate for {}, which counts as nothing.",
+            named(short.unpriced.iter())
         ));
     }
+    let dropped = short.dropped.len();
     if dropped > 0 {
+        // Each holder once, as the list has them, however many of its
+        // disks are dropped: the count is of disks, the names say
+        // where to look.
+        let mut holders: Vec<&String> = Vec::new();
+        for holder in &short.dropped {
+            if !holders.contains(&holder) {
+                holders.push(holder);
+            }
+        }
         notes.push(format!(
             "Disks listed at a size below nothing or over a million GB, which count as \
-             nothing: {dropped}."
+             nothing: {dropped} ({}).",
+            named(holders.into_iter())
         ));
     }
     notes
+}
+
+/// The first [`NAMED`] of `names`, each cut to [`NAME`] characters,
+/// and how many more there are.
+fn named<'a>(names: impl ExactSizeIterator<Item = &'a String>) -> String {
+    let all = names.len();
+    let cut = |name: &String| name.chars().take(NAME).collect::<String>();
+    let said: Vec<String> = names.take(NAMED).map(cut).collect();
+    match all - said.len() {
+        0 => said.join(", "),
+        more => format!("{} and {more} more", said.join(", ")),
+    }
 }

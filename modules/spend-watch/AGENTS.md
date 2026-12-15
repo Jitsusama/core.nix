@@ -244,7 +244,9 @@ feed speaks.
   keeper's word of 15 December). A disk listed at a size below
   nothing, over a million GB or no number is a line gone wrong: the
   price drops it over a disk somebody pays for, so it marks its row
-  and the top whatever its kind, and a note counts such disks. The
+  and the top whatever its kind, and a note counts such disks and
+  names what holds them, a machine by its name and a loose disk as
+  loose, the first eight. The
   row, the top and the notes are said by one answer
   (`Renting::short`, of a machine `short_of`), so none says a rate
   whole that another says short. The keys speak of the table and of

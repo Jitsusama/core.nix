@@ -235,7 +235,7 @@ fn a_disk_of_no_gb_is_not_named_as_unpriced_and_one_out_of_bounds_is_counted() {
         .expect("the sample reads");
         let short = renting().short(&listed);
         let named = short.unpriced.into_iter().collect::<Vec<_>>();
-        (named.join(" "), short.dropped)
+        (named.join(" "), short.dropped.len())
     };
     let sized = |gb: f64| {
         of(
@@ -286,7 +286,7 @@ fn a_size_that_is_no_number_is_out_of_bounds() {
         };
         (disk.counts(), disk.out_of_bounds())
     };
-    let sizes = [
+    let listed = [
         f64::NAN,
         f64::INFINITY,
         f64::NEG_INFINITY,
@@ -295,7 +295,7 @@ fn a_size_that_is_no_number_is_out_of_bounds() {
         MOST_GB,
     ];
     assert_eq!(
-        sizes.map(sized),
+        listed.map(sized),
         [
             (false, true),
             (false, true),

@@ -48,14 +48,22 @@ fn holding(name: &str, kind: &str, gb: f64) -> serde_json::Value {
     listed
 }
 
-/// How many disks rent's note of sizes out of bounds counts, or none
-/// where it says no such note.
-fn counted(rent: &serde_json::Value) -> Option<u64> {
+/// How many disks rent's note of sizes out of bounds counts and what
+/// it names as holding them, or none where it says no such note.
+fn counted(rent: &serde_json::Value) -> Option<(u64, String)> {
     let notes = rent["notes"].as_array()?;
     let notes = notes.iter().filter_map(|note| note.as_str());
-    let counts = notes.filter_map(|note| note.split_once("GB, which count as nothing: "));
-    let mut counts = counts.map(|(_, count)| count.trim_end_matches('.').parse().ok());
-    counts.next()?
+    let mut counts = notes.filter_map(|note| note.split_once("GB, which count as nothing: "));
+    let (_, said) = counts.next()?;
+    let said = said.trim_end_matches('.');
+    let (count, names) = said.split_once(" (").unwrap_or((said, ""));
+    Some((count.parse().ok()?, names.trim_end_matches(')').to_owned()))
+}
+
+/// What [`counted`] answers of `count` disks held by `names`, where
+/// the note is there.
+fn dropped(count: u64, names: &str) -> (u64, String) {
+    (count, names.to_owned())
 }
 
 /// The names of the rows of `rent` that say `unpriced`, a space
@@ -164,11 +172,12 @@ fn a_disk_out_of_bounds_marks_its_rate_short_and_one_of_no_gb_does_not() {
          or in a note, or the top didn't say `false` of it"
     );
     let out = [2_000_000.0, -5.0];
+    let named = Some(dropped(2, "rent-a, rent-b"));
     assert_eq!(
         [of("tape", out), of("fast", out)],
         [
-            (both.clone(), Some(true), (true, Some(2)), Some(4.5)),
-            (both.clone(), Some(true), (false, Some(2)), Some(4.5)),
+            (both.clone(), Some(true), (true, named.clone()), Some(4.5)),
+            (both.clone(), Some(true), (false, named), Some(4.5)),
         ],
         "a disk dropped for a size out of bounds didn't mark its row and the top and \
          be counted in a note, whatever its kind, or a kind with a rate was named \
@@ -210,7 +219,7 @@ fn a_disk_out_of_bounds_is_counted_wherever_it_is_and_marks_its_own_row_alone() 
         (
             "rent-a".to_owned(),
             Some(true),
-            (false, Some(2)),
+            (false, Some(dropped(2, "rent-a, loose rent-w"))),
             [None, Some(0.0)]
         ),
         "a list over an hour old didn't count its disks out of bounds, a machine's \
@@ -223,7 +232,7 @@ fn a_disk_out_of_bounds_is_counted_wherever_it_is_and_marks_its_own_row_alone() 
         (
             String::new(),
             Some(true),
-            (false, Some(1)),
+            (false, Some(dropped(1, "loose rent-w"))),
             [Some(3.5), Some(0.5)]
         ),
         "a loose disk out of bounds beside machines priced whole wasn't counted and \
@@ -239,12 +248,46 @@ fn a_disk_out_of_bounds_is_counted_wherever_it_is_and_marks_its_own_row_alone() 
         (
             "rent-a".to_owned(),
             Some(true),
-            (false, Some(1)),
+            (false, Some(dropped(1, "rent-a"))),
             [Some(4.2), Some(0.0)]
         ),
         "a row holding one disk out of bounds beside one that counts wasn't marked, \
          or the row beside it was, or a disk of no GB of a kind with no rate was \
          named, or the disks that count weren't in the rate"
+    );
+}
+
+// The note that counts the disks dropped for their size named none,
+// so a reader had a count and no way to the lines gone wrong but the
+// samples file itself (round 000472, F5, F19). It names what holds
+// them as the list has them, a machine by its name and a loose disk
+// as loose, each once however many of its disks are dropped, the
+// first eight and no name past forty characters, as the table's own
+// note names what has no rate. The count stays one of disks. The
+// table here takes every name, since a loose disk with none is no
+// thing rented for the work under a table that marks names.
+#[test]
+fn the_note_of_disks_out_of_bounds_names_what_holds_them() {
+    let disk = |name: &str, gb: f64| json!({"name": name, "kind": "fast", "gb": gb});
+    let mut twice = holding("rent-twice", "fast", -1.0);
+    twice["disks"] = json!([disk("", -1.0), disk("", -2.0)]);
+    let long = "rent-".to_owned() + &"x".repeat(60);
+    let mut machines = vec![twice, holding(&long, "fast", -1.0)];
+    machines.extend((0..4).map(|n| holding(&format!("rent-{n}"), "fast", -1.0)));
+    let loose = json!([disk("rent-w", -1.0), disk("", -1.0), disk("rent-z", -1.0)]);
+    let mut table = renting_at(Path::new("/none"));
+    table.named.clear();
+    let rent = said_with(table, (&machines, loose), NOW);
+    let named = format!(
+        "rent-twice, {}, rent-0, rent-1, rent-2, rent-3, loose rent-w, a loose disk and 1 more",
+        &long[..40]
+    );
+    assert_eq!(
+        counted(&rent),
+        Some(dropped(10, &named)),
+        "the note of disks out of bounds didn't count each disk and name what holds \
+         them, each once, a loose one as loose, the first eight and none past forty \
+         characters"
     );
 }
 

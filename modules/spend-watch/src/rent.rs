@@ -71,21 +71,23 @@ pub struct Short {
     /// The shapes of running machines and the kinds of disks the
     /// table has no rate for, which count as nothing.
     pub unpriced: BTreeSet<String>,
-    /// How many disks are of a size out of bounds
-    /// ([`Disk::out_of_bounds`]), dropped whatever their kind.
-    pub dropped: usize,
+    /// What holds each disk of a size out of bounds
+    /// ([`Disk::out_of_bounds`]), dropped whatever its kind: its
+    /// machine's name, or a loose disk as loose by its own, one for
+    /// each such disk as the list has them.
+    pub dropped: Vec<String>,
 }
 
 impl Short {
     /// Whether the rate leaves anything out.
     pub fn any(&self) -> bool {
-        !self.unpriced.is_empty() || self.dropped > 0
+        !self.unpriced.is_empty() || !self.dropped.is_empty()
     }
 
-    /// This with what `other` leaves out too.
+    /// This with what `other` leaves out after it.
     fn and(mut self, other: Self) -> Self {
         self.unpriced.extend(other.unpriced);
-        self.dropped += other.dropped;
+        self.dropped.extend(other.dropped);
         self
     }
 }
@@ -213,11 +215,13 @@ impl Renting {
 
     /// What a rate of `disks` leaves out: the kinds the table has no
     /// rate for, and those dropped for a size out of bounds, of a
-    /// kind with a rate or without.
-    fn short_of_disks(&self, disks: &[Disk]) -> Short {
+    /// kind with a rate or without, each said as held by what
+    /// `holder` names for it.
+    fn short_of_disks(&self, disks: &[Disk], holder: impl Fn(&Disk) -> String) -> Short {
+        let dropped = disks.iter().filter(|disk| disk.out_of_bounds());
         Short {
             unpriced: self.kinds_unpriced(disks).cloned().collect(),
-            dropped: disks.iter().filter(|disk| disk.out_of_bounds()).count(),
+            dropped: dropped.map(holder).collect(),
         }
     }
 
@@ -225,7 +229,7 @@ impl Renting {
     /// where the table has no rate for it, and what a rate of its
     /// disks does, running or not.
     pub fn short_of(&self, machine: &Machine) -> Short {
-        let mut short = self.short_of_disks(&machine.disks);
+        let mut short = self.short_of_disks(&machine.disks, |_| machine.name.clone());
         if machine.runs() && !self.shapes.contains_key(&machine.shape) {
             short.unpriced.insert(machine.shape.clone());
         }
@@ -237,7 +241,14 @@ impl Renting {
     pub fn short(&self, sample: &Sample) -> Short {
         let machines = sample.machines.iter();
         let theirs = machines.map(|machine| self.short_of(machine));
-        theirs.fold(self.short_of_disks(&sample.unattached), Short::and)
+        let loose = self.short_of_disks(&sample.unattached, |disk| {
+            if disk.name.is_empty() {
+                "a loose disk".to_owned()
+            } else {
+                format!("loose {}", disk.name)
+            }
+        });
+        theirs.fold(Short::default(), Short::and).and(loose)
     }
 
     /// What each thing cost over the `seconds` between two samples: half
