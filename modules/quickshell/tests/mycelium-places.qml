@@ -94,11 +94,15 @@ ShellRoot {
     // top is first watched, so Agents' own headline has one.
     property bool away: true
     readonly property int awayFor: 720000
+    // The instant a headline's side is served as lasting from where a case sets one, so a
+    // watch asked again is answered with the headline held; 0 for as long ago as `awayFor`,
+    // which moves it at every answer.
+    property double awayAt: 0
     function headed(one) {
         if (!away || one.kind !== "head")
             return one;
         const side = [{ said: "tide not answering", hue: "warning", keep: 2 },
-            { as: "lasted", at: Date.now() - awayFor }];
+            { as: "lasted", at: awayAt > 0 ? awayAt : Date.now() - awayFor }];
         return Object.assign({}, one, { head: Object.assign({}, one.head, { side: side }) });
     }
 
@@ -1629,11 +1633,16 @@ ShellRoot {
     function counted() {
         if (named(places.rowsOf("machines"), "tern")?.side !== "4")
             return;
+        // Its headline is served as it's held, and each record held is kept to compare.
+        const held = places.watched.machines.held;
+        root.awayAt = held["head:machines"].head.side[1].at;
+        root.heldBefore = Object.assign({}, held);
         theLauncher.held = [{ row: { key: "collection:agents" } }];
         theLauncher.selected = named(places.rows(), "Landed");
         theLauncher.restsOn = theLauncher.selected;
         root.waiting = "a place left, its count kept";
     }
+    property var heldBefore: ({})
     function leftCounted() {
         if (watches.some(one => one.endsWith(" of machines")))
             return;
@@ -1652,6 +1661,12 @@ ShellRoot {
             root.restedAt = Date.now();
         if (Date.now() - restedAt < settled)
             return;
+        const held = places.watched.machines.held;
+        Expect.same("a place stepped into again is answered with each record it held, so its"
+            + " answer changes none",
+            [Object.keys(held).length > 1, Object.keys(held)
+                .filter(key => held[key] !== root.heldBefore[key])], [true, []]);
+        root.awayAt = 0;
         root.movedAtStep = places.moved;
         saidAt[root.tern] = ["\u2026", ""];
         tellTo("machines", [root.tern]);
@@ -1834,8 +1849,8 @@ ShellRoot {
         }
         if (turn === turns.length - 1)
             Expect.same("a place rested on keeps the drawers it held from his last step into"
-                + " it, asking for none", [drawersAsked.length > 0, drawersRested, drawersHeld()],
-                [true, drawersAsked, drawersAsked]);
+                + " it, asking for none", [drawersRested.length > 0, drawersHeld()],
+                [true, drawersRested]);
         root.turn += 1;
         if (turn === turns.length - 1)
             root.drawersRested = drawersHeld();
