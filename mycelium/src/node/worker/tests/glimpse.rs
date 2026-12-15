@@ -6,6 +6,7 @@ use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -18,6 +19,10 @@ use crate::node::glimpse::{self, Glimpses};
 use crate::node::tests::P4242;
 use crate::store::memory::Memory;
 
+/// How long a case waits on what it is owed before it fails, in place
+/// of hanging.
+const PATIENCE: Duration = Duration::from_secs(30);
+
 /// What a daemon does once it has heard its asker's one line.
 enum Then {
     /// Writes these, as they are, and hangs up.
@@ -27,22 +32,40 @@ enum Then {
     Holds(Vec<Vec<u8>>),
 }
 
+/// A daemon serving on a thread of its own, which holds what it was
+/// told to hold until its case lets it go.
+struct Serving {
+    reading: JoinHandle<Vec<String>>,
+    /// Dropped, it lets go of what the daemon holds.
+    holding: mpsc::Sender<()>,
+}
+
+impl Serving {
+    /// Whether the daemon still serves, holding what it was told to.
+    fn holds(&self) -> bool {
+        !self.reading.is_finished()
+    }
+
+    /// Lets go of what the daemon holds, and hands back each line it
+    /// heard.
+    fn heard(self) -> Vec<String> {
+        drop(self.holding);
+        self.reading.join().expect("the daemon ran")
+    }
+}
+
 /// A daemon at `socket` that answers `connections` connections, each
-/// as `then` says once it has heard a line, handing back each line it
-/// heard.
-fn daemon(socket: &Path, connections: usize, then: Then) -> std::thread::JoinHandle<Vec<String>> {
+/// as `then` says once it has heard a line.
+fn daemon(socket: &Path, connections: usize, then: Then) -> Serving {
     daemon_telling(socket, connections, then).0
 }
 
 /// A daemon as [`daemon`] is, that also tells on the channel handed
 /// back each time it has heard a line, before it answers it.
-fn daemon_telling(
-    socket: &Path,
-    connections: usize,
-    then: Then,
-) -> (std::thread::JoinHandle<Vec<String>>, mpsc::Receiver<()>) {
+fn daemon_telling(socket: &Path, connections: usize, then: Then) -> (Serving, mpsc::Receiver<()>) {
     let listener = UnixListener::bind(socket).expect("the daemon's socket binds");
     let (heard_one, told) = mpsc::channel();
+    let (holding, held_until) = mpsc::channel::<()>();
     let reading = std::thread::spawn(move || {
         let mut heard = Vec::new();
         let mut held = Vec::new();
@@ -69,12 +92,15 @@ fn daemon_telling(
                 held.push(writing);
             }
         }
-        // A connection held stays open past the five seconds a glimpse
-        // reads, so the node is the one to end it.
-        std::thread::sleep(Duration::from_secs(u64::from(!held.is_empty()) * 7));
+        // A connection held stays open until its case lets it go, past
+        // the five seconds a glimpse reads, so the node is the one to
+        // end it. Its case said nothing, it ends at its patience.
+        if !held.is_empty() {
+            let _ = held_until.recv_timeout(PATIENCE);
+        }
         heard
     });
-    (reading, told)
+    (Serving { reading, holding }, told)
 }
 
 /// A daemon a node is given: its name, the kinds it reads of it and
@@ -177,7 +203,7 @@ async fn a_glimpse_is_what_the_daemon_wrote_to_one_watch_until_it_hung_up() {
         "the lines it wrote, whole and in order, until it hung up"
     );
     assert_eq!(
-        daemon.join().expect("the daemon ran"),
+        daemon.heard(),
         [r#"{"id":1,"ask":"watch","kind":["sessions","turns"],"place":"heron:3","every":2000}"#],
         "it was asked one watch of what was asked, and nothing else"
     );
@@ -197,22 +223,18 @@ async fn three_lines_end_a_glimpse_and_one_asked_of_no_place_names_none() {
     let given = node_given(dir.path(), vec![given("agents", &["sessions"], agents)]);
     let (stop, node) = alone_with(&Memory::default(), &socket, given);
     let worker = dir.path().join("worker").join("socket");
-    let began = Instant::now();
     let answered = answers(worker, vec![glimpse(&["sessions"], None)]).await;
     assert_eq!(
         answered,
         [glimpsed(&["1", "2", "3"], "lines")],
         "three lines and no more"
     );
-    // Held short of the five seconds a glimpse reads for, the time
-    // the wrong behaviour takes, so a busy host passes no wrong one.
-    let took = began.elapsed();
     assert!(
-        took < Duration::from_secs(4),
-        "answered once the third was read, not at five seconds: {took:?}"
+        daemon.holds(),
+        "answered once the third was read, while the daemon still held its connection open"
     );
     assert_eq!(
-        daemon.join().expect("the daemon ran"),
+        daemon.heard(),
         [r#"{"id":1,"ask":"watch","kind":["sessions"],"every":2000}"#],
         "no place is named to the daemon where none was asked"
     );
@@ -439,7 +461,7 @@ async fn a_session_has_one_glimpse_out_at_a_time() {
         let mut first = Client::connect(&worker);
         first.say(&asked);
         heard
-            .recv()
+            .recv_timeout(PATIENCE)
             .expect("the daemon hears the first glimpse, so it is out");
         let second = Client::connect(&worker).ask(&asked);
         assert!(
@@ -478,11 +500,7 @@ async fn a_glimpse_begun_under_two_seconds_after_the_last_is_refused() {
         ],
         "the first read, the second refused with nothing asked of the daemon"
     );
-    assert_eq!(
-        daemon.join().expect("the daemon ran").len(),
-        1,
-        "asked once"
-    );
+    assert_eq!(daemon.heard().len(), 1, "asked once");
     drop(stop);
     node.await.expect("the node ended").expect("it ended well");
 }

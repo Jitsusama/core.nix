@@ -10418,7 +10418,7 @@ impl<S: Store> Shared<S> {
             holders: Arc::new(fences::Holds::beside(&carries, &hello.realm)),
             // Beside the carries too, its realm's own in the machine's state.
             formed: Arc::new(Formed::beside(&carries, &hello.realm)),
-            biddings: Arc::new(bidding::Biddings::beside(&carries, &hello.realm)),
+            biddings: bidding::kept_beside(&carries, &hello.realm, &asks),
             arrangements: Arc::new(arrangements::Arrangements::beside(&carries, &hello.realm)),
             let_gone: Arc::default(),
             // Beside the carries too, as `mycelium timings` reads them.

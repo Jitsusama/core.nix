@@ -43,15 +43,16 @@ fn a_word_that_isnt_a_power_is_refused_without_asking_the_tv() {
 }
 
 #[test]
-fn the_answer_says_the_device_its_power_and_whether_anything_was_sent() {
+fn the_answer_says_the_device_its_power_and_whether_anything_was_sent_and_heard() {
     let tv = device("Living", &["television"], &[]);
     assert_eq!(
-        powered_answer(&tv, "standby", false),
+        powered_answer(&tv, "on", true, false),
         json!({
             "schema": "net.powered/1",
             "device": "mac:02:00:00:00:00:90",
-            "power": "standby",
-            "sent": false,
+            "power": "on",
+            "sent": true,
+            "heard": false,
         })
     );
 }

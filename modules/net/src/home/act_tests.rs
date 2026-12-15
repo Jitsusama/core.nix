@@ -307,16 +307,26 @@ fn a_rows_power_runs_the_power_line_but_a_standby_the_act_before_left() {
 }
 
 #[test]
-fn what_the_power_line_sent_is_read_from_its_answer_alone() {
-    let answer = |sent: bool| {
-        json!({"schema": "net.powered/1", "device": TELEVISION, "power": "standby", "sent": sent})
-            .to_string()
+fn what_the_power_line_sent_and_heard_is_read_from_its_answer_alone() {
+    let answer = |sent: bool, heard: bool| {
+        json!({
+            "schema": "net.powered/1", "device": TELEVISION, "power": "on",
+            "sent": sent, "heard": heard,
+        })
+        .to_string()
     };
-    assert_eq!(
-        (sent(&answer(true)), sent(&answer(false))),
-        (Ok(true), Ok(false)),
-        "what the power line sent wasn't read from its answer"
-    );
+    // A wake sent to a TV with no address to hear it at is sent, not heard.
+    for (was_sent, was_heard, read) in [
+        (true, true, Some(true)),
+        (true, false, Some(false)),
+        (false, false, None),
+    ] {
+        assert_eq!(
+            sent(&answer(was_sent, was_heard)),
+            Ok(read),
+            "sent {was_sent} and heard {was_heard} weren't read from the power line's answer"
+        );
+    }
     let unread = Err((
         "failed",
         "net couldn't read what its power line said".to_owned(),
@@ -326,6 +336,7 @@ fn what_the_power_line_sent_is_read_from_its_answer_alone() {
         "Living Room went to standby.\n".to_owned(),
         json!({"schema": "net.woken/1", "sent": true}).to_string(),
         json!({"schema": "net.powered/1"}).to_string(),
+        json!({"schema": "net.powered/1", "sent": true}).to_string(),
     ] {
         assert_eq!(
             sent(&said),
@@ -344,7 +355,19 @@ fn set_power(to: &str) -> Value {
 
 #[test]
 fn each_value_a_row_offers_is_an_ask_the_daemon_reads() {
-    let rows = crate::home::rows::rows(&golden(), &Words::launchers());
+    // The TV holds apps.txt's browser, the id with dots in it that an app
+    // row's ask must carry, and has it on screen, so it closes too.
+    let mut house = golden();
+    for device in &mut house.devices {
+        if let Some(television) = device.television.as_mut() {
+            television.apps = vec![ScreenApp {
+                id: "org.tizen.browser".to_owned(),
+                name: "Internet".to_owned(),
+            }];
+            television.app = television.apps.first().cloned();
+        }
+    }
+    let rows = crate::home::rows::rows(&house, &Words::launchers());
     let asks: Vec<&Value> = rows
         .iter()
         .flat_map(|row| row["acts"].as_array().into_iter().flatten())
@@ -355,10 +378,51 @@ fn each_value_a_row_offers_is_an_ask_the_daemon_reads() {
         asks.len() > 20,
         "too few of Home's asks were found to hold: {asks:#?}"
     );
+    for act in ["open", "close"] {
+        assert!(
+            asks.iter().any(|ask| ask["do"] == act),
+            "no row offers an app's {act}: {asks:#?}"
+        );
+    }
     for ask in asks {
         assert!(
             parsed(ask).is_some(),
             "a row offers {ask}, which isn't read"
+        );
+    }
+}
+
+#[test]
+fn an_open_puts_its_app_on_screen_and_a_close_takes_off_only_the_one_there() {
+    let app = |id: &str, name: &str| ScreenApp {
+        id: id.to_owned(),
+        name: name.to_owned(),
+    };
+    let (netflix, youtube) = (
+        app("3201907018807", "Netflix"),
+        app("111299001912", "YouTube"),
+    );
+    let mut television = golden()
+        .devices
+        .into_iter()
+        .find_map(|device| device.television)
+        .expect("the record has a TV");
+    television.apps = vec![netflix.clone(), youtube.clone()];
+    // Each from the TV showing Netflix: an app it has is named as its
+    // apps name it, one it doesn't by its id, and a close of an app
+    // that isn't on screen leaves the one that is.
+    for (asked, open, now) in [
+        ("111299001912", true, Some(youtube)),
+        ("99", true, Some(app("99", "99"))),
+        ("3201907018807", false, None),
+        ("111299001912", false, Some(netflix.clone())),
+    ] {
+        let mut said = television.clone();
+        said.app = Some(netflix.clone());
+        shown(&mut said, asked, open);
+        assert_eq!(
+            said.app, now,
+            "opening ({open}) {asked} left the wrong app on screen"
         );
     }
 }
@@ -394,7 +458,7 @@ fn a_waiting_act_decides_on_the_house_the_act_before_it_left() {
             .iter()
             .find(|device| device.id == TELEVISION)
             .expect("the golden record holds its TV");
-        mended(&served, on, |said| set_to(said, "standby"));
+        mended(&served, on, |said| set_to(said, "standby", true));
         drop(turn);
         // Decided on the house from before the mend, the act would press
         // the power key, which turns the TV on and which no case may do.
@@ -432,7 +496,7 @@ fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() 
         .iter()
         .find(|device| device.id == TELEVISION)
         .expect("the golden record holds its TV");
-    mended(&served, woken, |said| set_to(said, "on"));
+    mended(&served, woken, |said| set_to(said, "on", true));
     let after = rows(&served.house().expect("a round was served"), &words);
     assert_eq!(
         keyed(&after, &power)["side"],
@@ -445,5 +509,15 @@ fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() 
             .to_string()
             .contains(&silent),
         "the woken TV was still said not to answer"
+    );
+    // Sent a wake nobody heard, it stays as silent as the round found it.
+    let served = serving(Some(&asleep));
+    mended(&served, woken, |said| set_to(said, "on", false));
+    let unheard = rows(&served.house().expect("a round was served"), &words);
+    assert!(
+        keyed(&unheard, &format!("row:home:{TELEVISION}"))["side"]
+            .to_string()
+            .contains(&silent),
+        "a TV sent a wake nobody heard was said to answer"
     );
 }
