@@ -23,6 +23,19 @@ function mayBeOpen(change: OwnChange): boolean {
 }
 
 /**
+ * How many of the changes kept as proposed under `quest` in `dir` may
+ * still stand open, as {@link openLeftSaid} reads them; nothing known
+ * where their record is there and can't be read.
+ */
+export function openLeftCount(dir: string, quest: string): number | undefined {
+	try {
+		return ownChanges(dir, quest).filter(mayBeOpen).length;
+	} catch {
+		return undefined;
+	}
+}
+
+/**
  * The one line of the changes kept as proposed under `quest` in `dir`
  * that stood open when last read, or were never read on their host:
  * none where there are none. How one stands is what was last read of
