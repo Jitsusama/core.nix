@@ -51,24 +51,32 @@ in
       '';
     };
 
-    # The same command once more in each boot, after the clock is set:
+    # The same command once more in each boot, after the time target:
     # a boot's activation runs before anything has set the clock, and a
     # commit first met by such a boot would otherwise have no moment
     # until the next switch, which most often brings another commit.
-    # Where the activation kept the line this leaves it as it is. A run
-    # that fails is a failed unit, which a person reads after the boot
-    # where the activation's own words have scrolled away. A switch has
-    # its activation and a set clock, so it doesn't start the unit
-    # again, and a unit that fails can fail no switch.
+    # Where the activation kept the line this leaves it as it is. The
+    # target is a set clock only on a machine that waits there for one;
+    # elsewhere it is the time daemon begun, and the floor is what
+    # stands under the moment.
+    #
+    # A switch starts again every unit its targets want that isn't
+    # running, and ends as failed where any unit stands failed. So the
+    # unit stays as run for the rest of the boot, and ends well
+    # whatever the command says: a line that couldn't be kept is said
+    # in the unit's journal and fails no switch, then or after. A
+    # switch to another commit leaves it be, since that switch's own
+    # activation has run the command with the clock set.
     systemd.services.mycelium-system-since = {
-      description = "Keep when this system first met its commit, once the clock is set";
+      description = "Keep when this system first met its commit, once the time daemon is up";
       wantedBy = [ "multi-user.target" ];
       wants = [ "time-sync.target" ];
       after = [ "time-sync.target" ];
       restartIfChanged = false;
       serviceConfig = {
         Type = "oneshot";
-        ExecStart = keep;
+        RemainAfterExit = true;
+        ExecStart = "-${keep}";
       };
     };
   };
