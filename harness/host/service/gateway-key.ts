@@ -16,9 +16,11 @@
  * restarts. A host told none, with no key in its environment, fails
  * each request saying which setting names one, and asks the config
  * again at the next, until a command it is told prints a key, which
- * it then keeps: a machine given its settings after its host started
- * needs no second restart, and neither does one that named its
- * command wrongly the first time.
+ * it then keeps until the gateway refuses that key, and asks again
+ * then: a machine given its settings after its host started needs no
+ * second restart, and neither does one that named its command
+ * wrongly the first time, whether that one failed or printed
+ * something that was no key.
  *
  * Known wrong: the stamp is still one launcher's cache path. A
  * machine whose launcher keeps none there has no stamp, which is an
@@ -85,7 +87,8 @@ export interface GatewayKeyOptions {
 	/**
 	 * What the config tells now, asked at each resolve of a host that
 	 * was told no command as it started, until one it tells prints a
-	 * key. Without it such a host is told none until it restarts.
+	 * key, and again once the gateway refuses that key. Without it such
+	 * a host is told none until it restarts.
 	 */
 	toldNow?: () => ToldCommand;
 	/** Resolves the cached personal key; defaults to the command told. */
@@ -116,21 +119,20 @@ export function gatewayKey(options: GatewayKeyOptions): GatewayKey {
 			},
 		};
 	}
-	return renewingKey(
-		options.resolve ??
-			resolverOf(
-				{
-					...(options.tokenCommand === undefined
-						? {}
-						: { command: options.tokenCommand }),
-					...(options.untold === undefined ? {} : { untold: options.untold }),
-				},
-				options.toldNow,
-				options.resolveWithinMs ?? RESOLVE_TIMEOUT_MS,
-			),
-		options.stampFile ?? defaultStampFile(options.env),
-		options.now ?? Date.now,
+	const stampFile = options.stampFile ?? defaultStampFile(options.env);
+	const now = options.now ?? Date.now;
+	if (options.resolve) return renewingKey(options.resolve, stampFile, now);
+	const told = resolverOf(
+		{
+			...(options.tokenCommand === undefined
+				? {}
+				: { command: options.tokenCommand }),
+			...(options.untold === undefined ? {} : { untold: options.untold }),
+		},
+		options.toldNow,
+		options.resolveWithinMs ?? RESOLVE_TIMEOUT_MS,
 	);
+	return renewingKey(told.resolve, stampFile, now, told.refused);
 }
 
 /** One resolved key and the stamp it was read beside. */
@@ -143,6 +145,7 @@ function renewingKey(
 	resolve: ResolveKey,
 	stampFile: string,
 	now: () => number,
+	toldRefused?: () => void,
 ): GatewayKey {
 	let held: Held | undefined;
 	let pending: Promise<string> | undefined;
@@ -171,6 +174,7 @@ function renewingKey(
 		},
 		refused() {
 			refusedSince = true;
+			toldRefused?.();
 		},
 	};
 }
@@ -244,19 +248,27 @@ export const NO_TOKEN_COMMAND =
  * key, run as it is written, by no shell. Told no command as it
  * starts, it asks `toldNow` for one at each resolve, keeps the first
  * that prints a key, and until then fails, saying why and what mends
- * it: a command told late and named wrongly is mended in the config
- * alone.
+ * it. What a command prints is no key until the gateway takes it, so
+ * the host asks again once the gateway refuses what a command told
+ * late printed: one named wrongly is mended in the config alone,
+ * whether it failed or printed something else. A command told as the
+ * host started is the host's until it restarts, refused or not.
  */
 function resolverOf(
 	started: ToldCommand,
 	toldNow: (() => ToldCommand) | undefined,
 	withinMs: number,
-): ResolveKey {
+): { readonly resolve: ResolveKey; readonly refused: () => void } {
 	let told = started;
-	// Whether the command is the host's until it restarts: one told as
-	// it started, or one told since that has printed a key.
-	let kept = started.command?.[0] !== undefined || toldNow === undefined;
-	return async () => {
+	const toldAtStart = started.command?.[0] !== undefined;
+	// Whether the command is the host's for now: one told as it
+	// started, or one told since that has printed a key the gateway
+	// hasn't refused.
+	let kept = toldAtStart || toldNow === undefined;
+	const refused = () => {
+		if (!toldAtStart && toldNow !== undefined) kept = false;
+	};
+	const resolve = async () => {
 		if (!kept && toldNow) told = toldNow();
 		const [program, ...words] = told.command ?? [];
 		if (program === undefined) {
@@ -270,6 +282,7 @@ function resolverOf(
 		kept = true;
 		return key;
 	};
+	return { resolve, refused };
 }
 
 /**
@@ -325,11 +338,12 @@ const NOT_PLAIN = /[\p{C}\p{Zl}\p{Zp}]/u;
  * failure may carry it: `undefined` where it said none, and `null`
  * where it said one that is kept back, since it runs past
  * {@link SAID_AT_MOST} characters, holds a character no plain line
- * has ({@link NOT_PLAIN}), or says the `command` back whole: its
- * program's own name with every word after it, in a row, as a usage
- * line does. A command of its program alone has no such line. A line
- * that holds only some of its words is carried: the tool's own cure
- * often names its program's next word.
+ * has ({@link NOT_PLAIN}), or says the `command` back, whole or from
+ * one of its words on: that word's own name with every word after
+ * it, in a row, as a usage line does, of the program or of a program
+ * it runs. A command of its program alone has no such line. A line
+ * that holds only some of its words, or its last alone, is carried:
+ * the tool's own cure often names its program's next word.
  */
 function lastSaid(
 	stderr: string,
@@ -338,9 +352,11 @@ function lastSaid(
 	const last = stderr.trim().split("\n").filter(Boolean).at(-1);
 	const line = last?.replaceAll("\t", " ").trim();
 	if (line === undefined || line === "") return undefined;
-	const [program = "", ...words] = command;
-	const whole = [basename(program), ...words].join(" ");
-	const namesItself = words.length > 0 && line.includes(whole);
+	const namesItself = command.some(
+		(word, from) =>
+			from < command.length - 1 &&
+			line.includes([basename(word), ...command.slice(from + 1)].join(" ")),
+	);
 	const kept =
 		line.length > SAID_AT_MOST || namesItself || NOT_PLAIN.test(line);
 	return kept ? null : line;
@@ -366,7 +382,7 @@ function whyNoKey(
 	const named = `the launcher's command (${command[0]}), which tokenCommand in the workplace section of this machine's package config names,`;
 	if (error?.code === "ENOENT") {
 		const mend = readAgain
-			? "mend the program's name there, which the host reads at its next request, or the host's PATH, and restart the host"
+			? "mend the program's name there, which the host reads at its next request and needs no restart for, or mend the host's PATH and restart the host"
 			: "mend the program's name there or the host's PATH, and restart the host";
 		return `${named} wasn't found by the host; ${mend}`;
 	}
@@ -386,7 +402,7 @@ function whyNoKey(
 		said === undefined
 			? "and said nothing of why"
 			: said === null
-				? "and its last line is kept from here, since it runs long, isn't plain or says the command back whole"
+				? "and its last line is kept from here, since it runs long, isn't plain or says the command's words back"
 				: `saying last: ${said}`;
 	return `${named} ${how} ${why}; run it by hand as the host's user to see`;
 }

@@ -969,8 +969,10 @@ that doesn't read or with one marked `unpriced`, the sum would be short of it an
 none to say; it does too where rent is held and is no reading of now
 and a lent machine, or one that rent last listed, is in the fold, or
 rent then says nothing of which machines are rented: written unread
-or with no hour and listing none, as a watch on hold writes it, or left
-out by a hold that doesn't say it rents nothing. Which of the fold is
+or with no hour and listing none, as a watch on hold writes it; saying
+no moment it was sampled, as a watch yet to sample writes it, or one
+whose last sample is ahead of the clock; or left out by a hold that
+doesn't say it rents nothing. Which of the fold is
 rented is not known there. Rent that summed its hours and listed no
 machine is a list of none however old, and rules out his own. That mark gives way first when the
 row is short of room (`keep` 0, the count's 2 and the cores' 1), since
@@ -1124,7 +1126,10 @@ interface and leaves its list unread, one read before too, until that
 watch says its records again; the receptors' list is held to the same,
 and the journal says each refusal once, by its list's name, until a
 reading between. Records that are no list say nothing of one, as the
-watch itself takes them.
+watch itself takes them. The rule is held of those three lists'
+records alone: a machine's record that says no key is dropped and the
+machines' list still reads, and so is a change with no key, said after
+a list that read.
 Starts is asked of the node five seconds after each answer, or after
 five seconds' wait for one: what it last said, to that poll or to Let
 Them Start, is held through one ask it fails and is no reading after a
@@ -1210,8 +1215,9 @@ from its read. A pass writes no status until it ends, and the
 heartbeat before it may be most of a minute old as it begins, so a
 pass of much over a minute can read as a stop until it does, and so
 does a watch starting, until its first pass. A watch whose passes fail
-goes on beating, and its last collection is vouched for as long. The
-journal says each judgement, stopped and running again, once.
+goes on beating for eleven minutes, and its last collection is vouched
+for as long. The journal says each judgement, stopped and running
+again, once.
 
 Once the watch has stopped, the collection is as one not written to
 every reader of spend: AI Spend and each cell's spend say "…". Rent
