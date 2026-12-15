@@ -560,11 +560,15 @@ areas sharing one would hide one from a reader:
   that a program on the machine that made the room asks, handed to the
   node by its own end of that machine's link. The node tells the seat
   under its own name, names the unit that asked in the reason and the
-  kept line, and carries it on; an asker that is no such end, a room
-  its maker didn't give the quest, a quest a person took back from
+  kept line, and carries it on; an asker that is no such end, a
+  machine its maker's record keeps for no quest (its maker, itself
+  and a name that is no machine's), a quest a person took back from
   that room, a reason the room beside would not take, a strict hold
   and a second session of the quest are each refused before the seat
-  is told.
+  is told. An ask that comes before its maker's word that the
+  machine was given the quest is that word: the node keeps it where
+  that word is kept, 32 machines a quest at the most, asks the
+  machine first, and carries; a word it can't keep carries nothing.
 - `asks_carry.rs`: a carry of a room's seat to a room beside that a
   program on the machine that made both asks of that machine's node,
   with a reason: one frame to the room the seat runs on, naming the

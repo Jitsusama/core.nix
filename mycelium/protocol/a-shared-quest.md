@@ -1169,6 +1169,17 @@ names, 32 a quest; what isn't is logged once a link. A mark that can't
 be taken out or written stops no other, and the log says that what is
 kept isn't as said.
 
+One mark more is written between two such words: where a program on
+the maker asks the machine made to carry its session to a machine the
+record doesn't keep as given the session's quest, the machine made
+keeps that machine as given it (The Socket, `CarryAsked`), since its
+maker asks so only once it gave the quest and may ask before it next
+says which machines it gave. The mark is held to what a `Shares` is:
+a machine's mesh name, never the hearer's own nor its maker's, a
+quest's id, 32 machines a quest, in a record last kept with no fault.
+The maker's next `Shares` is kept whole over it, so a machine it
+leaves out then is taken out.
+
 That end also says what a worker can't judge while its maker is away:
 which machines reach a quest. It judges as it answers a quest asked
 of it ([A Link](a-link.md#a-link), `Hypha`): a quest given, or one under such

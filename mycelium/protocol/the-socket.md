@@ -7790,11 +7790,14 @@ passed over whole as a torn line is; two runs that began in the
 same millisecond read as one; but a session
 gathering that carry still, or one a
 command told and waits on by itself, which outlives the node, may
-then be told a second carry while the first is gathered); and a
-`to` that the machine that
-made this one
-didn't say was given the quest (`siblings/<machine>/<quest>/given`),
-which that machine and this one never are; a quest a person took
+then be told a second carry while the first is gathered); a `to`
+that is this machine, the machine that made it or no machine's
+name, none of which the record of what that machine gave
+(`siblings/<machine>/<quest>/given`) keeps; a `to` that record
+doesn't keep as given the quest where it keeps 32 machines as
+given it, the most it keeps of one quest; a `to` whose mark there
+can't be read or written, which the log alone says why; a quest a
+person took
 back from `to` on this machine and gave there by hand no more
 since, or stopped sharing here, or of which that can't be told,
 since a carry's share step would give it again; a `to` this
@@ -7802,6 +7805,22 @@ node counts as holding the most sessions it holds; and, asked
 last, a session that ran here again after three failed carries of an
 agent's that began within the hour, until the minute its refusal
 says, as an agent's own carry of such a session is refused.
+
+Any other `to` that the record doesn't keep as given the quest is
+kept there as given it, by this asking. The machine that made this
+one asks a carry only to a machine it gave the quest (The Daemon
+Interface, `carry` said with `why`), and what it says of every
+machine it gave its quests comes at its link's own pace, which may
+be a quarter of a second after its asking. The mark is the one
+that word writes, the log
+says `MACHINE keeps TO as given QUEST on the asking of the machine
+that made it, which asks a carry there and hadn't said so here`,
+and what that machine says next is kept whole over it, so a `to`
+it doesn't name then is taken out. So kept, `to` reads as a worker
+machine beside this one and is asked first whether it lets the
+session's arrival, as any is: a `to` the record names for no quest
+reads as none beside, which is why the word is kept and not only
+believed.
 
 Otherwise the node tells the session an ordered carry by
 `node@<machine>`, its own name, which a worker machine beside takes of
