@@ -25,7 +25,6 @@
 
 use serde_json::Value;
 
-use crate::address::shaped;
 use crate::session::Session;
 
 /// The most letters the node lets an address hold (mycelium's
@@ -102,11 +101,13 @@ pub fn of(session: Session<'_>, carried: bool) -> Starter<'_> {
     let asker = asking.filter(other);
     let unbooked = !book.is_null() && booked.is_none_or(|by| !by.is_empty() && !nodes(by));
     let unasked = !read.is_null() && !he && asker.is_none() && !asking.is_some_and(own);
-    // The presence's claim is the session's own writing, so it is held
-    // to this crate's rule of an address, and it stands in for nothing
-    // the node said, nor for the starter of a cell that was carried.
+    // The presence's claim is the session's own writing, which its
+    // reading (`led_by`) holds to this crate's rule of an address,
+    // twelve letters. It stands in for nothing the node said, nor for
+    // the starter of a cell that was carried.
     let claims = !he && !unbooked && !unasked && !carried;
-    let leads = Some(session.led_by()).filter(|by| claims && shaped(by) && !own(by) && !his(by));
+    let leads =
+        Some(session.led_by()).filter(|by| claims && !by.is_empty() && !own(by) && !his(by));
     match booked.filter(other).or(asker).or(leads) {
         Some(by) => Starter::Cell(by),
         None if he => Starter::He,
@@ -170,10 +171,14 @@ mod tests {
         let claimed =
             |by: &str| started(false, |one| one["presence"]["orchestratedBy"] = json!(by));
         assert_eq!(
-            (claimed("REEF02"), claimed(thirteen)),
-            ("REEF02".to_owned(), "nobody".to_owned()),
+            (claimed("REEF02"), claimed(thirteen), claimed("")),
+            (
+                "REEF02".to_owned(),
+                "nobody".to_owned(),
+                "nobody".to_owned()
+            ),
             "what a presence claims is the session's own writing, held to twelve letters \
-             as every address a session says is"
+             as every address a session says is; and one that claims none names nobody"
         );
     }
 
