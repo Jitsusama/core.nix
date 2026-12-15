@@ -3808,14 +3808,15 @@ What each studio round settled, newest first, with the reason.
   within 3 seconds. A reply there stays a letter with no sound, and so
   does any notice the daemon doesn't answer for. A channel the daemon
   hasn't named yet is asked of once more, a round of its naming later,
-  so that post's knock comes half a minute late and not never. The
-  answer now decides a sound, so the daemon's reading is tighter: a
-  few words are a post only where they are the whole of it, and a
-  notice with no words, which only its time could match, isn't asked
-  of. An answer that comes once notices are held takes nothing from
-  the letter the notice had. It's better by this document's own terms
-  because the one test is whether someone is stuck until he answers, and a
-  post that named him is that. With it, what a conversation's next
+  so that post's knock comes half a minute late and not never; one
+  still unnamed then lies silent. The answer now decides a sound, so
+  the daemon's reading is tighter: a few words are a post only where
+  they are the whole of it, and a notice with no words, which only
+  its time could match, isn't asked of. An answer that comes once
+  notices are held takes nothing from the letter the notice had. It's
+  better by this document's own terms because the one test is whether
+  someone is stuck until he answers, and a post that named him is
+  that. With it, what a conversation's next
   notice does for one it takes the place of is mended: it stands for
   an unread mention as well as an unread reply, from when that one
   came and not from its own coming, so a busy channel's later posts
@@ -3835,10 +3836,10 @@ What each studio round settled, newest first, with the reason.
   at each post, as it did before the entry below, until the machine
   lists it; a group's direct message under a title is still read
   as a private channel's, since Slack's daemon knows a group by its
-  people; a post whose notice words a mention or an emoji otherwise
-  than the post holds it may read as a reply; and a channel of the
-  same name in another workspace may answer for one, since the ask
-  names the channel alone.
+  people; a post whose notice words a mention otherwise than the post
+  holds it, as by a name of two words, may read as a reply; and a
+  channel of the same name in another workspace may answer for one,
+  since the ask names the channel alone.
 
 - **Of Slack, only what's to him knocks: a thread's reply lies as a
   letter and makes no sound** (2026-12-15, about 20:33Z, at Joel's word
