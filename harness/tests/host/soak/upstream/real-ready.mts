@@ -21,9 +21,9 @@
  * as where the machine names no base, is said as it is, since moving
  * a key mends none of it; where the whole shell is refused
  * otherwise than the names passed are, as for a key no header
- * carries, its own refusal follows, since that is the one to mend.
- * The
- * stand-in is asked of the whole shell either way: a stand-in it
+ * carries, its own refusal follows, and the sentence says what
+ * mends it: a usable key under a name passed, which the key the
+ * shell holds is not. The stand-in is asked of the whole shell either way: a stand-in it
  * holds is a slip to mend before anything real is started from it.
  */
 import { ownConfig } from "../../../../lib/internal/workplace/own-config.ts";
@@ -36,7 +36,7 @@ const ASKED_OF_PASSED = `This was asked of the variables ${PASSED} names and no 
 
 /** What comes between a refusal of the names passed and the whole shell's other one. */
 const WHOLE_SHELL_OTHERWISE =
-	"Asked of every variable this shell holds it is refused as well, and otherwise, which is the one to mend first:";
+	"Asked of every variable this shell holds it is refused as well, and otherwise, so the key this shell holds is none to move: a usable key under a name passed mends it. The shell's own refusal:";
 
 /** What something thrown says. */
 const saidBy = (thrown: unknown): string =>
