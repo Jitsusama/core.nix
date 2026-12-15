@@ -242,3 +242,42 @@ async fn a_session_whose_start_handed_it_no_seed_is_told_its_askers_hold_and_no_
         "and no word of a seed's hash where the line keeps none: {answer}"
     );
 }
+
+// A relay a machine takes as an agent's keeps which session asked
+// on the relaying node's word, which nothing reads. A session is
+// told who asked, and its
+// record is drawn with who did, only by what its node read for
+// itself or its maker's node said: so of that line a session is
+// told of no asker and its record names none.
+#[tokio::test]
+async fn a_session_an_agents_relay_began_is_told_nothing_of_who_asked() {
+    let relayed = json!({
+        "at": AT, "by": {"Agent": "fence"}, "started_by": null,
+        "relayed_from": "kestrel", "relay_proven": true,
+        "made_by": {"cell": "HERON1"},
+        "asked": {"by": {"cell": "HERON1"}, "at": AT, "words": "0a".repeat(32),
+                  "asker": "01b2"},
+    });
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = worker_machine(dir.path(), None);
+    booked(&machine, relayed, "skiff", "5e551011");
+
+    let answer = told(&machine).await;
+    let own = &answer["Ok"]["StartedOwn"];
+    assert_eq!(
+        own["relayed_from"],
+        json!("kestrel"),
+        "wanted its own start told as the relay it is: {answer}"
+    );
+    assert_eq!(
+        own.get("asked"),
+        None,
+        "wanted nothing told of who asked an agent's relay: {answer}"
+    );
+    let named = machine.starts.named();
+    let drawn = named.of("skiff", "5e551011").expect("its line names it");
+    assert_eq!(
+        drawn.asked_by, None,
+        "wanted its record drawn with no asker of an agent's relay"
+    );
+}
