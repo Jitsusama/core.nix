@@ -18,9 +18,9 @@ its length, each a module of it:
   runs there; one that says no share, holds no session or lends all is
   ranked as lending all; a run that needs cores is never refused for
   the cores kept, and a run sent is counted by the same rule.
-- `emptied.rs`: work asked on a worker that is being emptied goes
-  to no machine of the person's own; it stays on that worker where it
-  says it tolerates the emptying or the worker only would rather not,
-  and is sent to no other where the worker costs nothing or refuses
-  by a key of its own; and work that names a worker itself is held
-  to none.
+- `emptied.rs`: work asked on a cloud machine that is being emptied
+  goes to another cloud machine and to no machine of the person's
+  own; it stays on that worker where it says it tolerates the
+  emptying or the worker only would rather not, and is sent to no
+  other where the worker costs nothing or refuses by a key of its
+  own; and work that names a worker itself is held to none.

@@ -43,6 +43,21 @@ fn asked_on_first(realm: &[Machine], tolerates: &[&str]) -> Option<String> {
     placed(&place(&work, realm)).map(str::to_owned)
 }
 
+// A session on a cloud machine being emptied asks for a start that
+// names no machine. Pinned there it is refused, so the session can
+// begin nothing; it goes to another cloud machine instead.
+#[test]
+fn work_asked_on_a_cloud_worker_being_emptied_goes_to_another_cloud_machine() {
+    let tern = saying(cloud("tern", 40), CORDONED, Effect::Never);
+    let realm = [tern, skiff(), cloud("heron", 20)];
+    assert_eq!(
+        asked_on_first(&realm, &[]).as_deref(),
+        Some("heron"),
+        "work asked on tern while it is emptied stays pinned there, or goes to the person's \
+         own machine"
+    );
+}
+
 // The work was lent a worker, never the person's own machines, so
 // where no other cloud machine is there to take it, it goes nowhere.
 #[test]
