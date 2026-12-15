@@ -658,17 +658,20 @@ describe("a real-model answer, as it comes back", () => {
 		]);
 	});
 
-	// The network's words are no place a key is known to lie, and are
-	// scrubbed and cut to their start all the same, as a refusal's are.
-	it("keeps the key from a cut answer's cause, and hands on its start alone", async () => {
+	// The network's words are no place a key is known to lie: the failure's
+	// and its cause's are both said, scrubbed and cut as a refusal's are.
+	it("keeps the key from a cut answer's failure and its cause, and hands on their start alone", async () => {
 		const key = "tern-osprey-kestrel";
 		const base = "http://127.0.0.1:9";
 		const real = globalThis.fetch;
 		vi.stubGlobal("fetch", async (...told: Parameters<typeof fetch>) => {
-			if (!String(told[0]).startsWith(base)) return real(...told);
-			const words = `reset at ${key} ${"x".repeat(600)}`;
+			// By its whole origin: pi's side may be at a port opening the same.
+			const to = told[0] instanceof Request ? told[0].url : String(told[0]);
+			if (new URL(to).origin !== base) return real(...told);
+			const cause = new Error(`reset at ${key} ${"x".repeat(600)}`);
 			const body = new ReadableStream<Uint8Array>({
-				pull: (controller) => controller.error(new Error(words)),
+				pull: (controller) =>
+					controller.error(new Error(`fell at ${key}`, { cause })),
 			});
 			return new Response(body, { status: 200 });
 		});
@@ -680,12 +683,8 @@ describe("a real-model answer, as it comes back", () => {
 			asked(side.base).then((answer) => answer.text()),
 			"pi's side is cut too",
 		).rejects.toThrow();
-		expect(side.refusals[0]?.said).toBe(
-			`${ANSWER_CUT_OFF} Its stream ended saying: reset at ${KEY_SAID_BACK} ${"x".repeat(600)}`.slice(
-				0,
-				500,
-			),
-		);
+		const whole = `${ANSWER_CUT_OFF} Its stream ended saying: fell at ${KEY_SAID_BACK}: reset at ${KEY_SAID_BACK} ${"x".repeat(600)}`;
+		expect(side.refusals[0]?.said).toBe(whole.slice(0, 500));
 	});
 });
 
