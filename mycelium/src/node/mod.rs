@@ -23992,7 +23992,7 @@ impl<S: Store> Shared<S> {
             no_echo: resumes,
         };
         let (processes, kept) = (self.processes.clone(), self.kept_holds());
-        let command = self.as_declared(&command);
+        let (command, ends) = (self.as_declared(&command), self.tells_end());
         // Through the login shell, each start of it: the holder has only
         // the node's environment, where a woken `pi` wouldn't be found.
         let (unkept, begun) = tokio::task::spawn_blocking(move || {
@@ -24002,7 +24002,7 @@ impl<S: Store> Shared<S> {
                     .and_then(|holder| asker::started_as(&processes, holder));
                 (holder, since)
             };
-            let id = hold::new_id();
+            let (id, told) = (hold::new_id(), (within.as_slice(), command.as_slice()));
             let unkept = tree.as_ref().and_then(|tree| {
                 let error = kept.say_tree(&id, tree).err()?;
                 Some(format!(
@@ -24012,8 +24012,8 @@ impl<S: Store> Shared<S> {
                     tree.name.escape_debug()
                 ))
             });
-            let told = (within.as_slice(), command.as_slice());
-            let held = starter.start_named(id.clone(), &realm, &begins, told, (true, how), reads);
+            let ends = (reads, Some(ends));
+            let held = starter.start_ending(id.clone(), &realm, &begins, told, (true, how), ends);
             if held.is_err() {
                 kept.unsay_tree(&id);
             }

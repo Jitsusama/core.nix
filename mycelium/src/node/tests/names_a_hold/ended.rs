@@ -3,6 +3,9 @@
 //! node started has ended, read of the outcome that holder kept
 //! where it kept one that reads.
 
+use std::os::unix::process::ExitStatusExt;
+use std::process::ExitStatus;
+
 use super::*;
 use crate::hold::outcome;
 
@@ -15,8 +18,8 @@ const TORN: &str = "b70a2c55";
 /// ending as the wait status `raw` says, as the start that begins a
 /// hold is handed to do. The one place these tests ask it.
 fn tells_end(skiff: &Shared<Memory>, held: &str, raw: i32, secs: u64) {
-    _ = (skiff, held, raw, secs);
-    todo!("a node tells its book of no end yet")
+    let (status, after) = (ExitStatus::from_raw(raw), Duration::from_secs(secs));
+    (skiff.tells_end())(held, Some(status), after);
 }
 
 /// How the book's file `book` says the hold `held` ended: on a line

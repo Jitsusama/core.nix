@@ -43,7 +43,7 @@ mod lives;
 mod named;
 mod new_pi;
 
-pub use lives::Began;
+pub use lives::{Began, Ended};
 pub(super) use named::found_asking;
 pub use named::{Named, Naming, Starters};
 pub use new_pi::opens_a_new_pi;
@@ -417,6 +417,10 @@ pub struct Kept {
     /// nothing. Written only where there is one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub session: Vec<String>,
+    /// How the hold it began ended, where that hold ended and no
+    /// session had named it ([`Ended`]). Written only where it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<Ended>,
 }
 
 /// Whether no ask joined a start, so its line says nothing of it.
@@ -815,7 +819,7 @@ impl Starts {
                 if let Ok(start) = serde_json::from_slice::<Kept>(&line) {
                     book.hold(start);
                 } else if let Ok(named) = serde_json::from_slice(&line) {
-                    book.named_back(named);
+                    book.said_back(named);
                 }
             }
         }
@@ -1197,6 +1201,7 @@ impl Starts {
     /// many past its bound, writes it again whole from what `book`
     /// holds.
     fn keep_line(&self, book: &mut Book, start: Kept) {
+        let start = book.ended_early(start);
         let written = serde_json::to_string(&start)
             .map_err(std::io::Error::other)
             .and_then(|line| {
@@ -1890,6 +1895,7 @@ mod tests {
             asked: None,
             unattended: crate::wire::Unattended::Unsaid,
             session: Vec::new(),
+            ended: None,
         }
     }
 

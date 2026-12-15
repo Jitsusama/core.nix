@@ -9,8 +9,9 @@ What `../starts.rs` keeps apart from itself, each a module of it:
   end it and what it sprouted from, and nothing else keeps those, so
   one the bound lets go is held beside it while a session names the
   hold and for a day after it was last started or named.
-- `lives/`: the sessions that name a hold, whether one session asked
-  the start that began another, and the tests of `lives.rs`.
+- `lives/`: the sessions that name a hold, how a hold no session
+  named ended, whether one session asked the start that began
+  another, and the tests of `lives.rs`.
 - `named.rs`: who started each session the book names and what the
   newest start of each named of it, as the book is read for them,
   less each hold more than one living session claims; and what a

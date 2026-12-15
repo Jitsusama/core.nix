@@ -10,6 +10,7 @@ use super::bounded::landed;
 use super::names::present;
 use super::*;
 use crate::hold::outcome::Outcome;
+use crate::node::starts::Ended;
 
 /// The hold these tests end, and one beside it on its machine.
 const LEFT: (&str, &str) = ("tern", "h-left");
@@ -20,16 +21,19 @@ const BESIDE: (&str, &str) = ("tern", "h-beside");
 /// the book of each hold it began that ended. The one place these
 /// tests say it.
 fn ends(starts: &Starts, hold: (&str, &str), after_ms: u64, exit: i32) {
-    _ = (starts, hold, after_ms, exit);
-    todo!("the book is told of no end yet")
+    let ended = Ended {
+        after_ms,
+        exit: Some(exit),
+        signal: None,
+    };
+    starts.ended(hold.0, hold.1, ended);
 }
 
 /// How a hold ended `after` its holder held it, as the book reads it
 /// of the outcome its holder `kept` and of how the holder itself
 /// ended, `status`, and as a line says it.
 fn read(kept: Option<&Outcome>, status: Option<ExitStatus>, after: Duration) -> Value {
-    _ = (kept, status, after);
-    todo!("the book reads no end yet")
+    serde_json::to_value(Ended::read(kept, status, after)).expect("an end")
 }
 
 /// What each start of `hold` that `starts` holds says of how its
