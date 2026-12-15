@@ -300,6 +300,7 @@ fn watched_at(path: &str, band: Band, space: Option<Space>) -> Watched {
         reach: None,
         measured_since: true,
         left: None,
+        read: 0.0,
         unmeasured: super::unmeasured::Failing::default(),
         under: BTreeSet::new(),
         lookups: super::outage::Outage::default(),
@@ -411,7 +412,7 @@ fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
     );
     // Ten of a thousand is the margin: fifty-five free is past the
     // start of critically full and short of leaving it.
-    last.leaves_its_disk(&mut watched, &bands, Some(room(55)));
+    last.leaves_its_disk(&mut watched, &bands, Some((room(55), 7.0)));
     let within = Some((55, Band::CriticallyFull));
     assert_eq!(
         (left(&watched), watched[&1].left_eased()),
@@ -419,10 +420,10 @@ fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
         "a last measure inside the margin left its disk out of critically full, or was \
          left on another disk, or not on each entry of its own"
     );
-    last.leaves_its_disk(&mut watched, &bands, Some(room(65)));
+    last.leaves_its_disk(&mut watched, &bands, Some((room(65), 8.0)));
     // A later pass of the step moves from what the earlier left: from
     // the step's critically full, fifty-five free is inside the margin.
-    last.leaves_its_disk(&mut watched, &bands, Some(room(55)));
+    last.leaves_its_disk(&mut watched, &bands, Some((room(55), 7.0)));
     let eased = Some((55, Band::NearlyFull));
     let stepped = |disk: &Watched| (disk.band, disk.space.map(|space| space.free));
     assert_eq!(
@@ -438,6 +439,12 @@ fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
         ),
         "a pass after one that eased the disk didn't move from the band that one left, or \
          what the step measured was written over"
+    );
+    let read: Vec<_> = watched.values().map(|disk| disk.read).collect();
+    assert_eq!(
+        read,
+        [7.0, 7.0, 0.0],
+        "a pass's last measure isn't kept with when it was made, on its own disk alone"
     );
     let told = |disk: &Watched| disk.as_left().map(|(space, band)| (space.free, band));
     let first = watched.get_mut(&1).unwrap();
@@ -472,6 +479,102 @@ fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
         told(first),
         None,
         "a disk nothing measured is told with a room"
+    );
+}
+
+/// A status row whose room, `free` of a thousand, was read at `read`,
+/// unmeasured since and last at the two moments `failed` gives.
+fn row(free: u64, read: f64, failed: Option<(f64, f64)>) -> super::FilesystemStatus {
+    use super::unmeasured::{Moment, Unmeasured};
+    let unmeasured = failed.map(|(since, last)| Unmeasured {
+        since,
+        why: format!("failed at {last}"),
+        aside: None,
+        last: Moment(last),
+    });
+    super::FilesystemStatus {
+        path: PathBuf::from("/"),
+        band: Band::Healthy,
+        free,
+        total: 1000,
+        size: 1000,
+        used: 1000 - free,
+        forecast: None,
+        fill_per_hour: None,
+        full_at: None,
+        nix_floor: None,
+        floor_at: None,
+        says: String::new(),
+        exhausted: false,
+        waiting: false,
+        held: false,
+        unmeasured,
+        read: Moment(read),
+    }
+}
+
+// A step's write and the beats' are weighed by when each read its
+// room and when each last failed, and the newer word stands. Weighed
+// by when the step began alone, a pass's own last measure gave way
+// to an older beat's failure, and a step's old failure was written
+// over a beat's newer read.
+#[test]
+fn a_steps_word_and_a_beats_are_weighed_by_when_each_read_and_when_each_failed() {
+    let weighed = |mut mine: super::FilesystemStatus, beat: super::FilesystemStatus| {
+        let news = mine.heeds(&beat, 100.0, None);
+        let said = mine.unmeasured.map(|said| (said.since, said.why));
+        (mine.free, said, news)
+    };
+    let why = |last: u32| format!("failed at {last}");
+    assert_eq!(
+        [
+            // A pass's last measure, read after a beat's failure.
+            weighed(row(500, 95.0, None), row(400, 50.0, Some((60.0, 90.0)))),
+            // A beat's failure after the step read, and its read before.
+            weighed(row(500, 70.0, None), row(400, 50.0, Some((60.0, 90.0)))),
+            // A beat's read after the step failed.
+            weighed(row(500, 5.0, Some((10.0, 40.0))), row(400, 50.0, None)),
+            // A step's failure after a beat read since its outage began.
+            weighed(row(500, 5.0, Some((10.0, 70.0))), row(400, 50.0, None)),
+            // An outage both found, with no read between.
+            weighed(
+                row(500, 5.0, Some((30.0, 70.0))),
+                row(400, 5.0, Some((20.0, 60.0)))
+            ),
+            // One a beat read in the midst of, and found again after.
+            weighed(
+                row(500, 5.0, Some((10.0, 70.0))),
+                row(400, 50.0, Some((55.0, 80.0)))
+            ),
+        ],
+        [
+            (500, None, true),
+            (500, Some((60.0, why(90))), false),
+            (400, None, false),
+            (400, Some((70.0, why(70))), true),
+            (500, Some((20.0, why(70))), false),
+            (400, Some((55.0, why(80))), false),
+        ],
+        "a step's word and a beat's aren't weighed by when each row's room was read \
+         and when its last measure failed: its free room, since when and why it is \
+         unmeasured, and whether the two differ on that"
+    );
+}
+
+// A row that takes a beat's worse band says no longer that its last
+// pass found nothing left: that pass ran in the milder band.
+#[test]
+fn a_row_that_takes_a_beats_worse_band_no_longer_says_its_pass_found_nothing_left() {
+    let mut mine = row(500, 5.0, None);
+    mine.exhausted = true;
+    let mut beat = row(40, 50.0, Some((60.0, 90.0)));
+    beat.band = Band::CriticallyFull;
+    mine.heeds(&beat, 100.0, None);
+    assert_eq!(
+        (mine.band, mine.free, mine.exhausted),
+        (Band::CriticallyFull, 40, false),
+        "a row didn't take the worse band and the room a beat read after its own, or \
+         says still that a pass found nothing left there"
     );
 }
 

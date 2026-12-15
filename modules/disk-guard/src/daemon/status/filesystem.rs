@@ -3,7 +3,7 @@
 //! is near 800 lines.
 
 use super::super::held_off;
-use super::super::unmeasured::{Aside, Unmeasured};
+use super::super::unmeasured::{Aside, Moment, Unmeasured};
 use crate::band::{Band, Space, Thresholds};
 use crate::decide::Fill;
 use crate::state::paths::shown;
@@ -56,6 +56,10 @@ pub struct FilesystemStatus {
     /// of a full disk was taken back by a failing device.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unmeasured: Option<Unmeasured>,
+    /// When its room was read, by a step's measure, a pass's last or
+    /// a beat's: a step's write and the beats' are weighed by it.
+    #[serde(skip)]
+    pub read: Moment,
 }
 
 impl FilesystemStatus {
@@ -95,6 +99,7 @@ impl FilesystemStatus {
         }
         self.waiting = held_off(self.held, band);
         self.band = band;
+        self.read = Moment(now);
         self.free = space.free;
         self.total = space.total;
         self.size = space.total;
@@ -122,8 +127,13 @@ impl FilesystemStatus {
             Some(said) => (said.since, said.aside),
             None => (now, Some(self.ahead_at(now))),
         };
-        let why = error.to_string();
-        self.last_seen(Unmeasured { since, why, aside });
+        let (why, last) = (error.to_string(), Moment(now));
+        self.last_seen(Unmeasured {
+            since,
+            why,
+            aside,
+            last,
+        });
         self.says = crate::words::filesystem(&self.told(now), home);
     }
 
@@ -138,37 +148,75 @@ impl FilesystemStatus {
     }
 
     /// Takes what the beats since the last step's write left of it in
-    /// `beaten`, for a step that measured at `stepped` to write, and
-    /// answers whether the two differ on whether it can be measured,
-    /// which is news. A beat's failure after the step began is kept,
-    /// with the room the beats last measured: a step writes as its
-    /// pass ends, hours after it measured, and said the disk measured
-    /// that no beat could. An outage both found is as old as the
-    /// first to find it, or a step failing after a beat dated it anew
-    /// beside a room older than that. A step's own failure stands as
-    /// the step holds it, whatever a beat read since: neither row
-    /// says when its room was read, only when the step began.
+    /// `beaten`, for a step to write at `now`, and answers whether
+    /// the two differ on whether it can be measured, which is news.
+    /// The newer word stands, each way, by when each row's room was
+    /// read and when its last measure failed. A beat's failure after
+    /// this one's room was read is kept: a step writes as its pass
+    /// ends, hours after it measured, and said the disk measured that
+    /// no beat could; the pass's own last measure, read after that
+    /// failure, stands as measured. A step's failure gives way to a
+    /// beat that read after it, and where it stands after a beat
+    /// read, its outage begins at that failure: said as the step
+    /// holds it, it was dated before a measure that read. An outage
+    /// both found with no read between is as old as the first to
+    /// find it. The room is the one read last, whoever read it.
     pub(in crate::daemon) fn heeds(
         &mut self,
         beaten: &FilesystemStatus,
-        stepped: f64,
+        now: f64,
         home: Option<&Path>,
     ) -> bool {
-        match (&mut self.unmeasured, &beaten.unmeasured) {
-            (Some(mine), Some(beat)) => {
-                mine.since = mine.since.min(beat.since);
-                mine.aside.clone_from(&beat.aside);
-            }
-            (None, Some(beat)) if beat.since > stepped => {
-                (self.band, self.free) = (beaten.band, beaten.free);
-                (self.total, self.size, self.used) = (beaten.total, beaten.size, beaten.used);
+        let newer = beaten.read.0 > self.read.0;
+        match (self.unmeasured.take(), &beaten.unmeasured) {
+            (None, Some(beat)) if beat.last.0 > self.read.0 => {
+                if newer {
+                    self.takes_room(beaten);
+                }
                 self.last_seen(beat.clone());
-                self.waiting = held_off(self.held, self.band);
-                self.says = crate::words::filesystem(&self.told(stepped), home);
             }
-            _ => {}
+            (Some(mine), None) if beaten.read.0 > mine.last.0 => {
+                self.takes_room(beaten);
+                (self.forecast, self.fill_per_hour) = (beaten.forecast, beaten.fill_per_hour);
+                (self.full_at, self.floor_at) = (beaten.full_at, beaten.floor_at);
+            }
+            (Some(mut mine), beat) => {
+                if newer {
+                    self.takes_room(beaten);
+                }
+                // A read between two failures ends the first's outage.
+                let read_since = beaten.read.0 > mine.since;
+                match beat {
+                    Some(beat) => {
+                        let first = mine.since.min(beat.since);
+                        mine.since = if read_since { beat.since } else { first };
+                        mine.aside.clone_from(&beat.aside);
+                        if beat.last.0 > mine.last.0 {
+                            mine.why.clone_from(&beat.why);
+                            mine.last = beat.last;
+                        }
+                    }
+                    None if read_since => mine.since = mine.last.0,
+                    None => {}
+                }
+                self.unmeasured = Some(mine);
+            }
+            (None, _) => {}
         }
+        self.waiting = held_off(self.held, self.band);
+        self.says = crate::words::filesystem(&self.told(now), home);
         self.unmeasured.is_some() != beaten.unmeasured.is_some()
+    }
+
+    /// Takes the band and the room `beaten` read since this one's
+    /// were read, as a measure moves them: a worse band's pass
+    /// hasn't run yet, so it hasn't found nothing left.
+    fn takes_room(&mut self, beaten: &FilesystemStatus) {
+        if beaten.band > self.band {
+            self.exhausted = false;
+        }
+        (self.band, self.free, self.read) = (beaten.band, beaten.free, beaten.read);
+        (self.total, self.size, self.used) = (beaten.total, beaten.size, beaten.used);
     }
 
     /// Says it as `unmeasured`, held as it was last measured. What it

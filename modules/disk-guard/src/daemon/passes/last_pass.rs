@@ -140,14 +140,14 @@ impl LastPass {
         &self,
         watched: &mut BTreeMap<u64, Watched>,
         bands: &Bands,
-        left: Option<Space>,
+        left: Option<(Space, f64)>,
     ) {
         for disk in watched.values_mut().filter(|disk| disk.path == self.path) {
             disk.measured_since = false;
-            if let Some(space) = left {
+            if let Some((space, at)) = left {
                 let was = disk.left.map_or(disk.band, |(_, band)| band);
                 let band = Thresholds::new(bands, space.total).band(&space, was);
-                disk.left = Some((space, band));
+                (disk.left, disk.read) = (Some((space, band)), at);
             }
         }
     }

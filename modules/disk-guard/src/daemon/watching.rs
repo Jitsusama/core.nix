@@ -184,6 +184,7 @@ impl Guard {
                     reach: None,
                     measured_since: false,
                     left: None,
+                    read: 0.0,
                     unmeasured: super::unmeasured::Failing::default(),
                     under: BTreeSet::new(),
                     lookups: super::outage::Outage::default(),

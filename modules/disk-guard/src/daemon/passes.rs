@@ -659,7 +659,9 @@ impl Guard {
             say!("disk-guard: journalling a pass: {error}");
         }
         let last = LastPass::of(&report, began, path, end, failing).gave_way(way.as_ref());
-        self.remember(last, report.space);
+        // On the step's clock, as its measure is, so the two compare.
+        let ended = tick.wall + since.elapsed().as_secs_f64();
+        self.remember(last, report.space.map(|space| (space, ended)));
         // After the pass's own line, and told of rather than returned when
         // refused, as a full disk's journal does: the pass has done its
         // work, so they cost it neither its record nor the rest of the step.
@@ -670,8 +672,9 @@ impl Guard {
     /// Keeps `last` as the last pass, at work no longer, and as the one
     /// that failed where it did; a later pass on that disk that freed
     /// some, or found it better than filling, ends what failed. Its
-    /// disk is left as `left`, the last measure the pass made, found it.
-    fn remember(&mut self, last: LastPass, left: Option<Space>) {
+    /// disk is left as `left`, the last measure the pass made, found
+    /// it, and when the pass ended.
+    fn remember(&mut self, last: LastPass, left: Option<(Space, f64)>) {
         self.started.remove(&last.path);
         last.leaves_its_disk(&mut self.watched, &self.config.bands, left);
         self.failed = last.leaves(self.failed.take());

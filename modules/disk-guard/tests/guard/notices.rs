@@ -15,6 +15,7 @@ pub(crate) fn status(bands: &[(&str, Band, u64)], last: Option<LastPass>) -> Sta
                 waiting: false,
                 held: false,
                 unmeasured: None,
+                read: disk_guard::daemon::Moment::default(),
                 path: PathBuf::from(path),
                 band,
                 free: free * GIB,

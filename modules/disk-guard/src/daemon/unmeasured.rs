@@ -8,6 +8,19 @@ use crate::band::{Band, Space};
 use crate::clock::Tick;
 use std::io;
 
+/// A moment a status row keeps to weigh a step's word against a
+/// beat's, in wall seconds: when its room was read, or when its last
+/// measure failed. It moves at every step and at every beat and is
+/// never news, so two rows that differ in it alone are equal.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Moment(pub f64);
+
+impl PartialEq for Moment {
+    fn eq(&self, _: &Moment) -> bool {
+        true
+    }
+}
+
 /// A disk as unmeasured, as the status file says it while no measure
 /// of it reads, a step's or a beat's: since when, in wall seconds, and
 /// why its last measure failed. Its room and its band are as last
@@ -21,6 +34,9 @@ pub struct Unmeasured {
     /// sets any aside: each works its own out afresh.
     #[serde(skip)]
     pub aside: Option<Aside>,
+    /// When its last measure failed, which a read since outlives.
+    #[serde(skip)]
+    pub last: Moment,
 }
 
 /// How a disk filled, as its status row said before a beat couldn't
@@ -84,6 +100,7 @@ impl Watched {
             since,
             why: why.clone(),
             aside: None,
+            last: Moment(tick.wall),
         });
         let path = self.path.display();
         // A pass's last measure is a measure too; a disk nothing has
@@ -109,6 +126,7 @@ impl Watched {
     /// Takes a step's measure of it that read at `tick`, and says so
     /// once it has read on for a minute after one that failed.
     fn measures(&mut self, tick: &Tick) {
+        self.read = tick.wall;
         self.unmeasured.said = None;
         if let Some(over) = self.unmeasured.outage.read(tick) {
             say!(

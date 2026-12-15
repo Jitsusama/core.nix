@@ -3,6 +3,7 @@
 
 use super::asked::mark;
 pub use super::passes::LastPass;
+use super::unmeasured::Moment;
 use super::{Guard, Why, ending, held_off, wall_now};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
@@ -166,6 +167,8 @@ impl Status {
             .map(|filesystem| filesystem.told(stepped))
             .collect();
         self.says = crate::words::machine(&rooms, home);
+        // Worked out from each disk's band, which a beat's word moves.
+        self.notice = crate::notices::standing(self);
         differs
     }
 }
@@ -494,6 +497,7 @@ impl Guard {
                     held: self.writers_held && self.unpassed(&watched.path),
                     waiting: false,
                     unmeasured: None,
+                    read: Moment(watched.read),
                 };
                 if let Some(unmeasured) = unmeasured {
                     status.last_seen(unmeasured);
