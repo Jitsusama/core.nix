@@ -122,16 +122,21 @@ impl<Out: Write> Window<Out> {
 
     /// Says of the cell just shown that it was shown from outside,
     /// where that is how it came and the line says nothing else of
-    /// it, as what its session asks of him. What he was typing as
-    /// it came was meant for the cell before it, so it is nobody's
-    /// to its end, as at a cell a window opened on unnamed.
-    pub(in crate::window) fn says_it_came_from_outside(&mut self) {
+    /// it, as what its session asks of him. Where it came as the
+    /// window `turned` from a session that ended, the line says
+    /// which ended and this after it: the cell is none the window
+    /// was turning to. What he was typing as it came was meant for
+    /// the cell before it, so it is nobody's to its end, as at a
+    /// cell a window opened on unnamed.
+    pub(in crate::window) fn says_it_came_from_outside(&mut self, turned: bool) {
         if self.by != By::Outside {
             return;
         }
         self.modes.opened_unnamed(Instant::now());
-        if self.modes.note.is_none() {
-            self.modes.note = Some(vec![SHOWN.to_owned()]);
+        match &mut self.modes.note {
+            Some(ended) if turned => ended.push(SHOWN.to_owned()),
+            Some(_) => {}
+            None => self.modes.note = Some(vec![SHOWN.to_owned()]),
         }
     }
 }
