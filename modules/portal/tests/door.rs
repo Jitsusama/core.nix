@@ -156,13 +156,19 @@ fn its_line_tells_a_door_whose_window_said_nothing_from_no_door_at_all() {
 /// the node at `socket`, with what it says of itself sent to the
 /// socket `journal` under its runtime folder, as Joel runs it.
 fn started(home: &Folder, socket: &Path) -> Joined {
-    started_carrying(home, socket, None)
+    begun(home, socket, &[])
 }
 
-/// Starts it as [`started`] does, its own process carrying the
-/// name `mark` of a session's where one is given, as a portal a
+/// Starts it as [`started`] does, `with` these options before the
+/// cell it names.
+fn begun(home: &Folder, socket: &Path, with: &[&str]) -> Joined {
+    begun_carrying(home, socket, with, None)
+}
+
+/// Starts it as [`begun`] does, its own process carrying the name
+/// `mark` of a session's where one is given, as a portal a
 /// session's command began does.
-fn started_carrying(home: &Folder, socket: &Path, mark: Option<&str>) -> Joined {
+fn begun_carrying(home: &Folder, socket: &Path, with: &[&str], mark: Option<&str>) -> Joined {
     let runtime = home.0.join("run");
     let tools = home.0.join("bin");
     std::fs::create_dir(&tools).expect("a folder for the stand-ins");
@@ -201,9 +207,10 @@ fn started_carrying(home: &Folder, socket: &Path, mark: Option<&str>) -> Joined 
         PORTAL,
         "--socket",
         &socket.display().to_string(),
-        "gate",
     ]
     .into_iter()
+    .chain(with.iter().copied())
+    .chain(["gate"])
     .map(str::to_owned)
     .collect();
     // Set after each of a session's names is taken off, and before
@@ -324,7 +331,7 @@ fn a_portal_whose_own_process_carries_a_session_s_name_says_so_once_as_it_starts
         .set_read_timeout(Some(Duration::from_millis(100)))
         .expect("a wait that ends");
     let mark = A_SESSION_S[1];
-    let _portal = started_carrying(&home, &node.socket, Some(mark));
+    let _portal = begun_carrying(&home, &node.socket, &[], Some(mark));
     let mut entries = Vec::new();
     let mut entry = vec![0; 64 * 1024];
     let started = Timed::start();
@@ -352,6 +359,56 @@ fn a_portal_whose_own_process_carries_a_session_s_name_says_so_once_as_it_starts
     }
     let times = entries.iter().filter(|entry| entry.starts_with(&said));
     assert_eq!(times.count(), 1, "{said:?} once: it journalled {entries:?}");
+}
+
+// A show asked of a portal that still waited for its cell was let
+// go, and its caller told so at once however often it asked again:
+// his launcher's Go To on a cell whose window was still coming.
+#[test]
+fn a_portal_still_waiting_for_its_cell_keeps_the_show_its_door_is_asked_for() {
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "echo the held cell; cat"]});
+    let node = start(json!([]), session);
+    let home = Folder::new();
+    let runtime = home.0.join("run");
+    std::fs::create_dir(&runtime).expect("a runtime folder");
+    let _portal = begun(&home, &node.socket, &["--wait"]);
+    let waited = Timed::start();
+    // Its door is there before its cell is.
+    let door = loop {
+        assert!(
+            waited.within(PATIENCE),
+            "no door of a portal that waits: it {}",
+            waited.said(PATIENCE)
+        );
+        let doors = std::fs::read_dir(runtime.join("portal/door")).ok();
+        let door = doors.and_then(|mut doors| doors.next()?.ok());
+        if let Some(door) = door {
+            break door.file_name().to_string_lossy().into_owned();
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let caller = {
+        let runtime = runtime.clone();
+        std::thread::spawn(move || asks(&runtime, &["--to", &door, "GATE01"], None))
+    };
+    // One let go is told so at once: this one is held still as
+    // its cell comes to the node.
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(
+        !caller.is_finished(),
+        "a show asked of a wait was answered before its cell was there"
+    );
+    let gate = cell("GATE01", "\u{3c0} - Gate on a Room - core.nix", "quiet");
+    node.say
+        .send(json!({"changed": [gate]}))
+        .expect("the stand-in hears");
+    let (_, code, said) = caller.join().expect("its caller ends");
+    assert!(
+        !said.contains("let the ask go unheard"),
+        "a show asked of a wait was let go: {said}"
+    );
+    assert_eq!(code, Some(0), "its caller wasn't told it is shown: {said}");
 }
 
 /// A portal begun on the gate, against a node standing in that

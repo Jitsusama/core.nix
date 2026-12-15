@@ -144,8 +144,8 @@ fn named(address: &str) -> String {
 fn unheard(address: &str) -> String {
     let cell = named(address);
     format!(
-        "this window let the show of {cell} go unanswered, as one that is ending or has no \
-         cell open yet does; list the kind \"window\" to find one that runs, or ask again"
+        "this window let the show of {cell} go unanswered, as one that is ending does; list \
+         the kind \"window\" to find one that runs, or ask again"
     )
 }
 
