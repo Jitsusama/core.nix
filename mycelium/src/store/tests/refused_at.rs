@@ -16,10 +16,9 @@ use super::removed::folders;
 use crate::store::{Store, memory};
 
 /// When `store` says the refusal it keeps of `machine`'s link was
-/// kept. A stand-in that says none, for a store that answers no
-/// such time.
-fn refused_at(_store: &impl Store, _machine: &str) -> Option<i64> {
-    None
+/// kept.
+fn refused_at(store: &impl Store, machine: &str) -> Option<i64> {
+    store.link_refused_at(machine)
 }
 
 /// Now, in whole seconds since the epoch.
@@ -47,16 +46,16 @@ fn written(path: &Path, at: SystemTime) {
 }
 
 /// `at`, a file's time, in whole seconds since the epoch, as the
-/// folders say one. A stand-in that says none, for folders that
-/// say no such count.
-fn whole_seconds(_at: SystemTime) -> Option<i64> {
-    None
+/// folders say one.
+fn whole_seconds(at: SystemTime) -> Option<i64> {
+    crate::store::folders::links::whole_seconds(at)
 }
 
 /// Dates the refusal the fake keeps of `machine`'s link as kept at
-/// `at`. A stand-in that dates nothing, for a fake that keeps no
-/// such time.
-fn fake_dated(_store: &memory::Memory, _machine: &str, _at: i64) {}
+/// `at`.
+fn fake_dated(store: &memory::Memory, machine: &str, at: i64) {
+    store.date_refusal(machine, at);
+}
 
 /// Says aloud that the leg `of` a case judged nothing, where this
 /// system's clock builds no time so far off: past what a test's run

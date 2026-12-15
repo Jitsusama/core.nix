@@ -48,6 +48,7 @@ use crate::link::tally::Tally;
 mod gone;
 mod held;
 mod laid;
+pub(super) mod links;
 mod listed;
 mod rows;
 
@@ -873,15 +874,6 @@ impl Folders {
             Err(rustix::io::Errno::WOULDBLOCK) => Ok(None),
             Err(error) => Err(error.into()),
         }
-    }
-
-    /// When each link with `machine` kept here ended, oldest first; none
-    /// for a machine whose name isn't safe as a file's, or never ended.
-    fn ended_at(&self, machine: &str) -> Vec<i64> {
-        safe(machine)
-            .ok()
-            .and_then(|name| read(&self.claims.join(format!("{name}.ended"))))
-            .unwrap_or_default()
     }
 
     /// Each presence in the folder, as [`Self::presence_records`] reads it.
@@ -2418,6 +2410,10 @@ impl Store for Folders {
 
     fn link_refused(&self, machine: &str) -> Option<String> {
         read(&self.claims.join(format!("{}.refused", safe(machine).ok()?)))
+    }
+
+    fn link_refused_at(&self, machine: &str) -> Option<i64> {
+        self.refused_at(machine)
     }
 
     fn link_admitted(&self, machine: &str) -> io::Result<()> {
