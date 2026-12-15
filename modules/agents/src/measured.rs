@@ -595,7 +595,7 @@ mod tests {
             Vec::<&str>::new(),
             "a path into a field matches no change, so its moving is never told"
         );
-        for read in ["cpu", "room", "state", "health", "firmware"] {
+        for read in ["cpu", "room", "state", "health", "firmware", "link"] {
             assert!(SHOWN.contains(&read), "{read} moves what a place says");
         }
     }

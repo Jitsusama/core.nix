@@ -112,7 +112,7 @@ leads its `side` with the same two items, its line as it last stood.
 | `machine/<name>`        | one machine's page                                              | while stepped in      |
 | `machine/<name>/networks` | the networks it feeds                                         | while stepped in      |
 | `machine/<name>/machines` | the machines it links to                                      | while stepped in      |
-| `health`                | the nine checks, in order                                       | while Health shows    |
+| `health`                | the ten checks, in order                                        | while Health shows    |
 | `footprint`             | the whole's footprint                                           | while Footprint shows |
 | `footprint/machines`    | the footprint by machine                                        | while stepped in      |
 | `footprint/disk`        | what holds disk                                                 | while stepped in      |
@@ -1295,8 +1295,8 @@ back is made then though nothing more is heard.
 
 ## Health
 
-Nine rows of kind `check`, in this order always: Cells, Machines, Queue,
-Receptors, Starts, Carried, Budgets, Spec, Asked For, each by the name
+Ten rows of kind `check`, in this order always: Cells, Machines, Links,
+Queue, Receptors, Starts, Carried, Budgets, Spec, Asked For, each by the name
 of the place it opens. Each has `held.health`, one of `good`, `watch` or
 `bad`, by the judgement of the program that already judges it and never
 a second rule, and steps in to the place that holds what it judges.
@@ -1315,12 +1315,25 @@ say two things of them. That well is the cells' list's to say: before
 its watch has answered, none in it is not none held, and Machines
 reads "…" over machines out of reach; an ill is said all the same.
 
-Links is no check. The node says a link's state by its machine's
-readiness and nothing else, so a link down is a machine out of reach,
-which Machines judges, and a check of links could never be ill; a
-machine's links are read on its page. It returns as a check the day a
-link has a fact of its own on its machine's record: how often it ended
-in the last day, and why its last was refused.
+Links reads the node's own word of its link with each other machine,
+`link` on that machine's record: `dropped_last_day`, how many links
+with it dropped in the last day, and `refused`, where a refusal stands
+under its name. It says "all up" or how many are down ("2 down"), a
+link being down where its machine is out of reach; then how many of
+those machines refused the node ("1 refused"); then how many links
+dropped in the day ("3 dropped today"), each left out at none. A link
+down is a machine out of reach, which Machines judges, so Links is
+`watch` only where a machine out of reach has a refusal standing: the
+node tried and was turned away. A refusal on a machine in reach weighs
+nothing, since any end can say a name, and drops alone are said and
+are no ill. It steps in to `machines`. A node from before the word
+says `link` of no machine, and Links is unread there, as it is while
+the node is away; unread it holds "all well" back from nothing, since
+such a node would never say it. A machine's page says the same two
+facts under its Health, of every machine but the node's own: Link
+Drops ("2 today", "none", or "…" where its record says no `link`) and
+Link Refused, the moment the refusal was kept, a row there only while
+one stands, and "…" where no moment was kept of it.
 
 A check whose source is silent, too old to be a reading of now, or not
 on this machine has `held.health` `unread`, says "…" in `muted`, and is

@@ -48,7 +48,7 @@ pub const PLACE: &str = "health";
 /// The thing of the vocabulary that names and marks Health.
 const THING: &str = "agents:health";
 
-/// The nine checks, in their order, each with the thing of the
+/// The ten checks, in their order, each with the thing of the
 /// vocabulary that names it, since a check goes by the name of the place
 /// it opens, and the thing whose mark it wears unread: the place it
 /// judges, as the words mark that place. A tick says well, and a well
@@ -814,7 +814,7 @@ mod tests {
                 "spec",
                 "asked"
             ],
-            "nine checks, in the one order, whatever reads"
+            "ten checks, in the one order, whatever reads"
         );
         let spec = check(&made, "spec");
         assert_eq!(spec["side"], json!([{"said": "\u{2026}"}]));
