@@ -82,8 +82,8 @@ struct Stood {
     socket: PathBuf,
     /// What keeps whom he spoke to.
     asks: Arc<asks::Asks>,
-    /// Held so what the answers tell the daemon's loop has a hearer.
-    _heard: mpsc::Receiver<Heard>,
+    /// What the answers tell the daemon's loop.
+    heard: mpsc::Receiver<Heard>,
 }
 
 /// The daemon's socket stood up under `name`, with `shell` saying whose
@@ -126,7 +126,7 @@ fn stood(name: &str, shell: Option<Shell>) -> Stood {
         node,
         socket,
         asks,
-        _heard: heard,
+        heard,
     }
 }
 
@@ -324,4 +324,65 @@ fn the_daemons_socket_steers_an_act_it_cant_prove_pressed_and_marks_none() {
         json!({"machine": "here"}),
         "steered, and refused nothing: {answer}"
     );
+}
+
+/// One ask on the daemon's socket, from a connection of its own, and
+/// its answer.
+fn asked_alone(socket: &Path, ask: &Value) -> Value {
+    let mut asking = UnixStream::connect(socket).expect("the daemon takes a connection");
+    writeln!(asking, "{ask}").expect("the ask is sent");
+    let mut line = String::new();
+    BufReader::new(&asking)
+        .read_line(&mut line)
+        .expect("an answer");
+    serde_json::from_str(&line).expect("one line of JSON")
+}
+
+/// What the daemon's loop was last told of the screen's sharing since
+/// it was last asked here, none where it was told nothing of it.
+fn sharing_told(heard: &mpsc::Receiver<Heard>) -> Option<bool> {
+    heard
+        .try_iter()
+        .filter_map(|heard| match heard {
+            Heard::Sharing(sharing) => Some(sharing),
+            _ => None,
+        })
+        .last()
+}
+
+/// The screen is held shared on the daemon's socket until who said so
+/// takes it back: an ask that says neither is read as shared, and each
+/// word is answered with what the screen is taken as and told the loop.
+/// Every ask here is this one process's, so that another's word takes
+/// back nothing is the rule's own cases' to hold (peered.rs).
+#[test]
+fn the_daemons_socket_holds_the_screen_shared_until_its_sayer_takes_it_back() {
+    let Stood {
+        folder,
+        socket,
+        heard,
+        ..
+    } = stood(
+        "sharing-said",
+        Some(|_| Err(agents::asker::REFUSED.to_string())),
+    );
+    let asks = [
+        (json!({"id": 1, "ask": "sharing"}), true),
+        (json!({"id": 2, "ask": "sharing", "sharing": false}), false),
+        (json!({"id": 3, "ask": "sharing", "sharing": true}), true),
+        (json!({"id": 4, "ask": "sharing", "sharing": true}), true),
+        (json!({"id": 5, "ask": "sharing", "sharing": false}), false),
+    ];
+    let answered: Vec<(Value, Option<bool>)> = asks
+        .iter()
+        .map(|(ask, _)| (asked_alone(&socket, ask), sharing_told(&heard)))
+        .collect();
+    let _ = std::fs::remove_dir_all(&folder);
+    for ((ask, shared), (answer, told)) in asks.iter().zip(&answered) {
+        assert_eq!(
+            (&answer["sharing"], *told),
+            (&json!(shared), Some(*shared)),
+            "{ask} is answered and told the loop as {shared}: {answer}"
+        );
+    }
 }

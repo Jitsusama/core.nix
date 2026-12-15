@@ -23,11 +23,13 @@
 //! watch is held, which the journal is told once. Why the headlines
 //! aren't read, a watch not held, one held and never answered, or one
 //! answered whose reading stands no longer, is said in the journal
-//! once for each cause and once as cadence answers or reads again,
-//! since both checks say the same "…" whatever the cause. A reading
-//! that stopped standing stays no reading until cadence reads its
-//! place again, so a clock set back and come forward brings no old
-//! count back.
+//! once for each cause and once as cadence answers or the place has a
+//! reading again, since both checks say the same "…" whatever the
+//! cause. A reading that stopped standing stays no reading until the
+//! place has another that stands, one cadence read since or one it
+//! served ahead of this clock that the clock has reached, each with a
+//! journal word of its own; so a clock set back and come forward
+//! brings no old count back.
 //!
 //! Long because its cases are two thirds of it: each way a watch ends
 //! is replayed, some against a stand-in cadence on a socket of its own.
@@ -57,7 +59,7 @@ const LINE: usize = 1 << 20;
 /// cadence-spec answers a watch at once with what it holds, so one that
 /// took the watch and says nothing is stuck, as one systemd holds the
 /// socket for and can't start.
-const UNANSWERED: u32 = 2;
+pub const UNANSWERED: u32 = 2;
 
 /// For how long a headline told is a reading of now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -142,6 +144,25 @@ const REREAD: &str = "is read again";
 /// The same, where the reading was served ahead of this clock and no
 /// answer of cadence's marks the moment it came to stand.
 const REACHED: &str = "stands again, this clock having reached the second its reading was made";
+
+/// How the journal ends its word of a reading found run out: the
+/// place is held unread until it has one that stands.
+const HELD: &str = "so Health holds it unread until it has a reading again";
+
+/// The same of a reading a place held unread was served ahead of this
+/// clock, which the clock then passed with no pace inside its span.
+const PASSED: &str = "a reading this clock passed whole, so Health still holds it unread";
+
+/// How a reading that `stands` no longer came to: its last second
+/// and the second it is, or that none came with its headline.
+fn ended(stands: Stands, now_ms: i64) -> String {
+    if let Stands::Span { until, .. } = stands {
+        let now = now_ms / 1000;
+        format!("stood until second {until} and it is second {now}")
+    } else {
+        "came with no reading".to_owned()
+    }
+}
 
 /// What the follower tells its hearer.
 #[derive(Debug, PartialEq)]
@@ -427,6 +448,11 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
                     }
                 } else if !self.ran_out_on(place, &served) && served.ran_out(now_ms) {
                     self.keeps(place, &served);
+                    // Cadence's own unread is its word, and needs none.
+                    if served.read() {
+                        let why = ended(served.stands, now_ms);
+                        self.notes(place, &format!("{why}, {PASSED}"));
+                    }
                 }
                 continue;
             }
@@ -434,17 +460,8 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
                 continue;
             }
             self.spent.push((place, served.stands));
-            let why = if let Stands::Span { until, .. } = served.stands {
-                let now = now_ms / 1000;
-                format!("stood until second {until} and it is second {now}")
-            } else {
-                "came with no reading".to_owned()
-            };
-            let socket = self.socket.display();
-            (self.journal)(&format!(
-                "agents: cadence's headline of {place} at {socket} {why}, so Health holds \
-                 it unread until cadence reads it again"
-            ));
+            let why = ended(served.stands, now_ms);
+            self.notes(place, &format!("{why}, {HELD}"));
             // One served with no reading was told as none already.
             let told = served.stands != Stands::Never;
             let stands = Stands::Never;
@@ -454,6 +471,14 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
             }
         }
         true
+    }
+
+    /// Tells the journal `what` of `place`'s headline.
+    fn notes(&mut self, place: &str, what: &str) {
+        let socket = self.socket.display();
+        (self.journal)(&format!(
+            "agents: cadence's headline of {place} at {socket} {what}"
+        ));
     }
 
     /// Whether `served` is one of the readings `place` was found run
@@ -492,10 +517,7 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
             return false;
         }
         self.spent.retain(|(spent, _)| *spent != place);
-        let socket = self.socket.display();
-        (self.journal)(&format!(
-            "agents: cadence's headline of {place} at {socket} {how}"
-        ));
+        self.notes(place, how);
         true
     }
 
@@ -1430,7 +1452,7 @@ mod tests {
             ends(&noted),
             [
                 "stood until second 900 and it is second 901, so Health holds it unread \
-                 until cadence reads it again",
+                 until it has a reading again",
                 "is read again"
             ],
             "the journal is told once as a reading runs out and once as cadence reads \
@@ -1496,8 +1518,8 @@ mod tests {
             ends(&noted),
             [
                 "stood until second 600 and it is second 640, so Health holds it unread \
-                 until cadence reads it again",
-                "came with no reading, so Health holds it unread until cadence reads it \
+                 until it has a reading again",
+                "came with no reading, so Health holds it unread until it has a reading \
                  again"
             ],
             "each place is said once, by its own cause, not again at the watch after, \
@@ -1604,7 +1626,7 @@ mod tests {
             "Spec's new reading runs out in its turn and is told so once, and Asked \
              For's, held all along, isn't told again"
         );
-        let unread = "so Health holds it unread until cadence reads it again";
+        let unread = "so Health holds it unread until it has a reading again";
         let noted = noted.into_inner();
         assert_eq!(
             of_places(&noted),
@@ -1665,10 +1687,10 @@ mod tests {
             ends(&noted.into_inner()),
             [
                 "stood until second 600 and it is second 640, so Health holds it unread \
-                 until cadence reads it again",
+                 until it has a reading again",
                 "stands again, this clock having reached the second its reading was made"
             ],
-            "and the journal says it read again, once"
+            "and the journal says the clock reached it, once"
         );
     }
 
@@ -1706,9 +1728,15 @@ mod tests {
             "the place stays unread: that span's count is an old one by then"
         );
         assert_eq!(
-            noted.into_inner().len(),
-            1,
-            "and the journal has the one lapse"
+            ends(&noted.into_inner()),
+            [
+                "stood until second 600 and it is second 640, so Health holds it unread \
+                 until it has a reading again",
+                "stood until second 1100 and it is second 1101, a reading this clock \
+                 passed whole, so Health still holds it unread"
+            ],
+            "and the journal says which reading was passed, once, so its last word of \
+             the place names the seconds that hold it"
         );
     }
 
@@ -1745,7 +1773,10 @@ mod tests {
             reading.spent, newest,
             "the ninth pushes Asked For's oldest out, and never Spec's one"
         );
-        // One of the eight served again, the clock set back into it.
+        // One of the eight served again while it stands run out.
+        assert_eq!(reading.reread("asked", of(395)), none(395));
+        assert_eq!(reading.spent, newest, "one kept already isn't kept twice");
+        // And again, the clock set back into it.
         SET.set(395_000);
         assert_eq!(
             [
@@ -1755,7 +1786,7 @@ mod tests {
             [none(395), none(395)],
             "a kept one is the old count it was, though it stands by the clock"
         );
-        assert_eq!(reading.spent, newest, "and isn't kept twice");
+        assert_eq!(reading.spent, newest, "and it stays the one kept");
         drop(reading);
         let (said, noted) = kept;
         assert_eq!(

@@ -261,13 +261,6 @@ fn own(
     kept: PathBuf,
 ) -> Answers {
     Arc::new(move |said, pressed| {
-        // The shell says whether the screen is shared, as Quiet.qml knows
-        // it from niri's casts, so no amount is served while it is.
-        if said["ask"] == "sharing" {
-            let sharing = said["sharing"].as_bool().unwrap_or(false);
-            let _ = told.send(Heard::Sharing(sharing));
-            return Some(json!({"sharing": sharing}));
-        }
         // What Joel says of the sessions to reopen: Not Now on the last
         // boot's, or Forget on one of them.
         if said["ask"] == "put-off" {

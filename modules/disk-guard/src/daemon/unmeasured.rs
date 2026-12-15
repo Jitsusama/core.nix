@@ -8,14 +8,30 @@ use crate::band::{Band, Space};
 use crate::clock::Tick;
 use std::io;
 
-/// A disk as unmeasured, as the status file says it while no step can
-/// measure it: since when, in wall seconds, and why its last measure
-/// failed. Its room and its band are as last measured before then,
-/// or as a pass asked for since left them.
+/// A disk as unmeasured, as the status file says it while no measure
+/// of it reads, a step's or a beat's: since when, in wall seconds, and
+/// why its last measure failed. Its room and its band are as last
+/// measured before then, or as a pass asked for since left them.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Unmeasured {
     pub since: f64,
     pub why: String,
+    /// What a beat that couldn't measure it set aside of how it
+    /// filled, for the beat that measures it again to say. No step
+    /// sets any aside: each works its own out afresh.
+    #[serde(skip)]
+    pub aside: Option<Aside>,
+}
+
+/// How a disk filled, as its status row said before a beat couldn't
+/// measure it: its fill an hour, and when its next band starts, when
+/// it is full and when it reaches Nix's floor, each in wall seconds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Aside {
+    pub(super) fill_per_hour: Option<f64>,
+    pub(super) next_at: Option<f64>,
+    pub(super) full_at: Option<f64>,
+    pub(super) floor_at: Option<f64>,
 }
 
 /// The measure of a disk as one that fails.
@@ -61,6 +77,7 @@ impl Watched {
         self.unmeasured.said = Some(Unmeasured {
             since,
             why: why.clone(),
+            aside: None,
         });
         let path = self.path.display();
         // A pass's last measure is a measure too; a disk nothing has

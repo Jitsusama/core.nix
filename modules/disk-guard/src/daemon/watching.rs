@@ -50,15 +50,16 @@ fn still_at(at: &Path, device: u64) -> bool {
 impl Watched {
     /// Says of the folders on it at `tick` that one can't be looked
     /// up, `unfound` naming the first with why, as that begins and a
-    /// day on, and once every one has been found for a minute: held
-    /// with a measure that reads, the disk looks as any other, and
-    /// nothing else says its folders went unread.
+    /// day on, and once none has failed for a minute, which a folder
+    /// that went brings as one found does: held with a measure that
+    /// reads, the disk looks as any other, and nothing else says its
+    /// folders went unread.
     fn looked_up(&mut self, tick: &Tick, unfound: Option<&str>) {
         let disk = self.path.display();
         let Some(why) = unfound else {
             if let Some(over) = self.lookups.read(tick) {
                 say!(
-                    "disk-guard: the folders on {disk} are looked up again: {}",
+                    "disk-guard: looking up the folders on {disk} fails no longer: {}",
                     lasted(&over, "step")
                 );
             }
@@ -84,7 +85,9 @@ impl Watched {
     /// is gone. A warning as those were, since it goes with something
     /// failing, and one who reads the warnings would end on a disk
     /// that stays. It is named by where it was watched: another disk
-    /// may answer there, and be watched there, by now.
+    /// may answer there, and be watched there, by now. What failed is
+    /// said as still open, not as why it went: a folder removed takes
+    /// its disk as a device lost does.
     fn goes(&mut self) {
         let unfound = self.lookups.ends();
         let unfound = unfound.map(|over| {
@@ -94,7 +97,8 @@ impl Watched {
         let said: Vec<String> = unfound.into_iter().chain(self.went_unmeasured()).collect();
         if !said.is_empty() {
             say!(
-                "{WARNING_LEVEL}disk-guard: the disk watched at {} is watched no longer: {}",
+                "{WARNING_LEVEL}disk-guard: the disk watched at {} is watched no longer, \
+                 with failures still open: {}",
                 self.path.display(),
                 said.join("; ")
             );

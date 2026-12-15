@@ -4389,6 +4389,7 @@ fn a_fresh_measure_moves_the_band_a_status_shows() {
         unmeasured: Some(disk_guard::daemon::Unmeasured {
             since: 1800.0,
             why: "no room read".to_owned(),
+            aside: None,
         }),
         ..filling_disk()
     };
