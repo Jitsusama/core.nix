@@ -67,7 +67,14 @@ feed speaks.
   unnamed and may have spent. Any other value, as no key, tells a
   reader no more than the spans do. A file without the key says
   nothing of how far back it names: an older watch's, or a watch on
-  hold's, which read nothing. Spend is
+  hold's, which read nothing. `machinesRead` names the machines whose
+  logs this watch reads, by the config's names: this machine's (its
+  `machine`, or else its host name), then each brought here. A name
+  there says where the watch looks and not that it read: a brought
+  folder that is empty or stale is named all the same, and the names
+  are the config's, which a reader must hold against its own name for
+  a session's machine. A watch on hold, and an older one, leave the
+  key out. Spend is
   kept by the clock hour, so the last hour is this
   hour's whole and the part of the hour before that sixty minutes reach
   into, as though that hour were spent evenly, and is said as about. It
