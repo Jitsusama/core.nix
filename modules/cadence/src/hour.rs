@@ -1207,6 +1207,7 @@ fn gather(
     all.extend(measures::unlocked(&core, checkouts, now, BUMPS, fetched));
     all.extend(measures::commit_to_merge(&card_text, NET_RULES));
     let health = text(&state_home.join(CODE_HEALTH));
+    let health = measures::written::read(&health, &core_log, state_home, now);
     all.extend(measures::clean(&health));
     all.extend(measures::clean_age(&health, now));
     all.extend(measures::clean_left_out(&health));
