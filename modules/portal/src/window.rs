@@ -657,7 +657,7 @@ impl<Out: Write> Window<Out> {
         self.reads_newer();
         // A join that ended with its session ends the window after
         // all where the buffer asked for in its place didn't open:
-        // the node refused it, its join failed or Escape left it.
+        // the node refused it or its join failed. Escape leaves it.
         let ended = match ended {
             Ok(None) if self.opening.is_none() => Ok(self.gone.take().map(|(went, ..)| went)),
             ended => ended,

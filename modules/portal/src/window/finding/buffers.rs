@@ -80,6 +80,10 @@ fn figure(said: &str) -> Option<u32> {
     figures.then(|| said.parse().unwrap_or(u32::MAX))
 }
 
+/// What the line says Escape does as a cell opens: it leaves the
+/// open, whichever cell the window is left on.
+pub(super) const ESC: &str = "Esc leaves it";
+
 impl<Out: Write> Window<Out> {
     /// Does what a key or a command asked of the buffers, or of the
     /// cells a buffer is made from.
@@ -741,19 +745,31 @@ impl<Out: Write> Window<Out> {
         if self.opening.is_some() {
             let cant = said.first().copied().unwrap_or_default();
             let why = said.get(1..).unwrap_or_default();
-            let turned = [cant, opening.as_str(), self.esc()];
+            let turned = [cant, opening.as_str(), ESC];
             self.modes.stand(&[&turned[..], why].concat());
         }
     }
 
-    /// What the line says Escape does as a cell opens. It leaves
-    /// the open, and a window whose session ended closes where the
-    /// buffer asked for in its place is left.
-    pub(super) fn esc(&self) -> &'static str {
-        match self.gone {
-            Some(_) => "Esc closes the window",
-            None => "Esc leaves it",
-        }
+    /// Leaves a turn from a session that ended, as Escape does
+    /// while the buffer turned to opens: the open is called off
+    /// and a turn held for its node is asked for no more. The
+    /// window stays on the cell whose session ended with the keys
+    /// its own, as his editor keeps a terminal's buffer whose job
+    /// ended, and the line says which ended, as it would have over
+    /// the buffer turned to. Whether a turn was left: with none
+    /// under way the key is none of this. Escape there closed the
+    /// window with every buffer it held, where it closes nothing
+    /// else of his.
+    pub(super) fn leaves_the_turn(&mut self) -> bool {
+        let Some((_, says, _)) = self.gone.take() else {
+            return false;
+        };
+        self.opening = None;
+        self.rejoins.lets_go();
+        self.buffers.unwants();
+        let says: Vec<&str> = says.iter().map(String::as_str).collect();
+        self.modes.stand(&says);
+        true
     }
 
     /// Says a note on the line and leaves the keys whose they are.
