@@ -21,6 +21,7 @@ import QtQuick
 import "Expect.js" as Expect
 import "launcher" as Launcher
 import "launcher/Mycelium.js" as Mycelium
+import "launcher/Showing.js" as Showing
 
 ShellRoot {
     id: root
@@ -91,14 +92,41 @@ ShellRoot {
     // What a row says at its side in a watch's whole answer where a case sets it, and in a
     // telling straight after that answer, "" for none: the unread mark and then its
     // count, as the daemon says a figure it reads only once the place is watched. By the
-    // record's key, `[first, then]`.
+    // record's key, `[first, then]`. Spec is served without its step, so it's drawn as
+    // served, until a case has the launcher's own row lent for it. A row saying the mark
+    // is served as the daemon serves one unread: under another mark, muted, with no graph
+    // and no note. One saying a count wears a note, and a graph where the seam serves it
+    // none, so each row has every part to lose.
     readonly property var saidAt: ({})
+    readonly property var wornUnread: ({ glyph: "agent", hue: "muted" })
+    readonly property var wornRead: ({ graph: { shape: "bar", values: [0.5], warn: false },
+            note: "as counted" })
+    function readRow(key) {
+        return Object.assign({}, wornRead, record(key).row);
+    }
     function saying(key) {
         const one = record(key);
         const side = { side: [{ said: saidAt[key][0] }] };
-        return Object.assign({}, one, {
-            row: Object.assign({}, one.row, side, one.row.place === "mycelium" ? {} : { acts: [] })
-        });
+        const stepped = one.row.place === "mycelium" || waits?.lent === true;
+        const row = Object.assign(readRow(key), side, stepped ? {} : { acts: [] });
+        if (saidAt[key][0] === "\u2026") {
+            delete row.graph;
+            delete row.note;
+            Object.assign(row, wornUnread);
+        }
+        return Object.assign({}, one, { row: row });
+    }
+    // What a row wears beside its side, as one line: its mark, its hue, its graph's shape
+    // and its note. `lookServed` is the waiting row's as the stand-in serves it read, and
+    // `lookUnread` its look served unread.
+    function lookOf(glyph, hue, graph, note) {
+        return [glyph, hue, graph?.shape ?? "no graph", note || "no note"].join(" ");
+    }
+    readonly property string lookUnread: lookOf(Theme.glyph[wornUnread.glyph], wornUnread.hue,
+        null, "")
+    function lookServed() {
+        const row = readRow(waits.key);
+        return lookOf(Theme.glyph[row.glyph], row.hue, row.graph, row.note);
     }
     // What the daemon tells straight after its whole answer to the watch of `ask`.
     function toldAfter(ask) {
@@ -113,13 +141,18 @@ ShellRoot {
     // The rows whose unread side is watched waiting (launcher/FirstRead.js): Health at the
     // top, watched again as the launcher is shut and opened, which is the blink he saw at
     // each opening of Agents; and Spec in Health, watched again as Health is left for the
-    // machine's page and stepped into. Each is read as Agents hears its place: the top by
-    // a binding to its rows, and a place a step holds as `moved` moves, never by a signal
-    // of the place's own that the launcher doesn't listen to.
+    // machine's page and stepped into, first drawn as served and then as the launcher's
+    // own row lent in its stead, which says the side served where its own would stand
+    // (MyceliumPlaces.qml's lentRow): Health's page is where he steps next, and its counts
+    // come as late as the top's (B3QV1X, 2026-12-15). Each is read as Agents hears its
+    // place: the top by a binding to its rows, and a place a step holds as `moved` moves,
+    // never by a signal of the place's own that the launcher doesn't listen to.
     readonly property var waiters: [
-        { key: "row:mycelium:health", name: "Health", watch: "row+head of mycelium", top: true },
-        { key: "row:health:spec", name: "Spec", watch: "row+head of health", top: false }
+        { key: "row:mycelium:health", name: "Health", as: "Health", top: true },
+        { key: "row:health:spec", name: "Spec", as: "Spec", top: false },
+        { key: "row:health:spec", name: "Spec", as: "Spec lent", top: false, lent: true }
     ]
+    readonly property var watchOf: waits?.top ? "row+head of mycelium" : "row+head of health"
     property int waiter: -1
     readonly property var waits: waiters[waiter] ?? null
     readonly property var topRows: waits?.top ? places.rows() : []
@@ -153,25 +186,31 @@ ShellRoot {
     }
 
     // The row's place is watched afresh, its watch answering the row with a count.
+    property int lentBefore: 0
     function waitBegins(at) {
         root.waiter = at;
+        root.lentBefore = lends.length;
         saidAt[waits.key] = ["257", ""];
         again("a figure at the side");
     }
 
     // What the row drew at its side each time its place was heard, and when: `[side,
-    // whether it waits, at]`, one said again left out. A row made apart from the list
-    // while the list's own waits, as a door's page is, is read once beside it.
+    // whether it waits, at]`, one said again left out. Whether it waits is read as a
+    // terminal's show reads it (Showing.js's stillRead), so the row made here is the one
+    // that rule is held to, and a waiting side it couldn't tell fails these cases. A row
+    // made apart from the list while the list's own waits, as a door's page is, is read
+    // once beside it.
     readonly property var drew: []
     property string apart: ""
     function sideRead() {
         if (waits === null)
             return;
         const row = named(waits.top ? places.rows() : places.rowsOf("health"), waits.name);
-        const read = [row?.side ?? null, row?.sideWaits === true];
+        const read = [row?.side ?? null, Showing.stillRead([], [row])];
+        const look = lookOf(row?.glyph, row?.hue, row?.graph, row?.note);
         const last = drew[drew.length - 1];
-        if (last === undefined || last[0] !== read[0] || last[1] !== read[1])
-            drew.push(read.concat([Date.now()]));
+        if (last === undefined || last[0] !== read[0] || last[1] !== read[1] || last[3] !== look)
+            drew.push(read.concat([Date.now(), look]));
         const ready = places.watched.health;
         if (read[1] && !waits.top && apart === "")
             root.apart = String(ready.thing(ready.served(waits.key), waits.key, {})?.side);
@@ -180,6 +219,12 @@ ShellRoot {
     function sides() {
         return [drew.map(one => one[0]).filter((side, at, all) => side !== all[at - 1]),
             drew.some(one => one[1])];
+    }
+    // Each look it wore in turn, and each it wore while its side waited.
+    function looks() {
+        const turns = all => all.filter((look, at) => look !== all[at - 1]);
+        return [turns(drew.map(one => one[3])),
+            turns(drew.filter(one => one[1]).map(one => one[3]))];
     }
     // The row's place watched no more, the launcher shut for the top and Health left for
     // the machine's page, and watched again once its watch has ended, a case then waiting
@@ -196,7 +241,7 @@ ShellRoot {
         theLauncher.held = stoodAt([{ row: places.stepping("machine/heron") }]);
     }
     function watchedAgain() {
-        if (watching().includes(waits.watch))
+        if (watching().includes(watchOf))
             return;
         root.waiting = root.afterAgain;
         theLauncher.open = true;
@@ -217,9 +262,11 @@ ShellRoot {
     function figureSoon() {
         if (drew[drew.length - 1]?.[0] !== "19+")
             return;
-        Expect.same(`${waits.name} keeps the side it last drew through an unread first answer,`
+        Expect.same(`${waits.as} keeps the side it last drew through an unread first answer,`
             + " and its figure is drawn as if first, the mark never",
             sides(), [["257", "19+"], true]);
+        Expect.same(`and ${waits.as} wears its mark, hue, graph and note throughout, the unread`
+            + " row's never drawn", looks(), [[lookServed()], [lookServed()]]);
         saidAt[waits.key] = ["\u2026", ""];
         again("the mark, no figure come");
     }
@@ -233,12 +280,21 @@ ShellRoot {
     function markStands() {
         if (drew[drew.length - 1]?.[0] !== "\u2026")
             return;
-        Expect.same(`with no figure ${waits.name}'s last stands for the wait, then the mark does`,
-            sides(), [["19+", "\u2026"], true]);
+        Expect.same(`with no figure the last of ${waits.as} stands for the wait, then the mark`
+            + " does", sides(), [["19+", "\u2026"], true]);
+        Expect.same(`and ${waits.as} wears what it wore for the wait, then the unread row's`
+            + " whole", looks(), [[lookServed(), lookUnread], [lookServed()]]);
         const kept = drew.find(one => one[1])[2];
         const marked = drew[drew.length - 1][2];
         Expect.expect("and the mark is drawn no sooner than the wait",
             marked - kept >= root.waited, `${marked - kept} ms after the side kept`);
+        if (waits.lent) {
+            const read = named(places.rowsOf("health"), waits.name);
+            const asked = lends.slice(root.lentBefore);
+            Expect.expect("and the row read was the launcher's own, asked for in these cases",
+                asked.includes("{\"own\":\"spec\"}") && read.key === root.spec.key,
+                `${read.key}, lent ${asked}`);
+        }
         delete saidAt[waits.key];
         if (waiter + 1 < waiters.length) {
             waitBegins(waiter + 1);
@@ -420,6 +476,15 @@ ShellRoot {
         verbs: () => [theAgents.thing({ key: "landing", name: "A Landing" })]
     })
 
+    // The launcher's own row for Spec, lent in the stead of Health's only while a case has
+    // it so, so every other case reads that row as served.
+    readonly property var spec: theAgents.member({
+        key: "agents:spec",
+        name: "Spec",
+        glyph: Theme.glyph.agent,
+        verbs: () => [theAgents.thing({ key: "breach", name: "A Breach" })]
+    })
+
     // Code's row for a repository, made again as the repository moves.
     property var repository: theAgents.member({
         key: "code:kelp",
@@ -465,6 +530,7 @@ ShellRoot {
         lent: ours => {
             root.lends.push(JSON.stringify(ours));
             return ours.own === "landed" ? root.landed
+                : ours.own === "spec" && root.waits?.lent === true ? root.spec
                 : ours.repository === "github:joel/kelp" ? root.repository : null;
         }
         leads: row => row.held?.act === root.reopensAll
@@ -568,6 +634,19 @@ ShellRoot {
         Expect.same("one the launcher holds no row for stands as served and steps nowhere",
             [spend.side, spend.watches === undefined, !spend.verbs],
             ["$612 today \u00b7 as usual \u00b7 Week 84%", true, true]);
+        // Start New Work is served its step alone and this launcher lends no row for it,
+        // so it's left with no act: a line, as any served row with none is, where it alone
+        // wore its hue and Return on it shut the launcher.
+        const start = named(rows, "Start New Work");
+        Expect.same("one it holds no row for, left with no act, is a line whose Return holds"
+            + " still", [start.idle, start.still, start.stillWhy, typeof start.run, !start.verbs],
+            [true, true, "nothing more here", "undefined", true]);
+        // AI Spend is left with its drawer's step, which the launcher steps into from no
+        // row, so it has no act either; its drawer still shows beside it.
+        Expect.same("one left with its drawer's step alone is a line too, its drawer kept",
+            [spend.idle, spend.still, typeof spend.drawer], [true, true, "function"]);
+        Expect.same("a row with no act and rows under it is no line",
+            [places.lineOf(null, { verbs: () => [] }), places.lineOf(null, {}).idle], [{}, true]);
         Expect.same("Home's record, as the daemon says it",
             [places.summary.said, places.summary.waits, places.summary.side.length],
             ["1 answer \u00b7 3 of 12 moving \u00b7 $214 today", true, 3]);
@@ -749,8 +828,9 @@ ShellRoot {
             [traffic?.still, traffic?.stillWhy, typeof traffic?.run, footprint.still],
             [true, "nothing more here", "undefined", undefined]);
         const quest = named(named(rows, "Work").verbs(), "Quest");
-        Expect.same("a figure whose place the launcher holds none for copies",
-            [quest.figure, quest.watches === undefined], [true, true]);
+        Expect.same("a figure whose place the launcher holds none for copies, so it's no line",
+            [quest.figure, quest.watches === undefined, quest.idle, quest.still],
+            [true, true, undefined, undefined]);
         const repository = named(named(rows, "Work").verbs(), "Repository");
         Expect.same("one the launcher holds stands as served and steps into its own row's",
             [repository.key.startsWith("code:"), repository.side, names(repository.verbs())],
@@ -1076,6 +1156,16 @@ ShellRoot {
             ["carried", false]);
         Expect.same("a check not lent yet stands as served, without the step that leads nowhere",
             named(rows, "Spec").key, "row:health:spec");
+        // Starts as the seam serves it, starting, with no act and nothing under it: every
+        // case above draws it stopped, with its step in. It reads as a line and its Return
+        // holds still with why, as any served row with no act does.
+        const starting = JSON.parse(seam.text()).find(one => one.key === "row:health:starts").row;
+        const still = places.made(places.watched[root.healthRow.watches], starting,
+            "row:health:starts:starting");
+        Expect.same("Starts served with no act is a line whose Return holds still",
+            [still.name, typeof still.verbs === "function", still.watches, still.still,
+                still.stillWhy, typeof still.run],
+            ["Starts", false, undefined, true, "nothing more here", "undefined"]);
         Expect.same("Pause All Agents is Agents' own to do, never sent as served",
             [named(rows, "Pause All Agents").returns?.key, made.includes("agents:pause-all ")],
             ["agents:pause-all", true]);

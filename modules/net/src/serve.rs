@@ -29,64 +29,92 @@
 //! worth. `Served` holds the network's records and the uplink's together,
 //! since daemon-serve is handed every record at once and drops any left
 //! out.
+//!
+//! Home's rows, the house in the launcher's ready-row form
+//! (src/home/rows.rs), are records of the kind `row` beside them, made
+//! each round where the daemon was handed the launcher's words, and kept
+//! so each row keeps its order. A watch names the row kind to hear them,
+//! so the network page's watches aren't woken by them.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::Shared;
+use ready_rows::kept::Kept;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
+use crate::home::act::ASK;
+use crate::home::rows::rows;
+use crate::home::words::Words;
 use crate::model::{Network, SourceState};
 
 /// The daemon as its clients know it.
 pub const DOMAIN: Domain = Domain {
     name: "net",
     kinds: &[
-        "device", "link", "source", "internet", "concern", "away", "uplink",
+        "device", "link", "source", "internet", "concern", "away", "uplink", "row",
     ],
     sole: &["internet", "uplink"],
-    named_only: &[],
+    named_only: &["row"],
 };
 
 /// What the daemon serves, held whole: the network's records from each
 /// minute's round, and the uplink's from its own loop while it's watched.
 pub struct Served {
     shared: Arc<Shared>,
+    /// The launcher's words, without which Home's rows aren't made.
+    words: Option<Words>,
     held: Mutex<Held>,
 }
 
 #[derive(Default)]
 struct Held {
     network: Vec<Value>,
+    home: Kept,
     sources: Value,
     uplink: Option<Value>,
 }
 
 impl Held {
-    /// Every record there is now, the uplink's last.
+    /// Every record there is now: the network's, Home's rows, then the
+    /// uplink's.
     fn whole(&self) -> Vec<Value> {
-        self.network.iter().chain(&self.uplink).cloned().collect()
+        self.network
+            .iter()
+            .chain(self.home.all())
+            .chain(&self.uplink)
+            .cloned()
+            .collect()
     }
 }
 
 impl Served {
-    pub fn new(shared: Arc<Shared>) -> Arc<Self> {
+    /// Serves through `shared`, making Home's rows in `words` where it's
+    /// handed them. Home's asks, each a write to a device that may wait
+    /// seconds, are answered each on a thread of its own.
+    pub fn new(shared: Arc<Shared>, words: Option<Words>) -> Arc<Self> {
+        shared.slow(&[ASK]);
         let held = Held {
             sources: json!({}),
             ..Held::default()
         };
         Arc::new(Self {
             shared,
+            words,
             held: Mutex::new(held),
         })
     }
 
-    /// Serves this round's network, keeping the uplink as it stands.
+    /// Serves this round's network, and Home's rows of it, keeping the
+    /// uplink as it stands.
     pub fn network(&self, network: &Network) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         held.network = records(network);
+        if let Some(words) = &self.words {
+            held.home.take(rows(network, words), Vec::new());
+        }
         held.sources = sources(network);
         self.shared.change(held.whole(), held.sources.clone());
     }

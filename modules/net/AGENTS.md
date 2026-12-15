@@ -431,6 +431,24 @@ so the launcher and the page draw it alike from `net.home/1` and
 `net.home-device/1`. A set point's bounds are what net takes, 5 to 35°C,
 not yet the accessory's own.
 
+The daemon serves the house to the launcher's Home place as ready rows
+(`src/home/rows.rs`, ../ready-rows), records of the kind `row` in the
+place `home`, which a watch names to hear: a row for each device, saying
+what it does and is set to, its figures in its drawer and when it was
+read as a time the shell words; inside it a row for each control; and
+inside each control a row for each value, a set point's every half
+degree three degrees either side of where it stands. Each value's act
+asks `{ "ask": "home", "do": "set", "device", "control", "to" }`, with
+the control's row as it will stand, so the launcher draws the change at
+once and puts it back if refused. The daemon answers it on a thread of
+its own (`src/home/act.rs`), finding the device in the record it last
+wrote and setting it through its pairing as `home devices NAME heat 21`
+does, `done` or an error whose `said` the row shows. Every word is the
+launcher's, from the words file `net daemon --words` is handed
+(`launcher/words/home.json`); without one it serves no rows. Its tests
+read net's slice of it, `tests/words.json`, which
+`the-daemons-test-the-launchers-words` holds to the launcher's own.
+
 The house has a page of its own, [`home-site/`][home-site], served at
 `/home/` beside the network page and fed by the same `/feed/net`: each
 thermostat and TV drawn as itself, opened in place to its controls, each

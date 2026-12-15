@@ -112,9 +112,10 @@ unopened: of two asks, the cell asked for last is the one shown. An open
 no ask began goes on, his own key's and the window's turn from a session
 that ended alike: the window says `shown` and opens that cell when it
 comes. So does any open, an ask's too, while the session shown has ended
-and that open is all that keeps the window. An ask is answered within
-five seconds or refused as `too-slow`. A `show` may be the first line on
-its connection: no `hello` is owed before it.
+and that open is all that keeps the window; a cell asked for then that
+can't be joined ends no window that has another buffer to turn to. An ask
+is answered within five seconds or refused as `too-slow`. A `show` may be
+the first line on its connection: no `hello` is owed before it.
 
 An address is letters, figures, `-` and `_`, 64 at the most. A window
 holds eight shows unanswered at once, whoever asked each, and refuses one

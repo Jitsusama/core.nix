@@ -75,7 +75,7 @@ pub(in crate::node::worker) async fn joined<S: Store>(
 ) -> Reply {
     if conversation.len() > LONGEST {
         return Err(format!(
-            "a conversation is named in at most {LONGEST} bytes"
+            "a conversation is named in at most {LONGEST} bytes; name it by its id"
         ));
     }
     let said = |why: &Unproved| refused(shared, why, conversation);
@@ -116,7 +116,10 @@ pub(in crate::node::worker) async fn joined<S: Store>(
 /// host's key. The session is proved its process's own alone
 /// ([`asker::one::owned_alone`]), so no other session's files are
 /// read, and the process its host as a spawner's is
-/// ([`host::holds`]), among the processes in `procs`.
+/// ([`host::holds`]), among the processes in `procs`, by a claim
+/// that says the host by that key: the joins are counted under it,
+/// so it is the key the host's own record bears and no other word
+/// of the presence's.
 fn holder(
     procs: &Path,
     client: (i32, Option<u64>),
@@ -134,7 +137,11 @@ fn holder(
             continue;
         };
         let owners = [(session.clone(), owner)];
-        match host::holds(procs, (client.0, ticks), session, &owners, claims) {
+        let keyed: Vec<Claim> = (claims.iter())
+            .filter(|claim| claim.host.as_deref() == Some(key.as_str()))
+            .cloned()
+            .collect();
+        match host::holds(procs, (client.0, ticks), session, &owners, &keyed) {
             Ok(()) => return Ok(key.clone()),
             Err(opened @ Unproved::Opened(_)) => why = opened,
             Err(_) => {}

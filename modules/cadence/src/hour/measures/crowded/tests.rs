@@ -56,6 +56,42 @@ fn a_crowded_machine_names_three_with_room_and_counts_the_rest() {
     );
 }
 
+/// What a machine is over is its node's words, however many its row
+/// carries, and the line goes whole to the card and into its owner's
+/// ask: the first three are said and the rest counted, as the
+/// machines with room are. Each word was cut to a name's length and
+/// their number to nothing (round 000490, F16; round 000494, F12).
+#[test]
+fn a_crowded_machine_says_three_things_it_is_over_and_counts_the_rest() {
+    let answer = |over: &[&str]| {
+        let over: Vec<_> = over.iter().map(|word| format!(r#""{word}""#)).collect();
+        format!(
+            r#"{{"Ok":{{"Machines":[
+                {{"name":"laptop","room":{{"over":[{}],"takes":{{"builds":0}}}}}},
+                {{"name":"mac","room":{{"over":[],"takes":{{"builds":10}}}}}}
+            ]}}}}"#,
+            over.join(",")
+        )
+    };
+    let behind = |over: &[&str]| crowded(&[answer(over)], &[], &QUIET, "OWNER").behind;
+    assert_eq!(
+        behind(&["cpu", "memory", "io"]),
+        ["laptop is over its room (cpu, memory, io) while mac has room"],
+        "three things a machine is over weren't each said"
+    );
+    assert_eq!(
+        [
+            behind(&["cpu", "memory", "io", "disk"]),
+            behind(&["cpu", "memory", "io", "disk", "net", "heat"]),
+        ],
+        [
+            ["laptop is over its room (cpu, memory, io and 1 more) while mac has room"],
+            ["laptop is over its room (cpu, memory, io and 3 more) while mac has room"],
+        ],
+        "four or six things a machine is over weren't said as three and a count"
+    );
+}
+
 /// A row over its room on cpu, saying it holds none, in `state`.
 pub(super) fn over(name: &str, state: &str) -> String {
     format!(

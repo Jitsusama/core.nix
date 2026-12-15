@@ -12,8 +12,8 @@ What `../asker.rs` keeps apart from itself:
   look reads.
 - `host.rs`: the pi host at a connection's other end, proved: the
   one proof by which a host's word for its spawner is taken and by
-  which a host is told of a conversation it holds, and why a process
-  isn't taken as one.
+  which a host is told of a conversation it holds, why a process
+  isn't taken as one, and how a refusal names a session.
 - `persons.rs`: what only the person's own login does, judged by
   what the machine tells of the process that asks, and the words
   each such ask is refused in.

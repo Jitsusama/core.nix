@@ -1067,8 +1067,8 @@ resolves no key and says which setting names one. A host told a
 command as it starts keeps it, so a changed one waits for the host's
 restart; a host told none reads the config again at each request
 until a command it names prints a key, and again once the gateway
-refuses that key, so a first one needs no restart. A changed host is heard at the fence's next ask of mint,
-within a quarter hour.
+refuses that key, so a first one needs no restart. A changed host
+is heard at the fence's next ask of mint, within a quarter hour.
 
 ### A Room's Sessions Lie Beside the README
 

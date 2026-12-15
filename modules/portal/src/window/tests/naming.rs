@@ -591,6 +591,36 @@ fn a_window_ends_as_its_join_did_where_no_other_buffer_opens_or_the_join_failed(
 }
 
 #[test]
+fn a_buffer_turned_to_that_can_t_be_joined_is_turned_on_from_until_none_is_left() {
+    // The gate, the rooms and the lanes: on the rooms, whose
+    // session ends for good, the window turns to the gate.
+    let mut opened = among_turns();
+    buffered(&mut opened, &["ROOMS1", "NEARBY"]);
+    runs(&mut opened, "b 2");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
+    opened.hears_joined("ROOMS1", "echo rooms again; read -r go; exit 0");
+    opened.until("rooms again");
+    falls_a_fourth_time(&mut opened);
+    assert_eq!(opened.asked(), ["join GATE01"], "the turn to the gate");
+    // The node has nothing to join the gate by: the lanes are
+    // a buffer too, and the line says both.
+    let refused = refuses(&opened, "GATE01");
+    let ended = opened.window.hear(refused).expect("it hears");
+    assert_eq!(ended, None, "a buffer refused ended the window");
+    assert_eq!(opened.asked(), ["join NEARBY"], "the buffer it turns on to");
+    let cant = "GATE01 has nothing to join";
+    notes(&opened, &[cant, "opening lanes Are Woven", "Esc leaves it"]);
+    // Nor the lanes: with no buffer left it ends as its join did.
+    let refused = refuses(&opened, "NEARBY");
+    let ended = opened.window.hear(refused).expect("it hears");
+    assert!(
+        matches!(ended, Some(Ended::Went { code: Some(0), .. })),
+        "the window didn't end as its join did: {ended:?}"
+    );
+    assert_eq!(opened.asked(), [""; 0], "one refused was asked for again");
+}
+
+#[test]
 fn bd_takes_a_buffer_off_the_list_and_asks_the_node_nothing_of_its_cell() {
     let mut opened = among_turns();
     // The gate, the rooms and the mirror: one, two and three.

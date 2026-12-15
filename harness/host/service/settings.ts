@@ -228,8 +228,9 @@ export function commandSaid(
 /**
  * What a host says once, of each command it was told after it
  * started: its `program` and how many words come `after` it, never
- * the words, so a command changed in its words alone is said again
- * wherever their count moves.
+ * the words. A command changed in its words alone is said again, in
+ * the same line where their count is the same, since the host holds
+ * the command it last said and compares that.
  */
 export function commandToldLate(
 	program: string,
@@ -241,6 +242,15 @@ export function commandToldLate(
 			? "alone"
 			: `and ${after} ${after === 1 ? "word" : "words"} after it`;
 	return `The host's key is resolved from now on by the launcher's command ${path} names: ${program} ${words}. The host started told none and read it at a request; it reads it again at each request until the command prints a key, keeps it then, and reads it again once the gateway refuses that key.`;
+}
+
+/**
+ * What a host says each time the gateway's refusal lets a command it
+ * was told late go: that the key was the command's, and that `path`
+ * is read again, which is where a command named wrongly is mended.
+ */
+export function keyRefusedLate(path: string): string {
+	return `The gateway refused the key the launcher's command ${path} names printed. The host started told none, so it lets that command go and reads ${path} again at its next request: a command named wrongly is mended there, with no restart.`;
 }
 
 /**
@@ -314,7 +324,9 @@ export interface HostStart {
  * its own. A host told none reads that config again at each request
  * its key is resolved for, until a command it is told prints a key,
  * and again once the gateway refuses that key, and says each command
- * it is so told once, by its program and the count of its words.
+ * it is so told once, by its program and the count of its words. It
+ * says each such refusal too, and the command it reads after one
+ * whether or not it changed.
  */
 export async function hostStart(options: {
 	readonly env: NodeJS.ProcessEnv;
@@ -333,7 +345,11 @@ export async function hostStart(options: {
 	const home = options.home ?? env.HOME ?? homedir();
 	const own = ownConfig(home);
 	const told = toldBy(own);
-	/** The line last said of a command told late, so each is said once. */
+	/**
+	 * The command last said of as told late, so each is said once:
+	 * held here whole and never written, since its words may hold
+	 * what a journal shouldn't.
+	 */
 	let saidLate: string | undefined;
 	const key = gatewayKey({
 		env,
@@ -344,15 +360,16 @@ export async function hostStart(options: {
 			const again = ownConfig(home);
 			const now = toldBy(again);
 			const [program, ...words] = now.command ?? [];
-			const said =
-				program === undefined
-					? undefined
-					: commandToldLate(program, words.length, again.path);
-			if (said !== undefined && said !== saidLate) {
-				saidLate = said;
-				report(said);
+			const whole = JSON.stringify(now.command);
+			if (program !== undefined && whole !== saidLate) {
+				saidLate = whole;
+				report(commandToldLate(program, words.length, again.path));
 			}
 			return now;
+		},
+		refusedLate: () => {
+			saidLate = undefined;
+			report(keyRefusedLate(own.path));
 		},
 	});
 	report(commandSaid(told.command?.[0], told.untold, key.inherited, own.path));
