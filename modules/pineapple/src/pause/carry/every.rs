@@ -195,7 +195,7 @@ fn tried(name: &str, one: &Reached, failed: Option<String>) -> Carried {
         gift: Gift::Stop,
         failed,
         by_hand: None,
-        unnoted: false,
+        of_note: None,
     }
 }
 

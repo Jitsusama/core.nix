@@ -72,7 +72,7 @@ use super::super::one_line;
 use super::super::reach::Reached;
 use super::kept::{listed, unread_as};
 use super::waits::{Key, Place, keyed};
-use super::{CARRIED, Carried, Carrier, Gift, every};
+use super::{CARRIED, Carried, Carrier, Gift, Noted, every};
 
 /// What is noted of one stop.
 #[derive(Clone, Debug, Default)]
@@ -483,23 +483,23 @@ pub(super) fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
          takes one, and a restart before then may leave a stop, a resume or an end \
          ungiven, or a copy refused as sent before the last: {error}"
     );
-    of_note(name, gift, Some(failed))
+    of_note(name, gift, Some(failed), Noted::Unwritten)
 }
 
 /// What a give answers once what was kept in mind of the stop kept
-/// under `name`, its note having taken no write, is noted as it
-/// stands: written, or forgotten with no machine left to name. It
-/// ends what [`unnoted`] began: the journal is told, and should the
-/// note take no write again within the hour, in the same words, that
-/// is told afresh.
-pub(super) fn noted_since(name: &str, gift: Gift) -> Carried {
-    of_note(name, gift, None)
+/// under `name`, its note having taken no write, is kept in mind no
+/// longer, and `how`: written, or forgotten with no machine left to
+/// name. It ends what [`unnoted`] began: the journal is told, and
+/// should the note take no write again within the hour, in the same
+/// words, that is told afresh.
+pub(super) fn noted_since(name: &str, gift: Gift, how: Noted) -> Carried {
+    of_note(name, gift, None, how)
 }
 
 /// What a give answers of the carrier's own note of the stop kept
 /// under `name`, which names no machine: why it took no write, or
-/// that it took one at last.
-fn of_note(name: &str, gift: Gift, failed: Option<String>) -> Carried {
+/// `how` it is kept in mind no longer.
+fn of_note(name: &str, gift: Gift, failed: Option<String>, how: Noted) -> Carried {
     Carried {
         name: name.to_owned(),
         machine: String::new(),
@@ -507,7 +507,7 @@ fn of_note(name: &str, gift: Gift, failed: Option<String>) -> Carried {
         gift,
         failed,
         by_hand: None,
-        unnoted: true,
+        of_note: Some(how),
     }
 }
 

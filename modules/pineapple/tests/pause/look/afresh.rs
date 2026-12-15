@@ -90,8 +90,13 @@ fn a_machine_let_go_unasked_has_what_was_told_of_it_failing_forgotten() {
     // The same stop heard again, well within the hour of the line.
     keep(&state, C1, &heard("slack:C1:1.000000"));
     let again = look(&mut looking, &state, AGAIN_MOST_MS / 2, &mut here);
+    let why = |lines: &[String]| {
+        let line = lines.first().cloned().unwrap_or_default();
+        line.split_once("the same way: ")
+            .map(|(_, why)| why.to_owned())
+    };
     assert!(
-        fails(&again) && again[0].ends_with(first[0].rsplit(": ").next().unwrap_or("?")),
+        fails(&again) && why(&again).is_some() && why(&again) == why(&first),
         "the stop failing there again in the same words is told, the machine having \
          been let go between: {again:?} after {first:?}"
     );

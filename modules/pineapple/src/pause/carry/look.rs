@@ -32,7 +32,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::{AGAIN_MOST_MS, Carried, Carrier, Gift, Here, left, unseen};
+use super::{AGAIN_MOST_MS, Carried, Carrier, Gift, Here, Noted, left, unseen};
 use crate::pause::tending::{TELL_AGAIN_MS, TELLS_AN_HOUR};
 use crate::pause::words::near;
 use crate::pause::{Plan, Reached, Runs, one_line};
@@ -318,16 +318,19 @@ impl Told {
     /// stop afresh in the realm it was asked in, and in no other, and
     /// what was told an hour ago is forgotten, so a stop
     /// gone or a machine no longer listed holds nothing for long. The
-    /// note that takes its write at last starts its own failure afresh
-    /// the same way (`noted_since` in `note.rs`), and a machine let go
-    /// unasked is forgotten by [`Told::forget`]. A line
+    /// note kept in mind no longer starts its own failure afresh
+    /// (`noted_since` in `note.rs`), by [`Told::noted`], and a machine
+    /// let go unasked is forgotten by [`Told::forget`]. A line
     /// told ahead of the clock is read as told at the look after, by
     /// [`Told::read_as_now`], which it runs itself as well.
     fn tells(&mut self, one: &Carried, at: u64) -> bool {
         self.read_as_now(at);
         let named = (one.machine.clone(), one.realm.clone(), one.name.clone());
-        let key = (one.unnoted, named);
+        let key = (one.of_note.is_some(), named);
         let Some(why) = &one.failed else {
+            if one.of_note.is_some() {
+                return self.noted(&key);
+            }
             self.last.remove(&key);
             return true;
         };
@@ -352,6 +355,24 @@ impl Told {
             telling.said.push((line, at));
         }
         fresh
+    }
+
+    /// Lets the note's failure told under `key` be told again in the
+    /// same words, the note being kept in mind no longer, and answers
+    /// whether that is journalled: only where its failure was told
+    /// since it last was. The lines told keep their count, as a
+    /// listing's do (`Rations`), so a note that fails and takes its
+    /// write by turns costs four lines of each an hour and not two a
+    /// turn, and past those four neither is told.
+    fn noted(&mut self, key: &(bool, Named)) -> bool {
+        let Some(telling) = self.last.get_mut(key) else {
+            return false;
+        };
+        let told = telling.said.iter().any(|(said, _)| !said.is_empty());
+        for (said, _) in &mut telling.said {
+            said.clear();
+        }
+        told
     }
 
     /// Forgets what was told of `machine` failing to take the stop
@@ -396,8 +417,9 @@ impl Told {
 /// failure, whatever a machine is called and wherever it was asked:
 /// it is the note of what was given or tried that took no write,
 /// whether or not a give of that look took, and its line says no
-/// more than that. Once the note is as it stands again, written or
-/// forgotten with no machine left to name, a line says so.
+/// more than that. Once the note is kept in mind no longer, a line
+/// says so, and which: written as it stands, or forgotten with
+/// nothing written, no machine being left to name.
 fn carried_line(one: &Carried, wait: u64) -> String {
     let what = one.gift.said();
     let asked = one.realm.as_deref();
@@ -409,20 +431,24 @@ fn carried_line(one: &Carried, wait: u64) -> String {
         None => (one_line(&one.name, " "), bare(&one.machine, asked)),
     };
     let why = one.failed.as_deref().map(|why| one_line(why, BROKE));
-    match (why, &one.by_hand) {
-        (None, _) if one.unnoted => format!(
+    match (why, one.of_note) {
+        (None, Some(Noted::Forgotten)) => format!(
+            "what was given or tried of {what} {name} is kept in mind no longer: no machine \
+             is left to note of it, so nothing was written"
+        ),
+        (None, Some(_)) => format!(
             "noted what was given or tried of {what} {name} as it stands, so it is kept in \
              mind no longer"
         ),
-        (None, _) => format!("gave {machine} {what} {name}"),
-        (Some(why), _) if one.unnoted => {
+        (None, None) => format!("gave {machine} {what} {name}"),
+        (Some(why), Some(_)) => {
             format!("<4>couldn't note what was given or tried of {what} {name}: {why}")
         }
-        (Some(why), by_hand) => format!(
+        (Some(why), None) => format!(
             "<4>couldn't give {machine} {what} {name}, tried again in {}, told again \
              hourly while it fails the same way{}: {why}",
             waited(wait),
-            by_hand
+            one.by_hand
                 .as_ref()
                 .map_or_else(String::new, |drop| format!("; {drop}; its node answered")),
         ),

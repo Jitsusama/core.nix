@@ -269,14 +269,29 @@ pub struct Carried {
     /// none otherwise. It is kept apart from why the give failed,
     /// which a journal line cuts where it is long.
     pub by_hand: Option<String>,
-    /// Whether this is of the carrier's note of what was given or
-    /// tried, and of no machine, so none is named: the note took no
-    /// write (`unnoted` in `note.rs`), or, where nothing failed, took
-    /// one at last (`noted_since` there). A machine that took Joel's stop on everything by
+    /// What became of the carrier's note of what was given or tried,
+    /// where this is of that note and of no machine, so none is
+    /// named ([`Noted`]); none where it is of a machine. A machine
+    /// that took Joel's stop on everything by
     /// the press's road, which couldn't note how it took it for want
     /// of a lock or a write (`UNNOTED` in `later.rs`), is no such
     /// one: it is said as a machine that failed, and asked again.
-    pub unnoted: bool,
+    pub of_note: Option<Noted>,
+}
+
+/// What became, at a look, of the carrier's note of what each machine
+/// was given or tried of a stop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Noted {
+    /// It took no write and is kept in mind (`unnoted` in `note.rs`);
+    /// why is what failed.
+    Unwritten,
+    /// Kept in mind until now, it took its write (`noted_since`
+    /// there).
+    Written,
+    /// Kept in mind until now, it is forgotten with nothing written,
+    /// no machine being left for it to name.
+    Forgotten,
 }
 
 /// Gives each machine the stops it lacks, remembering when to try again a
@@ -470,7 +485,9 @@ impl Carrier {
     /// Keeps `noted`, what writing `held` for the stop kept under `name`
     /// came to: forgotten in memory once it was written, and kept in its
     /// place while it can't be; answers the line saying it couldn't,
-    /// or, once it could where it couldn't before, the line saying so.
+    /// or, once it could where it couldn't before, the line saying so:
+    /// that it was written, or, where `held` names no machine, that
+    /// it is forgotten with nothing written.
     fn noted(
         &mut self,
         name: &str,
@@ -481,7 +498,12 @@ impl Carrier {
         match noted {
             Ok(()) => {
                 let minded = self.unwritten.remove(name);
-                minded.map(|_| note::noted_since(name, gift))
+                let how = if held.machines.is_empty() {
+                    Noted::Forgotten
+                } else {
+                    Noted::Written
+                };
+                minded.map(|_| note::noted_since(name, gift, how))
             }
             Err(error) => {
                 self.unwritten.insert(name.to_owned(), held);
@@ -605,7 +627,7 @@ impl Carrier {
                 gift,
                 failed,
                 by_hand,
-                unnoted: false,
+                of_note: None,
             });
         }
         if waiting || !carried.is_empty() || self.unwritten.contains_key(name) {
@@ -697,7 +719,7 @@ impl Carrier {
                 gift: Gift::Removal,
                 failed,
                 by_hand,
-                unnoted: false,
+                of_note: None,
             });
         }
         if carried.is_empty() && !unsaid && !self.unwritten.contains_key(name) {
