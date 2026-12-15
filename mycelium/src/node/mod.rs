@@ -3186,7 +3186,6 @@ where
     // Before a link takes a room's asks, so one that links while the
     // person's stop of agents' starts stands is stopped as it links.
     shared.machines_watched();
-    let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases, eases_onto)));
     let resting = rests.map(|pace| tokio::spawn(shared.clone().rest_links(pace)));
     // Only where it serves workers, whose sessions reach the mesh's
     // messages through it: elsewhere the harness's own sweep tidies
@@ -3214,11 +3213,12 @@ where
     // for that, so none lists a part of them, or misses one the read
     // held without telling ([`before_read`]). The first judgement is
     // waited for, though off the node's thread, as no client is taken
-    // before it.
+    // before it, nor a look to ease begun, which would name no session.
     let first = shared.clone();
     tokio::task::spawn_blocking(move || first.read_sessions())
         .await
         .map_err(io::Error::other)?;
+    let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases, eases_onto)));
     let unread = shared.read_messages_apart();
     // Clients are taken in a task of their own, never by a step of this
     // loop, so a step that waits keeps none in the socket's backlog; one
