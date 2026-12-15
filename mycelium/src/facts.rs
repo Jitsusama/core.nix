@@ -360,8 +360,8 @@ pub struct Machine {
     /// Its graphics and neural processors, by the driver that runs each;
     /// unknown where they can't be listed. One of a kind this build
     /// doesn't know is left out of what is read
-    /// ([`accelerators_known_here`]).
-    #[serde(default, deserialize_with = "accelerators_known_here")]
+    /// ([`known_here::accelerators`]).
+    #[serde(default, deserialize_with = "known_here::accelerators")]
     pub accelerators: Option<Vec<Accelerator>>,
     /// What it runs on now, or unknown where that can't be read.
     pub power: Option<Power>,
@@ -413,14 +413,22 @@ pub struct Machine {
     /// updater keeps it ([`crate::update`]): the commit it runs after it,
     /// and whether it waits on a restart. Unknown where no updater keeps
     /// one, as since the machine last started.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::heard::kept"
+    )]
     pub updated: Option<serde_json::Value>,
     /// How the last take of a signed build it was asked ended, as its
     /// node keeps it ([`crate::take::Taken`]): the build's kind and
     /// path, and whether it took, was pointed back or stands unproved,
     /// and why. Unknown
     /// where it has taken none, or its node is too old to say.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::heard::kept"
+    )]
     pub taken: Option<serde_json::Value>,
     /// The revision of the build of mycelium its node runs, as that
     /// build says it of itself ([`crate::take::revision_run_by`]): the
@@ -1049,32 +1057,6 @@ fn said_unknown(what: &str, shown: &str, reads: &str) {
     if says_unknown(&format!("{what} {shown}")) {
         said!("{what} was said as {shown}, which this build doesn't know and {reads}");
     }
-}
-
-/// A machine's accelerators as it says them, those of a kind this
-/// build knows. One of a kind it doesn't is left out, since no work
-/// asks for a kind this build can't name, where read strictly it cost
-/// a reader the machine and every other in the answer
-/// ([`known_here::state`]). The log is told ([`passed_over`]). One that
-/// names no driver is refused as it was, whatever its kind.
-fn accelerators_known_here<'de, D>(from: D) -> Result<Option<Vec<Accelerator>>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    #[derive(Deserialize)]
-    struct Said {
-        kind: serde_json::Value,
-        driver: String,
-    }
-    let said = Option::<Vec<Said>>::deserialize(from)?;
-    let known = |Said { kind, driver }| {
-        let known = AcceleratorKind::deserialize(&kind).ok();
-        if known.is_none() {
-            passed_over("an accelerator's kind", &kind, "is left out");
-        }
-        known.map(|kind| Accelerator { kind, driver })
-    };
-    Ok(said.map(|said| said.into_iter().filter_map(known).collect()))
 }
 
 /// A machine's processor.
@@ -2245,6 +2227,9 @@ mod tests {
     // A word another node said, read whatever its shape.
     mod hears_a_word_of_any_shape;
 
+    // Each key of a record that may come in a shape unknown here.
+    mod hears_each_key_in_any_shape;
+
     // How the mark of the person, here or away, is read off its
     // file.
     mod reads_the_mark;
@@ -2549,18 +2534,6 @@ mod tests {
             Some(None),
             "and left unsaid"
         );
-    }
-
-    #[test]
-    fn an_accelerator_that_says_no_driver_is_refused_whatever_its_kind() {
-        for kind in ["gpu", "tpu"] {
-            let mut machine = in_state("kestrel", "ready".into());
-            machine["accelerators"] = serde_json::json!([{"kind": kind}]);
-            assert!(
-                serde_json::from_value::<Machine>(machine).is_err(),
-                "a {kind} that names no driver"
-            );
-        }
     }
 
     #[test]

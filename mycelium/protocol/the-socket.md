@@ -1884,7 +1884,8 @@ how full that disk is as the machine's disk guard bands it (`healthy`,
 `filling`, `nearly-full` or `critically-full`, from the guard's
 `status.json` while its heartbeat is under two minutes old, and absent
 otherwise; the guard's earlier `pressure`, `urgent` and `critical` are
-read as those three, and a band a node doesn't know is read as absent;
+read as those three, and a band a node doesn't know, or one said in
+no text, is read as absent;
 a disk the guard calls critically full is `nearly-full` where the
 guard says all three of its `free` bytes above its `nix_floor` and
 `exhausted` false, since the guard may band it so by forecast hours
@@ -1893,7 +1894,8 @@ or a figure in another shape, being taken at its word; no other band
 is changed),
 `accelerators` (each a `kind`, `gpu` or
 `npu`, and its `driver`; one of a kind a reader doesn't know is left
-out of what it reads), and `power`: `on_battery`, true only with a
+out of what it reads, and a list in any other shape is read as
+`null`), and `power`: `on_battery`, true only with a
 battery of its own and nothing plugged in, and `charge`, its own
 batteries' mean in percent, `null` for a machine with none. A fact that
 can't be read is `null`, never a guess. Its `booted` is when it booted
@@ -1999,7 +2001,8 @@ moves only when a word does, and holds under a kilobyte. A key the
 daemon lets go (`summary`, or `part:NAME`) is let go too. The health is
 absent, not `null`, while no daemon is given or answers, before one has
 said the whole, and from a node too old to say, and absent reads as
-unknown. A daemon that goes away having said the whole is asked again
+unknown. A health a link carries in no shape of one is read as
+absent. A daemon that goes away having said the whole is asked again
 after two seconds, and one that never said it after twice as long each
 time, up to a minute. A line past 64 KiB ends the watch, as a daemon
 going away does. A word moving is said at once: the node keeps it in
