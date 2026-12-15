@@ -207,6 +207,29 @@ fn a_cell_the_window_can_t_ask_its_node_for_is_refused_and_not_said_to_be_openin
 }
 
 #[test]
+fn a_silent_node_s_held_cell_is_asked_for_and_a_late_ask_for_none_held_is_late() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 15));
+    opened.until("ready");
+    // Heard late, an ask is said so whatever it named: nothing is
+    // judged of a cell for a caller that was told nothing came.
+    let long = door::PATIENCE + Duration::from_secs(1);
+    if let Some(since) = Instant::now().checked_sub(long) {
+        let answered = asked_outside_at(&mut opened, "NOPE01", since);
+        let late = refused(Code::TooLate, "its window heard too late to answer");
+        assert_eq!(answered.try_recv(), Ok(late), "late, for no cell held");
+    }
+    // A node gone silent is asked all the same for a cell the
+    // window holds: the join opens it once the node answers.
+    opened.asked();
+    let silent = Told::Node(Heard::Silent);
+    opened.window.hear(silent).expect("it hears");
+    let answered = asks_outside(&mut opened, "MIRROR");
+    let opening = Ok(Ok(Came::Opening));
+    assert_eq!(answered.try_recv(), opening, "a held cell, its node silent");
+    assert_eq!(opened.asked(), ["join MIRROR"], "what the node was asked");
+}
+
+#[test]
 fn an_ask_from_outside_for_the_cell_shown_calls_off_one_being_opened() {
     let mut opened = opened_in("echo ready; sleep 30", (80, 15));
     opened.until("ready");
@@ -214,6 +237,9 @@ fn an_ask_from_outside_for_the_cell_shown_calls_off_one_being_opened() {
     let opening = Ok(Ok(Came::Opening));
     assert_eq!(answered.try_recv(), opening, "a cell it doesn't show");
     assert_eq!(opened.asked(), ["join MIRROR"], "what the node was asked");
+    // What he types as it opens is typed ahead of it, and nobody's.
+    opened.type_in("x");
+    assert!(in_normal(&opened), "a key typed ahead took the keys");
     // Asked next for the cell it shows still, it says that one is
     // shown: the mirror's join, answered after, must open nothing.
     let answered = asks_outside(&mut opened, "GATE01");
@@ -221,6 +247,14 @@ fn an_ask_from_outside_for_the_cell_shown_calls_off_one_being_opened() {
     assert_eq!(answered.try_recv(), shown, "the cell shown still");
     assert_eq!(opened.window.opening, None, "the mirror opens still");
     notes(&opened, &["shown from outside"]);
+    // With the open called off his next key is his, as after an
+    // Escape, though it comes on the heels of one typed ahead.
+    opened.type_in(":");
+    let typing = Mode::Command(String::new());
+    assert_eq!(
+        opened.window.modes.mode, typing,
+        "his next key was nobody's"
+    );
     let joins = joins(&opened, "MIRROR", "echo mirror; sleep 30");
     opened.window.hear(joins).expect("it hears");
     let on = &opened.window.cell.address;
