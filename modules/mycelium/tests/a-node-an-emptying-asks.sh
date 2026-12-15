@@ -12,7 +12,11 @@
 # (`-once` after either) or at the read a mark counts (`-at`), and is
 # answered with no list in it as `bare-` marks say, every read or the
 # one counted. A read failed by a mark for every read or the next is
-# not counted.
+# not counted. A carry is refused as many times as `carry-unheard.QUEST`
+# counts, in the words of a machine left that hasn't heard its quest
+# was given, and is made at the asking after those; the refusal names
+# the machine and the quest asked, or those `carry-unheard-of` and
+# `carry-unheard-in` hold.
 set -euo pipefail
 : "${WORK:?the folder a case keeps its marks in}"
 echo "$*" >>"$WORK/calls"
@@ -78,6 +82,24 @@ share)
 carry)
 	quest=$1 to=$3
 	cat >>"$WORK/read"
+	unheard=0
+	if [[ -s "$WORK/carry-unheard.$quest" ]]; then
+		unheard=$(cat "$WORK/carry-unheard.$quest")
+	fi
+	if ((unheard > 0)); then
+		echo $((unheard - 1)) >"$WORK/carry-unheard.$quest"
+		given=$to
+		if [[ -e "$WORK/carry-unheard-of" ]]; then
+			given=$(cat "$WORK/carry-unheard-of")
+		fi
+		in=$quest
+		if [[ -e "$WORK/carry-unheard-in" ]]; then
+			in=$(cat "$WORK/carry-unheard-in")
+		fi
+		echo "skiff isn't carried: the machine that made kestrel never said \"$given\"" \
+			"was given $in, so the quest is to be given to \"$given\" first" >&2
+		exit 1
+	fi
 	if [[ -s "$WORK/carry-refused.$quest" ]]; then
 		cat "$WORK/carry-refused.$quest" >&2
 		exit 1

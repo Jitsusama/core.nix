@@ -547,6 +547,62 @@ echo "${long}so the quest is to be given to it first" >"$WORK/carry-refused.Q-ON
 run --all
 closes "nothing moved: ${long}so the quest is to be given to it first" "a long refusal"
 
+# The first real session asked, on 15 December 2026, was refused: the
+# machine left heard that its quest was given a quarter of a second
+# after the carry was asked. That one refusal is asked again each two
+# seconds, the session told nothing by it, and the carry made once
+# the machine left has heard; it is one asking of the session in what
+# the program keeps.
+fresh
+listing "$one"
+echo 3 >"$WORK/carry-unheard.Q-ONE"
+run --all
+ends 0 "a gift the machine left hears late"
+ordered "share Q-ONE carry Q-ONE carry Q-ONE carry Q-ONE carry Q-ONE" \
+	"a gift the machine left hears late"
+says "moved skiff to osprey" "a gift the machine left hears late"
+twos=$(grep -cx 2 "$WORK/sleeps") || twos=0
+((twos == 3)) || fail "a gift the machine left hears late: $twos waits of two seconds, not 3"
+again=$(grep -c "asks the carry of skiff again: kestrel hadn't heard that osprey was given" \
+	"$WORK/out") || again=0
+((again == 3)) || fail "a gift the machine left hears late: said asked again $again times"
+kept=$(wc -l <"$WORK/state/asked.tsv")
+((kept == 1)) || fail "a gift the machine left hears late: kept as $kept askings, not one"
+
+# Sixteen seconds at the most: a machine left that hasn't heard by
+# then is asked no more, its refusal is said whole and the next
+# session is asked.
+fresh
+listing "$one" "$other"
+echo 9 >"$WORK/carry-unheard.Q-ONE"
+run --all
+ends 0 "a gift the machine left never hears"
+nine=$(printf 'carry Q-ONE %.0s' {1..9})
+ordered "share Q-ONE ${nine}share Q-TWO carry Q-TWO" "a gift the machine left never hears"
+twos=$(grep -cx 2 "$WORK/sleeps") || twos=0
+((twos == 8)) || fail "a gift the machine left never hears: $twos waits of two seconds, not 8"
+unheard="skiff isn't carried: the machine that made kestrel never said \"osprey\" was given"
+closes "nothing moved: $unheard Q-ONE, so the quest is to be given to \"osprey\" first" \
+	"a gift the machine left never hears"
+says "moved tern to osprey" "a gift the machine left never hears"
+
+# Only that refusal, of the machine and the quest asked: the same
+# words of another machine, or of another quest, are asked once.
+# MARK and what it holds, then the case.
+asked_once() {
+	fresh
+	listing "$one"
+	echo 3 >"$WORK/carry-unheard.Q-ONE"
+	echo "$2" >"$WORK/$1"
+	run --all
+	ends 0 "$3"
+	ordered "share Q-ONE carry Q-ONE" "$3"
+	twos=$(grep -cx 2 "$WORK/sleeps") || twos=0
+	((twos == 0)) || fail "$3: it waited to ask again"
+}
+asked_once carry-unheard-of heron "a gift unheard of another machine"
+asked_once carry-unheard-in Q-ONE-MORE "a gift unheard of another quest"
+
 # A session this program asked twice inside the hour isn't asked a
 # third time; one asked twice before that is.
 fresh
