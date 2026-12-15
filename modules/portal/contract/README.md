@@ -292,14 +292,14 @@ of an ostiole that waits for whichever session comes first, and any asked
 of one started on a cell's name and not its address. Each is answered as
 it is asked, whatever its node does: one that isn't answering, or that
 takes a connection and says nothing, holds no caller. The wait lasts until
-its window runs, so a show asked as it asks its node how the cell that came
-is joined is answered the same way. An ostiole begun on what reads as an
-address, one plain word of 64 letters at the most, waiting or not, says it
-in its record as `opening`, in capitals, from before any caller is heard,
-so a caller that picks a window by its record picks this one for that cell.
-One begun on a name of one such word says that word too, which is no cell's
-address unless a cell has it; one begun on any other name, or on none, says
-null there.
+its window runs, so a show asked while the ostiole asks its node how the
+cell that came is joined is answered the same way. An ostiole begun on what
+reads as an address, one plain word of 64 letters at the most, waiting or
+not, says it in its record as `opening`, in capitals, from before any
+caller is heard, so a caller that picks a window by its record picks this
+one for that cell. One begun on a name of one such word says that word too,
+which is no cell's address unless a cell has it; one begun on any other
+name, or on none, says null there.
 
 `ostiole --to PID ADDRESS` asks it and ends 0 where the window shows the
 cell or is opening it, 77 where it refused, 69 where no window answered at
