@@ -80,8 +80,7 @@ fn a_presence_that_says_its_session_stuck_is_weighed_as_one_that_says_none() {
 // An end whose node answers it no more says so with when it found
 // the node gone and which sessions that node's process kept, and
 // says when the node answers again. Neither reads with a word left
-// out: such a line is no frame, and a link that carries one ends,
-// as it does at any kind an end knows whose body it can't read.
+// out: such a line is no frame.
 #[test]
 fn away_and_back_are_frames_read_and_written_as_they_cross() {
     let away = json!({"Away": {"since": 1_000, "sessions": ["tern01", "tern02"]}});

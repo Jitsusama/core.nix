@@ -324,9 +324,8 @@ pub struct Hello {
     /// Whether it reads that the other end's node answers that end
     /// no more ([`Frame::Away`](super::Frame::Away)) and that it
     /// answers again ([`Frame::Back`](super::Frame::Back)). An end
-    /// older than this skips both, as frames it can't read, and
-    /// one that says it reads neither lets them go and says so in
-    /// its log, so neither is sent to an end that doesn't say this.
+    /// older than this skips both, as frames it can't read, so
+    /// neither is sent to an end that doesn't say this.
     #[serde(default)]
     pub away: bool,
 }
@@ -544,9 +543,7 @@ impl Membership for Realm {
             unattended: true,
             watched: true,
             entries_as: true,
-            // This end holds no session out of reach for an `Away`
-            // said to it, so it says no `away` and is sent none.
-            away: false,
+            away: true,
         }
     }
 
