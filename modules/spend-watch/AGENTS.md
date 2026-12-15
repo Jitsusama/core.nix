@@ -389,7 +389,8 @@ feed speaks.
   `src/rent_kept.rs` reads the file and keeps the hours, and
   `src/rent_kept/place.rs` keeps where the reading stopped and what
   the file is known by; `src/rent_kept/rows.rs` makes each machine's
-  row. A file not known is read again from its
+  row and `src/rent_kept/notes.rs` the notes beside the figures. A
+  file not known is read again from its
   start, and what keeps it from counting twice is the last sample
   counted, which every sample no later than is passed over: under no
   last sample that reads, one kept that is no sample or none kept
