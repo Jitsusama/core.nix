@@ -3,8 +3,37 @@
 //! so it is what the desktop's opener is handed wherever the portal
 //! runs. It is a word from outside all the same, and one that names
 //! its host otherwise than plainly is said and never opened.
+//!
+//! A page of this machine's own sites is opened as one on the web
+//! too, whichever machine its session is on, as his launcher opens
+//! it (`LookCopies.js`): a session says "the page is on your
+//! laptop" by pointing at it. Read as something on its cell's
+//! machine, its look led to its cell and its session was told he
+//! saw a page that never opened (15 December 2026).
 
 use super::Kind;
+
+/// What the address of every page of this machine's own sites
+/// begins with (`modules/local-sites`), which serve on loopback
+/// alone.
+const SITES: &str = "http://sites.localhost:8484/";
+
+/// Whether `target` is a page of this machine's own sites. It names
+/// no account and holds no backslash, as a page on the web is held
+/// to, and its path holds no step with nothing in it: a browser may
+/// ask for one as a path begun by two slashes, which the sites may
+/// answer by sending it on to the host named after them. What
+/// follows a question mark or a hash is no part of that path.
+fn site(target: &str) -> bool {
+    let Some(rest) = target.strip_prefix(SITES) else {
+        return false;
+    };
+    let path = rest.split(['?', '#']).next().unwrap_or(rest);
+    let odd = |letter: char| {
+        letter.is_whitespace() || letter.is_control() || matches!(letter, '\\' | '@' | '\u{feff}')
+    };
+    !rest.contains(odd) && !path.starts_with('/') && !path.contains("//")
+}
 
 /// Whether `target` is an address on the web, the only thing of a
 /// look's that names the same thing on every machine.
@@ -26,8 +55,13 @@ fn pull(target: &str) -> bool {
 
 /// What a look on the web is, where it says it is a page, a pull
 /// request or nothing and its target is an address there: a pull
-/// request where it says so or its address is one's.
+/// request where it says so or its address is one's. A page of
+/// this machine's own sites is a page whatever its look says it
+/// is, since pages are all they serve.
 pub(super) fn on_the_web(said: &str, target: &str) -> Option<Kind> {
+    if site(target) {
+        return Some(Kind::Page);
+    }
     let may = matches!(said, "pr" | "page" | "") && web(target);
     let kind = if said == "pr" || pull(target) {
         Kind::Pull
