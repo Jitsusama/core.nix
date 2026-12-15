@@ -14649,11 +14649,64 @@ Scope {
     property bool primeEnding: false
     // The frames swapped since priming began: the second has the card.
     property int primedFrames: 0
+    // Each place the pass keeps is drawn so too, as it's kept, since only
+    // home was: a shell's first chord into a place was Qt Quick's first
+    // drawing of that place's rows, and the first laying of them. Of 47
+    // shells' first openings over five days, those into home, drawn ahead,
+    // took 6 to 8 ms to their frames against 3 to 4 later, and those into
+    // a chord's place 16 to 35 against 12 to 14: FM's and FN's first took
+    // 35 and 32, 13 and 7 of it rendering, and stood on the screen 59 and
+    // 58 ms from the chord on a 60 Hz screen (Joel's journal, 2026-12-15).
+    // The pass then waits on the card's frames between those turns rather
+    // than on its timer (warmTurned), the card drawn all the while.
+    property bool warmDrawing: false
+    // Whether a place is still drawn as it's kept: not once its frames
+    // didn't come or an opening cut one short, so a screen that's off
+    // costs the pass one wait, not one a place.
+    property bool warmDraws: true
+    property int warmedDrawn: 0
+    // Ends a turn that left a place in the card: by its drawing where
+    // the card may be drawn ahead, as the pass's end judges for home, and
+    // by the timer where not.
+    function warmTurned() {
+        if (!warmDraws || cardUp || parting !== "" || fading || openingsDrawn > 0) {
+            warmingOn.start();
+            return;
+        }
+        warmingOn.stop();
+        primedFrames = 0;
+        // Judged anew at each, since niri may not have said its casts
+        // as the first is kept, and a share may begin between two.
+        primedWhole = !screenShared();
+        priming = true;
+        warmDrawing = true;
+        primeOver.restart();
+        card.Window.window?.update();
+    }
+    // The place's second frame is swapped: the pass has its next turn.
+    function placeDrawn() {
+        primeOver.stop();
+        warmDrawing = false;
+        warmedDrawn += 1;
+        warmingOn.start();
+    }
+    // The place's frames didn't come in primeOver's time, or an opening
+    // came first: the pass goes on, drawing no more. The card stays as it
+    // is, so the pass's end still says how home's drawing ended, once.
+    function placeUndrawn() {
+        warmDrawing = false;
+        warmDraws = false;
+        warmingOn.start();
+    }
 
     // Ends priming, saying `how` it ended, so a first opening that still
     // draws long can be told from one the drawing didn't reach.
     function primeEnd(how) {
         primeOver.stop();
+        // A place's drawing an opening ends draws no later place, and
+        // the pass goes on by its timer, which puts it off for the opening.
+        if (warmDrawing)
+            placeUndrawn();
         if (!priming) {
             return;
         }
@@ -14689,7 +14742,8 @@ Scope {
     Timer {
         id: primeOver
         interval: 3000
-        onTriggered: root.primeEnd(`after 3 s, ${root.primedFrames} frames swapped`)
+        onTriggered: root.warmDrawing ? root.placeUndrawn()
+            : root.primeEnd(`after 3 s, ${root.primedFrames} frames swapped`)
     }
     property real warmedTook: 0
     // Where the pass's time went between its turns, said as it ends: at a
@@ -14756,10 +14810,13 @@ Scope {
             freshen();
         }
         if (place < chordPlaces.length) {
-            warmPlace(chordPlaces[place]);
+            const drawable = warmPlace(chordPlaces[place]);
             warmedTook += KeyTimes.now() - began;
             warmedTurnEnds(`${chordPlaces[place]} kept`);
-            warmingOn.start();
+            if (drawable)
+                warmTurned();
+            else
+                warmingOn.start();
             return;
         }
         const led = place - chordPlaces.length;
@@ -14786,11 +14843,15 @@ Scope {
         const over = led - ledPlaces.length;
         if (over < warmedOvers.length) {
             const one = warmedOvers[over];
-            if (warmOver(one))
+            const drawable = warmOver(one);
+            if (drawable)
                 warmedOversKept.push(`${one.name} over ${JSON.stringify(one.under)}`);
             warmedTook += KeyTimes.now() - began;
             warmedTurnEnds(`${one.name} kept over ${one.under}`);
-            warmingOn.start();
+            if (drawable)
+                warmTurned();
+            else
+                warmingOn.start();
             return;
         }
         // What was kept over, said once: by the count of places alone, a
@@ -14819,11 +14880,16 @@ Scope {
         // rise and fall past primeEnding's guard, and which was drawn as it
         // opened anyway.
         // Nor after any opening, which drew the card already.
+        console.info(`launcher: ${warmedDrawn} places were drawn ahead as the shell kept them`
+            + (!warmDraws ? ", none after one whose frames didn't come or an opening cut short"
+                : openingsDrawn > 0 ? ", none once an opening had drawn the card" : ""));
         if (!cardUp && parting === "" && !fading && openingsDrawn === 0) {
             primedFrames = 0;
             priming = true;
             primedWhole = !screenShared();
             primeOver.restart();
+        } else {
+            primeEnd("with the pass, home not drawn");
         }
         // Home not held as the pass ends says why, since its first chord
         // is then made whole with nothing saying so: Joel's first after
@@ -15021,7 +15087,7 @@ Scope {
     function warmPlace(name) {
         const source = collections.find(one => one.settings.name === name);
         if (placesKept[name])
-            return;
+            return false;
         // The card holds the place now, not home, until the pass ends by
         // keeping home again, so an opening meanwhile finds home first.
         unhold(`warming was keeping ${name}`);
@@ -15034,6 +15100,7 @@ Scope {
         } finally {
             keeping = false;
         }
+        return true;
     }
 
     // The chords' places whose rows follow the window they open over, as
@@ -17787,10 +17854,12 @@ Scope {
 
             function onFrameSwapped() {
                 root.primedFrames += 1;
-                if (root.primedFrames >= 2) {
-                    root.primeEnd(`in ${root.primedFrames} frames`);
-                } else {
+                if (root.primedFrames < 2) {
                     card.Window.window.update();
+                } else if (root.warmDrawing) {
+                    root.placeDrawn();
+                } else {
+                    root.primeEnd(`in ${root.primedFrames} frames`);
                 }
             }
         }
