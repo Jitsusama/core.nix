@@ -59,6 +59,7 @@ import {
 	SKIP_LIST,
 	SUPPRESSION_LIST,
 	suppressionList,
+	TSCONFIG,
 	tooled,
 } from "./support/merge-gate-fixture.ts";
 // Imported only to be named, so `--changed` runs this file when a script
@@ -2535,6 +2536,86 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 
 		expect(answered.code, answered.said).toBe(0);
 		expect(answered.said).not.toContain("test file(s)");
+	});
+
+	// The type check passes whatever its settings let through, so a head
+	// that loosens them passes it: on 15 December one that turned
+	// noUncheckedIndexedAccess off passed every gate.
+	it.each([
+		[
+			"turns a flag of the type check off",
+			{
+				"tsconfig.json": TSCONFIG.replace(
+					'"noUncheckedIndexedAccess": true',
+					'"noUncheckedIndexedAccess": false',
+				),
+			},
+			"noUncheckedIndexedAccess",
+		],
+		[
+			"turns a part of strict off",
+			{
+				"tsconfig.json": TSCONFIG.replace(
+					'"strict": true,',
+					'"strict": true,\n\t\t"strictNullChecks": false,',
+				),
+			},
+			"strictNullChecks",
+		],
+		[
+			"takes the tests out of the type check",
+			{ "tsconfig.json": TSCONFIG.replace('\t\t"tests/**/*.ts",\n', "") },
+			"tests/**/*.ts",
+		],
+		[
+			"leaves a folder out of the type check",
+			{
+				"tsconfig.json": TSCONFIG.replace(
+					'".worktrees"]',
+					'".worktrees", "lib"]',
+				),
+			},
+			'"lib"',
+		],
+		[
+			"has the type check take its settings from another file",
+			{
+				"tsconfig.json": TSCONFIG.replace(
+					'{\n\t"compilerOptions"',
+					'{\n\t"extends": "./loose.json",\n\t"compilerOptions"',
+				),
+			},
+			"extends",
+		],
+		[
+			"has the type check run something else",
+			{ "package.json": packageJson(PINNED, "true") },
+			"typecheck",
+		],
+	])("refuses a change that %s", async (_, files, named) => {
+		const checkout = await harness();
+		const sha = await change(checkout, files);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(named);
+		expect(answered.said).toContain("main's count rules refuse");
+		expect(answered.said).not.toContain("host-gate:");
+	});
+
+	it("lets a change through that turns a further flag of the type check on", async () => {
+		const checkout = await harness();
+		const sha = await change(checkout, {
+			"tsconfig.json": TSCONFIG.replace(
+				'"strict": true,',
+				'"strict": true,\n\t\t"exactOptionalPropertyTypes": true,',
+			),
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
 	});
 
 	// A rule the gate's list leaves out runs only under a whole pnpm test,
