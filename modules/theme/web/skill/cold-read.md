@@ -67,10 +67,15 @@ message and its own record, the home first.
   the three named is one point, and so is what the reader gets with
   its price; "reviews find as much, and every loop ends, by three
   rules" is three, and of three strung on a line a tired reader hands
-  back one or two, as readers of two pages did that day. It is kept with
-  the page's source and out of what's served or archived: where the
-  source's folder is the one served, in the work's scratch. No reader
-  ever sees it.
+  back one or two, as readers of two pages did that day. Where the
+  page names two kinds of reader and asks each for an act of its own,
+  the Asks says who each act is for in words either kind can tell
+  themselves by: "for a bot you own, post its name" failed one page
+  three reads running, each on a reader who held the other kind's act
+  as a guess or not at all, and "if your team runs a bot that commits
+  here, post its name" passed both. It is kept with the page's source
+  and out of what's served or archived: where the source's folder is
+  the one served, in the work's scratch. No reader ever sees it.
 - **The page as built**, served as his home would serve it, with its
   faces loaded (`sites.md`, A Page Built Away From His Machine).
 - **What each reader is given**, read from the page by `cold.js`, never
@@ -318,7 +323,10 @@ pages' pictures were `fullPage` tiles, cut at the right as said above.
   behind a fold. A heading under EMPTY is rewritten as a claim, but for
   the title: one with a turn may lean on its lede, which the headings'
   reader isn't given and the first screen's three readers, who took the
-  message, were. The record says so. A place under STOPPED that isn't
+  message, were. The record says so. A row's label is no heading: it's
+  a term in the kit's `.entries`, which the headings' reader isn't
+  given, and one set as a heading is answered as a heading. A place
+  under STOPPED that isn't
   the page's end is where the page is cut or reordered.
 - **What a reader took that the message lacks** is weighed. When two
   readers took the same extra point, either the page leads with the
@@ -373,7 +381,15 @@ shows as that.
 
 No count of rewrites earns a showing. Where a second rewrite fails, the
 fault is above the words: read the five lines again (`situations.md`),
-since a page of the wrong kind fails here however it's worded. Until one
+since a page of the wrong kind fails here however it's worded. And
+where readers can't square two things the page says, or can't say how
+to do what it asks, no wording will: look in the source for the fact
+that squares them, or find the hole in what the page knows and fill it
+before writing again. One page set "every loop ends within four
+rounds" beside "no fewer rounds than today" and failed four rewrites,
+then passed on what its source had said all along: the rounds move,
+from after the approval to before it. Another asked an act its builder
+couldn't describe, and no rewrite passed while that was so. Until one
 passes, what he asked for is said to him in plain sentences, with the
 page named as unfinished.
 
