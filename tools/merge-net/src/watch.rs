@@ -6549,6 +6549,36 @@ mod tests {
     }
 
     #[test]
+    fn a_test_no_builder_took_in_a_round_that_fails_is_kept_as_unheard_there() {
+        // The next round compares with f, so nothing runs vm-t again
+        // unless a later head moves it.
+        let state = state("green-unsent-in-failed");
+        let world = Stand {
+            head: "f".into(),
+            merges: names("f"),
+            changed: changed("vm-t vm-x"),
+            ..Stand::default()
+        }
+        .exits("f", "vm-t", &[UNSENT; SENDS as usize])
+        .exits("f", "vm-x", &[STALL, STALL]);
+        let settler = Settler::new(&world, &state);
+        let round = round_beside(&world, &state, "s", &settler);
+        let kept = fs::read_to_string(state.root.join("green.json")).unwrap_or_default();
+        let kept: serde_json::Value = serde_json::from_str(&kept).unwrap_or_default();
+        let broken = kept["broken"].as_array().cloned().unwrap_or_default();
+        let unheard: Vec<_> = broken.iter().filter(|one| one["test"] == "vm-t").collect();
+        assert_eq!(
+            (round, unheard),
+            (
+                Ok(Round::Failed("f".into())),
+                vec![&json!({"test": "vm-t", "head": "f", "how": "unheard"})]
+            ),
+            "a test no builder took in a round that failed wasn't kept as unheard: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
     fn a_head_isnt_green_where_a_test_behind_its_round_fails_or_stalls_twice() {
         let state = long("green-failed-behind");
         let world = long_at("h").exits("h", "vm-long", &[1, 1]);
