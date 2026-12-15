@@ -4607,11 +4607,15 @@ What each studio round settled, newest first, with the reason.
   (2026-12-15). A second review read the fix below. A machine that named
   its own picture was held over white while its page still cleared by the
   12% Osaka Jade says of its woods, so it stopped building: it now clears
-  8%, which holds over white, unless it says otherwise. kitty's ssh
+  8%, which holds over white, unless it says otherwise or its theme keeps
+  its page more whole than that. kitty's ssh
   kitten gives every colour its scheme leaves out kitty's own, so a
   window on another machine drew its selection, its cursor and a
   program's sixteen colours as kitty ships them, not as the theme has
   them: the scheme now says them all, and a check has kitty read it back.
+  On that lighter page a program's yellow, blue and bright black, 4.5:1
+  to 4.8:1 on the terminal's own, read 4.17:1, 4.34:1 and 4.05:1, left so
+  within the bound a clear page already gives them.
   The picture's reader is watched in each of red, green and blue at both
   ends, reads a picture kept in greys, and refuses a level bash can't
   count. What the margin's cat draws under a page's edge is left unheld,
