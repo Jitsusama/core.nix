@@ -20,6 +20,29 @@ fn each_lens_is_made_as_the_contract_writes_it() {
     contract::holds("lens/machine/heron", &[]);
 }
 
+// A stopped record that said no address, session or folder was a row
+// with no name, keyed "cell:", that stepped in to the place "cell/".
+#[test]
+fn a_record_that_says_no_address_is_no_row_and_counts_in_no_place() {
+    let blank = contract::inputs_but(|realm| {
+        realm["session"]["s-blank"] = json!({
+            "standing": "closed", "state": "ended", "here": true, "machine": "harbour",
+            "changed": contract::now_ms() - 60_000});
+    });
+    for place in [
+        "lens/standing/ended",
+        "cells",
+        "mycelium",
+        "machine/harbour",
+    ] {
+        assert_eq!(
+            contract::made_of(&blank, place, &[]),
+            contract::made(place, &[]),
+            "{place} is made as it is without that record"
+        );
+    }
+}
+
 #[test]
 fn the_ended_lead_with_those_to_reopen_as_the_contract_writes_them() {
     contract::holds("lens/standing/ended", &[]);
