@@ -20,13 +20,18 @@ What `../facts.rs` keeps apart from itself for its length:
 - `known_here.rs`: a machine's state, whom it is held for and its
   accelerators, each read as the nearest this build can act on where
   it is said in a word this build doesn't know, one past reading or
-  one in another shape.
+  one in another shape; and how such a word is shown to the log.
 - `made_by.rs`: which machine made one, as another machine's node
   said it, and what reads as a machine's name.
 - `reached.rs`: the networks a machine reaches, as its record says
   them and as another machine's node reads them.
 - `stopped.rs`: since when a machine reads stopped, and on whose
   word.
+- `stops_and_starts.rs`: which node stops and starts machines. The
+  word a node that does says in its machine's record, when it last
+  looked, and how another machine's node reads it; what a node
+  keeps, in memory alone, of each such word it saw change; and
+  whether it is then the one to act.
 - `talked.rs`: how much a machine's cells talked, as another
   machine's node reads it.
 - `work_disk.rs`: the disk of the data home a machine's node shares
