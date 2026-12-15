@@ -2793,10 +2793,11 @@ or launchd, and [`home.nix`][2] the account's.
   out, and plain otherwise: a guard at work in a long survey
   reaches no status either, and two of its beats minutes apart
   that each met an asking are no guard held. Eight beats in a
-  row that find the step in begin its warnings anew, the next
-  due from the second beat on to find it out, and put its next
-  plain line off as far. So the crawl behind a survey is
-  warned of at its fifth beat, whatever lines went before, and
+  row that find the step in begin its warnings anew and put
+  its next plain line off two beats that find it out, the
+  plain lines' gap left as it had grown. So the crawl behind
+  a survey is warned of at its fifth beat, the first to make
+  it more than half of eight, whatever lines went before, and
   two such beats on, then four. Weighed over the
   whole run, the crawl behind such a survey was said plainly
   for as long as the survey had lasted; weighed from its last
@@ -2812,10 +2813,17 @@ or launchd, and [`home.nix`][2] the account's.
   the few beats it has had, so more than half of fewer than
   eight is warned of, two beats that run on at its start as
   two of three with a quiet beat between; a plain line among
-  them puts the next warning off two such beats. And after a
-  warning, with no eight
+  them puts the next warning off two such beats. Five beats
+  together behind each quiet stretch are warned of each time,
+  with no thinning. A step out at half its beats behind a
+  long plain run is said plainly only at the gap that run's
+  lines had grown to, a quiet stretch between or none. After
+  a run's warnings, with no plain line said yet nor eight
+  quiet beats between, the first beat weighed plain says a
+  line: the crawl has eased. And after a warning, with no eight
   beats in a row between that find the step in, a second crawl
-  is warned of only at the gap its warnings had grown to. An
+  is warned of only at the gap its warnings had grown to,
+  plain lines said before it or none. An
   asking named only so, gone by the beat after,
   isn't said to have answered, which read as the run over; one
   out still at that beat is named as itself, and answers as

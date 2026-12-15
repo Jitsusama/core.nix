@@ -76,9 +76,11 @@ impl Run {
     /// crawl behind a survey's plain lines went unnamed for as
     /// many beats as those lines had grown the gap to, or named
     /// at once, not again for as long. Eight beats in a row
-    /// that find the step in begin its warnings anew, the next
-    /// due from the second beat on to find it out, and put its
-    /// next plain line off as far: at the gap its warnings had
+    /// that find the step in begin its warnings anew, so the
+    /// crawl behind them is warned of at its fifth beat, the
+    /// first to make it more than half of eight, and put its
+    /// next plain line off two beats that find it out: at the
+    /// gap its warnings had
     /// doubled, a second crawl a quiet stretch on went unnamed
     /// for as long as the first had been warned of, and a beat
     /// alone, minutes after the last, named a run. They leave
@@ -148,9 +150,10 @@ impl Run {
     /// back to two said a line at every second such beat for as
     /// long as a run stayed plain. A plain line of a run under
     /// eight beats old puts its next warning off two such beats
-    /// besides: weighed over so few, the very next beat made
-    /// three of five, and a guard at work read a plain line and
-    /// a warning half a minute on. Counted from a line said and
+    /// besides, later than any warning of so young a run was
+    /// due: weighed over so few, the very next beat made three
+    /// of five, and a guard at work read a plain line and a
+    /// warning half a minute on. Counted from a line said and
     /// not from a
     /// beat that could have said one: an asking out through
     /// eight beats is named as itself, and with each of them
@@ -165,7 +168,7 @@ impl Run {
         self.next[level] = self.out.saturating_add(self.gaps[level]);
         self.gaps[level] = self.gaps[level].saturating_mul(2);
         if !warned && self.beats < u8::BITS {
-            self.next[1] = self.next[1].max(self.out.saturating_add(2));
+            self.next[1] = self.out.saturating_add(2);
         }
     }
 
@@ -304,6 +307,51 @@ mod tests {
              said as two of the last eight; or a run out at one beat of three, or \
              at two together of every ten, didn't say its plain lines two, four \
              and eight such beats apart"
+        );
+    }
+
+    // A plain line of a run under eight beats old puts its next
+    // warning off two beats that find the step out, and no
+    // further: put off longer, a step that then stayed out was
+    // first warned of minutes on. A plain line of a run eight
+    // beats old or more puts none off: the beat after it that
+    // makes five of eight is warned of at once.
+    #[test]
+    fn a_young_runs_plain_line_puts_its_next_warning_off_two_beats_and_no_more() {
+        assert_eq!(
+            (lines("OIIOOO"), lines("OIIoIIooOO")),
+            (
+                vec![(4, (2, 4)), (6, (4, 6))],
+                vec![
+                    (4, (2, 4)),
+                    (7, (3, 7)),
+                    (8, (4, 8)),
+                    (9, (4, 8)),
+                    (10, (5, 8))
+                ]
+            ),
+            "a step that stayed out after a plain line at its run's fourth beat \
+             wasn't warned of two beats on, as four of six; or a plain line at a \
+             run's ninth beat put off the warning the tenth made it, five of the \
+             last eight"
+        );
+    }
+
+    // The plain lines' gap outlasts a quiet stretch: a step out
+    // at every other beat behind a long plain run and eight
+    // quiet beats is said plainly where that run's next plain
+    // line was due, and no sooner. Begun anew by the stretch,
+    // the gap told a guard of each pair of its askings.
+    #[test]
+    fn a_runs_plain_gap_outlasts_a_quiet_stretch() {
+        let pairs = format!("OO{}", "I".repeat(8)).repeat(9);
+        let found = format!("{pairs}{}", "OI".repeat(40));
+        assert_eq!(
+            lines(&found).last(),
+            Some(&(121, (4, 8))),
+            "a step out at every other beat, behind pairs of beats whose plain \
+             lines had grown their gap to thirty-two, wasn't next said plainly \
+             at the sixteenth such beat, as four of the last eight"
         );
     }
 
