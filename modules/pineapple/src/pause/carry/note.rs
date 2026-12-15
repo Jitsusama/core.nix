@@ -509,6 +509,7 @@ fn of_note(name: &str, gift: Gift, failed: Option<String>, how: Noted) -> Carrie
         failed,
         by_hand: None,
         of_note: Some(how),
+        landed: false,
     }
 }
 

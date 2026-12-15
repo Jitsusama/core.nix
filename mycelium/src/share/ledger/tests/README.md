@@ -3,6 +3,13 @@
 Tests of `../../ledger.rs` past those in its own `tests`, one file to
 an area, each a module of that `tests` that shares its helpers:
 
+- `cut_by.rs`: which file a worker holds cut to nothing, as a
+  ledger keeps it from what the worker says it holds. Kept where
+  the worker says the file empty after holding this machine's copy,
+  with that copy's hash, and not where it never held it or this
+  machine's changed since; gone once the worker says another hash or
+  is let go; and a word that changes that alone answers that the
+  ledger changed.
 - `kept_apart.rs`: a ledger that names the file beside it its journey
   and forgotten deletions stand in. It is read with what that file
   holds, and that alone, its object after white space or none; read
