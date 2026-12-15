@@ -229,15 +229,17 @@ impl<W: Write> Memory for Machine<W> {
             .map_err(|why| io::Error::new(why.kind(), "nobody waits for its room any more"))?;
         // The round's time is kept before its first ask, not at its
         // end: one ended at its work has cost the machine cache too. A
-        // round that can't be marked is said, and still made: the next
-        // is then held back by nothing.
-        if let Some(stamp) = self.stamp.take()
-            && let Err(why) = fs::write(&stamp, "")
-        {
-            eprintln!(
-                "call-transcripts: the round's time isn't kept in {}: {why}",
-                stamp.display()
-            );
+        // round that can't be marked asks for nothing: the next would
+        // be held back by nothing, and a folder that takes no write is
+        // a machine that can least spare its cache.
+        if let Some(stamp) = &self.stamp {
+            fs::write(stamp, "").map_err(|why| {
+                io::Error::new(
+                    why.kind(),
+                    format!("the round's time isn't kept in {}: {why}", stamp.display()),
+                )
+            })?;
+            self.stamp = None;
         }
         freed::asked_in(&self.groups, bytes)
     }
@@ -453,6 +455,56 @@ mod tests {
                 "a round asked for its room 1 s ago, and none is begun within 10 min of one"
                     .to_owned()
             ))
+        );
+    }
+
+    #[test]
+    fn a_round_whose_time_cant_be_kept_asks_for_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("memory.reclaim"), "").unwrap();
+        fs::write(dir.path().join("meminfo"), "MemFree: 1024 kB\n").unwrap();
+        stat(dir.path(), 8 * GIB);
+        // The stamp's folder isn't there, so its write is refused.
+        let stamp = dir.path().join("gone").join("asked");
+        let mut machine =
+            Machine::in_tree(dir.path(), dir.path(), Lists::Older, Vec::new(), &stamp);
+        for ask in 1..=2 {
+            let refused = machine
+                .ask(MACHINE, GIB)
+                .expect_err("a round nothing marked was asked for");
+            assert_eq!(
+                refused.to_string(),
+                format!(
+                    "the round's time isn't kept in {}: No such file or directory (os error 2)",
+                    stamp.display()
+                ),
+                "ask {ask} said another reason"
+            );
+            assert_eq!(
+                fs::read_to_string(dir.path().join("memory.reclaim")).unwrap(),
+                "",
+                "ask {ask} reached the kernel with the round unmarked"
+            );
+        }
+        // And the making ends there, short, the caller told an ask it
+        // heard of and no more.
+        let ended = made(4 * GIB, &mut machine);
+        assert!(
+            matches!(ended, Rooted::Short(_)),
+            "ended otherwise: {ended:?}"
+        );
+        assert_eq!(
+            fs::read_to_string(dir.path().join("memory.reclaim")).unwrap(),
+            "",
+            "a making reached the kernel with its round unmarked"
+        );
+        // The folder back, the same round is marked and its ask made.
+        fs::create_dir(dir.path().join("gone")).unwrap();
+        machine.ask(MACHINE, GIB).unwrap();
+        assert!(stamp.exists(), "the ask was made and the round not marked");
+        assert_eq!(
+            fs::read_to_string(dir.path().join("memory.reclaim")).unwrap(),
+            format!("{GIB} swappiness=0")
         );
     }
 
