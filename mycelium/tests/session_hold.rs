@@ -89,17 +89,22 @@ fn a_worker_machines_session_lists_the_hold_it_runs_in() {
     );
 }
 
-// A node from before the ask refuses it, and a session then reads what it
-// read before: nothing of its worker's, said, and the list ends well.
+// A node from before the ask refuses it. Its session still runs in a
+// hold, a node naming its worker socket only to what it began in
+// one, so a list of none that ended well would say nothing is held,
+// falsely: it says why its own hold is missing and ends refused.
 #[test]
-fn a_machines_session_whose_node_answers_no_record_is_told_so_and_lists_as_before() {
+fn a_machines_session_whose_node_answers_no_record_and_holds_none_ends_refused() {
     let home = tempfile::tempdir().expect("a home");
     let (worker, _) = worker(home.path(), OLDER.to_owned());
 
     let listed = on_worker(home.path(), &worker, "work", &["holds"], "");
     let why = said(&listed.stderr);
-    assert!(listed.status.success(), "the list ends well: {why}");
-    assert!(said(&listed.stdout).is_empty(), "it lists nothing");
+    assert_eq!(
+        (listed.status.code(), said(&listed.stdout)),
+        (Some(77), String::new()),
+        "with no record of its own and none of its account's it ends refused: {why}"
+    );
     assert!(
         why.contains("wasn't read of its node") && why.contains("HeldOwn"),
         "and says why its own hold is missing: {why}"
@@ -114,12 +119,19 @@ fn a_machines_session_whose_node_answers_no_record_is_told_so_and_lists_as_befor
 /// `holds` run under `home` at `worker`, the account's own folder of
 /// holds there shut to `mode` for the run and opened again before
 /// anything is judged, so the home can be cleared away whatever is
-/// found.
+/// found. The mode has to shut it to this run, or the run judges
+/// nothing: root reads any folder.
 fn listed_shut(home: &Path, worker: &Path, mode: u32) -> Output {
     let held = home.join("mycelium").join("work.held");
     fs::set_permissions(&held, fs::Permissions::from_mode(mode)).expect("its mode");
+    let shut = fs::symlink_metadata(held.join(".")).is_err();
     let listed = on_worker(home, worker, "work", &["holds"], "");
     fs::set_permissions(&held, fs::Permissions::from_mode(0o700)).expect("its mode back");
+    assert!(
+        shut,
+        "mode {mode:o} shut the folder to nobody here, so this judged nothing: run it as an \
+         account that isn't root"
+    );
     listed
 }
 
@@ -128,17 +140,11 @@ fn listed_shut(home: &Path, worker: &Path, mode: u32) -> Output {
 // read ends the listing as refused behind a line already said. The
 // refusal has to own that line: it says the one hold is all it
 // lists, never that it lists nothing, and the record stays printed.
+// The folder is the asker's own account's there, record or none, so
+// neither refusal names another account to ask as: each is held
+// whole, to its end.
 #[test]
 fn a_worker_machines_session_whose_own_folder_is_shut_keeps_its_hold_and_ends_refused() {
-    // Root reads any folder, so a mode shuts none to it and proves
-    // nothing there.
-    if rustix::process::geteuid().is_root() {
-        eprintln!(
-            "a_worker_machines_session_whose_own_folder_is_shut_keeps_its_hold_and_ends_refused \
-             judged nothing: root reads any folder"
-        );
-        return;
-    }
     let home = tempfile::tempdir().expect("a home");
     let held = home.path().join("mycelium").join("work.held");
     fs::DirBuilder::new()
@@ -147,8 +153,9 @@ fn a_worker_machines_session_whose_own_folder_is_shut_keeps_its_hold_and_ends_re
         .create(&held)
         .expect("the held folder");
     let unread = format!(
-        "mycelium: what is held in work can't be read ({}: ",
-        held.display()
+        "mycelium: what is held in work can't be read ({}: {}), so this lists",
+        held.display(),
+        std::io::Error::from(rustix::io::Errno::ACCESS)
     );
     let (answers, _) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
     // One that doesn't list, and one that lists and can't be searched.
@@ -165,20 +172,13 @@ fn a_worker_machines_session_whose_own_folder_is_shut_keeps_its_hold_and_ends_re
             OWN,
             "under mode {mode:o} its own hold's record stands, and no other line"
         );
-        assert!(
-            why.contains(&unread),
-            "under mode {mode:o} it names the folder it couldn't read: {why}"
-        );
-        assert!(
-            why.contains(
-                "so this lists the hold it runs in alone and says nothing of whether its \
-                 account holds another"
+        assert_eq!(
+            why,
+            format!(
+                "{unread} the hold it runs in alone and says nothing of whether its account \
+                 holds another\n"
             ),
-            "under mode {mode:o} it says the one line is all it lists: {why}"
-        );
-        assert!(
-            !why.contains("lists nothing"),
-            "under mode {mode:o} it doesn't say it lists nothing over a line it printed: {why}"
+            "under mode {mode:o} its one line names the folder and says the record is all it lists"
         );
     }
 
@@ -193,17 +193,15 @@ fn a_worker_machines_session_whose_own_folder_is_shut_keeps_its_hold_and_ends_re
         (Some(77), String::new()),
         "with no record of its own it lists nothing and ends refused: {why}"
     );
+    let (unlisted, refusal) = why.split_once('\n').unwrap_or_default();
     assert!(
-        why.contains("wasn't read of its node"),
-        "with no record it says its own hold wasn't read of its node: {why}"
+        unlisted.contains("wasn't read of its node"),
+        "with no record it says first that its own hold wasn't read of its node: {why}"
     );
-    assert!(
-        why.contains(&unread),
-        "with no record it names the folder it couldn't read: {why}"
-    );
-    assert!(
-        why.contains("so this lists nothing and says nothing of whether anything is held"),
-        "with no record it says it lists nothing: {why}"
+    assert_eq!(
+        refusal,
+        format!("{unread} nothing and says nothing of whether anything is held\n"),
+        "with no record its one line more names the folder and says it lists nothing"
     );
 }
 
