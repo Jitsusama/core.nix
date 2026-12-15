@@ -1157,7 +1157,9 @@ watch is held, has no reading until cadence-spec serves it another
 that stands, or one it served ahead of the clock comes to stand, so
 a clock that then comes back into the old one's span brings no old
 count back; one served ahead that the clock then passes whole ran out
-too, though no pace fell inside its span. A reading that ran out while no
+too, though no pace fell inside its span, once a pace finds the clock
+past it, which the journal is told with its two seconds. A reading that
+ran out while no
 watch was held is judged by its span alone.
 
 Why the watch isn't read is said in the daemon's journal, once for
