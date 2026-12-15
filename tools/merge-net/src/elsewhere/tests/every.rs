@@ -73,7 +73,27 @@ fn a_plan_sends_every_test_whose_name_opens_as_it_says() {
             "an `every` of {bad} was taken"
         );
     }
-    for bad in [json!("# alone"), json!(["alone"]), json!(["# a\n# b"])] {
+    let unnamed = plan_with(&state, &|said| {
+        said["every"] = json!({ "vm-": 900 });
+        said["tests"] = json!(null);
+    })
+    .expect("a plan that sends every test of a kind and names none");
+    assert_eq!(
+        unnamed.quiet(CHECK),
+        Some(900),
+        "a plan that names no test sends one by its opening"
+    );
+    let refused = plan_with(&state, &|said| said["tests"] = json!(null));
+    assert!(
+        refused.is_err_and(|why| why.contains("`tests`")),
+        "a plan with neither `tests` nor `every` was taken"
+    );
+    for bad in [
+        json!("# alone"),
+        json!(["alone"]),
+        json!(["# a\n# b"]),
+        json!([]),
+    ] {
         let refused = plan_with(&state, &|said| said["alone"] = bad.clone());
         assert!(
             refused.is_err_and(|why| why.contains("`alone`")),
@@ -88,8 +108,15 @@ fn a_run_no_machine_is_named_for_is_counted_from_whichever_says_it_took_it() {
     let plan = plan_with(&state, &|said| {
         said["pin"] = json!(null);
         said["machines"] = json!([]);
+        said["tests"] = json!({});
+        said["every"] = json!({ "vm-": 600 });
     })
     .expect("a plan that reads");
+    assert_eq!(
+        plan.quiet(CHECK),
+        Some(600),
+        "the test goes by its opening alone"
+    );
     let said = said_with(Some(("machine", "worker-nine")));
     let back = Some((said.as_str(), "4 passed\n", PASSED));
     let (sent, lines) = sent_in(&state, &plan, &Counts::new(), back);
@@ -194,6 +221,31 @@ fn a_red_that_says_less_than_asked_is_not_counted_there_either() {
 }
 
 #[test]
+fn an_exit_that_says_no_builder_took_the_run_there_is_no_failure_of_the_test() {
+    // The watch reads 75 from a build made here as one to send again;
+    // from a run that came back it would be asked again without end.
+    let state = Scratch::named("elsewhere-red-untaken");
+    let plan = counting(&state);
+    let said = said_with(Some(("code", "75")));
+    let ended = FAILED.replace("rc=1", "rc=75");
+    let back = Some((said.as_str(), RED, ended.as_str()));
+    let (sent, lines) = sent_in(&state, &plan, &Counts::new(), back);
+    assert_eq!(
+        sent,
+        Sent::Here,
+        "an exit of 75 there was counted as the test's failure: {lines:?}"
+    );
+    assert!(
+        says(&lines, "what a build no builder took ends with"),
+        "why it isn't counted wasn't said: {lines:?}"
+    );
+    assert!(
+        !failed_at(&state.root, COMMIT, CHECK),
+        "an exit of 75 there was kept as a failure counted"
+    );
+}
+
+#[test]
 fn the_second_run_after_a_red_there_goes_alone_and_a_second_red_is_the_red() {
     let state = Scratch::named("elsewhere-red-twice");
     let plan = counting(&state);
@@ -203,6 +255,10 @@ fn the_second_run_after_a_red_there_goes_alone_and_a_second_red_is_the_red() {
     let (first, _) = sent_in(&state, &plan, &counts, back);
     assert_eq!(first, Sent::Failed(1), "the first red wasn't counted");
     let before = laid(&plan);
+    // Made on another machine than the first: what tells a test's
+    // failure from a machine's own.
+    let other = said.replace("machine-one", "worker-nine");
+    let back = Some((other.as_str(), RED, FAILED));
     let (second, lines) = sent_for(&state, &plan, &counts, (&asked(), NOW + 700), back);
     assert_eq!(
         second,
@@ -220,6 +276,35 @@ fn the_second_run_after_a_red_there_goes_alone_and_a_second_red_is_the_red() {
     );
     let (third, lines) = sent_for(&state, &plan, &counts, (&asked(), NOW + 1400), back);
     assert_eq!(third, Sent::Here, "a third run went too: {lines:?}");
+}
+
+#[test]
+fn a_second_red_from_the_machine_that_made_the_first_is_not_counted() {
+    // One sick machine's two failures say no more of the test than
+    // its first did.
+    let state = Scratch::named("elsewhere-red-same");
+    let plan = counting(&state);
+    let counts = Counts::new();
+    let said = said_with(Some(("code", "1")));
+    let back = Some((said.as_str(), RED, FAILED));
+    let (first, _) = sent_in(&state, &plan, &counts, back);
+    assert_eq!(first, Sent::Failed(1), "the first red wasn't counted");
+    let (second, lines) = sent_for(&state, &plan, &counts, (&asked(), NOW + 700), back);
+    assert_eq!(
+        second,
+        Sent::Here,
+        "a second red from the same machine was counted: {lines:?}"
+    );
+    assert!(
+        says(&lines, "the machine its first failure was made on") && says(&lines, "runs here"),
+        "what was said of a second red from the same machine: {lines:?}"
+    );
+    let kept = fs::read_to_string(note(&state.root, COMMIT, CHECK)).expect("the note");
+    assert_eq!(
+        kept.matches("failed on ").count(),
+        1,
+        "a failure not counted was kept as one: {kept}"
+    );
 }
 
 #[test]
