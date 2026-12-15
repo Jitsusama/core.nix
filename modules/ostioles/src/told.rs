@@ -67,7 +67,13 @@ pub fn over(journal: &Journal, asked: &Value, process: u32, how: Ended) {
 /// `asked` and couldn't be asked a hello, for `why`.
 pub fn unasked(journal: &Journal, asked: &Value, process: u32, why: &io::Error) {
     let line = couldnt_ask(asked, process, why);
-    journal.say(WARNING, "a hello that couldn't be asked", line);
+    journal.say(WARNING, &unasked_as(why), line);
+}
+
+/// The kind a hello that couldn't be asked for `why` is paced as.
+#[must_use]
+pub fn unasked_as(_why: &io::Error) -> String {
+    "a hello that couldn't be asked".to_owned()
 }
 
 /// What the journal is told of the window of `process`, which hung up
@@ -394,6 +400,26 @@ mod tests {
                 "and what comes of the show: {line}"
             );
         }
+    }
+
+    #[test]
+    fn a_hello_unasked_for_another_reason_is_paced_apart() {
+        // A window can shut its own socket's name to the daemon, once
+        // a minute if it likes; the daemon out of files is another
+        // matter, and its reason is in the line that would go unsaid.
+        let shut_out = io::Error::from_raw_os_error(libc::EACCES);
+        let out_of_files = io::Error::from_raw_os_error(libc::EMFILE);
+
+        assert_ne!(
+            unasked_as(&shut_out),
+            unasked_as(&out_of_files),
+            "two reasons are paced as one kind, so either holds the other's line back"
+        );
+        assert_eq!(
+            unasked_as(&shut_out),
+            unasked_as(&io::Error::from_raw_os_error(libc::EACCES)),
+            "one reason is paced as two kinds, so each of its lines is said"
+        );
     }
 
     #[test]

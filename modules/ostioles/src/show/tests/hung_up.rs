@@ -286,7 +286,15 @@ fn a_window_that_hung_up_and_takes_no_connection_for_a_hello_is_taken_to_run_on(
     let windows = [on(11, "B3QV1X"), on(12, "R8ZT4C")];
     let asked = json!({"ask": "show", "address": "K7QF2M"});
 
-    let (said, of) = asked_of(&sockets, &windows, &asked, SITS_OUT);
+    let unasked = std::cell::RefCell::new(Vec::new());
+    let reads = Reads {
+        its: &|_, _| true,
+        over: &|_, _| {},
+        unasked: &|process, why: &io::Error| unasked.borrow_mut().push((process, why.kind())),
+    };
+    let alone = Waiting::default();
+
+    let (said, of) = super::super::passing(&sockets, &windows, &asked, SITS_OUT, &alone, &reads);
 
     let (shrunk, filling) = filled.recv().expect("the window took the show");
     assert_eq!(shrunk, 0, "its queue is cut to one connection");
@@ -295,6 +303,12 @@ fn a_window_that_hung_up_and_takes_no_connection_for_a_hello_is_taken_to_run_on(
     assert!(
         words_of(&said).contains("and hung up with no answer"),
         "the show's wait ran out before the window hung up, so no hello was asked: {said}"
+    );
+    assert_eq!(
+        unasked.into_inner(),
+        Vec::new(),
+        "a hello waited on until the show's wait ran out was said as one that couldn't be \
+         asked, which is a warning for each window that is only busy"
     );
     assert_eq!(of, Some(11), "the window asked is the one that took it");
     assert!(

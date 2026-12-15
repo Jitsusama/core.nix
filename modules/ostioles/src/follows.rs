@@ -397,20 +397,28 @@ mod tests {
 
     /// A window standing in at the socket named for `named` in
     /// `sockets`, which says `lines` to each watch of it and hangs up on
-    /// the first once it has, as one that runs does on a watch that fell
-    /// too far behind it; each watch after is kept.
+    /// the first that heard them whole, as one that runs does on a watch
+    /// that fell too far behind it; each watch after is kept. A watch
+    /// the host kept it from answering in time was let go by the
+    /// following itself, and isn't the one it hangs up on.
     fn hanging_up_once(sockets: &Path, named: u32, lines: &[String]) {
         let listener =
             UnixListener::bind(sockets.join(named.to_string())).expect("its socket is made");
         let lines = lines.to_vec();
         thread::spawn(move || {
             let mut kept = Vec::new();
-            for (nth, stream) in listener.incoming().enumerate() {
+            let mut hung_up = false;
+            for stream in listener.incoming() {
                 let mut stream = stream.expect("a connection is taken");
                 asked(&stream);
-                // A following that hung up mid-line is written no more.
-                let _ = lines.iter().try_for_each(|line| writeln!(stream, "{line}"));
-                if nth > 0 {
+                // A following that hung up first is written no more.
+                let heard = lines
+                    .iter()
+                    .try_for_each(|line| writeln!(stream, "{line}"))
+                    .is_ok();
+                if heard && !hung_up {
+                    hung_up = true;
+                } else {
                     kept.push(stream);
                 }
             }
@@ -418,19 +426,29 @@ mod tests {
     }
 
     /// A window standing in at the socket named for `named` in
-    /// `sockets`, which says `lines` to its first watch and then ends:
-    /// what it listened with goes first and the watch after it, so the
-    /// watch tried again is refused. The name it was bound at is left.
+    /// `sockets`, which says `lines` to the first watch that hears them
+    /// whole and then ends: what it listened with goes first and the
+    /// watch after it, so the watch tried again is refused. The name it
+    /// was bound at is left. A watch the host kept it from answering in
+    /// time was let go by the following itself, and it ends on none such.
     fn ending_once_heard(sockets: &Path, named: u32, lines: &[String]) {
         let listener =
             UnixListener::bind(sockets.join(named.to_string())).expect("its socket is made");
         let lines = lines.to_vec();
         thread::spawn(move || {
-            let (mut stream, _) = listener.accept().expect("a connection is taken");
-            asked(&stream);
-            let _ = lines.iter().try_for_each(|line| writeln!(stream, "{line}"));
-            drop(listener);
-            drop(stream);
+            loop {
+                let (mut stream, _) = listener.accept().expect("a connection is taken");
+                asked(&stream);
+                let heard = lines
+                    .iter()
+                    .try_for_each(|line| writeln!(stream, "{line}"))
+                    .is_ok();
+                if heard {
+                    drop(listener);
+                    drop(stream);
+                    return;
+                }
+            }
         });
     }
 
@@ -812,9 +830,27 @@ mod tests {
 
         stop.now();
 
+        // Its watch had answered and is hung up on as it's stopped. A
+        // watch so ended is held only for a window still to be tried,
+        // which one stopped isn't: left held, nothing comes to end it.
+        let by = Instant::now() + WAITS;
+        let mut ended = false;
+        let over = loop {
+            match heard.recv_timeout(by.saturating_duration_since(Instant::now())) {
+                Ok(Heard::Ended { .. }) => ended = true,
+                Ok(_) => {}
+                Err(RecvTimeoutError::Disconnected) => break true,
+                Err(RecvTimeoutError::Timeout) => break false,
+            }
+        };
         assert!(
-            ends(&heard),
+            over,
             "it waits on a window whose socket went, for as long as that window runs"
+        );
+        assert!(
+            ended,
+            "a following stopped as its answered watch was hung up on never said that watch \
+             ended, so what its window said stays held with no watch left to end it"
         );
     }
 
