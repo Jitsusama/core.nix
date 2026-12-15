@@ -25,6 +25,13 @@ fn socket(state: &State) -> PathBuf {
     state.0.join("portal/windows").join(named)
 }
 
+/// A window served as [`Served::open`] serves one, that journals
+/// nowhere: a case run on a machine with a journal writes nothing
+/// a reader of it would take for a window's.
+fn quiet(folder: Option<&Path>, terminal: Option<u32>) -> Served {
+    Served::journalled(folder, terminal, Journal::default())
+}
+
 /// One who asks the window served under `state`, which must have
 /// made its socket there.
 fn caller(state: &State) -> Client {
@@ -74,7 +81,7 @@ fn now() -> u64 {
 fn a_window_answers_as_its_own_domain_and_holds_one_record_of_itself() {
     let state = State::of("sv-a");
     let before = now();
-    let _served = Served::open(Some(&state.0), Some(4242));
+    let _served = quiet(Some(&state.0), Some(4242));
     let mut caller = caller(&state);
     let hello = caller.ask(&json!({"id": 1, "ask": "hello"}));
     assert_eq!(hello["version"], 1, "the interface it speaks: {hello}");
@@ -96,7 +103,7 @@ fn a_window_answers_as_its_own_domain_and_holds_one_record_of_itself() {
     assert_eq!(got["records"], json!([stands]), "asked for by its key");
     // A terminal that says no process is said as none.
     let other = State::of("sv-a2");
-    let _unnamed = Served::open(Some(&other.0), None);
+    let _unnamed = quiet(Some(&other.0), None);
     let record = listed(&mut self::caller(&other));
     assert_eq!(record["terminal"], Value::Null, "no terminal: {record}");
 }
@@ -104,7 +111,7 @@ fn a_window_answers_as_its_own_domain_and_holds_one_record_of_itself() {
 #[test]
 fn a_watch_is_told_the_record_as_the_window_stands_otherwise_and_not_as_it_stands_the_same() {
     let state = State::of("sv-b");
-    let mut served = Served::open(Some(&state.0), None);
+    let mut served = quiet(Some(&state.0), None);
     let mut caller = caller(&state);
     let whole = caller.ask(&json!({"id": 1, "ask": "watch", "kind": "window"}));
     let first = &whole["records"][0];
@@ -147,7 +154,7 @@ fn a_watch_is_told_the_record_as_the_window_stands_otherwise_and_not_as_it_stand
 #[test]
 fn when_he_last_touched_it_is_said_to_the_second_and_told_once_a_second_at_most() {
     let state = State::of("sv-c");
-    let mut served = Served::open(Some(&state.0), None);
+    let mut served = quiet(Some(&state.0), None);
     let mut caller = caller(&state);
     caller.ask(&json!({"id": 1, "ask": "watch", "kind": "window"}));
     let gate = on_the_gate();
@@ -171,7 +178,7 @@ fn when_he_last_touched_it_is_said_to_the_second_and_told_once_a_second_at_most(
 #[test]
 fn many_callers_are_answered_at_once_and_each_watch_is_told() {
     let state = State::of("sv-d");
-    let mut served = Served::open(Some(&state.0), None);
+    let mut served = quiet(Some(&state.0), None);
     // One that connects and says nothing holds no other back.
     let mut silent = caller(&state);
     let mut callers = [caller(&state), caller(&state)];
@@ -201,7 +208,7 @@ fn the_socket_is_the_account_s_alone_over_what_was_left_and_goes_as_the_window_e
     // A process of this number that was killed left its name behind.
     fs::create_dir_all(&folder).expect("the folder is made");
     fs::write(&socket, "left behind").expect("a file at the name");
-    let served = Served::open(Some(&state.0), None);
+    let served = quiet(Some(&state.0), None);
     let found = fs::symlink_metadata(&socket).expect("it is there");
     let listens = found.file_type().is_socket();
     assert!(listens, "what was left is at the name still");
@@ -221,7 +228,7 @@ fn the_socket_is_the_account_s_alone_over_what_was_left_and_goes_as_the_window_e
 fn nothing_is_served_through_a_link_or_with_no_folder_and_the_window_is_told_all_the_same() {
     // A folder of the account's own is served in: these cases see one.
     let plain = State::of("sv-f");
-    let _served = Served::open(Some(&plain.0), None);
+    let _served = quiet(Some(&plain.0), None);
     assert!(socket(&plain).exists(), "no socket in a folder of its own");
     let state = State::of("sv-g");
     let elsewhere = state.0.join("elsewhere");
@@ -229,11 +236,11 @@ fn nothing_is_served_through_a_link_or_with_no_folder_and_the_window_is_told_all
     fs::create_dir_all(state.0.join("portal")).expect("the portal's");
     let link = state.0.join("portal/windows");
     std::os::unix::fs::symlink(&elsewhere, link).expect("a link laid");
-    let mut through = Served::open(Some(&state.0), None);
+    let mut through = quiet(Some(&state.0), None);
     assert_eq!(through.socket, None, "a socket made through a link");
     let made = fs::read_dir(&elsewhere).expect("it lists").count();
     assert_eq!(made, 0, "something was made where the link points");
-    let mut nowhere = Served::open(None, None);
+    let mut nowhere = quiet(None, None);
     assert_eq!(nowhere.socket, None, "a socket with no folder named");
     // A window that serves nothing is told how it stands and goes on.
     for served in [&mut through, &mut nowhere] {

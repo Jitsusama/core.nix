@@ -148,7 +148,7 @@ fn a_window_answers_each_ask_of_the_contract_s_that_isn_t_a_show_in_the_example_
         let first = &example["answer"]["records"][0];
         let terminal = first["terminal"].as_u64().map(u32::try_from);
         let terminal = terminal.and_then(Result::ok);
-        let mut served = Served::open(Some(&state.0), terminal);
+        let mut served = quiet(Some(&state.0), terminal);
         if first.is_object() {
             served.tell(&stood(first));
         }

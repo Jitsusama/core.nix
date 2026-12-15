@@ -22,8 +22,7 @@ fn show(id: usize, address: &str) -> Value {
 /// A window served under `state` and asked as by his own press,
 /// which is told each show through `tell` and journals nowhere.
 fn window(state: &State, tell: impl Fn(Asked) + Send + Sync + 'static) -> Served {
-    let served = Served::journalled(Some(&state.0), None, Journal::default());
-    served.taking_by(tell, whose::his, door::PATIENCE)
+    quiet(Some(&state.0), None).taking_by(tell, whose::his, door::PATIENCE)
 }
 
 /// The code and the words `said` refuses by.
@@ -47,6 +46,8 @@ fn an_address_longer_than_a_cell_s_is_refused_and_the_window_told_nothing_of_it(
     assert_eq!(code, "bad-address", "one letter past the most: {said}");
     let how = words.contains("of at most 64 letters, figures, - and _");
     assert!(how, "it wasn't told how long an address is: {said}");
+    // The words spell the number the door bounds an address by.
+    assert_eq!(door::LETTERS, 64, "the bound moved and the words didn't");
     let back = words.contains(&past[..25]);
     assert!(!back, "its words say the address back: {said}");
     let told = heard.try_iter().count();
