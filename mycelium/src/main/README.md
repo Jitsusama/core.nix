@@ -12,6 +12,8 @@ its path, since the crate's own modules sit beside `../main.rs`.
   holds, `mycelium attach --host`'s work.
 - `began.rs`: what `mycelium sprout` says of where the session it
   started began, and of one its node says has no starter.
+- `keeper.rs`: the machine that keeps copies of the quests a node
+  shares, as `--ssh-keeps-copies` names it.
 - `made_said.rs`: what `mycelium made` takes, and the word it says
   to this machine's node for the program that made a machine.
 - `receptor_saying.rs`: what `mycelium receptors say` takes, and the
