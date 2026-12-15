@@ -20,6 +20,7 @@
 //! home devices NAME press KEY      press a key on a TV's remote (television/)
 //! home devices NAME apps ...       a TV's apps, or open or close one
 //! home devices NAME wake           wake a TV from standby
+//! home devices NAME power WORD     set a TV on or to standby
 //! ```
 //!
 //! The same commands answer as `net home`, so the network's help leads
