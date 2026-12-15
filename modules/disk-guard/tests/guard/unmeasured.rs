@@ -341,14 +341,19 @@ fn a_measure_that_goes_on_failing_is_said_again_a_day_on() {
 #[test]
 fn a_disk_nothing_has_measured_is_in_no_status_and_its_line_says_so() {
     let name = "a_disk_nothing_has_measured_is_in_no_status_and_its_line_says_so";
-    let Some(said) = said_over(name, &[(0.0, 0), (5.0, 0)]) else {
+    let steps = [(0.0, 0), (5.0, 0), (86_405.0, 0), (86_410.0, 0)];
+    let Some(said) = said_over(name, &steps) else {
         return;
     };
     let unheld = "nothing has measured it yet, so the status holds none of it";
-    assert_eq!(
-        said,
-        [(true, unheld.to_owned())],
-        "a disk whose first measure failed wasn't said once, as held by nothing"
+    let on = format!("{unheld}, 3 steps unmeasured since ");
+    assert!(
+        said.len() == 2
+            && said[0] == (true, unheld.to_owned())
+            && said[1].0
+            && said[1].1.starts_with(&on),
+        "a disk whose first measure failed wasn't said as held by nothing, as that began \
+         and once more a day on: {said:?}"
     );
     let (home, start) = (Home::new(), wall());
     let (mut guard, free) = watching(&home);
@@ -379,6 +384,10 @@ fn status_says_a_disk_is_unmeasured_for_how_long_and_why() {
             // A writer that says a measured disk's as null says no outage.
             "path": "/data", "band": "healthy", "free": 64_424_509_440_u64,
             "total": 107_374_182_400_u64, "unmeasured": null,
+        }, {
+            // One that says neither since when nor why says an outage.
+            "path": "/build", "band": "filling", "free": 32_212_254_720_u64,
+            "total": 107_374_182_400_u64, "unmeasured": {},
         }],
     });
     write_file(&machine.env.status, &status.to_string());
@@ -387,9 +396,13 @@ fn status_says_a_disk_is_unmeasured_for_how_long_and_why() {
     let said: Vec<_> = out.split("unmeasured for ").skip(1).collect();
     let why = "m (Input/output error (os error 5))";
     assert!(
-        code == 0 && said.len() == 1 && said[0].starts_with("2 h ") && said[0].contains(why),
-        "status ended {code} without saying its one unmeasured disk as that, for how long \
-         and why: {out}"
+        code == 0
+            && said.len() == 2
+            && said[0].starts_with("2 h ")
+            && said[0].contains(why)
+            && said[1].starts_with("a time unsaid (?)"),
+        "status ended {code} without saying each of its two unmeasured disks as that, \
+         the one for how long and why and the other with neither said: {out}"
     );
 }
 

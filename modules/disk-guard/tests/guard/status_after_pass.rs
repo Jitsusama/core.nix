@@ -132,6 +132,74 @@ fn a_writer_a_pass_spared_stays_spared_at_a_step_that_cant_measure_its_disk() {
     );
 }
 
+// The thaw and the freeze alone judged by what the pass left: to
+// everything else the disk stayed in the band of the last step to
+// measure it, from before the pass, for as long as none could. Who
+// writes is one such reader, sampled while a disk is short: for a
+// disk cleared to healthy every process was read at every step of
+// the outage, and for one left nearly full they still are.
+#[test]
+fn a_disk_its_pass_cleared_isnt_short_of_room_still_at_a_step_that_cant_measure_it() {
+    let writer = |left: u64| {
+        let (_, unmeasured) = stepped(left, None);
+        unmeasured["writer"]["pid"].as_u64()
+    };
+    assert_eq!(
+        (writer(60), writer(12)),
+        (None, Some(700)),
+        "at a step that couldn't measure the disk, who writes is sampled though the \
+         pass before left it healthy, or isn't though that pass left it nearly full"
+    );
+}
+
+// A disk no step can measure is judged as it last stood, and that
+// holds for a writer nobody had frozen yet: one that starts to fill
+// a disk last known critically full, with nothing left to clear, is
+// frozen though no measure reads.
+#[test]
+fn a_writer_that_starts_filling_a_full_disk_no_step_can_measure_is_frozen() {
+    let home = Home::new();
+    let found = Arc::new(AtomicU64::new(10));
+    let read = Arc::clone(&found);
+    let (mut guard, app) = writing(
+        &home,
+        &Manager::default(),
+        Arc::new(move |_| match read.load(Ordering::Relaxed) {
+            0 => Err(std::io::Error::other("no room read")),
+            step => Ok(room(step)),
+        }),
+    );
+    let start = wall();
+    let half_minutes = |i: f64| Tick {
+        wall: start + 30.0 * i,
+        monotonic: 3600.0 + 30.0 * i,
+        ..tick()
+    };
+    guard.step(&half_minutes(0.0), &CALM).unwrap();
+    // Critically full with nothing to clear, and nobody writing yet.
+    found.store(4, Ordering::Relaxed);
+    guard.step(&half_minutes(1.0), &CALM).unwrap();
+    let measured = home.status();
+    found.store(0, Ordering::Relaxed);
+    home.writer(700, &app, 2 << 30);
+    guard.step(&half_minutes(2.0), &CALM).unwrap();
+    let told = |status: &serde_json::Value| {
+        (
+            status["filesystems"][0]["band"].as_str().map(str::to_owned),
+            status["filesystems"][0]["unmeasured"].is_object(),
+            status["frozen"].as_array().map(Vec::len),
+        )
+    };
+    let full = Some("critically-full".to_owned());
+    assert_eq!(
+        (told(&measured), told(&home.status())),
+        ((full.clone(), false, Some(0)), (full, true, Some(1))),
+        "a writer that began to fill a critically full disk, at a step that couldn't \
+         measure it, isn't frozen, or was before it wrote: {measured} then {}",
+        home.status()
+    );
+}
+
 // The thaw judged a frozen writer's disk by the step's own band, and
 // at a step that can't measure that is from before the last pass: a
 // writer frozen for a disk its pass then cleared stayed frozen for

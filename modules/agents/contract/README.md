@@ -1126,16 +1126,23 @@ never opens it. So both checks say "…" for a moment as Agents opens,
 for as long as cadence's own read takes, while cadence isn't on this
 machine, and where the daemon follows no node.
 
-While cadence is followed here and neither headline is in hand for no
-fault of cadence's, the two are awaited: nothing watches them, the
-launcher shut, or their watch was asked under ten seconds ago and has
-said nothing since. An ill of theirs is then not ruled out, so Health
-with no ill read says "…", never "all well": on its own head, on the
-top's row, which wears Health's own mark in `muted`, and in the fact
-the summary gives Home's drawer. An ill that is read is said and leads
-all the same. Once cadence has answered, or those ten seconds have
-passed, a headline not in hand is unread for a cause of cadence's and
-holds nothing back, as any check whose source is silent.
+Cadence is on this machine where its socket's file was there as the
+daemon started, or it has ever served a headline; elsewhere Health
+waits for nothing of it, and the journal says so as the daemon starts.
+While it is here and its two headlines aren't both read for no fault
+of cadence's, the two are awaited: nothing watches them, the launcher
+shut, or their watch was asked under ten seconds ago. A headline
+served unread and one taken back end no wait, since cadence answers a
+new watch at once with what it holds and reads after. An ill of theirs
+is then not ruled out, so Health with no ill read says "…", never "all
+well": on its own head, on the top's row, which wears Health's own
+mark in `muted`, and in the fact the summary gives Home's drawer. An
+ill that is read is said and leads all the same. Past those ten
+seconds a headline not in hand is unread for a cause of cadence's, and
+Health still says "…" with no ill read, since a cadence on this
+machine may yet say one: a read slower than the wait would else show
+"all well" between "…" and its count. What Asked For says then is
+below.
 
 A headline bears no time, so the watch names a second kind, `read`:
 cadence-spec's record of when each headline was read (`read:<place>`),
@@ -1190,20 +1197,30 @@ the file is absent, says its record `stopped` coming, was written over
 forty minutes ago or ahead of the clock, or has no such count, each as
 Open Work's own row holds its figure. Asked For says the two in the
 one count, "{count} with no one on it", and all with someone on them
-where both say none. It is read only where both are: one count alone
-would be said as the sum, short of the other, so with either unread it
-says "…". Open work's own count is still said on its own row.
+where both say none. A source that isn't on this machine counts for
+nothing, and the other's count is the whole: cadence as above, open
+work until its count is first heard. With one here and unread, one
+count alone is never said as the sum, short of the other. While
+cadence is awaited Asked For says "…". Past that, a count over none
+is said as the floor it is, with a plus, "19+ with no one on it", in
+its hue and leading Health as any ill does, since an ill known and
+unsaid is an ill hidden; a count of none beside one unread, or no
+count at all with a source here and unread, is "…", and Health with no
+ill read then says "…" too, never "all well": knowing less never reads
+better than knowing one count is none. Open work's own count is still
+said on its own row.
 
 The last row is the act Pause All Agents, after a gap, which asks first.
 `head:health` says "all well", else the two worst checks and how many
 more, with a strip of a stroke a check where not all is well. While
-Machines is unread, the node away or yet to say a machine, or cadence's
-headlines are awaited, and no check is ill, it says "…": nothing ill
-is then not all well, and the top's row wears Health's mark in
-`muted`. Another check unread holds nothing back, since its source may
-not be on this machine at all. The top's row, this head and the
-summary's fact are made by the one rule from the one reading, and say
-the same.
+Machines is unread, the node away or yet to say a machine, or a
+cadence on this machine hasn't said both its headlines, or a source of
+Asked For is here and unread, and no check is ill, it says "…":
+nothing ill is then not all well, and the top's row wears Health's
+mark in `muted`.
+Another check unread holds nothing back, since its source may not be
+on this machine at all. The top's row, this head and the summary's
+fact are made by the one rule from the one reading, and say the same.
 
 ## Carried
 

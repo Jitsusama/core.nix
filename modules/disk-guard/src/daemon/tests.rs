@@ -460,17 +460,109 @@ fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
         (
             eased,
             (None, true),
-            [Band::NearlyFull, Band::CriticallyFull],
-            Some((40, Band::CriticallyFull))
+            [Band::NearlyFull, Band::NearlyFull],
+            Some((40, Band::NearlyFull))
         ),
         "the status isn't told the disk as its pass left it, or a disk no step can \
-         measure is told with a room or loses what its pass left, or the next step's \
-         measure doesn't move from that band once and from the step's after"
+         measure is told with a room or loses what its pass left, or doesn't take the \
+         band that pass left for the step's own, which the next measure moves from"
     );
     first.space = None;
     assert_eq!(
         told(first),
         None,
         "a disk nothing measured is told with a room"
+    );
+}
+
+// A pass's last measure may find its disk worse than the step did,
+// and a step that can't measure the disk takes that band as it takes
+// a better one: taken only where it eased, a disk left critically
+// full stayed nearly full to every reader until a measure read.
+#[test]
+fn a_step_that_cant_measure_a_disk_takes_the_band_its_pass_left_worse_too() {
+    let room = |free| Space {
+        total: 1000,
+        free,
+        btrfs: None,
+    };
+    let mut disk = watched_at("/", Band::NearlyFull, Some(room(100)));
+    disk.left = Some((room(40), Band::CriticallyFull));
+    let now = crate::clock::Tick {
+        wall: 0.0,
+        monotonic: 0.0,
+        suspended: 0.0,
+        boot: String::new(),
+    };
+    disk.measured(&now, Err(std::io::Error::other("no room read")));
+    assert_eq!(
+        (disk.band, disk.known_band(), disk.space),
+        (Band::CriticallyFull, Some(Band::CriticallyFull), None),
+        "a step that couldn't measure a disk its pass left critically full didn't take \
+         that band for its own, or kept a room"
+    );
+}
+
+// A writer found frozen with no record is held for the fullest disk
+// it writes on. A disk nothing has measured starts as healthy, which
+// stands for no measure: ranked by that it lost to a roomy disk
+// beside it, and the writer was thawed at once, onto a disk that may
+// be full. Ranked over every band it won from a disk known short of
+// room, and the writer was thawed onto that one when it read roomy.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_writer_taken_as_frozen_is_held_for_a_disk_nothing_has_measured_over_a_roomy_one() {
+    use std::path::Path;
+    // This process holds a file open on each of two filesystems.
+    let mine = std::process::id();
+    let open = (
+        tempfile::NamedTempFile::new().unwrap(),
+        std::fs::File::open("/proc/self/stat").unwrap(),
+    );
+    let device = |path: &Path| crate::pool::pool(path).unwrap();
+    let (measured, unmeasured) = (device(open.0.path()), device(Path::new("/proc/self/stat")));
+    let room = Space {
+        total: 1000,
+        free: 200,
+        btrfs: None,
+    };
+    let sample = crate::writers::Sample {
+        pid: mine,
+        start: 0,
+        parent: 0,
+        uid: 0,
+        name: "dd".to_owned(),
+        written: 0,
+        cgroup: None,
+    };
+    let held_for = |known: Band, other: Option<Space>| {
+        let watched = BTreeMap::from([
+            (measured, watched_at("/measured", known, Some(room))),
+            (unmeasured, watched_at("/other", Band::Healthy, other)),
+        ]);
+        let unit = "disk-guard-freeze-1.scope".to_owned();
+        super::runaways::taken_as_frozen(Path::new("/proc"), &watched, unit, &sample, 0.0).path
+    };
+    let beside = [
+        Band::CriticallyFull,
+        Band::NearlyFull,
+        Band::Filling,
+        Band::Healthy,
+    ];
+    let held = (
+        beside.map(|known| held_for(known, None)),
+        held_for(Band::Filling, Some(room)),
+    );
+    drop(open);
+    let (known, unknown) = (PathBuf::from("/measured"), PathBuf::from("/other"));
+    assert_eq!(
+        held,
+        (
+            [known.clone(), known.clone(), unknown.clone(), unknown],
+            known
+        ),
+        "a writer with files open on two disks isn't held for the one known short of \
+         room over the one nothing has measured, or for that one over a roomy one, or \
+         isn't held for the fuller of two that were measured"
     );
 }

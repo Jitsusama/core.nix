@@ -731,6 +731,7 @@ gather {
     ./modules/open-quests/checks.nix
     ./modules/open-with/checks.nix
     ./modules/openssh/checks.nix
+    ./modules/ostioles/checks.nix
     ./modules/pain-points/checks.nix
     ./modules/panel/checks.nix
     ./modules/passwords/checks.nix

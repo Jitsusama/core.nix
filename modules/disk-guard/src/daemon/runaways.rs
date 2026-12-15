@@ -155,7 +155,11 @@ pub(super) fn thaw(
         if !kept || roomy {
             let line = Line::Action {
                 at: tick.wall,
-                band: band_of(&frozen.path).flatten().unwrap_or(Band::Healthy),
+                // A disk watched no longer is nobody's to fill; one
+                // nothing has measured is held as full, as its
+                // writer is.
+                band: band_of(&frozen.path)
+                    .map_or(Band::Healthy, |known| known.unwrap_or(Band::CriticallyFull)),
                 path: named(&frozen.path, &format!("{}:{}", frozen.name, frozen.pid)),
                 kind: crate::journal::THAW.to_owned(),
                 size: 0,
@@ -265,6 +269,12 @@ fn adopt_the_unrecorded(
 
 /// The record of `sample`, frozen in `unit`: its disk the fullest it has a
 /// file open on, which says when it's thawed, or on none thawed at once.
+/// A disk nothing has measured ranks over a roomy one: taken for the
+/// healthy one it starts as, it lost to that one, and the writer was
+/// thawed at once onto a disk that may be full. It ranks under one
+/// known short of room, the stronger word of the two: held for the
+/// unmeasured one, the writer was thawed as soon as that one read
+/// roomy, onto the disk known to be full, and never frozen again.
 pub(super) fn taken_as_frozen(
     processes: &Path,
     watched: &BTreeMap<u64, Watched>,
@@ -274,7 +284,11 @@ pub(super) fn taken_as_frozen(
 ) -> Frozen {
     let open = |(disk, _): &(&u64, &Watched)| writes_on(processes, sample.pid, **disk);
     let disks = watched.iter().filter(open);
-    let fullest = disks.max_by_key(|(_, disk)| disk.band);
+    let fullest = disks.max_by_key(|(_, disk)| match disk.known_band() {
+        Some(short) if short >= Band::NearlyFull => (2, Some(short)),
+        None => (1, None),
+        roomy => (0, roomy),
+    });
     let path = fullest.map(|(_, disk)| disk.path.clone());
     Frozen {
         unit,
@@ -432,7 +446,9 @@ impl Guard {
     /// processes, outside its sessions, and never the guard.
     pub(super) fn runaways(&mut self, tick: &Tick) {
         // Who writes is sampled while any disk is short, freezing or not,
-        // so the status and the notices can name what fills one.
+        // so the status and the notices can name what fills one. Not for
+        // a disk nothing has measured: the status holds none of it and
+        // nobody is frozen for it anew, so a sample would serve nothing.
         let pressed = self
             .watched
             .values()
@@ -471,10 +487,10 @@ impl Guard {
         };
         let unit = crate::freeze::unit_for(writer.pid);
         // A critically full disk whose last pass found nothing left, and that
-        // the writer has a file open on. Not one the last pass to
-        // measure it left out of critically full: the step's band is
-        // from before that pass, whether its own or an earlier
-        // step's that no step has measured the disk since.
+        // the writer has a file open on. Not one a pass of this step
+        // left out of critically full: the step's band is from before
+        // that pass. A disk no step can measure is judged as it last
+        // stood, so a writer filling one last known full is frozen.
         let Some((path, band)) = self
             .watched
             .iter()
