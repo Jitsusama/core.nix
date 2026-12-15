@@ -10,8 +10,10 @@
  * itself loads from elsewhere, is sent without it. It goes only with
  * what that origin's own page asks ({@link asksOwn}): a frame inside
  * the page, a worker, and a way back to the origin by another's
- * redirect ask without it. And it is asked for anew at each read, so
- * none is kept here past the one it was for.
+ * redirect ask without it, and once the tab is sent anywhere but
+ * the origin, or to it by way of another, the token is spent for
+ * the rest of the read. And it is asked for anew at each read,
+ * so none is kept here past the one it was for.
  *
  * What the origin hands back for the token is another matter: a
  * cookie it sets is the browser's to keep, in the jar every read
@@ -41,6 +43,12 @@ const MINT_WALL_MS = 10_000;
 /** The most a command may print before it is no token. */
 const MINT_MOST_CHARS = 64 * 1024;
 
+/**
+ * How long past its wall a command's end is waited for: the two
+ * seconds its group is given to end when told, and one more.
+ */
+const MINT_END_MS = 3_000;
+
 /** A token as a header carries one: printable, with no blank. */
 const TOKEN = /^[\x21-\x7e]{1,8192}$/;
 
@@ -49,7 +57,10 @@ const TOKEN = /^[\x21-\x7e]{1,8192}$/;
  * where the command can't be run, ends other than well, runs past
  * `wallMs`, or prints what no header could carry. It runs with no
  * terminal to ask on, in the person's home folder, and is stopped
- * with everything it started (`lib/core/exec/spawn.ts`).
+ * with everything it started (`lib/core/exec/spawn.ts`). What it
+ * started in a group of its own is not stopped, and where that
+ * holds the command's output open its end never comes: the read
+ * waits no longer than the wall and a little, and has no token.
  */
 export async function minted(
 	command: readonly string[],
@@ -64,13 +75,19 @@ export async function minted(
 		maxOutputChars: MINT_MOST_CHARS,
 		cwd: homedir(),
 	});
+	let clock: NodeJS.Timeout | undefined;
+	const late = new Promise<undefined>((resolve) => {
+		clock = setTimeout(resolve, wallMs + MINT_END_MS, undefined);
+	});
 	try {
-		const { code, stdout } = await run(program, words);
-		const token = code === 0 ? stdout.trim() : "";
+		const ended = await Promise.race([run(program, words), late]);
+		const token = ended?.code === 0 ? ended.stdout.trim() : "";
 		return TOKEN.test(token) ? token : undefined;
 	} catch {
 		// Words no command can be started with: no token.
 		return undefined;
+	} finally {
+		clearTimeout(clock);
 	}
 }
 
@@ -83,26 +100,31 @@ function isOf(url: string, origin: string): boolean {
 	}
 }
 
-/** Where a tab is before its first page: nowhere. */
-const NOWHERE = "about:blank";
-
 /**
- * Whether `request` is the origin's own page asking the origin. The
- * tab's own frame asks, of that origin, and either its page is one
- * of that origin, or it is on the read's way to its first page with
- * every hop so far the origin's. So a page of another origin that
- * the read ended on, or one framed inside the page, spends no token
+ * Whether `request` is the origin's own page asking the origin: the
+ * tab's own frame asks, of that origin, and every hop that sent it
+ * there is the origin's. So a frame inside the page spends no token
  * by asking the origin for something; nor does another origin's
- * redirect back.
+ * redirect back, for the page or for what the page loads.
  */
 function asksOwn(page: Page, request: HTTPRequest, origin: string): boolean {
-	if (!isOf(request.url(), origin)) return false;
-	const main = page.mainFrame();
-	if (request.frame() !== main) return false;
-	if (isOf(main.url(), origin)) return true;
 	return (
-		main.url() === NOWHERE &&
+		isOf(request.url(), origin) &&
+		request.frame() === page.mainFrame() &&
 		request.redirectChain().every((hop) => isOf(hop.url(), origin))
+	);
+}
+
+/**
+ * Whether `request` sends the tab off the origin: the tab's own
+ * frame is sent on to a page, by a link, a script or a redirect's
+ * hop, and that page is not the origin's.
+ */
+function sendsOff(page: Page, request: HTTPRequest, origin: string): boolean {
+	return (
+		request.frame() === page.mainFrame() &&
+		request.isNavigationRequest() &&
+		!isOf(request.url(), origin)
 	);
 }
 
@@ -118,6 +140,13 @@ function asksOwn(page: Page, request: HTTPRequest, origin: string): boolean {
  * hop before was given, and judged the same. A cookie set in the
  * browser would outlast the read, in the jar the next read starts
  * from, and go to every port of the host.
+ *
+ * The token is spent, for the rest of the read, once the tab is
+ * sent to a page that is not the origin's, or to one of the origin's
+ * by way of another origin: a page the read was sent to can bring
+ * the tab back, to the origin or to an empty page it can still write
+ * in, and what is asked from there is no longer the read's own
+ * asking.
  */
 export async function sendToken(
 	page: Page,
@@ -125,13 +154,16 @@ export async function sendToken(
 	sent: Sent,
 ): Promise<void> {
 	const origin = new URL(url).origin;
+	let spent = false;
 	await page.setRequestInterception(true);
 	page.on("request", (request) => {
 		if (request.isInterceptResolutionHandled()) return;
+		if (sendsOff(page, request, origin)) spent = true;
 		const headers = request.headers();
-		const going = asksOwn(page, request, origin)
-			? { headers: { ...headers, ...carrying(sent, headers) } }
-			: {};
+		const going =
+			!spent && asksOwn(page, request, origin)
+				? { headers: { ...headers, ...carrying(sent, headers) } }
+				: {};
 		// A request the page gave up on can't be let go, which is no
 		// fault of the read.
 		request.continue(going).catch(() => undefined);
