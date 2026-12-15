@@ -1,6 +1,6 @@
 # What the Book Owes a Hold That Lives: Tests Kept Apart
 
-Four modules of `../tests.rs`, kept apart so that file stays short.
+Five modules of `../tests.rs`, kept apart so that file stays short.
 
 `began.rs` holds the tests of whether one session asked the start
 that began another: yes of the session a start's line says asked
@@ -24,6 +24,24 @@ its hold within the bound is spared, a start dated far ahead ranks by
 when its hold was named, and what the bound lets go leaves the file
 at the next start kept. With them are the books read back from a long
 file that only they use.
+
+`ended.rs` holds the tests of how the hold a start began ended: the
+newest start of a hold no session named says how long it held and
+the code it left with, and a start of another hold says nothing; a
+hold a session named says no end, nor does a start refused, landed
+or told of before; an end is said once and the first stands; the
+file says each on a line of its own, counted toward what the file
+grew by, and reads it back onto the newest start of its hold above
+it, a signal as a code and the first read standing, passing over
+one with no such start; a file written whole says it on its start;
+a hold started again says no end of the start before it; an end
+told before its start lands is said on that start's line as it is
+first written, one told while no start is landing is kept nowhere,
+one held is let go once none is landing, and the newest sixty-four
+are held; a file that can't be told is said of once in the log, and
+those unsaid are counted once it is told one again; and an end is
+read of the outcome its holder kept, or of how the holder itself
+ended where it kept none.
 
 `names.rs` holds the tests of the sessions that name a hold: a
 naming read back from the file is kept on the newest start of its
