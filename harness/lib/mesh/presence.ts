@@ -97,8 +97,8 @@ import { type Footer, footerSaid } from "./presence-footer.ts";
 import { looksSaid, type SaidLook } from "./presence-looks.ts";
 import { missionKey } from "./presence-mission.ts";
 import { type Spoke, saidOfPerson } from "./presence-person.ts";
-import { type CarriesOn, previousSaid } from "./presence-previous.ts";
 import { type Roles, rolesSaid } from "./presence-roles.ts";
+import { type CarriesOn, rolledFromSaid } from "./presence-rolled-from.ts";
 import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
@@ -1367,7 +1367,7 @@ export function presenceFrom(value: unknown): Presence | undefined {
 		...stripSaid(one.strip),
 		...footerSaid(one.footer),
 		...saidOfPerson(one),
-		...previousSaid(one.previous, one.session),
+		...rolledFromSaid(one.rolled_from, one.session),
 		...looksSaid(one.looks),
 		...toDosSaid(one.toDos),
 		...codeSaid(one.code),

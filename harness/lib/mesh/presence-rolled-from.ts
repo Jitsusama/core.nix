@@ -18,7 +18,7 @@
 /** What a presence says of the session it carries on from. */
 export interface CarriesOn {
 	/** The session whose log rolled into this one's; missing where none did. */
-	readonly previous?: string;
+	readonly rolled_from?: string;
 }
 
 /**
@@ -26,8 +26,8 @@ export interface CarriesOn {
  * shape: a session's id and another than its own. Asked as a peer is
  * made, of what its log says, and of a presence read from disk.
  */
-export function previousSaid(value: unknown, session: unknown): CarriesOn {
+export function rolledFromSaid(value: unknown, session: unknown): CarriesOn {
 	return typeof value === "string" && value !== "" && value !== session
-		? { previous: value }
+		? { rolled_from: value }
 		: {};
 }
