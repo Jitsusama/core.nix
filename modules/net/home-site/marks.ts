@@ -9,8 +9,13 @@
 
 import type { ControlKind, Doing } from "./outline.ts";
 
-/** The dial's centre, its ring's radius, and the span of degrees Celsius its ring takes. */
-const DIAL = { x: 26, y: 27, r: 19, coldest: 5, hottest: 35 } as const;
+/**
+ * The dial's centre, its ring's radius, and the span of degrees Celsius its ring takes. The
+ * centre stands its radius in, so the ring's ink starts at the drawing's left edge, the page's
+ * one left edge its title's ink keeps too; a cold set point's tick or the dot reaching past it
+ * draws into the margin, as the sheet lets a drawing.
+ */
+const DIAL = { x: 19, y: 27, r: 19, coldest: 5, hottest: 35 } as const;
 /** How far round the ring runs, in degrees of a turn, its gap at the bottom. */
 const SWEEP = 270;
 /** Where the ring starts, in degrees from three o'clock, clockwise: down and to the left. */
@@ -92,8 +97,9 @@ function dial({ doing, temperatureC, points }: Dialled): string {
 
 /** A TV drawn as a screen on its stand, aglow while on, its standby light while it waits. */
 function screen(doing: Doing): string {
-  const light = doing === "standby" ? '<circle class="light" cx="44" cy="33" r="1.3"/>' : "";
-  return `<svg class="drawing screen ${doing}" viewBox="0 0 52 52" aria-hidden="true"><rect class="glass" x="3" y="9" width="46" height="28" rx="2.5"/><path class="stand" d="M26 37v6M18 44h16"/>${light}</svg>`;
+  const light = doing === "standby" ? '<circle class="light" cx="41" cy="33" r="1.3"/>' : "";
+  // The glass starts at the drawing's left edge, as the dial's ring does.
+  return `<svg class="drawing screen ${doing}" viewBox="0 0 52 52" aria-hidden="true"><rect class="glass" x="0" y="9" width="46" height="28" rx="2.5"/><path class="stand" d="M23 37v6M15 44h16"/>${light}</svg>`;
 }
 
 /** The small marks of a control, one shape for what it is. */

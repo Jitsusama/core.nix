@@ -143,8 +143,9 @@ WITH_A_T = 5
 # On 15 December 2026 a press and the pointer on a row moved out of the page's own module into
 # the kit's pressed.ts, shared with the home page and loaded by no page that hears neither, so
 # the same bytes come as one file more: 39. The list of keys' row for c, to a thermostat's or a
-# TV's place on the home page, is four elements more the same day, and about 90 bytes.
-BUDGET = Budget(files=39, kilobytes=497, elements=191)
+# TV's place on the home page, is four elements more the same day; with its way in facts.ts and
+# its key, a first visit measured 497.2 KB (509,168 bytes), so they're held at 498.
+BUDGET = Budget(files=39, kilobytes=498, elements=191)
 # What stands in the outline's place while it draws no row.
 UNANSWERED = "Net isn't answering, so no device is drawn."
 NAMELESS = "Net is answering, and has named no device yet."
