@@ -1784,6 +1784,32 @@ def test_a_page_come_back_to_past_a_second_door_follows_its_cell(shell: Shell) -
     held_page_follows_its_cell_to_work(shell, held)
 
 
+def test_a_cell_found_inside_cells_walks_on_from_both_steps_he_stands_on(shell: Shell) -> None:
+    """A cell found by typing inside Cells is stepped into from the two steps he stands on.
+
+    A walk that names the row it ends in keeps the steps of its trail he already holds
+    (B3QV1X, 2026-12-15), and one shape held that: one step kept of two, from Agents' top.
+    Standing in Cells he holds the whole trail, so the walk lets no step go, and - from the
+    page goes back to what he typed there (a council, 2026-12-15).
+    """
+    name = "Listening Quest"
+    inside = ["agents", "Cells"]
+    opened(shell)
+    shell.step_in()
+    shell.launcher_until(lambda shown: shown["held"] == inside and "Quiet" in shown["rows"])
+    shell.type_in(name.lower(), selecting=name)
+    since = shell.mark()
+    shell.send_key("ctrl-bracketright")
+    shell.launcher_until(
+        lambda shown: shown["held"] == [*inside, name] and shown["rows"][:1] == ["Standing"]
+    )
+    shell.reported("walked on from 2 of 2 steps held", lambda _: True, since)
+    shell.normal()
+    shell.send_chars("-")
+    shell.launcher_until(lambda shown: shown["held"] == inside and shown["typed"] == name.lower())
+    shell.close_launcher()
+
+
 def test_a_listening_cells_park_on_its_page_lands_on_return_and_a_second_sends_it(
     shell: Shell,
 ) -> None:
