@@ -33,6 +33,29 @@ function hereOf(rows) {
         && Number(row.held.cells ?? 0) > 0) ?? null;
 }
 
+// Whether a network's `row` as served says its cells all rest: it says
+// when it was last heard from, or nothing, and never a tally of them
+// (networks_place.rs's row). Read from the row, not from the place that
+// served it: the fold of those at rest also holds a moving network that
+// Networks' fifty rows had no room for.
+function rests(row) {
+    return (row?.side ?? []).every(item => item?.said === undefined);
+}
+
+// The shape of a mesh address, in either case (TalkOver.js's ADDRESS).
+const ADDRESS = /^[A-Za-z0-9]{1,12}$/u;
+
+// A cell's `address` in capitals, as its page is keyed, or "" for one
+// out of an address's shape. Tested before it's put in capitals, since
+// some letters that aren't an address's become one's in capitals (the
+// long s reads as S), and a session elsewhere could so write an address
+// that opens another cell's page; and one out of shape would be written
+// raw into a place, where a slash reads as another part.
+function addressed(address) {
+    const said = String(address ?? "");
+    return ADDRESS.test(said) ? said.toUpperCase() : "";
+}
+
 // A host's own `rows` with its `door` after them, or as they are where
 // there's none. The door comes last so the rows above it keep their
 // places when it joins a moment after them.
