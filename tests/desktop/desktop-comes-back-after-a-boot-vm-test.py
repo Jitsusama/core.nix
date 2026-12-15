@@ -386,9 +386,9 @@ def begun_once(desktop: Desktop, sessions: tuple[str, ...], pressed: tuple[str, 
 def his_press_brings(desktop: Desktop, every: tuple[str, ...], sat: dict[str, Sits]) -> None:
     """Press Reopen Them All and hold what it brings: the fenced one, once, under its fence.
 
-    It comes back with no window, one ostiole opened on no cell for what his press reaches,
-    the rest sitting as they did, and is told to carry on. The one whose list and node name
-    two fences is begun by his press no more than by the boot, said again. Both are read
+    It comes back with no window, one ostiole opened on the cell it picks for all his press
+    reaches, the rest sitting as they did, and is told to carry on. The one whose list and node
+    name two fences is begun by his press no more than by the boot, said again. Both are read
     only once that walk has settled, so one begun late is counted.
     """
     settled = journalled(desktop).count(SETTLED)
@@ -397,17 +397,17 @@ def his_press_brings(desktop: Desktop, every: tuple[str, ...], sat: dict[str, Si
 
     def whole(last: bool) -> bool:
         says_its_record(desktop, every, said)
-        # Each ostiole's line is its terminal's process, then its cell, or a dash for none.
+        # Each ostiole's line is its terminal's process, then its cell: named none, it picks.
         now, shown = sitting(desktop, every[0][:5]), desktop.as_account(OSTIOLES).split()[1::2]
         back = (
             bool(begun(desktop, FENCED))
-            and shown == ["-"]
+            and len(shown) == 1
             and as_it_sat(now, sat, (FENCED,))
             and journalled(desktop).count(SETTLED) > settled
         )
         assert back or not last, (
             f"his Reopen Them All, answered {answered}, didn't bring {FENCED} back with no window"
-            f" in one ostiole on no cell, the rest as they sat: begun {begun(desktop, FENCED)},"
+            f" in one ostiole, the rest as they sat: begun {begun(desktop, FENCED)},"
             f" ostioles on {shown}, sitting {now}, wanted {sat}; said:\n{journalled(desktop)}"
         )
         return back
@@ -454,7 +454,7 @@ def test_a_boot_brings_each_session_back_once_as_it_was_and_tells_none(desktop: 
     start of any and joins each hold. Either way the two that ran in a fence are begun by
     neither, the node leaving each to a hand and the shell saying why: his Reopen Them All
     then brings the fenced one back with no window, once, under its fence, told to carry
-    on, in one ostiole on no cell, and still not the one whose list and node name two
+    on, in one ostiole on a cell it picks, and still not the one whose list and node name two
     fences, which nothing here may begin. Either way one pi a session.
 
     Each is counted only once the node's first look after the boot has come, a minute or so
@@ -523,7 +523,7 @@ def test_a_boot_that_kept_no_places_begins_none_unasked_and_his_press_brings_eac
 
     Which session had a window isn't known then, and each would get one. With the node told
     to begin none, nothing runs until Reopen Them All, which begins each once with no window
-    and opens one ostiole on no cell. With that word off the node's look begins each so:
+    and opens one ostiole, named no cell. With that word off the node's look begins each so:
     they are then none to reopen, each is a cell found in Agents, and going to it ends in
     an ostiole on its hold. Either way no session has a window, and none is begun twice.
     """
@@ -566,7 +566,7 @@ def test_a_boot_that_kept_no_places_begins_none_unasked_and_his_press_brings_eac
         f"a boot that kept no places opened a window unasked: {sitting(desktop, '0b02-')}"
     )
     # His press: Reopen Them All where none runs, which begins each with no window and opens
-    # one ostiole on no cell. Where the node began each they are none to reopen: each is a
+    # one ostiole that picks its cell. Where the node began each they are none to reopen, each a
     # cell of Agents whose Return goes to it in an ostiole, the first press opening one on its
     # cell and the second turning that one to its own. Either way one stands, and no window.
     for press in [REOPEN_ALL] if word else [f"BOOT{at:02}" for at in (0, 1)]:
@@ -577,7 +577,7 @@ def test_a_boot_that_kept_no_places_begins_none_unasked_and_his_press_brings_eac
             # Each ostiole's line is its terminal's process, then its cell.
             now, shown = sitting(desktop, "0b02-"), desktop.as_account(OSTIOLES).split()[1::2]
             began = all(begun(desktop, one) for one in sessions)
-            whole = began and not now and shown == ["-" if word else press]
+            whole = began and not now and (len(shown) == 1 if word else shown == [press])
             assert whole or not last, (
                 f"his press of {press}, answered {ran}, left windows {now} and ostioles on"
                 f" {shown}, each begun: {began}; the shell said:\n{journalled(desktop)}"
