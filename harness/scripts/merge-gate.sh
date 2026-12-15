@@ -613,8 +613,9 @@ unattributed diff -z --name-only -M --diff-filter=D "$main_id" "${merged%%$'\n'*
   "${tests[@]}" > "$scratch/tests-gone"
 mapfile -d '' -t gone < "$scratch/tests-gone"
 if [[ ${#gone[@]} -gt 0 ]]; then
+  own=$(gate_own)
   set +e
-  unattributed log --format=%B "$asked_main..$asked_id" > "$scratch/messages"
+  unattributed log --format=%B "$own" > "$scratch/messages"
   read_messages=$?
   set -e
   if [[ $read_messages != 0 ]]; then

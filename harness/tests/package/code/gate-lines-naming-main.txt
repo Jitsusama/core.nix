@@ -10,6 +10,7 @@ gate-objects.sh: at_cut=$(stored rev-parse --verify --quiet "$main_id^^{tree}") 
 gate-objects.sh: base=$began_on
 gate-objects.sh: cut=$(stored -c core.commitGraph=false merge-base "$began_on" "$asked_id" 2> /dev/null) || return 1
 gate-objects.sh: gate_next "$asked_id $main_id $asked_main" "$@"
+gate-objects.sh: gate_own() { echo "$asked_main..$asked_id"; }
 gate-objects.sh: if ! cut=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id"); then
 gate-objects.sh: if ! holds "$main_id" "refs/gate/commits/$main_id"; then
 gate-objects.sh: if ! judged=$(judged_from "$against" "$began_on"); then
@@ -75,4 +76,3 @@ merge-gate.sh: main_list=$(unattributed cat-file blob "$main_id:$list")
 merge-gate.sh: merged=$(unattributed merge-tree --write-tree --name-only --no-messages "$main_id" "$head_id" \
 merge-gate.sh: unattributed cat-file blob "$main_id:$rule" > "$whole/$rule"
 merge-gate.sh: unattributed diff -z --name-only -M --diff-filter=D "$main_id" "${merged%%$'\n'*}" -- \
-merge-gate.sh: unattributed log --format=%B "$asked_main..$asked_id" > "$scratch/messages"

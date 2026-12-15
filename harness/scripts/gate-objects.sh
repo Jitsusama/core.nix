@@ -410,6 +410,12 @@ gate_as() {
   [[ $asked_id == "$head_id" ]] || echo " (the folder $GATE_FOLDER as $head_id)"
 }
 
+# The head's own commits as git reads a range, once gate_objects has
+# run: those the commit asked holds and origin's main, as it stood,
+# doesn't. They are the repository's, whatever folder of it is judged,
+# since a folder's own commits carry no message of the head's.
+gate_own() { echo "$asked_main..$asked_id"; }
+
 # Sets main_id to origin's main and head_id to the commit `sha` names,
 # both whole in the store, or refuses, saying why, as `gate`. asked_id
 # is that commit as origin's repository holds it, which a gate hands the

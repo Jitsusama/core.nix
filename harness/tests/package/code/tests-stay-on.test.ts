@@ -108,22 +108,31 @@ function counted(): Map<string, number> {
 	return counts;
 }
 
-/** The list as it stands: each file and the count it may still have. */
-function listed(): Map<string, number> {
-	const counts = new Map<string, number>();
-	for (const line of listLines()) {
-		const [file, count] = line.split(/\s+/);
-		if (file && count) counts.set(file, Number(count));
-	}
-	return counts;
-}
-
 /** The list's lines that aren't comments or blank. */
 function listLines(): string[] {
-	return readFileSync(LIST, "utf8")
-		.split("\n")
+	const lines = readFileSync(LIST, "utf8").split("\n");
+	return lines
 		.map((line) => line.trim())
-		.filter((line) => line !== "" && !line.startsWith("#"));
+		.filter((line) => !/^(#|$)/.test(line));
+}
+
+/** The list as it stands: each file and the count it may still have. */
+function listed(): Map<string, number> {
+	const pairs = listLines().map((line) => line.split(/\s+/));
+	return new Map(pairs.map(([file, count]) => [file ?? "", Number(count)]));
+}
+
+/** A file, its count, and the lower count it was held to. */
+type Above = [file: string, count: number, limit: number];
+
+/** The files `counts` gives more than `limits` does, a file `limits` lacks at 0. */
+function above(
+	counts: Map<string, number>,
+	limits: Map<string, number>,
+): Above[] {
+	return [...counts]
+		.map(([file, count]): Above => [file, count, limits.get(file) ?? 0])
+		.filter(([, count, limit]) => count > limit);
 }
 
 describe("the package's tests", () => {
@@ -179,13 +188,9 @@ describe("the package's tests", () => {
 	});
 
 	it("skip a test nowhere one wasn't skipped before", WALK, () => {
-		const now = counted();
-		const before = listed();
-		const grown = [...now]
-			.filter(([file, count]) => count > (before.get(file) ?? 0))
-			.map(
-				([file, count]) => `${file}: ${count}, listed ${before.get(file) ?? 0}`,
-			);
+		const grown = above(counted(), listed()).map(
+			([file, count, limit]) => `${file}: ${count}, listed ${limit}`,
+		);
 		expect(
 			grown,
 			`these files skip a test more often than tests/package/code/skips-waiting.txt allows: make the test pass, or take it out with the code it tested, rather than skipping it:\n${grown.join("\n")}`,
@@ -193,12 +198,9 @@ describe("the package's tests", () => {
 	});
 
 	it("keep the list of skips no longer than what's left", WALK, () => {
-		const now = counted();
-		const stale = [...listed()]
-			.filter(([file, count]) => count > (now.get(file) ?? 0))
-			.map(
-				([file, count]) => `${file} ${now.get(file) ?? 0} (listed ${count})`,
-			);
+		const stale = above(listed(), counted()).map(
+			([file, count, left]) => `${file} ${left} (listed ${count})`,
+		);
 		expect(
 			stale,
 			`these files skip a test less often than tests/package/code/skips-waiting.txt allows; lower each to the count given, or remove it at 0, since the list only shrinks:\n${stale.join("\n")}`,
