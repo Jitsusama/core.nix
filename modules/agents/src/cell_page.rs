@@ -535,8 +535,11 @@ impl<'a> Page<'_, 'a> {
         // starter by what it went by as it asked and follows it no
         // further.
         let session = self.session();
+        // With the node's carries unread, as a daemon just begun, no
+        // cell can be said to have stayed where it was started.
         let kept = self.realm.inputs.carries.records();
-        let carried = started_by::carried(kept.map(|(_, carry)| carry), session);
+        let carried = !self.realm.inputs.answered.carries
+            || started_by::carried(kept.map(|(_, carry)| carry), session);
         let by = match started_by::of(session, carried) {
             Starter::Cell(by) => {
                 let found = self.realm.cell(by);

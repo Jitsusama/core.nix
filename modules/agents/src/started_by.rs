@@ -18,10 +18,12 @@
 //! carried it and not who started it. Where the node names nobody for
 //! a cell its carries name, nobody is said.
 //!
-//! That holds only while the node keeps the carry, a day: past it the
-//! page falls to the claimed orchestrator again, which may be the wrong
-//! cell. The cure is the node's, whose record of an arrival would keep
-//! who the hold it left was asked by.
+//! That holds only while this machine's node keeps the carry, a day,
+//! and only of the session that was carried: past the day, on a machine
+//! whose node never held the carry, and for a quest that came back in a
+//! new session, the page falls to the claimed orchestrator again, which
+//! may be the wrong cell. The cure is the node's, whose record of an
+//! arrival would keep who the hold it left was asked by.
 
 use serde_json::Value;
 
@@ -32,11 +34,19 @@ use crate::session::Session;
 /// what a harness mints and a session may claim.
 const NODES_MOST: usize = 32;
 
-/// The states of a carry in which its session has left where it was
-/// started: on its way, never answered, there, and brought back. One
-/// ordered or refused hasn't left, and the node still reads who asked
-/// for it.
-const LEFT: [&str; 4] = ["carrying", "stuck", "arrived", "back"];
+/// The states of a carry whose session has left where it was started:
+/// on its way, there, and brought back. One ordered or refused hasn't
+/// left, and the node still reads who asked for it.
+const LEFT: [&str; 3] = ["carrying", "arrived", "back"];
+
+/// The states of a carry that stopped short: stuck, half an hour after
+/// it was ordered with its end unseen, and failed at a step. The node
+/// says either of a session that never left too (its first reason for
+/// stuck is that the session is "still running" where it was ordered;
+/// mycelium's `carry/kept.rs`, `judged`), so such a carry counts as
+/// left only where its session isn't on the machine it was carried
+/// from.
+const SHORT: [&str; 2] = ["stuck", "failed"];
 
 /// Who started a cell.
 #[derive(Debug, PartialEq, Eq)]
@@ -58,12 +68,14 @@ fn nodes(address: &str) -> bool {
 }
 
 /// Whether any of `carries`, the node's, says `session` left where it
-/// was started.
+/// was started. A carry is of one session, by its id: a quest that came
+/// back in a new session is that session's start, and no carry's.
 pub fn carried<'a>(mut carries: impl Iterator<Item = &'a Value>, session: Session) -> bool {
-    let id = session.id();
+    let (id, on) = (session.id(), session.machine());
     !id.is_empty()
         && carries.any(|carry| {
-            carry["session"] == id && LEFT.iter().any(|state| carry["state"] == *state)
+            let stands = |states: &[&str]| states.iter().any(|state| carry["state"] == *state);
+            carry["session"] == id && (stands(&LEFT) || stands(&SHORT) && carry["from"] != on)
         })
 }
 
@@ -211,16 +223,35 @@ mod tests {
 
     #[test]
     fn a_cell_is_carried_once_a_carry_of_its_session_left_where_it_began() {
+        // Tide Tables runs on heron.
         let tide = tide(|_| {});
-        let carry = |session: &str, state: &str| json!({"session": session, "state": state});
+        let from = |session: &str, state: &str, from: &str| {
+            let mut carry = json!({"session": session, "state": state, "to": "tern"});
+            carry["from"] = json!(from);
+            carry
+        };
+        let carry = |session: &str, state: &str| from(session, state, "heron");
         let by = |carries: &[Value]| carried(carries.iter(), Session(&tide));
-        let left: Vec<bool> = ["carrying", "stuck", "arrived", "back"]
+        let left: Vec<bool> = ["carrying", "arrived", "back"]
             .iter()
             .map(|state| by(&[carry("s-tide01", state)]))
             .collect();
         assert_eq!(
-            left, [true; 4],
-            "on its way, never answered, there and brought back: each left its start"
+            left, [true; 3],
+            "on its way, there and brought back: each left its start, wherever it runs now"
+        );
+        let short = |state: &str| {
+            (
+                by(&[from("s-tide01", state, "harbour")]),
+                by(&[from("s-tide01", state, "heron")]),
+            )
+        };
+        assert_eq!(
+            (short("stuck"), short("failed")),
+            ((true, false), (true, false)),
+            "a carry that stopped short left where its session runs elsewhere than it was \
+             carried from, and never left where it is still running there, as the node \
+             says of an order nobody took up"
         );
         assert_eq!(
             (

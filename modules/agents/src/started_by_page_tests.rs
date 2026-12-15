@@ -14,7 +14,7 @@ fn who_started_a_cell_is_the_cell_its_record_names_else_him_else_its_orchestrato
         page[&format!("row:cell/{address}:started-by")]["row"]["side"][0]["said"].clone()
     };
     assert_eq!(
-        (by("TIDE01"), by("REEF02"), by("SKIF01")),
+        (by("TIDE01"), by("REEF02"), by("CHAN01")),
         (json!("you"), json!("Tide Tables"), json!("\u{2026}")),
         "him where the node read him asking; else the cell its presence says orchestrates it; \
          else unread"
@@ -29,7 +29,7 @@ fn who_started_a_cell_is_the_cell_its_record_names_else_him_else_its_orchestrato
             ("s-reef01", "", "TIDE01"),
             ("s-hlog01", "", "Joel"),
             ("s-dory01", "", "you"),
-            ("s-skif01", "", "person"),
+            ("s-oldc01", "", "person"),
             ("s-lamp01", "", "TIDE01"),
         ] {
             realm["session"][session]["started_by"] = json!(started);
@@ -68,8 +68,17 @@ fn who_started_a_cell_is_the_cell_its_record_names_else_him_else_its_orchestrato
         "a cell the node's carries say arrived elsewhere, of whose starter the node says \
          nothing, is started by nobody said: the orchestrator it claims may only have carried it"
     );
+    let mut unread = contract::inputs();
+    unread.answered.carries = false;
+    let page = contract::made_of(&unread, "cell/REEF02", &[]);
     assert_eq!(
-        (by("DORY01"), by("SKIF01"), by("LAMP01"), by("VOID01")),
+        page["row:cell/REEF02:started-by"]["row"]["side"][0]["said"],
+        json!("\u{2026}"),
+        "with the node's carries unread no cell can be said to have stayed where it began, \
+         so one the node names no starter of is started by nobody said until they are read"
+    );
+    assert_eq!(
+        (by("DORY01"), by("OLDC01"), by("LAMP01"), by("VOID01")),
         (
             json!("YOU"),
             json!("\u{2026}"),
