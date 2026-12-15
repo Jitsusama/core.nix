@@ -187,6 +187,7 @@ Scope {
         const kept = launcher.drafts.kept(key);
         prompt.text = kept.text;
         up = true;
+        Sessions.layersTaken += 1;
         prompt.take();
         prompt.typing();
         if (kept.text !== "")

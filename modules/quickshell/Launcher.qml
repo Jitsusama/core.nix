@@ -14509,10 +14509,12 @@ Scope {
     // An opening while priming ends it, since the card is then drawn
     // anyway, and its closing must fall all the way to clear.
     onCardUpChanged: {
-        if (cardUp)
+        if (cardUp) {
             primeEnd("cut short by an opening");
-        else
+            Sessions.layersTaken += 1;
+        } else {
             feltHeard(KeyTimes.now());
+        }
     }
 
     // Priming ends after three seconds even with no frame swapped, as when

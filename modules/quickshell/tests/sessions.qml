@@ -3232,7 +3232,7 @@ ShellRoot {
             !focused(88) && Niri.spawns.length === forgedFrom + 1,
             `${JSON.stringify(Niri.acted)} ${Niri.spawns.slice(forgedFrom).join("\n")}`);
         // As Go To asks for its viewer, so the one coming is focused.
-        Sessions.goingTo = { app: named, at: Date.now(), from: Niri.focused };
+        Sessions.goingTo = { app: named, at: Date.now(), from: Sessions.keysAt() };
         Niri.acted = null;
         Sessions.windowHeard(forged);
         expect("nor is it taken for the viewer come, nor focused as Go To's",
@@ -5020,7 +5020,7 @@ ShellRoot {
         const goingBeforeKept = Sessions.goingTo;
         Sessions.disownedSaid = Object.assign({}, Sessions.disownedSaid,
             { [unansweredRefused]: { address: "REFUSEDLATE", startedInHost: false } });
-        Sessions.goingTo = { app: unansweredRefused, at: Date.now(), from: null };
+        Sessions.goingTo = { app: unansweredRefused, at: Date.now(), from: Sessions.keysAt() };
         Sessions.keptAsks = Object.assign({}, Sessions.keptAsks, { [unansweredRefused]:
             { id: "s-unanswered-refused", place: keptOne("s-unanswered-refused"),
                 under: "4242", down: false } });

@@ -383,7 +383,7 @@ Singleton {
     readonly property string joinEnds: String(Qt.resolvedUrl("join-ends.sh"))
         .replace(/^file:\/\//, "")
     // The window the last Go To opened focused, until niri lists it: its
-    // app id, when it was asked, and the window that had the focus then.
+    // app id, when it was asked, and where his keys were then (keysAt).
     // Only the last, so a later Go To takes the place of an earlier one
     // still opening, which then opens where it was told and no more.
     property var goingTo: null
@@ -407,7 +407,7 @@ Singleton {
             return;
         goingTo = null;
         const waited = Date.now() - going.at;
-        if (Niri.focused !== going.from)
+        if (root.keysWent(going.from))
             Report.say(`Go To's window ${window.id} left where it opened: the focus moved`);
         else if (waited >= goToPatience)
             Report.say(`Go To's window ${window.id} left where it opened: it took ${waited} ms`);
@@ -424,7 +424,7 @@ Singleton {
                 asked.column = into.column;
             Niri.act({ OpenNextWindowOn: asked });
             if (into.focused === true)
-                goingTo = { app: classed, at: Date.now(), from: Niri.focused };
+                goingTo = { app: classed, at: Date.now(), from: root.keysAt() };
         }
         const untold = kind === "pi-spawned" || (placed && into.focused !== true)
             ? ["env", "-u", "XDG_ACTIVATION_TOKEN", "-u", "DESKTOP_STARTUP_ID"] : [];
@@ -1719,7 +1719,7 @@ Singleton {
             console.info(`sessions: ${Viewers.idSaid(id, wordsShown)} not asked for again, `
                 + "since the kitty that didn't "
                 + "answer for it may yet draw it");
-            goingTo = { app: named, at: Date.now(), from: Niri.focused };
+            goingTo = { app: named, at: Date.now(), from: root.keysAt() };
             stillSaid = Object.assign({}, stillSaid,
                 { [named]: Object.assign({}, stillSaid[named], { said }) });
             unhosted(said, said?.startedInHost ? "startedStillComing" : "stillComing");
@@ -1729,7 +1729,7 @@ Singleton {
             return false;
         console.info(`sessions: ${Viewers.idSaid(id, wordsShown)} not viewed again, since its `
             + "viewer is asked for already");
-        goingTo = { app: named, at: Date.now(), from: Niri.focused };
+        goingTo = { app: named, at: Date.now(), from: root.keysAt() };
         pressedFor = Object.assign({}, pressedFor, { [named]: said });
         unhosted(said, said?.startedInHost ? "startedOpening" : "opening");
         return true;
@@ -5473,18 +5473,22 @@ Singleton {
     }
     // Where his keys are, for a guard on the focus: the window they
     // were in (Niri.current, which a layer taking the keys leaves as it
-    // was), and whether a layer has them over it, which niri says as no
-    // window focused.
-    function keysIn() {
-        return { window: Niri.current,
+    // was), whether a layer has them over it, which niri says as no
+    // window focused, and how many layers of the shell's own have taken
+    // them so far (layersTaken).
+    function keysAt() {
+        return { window: Niri.current, layers: layersTaken,
             layered: Niri.focused === null && Niri.current !== null };
     }
-    // Whether his keys have moved since `from`: to another window, or
-    // into a layer taken since, as the launcher or the talk line he
-    // types in. A layer that had them and gave them back moved nothing.
-    function keysMoved(from) {
-        const now = keysIn();
-        return now.window !== from.window || (now.layered && !from.layered);
+    // Whether his keys went elsewhere since `from`: to another window,
+    // or into a layer taken since, as the launcher or the talk line he
+    // types in, which the shell's own count says wherever he was and
+    // niri says of any other over a window. A layer that had them and
+    // gave them back, or has them still, took them nowhere.
+    function keysWent(from) {
+        const now = keysAt();
+        return now.window !== from.window || now.layers !== from.layers
+            || (now.layered && !from.layered);
     }
     // `into` with the focus left where it is; with no place, the
     // workspace he is on, since niri opens a window it is told no place
@@ -5921,7 +5925,7 @@ Singleton {
         if (Date.now() - (refusedAt[named] ?? 0) < answerPatience) {
             console.info(`sessions: a press of ${named} waits on the refused ask's own window, `
                 + "taking the focus");
-            goingTo = { app: named, at: Date.now(), from: Niri.focused };
+            goingTo = { app: named, at: Date.now(), from: root.keysAt() };
             disownedSaid = Object.assign({}, disownedSaid, { [named]: said });
             // Where the kitty didn't answer for it, the press is the one held
             // too, as heldBack's is, so a kitty started since or the window
@@ -7703,7 +7707,7 @@ Singleton {
     // of its own opens beside, whichever the node tells first, its answer
     // or the cell running; a wake refused puts that ask back. The ostiole
     // takes the focus only where his keys have not moved since the press
-    // (keysMoved): a layer that had them and gave them back, as the talk
+    // (keysWent): a layer that had them and gave them back, as the talk
     // line does, moved nothing, and one taken since, which he types in,
     // did,
     // and the answer came within a Go To's wait (goToPatience): else it
@@ -7764,7 +7768,7 @@ Singleton {
         if (askedBefore)
             marks(false);
         const sent = Date.now();
-        const from = root.keysIn();
+        const from = root.keysAt();
         PiSource.steer(upper, { act: "wake" }, answer => {
             if (reopensUnwoken(session, answer) || !steered(upper, answer, "wake")) {
                 if (askedBefore && keptPlaces[id] !== undefined)
@@ -7776,7 +7780,7 @@ Singleton {
             const waited = Date.now() - sent;
             portalOn(session, waited >= goToPatience
                 ? `its wake answered ${Math.round(waited / 1000)} s after the press`
-                : root.keysMoved(from) ? "the focus moved since the press" : "");
+                : root.keysWent(from) ? "the focus moved since the press" : "");
         });
     }
     // Reopens where it left off one parked here that the node says no
