@@ -7,22 +7,23 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
 use std::sync::{Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The reads of disks that weren't done in time and are out still:
 /// where the answer of each comes and how long it was waited for,
 /// by the folder it reads.
-pub(super) struct Reads<Read>(Mutex<BTreeMap<PathBuf, (Receiver<Read>, Duration)>>);
+pub(in crate::facts) struct Reads<Read>(Mutex<BTreeMap<PathBuf, (Receiver<Read>, Duration)>>);
 
 impl<Read: Send + 'static> Reads<Read> {
     /// None out.
-    pub(super) const fn none() -> Self {
+    pub(in crate::facts) const fn none() -> Self {
         Self(Mutex::new(BTreeMap::new()))
     }
 
     /// What `read` makes of the disk at `folder`, which the log
     /// knows as `what`, or none where it isn't done within
-    /// `within`. The read is made on a thread of its own, which a
+    /// `within`; when it is asked, handed beside that, is read by
+    /// nothing yet. The read is made on a thread of its own, which a
     /// disk that never answers holds for as long. So while a read of
     /// `folder` is out none is said and no other is begun, the
     /// measure not held at all. The log is told as a read isn't done
@@ -30,11 +31,11 @@ impl<Read: Send + 'static> Reads<Read> {
     /// came to by then is let go, and the disk is read anew. A read
     /// that ends with no answer, as where no thread can be begun, is
     /// none said and nothing out.
-    pub(super) fn within(
+    pub(in crate::facts) fn within(
         &self,
         what: &str,
         folder: &Path,
-        within: Duration,
+        (within, _): (Duration, Instant),
         read: impl FnOnce() -> Read + Send + 'static,
     ) -> Option<Read> {
         let mut out = self.0.lock().unwrap_or_else(PoisonError::into_inner);
