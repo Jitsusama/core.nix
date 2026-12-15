@@ -488,17 +488,19 @@ fn a_portal_waiting_on_a_node_that_says_nothing_answers_a_show_all_the_same() {
 fn a_portal_that_waited_shows_the_cell_its_door_is_asked_for_once_its_own_is_there() {
     let gate = cell("GATE01", "\u{3c0} - Gate on a Room - core.nix", "moving");
     let mirror = cell("MIRROR", "\u{3c0} - The Mirror Builds - world", "quiet");
-    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
-        "attach": ["sh", "-c", "echo the held cell; cat"]});
-    let node = start(json!([gate, mirror]), session);
-    let home = Folder::new();
-    let runtime = home.0.join("run");
-    std::fs::create_dir(&runtime).expect("a runtime folder");
-    let _portal = begun(&home, &node.socket, &["--wait"]);
+    let (_portal, node, _home, runtime) = waiting_for_the_gate();
     let door = door_of_one_that_waits(&runtime);
+    // Its node holds no cell yet, so it waits, and its wait lets a
+    // show of another cell go.
+    let (_, code, said) = asks(&runtime, &["--to", &door, "MIRROR"], None);
+    assert_eq!(code, Some(69), "a cell asked for as it waited: {said}");
+    // Then both cells come to its node, and its wait's watch is told.
+    node.say
+        .send(json!({"changed": [gate, mirror]}))
+        .expect("the stand-in hears");
     let asked = Timed::start();
-    // Its door is open before its wait is over, and an ask that
-    // comes first is let go: its caller asks again.
+    // An ask that comes before its wait is over is let go still:
+    // its caller asks again.
     loop {
         let (_, code, said) = asks(&runtime, &["--to", &door, "mirror"], None);
         if code == Some(0) {
@@ -507,6 +509,55 @@ fn a_portal_that_waited_shows_the_cell_its_door_is_asked_for_once_its_own_is_the
         assert!(
             asked.within(PATIENCE),
             "a portal that waited never showed the mirror: it {} and last said: {said}",
+            asked.said(PATIENCE)
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+// A show asked once a portal's wait was over, as it still asked
+// its node how its cell is joined, was kept for a window not yet
+// there: a node slow to say so held the caller until it gave up,
+// and his Go To opened a second window.
+#[test]
+fn a_portal_that_waited_answers_a_show_itself_until_its_window_runs() {
+    let gate = cell("GATE01", "\u{3c0} - Gate on a Room - core.nix", "moving");
+    let (_portal, node, _home, runtime) = waiting_for_the_gate();
+    let door = door_of_one_that_waits(&runtime);
+    // Its node says the gate, and keeps to itself how it is joined.
+    node.keeps_gets();
+    node.say
+        .send(json!({"changed": [gate]}))
+        .expect("the stand-in hears");
+    let came = Timed::start();
+    while node.gets() == 0 {
+        assert!(
+            came.within(PATIENCE),
+            "a portal whose cell came never asked how it is joined: it {}",
+            came.said(PATIENCE)
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // No window runs yet, so each show is answered as in the wait.
+    let (_, code, said) = asks(&runtime, &["--to", &door, "MIRROR"], None);
+    assert!(
+        said.contains("let the ask go unheard"),
+        "a show was kept for a window not yet there: it ended {code:?} and said: {said}"
+    );
+    let (_, code, said) = asks(&runtime, &["--to", &door, "GATE01"], None);
+    assert_eq!(code, Some(0), "the cell it is joining: {said}");
+    node.gives_gets();
+    // Once its window runs a show is the window's to answer: its
+    // node holds no mirror, and it says so.
+    let asked = Timed::start();
+    loop {
+        let (_, code, said) = asks(&runtime, &["--to", &door, "MIRROR"], None);
+        if code == Some(77) {
+            break;
+        }
+        assert!(
+            asked.within(PATIENCE),
+            "a portal that joined its cell never answered as a window: it {} and last said: {said}",
             asked.said(PATIENCE)
         );
         std::thread::sleep(Duration::from_millis(20));

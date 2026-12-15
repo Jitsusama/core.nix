@@ -4,7 +4,8 @@
 //! not where that session's record says it's refused, a list of
 //! its sessions with since when each wants its person, and a watch
 //! of sessions by their keys, told each change the test says while
-//! its watcher keeps the connection, which the stand-in counts.
+//! its watcher keeps the connection, which the stand-in counts. It
+//! counts each get too, and answers none while a test keeps them.
 
 use std::io::{BufRead, BufReader, Lines, Write};
 use std::net::Shutdown;
@@ -12,7 +13,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -51,7 +52,18 @@ pub struct StandIn {
     pub say: Sender<Value>,
     watching: Arc<AtomicUsize>,
     opened: Arc<AtomicUsize>,
+    gets: Arc<Gets>,
     _folder: Folder,
+}
+
+/// The gets a stand-in was asked: how many, and whether it keeps
+/// their answers to itself, which whoever waits on one is told the
+/// end of.
+#[derive(Default)]
+struct Gets {
+    asked: AtomicUsize,
+    kept: Mutex<bool>,
+    given: Condvar,
 }
 
 impl StandIn {
@@ -60,6 +72,24 @@ impl StandIn {
     pub fn watches(&self) -> (usize, usize) {
         let read = |count: &AtomicUsize| count.load(Ordering::SeqCst);
         (read(&self.opened), read(&self.watching))
+    }
+
+    /// How many gets it has been asked since it started, answered
+    /// or kept.
+    pub fn gets(&self) -> usize {
+        self.gets.asked.load(Ordering::SeqCst)
+    }
+
+    /// Keeps each get it is asked from here unanswered, as a node
+    /// slow to say a session does, until [`Self::gives_gets`].
+    pub fn keeps_gets(&self) {
+        *self.gets.kept.lock().expect("whether gets are kept") = true;
+    }
+
+    /// Answers the gets it kept, and each asked from here.
+    pub fn gives_gets(&self) {
+        *self.gets.kept.lock().expect("whether gets are kept") = false;
+        self.gets.given.notify_all();
     }
 }
 
@@ -71,6 +101,7 @@ struct Stood {
     told: Mutex<Receiver<Value>>,
     watching: Arc<AtomicUsize>,
     opened: Arc<AtomicUsize>,
+    gets: Arc<Gets>,
 }
 
 /// What a connection asked to watch.
@@ -156,6 +187,11 @@ fn answer(mut stream: UnixStream, stood: &Stood) {
             // A session is got only by its own key, where it has one;
             // a list of them is each of the node's sessions.
             Some("get") => {
+                // Counted as it is asked, and answered once no test
+                // keeps it.
+                stood.gets.asked.fetch_add(1, Ordering::SeqCst);
+                let kept = stood.gets.kept.lock().expect("whether gets are kept");
+                drop(stood.gets.given.wait_while(kept, |kept| *kept));
                 let held = keyed(session, &asked["keys"]);
                 // A session it was told to refuse is answered with
                 // why, as a node answers what it won't say: an error
@@ -283,6 +319,7 @@ pub fn start(cells: Value, session: Value) -> StandIn {
         }
     });
     let (watching, opened) = (Arc::<AtomicUsize>::default(), Arc::<AtomicUsize>::default());
+    let gets = Arc::<Gets>::default();
     let stood = Arc::new(Stood {
         cells: Mutex::new(cells),
         session,
@@ -290,6 +327,7 @@ pub fn start(cells: Value, session: Value) -> StandIn {
         told: Mutex::new(told),
         watching: Arc::clone(&watching),
         opened: Arc::clone(&opened),
+        gets: Arc::clone(&gets),
     });
     thread::spawn(move || {
         for stream in listener.incoming() {
@@ -303,6 +341,7 @@ pub fn start(cells: Value, session: Value) -> StandIn {
         say,
         watching,
         opened,
+        gets,
         _folder: folder,
     }
 }
