@@ -587,7 +587,12 @@ fn a_look_the_launcher_opened_before_a_change_reached_him_sees_nothing_of_it() {
     let landed = [landing(0, "WRITER1", "core.nix#1", None)];
     // Whether the change, on his machine since it merged, reads as
     // seen by a look that stands opened with `more` of its fields,
-    // and whether the look that saw it is one the launcher dated.
+    // and what the hour's journal is told of how the look that saw
+    // it was opened.
+    let how = [
+        "was marked as opened in the launcher",
+        "was stamped as opened",
+    ];
     let seen = |more: String| {
         let more = format!(r#","state":"opened","how":"opened"{more}"#);
         fs::write(looks.join("a.json"), a_look("WRITER1", &more)).expect("a look written");
@@ -598,11 +603,12 @@ fn a_look_the_launcher_opened_before_a_change_reached_him_sees_nothing_of_it() {
             &landed,
             updated(&built, merged),
         );
-        let dated = read.seen.first().map(|one| one.look.in_launcher());
+        let told = read.journal().join("\n");
+        let told = how.into_iter().find(|words| told.contains(words));
         (
             read.seen.len(),
             read.known.seen("WRITER1", "core.nix#1"),
-            dated,
+            told,
         )
     };
     let time = |name: &str, at: i64| {
@@ -619,13 +625,13 @@ fn a_look_the_launcher_opened_before_a_change_reached_him_sees_nothing_of_it() {
         ],
         [
             (0, false, None),
-            (1, true, Some(true)),
-            (1, true, Some(false))
+            (1, true, Some(how[0])),
+            (1, true, Some(how[1]))
         ],
         "a look opened in the launcher before a change reached him read as opened \
          after it by a session's later stamp, and ended its session's run, or one \
-         opened as it reached him, or stamped after, didn't, or a look's file \
-         wasn't read through to whether the launcher or a clock dated it"
+         opened as it reached him, or stamped after, didn't, or the hour's journal \
+         wasn't told which of the launcher and a session's clock dated the look"
     );
 }
 

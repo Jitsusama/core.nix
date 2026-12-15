@@ -466,9 +466,9 @@ fn what_the_machine_didnt_read_is_said_above_the_rows_it_changes_the_reading_of(
         said.contains(
             "its own words\nlooks at /looks that name an opener this cadence doesn't know, \
              and so see no landing: 3, 2 of them whose files give a?press as the opener, \
-             the first of those b?b of GATE01; an opener the harness's source writes is \
-             cadence's to learn, and a file that gives any other is for the session it \
-             names to be asked of\n\nnone of"
+             the first of those the look b?b of GATE01; an opener the harness's source \
+             writes is cadence's to learn, and a file that gives any other names the \
+             session to ask whether it wrote it\n\nnone of"
         ),
         "the looks passed over weren't said above the rows, after what didn't read, \
          with how many, the opener the most of their files give, the first of \

@@ -134,8 +134,10 @@ fn main_read(core: &Path, now: i64) -> Result<Main, String> {
 /// stamps an `openedAt` on a look that waits on his answer, keeping
 /// the launcher's time beside it (`stampOpenedLooks`, which spreads
 /// the record it read, and is held to that by a case of the
-/// harness's own in harness/tests/lib/mesh/looks/leaving.test.ts,
-/// since no case of cadence's could), so a look that stands opened
+/// harness's own, "keeps the time the launcher opened it beside the
+/// stamp" in this repository's
+/// harness/tests/lib/mesh/looks/leaving.test.ts, since no case of
+/// cadence's could), so a look that stands opened
 /// is read by the earlier of the two: the launcher's where it opened
 /// the look, the stamp where a session did. A look that only shows
 /// the
@@ -262,10 +264,25 @@ const OPENERS_NAMED: usize = 3;
 /// session can write the folder, and as many files as it likes. What
 /// the reader can check is the harness's own source. An opener it
 /// writes is a later harness's, and cadence's to learn; one it
-/// doesn't write is a file some session wrote, and learning it would
-/// have that session's looks read as his opening them.
+/// doesn't write is a file some session wrote, with nothing in it to
+/// learn. The session is asked whether it wrote the file, and not
+/// taken to have, since the address is the file's word too and can
+/// be any session's that landed something. The openers known are no
+/// guard against a written file: one that leaves the opener out is
+/// read as his opening it ([`opened_at`]). They tell a word from
+/// away from his screen, and learning a wrong one would miscount.
 const TO_DO: &str = "; an opener the harness's source writes is cadence's to learn, and a \
-    file that gives any other is for the session it names to be asked of";
+    file that gives any other names the session to ask whether it wrote it";
+
+/// The first of `looks` by its id and then its session, as the line
+/// of looks passed over names it: each as one short word
+/// ([`pieces::short`]) after words of cadence's own, so an id that is
+/// a number isn't read as one of the line's counts.
+fn first_of(looks: &[&Passed]) -> Option<String> {
+    let first = looks.iter().min_by_key(|one| (&one.look, &one.by))?;
+    let (look, by) = (pieces::short(&first.look), pieces::short(&first.by));
+    Some(format!("the look {look} of {by}"))
+}
 
 /// What is said of the looks `passed` over in the folder at `list`, to
 /// a person and in the hour's journal; nothing where there are none.
@@ -283,15 +300,19 @@ const TO_DO: &str = "; an opener the harness's source writes is cadence's to lea
 /// its file gives.
 ///
 /// Where no one opener is given by the most of them, none is said as
-/// if it were, and no look is named: the line says how many openers
-/// are each given by as many, and the first few of those by their
-/// words ([`OPENERS_NAMED`]), so a later harness that writes two
-/// openers is still seen by them. That is as far as it holds. A
-/// look's id, its opener and the session it is said to be of are all
-/// its file's words, and whoever writes the folder can write as many
-/// files as it likes: it can outvote the rest, choose the look the
-/// line names first, or fill the few openers a tie names. The line
-/// is a warning nothing is counted by, the look it names a place to
+/// if it were, and no look as the first of them all: the line says
+/// how many openers are each given by as many, and the first few of
+/// those by their words ([`OPENERS_NAMED`]), each with the first look
+/// that gives it ([`first_of`]). A file then picks only the look said
+/// beside its own opener, and a later harness that writes two openers
+/// is seen by both, with a file of each to start from: the journal is
+/// what is left of the hour once the looks have gone. That is as far
+/// as it holds. A look's id, its opener and the session it is said
+/// to be of are all its file's words, and whoever writes the folder
+/// can write as many files as it likes: it can outvote the rest,
+/// choose the look the line names first, or fill the few openers a
+/// tie names with words that sort ahead of a harness's. The line is
+/// a warning nothing is counted by, a look it names a place to
 /// start, and a script is given each look whole.
 #[must_use]
 pub fn passed_over(list: &Path, passed: &[Passed]) -> Option<String> {
@@ -306,29 +327,31 @@ pub fn passed_over(list: &Path, passed: &[Passed]) -> Option<String> {
         .filter(|(_, looks)| looks.len() == most)
         .collect();
     let which = if let [(opener, looks)] = given.as_slice() {
-        let first = looks.iter().min_by_key(|one| (&one.look, &one.by))?;
-        let (look, by) = (pieces::short(&first.look), pieces::short(&first.by));
+        let first = first_of(looks)?;
         if passed.len() == 1 {
-            format!("{look} of {by}, whose file gives {opener} as the opener")
+            format!("{first}, whose file gives {opener} as the opener")
         } else {
             format!(
                 "{most} of them whose files give {opener} as the opener, the first of \
-                 those {look} of {by}"
+                 those {first}"
             )
         }
     } else {
-        let named: Vec<&str> = given.iter().map(|(opener, _)| opener.as_str()).collect();
-        let (said, rest) = named.split_at(named.len().min(OPENERS_NAMED));
-        let more = if rest.is_empty() {
-            String::new()
-        } else {
-            format!(" and {} more", rest.len())
-        };
+        // An opener that is no name is said in words with an `and`
+        // in them, so the openers are set apart by more than a comma.
+        let (said, rest) = given.split_at(given.len().min(OPENERS_NAMED));
+        let mut named = Vec::new();
+        for (opener, looks) in said {
+            named.push(format!("{opener}, first by {}", first_of(looks)?));
+        }
+        if !rest.is_empty() {
+            named.push(format!("and {} more", rest.len()));
+        }
         format!(
             "no one opener given by the most of them: {} openers are each given by \
-             {most} ({}{more})",
-            named.len(),
-            said.join(", ")
+             {most} of them ({})",
+            given.len(),
+            named.join("; ")
         )
     };
     Some(format!(
