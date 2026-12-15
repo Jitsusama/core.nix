@@ -46,6 +46,15 @@ helpers:
   named by the book alone, names an address past those kept of it,
   lists as its own a name another session answers to, names a lead
   no session answers to, or is read while the reading is short.
+  Last, which names are a session's own: the first address its
+  connection took stays its first whatever its presence lists
+  after, so a lead or a starter it lists first later is still
+  told; a further name of its own that it names as its lead is
+  said as one no other session answers to; and each name is its
+  session's word, so a cell the book names is told though the
+  session's connection answered to that address, first or later,
+  read or unread, and a notice and the log say it answered to it
+  by its own word.
 - `let_go_said.rs`: a presence let go as a look finds its hold
   neither living nor kept parked: a park whose holder died goes at
   the node's next look, and the log names the hold and says which
@@ -104,7 +113,19 @@ helpers:
   One that spoke on past its carry's hour, or with no word of
   leaving, is ended by its hold's end, a session is taken to have
   spoken no later than its hold ended, and a claimed session is
-  read one way in one look.
+  read one way in one look. A leaving seen while a session stood
+  is kept with it, so it outlives the file that said it: once,
+  though what says it moves; no later than a quarter hour past
+  the look that saw it; read by a node started since; through
+  the refusal of a carry where a done file said it; replaced by
+  a later one seen after the session spoke on; and with the
+  machine it started on where the mark names one. A carry's
+  order alone keeps nothing with its session. A session that
+  spoke on past what said it left, or that refused the carry
+  which alone said it left, is ended by its hold's end; one that
+  runs on through its carry's hour stands; one that left later
+  than the leaving kept of it left by the later; and one whose
+  kept leaving doesn't read is a session still.
 - `rouse.rs`: a worker machine's parked session woken by its node for
   a line that lands. Only a line that gives it a turn as its sender
   would judge at home, only through the wake of the hold the node's
