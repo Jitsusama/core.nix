@@ -5215,9 +5215,12 @@ JSON line, `{"at", "by", "started_by", "folder", "program",
 "machine", "held",
 "relayed_from", "relay_proven", "failed", "refused", "title",
 "owner", "quest",
-"sprouted_from", "made_by", "asked", "unattended", "session"}`:
+"sprouted_from", "made_by", "asked", "unattended", "session",
+"ended"}`:
 `at` in milliseconds, `session` the ids of the sessions that named
 the hold it landed as, as the paragraph after this one says,
+`ended` how the hold it began ended where no session named it, as
+the paragraph after that one says,
 `unattended` true where the start said nobody attends
 its session or this node said so of it itself (see `"Start"`), and
 left out of every other line, so one an older node wrote, or wrote
@@ -5410,6 +5413,55 @@ that session's presence and a day after, among the 40,960 at most
 that are held so, and goes with them where those are over. By these
 the ask of a hold that reads as here finds a session ([A Hold That
 Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)).
+
+A start is answered the moment its holder holds, so a program that
+leaves a moment later ends a hold no session ever named, and
+nothing else this node keeps says that it began or that it went.
+So the node tells its book each hold it began on its own machine
+whose holder ended, and the book keeps how on the newest start of
+that machine and hold, as that start's `ended`, where that start
+wasn't refused, keeps no session and says no end yet: `{"after_ms",
+"exit", "signal"}`, `after_ms` how long after its holder held it
+the holder ended, in milliseconds, `exit` the code its program left
+with, and `signal` the signal that ended it, said where no code is.
+Both are read of the outcome the holder kept of the hold, and where
+it kept none, of how the holder itself ended; one that wasn't read
+is left out. A start whose hold a session named keeps no `ended`,
+since that session's own end tells of it, and the first end kept of
+a start stands. The file says each end once, on a line of its own
+appended as a start's is, `{"ended": {"machine", "held",
+"after_ms", "exit", "signal"}}`, so no line kept is written again
+for one. Read back, such a line says the end of the newest start of
+that machine and hold above it in the file, by the same rule, and
+one with no such start above it is passed over. A file written
+again says each start's end as its `ended` and holds no such line.
+A node from before this line passes it over as a line it can't
+read, saying nothing of it in its log, and a file that node writes
+again says none of them. Where the line can't be appended the log
+says `how a hold a start began ended isn't kept in FILE: ERROR. The
+start keeps it while this node runs, and the file says it when it
+is next written whole. This is said once until the file is told one
+again, and the log then counts those it didn't say`, once for each
+time the file turns so and never once an end, since holds may end
+as fast as a session begins them; the first such line the file then
+takes has the log say, where any went unsaid, COUNT being how many,
+`FILE is told how a hold a start began ended again. Not kept in it,
+and not said in the log, since the one that was said: COUNT. Each
+start keeps its own while this node runs, and the file says them
+when it is next written whole`. A holder
+may end before the node has kept the line of the start that began
+it, so an end told of a hold the book holds no start of is held
+while a start is still landing, sixty-four at the most, the oldest
+going first, and is said on the line of the start that lands as
+that hold, as that line is first written; once no start is landing
+each is let go. One that goes first is said nowhere, and its start
+reads as if its hold still stood. Known wrong: a start this node
+relayed to another machine's node ends there, and this book is told
+nothing of it; a hold that ends after the node that began it was
+started again is told to no book; a session that named the hold and
+is gone again between two of the node's judgements is read as none;
+and a hold begun again under an id the book holds a start of, and
+ended before its new line is kept, is read as the older start's.
 
 A session an orchestrator's carry takes to another machine begins no
 new work there, so on the node that ordered the carry its start counts
