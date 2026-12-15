@@ -2153,18 +2153,21 @@ struct Judged {
 }
 
 impl Judged {
-    /// Whether it may be the tightest machine taken: heard and neither
-    /// over nor saturated, minding nothing, with [`KEEPS_PART`] of its
-    /// memory and of its processors free, and fewer than
-    /// [`PACKS_AT_ONCE`] starts its room doesn't yet show. Its headroom
-    /// is one sum, which idle processors alone lift past what a machine
-    /// is to keep, and which each taint lowers as work would, so neither
-    /// may make a machine the one to fill.
+    /// Whether it has space of every kind: heard and neither over nor
+    /// saturated, with [`KEEPS_PART`] of its memory and of its
+    /// processors free, and fewer than [`PACKS_AT_ONCE`] starts its
+    /// record doesn't yet show.
+    fn has_space(&self) -> bool {
+        tier(self) == 0 && self.scarcest >= KEEPS_PART && self.unshown < PACKS_AT_ONCE
+    }
+
+    /// Whether it may be the tightest machine taken: with space of
+    /// every kind and minding nothing. Its headroom is one sum, which
+    /// idle processors alone lift past what a machine is to keep, and
+    /// which each taint lowers as work would, so neither may make a
+    /// machine the one to fill.
     fn packs(&self) -> bool {
-        tier(self) == 0
-            && self.rather_not.is_empty()
-            && self.scarcest >= KEEPS_PART
-            && self.unshown < PACKS_AT_ONCE
+        self.has_space() && self.rather_not.is_empty()
     }
 }
 

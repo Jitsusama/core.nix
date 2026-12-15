@@ -4,18 +4,24 @@ use super::{Judged, Kits, Need, Newness, Work, fills, rank};
 use crate::facts::Machine;
 
 /// How new the kit of each of `machines` is as `work` weighs it, in
-/// their order. Work needing a cloud machine weighs every machine's
-/// own. Other work weighs a kit only where its placing fills machines
-/// (`filling`, as a start's does and a run's never, which goes where
-/// the most room is whatever kit is there), and only among the machines to
-/// fill ([`fills`]): a machine's kit says which image it was made from, so
-/// a start that says nothing goes to the newest kit's machines before an
-/// older one's, as cloud work does, and lands on no image left behind
-/// while a newer has room. A machine that is none to fill was made
-/// from no such image. It is weighed as the newest of the machines to
-/// fill that qualify and are ranked alike with it, meeting the same
-/// preferences, so it stands among those machines as it stood among all,
-/// and each machine keeps one place in the order.
+/// their order. A kit counts only of a machine with space
+/// ([`Judged::has_space`]): one without is weighed as a machine whose
+/// kit is unheard, or as refused where its kit is, so the newest kit
+/// goes first among the machines that can take more and never ahead
+/// of an older kit's machine that can. Work needing a cloud machine
+/// weighs every machine's own. Other work weighs a kit only where its
+/// placing fills machines (`filling`, as a start's does and a run's
+/// never, which goes where the most headroom is whatever kit is
+/// there), and only among the machines to fill ([`fills`]): a
+/// machine's kit says which image it was made from, so a start that
+/// says nothing goes to the newest kit's machines before an older
+/// one's, as cloud work does, and lands on no image left behind while
+/// a newer has space. A machine that is none to fill was made from no
+/// such image. With space, it is weighed as the newest of the kits so
+/// weighed of the machines to fill that qualify and are ranked alike
+/// with it, meeting the same preferences, so it stands among those
+/// machines as it stood among all, and each machine keeps one place
+/// in the order.
 pub(super) fn kits_weighed(
     work: &Work,
     machines: &[Machine],
@@ -23,7 +29,16 @@ pub(super) fn kits_weighed(
     (kits, now): (&Kits, jiff::Timestamp),
     filling: bool,
 ) -> Vec<Newness> {
-    let own: Vec<Newness> = machines.iter().map(|one| kits.newness(one, now)).collect();
+    let own: Vec<Newness> = (machines.iter().zip(judged))
+        .map(|(one, how)| {
+            let newness = kits.newness(one, now);
+            if how.has_space() {
+                newness
+            } else {
+                newness.min(Newness::Unheard)
+            }
+        })
+        .collect();
     if work.needs.contains(&Need::Cloud) {
         return own;
     }
@@ -44,8 +59,10 @@ pub(super) fn kits_weighed(
         .map(|at| {
             if fills(&machines[at]) {
                 own[at]
-            } else {
+            } else if judged[at].has_space() {
                 newest_beside(at)
+            } else {
+                Newness::Unheard
             }
         })
         .collect()
