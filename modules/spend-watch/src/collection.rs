@@ -196,12 +196,16 @@ pub struct Collection {
     /// as figures, for the launcher's Agents to cut by session, network
     /// and machine.
     pub sessions_over: BTreeMap<String, report::Spans>,
-    /// Whom `sessions_over` names: `month`, each session that spent a
-    /// cent since the month's first day, so a reader may take a session
-    /// it doesn't name as having spent nothing this month. A build
-    /// before 15 December named only the last seven days' spenders in
-    /// the same shape and said no such key; a watch on hold, which
-    /// read nothing, says none either.
+    /// How far back `sessions_over` names: `month`, each session this
+    /// watch's history holds that spent a cent since the month's first
+    /// day. A session whose logs the watch doesn't read (another
+    /// machine's not brought here, one a bill names that no log knows,
+    /// one whose log didn't read) goes unnamed and may have spent, so
+    /// a reader takes an unnamed session as having spent nothing this
+    /// month only where its logs are ones this watch reads (round
+    /// 000524, F1, F6, F11, F14). A file without the key says nothing
+    /// of how far back it names: an older watch's, or a watch on
+    /// hold's, which read nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sessions_over_names: Option<&'static str>,
     /// What the machines rented for the work cost, where the config says

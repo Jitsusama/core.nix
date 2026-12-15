@@ -55,11 +55,19 @@ feed speaks.
   reach into the month before, has `sessionsOver` there too:
   its last hour, today, this week and this month, each as dollars, whether
   estimated, and the two said, for Agents to cut by session, network and
-  machine. Beside it `sessionsOverNames` says whom it names, `month`: a
-  reader that finds the key may take a session `sessionsOver` doesn't
-  name as having spent nothing this month. A file without the key is a
-  watch's from before 15 December, which named only the last seven
-  days' spenders, or a watch on hold's, which read nothing. Spend is
+  machine. Beside it `sessionsOverNames` says how far back it names,
+  `month`. It speaks only of sessions whose logs this watch's history
+  holds, and of the pass that wrote it: a reader that finds the key
+  saying `month`, under a heartbeat in `status.json` that is of now,
+  may take a session `sessionsOver` doesn't name as having spent
+  nothing this month only where that session's logs are ones this
+  watch reads. A session on a machine whose logs aren't brought here,
+  one a bill names that no log here knows (counted as `elsewhere`),
+  one whose log didn't read and one begun since the last pass go
+  unnamed and may have spent. Any other value, as no key, tells a
+  reader no more than the spans do. A file without the key says
+  nothing of how far back it names: an older watch's, or a watch on
+  hold's, which read nothing. Spend is
   kept by the clock hour, so the last hour is this
   hour's whole and the part of the hour before that sixty minutes reach
   into, as though that hour were spent evenly, and is said as about. It
@@ -262,7 +270,17 @@ feed speaks.
   read, so every figure is about; nothing reaches back before the first
   sample; today and the month begin at the UTC clock hour that holds
   local midnight; two samples over an hour apart count nothing between
-  them. `notes` say that, with what the table doesn't price, a file
+  them. `uncounted` says how many minutes of `today` and of `month`,
+  each from its start up to the last sample, lie in no span counted:
+  before the first sample, and between two over an hour apart. It is
+  written as noughts where every minute was counted, and left out
+  where no last sample speaks of now and of rent unread. `said.today`
+  and `said.month` end in `+`, a floor, where their minutes uncounted
+  are one or more or no sample within the hour speaks of now, so a
+  reader that shows them shows a figure that says it is short; `today`
+  and `month` themselves, and each machine's, stay what was counted,
+  for a reader to mark by the key. `notes` say that, with what the
+  table doesn't price, a file
   that isn't there, samples that weren't taken in and why, and the
   lines that didn't read: one that's no sample, one stamped over five
   minutes ahead of the clock, and one longer than the eight megabytes

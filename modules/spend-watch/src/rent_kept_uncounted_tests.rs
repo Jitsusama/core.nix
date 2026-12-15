@@ -127,6 +127,21 @@ fn a_list_over_an_hour_old_makes_the_figures_a_floor() {
     );
 }
 
+// A list last read before the day began leaves no minute of the day
+// before it, and the count never goes under nought: the day's spent
+// nothing that was counted and says no figure, and the month's, short
+// of the hours since, is a floor.
+#[test]
+fn a_list_last_read_yesterday_says_no_minutes_under_nought() {
+    let rent = said_at(&[-10.0, 40.0, 90.0], 1470.0);
+    assert_eq!(
+        floors(&rent),
+        ("", "about $5.25+", &json!({"today": 0.0, "month": 0.0})),
+        "a list last read the day before said minutes under nought, a figure for a day \
+         it counted nothing of, or the month whole"
+    );
+}
+
 // Nothing reaches back before the first sample, so a history begun
 // mid-month says a month short of its days before, and a day short of
 // its hours before: both a floor. The month's note says hours, where

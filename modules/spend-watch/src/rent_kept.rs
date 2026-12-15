@@ -130,6 +130,13 @@ pub struct Rent {
     /// Since the month's first day, or the first sample where that's
     /// later.
     pub month: f64,
+    /// How much of today and of this month, up to the last sample,
+    /// no figure holds. None where no last sample speaks of now, and
+    /// left out then and of rent unread: a nought there would say a
+    /// day counted whole. Written as noughts where all was counted,
+    /// so a reader tells that from a build that never asked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uncounted: Option<Uncounted>,
     /// Each of the last twenty clock hours, oldest first, this hour
     /// last; none where rent is unread.
     pub hours: Vec<f64>,
@@ -146,7 +153,21 @@ pub struct Rent {
     pub notes: Vec<String>,
 }
 
-/// Rent's figures as a person reads them, none where there's none.
+/// The minutes of today and of this month, each from its start up to
+/// the last sample, that lie between no two samples counted: before
+/// the first sample, and between two over an hour apart. Whole
+/// minutes, and never under nought.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Uncounted {
+    pub today: f64,
+    pub month: f64,
+}
+
+/// Rent's figures as a person reads them, none where there's none. The
+/// day's and the month's end in `+`, a floor, where minutes of theirs
+/// are [`Uncounted`] or no sample within the hour speaks of now: the
+/// figure is then short of what those minutes cost, which nothing
+/// here knows (15 December: «about $450» over 343 minutes left out).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Said {
     pub rate: String,
@@ -230,6 +251,7 @@ fn none_read(notes: Vec<String>) -> Rent {
         unpriced: None,
         today: 0.0,
         month: 0.0,
+        uncounted: None,
         hours: Vec::new(),
         machines: BTreeMap::new(),
         loose: 0.0,
@@ -561,24 +583,39 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
             maybe_about(dollars(spent), true)
         }
     };
+    let seen = last.as_ref().map(|(seen, _)| seen.min(now));
+    let uncounted = seen.map(|seen| uncounted(history, zone, seen, now));
+    let uncounted = uncounted.transpose()?;
+    // A figure is whole only where a list within the hour speaks of
+    // now and every minute of its span up to that list was counted.
+    let floor = |spent: f64, minutes: Option<f64>| {
+        let said = about(spent);
+        let whole = listed.is_some() && minutes.is_some_and(|minutes| minutes < 1.0);
+        if said.is_empty() || whole {
+            said
+        } else {
+            format!("{said}+")
+        }
+    };
     let said = Said {
         rate: rate
             .map(about)
             .filter(|said| !said.is_empty())
             .map(|said| format!("{said} an hour"))
             .unwrap_or_default(),
-        today: about(spent_today),
-        month: about(spent_month),
+        today: floor(spent_today, uncounted.map(|minutes| minutes.today)),
+        month: floor(spent_month, uncounted.map(|minutes| minutes.month)),
     };
     let hours = first.is_some();
     let of_now = (last.as_ref(), ahead, hours);
-    let notes = notes::notes(history, renting, of_now, &short, zone, now);
+    let notes = notes::notes(history, renting, of_now, (&short, uncounted), zone, now);
     Ok(Rent {
         unread: false,
         rate,
         unpriced: Some(short.any()),
         today: spent_today,
         month: spent_month,
+        uncounted,
         hours: by_hour,
         machines,
         loose,
@@ -591,6 +628,26 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
             .unwrap_or_default(),
         said,
         notes,
+    })
+}
+
+/// The minutes of today and of this month, up to `seen`, that the
+/// hours kept hold no second of.
+fn uncounted(history: &History, zone: &Zone, seen: f64, now: f64) -> Result<Uncounted, String> {
+    let since = |start: f64| -> Result<f64, String> {
+        let seconds: f64 = history
+            .db
+            .query_row(
+                "SELECT COALESCE(SUM(seconds), 0) FROM rent_seen WHERE hour >= ?1",
+                [hour_of(start)],
+                |row| row.get(0),
+            )
+            .map_err(sql)?;
+        Ok(((seen - start - seconds) / 60.0).round().max(0.0))
+    };
+    Ok(Uncounted {
+        today: since(zone.day_start(zone.day(now)))?,
+        month: since(zone.day_start(Period::ThisMonth.days(zone, now).0))?,
     })
 }
 
