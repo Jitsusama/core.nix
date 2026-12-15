@@ -20,7 +20,7 @@ What `../facts.rs` keeps apart from itself for its length:
 - `known_here.rs`: a machine's state, whom it is held for and its
   accelerators, each read as the nearest this build can act on where
   it is said in a word this build doesn't know, one past reading or
-  one in another shape.
+  one in another shape; and how such a word is shown to the log.
 - `made_by.rs`: which machine made one, as another machine's node
   said it, and what reads as a machine's name.
 - `reached.rs`: the networks a machine reaches, as its record says

@@ -37,6 +37,7 @@ pub use built_from::{BuiltFrom, SystemFiles};
 pub use hardware::{Accelerator, Power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
+pub(crate) use known_here::shown;
 pub use stopped::Stopped;
 pub use stops_and_starts::{HEARD_WITHIN, Looks, Seen, acts};
 pub use talked::MOST_TALKED;
@@ -988,28 +989,6 @@ fn says_unknown(shown: &str) -> bool {
 fn says_unread(shown: &str) -> bool {
     said_of_late!(UNREAD, UNREAD_WAYS_SAID);
     says_by(&UNREAD, shown)
-}
-
-/// A state this build doesn't know, as the log shows it. A word is
-/// another machine's, set between this node's own: its first 32
-/// characters between backticks, each that is no letter, digit, dash
-/// or underscore as `?`, so it can neither close the quote nor begin
-/// a line. Anything else is named by its shape.
-pub(crate) fn shown(state: &serde_json::Value) -> String {
-    match state {
-        serde_json::Value::String(word) => {
-            let plain = |one: char| one.is_ascii_alphanumeric() || matches!(one, '-' | '_');
-            let word: String = (word.chars().take(32))
-                .map(|one| if plain(one) { one } else { '?' })
-                .collect();
-            format!("`{word}`")
-        }
-        serde_json::Value::Null => "nothing".to_owned(),
-        serde_json::Value::Bool(_) => "a yes or no".to_owned(),
-        serde_json::Value::Number(_) => "a number".to_owned(),
-        serde_json::Value::Array(_) => "a list".to_owned(),
-        serde_json::Value::Object(_) => "a map".to_owned(),
-    }
 }
 
 /// Tells the log that `what` was said in a way this build doesn't
