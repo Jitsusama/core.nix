@@ -46,6 +46,7 @@ async function carriedWithScratch(cache: string): Promise<string> {
 	const handover = join(scratch, "handover", thisMachine());
 	const left = join(folder(made, "left"), QUEST);
 	wrote(left, "labs/out.txt", "ran\n");
+	wrote(left, ".env", "TOKEN=1\n");
 	const said = await packScratch({
 		scratch: left,
 		into: handover,
@@ -87,7 +88,16 @@ describe("pi-carry arriving with an archive of its quest's scratch", () => {
 		expect(readFileSync(join(scratch, "labs", "out.txt"), "utf8")).toBe(
 			"ran\n",
 		);
-		const laid = { laid: true, files: 1, bytes: 4, stayed: [] };
+		const laid = {
+			laid: true,
+			files: 1,
+			bytes: 4,
+			stayed: [],
+			stayedNeeded: 1,
+			packed: {
+				stayed: [{ path: ".env", why: "a hidden name", needed: true }],
+			},
+		};
 		expect(
 			scratchIn(join(scratch, "arrivals", `${SESSION}.json`)),
 			"in the record the session's start reads",
