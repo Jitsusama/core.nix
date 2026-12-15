@@ -1064,3 +1064,7 @@ mod tests;
 #[cfg(test)]
 #[path = "cell_page_spend_tests.rs"]
 mod spend_tests;
+
+#[cfg(test)]
+#[path = "cell_page_quest_tests.rs"]
+mod quest_tests;
