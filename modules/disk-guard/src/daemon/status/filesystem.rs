@@ -185,9 +185,12 @@ impl FilesystemStatus {
                 self.last_seen(beat);
             }
             (Some(mine), None) if beaten.read.after(mine.last) => {
+                // Its own failure took how it fills, which the beat
+                // that read since still says.
                 if newer {
-                    self.measures_as(beaten);
+                    self.takes_room(beaten);
                 }
+                self.fills_as(beaten);
             }
             (Some(mut mine), beat) => {
                 if newer {
@@ -211,7 +214,9 @@ impl FilesystemStatus {
                 }
                 self.unmeasured = Some(mine);
             }
-            (None, None) if newer => self.measures_as(beaten),
+            // How it fills stays the step's own, worked out afresh
+            // from every step's measure: a beat only counts down.
+            (None, None) if newer => self.takes_room(beaten),
             (None, _) => {}
         }
         self.waiting = held_off(self.held, self.band);
@@ -219,20 +224,25 @@ impl FilesystemStatus {
         self.unmeasured.is_some() != beaten.unmeasured.is_some()
     }
 
-    /// Takes the room `beaten` read since this one's was, and how it
-    /// said the disk fills, as a disk that measures.
-    fn measures_as(&mut self, beaten: &FilesystemStatus) {
-        self.takes_room(beaten);
-        (self.forecast, self.fill_per_hour) = (beaten.forecast, beaten.fill_per_hour);
+    /// Takes how `beaten` said the disk fills, for a row whose own
+    /// failed measure left it none: the forecast only where both
+    /// stand in one band, as one made for another no longer holds.
+    fn fills_as(&mut self, beaten: &FilesystemStatus) {
+        self.forecast = beaten.forecast.filter(|_| beaten.band == self.band);
+        self.fill_per_hour = beaten.fill_per_hour;
         (self.full_at, self.floor_at) = (beaten.full_at, beaten.floor_at);
     }
 
     /// Takes the band and the room `beaten` read since this one's
     /// were read, as a measure moves them: a worse band's pass
-    /// hasn't run yet, so it hasn't found nothing left.
+    /// hasn't run yet, so it hasn't found nothing left, and a
+    /// forecast made for another band no longer holds.
     fn takes_room(&mut self, beaten: &FilesystemStatus) {
         if beaten.band > self.band {
             self.exhausted = false;
+        }
+        if beaten.band != self.band {
+            self.forecast = None;
         }
         (self.band, self.free, self.read) = (beaten.band, beaten.free, beaten.read);
         (self.total, self.size, self.used) = (beaten.total, beaten.size, beaten.used);

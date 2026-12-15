@@ -17,11 +17,13 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Arc, PoisonError};
+use std::sync::{Arc, PoisonError, TryLockError};
 use std::time::Duration;
 use std::{fs, io};
 
 mod filesystem;
+#[cfg(test)]
+mod weighed;
 
 pub use filesystem::FilesystemStatus;
 
@@ -234,6 +236,10 @@ pub fn news(written: &Status, status: &Status, now: f64) -> bool {
                 fill_per_hour: was.fill_per_hour,
                 full_at: was.full_at,
                 floor_at: was.floor_at,
+                // Which measure read its room moves at every step.
+                read: was.read,
+                unmeasured: (is.unmeasured.clone())
+                    .map(|said| said.found_as(was.unmeasured.as_ref())),
                 ..is.clone()
             })
             .collect(),
@@ -580,7 +586,14 @@ impl Guard {
         let measure = Arc::clone(&self.measure);
         Box::new(move || {
             let now = wall_now();
-            let mut beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
+            // A beat that finds the status in other hands leaves it to
+            // them: a step writing it stamps it, and behind a beat
+            // whose disk won't answer a pass's own would never end.
+            let mut beaten = match beaten.try_lock() {
+                Ok(beaten) => beaten,
+                Err(TryLockError::Poisoned(left)) => left.into_inner(),
+                Err(TryLockError::WouldBlock) => return,
+            };
             let saved = match beaten.as_mut() {
                 None => restamp(&path, now),
                 Some(status) => {

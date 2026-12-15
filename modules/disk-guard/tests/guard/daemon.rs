@@ -3985,7 +3985,7 @@ pub(crate) fn blank(heartbeat: f64) -> disk_guard::daemon::Status {
 /// move far, or come or go.
 #[test]
 fn a_status_whose_estimates_only_drift_is_no_news() {
-    use disk_guard::daemon::{FilesystemStatus, Status, news};
+    use disk_guard::daemon::{FilesystemStatus, Moment, Status, news};
     let now = 1_000_000.0;
     let disk = |forecast: Option<f64>, fill: f64, full_in: f64, says: &str| FilesystemStatus {
         waiting: false,
@@ -4024,6 +4024,40 @@ fn a_status_whose_estimates_only_drift_is_no_news() {
     assert!(
         !news(&written, &again, now),
         "a later measure that read the same room is news"
+    );
+    // So is every failed measure of an outage that stands: which
+    // found it first and last is news to nobody, and why is.
+    let unread = |began: u64, last: u64, why: &str| {
+        let mut one = status(disk(None, 205_352_626.0, 9_000_000.0, said), now);
+        let (began, last) = (
+            Moment {
+                turn: began,
+                wall: now,
+            },
+            Moment {
+                turn: last,
+                wall: now,
+            },
+        );
+        one.filesystems[0].unmeasured = Some(disk_guard::daemon::Unmeasured {
+            since: now - 60.0,
+            why: why.to_owned(),
+            aside: None,
+            began,
+            last,
+        });
+        one
+    };
+    let found = unread(3, 3, "no room read");
+    assert_eq!(
+        [
+            news(&found, &unread(5, 3, "no room read"), now),
+            news(&found, &unread(3, 9, "no room read"), now),
+            news(&found, &unread(3, 3, "gone"), now),
+        ],
+        [false, false, true],
+        "a later failed measure of an outage that stands is news, by which measure found \
+         it first or which last, or another reason it fails is none"
     );
     let moved = status(disk(Some(400_000.0), 205_124_083.0, 9_000_817.0, said), now);
     assert!(

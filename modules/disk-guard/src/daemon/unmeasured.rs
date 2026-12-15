@@ -15,19 +15,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// outage its first and its last that failed, and a step's word is
 /// weighed against the beats' by their places and not by clocks: a
 /// step's clock is its tick's and a beat's the wall's, and a pass
-/// measures hours after its step's tick. It moves at every step and
-/// at every beat and is never news, so two rows that differ in it
-/// alone are equal.
-#[derive(Clone, Copy, Debug, Default)]
+/// measures hours after its step's tick. Only an outage's moments
+/// are said by their wall, as when it began; a read's is kept for
+/// its place alone.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Moment {
     pub turn: u64,
     pub wall: f64,
-}
-
-impl PartialEq for Moment {
-    fn eq(&self, _: &Moment) -> bool {
-        true
-    }
 }
 
 /// How many measures this process has made, for the next one's place.
@@ -35,7 +29,11 @@ static MEASURES: AtomicU64 = AtomicU64::new(0);
 
 impl Moment {
     /// The moment of a measure that just ended, at `wall`: after
-    /// every one that ended before it, on whichever thread.
+    /// every one numbered before it, on whichever thread. A measure
+    /// is numbered by its caller once it returns, under no lock the
+    /// threads share, so two that end within an instant of each
+    /// other may be numbered either way round; the wrong word then
+    /// stands until the next measure, a step or a beat on.
     pub(super) fn now(wall: f64) -> Moment {
         let turn = MEASURES.fetch_add(1, Ordering::SeqCst) + 1;
         Moment { turn, wall }
@@ -66,6 +64,20 @@ pub struct Unmeasured {
     pub began: Moment,
     #[serde(skip)]
     pub last: Moment,
+}
+
+impl Unmeasured {
+    /// It with the moments `was` holds, where that is an outage too:
+    /// which measures found one moves at every step and every beat
+    /// that fails, and is never news.
+    pub(super) fn found_as(self, was: Option<&Unmeasured>) -> Unmeasured {
+        let (began, last) = was.map_or((self.began, self.last), |was| (was.began, was.last));
+        Unmeasured {
+            began,
+            last,
+            ..self
+        }
+    }
 }
 
 /// How a disk filled, as its status row said before a beat couldn't

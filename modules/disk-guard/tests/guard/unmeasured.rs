@@ -2,13 +2,13 @@
 //! desktop is told, and the lines the guard's process says.
 
 use crate::cli::{Machine, write_file};
-use crate::daemon::{CALM, Home, tick, wall};
+use crate::daemon::{CALM, Home, wall};
 use crate::giving_way_steps::{resting, room};
 use crate::surveying::after;
 use disk_guard::daemon::Guard;
 use std::fs;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 
 /// Set where a case runs again to say its lines, to the name of the
 /// telling it is to make.
@@ -409,7 +409,7 @@ fn unmeasured_at_a_beat() -> (Home, Guard, Arc<AtomicU64>, f64) {
 
 /// What a status says of its first disk: its free bytes, since when it
 /// is unmeasured and why.
-fn held(status: &serde_json::Value) -> (Option<u64>, Option<f64>, Option<String>) {
+pub(crate) fn held(status: &serde_json::Value) -> (Option<u64>, Option<f64>, Option<String>) {
     let disk = &status["filesystems"][0];
     let why = disk["unmeasured"]["why"].as_str().map(str::to_owned);
     (
@@ -622,154 +622,6 @@ fn a_step_that_cant_measure_a_disk_a_beat_couldnt_keeps_since_when() {
         (true, beat, Some("no room at a step")),
         "a step that couldn't measure a disk a beat had said unmeasured moved since \
          when it is, or didn't say why its own measure failed: {}",
-        home.status()
-    );
-}
-
-/// A beat for a measure to run, as one comes in the midst of a pass.
-type Beat = Arc<Mutex<Option<Box<dyn FnMut() + Send>>>>;
-
-/// The status a step writes whose pass cleared a cold entry from a
-/// nearly full disk, where a beat couldn't measure the disk in the
-/// midst of the pass, once the entry went, and the pass's measure
-/// right after that beat found `closing` MiB free, or failed too.
-/// The step's own measure finds 10 MiB free and the pass's first 12.
-fn beaten_as_its_pass_closes(closing: Option<u64>) -> serde_json::Value {
-    let home = Home::new();
-    let out = home.cold_scratch("one").join("out");
-    let mut guard = home.guard(resting(&home));
-    let (beat, failing, made) = (Beat::default(), AtomicBool::new(false), AtomicU64::new(0));
-    let within = Arc::clone(&beat);
-    guard.measure_with(Arc::new(move |_| {
-        let failed = || Err(std::io::Error::other("no room read"));
-        if failing.load(Ordering::Relaxed) {
-            return failed();
-        }
-        if out.exists() {
-            let first = made.fetch_add(1, Ordering::Relaxed) == 0;
-            return Ok(room(if first { 10 } else { 12 }));
-        }
-        let run = within.lock().unwrap().take();
-        if let Some(mut beat) = run {
-            failing.store(true, Ordering::Relaxed);
-            beat();
-            failing.store(false, Ordering::Relaxed);
-        }
-        closing.map_or_else(failed, |free| Ok(room(free)))
-    }));
-    *beat.lock().unwrap() = Some(guard.beating());
-    guard.step(&tick(), &CALM).unwrap();
-    home.status()
-}
-
-// A step writes again as its pass ends, hours after it measured: by
-// then what the beats found is the newer word, and written as the
-// step held it, a disk no beat could measure was said measured. The
-// room a pass read is as new as the measure that read it and not as
-// the pass's end: a pass that ends on a measure that fails holds a
-// room from before the beats' failure, which stands, over the room
-// the pass read last, newer than the one the beats held.
-#[test]
-fn a_pass_that_ends_on_a_measure_that_fails_keeps_the_beats_word_over_its_own_room() {
-    let status = beaten_as_its_pass_closes(None);
-    let (free, since, why) = held(&status);
-    assert_eq!(
-        (
-            status["last"]["end"]
-                .as_str()
-                .map(|end| end.starts_with("failed")),
-            free,
-            since.is_some(),
-            why.as_deref()
-        ),
-        (Some(true), Some(room(12).free), true, Some("no room read")),
-        "a pass that read its disk, and ended on a measure that failed after a beat's \
-         did, didn't leave the disk unmeasured as the beat said, with the room the \
-         pass read last: {status}"
-    );
-}
-
-// A measure of the pass's own that reads after a beat couldn't is the
-// newer word: kept under the beat's failure, a disk the pass had just
-// measured was said unmeasured until the next beat.
-#[test]
-fn a_pass_whose_measure_reads_after_a_beat_couldnt_says_the_disk_measured() {
-    let status = beaten_as_its_pass_closes(Some(60));
-    let disk = &status["filesystems"][0];
-    assert_eq!(
-        (
-            status["last"]["end"].as_str(),
-            disk["band"].as_str(),
-            held(&status)
-        ),
-        (
-            Some("reached"),
-            Some("healthy"),
-            (Some(room(60).free), None, None)
-        ),
-        "a pass whose measure read after a beat couldn't measure its disk left the \
-         disk said unmeasured, or not with the room that measure read: {status}"
-    );
-}
-
-// What stands to be told is worked out from the band written. A step
-// that can't measure takes the fuller room a beat read since its own
-// last measure, and the notice of a nearly full disk with it: worked
-// out before, from the step's healthy band, none was said.
-#[test]
-fn a_step_that_takes_a_beats_fuller_room_says_the_notice_of_it() {
-    let (home, start) = (Home::new(), wall());
-    let (mut guard, free) = watching(&home);
-    free.store(60, Ordering::Relaxed);
-    guard.step(&after(start, 0.0), &CALM).unwrap();
-    free.store(10, Ordering::Relaxed);
-    guard.beating()();
-    free.store(0, Ordering::Relaxed);
-    guard.step(&after(start, 5.0), &CALM).unwrap();
-    let status = home.status();
-    let body = status["notice"]["body"].as_str();
-    let why = Some("no room read".to_owned());
-    assert_eq!(
-        (
-            held(&status),
-            status["filesystems"][0]["band"].as_str(),
-            body.is_some_and(|body| body.contains("10.0 MiB"))
-        ),
-        (
-            (Some(room(10).free), Some(start + 5.0), why),
-            Some("nearly-full"),
-            true
-        ),
-        "a step that couldn't measure a disk didn't take the room and the band a beat \
-         read since its own measure, or said no notice of a nearly full disk: {status}"
-    );
-}
-
-// A step that fails after a beat read begins an outage of its own:
-// dated by the step's first failure, from before that read, it was
-// said to have lasted through a measure that read, beside the room
-// from before both.
-#[test]
-fn a_step_that_fails_after_a_beat_read_dates_its_outage_from_that_failure() {
-    let (home, start) = (Home::new(), wall());
-    let (mut guard, free) = watching(&home);
-    guard.step(&after(start, 0.0), &CALM).unwrap();
-    free.store(0, Ordering::Relaxed);
-    guard.step(&after(start, 5.0), &CALM).unwrap();
-    free.store(12, Ordering::Relaxed);
-    guard.beating()();
-    free.store(0, Ordering::Relaxed);
-    let again = start + 7200.0;
-    guard.step(&after(again, 0.0), &CALM).unwrap();
-    let first = held(&home.status());
-    guard.step(&after(again, 5.0), &CALM).unwrap();
-    let why = Some("no room read".to_owned());
-    let anew = (Some(room(12).free), Some(again), why);
-    assert_eq!(
-        (first, held(&home.status())),
-        (anew.clone(), anew),
-        "a step that failed after a beat read didn't say the disk unmeasured since \
-         that failure, with the room the beat read, or the step after moved either: {}",
         home.status()
     );
 }

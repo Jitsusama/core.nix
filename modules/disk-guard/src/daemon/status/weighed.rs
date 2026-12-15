@@ -1,0 +1,244 @@
+//! The cases of how a step's word of a disk and the beats' are
+//! weighed, which build a row's moments by hand.
+
+use super::FilesystemStatus;
+use crate::band::Band;
+use crate::daemon::tests::at;
+use crate::daemon::unmeasured::{Aside, Moment, Unmeasured};
+use std::path::PathBuf;
+
+/// A status row whose room, `free` of a thousand, was read by the
+/// measure at `read`, unmeasured since the first and last at the
+/// second of the two measures `failed` gives.
+fn row(free: u64, read: u32, failed: Option<(u32, u32)>) -> FilesystemStatus {
+    let unmeasured = failed.map(|(began, last)| Unmeasured {
+        since: f64::from(began),
+        why: format!("failed at {last}"),
+        aside: None,
+        began: at(began),
+        last: at(last),
+    });
+    FilesystemStatus {
+        path: PathBuf::from("/"),
+        band: Band::Healthy,
+        free,
+        total: 1000,
+        size: 1000,
+        used: 1000 - free,
+        forecast: None,
+        fill_per_hour: None,
+        full_at: None,
+        nix_floor: None,
+        floor_at: None,
+        says: String::new(),
+        exhausted: false,
+        waiting: false,
+        held: false,
+        unmeasured,
+        read: at(read),
+    }
+}
+
+// A step's write and the beats' are weighed by the order of the
+// measures that read each one's room and of those that failed, and
+// the newer word stands. Weighed by when the step began, a pass's
+// own last measure gave way to an older beat's failure, and a step's
+// old failure was written over a beat's newer read.
+#[test]
+fn a_steps_word_and_a_beats_are_weighed_by_the_order_of_their_measures() {
+    let weighed = |mut mine: FilesystemStatus, beat: FilesystemStatus| {
+        let news = mine.heeds(&beat, 100.0, None);
+        let said = mine.unmeasured.map(|said| (said.since, said.why));
+        (mine.free, said, news)
+    };
+    let why = |last: u32| format!("failed at {last}");
+    let failing = || row(400, 50, Some((60, 90)));
+    assert_eq!(
+        [
+            // A pass's last measure, read after a beat's failure.
+            weighed(row(500, 95, None), failing()),
+            // A step's read in the midst of the beats' outage.
+            weighed(row(500, 70, None), failing()),
+            // A step's read from before the beats' own.
+            weighed(row(500, 40, None), failing()),
+            // A beat's read after the step failed.
+            weighed(row(500, 5, Some((10, 40))), row(400, 50, None)),
+            // And a pass's own read after that beat's.
+            weighed(row(500, 95, Some((10, 40))), row(400, 50, None)),
+            // A step's failure after a beat read since its outage began.
+            weighed(row(500, 5, Some((10, 70))), row(400, 50, None)),
+            // An outage both found, with no read between.
+            weighed(row(500, 5, Some((30, 70))), row(400, 5, Some((20, 60)))),
+            // One a beat read in the midst of, and found again after.
+            weighed(row(500, 5, Some((10, 70))), row(400, 50, Some((55, 80)))),
+            // Both measured: a beat's read after the step's, and before.
+            weighed(row(500, 5, None), row(400, 50, None)),
+            weighed(row(500, 60, None), row(400, 50, None)),
+            // An outage the step found first, with no read between.
+            weighed(row(500, 5, Some((20, 60))), row(400, 5, Some((30, 70)))),
+            // A step's read from before the beats' outage began.
+            weighed(row(500, 55, None), failing()),
+        ],
+        [
+            (500, None, true),
+            (500, Some((90.0, why(90))), false),
+            (400, Some((60.0, why(90))), false),
+            (400, None, false),
+            (500, None, false),
+            (400, Some((70.0, why(70))), true),
+            (500, Some((20.0, why(70))), false),
+            (400, Some((55.0, why(80))), false),
+            (400, None, false),
+            (500, None, false),
+            (500, Some((20.0, why(70))), false),
+            (500, Some((60.0, why(90))), false),
+        ],
+        "a step's word and a beat's aren't weighed by the order of the measures that \
+         read each row's room and of those that failed: its free room, since when and \
+         why it is unmeasured, and whether the two differ on that"
+    );
+}
+
+// A step whose read ended the outage the beats found first begins
+// the next with what its own measure said of how the disk fills: the
+// beats' own was set aside before a measure that read.
+#[test]
+fn a_read_in_the_midst_of_the_beats_outage_sets_its_own_fill_aside() {
+    let aside = |fill: f64| Aside {
+        fill_per_hour: Some(fill),
+        next_at: None,
+        full_at: None,
+        floor_at: Some(900.0),
+    };
+    let mut mine = row(500, 70, None);
+    (mine.fill_per_hour, mine.floor_at) = (Some(36.0), Some(900.0));
+    let mut beat = row(400, 50, Some((60, 90)));
+    beat.unmeasured.as_mut().unwrap().aside = Some(aside(12.0));
+    mine.heeds(&beat, 100.0, None);
+    assert_eq!(
+        (
+            mine.unmeasured.and_then(|said| said.aside),
+            mine.fill_per_hour,
+            mine.floor_at
+        ),
+        (Some(aside(36.0)), None, None),
+        "a row whose read ended the beats' first outage keeps the fill they set aside \
+         before it, or says a fill of a disk it holds unmeasured"
+    );
+}
+
+// A beat that read after the step's measure failed says how the disk
+// fills, and the step that takes its word takes that too, whichever
+// of the two read the room last: left as the failed step blanked it,
+// a disk written as measured had no fill and no forecast until the
+// step after. A forecast made for another band than the row's is
+// left out.
+#[test]
+fn a_row_that_takes_a_beats_read_over_its_own_failure_takes_how_it_fills() {
+    let filled = |read: u32, band: Band| {
+        let mut mine = row(500, read, Some((10, 40)));
+        let mut beat = row(400, 50, None);
+        (beat.band, beat.forecast, beat.fill_per_hour) = (band, Some(700.0), Some(36.0));
+        (beat.full_at, beat.floor_at) = (Some(800.0), Some(900.0));
+        mine.heeds(&beat, 100.0, None);
+        let fills = (mine.forecast, mine.fill_per_hour);
+        (
+            mine.free,
+            mine.unmeasured,
+            fills,
+            mine.full_at,
+            mine.floor_at,
+        )
+    };
+    let said = |free: u64, forecast: Option<f64>| {
+        let fills = (forecast, Some(36.0));
+        (free, None, fills, Some(800.0), Some(900.0))
+    };
+    assert_eq!(
+        [
+            // The beat's read is the last, and then the pass's own.
+            filled(5, Band::Healthy),
+            filled(95, Band::Healthy),
+            // And where the beat read another band.
+            filled(5, Band::NearlyFull),
+            filled(95, Band::NearlyFull),
+        ],
+        [
+            said(400, Some(700.0)),
+            said(500, Some(700.0)),
+            said(400, Some(700.0)),
+            said(500, None),
+        ],
+        "a row that failed before a beat read doesn't say the disk measured with the \
+         room read last and the fill and the times to full and to Nix's floor the beat \
+         said, with its forecast where both stand in one band"
+    );
+}
+
+// Where both measured, a beat's newer read moves the room alone. How
+// the disk fills stays what the step worked out from its own measure:
+// a beat only counts the last write's forecast down, and a forecast
+// made for another band than the one taken no longer holds.
+#[test]
+fn a_row_that_takes_a_beats_newer_room_keeps_how_its_own_measure_said_it_fills() {
+    let took = |band: Band| {
+        let (mut mine, mut beat) = (row(500, 5, None), row(400, 50, None));
+        (mine.forecast, mine.fill_per_hour) = (Some(700.0), Some(36.0));
+        (beat.band, beat.forecast, beat.fill_per_hour) = (band, Some(650.0), Some(12.0));
+        mine.heeds(&beat, 100.0, None);
+        (mine.free, mine.band, mine.forecast, mine.fill_per_hour)
+    };
+    assert_eq!(
+        [took(Band::Healthy), took(Band::NearlyFull)],
+        [
+            (400, Band::Healthy, Some(700.0), Some(36.0)),
+            (400, Band::NearlyFull, None, Some(36.0)),
+        ],
+        "a measured row that took a beat's newer room didn't keep the fill its own \
+         measure worked out, or kept a forecast made for another band"
+    );
+}
+
+// No clock is weighed: a step's is its tick's and a beat's the
+// wall's, and either may be set back between two measures. A read
+// made later stands over one whose clock said a later time.
+#[test]
+fn a_clock_set_back_between_two_measures_misorders_nothing() {
+    let set_back = |read: u32| Moment {
+        wall: f64::from(1000 - read),
+        ..at(read)
+    };
+    let took = |stepped: u32, beaten: u32| {
+        let (mut mine, mut beat) = (row(500, stepped, None), row(400, beaten, None));
+        (mine.read, beat.read) = (set_back(stepped), set_back(beaten));
+        mine.heeds(&beat, 100.0, None);
+        mine.free
+    };
+    assert_eq!(
+        [took(5, 50), took(60, 50)],
+        [400, 500],
+        "a row didn't take the room a beat read after its own, or took one read \
+         before it, where the clock was set back between the two measures"
+    );
+}
+
+// A row that takes a beat's worse band says no longer that its last
+// pass found nothing left: that pass ran in the milder band. One
+// that takes a band no worse says it still.
+#[test]
+fn a_row_that_takes_a_beats_worse_band_no_longer_says_its_pass_found_nothing_left() {
+    let took = |band: Band| {
+        let mut mine = row(500, 5, None);
+        mine.exhausted = true;
+        let mut beat = row(40, 50, None);
+        beat.band = band;
+        mine.heeds(&beat, 100.0, None);
+        (mine.band, mine.free, mine.exhausted)
+    };
+    assert_eq!(
+        [took(Band::CriticallyFull), took(Band::Healthy)],
+        [(Band::CriticallyFull, 40, false), (Band::Healthy, 40, true)],
+        "a row didn't take the band and the room a beat read after its own, or says \
+         still that a pass found nothing left in a worse band, or no longer in its own"
+    );
+}
