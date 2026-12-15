@@ -23,11 +23,14 @@
 //!   again after, which paces an agent's next carry of it.
 //! - `whys.rs`: why a session whose carry failed isn't started again,
 //!   as `back.rs` and `failed.rs` both say it.
+//! - `looked_at.rs`: the carries the node ordered as far back as
+//!   settling looks, read off its record.
 
 mod back;
 mod dated_before;
 mod failed;
 mod kept;
+mod looked_at;
 mod on;
 mod ordered;
 mod own_failed;

@@ -11243,20 +11243,6 @@ impl<S: Store> Shared<S> {
             .collect())
     }
 
-    /// The carries this node ordered as far back as settling looks
-    /// (`settle::LOOKED_FOR`), newest first; none where they can't be
-    /// read.
-    fn carries_looked_at(&self) -> Vec<kept::Kept> {
-        self.carries_looked_at_read().unwrap_or_default()
-    }
-
-    /// As [`Shared::carries_looked_at`], or why they can't be read.
-    fn carries_looked_at_read(&self) -> io::Result<Vec<kept::Kept>> {
-        let now = jiff::Timestamp::now();
-        let since = now.checked_sub(settle::LOOKED_FOR).unwrap_or(now);
-        kept::read(&self.carries, since)
-    }
-
     /// Settles each carry ordered from here that is due (`settle::due`),
     /// off the node's loop, and only one whose settling came to nothing
     /// that stands yet (`settle::stands_at`), each session's newest carry
