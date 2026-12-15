@@ -4691,42 +4691,91 @@ Singleton {
     // Those the boot before ended and kept come back first, each on its
     // cell where it sat, as his press on the Portal's own row brings them
     // (portalsBack). Else the one he used last is raised, where the desk
-    // can tell one (Ostioles.chosen). Else one is opened naming no cell,
-    // which goes to the first that needs him, else the one he was in last
-    // (the portal's own choice), in a terminal of its own as his press on
-    // its row among Programs opens one: drawn by the sessions' kitty it
-    // would be one more window of a process that draws them all, which no
-    // Go To could then tell from the rest to turn (Ostioles.within). An
-    // answer that never came opens none, being late by then, and is said.
+    // can tell one (Ostioles.chosen) among those the one address lists
+    // (ostiolesAt), never among those a file says: a file outlives an
+    // ostiole killed outright, and raised on its word his press ended in
+    // a bare terminal and no ostiole (a council, 2026-12-15). With no
+    // daemon at that address none is listed, and one is opened. Else one
+    // is opened naming no cell, which goes to the first that needs him,
+    // else the one he was in last (the portal's own choice), in a terminal
+    // of its own as his press on its row among Programs opens one: drawn
+    // by the sessions' kitty it would be one more window of a process that
+    // draws them all, which no Go To could then tell from the rest to
+    // turn (Ostioles.within). An
+    // answer that never came, or one that came after his keys had moved,
+    // raises none and opens none, the keys being his by then, and is said
+    // to the journal; each one his press woke is still a Go To away.
     // The one raised is chosen for no cell at all, never the empty address
     // a Go To would give: by that an ostiole on no cell counted as showing
     // it already, and was raised ahead of the one he used last.
+    // A press while the ostiole of one before it is asked for or still
+    // coming asks nothing again, as a second Go To on a cell doesn't
+    // (ostioleTurning, attaching): a press mid-walk is one the launcher
+    // offers, and before this each opened an ostiole of its own. Once the
+    // one opened has its window a press raises that, the one address not
+    // listing it until its program has begun; closed since, a press asks
+    // afresh.
     function ostioleForAll() {
-        if (portalsDue.length > 0 && portalsBack(root.reopening?.placed ?? []) > 0)
+        const coming = ostioleComing;
+        const fresh = coming !== null && Date.now() - coming.at < viewPatience;
+        if (fresh && coming.came === null)
             return;
-        const windows = ostioleWindows();
-        const opens = () => {
-            Niri.spawn(["kitty"].concat(portalRuns()));
-            console.info("sessions: an ostiole is opened for those his press reopens");
-        };
-        if (!windows.some(window => window.on !== "" || window.opened === "kitty")) {
-            opens();
+        if (fresh && String(coming.came) in Niri.windows) {
+            Niri.act({ FocusWindow: { id: coming.came } });
             return;
         }
-        asksOstiole(ostiolesListed, (listed, text) => {
-            const one = listed < 0 ? null
-                : Ostioles.chosen(Ostioles.open(text), windows, null);
-            if (listed < 0) {
-                console.info("sessions: no ostiole is opened for those his press reopens, "
-                    + "since those open were never listed");
-            } else if (one === null) {
-                opens();
-            } else {
-                Niri.act({ FocusWindow: { id: one.window } });
-                console.info(`sessions: the ostiole in window ${one.window} is raised for `
-                    + "those his press reopens");
-            }
-        });
+        if (portalsDue.length > 0 && portalsBack(root.reopening?.placed ?? []) > 0)
+            return;
+        const asked = { at: Date.now(), from: root.keysIn(), opened: false, came: null,
+            had: Object.keys(Niri.windows) };
+        ostioleComing = asked;
+        const settle = Ostioles.once(answer => root.ostioleSettled(asked, answer));
+        ostiolesAt.find({ ask: "list", kind: "window" }, settle);
+        ostioleLapse.createObject(root, { ask: { lapsed: () => settle(undefined) } });
+    }
+    // The ostiole his Reopen Them All asked for at `asked`, as those open
+    // were listed: `answer` the one address's, null with no daemon there
+    // and undefined where it never answered.
+    function ostioleSettled(asked, answer) {
+        const said = "for those his press reopens";
+        const moved = answer === undefined ? "those open were never listed"
+            : root.keysMoved(asked.from) ? "the focus moved since the press" : "";
+        const one = answer === undefined ? null
+            : Ostioles.chosen(Ostioles.listed(answer?.records), ostioleWindows(), null);
+        const runs = portalRuns();
+        if (one !== null && moved === "") {
+            ostioleComing = null;
+            Niri.act({ FocusWindow: { id: one.window } });
+            Report.say(`raised the ostiole in window ${one.window} ${said}`);
+        } else if (one !== null || moved !== "" || runs.length === 0) {
+            ostioleComing = null;
+            Report.say(one !== null
+                ? `left the ostiole in window ${one.window} where it is ${said}: ${moved}`
+                : `opened no ostiole ${said}: ${moved || "no Ostiole is installed"}`);
+        } else {
+            ostioleComing = Object.assign({}, asked, { opened: true });
+            Niri.spawn(["kitty"].concat(runs));
+            Report.say(`opened an ostiole ${said}`);
+        }
+    }
+    // When the ostiole his Reopen Them All ends in was asked for, where
+    // his keys were then and the windows niri listed (`had`); null once
+    // one is raised or none is to come. One opened (`opened`) is coming
+    // until a terminal's window the desk didn't have is listed (`came`,
+    // by portalCame), and is held as the one to raise for as long as a
+    // viewer's window is waited for (viewPatience).
+    property var ostioleComing: null
+    // The one address every ostiole that runs answers at (modules/portal's
+    // contract, The One Address), asked which are open as his Reopen Them
+    // All is pressed. Never watched: a window he types in tells a watcher
+    // a line a second, and nothing is drawn from them here.
+    Daemon {
+        id: ostiolesAt
+
+        socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/ostioles.sock`
+        kind: "window"
+        live: false
+        keptThroughGap: false
     }
     // Each window but kitty's, as it first shows tiled this boot, matched to
     // one kept by its program and title (Places.js's matchOther) and moved
@@ -5633,6 +5682,15 @@ Singleton {
         const named = String(window?.opened ?? "");
         if (aPortalsName(named) && drawnHere(window))
             portalSettled(named);
+        // The ostiole opened for those his Reopen Them All reopens opens
+        // in a terminal of its own under the terminal's name, so the first
+        // window of that name niri didn't list at the press is taken for
+        // it. A terminal of his own opened in that moment is taken for it
+        // instead, and a press inside the wait then raises that one.
+        const coming = ostioleComing;
+        if (coming?.opened === true && coming.came === null && named === "kitty"
+            && !coming.had.includes(String(window.id)))
+            ostioleComing = Object.assign({}, coming, { came: window.id });
     }
     // Nor is one the script says no kitty took (untaken), asked for no
     // later than the script began: his next press asks afresh, as a
