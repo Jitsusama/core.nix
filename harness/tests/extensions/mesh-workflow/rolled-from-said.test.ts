@@ -8,9 +8,23 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ROLLOVER_RECORD } from "../../../lib/internal/session/rollover.ts";
+import { createBoard } from "../../../lib/mesh/lease.ts";
+import {
+	keepProposed,
+	keptProposed,
+	ownChangesBeside,
+} from "../../../lib/mesh/looks/own-changes.ts";
 import { MESH_CARRY } from "../../../lib/mesh/own-window.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
-import { fixture, ownPresence, peer, startSession } from "./support/mesh.ts";
+import {
+	fixture,
+	leased,
+	ownBoard,
+	ownPresence,
+	peer,
+	session,
+	startSession,
+} from "./support/mesh.ts";
 
 /** The session the fixture's own was before its log rolled over. */
 const BEFORE = "01a15f00-2255-7463-9909-0000000before";
@@ -70,6 +84,34 @@ describe("the session a start says its own rolled from", () => {
 		});
 
 		expect(presenceBefore()?.groups).toEqual(["#harness"]);
+	});
+
+	it("takes none of the leases the one named holds, at a fork's start", async () => {
+		leased(BEFORE, { kind: "hold", subject: "the release" });
+
+		await startedUnder({
+			parentSession: join(fixture.root, "the-fresh-log.jsonl"),
+		});
+
+		expect(ownBoard()).toEqual([]);
+		expect(
+			createBoard(join(fixture.paths.mesh, "leases")).of(BEFORE)?.leases,
+			"left with the session that holds them",
+		).toMatchObject([{ kind: "hold", subject: "the release" }]);
+	});
+
+	it("takes none of the changes the one named proposed, at a fork's start", async () => {
+		const looks = join(fixture.root, "looks");
+		fixture.paths = { ...fixture.paths, looks };
+		const change = "https://github.com/acme/widgets/pull/7";
+		keepProposed(ownChangesBeside(looks), BEFORE, [change]);
+
+		await startedUnder({
+			parentSession: join(fixture.root, "the-fresh-log.jsonl"),
+		});
+
+		expect(keptProposed(ownChangesBeside(looks), [session])).toEqual([]);
+		expect(keptProposed(ownChangesBeside(looks), [BEFORE])).toEqual([change]);
 	});
 
 	// Only a header that names another log tells a fork: a log with no
