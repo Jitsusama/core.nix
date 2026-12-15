@@ -3836,7 +3836,7 @@ fn main() -> ExitCode {
         action,
     } = match Command::try_parse() {
         Ok(command) => command,
-        Err(error) => return asked_wrongly(&error),
+        Err(error) => return made_said::no_call(&error).unwrap_or_else(|| asked_wrongly(&error)),
     };
     let Some(action) = action else {
         return bare();
