@@ -24,13 +24,16 @@ The tests of what a machine says of itself past those in
   is no fact, and a moment that is not that commit's is left out,
   each told to the log in one line, once however often the machine
   is measured, and eight such lines an hour at the most. A file of
-  4096 bytes is read and one a byte longer is not. A record keeps a
+  4096 bytes is read and one a byte longer is not. A link that leads
+  to no file is told to the log where no file at all is not. A
+  moment past any a calendar holds is left out alone. A record keeps a
   word that names a commit whole and reads any other as none said,
   one that can't be read at all among them, which costs a record
   read from text only itself. A word is kept through each reader
   that holds the record whole before it reads it: an untagged enum,
   a flattened field and an enum tagged from within. A word a reader
-  hands in pieces is read as the word it is.
+  hands in pieces is read as the word it is, and a commit in no
+  commit's shape so handed is none said.
   One past reading costs a line held whole before it is read.
 - `hears_a_word_of_any_shape.rs`: how a word another node said is
   read whatever its shape. A word shaped as the map `serde_json`
@@ -48,7 +51,8 @@ The tests of what a machine says of itself past those in
   the build its profile names says and the second the profile was
   pointed at it, by the link's own time; a profile pointed at another
   build says that build's. A file that names no commit whole is no
-  fact and the log is told why. A record keeps such a word another
+  fact and the log is told why, once however often the machine is
+  measured. A record keeps such a word another
   node said and reads any other as none said, through a plain read
   and through each reader that holds the record whole first.
   No profile, a build that is gone and a build that names no commit
