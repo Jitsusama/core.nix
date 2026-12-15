@@ -8,13 +8,14 @@ use daemon_serve::asks::{Domain, error};
 use serde_json::{Value, json};
 
 /// The kinds of record this daemon keeps.
-pub const KINDS: [&str; 10] = [
+pub const KINDS: [&str; 11] = [
     "window",
     "workspace",
     "desktop",
     "focus",
     "cast",
     "layout",
+    "drag",
     "screenshot",
     "row",
     "summary",
@@ -28,11 +29,12 @@ const SOLE: [&str; 4] = ["desktop", "focus", "screenshot", "windows-open"];
 /// every resize and scroll, and the window niri says has the keys moves
 /// to none at every opening of the launcher, which would wake every watch
 /// that names no kind, where only the few that draw tiles, or follow the
-/// keys as niri does, want them. A row is the launcher's alone, ready to
+/// keys as niri does, want them. A view a gesture drags moves at every
+/// motion of his fingers. A row is the launcher's alone, ready to
 /// show, so only a watch of its place wants it, as the summary Screens' own
 /// row says beside its name. How many windows are open, and whose, moves at
 /// every window opened or closed, and only Lock's drawer says it.
-const NAMED_ONLY: [&str; 5] = ["focus", "layout", "row", "summary", "windows-open"];
+const NAMED_ONLY: [&str; 6] = ["drag", "focus", "layout", "row", "summary", "windows-open"];
 
 /// What daemon-serve serves it as.
 pub const DOMAIN: Domain = Domain {
@@ -108,6 +110,7 @@ mod tests {
         assert_eq!(DOMAIN.kind_of("focus"), Some("focus"));
         assert_eq!(DOMAIN.kind_of("cast:3"), Some("cast"));
         assert_eq!(DOMAIN.kind_of("layout:12"), Some("layout"));
+        assert_eq!(DOMAIN.kind_of("drag:2"), Some("drag"));
         assert_eq!(DOMAIN.kind_of("windows-open"), Some("windows-open"));
     }
 

@@ -1,6 +1,6 @@
 # The checks of theme, which checks.nix gathers with every other folder's;
 # its opening comment says what each kind of check proves.
-{
+args@{
   account,
   bareNixos,
   holds,
@@ -507,96 +507,6 @@ in
       + "spaced:${lib.concatMapStrings (one: "\n  ${one}") failed}"
     ) (walkRefusals.code == [ ] && whole);
 
-  # A theme that draws text too faint to read doesn't build, by WCAG's ratio
-  # or by APCA's lightness contrast. WCAG's black on white is 21:1, and
-  # #777777 on white just misses 4.5:1; Osaka Jade's own muted, at 2.90:1, is
-  # the faint text it was made to catch. APCA's black on white is Lc 106.0
-  # and white on black 107.9, its own reference values; Osaka Jade's old
-  # text, parchment, passes 4.5:1 yet is Lc 67.6, too dim for body text. A
-  # terminal's page clear by a tenth draws Osaka Jade's words at Lc 74.9 over
-  # a white picture, where the 0.92 it ships with keeps 76.0, and with no
-  # picture it clears nothing and is refused nothing; dark words on a light
-  # page are dimmed by a black picture and not by a white one; and a page
-  # more than whole is refused by name.
-  a-faint-theme-is-refused =
-    let
-      contrast = import ./contrast.nix { inherit lib; };
-      apca = import ./apca.nix { inherit lib; };
-      refusedOf =
-        theme:
-        map (check: check.message) (
-          lib.filter (check: !check.assertion)
-            (account (bareNixos [
-              {
-                home-manager.users.someone = {
-                  imports = [ ./home.nix ];
-                  jitsusama.theme = theme;
-                };
-              }
-            ])).assertions
-        );
-      refused = colours: refusedOf { inherit colours; };
-      tooClear = refusedOf { window.opacity = "0.9"; };
-      clearOverNothing = refusedOf {
-        window.opacity = "0.9";
-        wallpaper.desktop = null;
-      };
-      clearAndLight = refusedOf {
-        window.opacity = "0.5";
-        terminal = {
-          background = "#ffffff";
-          foreground = "#000000";
-        };
-      };
-      tooWhole = refusedOf { window.opacity = "1.5"; };
-      # Words that pass 4.5:1 on the page and are Lc 67.6 there are held
-      # through a page that clears, and aren't through one that's whole.
-      clearAndDim = refusedOf { terminal.foreground = "#C1C497"; };
-      wholeAndDim = refusedOf {
-        window.opacity = "1";
-        terminal.foreground = "#C1C497";
-      };
-      words = "terminal foreground on a page";
-      faint = refused { muted = "#53685B"; };
-      dim = refused { text = "#C1C497"; };
-      faintMark = refused { person = "#D2689C"; };
-      # Reads on the ground but not on a selected row, as floating surfaces
-      # draw one.
-      faintSelected = refused { person = "#D77AA8"; };
-      # A warning's and an alert's marks are held as every mark is, Osaka
-      # Jade's old red among them, so a problem never reads fainter than
-      # the rows around it.
-      faintAlert = refused { alert = "#FF5345"; };
-      faintWarning = refused { warning = "#FF5345"; };
-    in
-    holds "a-faint-theme-is-refused" "A faint theme wasn't refused, or one that reads was." (
-      contrast.show (contrast.ratio "#000000" "#ffffff") == "21.00"
-      && contrast.show (contrast.ratio "#777777" "#ffffff") == "4.47"
-      && lib.any (lib.hasInfix "muted on background: 2.90:1") faint
-      && apca.show (apca.lc "#000000" "#ffffff") == "106.0"
-      && apca.show (apca.lc "#ffffff" "#000000") == "107.9"
-      && apca.lc "#ffffff" "#000000" < 0
-      && lib.any (lib.hasInfix "text on background: Lc 67.6, under 75") dim
-      && lib.any (lib.hasInfix "person on background: Lc 39.5, under 45") faintMark
-      && lib.any (lib.hasInfix "person on a selected row: Lc 42.1, under 45") faintSelected
-      && !lib.any (lib.hasInfix "person on background") faintSelected
-      && lib.any (lib.hasInfix "alert on background: Lc 42.5, under 45") faintAlert
-      && lib.any (lib.hasInfix "alert on a selected row: Lc 39.2, under 45") faintAlert
-      && lib.any (lib.hasInfix "warning on a selected row: Lc 39.2, under 45") faintWarning
-      && lib.any (lib.hasInfix "${words} letting white through: Lc 74.9, under 75") tooClear
-      && !lib.any (lib.hasInfix "letting black through") tooClear
-      && lib.any (lib.hasInfix "says, 0.9 here: nearer 1 it clears less") tooClear
-      && !lib.any (lib.hasInfix "nearer 1") dim
-      && lib.any (lib.hasInfix "${words} letting white through") clearAndDim
-      && wholeAndDim == [ ]
-      && clearOverNothing == [ ]
-      && lib.any (lib.hasInfix "${words} letting black through") clearAndLight
-      && !lib.any (lib.hasInfix "letting white through") clearAndLight
-      && lib.any (lib.hasInfix "window.opacity is 1.5: a page is whole at 1") tooWhole
-      && !lib.any (lib.hasInfix "letting") tooWhole
-      && refused { } == [ ]
-    );
-
   # Claude Code's theme is drawn from the machine's, every colour a hex one
   # its format reads, and a diff's tint sits between the background and the
   # colour it's a tint of.
@@ -629,6 +539,9 @@ in
       "theme.json turns ${builtins.toJSON turned}, and says nothing of ${unsaid} marks."
       (turned == [ "shapeDownTriangle" ] && unsaid == "0");
 }
+# What the colours and numbers are held to changes with colour.nix, shared.nix
+# and the picture alone, so those checks sit beside them.
+// import ./colour-checks.nix args
 # What follows runs the Linux workstation's own programs, which a Mac can't run.
 // onLinux {
   # Picking another theme changes everything the account draws: the desktop

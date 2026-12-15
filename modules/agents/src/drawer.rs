@@ -19,6 +19,7 @@
 
 use serde_json::{Value, json};
 
+use crate::cell_spend;
 use crate::clock;
 use crate::figures;
 use crate::row::Words;
@@ -944,7 +945,14 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
         .and_then(|families| families.get(quest))
         .filter(|_| orchestrates && !quest.is_empty());
     let spent = family.map_or_else(
-        || text(collection, &format!("/sessions/{id}")).to_owned(),
+        // Its own, only where its page's Today says an amount, by the
+        // one function that reads a cell's spend (`cell_spend.rs`): of
+        // a day nothing read it says no fact, where the page a step in
+        // says so.
+        || {
+            let own = cell_spend::amount(known.spend, known.sharing, id);
+            own.map_or_else(String::new, |(said, _)| said.to_owned())
+        },
         |family| {
             words
                 .agents
@@ -1076,17 +1084,15 @@ fn last(session: Session, title: &str, words: &Words, known: &Known) -> Vec<Told
     } else {
         joined(&[said("/questInfo/id"), stands], DOT)
     };
-    let rebuilt = if known.sharing {
-        ""
-    } else {
-        text(
-            known
-                .spend
-                .and_then(|spend| spend.get("sessionsToday"))
-                .and_then(|today| today.get(said("/session"))),
-            "/rebuilt",
-        )
-    };
+    // Only of a day the watch read that may be shown, as the Spent
+    // Today above: no amount stands over a day the cell's page calls
+    // unread.
+    let rebuilt = text(
+        cell_spend::seen(known.spend, known.sharing)
+            .and_then(|spend| spend.get("sessionsToday"))
+            .and_then(|today| today.get(said("/session"))),
+        "/rebuilt",
+    );
     let machine = if session.here() { "machine" } else { "host" };
     let mut facts: Vec<Told> = [
         ("rebuilt", rebuilt),
@@ -1245,7 +1251,7 @@ mod tests {
     /// every other fact it had, so none is lost.
     #[test]
     fn its_glance_holds_six_facts_in_order_and_folds_the_rest() {
-        let spend = json!({"sessions": {"s-1": "$4.20"},
+        let spend = json!({"sessions": {"s-1": "$4.20"}, "sessionsOver": {},
             "helpers": {"s-1": [{"on": "councils", "spent": "$4.00"}]},
             "sessionsToday": {"s-1": {"graph": {"shape": "spark", "values": [0, 1]},
                 "rebuilt": "$1.20"}}});
@@ -1880,7 +1886,7 @@ mod tests {
     /// whole ask being no words to stand under a glance.
     #[test]
     fn every_place_that_gives_way_to_an_ask_leads_its_fold_once() {
-        let spend = json!({"sessions": {"s-1": "$4.20"},
+        let spend = json!({"sessions": {"s-1": "$4.20"}, "sessionsOver": {},
             "families": {"QEST-1": {"all": "$9.00", "own": "$4.20", "under": "$4.80"}}});
         let drawn = |wants: Value| {
             let mut presence = busy();
@@ -2842,7 +2848,7 @@ mod tests {
     #[test]
     fn an_orchestrator_says_its_whole_orchestration_and_its_hours_on_its_own() {
         let presence = json!({"addresses": ["O"], "session": "s-o", "quest": "QEST-O"});
-        let spend = json!({"sessions": {"s-o": "$3.10"},
+        let spend = json!({"sessions": {"s-o": "$3.10"}, "sessionsOver": {},
             "families": {"QEST-O": {"all": "$14.20", "own": "$3.10", "under": "$11.10"}},
             "sessionsToday": {"s-o": {"graph": {"shape": "spark", "values": [1]}}}});
         let drawn = drawer(
@@ -2872,7 +2878,7 @@ mod tests {
     fn it_says_what_its_councils_spent_and_which_groups_it_hears() {
         let presence = json!({"addresses": ["A"], "session": "s-a",
             "groups": ["#desk", "#quest/reef"]});
-        let spend = json!({"sessions": {"s-a": "$12.50"},
+        let spend = json!({"sessions": {"s-a": "$12.50"}, "sessionsOver": {},
             "helpers": {"s-a": [{"on": "councils", "spent": "$4.00"},
                 {"on": "fleets", "spent": "$1.10"}]}});
         let drawn = drawer(
@@ -2896,7 +2902,7 @@ mod tests {
     #[test]
     fn sharing_the_screen_says_no_amount() {
         let presence = json!({"addresses": ["O"], "session": "s-o", "quest": "QEST-O"});
-        let spend = json!({"sessions": {"s-o": "$3.10"},
+        let spend = json!({"sessions": {"s-o": "$3.10"}, "sessionsOver": {},
             "helpers": {"s-o": [{"on": "councils", "spent": "$4.00"}]},
             "families": {"QEST-O": {"all": "$14.20"}},
             "sessionsToday": {"s-o": {"rebuilt": "$1.20"}}});

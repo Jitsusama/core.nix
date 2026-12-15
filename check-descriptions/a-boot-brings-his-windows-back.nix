@@ -22,5 +22,8 @@
   another program taking none: that press opens it once, by the portal's own words on the
   cell it showed, classed by that cell in the sessions' terminal, on its kept screen with
   the keys his press gives a window, one whose kept cell is no address opened by nothing,
-  and his next press finds none kept
+  and his next press finds none kept; and his press with an Ostiole installed puts the
+  boot's off once as its walk ends, and not while it goes, brings a portal still kept back
+  on its cell in place of a bare one, and says the one another machine holds joined, once,
+  opening no window on it
 ''

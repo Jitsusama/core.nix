@@ -26,9 +26,13 @@ fn level(lux: f64) -> f64 {
 
 /// The Room Light's row inside `inside`'s screen, while the room's sensor
 /// is there to hear it: what it hears once read for this look, which
-/// Return copies, or, while it's read, an ellipsis for its first second
-/// and that it isn't read after, copying nothing, since those words
-/// pasted are no use anywhere (goes-places, 2026-11-10).
+/// Return copies, or an ellipsis for the look's first second, which
+/// copies once it's read. Past that second with nothing read, or with a
+/// sensor that says no lux, no row is served: it said the light wasn't
+/// read and copied nothing, a row Return did nothing on, which by Joel's
+/// rule of 2026-10-26 doesn't belong in the launcher, and which its walk
+/// of every row counted on a slow machine (goes-places, 2026-12-15). The
+/// screen's drawer and its Brightness still say the light isn't read.
 #[must_use]
 pub fn row(light: &Light, inside: &Inside, read: Reading, words: &Words) -> Option<Value> {
     let sensor = light.sensor.as_ref()?;
@@ -37,7 +41,7 @@ pub fn row(light: &Light, inside: &Inside, read: Reading, words: &Words) -> Opti
     let said = match (heard, read) {
         (Some(lux), _) => reading(lux, inside.numbers),
         (None, Reading::Waiting) => "\u{2026}".to_owned(),
-        (None, _) => words.said("unread").to_owned(),
+        (None, _) => return None,
     };
     let acts = if heard.is_some() {
         json!([{"key": "verb:copy", "copy": said}])

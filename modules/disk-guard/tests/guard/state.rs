@@ -436,6 +436,7 @@ fn a_memory_naming_paths_that_arent_utf8_is_saved_and_loaded_as_it_was() {
         name: "cc".to_owned(),
         path: disk.clone(),
         at: 3.0,
+        unrecorded: false,
     });
     save(&path, &memory).unwrap_or_else(|error| panic!("the memory was refused: {error}"));
     let loaded: Memory = load(&path).unwrap().expect("nothing was saved");

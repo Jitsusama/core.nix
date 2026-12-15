@@ -206,6 +206,7 @@ fn a_disk_is_known_as_one_a_writer_stands_frozen_for_by_where_it_is_mounted() {
         name: "writer\n<3>disk-guard:".to_owned(),
         path: PathBuf::from("/builds"),
         at: 0.0,
+        unrecorded: false,
     };
     let named = Writer {
         name: frozen.name.clone(),

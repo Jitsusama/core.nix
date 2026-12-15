@@ -10,13 +10,20 @@ the last card alone in that row with the rest of it blank, and no probe
 said a word. "i don't like how our web design skill leaves
 text/table/image widths staggered" (2026-12-15). The rule is pinned from
 both sides: what sits on the column, what is composed on its axis and what
-runs across the whole window pass. The probe's text comes from WEB_SKILL,
+runs across the whole window pass. A council's round on the probe as it
+first stood found what it let by, each a case here: a row of cards marked
+up as a list, a row whose cards don't start level, a row set inline, a
+sheet, a box that clips and one with no box of its own round the whole
+page, a main with nothing to measure, and a phone, where a frame on the
+column was looked into and a table short of it passed as the window's
+own. The probe's text comes from WEB_SKILL,
 as the check running this sets it, and its browser and tab from
 probe_browser.py, loaded as a plugin.
 """
 
 from typing import TYPE_CHECKING
 
+import pytest
 from probe_browser import answered, text_of
 
 if TYPE_CHECKING:
@@ -96,11 +103,13 @@ def test_a_table_as_wide_as_what_it_holds_is_named(desk: Page) -> None:
     assert found[0].startswith('a table ("KindCountReads12") is '), found
 
 
-def test_a_table_that_scrolls_sideways_is_measured_by_what_scrolls_it(phone: Page) -> None:
-    """A wide table in a part that scrolls in its own line leaves the column nowhere."""
-    table = '<table style="inline-size: 900px"><tr><td>x</td></tr></table>'
-    wide = f'<div style="overflow-x: auto">{table}</div>'
-    assert read(phone, f"<p>{WORDS}</p>{wide}") == []
+def test_a_table_that_scrolls_sideways_is_measured_by_what_scrolls_it(desk: Page) -> None:
+    """A wide table in a part that scrolls in its own line is on the column; bare, it leaves it."""
+    table = '<table style="inline-size: 1000px"><tr><td>x</td></tr></table>'
+    assert read(desk, f'<p>{WORDS}</p><div style="overflow-x: auto">{table}</div>') == []
+    found = read(desk, f"<p>{WORDS}</p>{table}", " main > table { max-inline-size: none; }")
+    assert len(found) == 1, found
+    assert found[0].startswith('a table ("x") is 1000 px wide, 220 px in'), found
 
 
 def test_a_drawing_narrower_than_the_words_is_named_and_a_mark_is_not(desk: Page) -> None:
@@ -165,6 +174,37 @@ def test_a_frame_is_measured_by_its_own_box(desk: Page) -> None:
     assert found[0].startswith('a frame ("The reviewer asks'), found
 
 
+def test_a_frame_on_the_column_passes_on_a_phone(phone: Page) -> None:
+    """Where the column is nearly the window, a frame on it is no band to look into."""
+    frame = "border: 1px solid; padding: 24px"
+    assert read(phone, f'<p>{WORDS}</p><div style="{frame}"><p>{CARD}</p></div>') == []
+
+
+def test_a_table_short_of_the_column_is_named_on_a_phone(phone: Page) -> None:
+    """A table 19 px short of the column each side isn't the window's own line."""
+    found = read(phone, f"<p>{WORDS}</p>{TABLE}", " main > table { inline-size: 320px; }")
+    assert len(found) == 1, found
+    assert found[0].startswith('a table ("KindCountReads12") is 320 px wide, 35 px in'), found
+
+
+def test_a_rule_across_the_whole_window_passes(desk: Page) -> None:
+    """The window's own width is a rule's to take, as a drawing's."""
+    rule = '<hr style="max-inline-size: none; margin-inline: -16px">'
+    assert read(desk, f"<p>{WORDS}</p>{rule}<p>{WORDS}</p>") == []
+
+
+@pytest.mark.parametrize(
+    "wrapper", ["background: #fff; padding: 24px", "overflow: hidden", "display: contents"]
+)
+def test_a_wrapper_round_the_whole_page_is_looked_into(desk: Page, wrapper: str) -> None:
+    """A sheet, a box that clips and one with no box of its own hide no block of the page."""
+    inside = f'<p class="on">{WORDS}</p><p class="on">{WORDS}</p>'
+    astray = f'<p style="max-inline-size: 500px">{CARD}</p>'
+    found = read(desk, f'<div style="max-inline-size: 900px; {wrapper}">{inside}{astray}</div>')
+    assert len(found) == 1, found
+    assert found[0].startswith('words ("The reviewer asks'), found
+
+
 def test_blocks_inside_a_plain_box_are_the_pages_own(desk: Page) -> None:
     """A section that only holds others is looked into."""
     inside = f'<section><p>{WORDS}</p><p style="max-inline-size: 500px">{CARD}</p></section>'
@@ -192,6 +232,34 @@ def test_a_row_that_fills_and_a_row_of_unlike_things_pass(desk: Page) -> None:
     assert read(desk, f"<p>{WORDS}</p>{cards(4)}{links}") == []
 
 
+def test_a_row_of_cards_marked_up_as_a_list_is_named_for_its_lone_card(desk: Page) -> None:
+    """A set of alike things is often a list: three in rows of two leave the last alone."""
+    items = f"<li>{CARD}</li>" * 3
+    listed = f'<ul class="cards" style="padding: 0; list-style: none">{items}</ul>'
+    found = read(desk, f"<p>{WORDS}</p><p>{WORDS}</p>{listed}")
+    assert len(found) == 1, found
+    assert found[0].startswith('things side by side ("The reviewer asks'), found
+    assert "leave 1 in a row of 2" in found[0], found
+
+
+def test_a_row_whose_cards_dont_start_level_is_still_a_row(desk: Page) -> None:
+    """Cards of unlike heights set on their middles share a row, and the lone last is named."""
+    unlike = f"<p>{CARD}</p><p>{CARD * 3}</p><p>{CARD}</p>"
+    row = f'<div class="cards" style="align-items: center">{unlike}</div>'
+    found = read(desk, f"<p>{WORDS}</p><p>{WORDS}</p>{row}")
+    assert len(found) == 1, found
+    assert "leave 1 in a row of 2" in found[0], found
+
+
+def test_a_row_set_inline_is_still_a_block_of_the_page(desk: Page) -> None:
+    """An inline grid of cards off the column is named as any row is."""
+    pair = f"<p>{CARD}</p>" * 2
+    row = f'<div class="cards" style="display: inline-grid; inline-size: 500px">{pair}</div>'
+    found = read(desk, f"<p>{WORDS}</p>{row}")
+    assert len(found) == 1, found
+    assert found[0].startswith('things side by side ("The reviewer asks'), found
+
+
 def test_an_interface_answers_nothing(desk: Page) -> None:
     """A list worked by its rows has no column of words to hold."""
     body = f'<p>{WORDS}</p><p style="max-inline-size: 400px">{CARD}</p>'
@@ -202,3 +270,9 @@ def test_a_page_with_no_main_is_told_so(desk: Page) -> None:
     """Nothing to measure is said, never passed."""
     found = answered(desk, PROBE, STYLE, f"<p>{WORDS}</p>", "")
     assert found == ["a <main> holding the page's own part, for its column to be measured"]
+
+
+def test_a_main_holding_nothing_to_measure_is_told_so(desk: Page) -> None:
+    """A main in which the probe finds no block hasn't passed."""
+    found = read(desk, "<span>Nothing here is a block of a page.</span>")
+    assert found == ["a <main> holding words, a table or a drawing, for its column to be measured"]

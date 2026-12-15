@@ -368,6 +368,26 @@ is the same for a `Blocked:` a run rests on: the line it last said is
 not said anew, and its notice comes once. A reply to words you sent
 from the launcher is said all the same, since those end no absence.
 
+One ask is one row. On a machine whose looks are listed as rows
+of their own, a run that lays a look you can answer, by a choice or
+your own words, and ends on a `Needs you:` line lists the look alone:
+on 14 December such a look and its line rang twice, 29 seconds apart,
+for one thing. The question is kept in the session's file with the
+look named, unlisted while that look stands: through a reload, a
+park, a stopped run and every reply that ends unmarked. A line of
+yours, your answer to that look, or the session's own word that
+nothing is left ends it, as each ends any question. Where the look
+goes unanswered, the question is listed: at once while the session
+rests, and else as the run under way ends, unless that run took it
+back or asked anew. Listed as before: a line while a question already
+stands by itself, a reply that answers a line of yours, and a line
+beside a look laid in an earlier run, raised again as the session
+started, or said again in place. A session carried to another
+machine lists the question there beside the look. Nothing tells
+whether a line and a look ask one thing, so a run that lays a look
+and ends on a line asking something else lists that line only once
+the look is gone unanswered (`here.ts`).
+
 Your words from the launcher take these back as a typed line does,
 unless they were written before the want first stood.
 The question and the `Blocked:` are written to a file of the

@@ -101,6 +101,10 @@ pub struct Survey<'a> {
     /// which say why no figure of it is said while spend-watch still
     /// runs; none where it holds no rent, or holds a reading of now.
     pub rent_lapsed: Option<Vec<String>>,
+    /// The machines the rent spend-watch holds lists, a reading of now
+    /// or not: one it last listed was rented, which Idle minds while
+    /// the figures can't be read.
+    pub rent_listed: Vec<&'a str>,
     /// How spend-watch's collection stands, which says what a thing
     /// with no figure of its own says of what it spent.
     pub spend_seen: SpendSeen,
@@ -616,6 +620,7 @@ pub(crate) mod fixture {
                 slices: &self.slices,
                 rent: Rent::read(Some(self.spend()), NOW),
                 rent_lapsed: Rent::lapsed(Some(self.spend()), NOW),
+                rent_listed: crate::rent::listed(Some(self.spend())),
                 machines: of("machine"),
                 networks: of("network"),
                 cells: &CELLS,

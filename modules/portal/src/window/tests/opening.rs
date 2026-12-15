@@ -219,12 +219,18 @@ fn what_s_typed_goes_to_the_cell_and_its_cursor_is_the_window_s() {
     }
     opened.press(KeyCode::Enter, KeyModifiers::NONE);
     opened.until("got-this");
-    let caret = opened
-        .window
-        .frame()
-        .caret
-        .expect("the cell shows a cursor");
-    assert_eq!((caret.column, caret.row), (0, 2));
+    let at = |opened: &mut Opened| {
+        let caret = opened.window.frame().caret;
+        let caret = caret.expect("the cell shows a cursor");
+        (caret.column, caret.row)
+    };
+    // The line's end may come in a read after its words, so the
+    // cursor is read once the cell has said that too.
+    let started = Timed::start();
+    while at(&mut opened) != (0, 2) && started.within(PATIENCE) {
+        opened.hears_for(Duration::from_millis(100));
+    }
+    assert_eq!(at(&mut opened), (0, 2), "where the cell's cursor is");
 }
 
 #[test]

@@ -143,11 +143,23 @@ pub(super) fn within(held: u64) -> String {
 }
 
 /// What such a line says of a sample past all of that: what the
-/// length tells, and what it can't.
-pub(super) const PAST: &str = "it lies past all the file has held since its reading from the \
-                               start began, so what follows it was gained since, and is \
-                               counted again only if the writer wrote again what was counted \
-                               before";
+/// length tells, and what it can't. The length is the least the file
+/// was met at, so the words hold of a file cut and grown again too.
+pub(super) const PAST: &str = "it lies past the least the file has been met holding since its \
+                               reading from the start began, so what follows it was written \
+                               since, and is counted again only if the writer wrote again \
+                               what was counted before";
+
+/// What a pass says as it meets the file holding `to` bytes, fewer
+/// than the `from` its reading from the start began over, where that
+/// reading goes on.
+fn met_short(from: u64, to: u64) -> String {
+    format!(
+        "the machines' samples file samples is met holding {to} bytes, fewer than the {from} \
+         its reading from the start began over: it was cut short or written anew inside \
+         that reading, so a sample taken past {to} bytes may be one counted before"
+    )
+}
 
 /// What such a line says where the history keeps no such length.
 const UNHELD: &str = "any span after it that was counted before is counted again";
@@ -259,34 +271,52 @@ fn heard_under_a_stamp_ahead(
 // though the file held it as the reading began, and seventy to
 // fifty-five is counted a second time. The line says «past» with what
 // the length can't know, and no case heard it: every case that lowers
-// the length took without a journal (round 000448, F1).
+// the length took without a journal (round 000448, F1). The pass that
+// lowers the length says so, from what to what, since it alone knows
+// the file was cut: said by the later line alone, a healthy recovery
+// and a second count read the same (round 000454, F21, F2). Cut inside
+// a line, the sample lies within the lowered length, and the line
+// says that number (F9). The month is a second count kept on purpose:
+// the watch can't know the writer wrote again what it held (F11).
 #[test]
 fn a_file_cut_and_grown_again_inside_a_reading_is_said_by_the_length_it_has() {
-    let (passes, month) = heard_under_a_stamp_ahead(&[
-        (true, lines(&[85.0, 70.0, 55.0, 40.0, 25.0]), a_line()),
+    let five = lines(&[85.0, 70.0, 55.0, 40.0, 25.0]);
+    let ending = lines(&[70.0]);
+    let (half, rest) = ending.split_at(ending.len() / 2);
+    let at_a_line = heard_under_a_stamp_ahead(&[
+        (true, five.clone(), a_line()),
         (true, lines(&[85.0]), MOST),
         (false, lines(&[70.0, 55.0]), MOST),
     ]);
-    let forgot = left(AGAIN.0, 2 * a_line(), AGAIN.1, AHEAD_OF);
+    let inside_a_line = heard_under_a_stamp_ahead(&[
+        (true, five, a_line()),
+        (true, lines(&[85.0]) + half, MOST),
+        (false, rest.to_owned() + &lines(&[55.0]), MOST),
+    ]);
+    let half = u64::try_from(half.len()).expect("half a line's length is a count of bytes");
+    let wanted = |to: u64, after: &str| {
+        let forgot = left(AGAIN.0, 2 * a_line(), AGAIN.1, AHEAD_OF);
+        let short = vec![met_short(5 * a_line(), to)];
+        let first = vec![freed(a_line(), after)];
+        (vec![(Ok(0), forgot), (Ok(0), short), (Ok(1), first)], 1.75)
+    };
     assert_eq!(
-        (passes, month),
+        (at_a_line, inside_a_line),
         (
-            vec![
-                (Ok(0), forgot),
-                (Ok(0), Vec::new()),
-                (Ok(1), vec![freed(a_line(), PAST)])
-            ],
-            1.75
+            wanted(a_line(), PAST),
+            wanted(a_line() + half, &within(a_line() + half))
         ),
-        "a file cut and grown again inside a reading from the start wasn't said by the \
-         length it has, with what that length can't know, as it counted a span again"
+        "a file cut and grown again inside a reading from the start wasn't said as it \
+         was met short, or its first sample wasn't said by the length it has, with what \
+         that length can't know, as it counted seventy to fifty-five a second time"
     );
 }
 
 // A clock put right over a file only added to lets the stamp ahead go
 // at the first line the file gained, and counts nothing again. The
 // pass that takes the first sample after says the span up to it is
-// lost and that what follows was gained since, once: said as «any
+// lost and that what follows was written since, counted again only
+// if the writer wrote again what was counted, once: said as «any
 // span after it that was counted before is counted again», every
 // such recovery read as a second count, and no case heard it (round
 // 000440, F7). A gained line that is no sample lets the stamp go and
@@ -328,7 +358,7 @@ fn a_clock_put_right_over_a_file_only_added_to_says_where_its_first_sample_lies(
             vec![quiet(), first(a_line(), UNHELD), quiet()]
         ),
         "a clock put right over a file only added to said nothing of the span lost, or \
-         claimed a second count of what the file gained since, or said it twice, or a \
+         said a sample past the length as within it, or said it twice, or a \
          line that is no sample spent the saying, or a history without the length said \
          where the sample lies"
     );
@@ -426,8 +456,8 @@ fn a_place_forgotten_claims_no_count_of_a_file_met_holding_a_part_line() {
 // once-only line on a pass that counted nothing and kept a place
 // past the start, so the pass that then counted again said nothing
 // (round 000432, F9). The samples here were gained after the reading
-// began, at thirteen bytes, and the line says so and claims no second
-// count; a file met whole, opening with a line that is no sample, has
+// began, at thirteen bytes, and the line says so with what the
+// length can't know; a file met whole, opening with a line that is no sample, has
 // its first sample past the start and within what was held, and there
 // the line does claim one (round 000440, F10, F14).
 #[test]
@@ -448,7 +478,7 @@ fn a_first_line_that_is_no_sample_leaves_the_count_to_the_pass_that_takes_one() 
         ),
         "a first line that is no sample was told a count, or the pass that then took \
          a first sample under no last one that reads said nothing, or not where, or \
-         claimed a second count of samples gained since"
+         said a sample past the length as within it"
     );
     let whole = dir.path().join("whole.jsonl");
     let (renting, history) = (renting_at(&whole), History::memory());
@@ -632,9 +662,10 @@ fn a_file_there_under_hours_that_cannot_be_asked_fails_its_taking_at_every_pass(
             let opens = |line: &String| {
                 let opening = [FAILED, "summing the machines' rent: "];
                 let found = opening.into_iter().find(|opens| line.starts_with(opens));
-                // The table's name alone, not all the library's words
-                // of it (round 000448, F17).
-                let gone = line.contains("no such table") && line.contains("gone");
+                // The table's name alone, not the library's words of
+                // it: no other line under these openings names it
+                // (round 000448, F17; round 000454, F6, F13).
+                let gone = line.contains("gone");
                 let hours = found.filter(|_| gone);
                 hours.map_or_else(|| line.clone(), str::to_owned)
             };

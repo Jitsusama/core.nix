@@ -40,6 +40,7 @@ import {
 	sessionDir,
 } from "./envelope/sink.ts";
 import { captureTiles, preparePage, type TiledCapture } from "./screenshot.ts";
+import { sendToken, type TokenFor } from "./token.ts";
 
 /**
  * Thrown when a page redirects to an auth provider and Chrome
@@ -457,16 +458,22 @@ export async function capturePage(
  * An abort ends the read at once and rejects with an AbortError; a
  * read that outlasts its wall clock rejects with a TimeoutError
  * naming the URL.
+ *
+ * Where `token` gives one for the URL, the page sends it to the URL's
+ * own origin (token.ts).
  */
 export async function readPage(
 	url: string,
 	signal?: AbortSignal,
 	ref?: SessionRef,
+	token?: TokenFor,
 ): Promise<PageBundle> {
 	const captured = await withTab(
 		{ signal, wallMs: READ_WALL_MS, what: `reading ${url}` },
 		async (page) => {
 			await injectCookies(page, url);
+			const sent = await token?.(url, signal);
+			if (sent) await sendToken(page, url, sent);
 			return capturePage(page, url, signal);
 		},
 	);
