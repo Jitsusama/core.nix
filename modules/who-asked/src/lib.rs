@@ -1,5 +1,11 @@
 //! Who asked for a show, which is the person's own press alone.
 //!
+//! One reading for all that take a show: the `ostioles` daemon at the
+//! one address and each ostiole window at its own socket name this
+//! crate by path, so a session's command is told one thing wherever it
+//! asked, and a mend to the reading is a mend to both. It was written
+//! for the daemon, and reads here as it read there.
+//!
 //! A show moves what a window of Joel's shows, and which cell that is is
 //! his to choose: a row of his launcher, a key, a line he typed. The
 //! daemon's socket takes any process of his account, a pi session's
@@ -36,18 +42,14 @@
 //! be read in its place, which a line of manners can bear.
 
 use std::fs;
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::process::{Pid, PidfdFlags, getuid, pidfd_open};
-use serde_json::Value;
-
-use crate::show::refused;
-use crate::socket;
-use crate::told::written;
+use serde_json::{Value, json};
 
 /// What a command a pi session ran carries in its environment, as does
 /// everything that command starts: the harness sets the first for each
@@ -107,7 +109,7 @@ pub struct Asker {
 /// a show it asks is the person's own.
 #[must_use]
 pub fn asker(stream: &UnixStream) -> Asker {
-    let Some(process) = socket::other_end(stream) else {
+    let Some(process) = other_end(stream) else {
         return Asker {
             caller: None,
             refused: Some(Refused::Unnamed),
@@ -294,7 +296,46 @@ pub fn refusal(why: &Refused) -> Value {
              with a look, which they open themselves"
         ),
     };
-    refused(NOT_THE_PERSONS, &message)
+    json!({"error": {"code": NOT_THE_PERSONS, "message": message}})
+}
+
+/// The process at the other end of `stream`, as the kernel took it when
+/// the connection was made, or none where it names none this process can
+/// see. For a connection its holder made, that is the process that
+/// listened on the socket.
+#[must_use]
+pub fn other_end(stream: &UnixStream) -> Option<u32> {
+    let mut said = libc::ucred {
+        pid: 0,
+        uid: 0,
+        gid: 0,
+    };
+    let mut length = libc::socklen_t::try_from(size_of::<libc::ucred>()).ok()?;
+    // SAFETY: SO_PEERCRED writes one ucred, of the size `length` gives,
+    // into `said`, and the socket is open for the call.
+    let read = unsafe {
+        libc::getsockopt(
+            stream.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            (&raw mut said).cast(),
+            &raw mut length,
+        )
+    };
+    if read != 0 {
+        return None;
+    }
+    // A process this one can't see, as one outside its own namespace of
+    // processes, is given as none.
+    u32::try_from(said.pid).ok().filter(|&process| process != 0)
+}
+
+/// The first `most` bytes of what was `said`, each that isn't a plain
+/// letter written as its escape, so a line's end or a tab in it is none
+/// in a journal or on a line.
+#[must_use]
+pub fn written(said: &[u8], most: usize) -> String {
+    said[..said.len().min(most)].escape_ascii().to_string()
 }
 
 #[cfg(test)]
