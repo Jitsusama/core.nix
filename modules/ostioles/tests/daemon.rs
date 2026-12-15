@@ -87,7 +87,7 @@ use daemon_client::{Client, Daemon, until};
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Shared};
 use ostioles::MOST;
-use ostioles::show::AT_ONCE;
+use ostioles::show::{AT_ONCE, WAITS};
 use serde_json::{Value, json};
 use test_pace::Timed;
 
@@ -475,6 +475,45 @@ impl Running {
         let journal = std::fs::read_to_string(self.daemon.folder().join(JOURNAL))
             .expect("its journal is read");
         journal.lines().filter(|line| line.contains(words)).count()
+    }
+
+    /// Holds that the journal says how long the daemon held each ask:
+    /// each of the `waited` that a silent window took for as long as
+    /// the daemon waits on one, and the one refused as busy beside
+    /// them for less than any of those.
+    fn says_how_long_each_ask_was_held(&self, waited: usize) {
+        let held = |words: &str| -> Vec<Duration> {
+            let journal = std::fs::read_to_string(self.daemon.folder().join(JOURNAL))
+                .expect("its journal is read");
+            let told = journal.lines().filter(|line| line.contains(words));
+            told.map(|line| {
+                let held = line.rsplit_once("; the daemon held it ");
+                let ms = held.and_then(|(_, held)| held.strip_suffix(" ms")?.parse().ok());
+                let ms: f64 = ms.unwrap_or_else(|| {
+                    panic!("a line of the journal doesn't end on how long its ask was held: {line}")
+                });
+                Duration::from_secs_f64(ms / 1000.0)
+            })
+            .collect()
+        };
+        let passed_on = held("was refused as \"too-slow\"");
+        assert_eq!(
+            passed_on.len(),
+            waited,
+            "each ask a silent window took is a line of the journal"
+        );
+        let least = passed_on.iter().min().copied().unwrap_or_default();
+        assert!(
+            least >= WAITS,
+            "the journal says an ask was held {least:?}, which a silent window took for all of \
+             the {WAITS:?} the daemon waits"
+        );
+        let at_once = held("was refused as \"busy\"");
+        assert!(
+            matches!(at_once[..], [one] if one < least),
+            "the journal says the one refused at once was held {at_once:?}, and the least of \
+             those waited on {least:?}"
+        );
     }
 
     /// A client watching the windows, and those it was answered with.
@@ -1313,12 +1352,13 @@ fn a_show_past_as_many_as_are_passed_on_at_once_is_refused_at_once() {
         AT_ONCE,
         "the window was asked the show that was refused"
     );
-    for said in passed_on {
+    for said in &passed_on {
         assert_eq!(
             said["error"]["code"], "too-slow",
             "a show passed on beside as many as may be was answered {said}"
         );
     }
+    running.says_how_long_each_ask_was_held(passed_on.len());
 }
 
 #[test]
@@ -1553,12 +1593,13 @@ fn a_line_past_as_many_as_are_passed_on_at_once_is_refused_at_once() {
         AT_ONCE,
         "the window was passed the line that was refused"
     );
-    for said in passed_on {
+    for said in &passed_on {
         assert_eq!(
             said["error"]["code"], "too-slow",
             "a line passed on beside as many as may be was answered {said}"
         );
     }
+    running.says_how_long_each_ask_was_held(passed_on.len());
 }
 
 #[test]
