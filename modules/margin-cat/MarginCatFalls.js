@@ -283,6 +283,36 @@ function closedUnder(way, at) {
     return null;
 }
 
+// Set off again in the air in front of the tiled windows (`at.drawnAboard`, as
+// MarginCat.above draws her), dropping onto a floating window or down off one, she's in the
+// face of the window behind her: she falls on, onto the floating window under her or what
+// any fall lands on, in front of them still, and lands, shaking it off at the screen's
+// bottom. She was shoved clear of that window as if it had grown into her: crouched, up
+// its face to its top in 140 ms (Joel, 2026-12-15: "consistent animation speeds,
+// particularly when traveling over distances"). Not where she stands on a floating
+// window, or on one closed from under her (`at.floated`), which has its own way off.
+function fallsOn(way, cols, at) {
+    if (!at.drawnAboard || way.legs.length !== 0 || within(way, cols, at) === null) {
+        return;
+    }
+    const tops = floats => (floats ?? []).filter(one => way.x >= one.left - 0.5
+        && way.x + at.wide <= one.right + 0.5).map(one => Routes.stands(one.top, at))
+        .filter(top => top > way.y - at.cell);
+    if (tops(at.floats).concat(tops(at.floated)).some(top => top - way.y <= at.cell)) {
+        return;
+    }
+    const ground = under(way, cols, at, 0);
+    const y = Math.min(ground.y, ...tops(at.floats));
+    way.turn = 0;
+    Ways.falls(way, { x: way.x, y });
+    Ways.holds(way, "lands", MarginCat.LANDS);
+    way.legs[0].aboard = true;
+    way.legs[1].aboard = y < ground.y;
+    if (y === ground.y && ground.kind === "floor") {
+        shakes(way);
+    }
+}
+
 // From wherever it is on a way, onto something that holds it on
 // `cols`: fallen from a row closed under it, or shoved clear of a
 // window grown into it, then, in the air, a grab at an edge in reach or
