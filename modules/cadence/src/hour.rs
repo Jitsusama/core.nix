@@ -627,7 +627,13 @@ fn read_apart(
     // None of the landings is a realm's, so they are counted though no
     // realm is named, as the heavy runs are.
     let owner = measures::ORCHESTRATOR;
-    let (landings, file) = measures::to_see::measures(&mesh, now, owner, sends, told);
+    // Cadence's own folder, where its tick keeps core's mirror, is under
+    // the state folder by the one name wherever the hour runs.
+    let folder = state_home.join("cadence");
+    let known = |landed: &[measures::to_see::Landing]| {
+        measures::to_see::known::read(&folder, state_home, now, landed)
+    };
+    let (landings, file) = measures::to_see::measures(&mesh, now, owner, sends, told, &known);
     measures.extend(landings);
     measures.extend(file);
     if !sends && *open_work == measures::uncarried::Source::Untold {

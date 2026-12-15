@@ -110,7 +110,7 @@ fn named_in(text: &str, repos: &Checkouts) -> Vec<(Named, i64)> {
 /// The pull requests a main's merge subjects say they merged: GitHub's
 /// "Merge pull request #N from", or a squashed merge's trailing "(#N)". A
 /// revert's subject ends with its own number, not the one it undoes.
-fn merged_numbers(subjects: &str) -> BTreeSet<u64> {
+pub(in crate::hour::measures) fn merged_numbers(subjects: &str) -> BTreeSet<u64> {
     subjects
         .lines()
         .filter_map(|subject| {

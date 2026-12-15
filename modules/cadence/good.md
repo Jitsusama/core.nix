@@ -196,7 +196,17 @@ holding a space, as one broken across two lines does, is counted too.
 ## Landings With Nothing to See
 
 - Measures: `landings-nothing-to-see`
-- Target: 2 landings in a row, by one session in the last day, that gave him nothing to see; a
+- Target: 2 pieces in a row, by one session in the last day, that gave him nothing to see. A
+  piece is the session's landings in a row whose merges moved a file in common, so a chain of
+  small changes to one place counts once however many it is; the files every change moves
+  (a lock file, `checks.nix`, a folder's note, `docs/`, the checks' descriptions) join none.
+  Only core's merges are read, from the mirror cadence keeps, so a change of another
+  repository is a piece of its own, and so is every landing in an hour the mirror doesn't
+  read. The line says each piece's landings and how long ago it began, so a session that
+  never leaves one place is still seen. A run ends at a piece with a landing that gave him
+  something, or at a piece he saw: all of it had reached his machine, and after that he
+  opened a look its session laid. What he pressed in the launcher is not yet kept, so a
+  piece he saw only there still counts. A
   landing gave him something where its line says what after `For the person:`, and words there
   that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing. Words
   that open `Nothing to try yet`, or `Nothing to try until` something, then a colon and more

@@ -4,7 +4,7 @@
 
 use std::fs;
 
-use super::super::tests::{HOUR, TEN, all, landing, mesh, note, put};
+use super::super::tests::{HOUR, TEN, all, landing, mesh, note, put, ruled, unknown};
 use super::super::{UNSAID, measures, unread_alone, untold};
 use super::*;
 use crate::mesh::Mesh;
@@ -40,12 +40,16 @@ fn landed() -> Vec<Landing> {
 fn a_session_on_named_work_leaves_the_count_and_its_run_is_said_with_the_work() {
     let named = work(&[("NAMED01", "the words split")]);
     let (on, rest) = named.split(&landed());
-    let held = super::super::in_a_row(&rest, "ORCH01");
+    let held = ruled(&rest, "ORCH01");
     assert_eq!(
         (held.now, &held.behind),
         (
             3.0,
-            &vec!["3 in a row by WRITER1: core.nix#7, harness#4, core.nix#2".to_owned()]
+            &vec![
+                "3 pieces in a row by WRITER1: 1 landing 53 min ago (core.nix#7); 1 landing \
+                 56 min ago (harness#4); 1 landing 58 min ago (core.nix#2)"
+                    .to_owned()
+            ]
         ),
         "a session on named work was counted with the others, or one with none named \
          wasn't"
@@ -78,10 +82,7 @@ fn a_session_on_named_work_leaves_the_count_and_its_run_is_said_with_the_work() 
     // With none named, every session is counted and nothing is said apart.
     let none = Named::default();
     let (on, rest) = none.split(&landed());
-    let (held, said) = (
-        super::super::in_a_row(&rest, "ORCH01"),
-        in_a_row(&on, "ORCH01", &none),
-    );
+    let (held, said) = (ruled(&rest, "ORCH01"), in_a_row(&on, "ORCH01", &none));
     assert_eq!(
         (held.now, held.behind.len(), said.now, said.behind.len()),
         (4.0, 2, 0.0, 0),
@@ -168,7 +169,7 @@ fn an_hour_reads_the_named_work_its_unit_names_and_one_told_of_none_says_so() {
         .expect("the file of named work couldn't be written");
     let file = file.to_string_lossy().into_owned();
     let named = |name: &str| (name == "CADENCE_NAMED_WORK").then(|| file.clone());
-    let ([ruled, _, on_named], read) = measures(&there, now, "OWNER", true, named);
+    let ([ruled, _, on_named], read) = measures(&there, now, "OWNER", true, named, &unknown);
     assert_eq!(
         (ruled.now, ruled.target, on_named.now, on_named.behind),
         (
@@ -192,7 +193,8 @@ fn an_hour_reads_the_named_work_its_unit_names_and_one_told_of_none_says_so() {
         m.says
             .ends_with(" (unread: this hour was handed no named work)")
     };
-    let ([looked, passed, on_named], read) = measures(&there, now, "OWNER", false, |_| None);
+    let ([looked, passed, on_named], read) =
+        measures(&there, now, "OWNER", false, |_| None, &unknown);
     assert_eq!(
         (looked.now, looked.target, unread(&looked), read),
         (3.0, Some(2.0), false, None),
@@ -226,7 +228,7 @@ fn whys(lines: &[Measure; 3]) -> [&str; 3] {
 fn an_hour_that_sends_handed_no_named_work_leaves_his_rule_unjudged() {
     let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
     let (there, now) = three_in_a_row(dir.path());
-    let (sent, _) = measures(&there, now, "OWNER", true, |_| None);
+    let (sent, _) = measures(&there, now, "OWNER", true, |_| None, &unknown);
     assert_eq!(
         whys(&sent),
         [
@@ -275,7 +277,7 @@ fn an_hour_whose_file_of_named_work_is_unread_says_so_and_judges_no_run() {
     let why = "this hour's file of named work couldn't be read)";
     for path in [String::new(), gone] {
         let told = |_: &str| Some(path.clone());
-        let (sent, file) = measures(&there, now, "OWNER", true, told);
+        let (sent, file) = measures(&there, now, "OWNER", true, told, &unknown);
         assert_eq!(
             (whys(&sent), sent[0].now, sent[0].target),
             ([why, "", why], 3.0, None),
@@ -306,7 +308,7 @@ fn an_hour_whose_file_of_named_work_is_unread_says_so_and_judges_no_run() {
             unread_alone(&sent[0]) && !untold(&sent[0]),
             "a file unread at {path:?} read as a figure, or as the hand's hour's line"
         );
-        let (looked, file) = measures(&there, now, "OWNER", false, told);
+        let (looked, file) = measures(&there, now, "OWNER", false, told, &unknown);
         assert_eq!(
             (whys(&looked), looked[0].now, looked[0].target),
             (["", "", why], 3.0, Some(2.0)),
@@ -333,7 +335,7 @@ fn a_mesh_unread_is_said_once_on_each_line_whatever_named_work_was_handed() {
     };
     for handed in [None, Some(String::new())] {
         let told = |_: &str| handed.clone();
-        let (sent, _) = measures(&nowhere, 4 * HOUR / 1000, "OWNER", true, told);
+        let (sent, _) = measures(&nowhere, 4 * HOUR / 1000, "OWNER", true, told, &unknown);
         let [first, ..] = whys(&sent);
         assert!(
             !first.is_empty() && !first.contains("named work") && !first.contains("(unread: "),
@@ -359,7 +361,7 @@ fn a_mesh_unread_is_said_once_on_each_line_whatever_named_work_was_handed() {
 // unread the hand's line, which the red lines' fall then treats apart.
 #[test]
 fn a_line_is_the_hands_by_the_reason_at_its_end_not_by_words_within_it() {
-    let rule = || super::super::in_a_row(&[], "OWNER");
+    let rule = || ruled(&[], "OWNER");
     let forged = "1-this hour was handed no named work.json can't be read: no";
     let ends = "x can't be read: this hour was handed no named work";
     let whys = [UNTOLD, forged, UNREAD, ends];

@@ -22,6 +22,7 @@
 //! pays for both.
 
 pub(crate) mod mirror;
+pub mod reach;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

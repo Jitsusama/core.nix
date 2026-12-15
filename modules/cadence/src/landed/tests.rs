@@ -7,13 +7,20 @@ use crate::hour::measures::to_see::tests::{MINUTE, TEN, landing, unsaid};
 /// is read.
 const NOON: i64 = (TEN + 120 * MINUTE) / 1000;
 
-fn answer(landed: &[Landing]) -> Answer<'_> {
+/// The answer over `landed` on a machine that knows `known` of them.
+fn knowing<'a>(landed: &'a [Landing], known: &pieces::Known) -> Answer<'a> {
     Answer {
-        runs: to_see::runs(landed),
+        runs: pieces::rows(landed, known),
         unsaid: to_see::unsaid_by(landed),
         landed,
         now: NOON,
     }
+}
+
+/// The answer over `landed` on a machine that knows nothing of them,
+/// where each landing is a piece of its own.
+fn answer(landed: &[Landing]) -> Answer<'_> {
+    knowing(landed, &pieces::Known::default())
 }
 
 /// The answer read at noon over `landed`, as text for a pipe.
@@ -31,15 +38,19 @@ fn the_look_lists_what_gave_him_something_then_each_run_that_gave_him_nothing() 
     ];
     let lines = [
         "Landed in the last day".to_owned(),
-        "4 changes, 2 with something for you to see; at most 2 in a row may give you none"
+        "4 changes, 2 with something for you to see; at most 2 pieces in a row may give you \
+         none"
             .to_owned(),
         String::new(),
         format!("CHANGE{}AGO  BY      FOR YOU", " ".repeat(7)),
         "harness#9   10 m  OTHER1  A key opens the list".to_owned(),
         "core.nix#1   2 h  GATE01  A page shows the rooms".to_owned(),
         String::new(),
-        "SESSION  IN A ROW  CHANGES".to_owned(),
-        format!("GATE01{}2  harness#3, core.nix#2", " ".repeat(10)),
+        "SESSION  IN A ROW  PIECES".to_owned(),
+        format!(
+            "GATE01{}2  1 landing 15 min ago (harness#3); 1 landing 30 min ago (core.nix#2)",
+            " ".repeat(10)
+        ),
         String::new(),
     ];
     assert_eq!(
@@ -49,6 +60,24 @@ fn the_look_lists_what_gave_him_something_then_each_run_that_gave_him_nothing() 
          first with what each gave and how long ago, or name each run that gave him \
          nothing and no session without one"
     );
+    // Where the machine knows the two moved one file, they are one piece.
+    let one_place = pieces::Known {
+        moved: ["harness#3", "core.nix#2"]
+            .map(|change| (change.to_owned(), ["x/a.rs".to_owned()].into()))
+            .into(),
+        ..pieces::Known::default()
+    };
+    let mut as_one = lines.to_vec();
+    as_one[8] = format!(
+        "GATE01{}1  2 landings begun 30 min ago (harness#3, core.nix#2)",
+        " ".repeat(10)
+    );
+    assert_eq!(
+        knowing(&landed, &one_place).said(&Pen::plain(), Room::Unbounded),
+        as_one.join("\n"),
+        "two landings in a row that moved one file weren't said as one piece, with how \
+         many landings it is and when it began"
+    );
     // Three more, merged with no word of what they gave him: counted
     // apart, no part of a run, and named under whose they were.
     let mut quiet = landed.to_vec();
@@ -56,8 +85,8 @@ fn the_look_lists_what_gave_him_something_then_each_run_that_gave_him_nothing() 
     quiet.push(unsaid(107, "OTHER1", "core.nix#5"));
     quiet.push(unsaid(108, "GATE01", "core.nix#6"));
     let mut with_quiet = lines.to_vec();
-    "7 changes, 2 with something for you to see, 3 that didn't say; at most 2 in a row may \
-     give you none"
+    "7 changes, 2 with something for you to see, 3 that didn't say; at most 2 pieces in a row \
+     may give you none"
         .clone_into(&mut with_quiet[1]);
     with_quiet.extend([
         "SESSION  DIDN'T SAY  CHANGES".to_owned(),
@@ -81,14 +110,17 @@ fn the_look_says_so_where_nothing_landed_or_nothing_gave_him_anything() {
         "a day with no landing wasn't said as one"
     );
     let one = [landing(119, "GATE01", "core.nix#2", None)];
-    let run = format!("GATE01{}1  core.nix#2", " ".repeat(10));
+    let run = format!(
+        "GATE01{}1  1 landing 1 min ago (core.nix#2)",
+        " ".repeat(10)
+    );
     let lines = [
         "Landed in the last day",
-        "1 change, 0 with something for you to see; at most 2 in a row may give you none",
+        "1 change, 0 with something for you to see; at most 2 pieces in a row may give you none",
         "",
         "none of them gave you something to see",
         "",
-        "SESSION  IN A ROW  CHANGES",
+        "SESSION  IN A ROW  PIECES",
         run.as_str(),
         "",
     ];
@@ -102,8 +134,8 @@ fn the_look_says_so_where_nothing_landed_or_nothing_gave_him_anything() {
     let named = format!("GATE01{}1  core.nix#2", " ".repeat(12));
     let lines = [
         "Landed in the last day",
-        "1 change, 0 with something for you to see, 1 that didn't say; at most 2 in a row \
-         may give you none",
+        "1 change, 0 with something for you to see, 1 that didn't say; at most 2 pieces in a \
+         row may give you none",
         "",
         "none of them said what it gave you",
         "",
@@ -122,12 +154,12 @@ fn the_look_says_so_where_nothing_landed_or_nothing_gave_him_anything() {
     let named = format!("GATE01{}1  core.nix#1", " ".repeat(12));
     let lines = [
         "Landed in the last day",
-        "2 changes, 0 with something for you to see, 1 that didn't say; at most 2 in a row \
-         may give you none",
+        "2 changes, 0 with something for you to see, 1 that didn't say; at most 2 pieces in a \
+         row may give you none",
         "",
         "none of those that said gave you something to see",
         "",
-        "SESSION  IN A ROW  CHANGES",
+        "SESSION  IN A ROW  PIECES",
         run.as_str(),
         "",
         "SESSION  DIDN'T SAY  CHANGES",
@@ -167,7 +199,10 @@ fn the_look_as_json_names_its_schema_each_landing_and_each_run_of_one_or_more() 
                 {"change": "harness#10", "by": "OTHER1", "at": "2026-12-06T11:50:00Z",
                  "gave": null, "said": false},
             ],
-            "runs": [{"by": "GATE01", "changes": ["core.nix#2"]}],
+            "runs": [{"by": "GATE01", "changes": ["core.nix#2"], "pieces": [
+                {"changes": ["core.nix#2"], "newest": "2026-12-06T11:30:00Z",
+                 "oldest": "2026-12-06T11:30:00Z"},
+            ]}],
             "unsaid": [{"by": "OTHER1", "changes": ["harness#10"]}],
         }),
         "the JSON form lost its schema, when it was read, a landing or a run, or a field \
