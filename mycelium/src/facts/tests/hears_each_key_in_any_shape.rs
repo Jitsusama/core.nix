@@ -302,6 +302,30 @@ fn no_more_networks_are_kept_than_a_record_is_to_say_again() {
     );
 }
 
+// A network said with a number past any counted makes what a
+// machine reaches past reading whole, where the record is read
+// from text: none of it is kept, a network said well beside it
+// among them, the record is kept and the log is told.
+#[test]
+fn a_network_past_reading_costs_all_that_is_reached_and_no_record() {
+    assert_eq!(
+        kept_alone("reached", "{\"home\":true,\"lab\":1e999}"),
+        Value::Null,
+        "a good network beside one past reading"
+    );
+    let told: Vec<String> = (crate::lines::said().into_iter())
+        .filter(|line| line.starts_with("what a machine reaches was said as"))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            "what a machine reaches was said as null or past reading, which this build \
+             doesn't know and reads as none said"
+        ],
+        "the log is told of a word past reading"
+    );
+}
+
 /// What a machine declares, with `more` said beside what each one
 /// says.
 fn declaring(more: &str) -> String {
