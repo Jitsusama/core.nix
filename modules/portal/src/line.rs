@@ -685,7 +685,7 @@ pub fn noted(frame: &mut Frame, row: u16, note: &[String], whole: bool, theme: &
     let fewer = (1..=note.len()).rev();
     let fits = fewer
         .map(|parts| one_line(&note[..parts].join(&separator)).into_owned())
-        .find(|said| width(said) <= room);
+        .find(|said| Frame::wide(said) <= room);
     let said = match (fits, note) {
         (Some(said), _) => said,
         (None, [first, ..]) if !whole => cut(first, room),

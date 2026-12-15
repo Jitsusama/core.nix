@@ -300,10 +300,12 @@ page's own, wherever they sit, and moving them down is no fix.
   site of several pages shows its pages, as one line that wraps to two at
   most at any width, above the title or under the page's words, never
   between the title and what it explains.
-- **A wide screen is used.** Prose keeps its measure, and a drawing, a
-  table, a pair or a row of counts takes the wide line, so at 1280 px and
-  wider a page to read's widest row, as drawn, spans half the window or
-  more.
+- **A wide screen is used.** The page's one column is as wide as a line
+  of prose reads at, half a desk's window, and a drawing, a table, a pair
+  or a row of counts spans it, so at 1280 px and wider a page to read's
+  widest row, as drawn, spans half the window or more. Until 15 December
+  2026 this rule gave those parts a wider line than the words, which is
+  what he then turned down (Measure, Grid and Space, below).
 
 His three other points on that page, each a rule above or in `writing.md`:
 a pair of drawings shows what differs, a drawing's numbers say what they
@@ -486,19 +488,33 @@ words so far, that evening's among them (The Local Pages, above), is in
 
 ### Measure, Grid and Space
 
-- **Prose holds a measure of 45 to 75 characters: `max-inline-size:
-  var(--measure)`, 30em in Fraunces, never `65ch`**, which runs to about 90.
+- **Prose holds a measure of 45 to 80 characters: `max-inline-size:
+  var(--measure)`, 36em in Fraunces, never `65ch`**, which runs to about 90.
   "we still have so little horizontal space for text" (2026-09-22) on one
   side; on the other, "only a few words of text in a row is shit. What
   newspaper layout editor would approve thta?" (2026-10-20). No column of
   sentences narrower than `--measure-least` (about 45 characters, or 500 px):
   below it the layout changes shape, never squeezes.
 - **One column, one set of edges, one container width on every page.** Prose,
-  figures, code and tables share the column's edges; a wider thing takes a
-  named wider line for a reason, never its own width. "text widths that are
+  figures, code, tables and things side by side share the column's two
+  edges, the measure's, and nothing takes a width of its own or a line a
+  little wider than the words. "text widths that are
   incongruent with their containers" (2026-09-22); "why is the table so much
   wider than the main text" (2026-09-22); "I also don't like the different
-  viewport widths on the landing page and the other pages" (2026-09-10).
+  viewport widths on the landing page and the other pages" (2026-09-10);
+  and, of a page whose words stood 550 px wide in the middle of the
+  window, a row of cards on a line 180 px wider a side and the last card
+  alone in its row: "i don't like how our web design skill leaves
+  text/table/image widths staggered. it makes some shitty looking designs.
+  also, whatever allows shit like this to happen needs to change"
+  (2026-12-15). What allowed it was this skill: a measure for prose inside
+  a wider column, a wide line for tables and drawings between the two, and
+  the kit's parts at one and a half times the measure. All three are gone.
+  The one other width is the window's own, edge to edge, for a drawing or
+  a band that needs the whole screen. A line of words set centred, a short
+  rule and a mark may sit narrower on the column's axis. Things side by
+  side fill their rows, never a last row of one. `column.js` measures
+  every block.
   Columns come from the measure, not from a count: "the column count has to
   adjust to screen sizes" (2026-10-20). Use named grid lines, subgrid for
   values that line up down a list, container queries for parts that reflow.

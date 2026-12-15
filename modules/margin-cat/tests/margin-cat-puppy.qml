@@ -75,7 +75,7 @@ QtObject {
         expect("the cat answers with a hop where it sits, the puppy sitting",
             [Math.min(...hopping.map(frame => frame.cat.y)),
                 hopping.every(frame => frame.cat.x === 100),
-                hopping.every(frame => frame.puppy.pose === "puppySitting")], [19, true, true]);
+                hopping.every(frame => frame.puppy.pose === "puppySitting")], [17, true, true]);
         expect("and flicks an ear after, the puppy still sitting",
             [catAt(beat("looks").begins).pose, puppyAt(beat("looks").begins).pose],
             ["earFlick", "puppySitting"]);

@@ -223,7 +223,8 @@ to an area, each a module of `tests.rs` that shares its helpers:
   said until when.
 - `typed.rs`: what a sprout's line keeps of its asking. How the
   asking hold stood, read from that hold's own record and kept only
-  where it counts its terminals; what the asking session said the
+  where it counts its terminals, which session asked kept alone
+  where it counts none; what the asking session said the
   person typed, kept as said and dropped whole where it could not be
   so, the lane starting all the same; a line that says it twice, or
   in no shape the node reads, starting too and said in the log, at a

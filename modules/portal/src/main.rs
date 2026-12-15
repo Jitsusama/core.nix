@@ -385,13 +385,13 @@ fn open(
     let knocks = tell.clone();
     let runtime = folders::named(std::env::var_os("XDG_RUNTIME_DIR"));
     let runtime = runtime.filter(|folder| folder.is_absolute());
-    // And how its window stands is said to each program that asks.
+    // A window that has closed shows nothing more.
+    let knock = move |asked| drop(knocks.send(Told::Outside(asked)));
+    // And how its window stands is said to each program that asks,
+    // at a socket that takes a show as its door does.
     let terminal = served::terminal(std::env::var("KITTY_PID").ok());
-    shows.serves(Served::open(runtime.as_deref(), terminal));
-    let _door = Door::open(runtime.as_deref(), move |asked| {
-        // A window that has closed shows nothing more.
-        drop(knocks.send(Told::Outside(asked)));
-    });
+    shows.serves(Served::open(runtime.as_deref(), terminal).taking(knock.clone()));
+    let _door = Door::open(runtime.as_deref(), knock);
     let hears = || {
         let watch = tell.clone();
         // A window that has closed hears nothing more.

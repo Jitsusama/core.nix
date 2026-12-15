@@ -386,9 +386,9 @@ pub struct Kept {
     /// of a start taken as its maker's, relayed over a link whose key
     /// proved the machine that made this one, which
     /// [`Kept::relayed_from`] names; and, as this node said it, of a
-    /// sprout it counted for a session in a hold of its own, saying
-    /// how that hold stood ([`crate::wire::Asker`]), or for a surface
-    /// it proved, saying which. No line made of a start alone keeps
+    /// start it counted where that says how the asking hold stood
+    /// ([`crate::wire::Asker`]), which surface it proved or which
+    /// session it proved asked. No line made of a start alone keeps
     /// it ([`Kept::asked`]), so no asker's word is ever read as one.
     /// One this build can't read is none, costing the line only that.
     #[serde(

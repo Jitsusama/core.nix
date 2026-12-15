@@ -285,8 +285,10 @@ feed speaks.
   that rents nothing, with four exceptions: a watch built before
   unread rent was written at all writes none on hold, which nothing
   in that build's collection tells from a hold over a config that
-  rents nothing, so a reader takes it as renting nothing too, as the
-  agents daemon's does, and can't hold it; that build writes none
+  rents nothing, so a reader can't know which: the agents daemon's
+  says rent unread under a hold that says no `rents` and writes no
+  rent, and takes one that says `rents` false as renting nothing;
+  that build writes none
   either on a pass whose hours can't be summed, which no row tells
   and only its journal says; until a pass or a hold's
   turn of this run has written, the last run's `rent` or lack of it
@@ -296,7 +298,20 @@ feed speaks.
   reader needn't tell a hold by how its row is worded; and with it
   `rents`, true where the config rents, when `rent` is there and
   unread, and false where it rents nothing, when `rent` is left out.
-  A hold that says no `rents` is an older build's. The two examples
+  No `hold` is no proof of a pass: a build from before the key holds
+  with the row keyed `held` alone, and the builds that hold are
+  mostly older ones, booted over a newer history. So a reader tells
+  a hold by `hold` or by a finding keyed `held`, either one, until no
+  build without the key can be booted; the two examples hold that
+  row's key. A hold that says no `rents` is such an older build's;
+  this build's maker sets `hold`, `rents` and `rent` as one. `rents`
+  is the held watch's own config speaking, which may be older than
+  the account's renting: false says that config names no rent, not
+  that the account rents nothing. `hold` and `rents` stand as `rent`
+  does until this run's first pass that works has written, through a
+  hold since ended and through passes that fail; the status's row
+  `held` under a fresh heartbeat says the hold is still on. The two
+  examples
   under `contract/collection` hold what a hold's turn writes, whole
   but for the history's shape in its words, for a reader's cases to
   read; a case here fails when the turn writes otherwise. The
@@ -370,11 +385,15 @@ feed speaks.
   which the byte alone doesn't tell, since a reading from the start
   goes on over passes. Within the bytes the file has held since that
   reading began, which the line numbers, any span after it that was
-  counted before is counted again: that is the line to act on. Past
-  them, as at a clock put right over a file only added to, the line
-  says what follows was gained since, and only the one span is lost,
-  unless the writer wrote again what it wrote before, which the
-  watch can't know. Where the history keeps no such length, as one a
+  counted before is counted again. Past them, as at a clock put
+  right over a file only added to, the line says what follows was
+  gained since, and that it is counted again only if the writer
+  wrote again what was counted before, which the watch can't know:
+  a file written anew with what it held and met whole at a line's
+  end, or one cut and grown again inside the reading, is said so
+  while a span is counted twice. So both lines are ones to act on
+  where the file was written anew: compare the month with the
+  samples. Where the history keeps no such length, as one a
   build of another shape left, the line can't say which and speaks
   of counting again. Every line of this kind is found by
   `has a sample taken`. Under a stamp ahead the pass that passes a

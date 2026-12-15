@@ -678,7 +678,7 @@ mod tests {
     fn the_socket_serves_the_ready_rows() {
         use std::io::{BufRead, BufReader};
         let hub = crate::interface::Hub::new(0).worded(words());
-        hub.publish(&crate::collection::held(1), None);
+        hub.publish(&crate::collection::held(1, None), None);
         let (ours, theirs) = std::os::unix::net::UnixStream::pair().expect("a pair of sockets");
         let reading = BufReader::new(theirs.try_clone().expect("a reading half"));
         let asked = r#"{"id":"rows","ask":"list","kind":["row","summary"]}"#;
