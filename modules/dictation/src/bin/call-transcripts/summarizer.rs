@@ -88,6 +88,10 @@ const AFTER_FAILING: Duration = Duration::from_mins(5);
 /// some 95 GiB an hour evicted for nothing.
 const AFTER_ASKING: Duration = Duration::from_mins(30);
 
+/// How long the larger model is asked no more once it has failed a
+/// call there's a smaller one to turn to.
+const AFTER_DYING: Duration = AFTER_ASKING;
+
 /// How often the book is looked through for calls owed a summary, while
 /// none is being summed up: a look reads nothing from the disk.
 const TAKE_UP: Duration = Duration::from_secs(30);
@@ -1342,11 +1346,19 @@ mod tests {
             (Turn::Summed("- a quote".to_owned()), vec![Larger]),
             "a call the larger model summed up was the smaller's too"
         );
-        assert_eq!(
-            fresh(failed, summed),
-            (Turn::Failed("it died".to_owned()), vec![Larger]),
-            "the larger model's failure isn't the call's own"
-        );
+        for lent in [None, Some(TRIES)] {
+            let mut rests = Rests::default();
+            let mut lent = lent;
+            assert_eq!(
+                turned(&mut rests, lent.as_mut(), failed, summed),
+                (Turn::Failed("it died".to_owned()), vec![Larger]),
+                "with no smaller model to turn to, the larger's failure isn't the call's own"
+            );
+            assert_eq!(
+                rests.larger, None,
+                "a larger model whose failure is the call's own rests, and isn't tried again"
+            );
+        }
         assert_eq!(
             fresh(|| Tried::Stopped(Stop::Call), summed),
             (Turn::Stopped(Stop::Call), vec![Larger]),
@@ -1365,6 +1377,42 @@ mod tests {
             (Some(turn), asked),
             (rests.larger.map(Turn::Waits), vec![Larger]),
             "with no smaller model, a call the larger is short for doesn't wait out its rest"
+        );
+    }
+
+    #[test]
+    fn a_call_the_larger_model_fails_on_goes_to_the_smaller_and_the_larger_is_asked_no_more() {
+        use Which::{Larger, Smaller};
+        let mut rests = Rests::default();
+        assert_eq!(
+            turned(&mut rests, Some(&mut 0), failed, summed),
+            (Turn::Summed("- a quote".to_owned()), vec![Larger, Smaller]),
+            "a call the larger model failed on isn't the smaller's"
+        );
+        let rest = rests.larger.expect("a larger model that failed is in no rest");
+        assert_eq!(
+            rest.minutes(),
+            AFTER_DYING.as_secs() / 60,
+            "a larger model that failed doesn't rest as long as it's said to"
+        );
+        rests.for_the_next_call();
+        assert_eq!(
+            rests.larger,
+            Some(rest),
+            "the next call asks a larger model that failed the last one"
+        );
+        assert_eq!(
+            turned(&mut rests, Some(&mut 0), summed, summed),
+            (Turn::Summed("- a quote".to_owned()), vec![Smaller]),
+            "a larger model that failed is asked again inside its rest"
+        );
+        let mut rests = Rests::default();
+        let (turn, asked) = turned(&mut rests, Some(&mut 0), failed, looked);
+        assert_eq!(
+            (Some(turn), asked),
+            (rests.smaller.map(Turn::Waits), vec![Larger, Smaller]),
+            "a call the larger failed on and the smaller is short for doesn't wait out \
+             the smaller's rest, the sooner over"
         );
     }
 
