@@ -41,8 +41,10 @@
 //! stop is weighed whatever its own row is over, and one no crowded
 //! row of its machine is beside says nothing (F6, F12).
 //!
-//! A stop that says no time known, none that reads or one ahead of
-//! the hour, can't be set beside a carry's time. Where its own row
+//! A stop that says no time known, none that reads or one over ten
+//! minutes ahead of the hour, can't be set beside a carry's time;
+//! one ahead by less stands as one said at the hour, the allowance two
+//! clocks are given (round 000490, F17). Where its own row
 //! is over its room while another has room it stands over every
 //! carry, as it always has: a node of this build says a time with
 //! every stop, so such a stop is another build's and may be a moment
@@ -53,7 +55,7 @@
 //! machine off for as long as the record stood, though a link
 //! carried it crowded since (round 000475, F22). A machine counted
 //! past it says so, and that the stop says no time (round 000484,
-//! F1, F2, F4).
+//! F1, F2, F4), of whatever other stops it passed.
 //!
 //! What a machine holds is another matter: each realm's node counts
 //! its own realm's held sessions, so a machine that is judged holds
@@ -203,10 +205,9 @@ impl Knows {
     /// unless the link is known to have carried the machine after it
     /// ([`AFTER`]): a carry that says no time, or one ahead of the
     /// hour, is under every stop, and at the bound the stop stands. A
-    /// stop that says no time known, none that reads or one ahead of
-    /// the hour, stands over every carry where its own row crowds,
-    /// and elsewhere over a carry with no time known alone (the
-    /// module's note says why).
+    /// stop that says no time known ([`stop_said`]) stands over every
+    /// carry where its own row crowds, and elsewhere over a carry
+    /// with no time known alone (the module's note says why).
     /// Of two rows a link last carried, the later knows more.
     fn beside(self, row: &Crowded, now: i64) -> (u8, i64, bool) {
         match self {
@@ -216,7 +217,7 @@ impl Knows {
                 (1, known.unwrap_or(i64::MIN), false)
             }
             Self::Off => {
-                let bound = match row.stop_said.filter(|said| *said <= now) {
+                let bound = match stop_said(row, now) {
                     Some(said) => said.saturating_add(AFTER),
                     None if row.crowds() => i64::MAX,
                     None => i64::MIN,
@@ -228,22 +229,40 @@ impl Knows {
     }
 }
 
-/// What a machine's rows say of a stop of it, the greater saying more.
+/// When `row`'s stop was last said, as the hour `now` reads it, for
+/// the stop's weight and for the clause a line says of it alike, so
+/// the two are one reading (round 000490, F3, F20). None is no time
+/// known: none that reads, or one over [`AFTER`] ahead of the hour.
+/// One ahead by no more than that is read as the time it says, and
+/// so stands as one said at the hour does, over every carry, none
+/// of which reads ahead of the hour: the stop is stamped by its
+/// node's clock and the hour by this machine's, and with none
+/// allowed between them a stop a second ahead read as no time
+/// known, so a machine just stopped was counted on what a link
+/// carried before it (F17).
+fn stop_said(row: &Crowded, now: i64) -> Option<i64> {
+    let near = |said: &i64| *said <= now.saturating_add(AFTER);
+    row.stop_said.filter(near)
+}
+
+/// What a machine's rows say of a stop of it, the greater being what
+/// a line says of a machine counted past them: of one that says its
+/// time and one with no time known, the second, since the carry is
+/// known to be stamped after the first and nothing is known of the
+/// other (round 000490, F7, F11).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Stop {
     /// None of them says its machine is off.
     Unsaid,
-    /// One says so, with no time known: none that reads, or one
-    /// ahead of the hour.
-    Untimed,
-    /// One says so and when, at a time that reads, not ahead of the
-    /// hour.
+    /// One says so and when ([`stop_said`]).
     Timed,
+    /// One says so, with no time known.
+    Untimed,
 }
 
 impl Stop {
     fn of(row: &Crowded, now: i64) -> Self {
-        match row.stop_said.filter(|said| *said <= now) {
+        match stop_said(row, now) {
             _ if !row.away => Self::Unsaid,
             Some(_) => Self::Timed,
             None => Self::Untimed,
@@ -273,7 +292,10 @@ struct Judged {
 /// Whether `row` may word its machine's line and say how much is
 /// known of it: one that crowds, or one of a machine that is off. A
 /// row over its room where none of its realm has room says only what
-/// its node holds.
+/// its node holds, though it be one of now beside a stop or a row
+/// past the hour: its machine then reads off, or last carried long
+/// ago, as before such rows were handed on, which is a choice and
+/// not an oversight (round 000490, F4, F15).
 fn weighs(row: &Crowded) -> bool {
     row.away || row.crowds()
 }
