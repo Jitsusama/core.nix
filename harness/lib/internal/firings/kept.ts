@@ -7,9 +7,9 @@
  * happened. A study of 15 December 2026 found that in ten days of one
  * cloud machine's sessions neither cache warmer had kept an idle
  * session's cache, and each rest's wake wrote its whole conversation
- * to the cache again; nothing said so. So each mechanism
- * writes down the times it should have run beside the times it did,
- * where a program that reads no session can count them.
+ * to the cache again; nothing said so. So the times a mechanism
+ * should have run are written down beside the times it did, where a
+ * program that reads no session can count them.
  *
  * One file, `firings.jsonl` in the folder, for every mechanism and
  * every session on the machine. A line is added in one short append,
@@ -67,9 +67,16 @@ export function firingsFile(folder: string): string {
 /** The file the one before it was moved aside to. */
 const movedAside = (folder: string) => `${firingsFile(folder)}.1`;
 
-/** `why` as one line of at most {@link WHY_MAX} characters. */
+/**
+ * `why` as one line of at most {@link WHY_MAX} characters, with no
+ * control character in it: a reason can quote a provider's error, and
+ * it is shown in a notice and a window.
+ */
 function oneShortLine(why: string): string {
-	return why.replace(/\s+/g, " ").trim().slice(0, WHY_MAX);
+	return why
+		.replace(/[\p{Cc}\s]+/gu, " ")
+		.trim()
+		.slice(0, WHY_MAX);
 }
 
 /**
@@ -78,6 +85,8 @@ function oneShortLine(why: string): string {
  * session and what its mechanisms did.
  */
 export async function keepHeld(folder: string, row: Held): Promise<boolean> {
+	// A name that is no mechanism's is never kept: a file is named by it.
+	if (!MECHANISM.test(row.mechanism)) return false;
 	try {
 		await mkdir(folder, { recursive: true, mode: 0o700 });
 		const file = firingsFile(folder);
@@ -130,7 +139,8 @@ function rowOf(line: string): Held | undefined {
 /**
  * Every holding kept in `folder` at or after `since`, in the order
  * kept, the file moved aside read first. A file that isn't there or
- * won't read, and a line that is no holding, count for nothing.
+ * won't read, one grown far past the bound this keeps its own to, and
+ * a line that is no holding, count for nothing.
  */
 export async function heldSince(
 	folder: string,
@@ -138,7 +148,11 @@ export async function heldSince(
 ): Promise<Held[]> {
 	const rows: Held[] = [];
 	for (const file of [movedAside(folder), firingsFile(folder)]) {
-		const text = await readFile(file, "utf8").catch(() => "");
+		const text = await stat(file)
+			.then((found) =>
+				found.size > 2 * FIRINGS_MAX_BYTES ? "" : readFile(file, "utf8"),
+			)
+			.catch(() => "");
 		for (const line of text.split("\n")) {
 			const row = rowOf(line);
 			if (row !== undefined && Date.parse(row.at) >= since) rows.push(row);

@@ -13,6 +13,7 @@ import {
 	SILENT_AFTER,
 	type Silence,
 	silenceOf,
+	silenceUntold,
 	silentMark,
 } from "../../../../lib/internal/firings/silence.ts";
 
@@ -134,6 +135,20 @@ describe("counting a holding", () => {
 			undefined,
 			3,
 		]);
+	});
+
+	it("raises it again where nobody could be told of it", async () => {
+		for (const hoursAgo of [6, 5]) await countHeld(folder, held(hoursAgo, 0));
+		expect((await countHeld(folder, held(4, 0)))?.held).toBe(3);
+
+		await silenceUntold(folder, "warmer");
+
+		expect(
+			existsSync(silentMark(folder, "warmer")),
+			"the mark, with nobody told",
+		).toBe(false);
+		expect((await countHeld(folder, held(3, 0)))?.held).toBe(4);
+		expect(await countHeld(folder, held(2, 0))).toBeUndefined();
 	});
 
 	it("raises nothing, and throws nothing, where nothing can be kept", async () => {

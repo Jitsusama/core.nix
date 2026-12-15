@@ -1,14 +1,19 @@
 /**
- * The cache warmer counts its own firings: each rest that outlasts the
- * moment its first warm could go out is a line in the machine's file,
- * with the warms sent, and a machine whose rests are never warmed says
- * so once. The seeded cases run the harness's own idle warming beside
+ * The cache warmer's firings are counted: each rest still going when a
+ * warm should have been sent is a line in the machine's file, with the
+ * warms sent, and a machine whose rests are never warmed says so once. The seeded cases run the harness's own idle warming beside
  * the count, under a fake clock: an hour's session must be warmed and
  * counted as fired, and a machine whose requests ask for five minutes,
  * the fault of 15 December 2026, must raise the one notice.
  */
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,11 +37,13 @@ vi.mock("../../../lib/internal/cache/calls.ts", async (original) => ({
 	callIsOn: async () => false,
 }));
 
-/** Each notice put on the desktop. */
+/** Each notice put on the desktop, where the machine has one. */
 const raised: { title: string; body?: string }[] = [];
+let desktop = true;
 vi.mock("../../../lib/internal/away/notify.ts", async (original) => ({
 	...(await original<object>()),
 	notify: async (notice: { title: string; body?: string }) => {
+		if (!desktop) return undefined;
 		raised.push(notice);
 		return {};
 	},
@@ -58,6 +65,8 @@ const { firingsFile, firingsFolder } = await import(
 	"../../../lib/internal/firings/kept.ts"
 );
 const { HARNESS_WARM } = await import("../../../lib/internal/firings/rest.ts");
+const { silentMark } = await import("../../../lib/internal/firings/silence.ts");
+const { COMPACTION_STATUS } = await import("../../../lib/compaction/status.ts");
 
 const MINUTE = 60_000;
 
@@ -108,7 +117,7 @@ type Fire = (name: string, event: unknown, ctx: unknown) => Promise<void>;
  * A session's log and context. What an extension appends lands in the
  * log with the time it was appended, as pi's own appends do.
  */
-function session(id: string, mode = "tui") {
+function session(id: string, mode = "tui", hasUI = true) {
 	const log: Record<string, unknown>[] = [];
 	const said: string[] = [];
 	const pi = fakePi({
@@ -130,7 +139,7 @@ function session(id: string, mode = "tui") {
 	};
 	const ctx = {
 		mode,
-		hasUI: true,
+		hasUI,
 		ui: { notify: (text: string) => said.push(text) },
 		model,
 		isIdle: () => true,
@@ -156,14 +165,35 @@ function session(id: string, mode = "tui") {
 	return { pi, ctx, fire, log, said };
 }
 
-/** One agent turn's request, then the run ending and settling. */
-async function turn(fire: Fire, ctx: unknown, payload: unknown) {
-	await fire("agent_start", {}, ctx);
+/** One of a run's own requests going out. */
+async function asks(fire: Fire, ctx: unknown, payload: unknown) {
 	await fire("context", { messages: [] }, ctx);
 	await fire("before_provider_headers", { headers: {} }, ctx);
 	await fire("before_provider_request", { payload }, ctx);
+}
+
+/**
+ * One agent turn's request, then the run ending and settling, `callMs`
+ * after the request where a tool call ran on past it.
+ */
+async function turn(fire: Fire, ctx: unknown, payload: unknown, callMs = 0) {
+	await fire("agent_start", {}, ctx);
+	await asks(fire, ctx, payload);
+	if (callMs > 0) await wait(callMs);
 	await fire("agent_end", { messages: [] }, ctx);
 	await fire("agent_settled", { aborted: false }, ctx);
+}
+
+/** Have `line` answer as idle warming's on `pi`'s status bus. */
+function warmingSays(pi: FakePi, line: () => string) {
+	pi.events.on(COMPACTION_STATUS, (asked: unknown) => {
+		(asked as { sections: unknown[] }).sections.push({
+			id: "compaction-workflow",
+			title: "Compaction",
+			order: 0,
+			lines: [`idle warming: ${line()}`],
+		});
+	});
 }
 
 /** Move the clock and let what the timers started finish. */
@@ -207,6 +237,7 @@ beforeEach(() => {
 	// Nothing here may write a session's request to the state folder.
 	vi.stubEnv("PI_COMPACTION_KEEP_REQUEST", "off");
 	raised.length = 0;
+	desktop = true;
 });
 afterEach(() => {
 	vi.useRealTimers();
@@ -261,10 +292,11 @@ describe("the seeded cases", () => {
 				title: "Idle sessions' caches aren't being warmed",
 				body:
 					"3 times in the last day an idle session passed the moment a warm " +
-					"was due and none was sent, so its cache was left to run out; a wake " +
-					"after that writes the whole conversation to the cache again. Idle " +
-					"warming says: not warming: the request did not ask for an hour's " +
-					"cache.",
+					"was due and none was sent, so its cache was left to run out, and a " +
+					"wake after that pays to write the whole conversation to the cache " +
+					"again. Why, as idle warming gives it: not warming: the request did " +
+					"not ask for an hour's cache. There is nothing to press: ask a " +
+					"session to mend it.",
 				urgency: "normal",
 			},
 		]);
@@ -279,18 +311,28 @@ describe("counting a rest", () => {
 		await fire("session_start", { reason: "startup" }, ctx);
 		await turn(fire, ctx, request());
 
-		await wait(4.5 * MINUTE);
-		log.push({
+		// The entry's shape as pi 1.5.2 wrote one for a real session's
+		// warm on 15 December 2026, which this count then kept as fired.
+		const piWarm = () => ({
 			type: "usage",
-			kind: "cache_warm",
+			id: "a1b2c3d4",
+			parentId: "e5f6a7b8",
 			timestamp: new Date().toISOString(),
+			kind: "cache_warm",
+			provider: "anthropic",
+			model: "claude-opus-5-5",
+			usage: {
+				input: 4,
+				output: 1,
+				cacheRead: 140_912,
+				cacheWrite: 0,
+				totalTokens: 140_917,
+			},
 		});
 		await wait(4.5 * MINUTE);
-		log.push({
-			type: "usage",
-			kind: "cache_warm",
-			timestamp: new Date().toISOString(),
-		});
+		log.push(piWarm());
+		await wait(4.5 * MINUTE);
+		log.push(piWarm());
 		await wait(MINUTE);
 		await fire("agent_start", {}, ctx);
 		await count.counted();
@@ -317,31 +359,176 @@ describe("counting a rest", () => {
 		expect(kept()).toEqual([]);
 	});
 
-	it("counts a rest once, whatever ends it", async () => {
-		for (const ending of [
-			"session_compact",
-			"model_select",
-			"thinking_level_select",
-			"session_tree",
-			"session_shutdown",
-		]) {
-			const { pi, fire, ctx } = session(ending);
-			const count = registerWarmerCount(pi);
-			await fire("session_start", { reason: "startup" }, ctx);
-			await turn(fire, ctx, request());
-			await wait(6 * MINUTE);
+	it.each([
+		"agent_start",
+		"session_compact",
+		"model_select",
+		"thinking_level_select",
+		"session_tree",
+	])("counts a rest that %s ends, and counts it once", async (ending) => {
+		const { pi, fire, ctx } = session(ending);
+		const count = registerWarmerCount(pi);
+		await fire("session_start", { reason: "startup" }, ctx);
+		await turn(fire, ctx, request());
+		await wait(6 * MINUTE);
 
-			await fire(ending, { reason: "quit" }, ctx);
-			await fire("agent_start", {}, ctx);
-			await count.counted();
-		}
+		await fire(ending, {}, ctx);
+		await count.counted();
+		expect(kept().map((row) => row.session)).toEqual([ending]);
 
-		expect(kept().map((row) => row.session)).toEqual([
-			"session_compact",
-			"model_select",
-			"thinking_level_select",
-			"session_tree",
-			"session_shutdown",
+		await fire("agent_start", {}, ctx);
+		await count.counted();
+		expect(kept()).toHaveLength(1);
+	});
+
+	it("has kept a rest a shutdown ends by the time the shutdown is over", async () => {
+		const { pi, fire, ctx } = session("quit");
+		registerWarmerCount(pi);
+		await fire("session_start", { reason: "startup" }, ctx);
+		await turn(fire, ctx, request());
+		await wait(6 * MINUTE);
+
+		await fire("session_shutdown", { reason: "quit" }, ctx);
+
+		expect(kept().map((row) => row.session)).toEqual(["quit"]);
+	});
+
+	it("counts nothing for a rest that only began after its warm's time had passed", async () => {
+		const { fire, ctx, count } = harness("long-call");
+		await fire("session_start", { reason: "startup" }, ctx);
+		// A call ran ten minutes past the request, and the run ended with it.
+		await turn(fire, ctx, request(), 10 * MINUTE);
+
+		await wait(30_000);
+		await fire("agent_start", {}, ctx);
+		await count.counted();
+
+		expect(kept()).toEqual([]);
+	});
+
+	it("dates a rest from the last request of its run", async () => {
+		const { fire, ctx, count } = harness("two-requests");
+		await fire("session_start", { reason: "startup" }, ctx);
+		await fire("agent_start", {}, ctx);
+		await asks(fire, ctx, request());
+		await wait(3 * MINUTE);
+		await asks(fire, ctx, request());
+		await fire("agent_end", { messages: [] }, ctx);
+		await fire("agent_settled", { aborted: false }, ctx);
+
+		await wait(3 * MINUTE);
+		await fire("agent_start", {}, ctx);
+		await count.counted();
+
+		expect(kept()).toEqual([]);
+	});
+
+	it("counts nothing for a run that sent no request", async () => {
+		const { fire, ctx, count } = harness("no-request");
+		await fire("session_start", { reason: "startup" }, ctx);
+		await fire("agent_start", {}, ctx);
+		await fire("agent_end", { messages: [] }, ctx);
+		await fire("agent_settled", { aborted: false }, ctx);
+
+		await wait(6 * MINUTE);
+		await fire("agent_start", {}, ctx);
+		await count.counted();
+
+		expect(kept()).toEqual([]);
+	});
+
+	it("counts an hour's rest that idle compaction ends at 55 minutes", async () => {
+		const { pi, fire, ctx } = session("compacted");
+		const count = registerWarmerCount(pi);
+		await fire("session_start", { reason: "startup" }, ctx);
+		await turn(fire, ctx, request("1h"));
+
+		await wait(55 * MINUTE);
+		await fire("session_compact", {}, ctx);
+		await count.counted();
+
+		expect(kept()).toEqual([
+			{
+				at: "2026-12-15T12:55:00.000Z",
+				mechanism: "warmer",
+				fired: 0,
+				session: "compacted",
+			},
+		]);
+	});
+
+	it("carries a rest across a reload, as idle warming carries its own", async () => {
+		const before = session("reloaded");
+		registerWarmerCount(before.pi);
+		await before.fire("session_start", { reason: "startup" }, before.ctx);
+		await turn(before.fire, before.ctx, request());
+		await wait(2 * MINUTE);
+		await before.fire("session_shutdown", { reason: "reload" }, before.ctx);
+
+		const after = session("reloaded");
+		const count = registerWarmerCount(after.pi);
+		await after.fire("session_start", { reason: "reload" }, after.ctx);
+		await wait(4 * MINUTE);
+		await after.fire("agent_start", {}, after.ctx);
+		await count.counted();
+
+		expect(kept().map((row) => [row.session, row.at])).toEqual([
+			["reloaded", "2026-12-15T12:06:00.000Z"],
+		]);
+	});
+
+	it("counts a rest once where a reload came after it held", async () => {
+		const before = session("reloaded-late");
+		registerWarmerCount(before.pi);
+		await before.fire("session_start", { reason: "startup" }, before.ctx);
+		await turn(before.fire, before.ctx, request());
+		await wait(6 * MINUTE);
+		await before.fire("session_shutdown", { reason: "reload" }, before.ctx);
+		expect(kept(), "a reload ends no rest").toEqual([]);
+
+		const after = session("reloaded-late");
+		const count = registerWarmerCount(after.pi);
+		await after.fire("session_start", { reason: "reload" }, after.ctx);
+		await wait(MINUTE);
+		await after.fire("agent_start", {}, after.ctx);
+		await count.counted();
+
+		expect(kept().map((row) => row.session)).toEqual(["reloaded-late"]);
+	});
+
+	it("carries no rest to a session that starts afresh", async () => {
+		const before = session("restarted");
+		registerWarmerCount(before.pi);
+		await before.fire("session_start", { reason: "startup" }, before.ctx);
+		await turn(before.fire, before.ctx, request());
+		await wait(2 * MINUTE);
+		await before.fire("session_shutdown", { reason: "reload" }, before.ctx);
+
+		const after = session("restarted");
+		const count = registerWarmerCount(after.pi);
+		await after.fire("session_start", { reason: "resume" }, after.ctx);
+		await wait(10 * MINUTE);
+		await after.fire("agent_start", {}, after.ctx);
+		await count.counted();
+
+		expect(kept()).toEqual([]);
+	});
+
+	it("says what idle warming said as the warm fell due and after, where the two differ", async () => {
+		const { pi, fire, ctx } = session("held-back");
+		let line = "waiting for a call to end";
+		warmingSays(pi, () => line);
+		const count = registerWarmerCount(pi);
+		await fire("session_start", { reason: "startup" }, ctx);
+		await turn(fire, ctx, request());
+
+		await wait(6 * MINUTE);
+		line = "stopped: a run started";
+		await fire("agent_start", {}, ctx);
+		await count.counted();
+
+		expect(kept().map((row) => row.why)).toEqual([
+			"waiting for a call to end; then stopped: a run started",
 		]);
 	});
 
@@ -386,6 +573,37 @@ describe("counting a rest", () => {
 
 		expect(kept()).toEqual([]);
 	});
+
+	it("counts nothing where the machine woke after the warm's time and the rest went on", async () => {
+		const { fire, ctx, count } = harness("woken");
+		await fire("session_start", { reason: "startup" }, ctx);
+		await turn(fire, ctx, request());
+
+		await wait(MINUTE);
+		vi.setSystemTime(Date.now() + 8 * 60 * MINUTE);
+		// Awake again: the timers the night held back run now, hours late.
+		await wait(10 * MINUTE);
+		await fire("agent_start", {}, ctx);
+		await count.counted();
+
+		expect(kept()).toEqual([]);
+	});
+
+	it("counts a rest the machine slept through only after its warm was due", async () => {
+		const { fire, ctx, count } = harness("evening");
+		await fire("session_start", { reason: "startup" }, ctx);
+		await turn(fire, ctx, request());
+
+		// Six minutes awake with no warm sent, and then the lid closed.
+		await wait(6 * MINUTE);
+		vi.setSystemTime(Date.now() + 8 * 60 * MINUTE);
+		await fire("agent_start", {}, ctx);
+		await count.counted();
+
+		expect(kept().map((row) => [row.session, row.fired])).toEqual([
+			["evening", 0],
+		]);
+	});
 });
 
 describe("hurting nothing", () => {
@@ -404,9 +622,44 @@ describe("hurting nothing", () => {
 		expect(kept()).toHaveLength(4);
 		expect(raised).toHaveLength(1);
 		expect(log).toEqual([]);
+		expect(
+			[...new Set(pi.recorded.emitted.map(([channel]) => channel))],
+			"all it says on the bus is its ask for the status",
+		).toEqual([COMPACTION_STATUS]);
 		expect(pi.recorded.sent).toEqual([]);
 		expect(pi.recorded.sentAsUser).toEqual([]);
 		expect(pi.recorded.tools).toEqual([]);
+	});
+
+	it("leaves a silence nobody could be told of for a session that can tell", async () => {
+		desktop = false;
+		for (const id of ["a", "b", "c"]) {
+			const { pi, fire, ctx } = session(id, "rpc", false);
+			const count = registerWarmerCount(pi);
+			await fire("session_start", { reason: "startup" }, ctx);
+			await turn(fire, ctx, request());
+			await wait(6 * MINUTE);
+			await fire("agent_start", {}, ctx);
+			await count.counted();
+		}
+		expect(
+			existsSync(silentMark(firingsFolder(), "warmer")),
+			"the mark that says the silence was raised",
+		).toBe(false);
+
+		const { pi, fire, ctx, said } = session("d");
+		const count = registerWarmerCount(pi);
+		await fire("session_start", { reason: "startup" }, ctx);
+		await turn(fire, ctx, request());
+		await wait(6 * MINUTE);
+		await fire("agent_start", {}, ctx);
+		await count.counted();
+
+		expect(said).toHaveLength(1);
+		expect(
+			existsSync(silentMark(firingsFolder(), "warmer")),
+			"the mark, once somebody was told",
+		).toBe(true);
 	});
 
 	it("changes no request", async () => {

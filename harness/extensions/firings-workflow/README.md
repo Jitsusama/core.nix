@@ -1,8 +1,9 @@
 # Firings Workflow
 
-Each harness mechanism counts its own firings beside the times its
+Counts how often a harness mechanism fired beside how often its
 condition held, in one file for the machine, so a mechanism that
-silently stops running is seen the day it stops.
+silently stops running shows as a zero. The cache warmer is the one
+mechanism counted so far.
 
 ## Why It Exists
 
@@ -21,34 +22,45 @@ machine's sessions found three of them:
   of credentials.
 - The commit gate could not read 597 of 1,208 commit commands.
 
-Each had been silent for weeks. So each mechanism now writes down the
-times it should have run beside the times it did, and none at all in a
-day is said to the person, once.
+None of the three said so. So the times a mechanism should have run
+are written down beside the times it did, and none at all in a day is
+said to the person, once. The cache warmer's are; the classifier's and
+the commit gate's are not yet.
 
 ## What Is Counted
 
-- **The cache warmer** (`warmer.ts`). Held: an idle session rested
-  past the latest moment its first warm could go out, under the
-  lifetime its last request asked for: 4 minutes 45 seconds after the
-  request for a five-minute entry, 57 minutes for an hour's. Fired:
-  the warms sent since that request, idle warming's and pi's own, read
-  from the session's log. A rest the machine slept through holds
-  nothing, since a warmer's late timer rightly gives up. A session
-  that ends with its run, a subagent, rests never. Nothing excuses a
-  rest: a warmer switched off, or a machine whose pi asks for a cache
-  no warmer keeps, is the fault this is for. A line that did not fire
-  says what idle warming last said of itself.
+- **The cache warmer** (`warmer.ts`). Held: an idle session was
+  still resting, the machine awake, a little after a warm of its
+  cache fell due under the lifetime its last request asked for: 4
+  minutes 45 seconds after the request for a five-minute entry, 54
+  minutes 30 seconds for an hour's, which is before idle compaction
+  ends the rest at 55. Fired: the warms sent since that request, idle
+  warming's and pi's own, read from the session's log as the rest
+  ends. Nothing excuses a rest: a warmer switched off, or a machine
+  whose pi asks for a cache no warmer keeps, is the fault this is
+  for. A line that did not fire says what idle warming said of itself
+  as the warm fell due, and as the rest ended where that differs.
+
+  What holds nothing: a rest that ended first; a rest whose run
+  settled after the last moment a warm could go out, since the cache
+  was gone before any warmer could act; a rest the machine slept past
+  that moment in, told by a timer that ran late, since a warmer's own
+  late timer rightly gives up; a session that ends with its run, a
+  subagent; a session killed as it rests. A reload ends no rest.
 
   Known wrong: a session too small for a warm to pay is counted as
   held and not fired, though pi's warmer leaves it rightly. It thins
   the count, and raises no notice on a machine where any session was
-  warmed that day.
+  warmed that day. A warm that found no cache to read, and so wrote
+  one, counts as fired all the same: this counts warms sent, not what
+  they saved.
 
 ## The File
 
 `~/.local/state/pi/agentic-harness.pi/firings/firings.jsonl`, one for
-every mechanism and every session on the machine. A line each time a
-mechanism's condition held:
+every mechanism and every session that shares that state folder: an
+account's sessions on a machine, a cloud node's rooms where they share
+a home. A line each time a mechanism's condition held:
 
 ```json
 {"at":"2026-12-15T19:02:11.412Z","mechanism":"warmer","fired":0,"session":"01a27b01-be11-74b3-95cf-ead2622970f1","why":"not warming: the request did not ask for an hour's cache"}
@@ -60,26 +72,39 @@ mechanism's condition held:
   did not. Held is the count of lines, and fired the count of lines
   whose `fired` is above 0.
 - `session`: the session's id.
-- `why`: only where it did not fire, what the mechanism last said of
-  itself, in at most 160 characters.
+- `why`: only where it did not fire, what the mechanism said of
+  itself, in one line of at most 160 characters with no control
+  character in it.
 
 Past 1 MiB the file moves aside to `firings.jsonl.1`, replacing the
 one there, so at most 2 MiB stays on disk, 7,000 lines or more. Both
-are the account's alone.
+are the account's alone. A file grown past 2 MiB is not this
+extension's writing and is not read. A line that can't be written is
+lost and nothing says so: a count that cannot be kept is itself
+silent.
 
 ## The Notice
 
 Three holdings of one mechanism in 24 hours with no firing among them
 are a silence. The session whose line completes it makes
 `firings/<mechanism>.silent`, a file made only where none is there, and
-raises the notice: on the desktop, and as a line in its own window. A
+raises the notice: as a line in its own window, and on the desktop. A
 firing removes the file, so the next silence is raised afresh. However
-many sessions rest, a silence is said once a machine.
+many sessions rest, and however long the silence lasts, it is said
+once a machine.
+
+A session with neither a window nor a desktop can tell nobody. It
+removes the file again, so the next session to find the silence raises
+it.
 
 One holding is not enough, because one rest can go unwarmed for a
 reason that is no fault: a warm held back for a call, an event loop
-that stalled. A machine whose mechanism is off reaches three within
-the hour.
+that stalled. Three are reached once three rests have ended, since a
+rest is kept as it ends.
+
+The notice ends by saying there is nothing to press and that a
+session can be asked to mend it: the notice carries no act of its
+own, and the cause it quotes is for whoever looks.
 
 A machine with no desktop shows the notice only in the one window.
 There the file and the mark beside it are what a program that watches
@@ -88,16 +113,20 @@ the machine reads.
 ## What It Costs
 
 Nothing a model sees: no tool, no command, no prompt text, no session
-entry, no message, no model call. A rest that held costs one append
-of at most 300 bytes, under a millisecond, and one that did not fire
-a read of the file besides, 11 milliseconds with the file near its
-bound, both off the turn's path; only a shutdown waits for them. A
-file that can't be written loses its line and breaks nothing.
+entry, no message, no model call. Each rest sets one timer, which
+keeps no process alive and, where it runs, asks idle warming's status
+on the bus `/compaction-status` asks on. A rest that held costs one
+append of at most 300 bytes, under a millisecond, and one that did
+not fire, until its silence has been raised, a read of the file
+besides, 11 milliseconds with the file near its bound, both off the
+turn's path; only a shutdown waits for them. A file that can't be
+written loses its line and breaks nothing.
 
 ## Files
 
 - `index.ts`: registration.
-- `warmer.ts`: the cache warmer's rests, heard from pi's events.
+- `warmer.ts`: the cache warmer's rests, heard from pi's events and
+  timed by one timer each.
 - `notice.ts`: what a silence says to the person, and the road it
   takes.
 

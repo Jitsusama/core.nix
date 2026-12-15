@@ -7,16 +7,20 @@
  * shows, so that alone is raised. {@link SILENT_AFTER} holdings in
  * {@link SILENCE_WINDOW_MS} with no firing among them make a silence:
  * one holding can go unanswered for a reason that is no fault (a warm
- * held back for a call, an event loop that stalled), and three in a day
- * is reached within the hour on a machine whose mechanism is off.
+ * held back for a call, an event loop that stalled), and three is soon
+ * reached on a machine whose mechanism is off.
  *
  * Every session on the machine counts into one file, so every session
  * would find the same silence. The one that makes the mechanism's mark,
  * a file made only where none is there, is the one told to raise it; a
- * firing takes the mark away, so the next silence is raised afresh.
+ * firing takes the mark away, so the next silence is raised afresh. A
+ * session that could tell nobody gives the mark back
+ * ({@link silenceUntold}), so the next to find the silence raises it.
+ * The mark does not age: a silence somebody was told of is not said
+ * again, however long it lasts.
  */
 
-import { rm, writeFile } from "node:fs/promises";
+import { access, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Held, heldSince, keepHeld } from "./kept.ts";
 
@@ -71,6 +75,20 @@ export function silenceOf(
 }
 
 /**
+ * Give back `mechanism`'s mark in `folder`: the session that made it
+ * could tell nobody, so the silence is still to be raised. Never
+ * throws.
+ */
+export async function silenceUntold(
+	folder: string,
+	mechanism: string,
+): Promise<void> {
+	await rm(silentMark(folder, mechanism), { force: true }).catch(
+		() => undefined,
+	);
+}
+
+/**
  * Keep `row` in `folder`, and answer its mechanism's silence where
  * this holding is the one that should raise it: the mechanism has not
  * fired in the window before `row`, and no session has raised that
@@ -86,6 +104,15 @@ export async function countHeld(
 		const mark = silentMark(folder, row.mechanism);
 		if (row.fired > 0) {
 			await rm(mark, { force: true });
+			return undefined;
+		}
+		// Raised already: nothing is read to find it again.
+		if (
+			await access(mark).then(
+				() => true,
+				() => false,
+			)
+		) {
 			return undefined;
 		}
 		const now = Date.parse(row.at);

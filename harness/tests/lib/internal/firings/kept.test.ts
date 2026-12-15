@@ -123,6 +123,43 @@ describe("the file of what held and what fired", () => {
 		expect(row?.why?.length).toBeLessThanOrEqual(160);
 	});
 
+	it("keeps no control character of a reason, which a provider's error may carry", async () => {
+		await keepHeld(
+			folder,
+			held("2026-12-15T10:00:00.000Z", 0, {
+				why: "stopped: warm failed: \u001b[31m401\u0007 denied\u0000",
+			}),
+		);
+
+		expect((await heldSince(folder, 0)).map((row) => row.why)).toEqual([
+			"stopped: warm failed: [31m401 denied",
+		]);
+	});
+
+	it("keeps nothing under a name that is no mechanism's, since a file is named by it", async () => {
+		expect(
+			await keepHeld(
+				folder,
+				held("2026-12-15T10:00:00.000Z", 0, { mechanism: "../escaped" }),
+			),
+			"a holding under a path for a name",
+		).toBe(false);
+		expect(await heldSince(folder, 0)).toEqual([]);
+	});
+
+	it("reads nothing of a file far past its bound, which it did not write", async () => {
+		await keepHeld(folder, held("2026-12-15T10:00:00.000Z", 1));
+		const line = `${JSON.stringify(held("2026-12-15T09:00:00.000Z", 0))}\n`;
+		writeFileSync(
+			`${firingsFile(folder)}.1`,
+			line.repeat(Math.ceil((2 * FIRINGS_MAX_BYTES) / line.length) + 1),
+		);
+
+		expect((await heldSince(folder, 0)).map((row) => row.at)).toEqual([
+			"2026-12-15T10:00:00.000Z",
+		]);
+	});
+
 	it("keeps its file for the account alone", async () => {
 		await keepHeld(folder, held("2026-12-15T10:00:00.000Z", 1));
 

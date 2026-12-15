@@ -1,80 +1,89 @@
 /**
- * An idle session's rest, as the warmer's count judges it: whether it
- * outlasted the latest moment its first warm could go out, and how many
- * warms its log holds since its last request.
+ * An idle session's rest, as the warmer's count judges it: when it
+ * comes to hold, whether the timer that says so ran on time, and how
+ * many warms its log holds since its last request.
  */
 
 import { describe, expect, it } from "vitest";
 import {
-	firstWarmBy,
 	HARNESS_WARM,
+	heldAfter,
 	PI_WARM,
-	type Rest,
-	restHeld,
+	ranOnTime,
+	restDueAt,
 	warmsSince,
 } from "../../../../lib/internal/firings/rest.ts";
 
 const MINUTE = 60_000;
 const NOON = Date.parse("2026-12-15T12:00:00.000Z");
 
-describe("the latest moment a rest's first warm can go out", () => {
-	it("is 4 minutes 45 seconds after the request for a five-minute entry", () => {
-		expect(firstWarmBy(5 * MINUTE)).toBe(4 * MINUTE + 45_000);
+describe("how long after its request a rest comes to hold", () => {
+	it("is 4 minutes 45 seconds for a five-minute entry", () => {
+		expect(heldAfter(5 * MINUTE)).toBe(4 * MINUTE + 45_000);
 	});
 
-	it("is 57 minutes after the request for an hour's entry", () => {
-		expect(firstWarmBy(60 * MINUTE)).toBe(57 * MINUTE);
+	it("is 54 minutes 30 seconds for an hour's entry, before idle compaction falls due", () => {
+		expect(heldAfter(60 * MINUTE)).toBe(54 * MINUTE + 30_000);
 	});
 
 	it("is never for an entry too short to warm", () => {
-		expect(firstWarmBy(10_000)).toBeUndefined();
+		expect(heldAfter(10_000)).toBeUndefined();
 	});
 });
 
-describe("whether a rest's condition held", () => {
-	/** A rest on a five-minute entry, settled two seconds after its request. */
-	const rest: Rest = {
-		requestAt: NOON,
-		lifetimeMs: 5 * MINUTE,
-		settledWall: NOON + 2_000,
-		settledSteady: 1_000_000,
-	};
-	/** The clocks `ms` after the rest settled, the machine awake throughout. */
-	const later = (ms: number, slept = 0) => ({
-		wall: rest.settledWall + ms + slept,
-		steady: rest.settledSteady + ms,
+describe("when a rest comes to hold", () => {
+	it("is that long after the request, where the run settled before a warm was due", () => {
+		expect(restDueAt(NOON, 5 * MINUTE, NOON + 2_000)).toBe(
+			NOON + 4 * MINUTE + 45_000,
+		);
+		expect(restDueAt(NOON, 60 * MINUTE, NOON + 20 * MINUTE)).toBe(
+			NOON + 54 * MINUTE + 30_000,
+		);
 	});
 
-	it("did not while the first warm could still go out", () => {
-		expect(restHeld(rest, later(4 * MINUTE)), "four minutes in").toBe(false);
+	it("leaves a warm sent as the run settled the same time to land", () => {
+		expect(restDueAt(NOON, 5 * MINUTE, NOON + 4 * MINUTE + 40_000)).toBe(
+			NOON + 4 * MINUTE + 55_000,
+		);
+		expect(restDueAt(NOON, 60 * MINUTE, NOON + 56 * MINUTE)).toBe(
+			NOON + 56 * MINUTE + 30_000,
+		);
 	});
 
-	it("did once the rest outlasted that moment", () => {
+	it("is never where the run settled after the last moment a warm could go out", () => {
 		expect(
-			restHeld(rest, later(4 * MINUTE + 43_000)),
-			"4 minutes 45 seconds after the request",
+			restDueAt(NOON, 5 * MINUTE, NOON + 4 * MINUTE + 46_000),
+		).toBeUndefined();
+		expect(restDueAt(NOON, 5 * MINUTE, NOON + 10 * MINUTE)).toBeUndefined();
+		expect(restDueAt(NOON, 60 * MINUTE, NOON + 58 * MINUTE)).toBeUndefined();
+	});
+
+	it("is never for an entry too short to warm", () => {
+		expect(restDueAt(NOON, 5_000, NOON + 1_000)).toBeUndefined();
+	});
+});
+
+describe("whether the timer that says a rest holds ran on time", () => {
+	const dueAt = NOON + 4 * MINUTE + 45_000;
+
+	it("did where it ran when it was due, or within a warmer's own margin", () => {
+		expect(ranOnTime(dueAt, 5 * MINUTE, dueAt), "on the moment").toBe(true);
+		expect(ranOnTime(dueAt, 5 * MINUTE, dueAt + 15_000), "15 seconds on").toBe(
+			true,
+		);
+		expect(
+			ranOnTime(NOON + 55 * MINUTE, 60 * MINUTE, NOON + 58 * MINUTE),
+			"an hour's entry, three minutes on",
 		).toBe(true);
-		expect(restHeld(rest, later(3 * 60 * MINUTE)), "three hours in").toBe(true);
 	});
 
-	it("did not where the machine slept through the warm's time", () => {
+	it("did not where the machine slept past it, as a warmer's own timer would not have", () => {
+		expect(ranOnTime(dueAt, 5 * MINUTE, dueAt + 16_000), "16 seconds on").toBe(
+			false,
+		);
 		expect(
-			restHeld(rest, later(MINUTE, 8 * 60 * MINUTE)),
-			"a minute awake and eight hours asleep",
-		).toBe(false);
-	});
-
-	it("did where the clock was only nudged", () => {
-		expect(
-			restHeld(rest, later(10 * MINUTE, 2_000)),
-			"ten minutes awake, the clock set two seconds on",
-		).toBe(true);
-	});
-
-	it("did not for an entry too short to warm", () => {
-		expect(
-			restHeld({ ...rest, lifetimeMs: 5_000 }, later(MINUTE)),
-			"an entry of five seconds",
+			ranOnTime(dueAt, 5 * MINUTE, dueAt + 8 * 60 * MINUTE),
+			"eight hours on",
 		).toBe(false);
 	});
 });

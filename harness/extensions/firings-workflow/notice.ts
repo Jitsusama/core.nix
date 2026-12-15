@@ -6,12 +6,16 @@
  * show it on) and a line in the window of the session that found the
  * silence. A message landing in an idle session is itself a thing that
  * stands a warmer down, and wakes a model for a fault no model can
- * mend. On a machine with no desktop the file is the road: whatever
- * reads the machine's counts reads the silence's mark beside them.
+ * mend. A session with neither a desktop nor a window tells nobody and
+ * says so, and the silence is left for one that can
+ * (`lib/internal/firings/silence.ts`); until then the file is the
+ * road, for whatever reads the machine's counts.
  *
- * A silence is raised once a machine (`lib/internal/firings/silence.ts`),
- * so this says it once and takes nothing back: the mechanism firing
- * again is what ends it.
+ * A silence somebody was told of is raised once a machine, so this
+ * says it once and takes nothing back: the mechanism firing again is
+ * what ends it. Nothing the person can press mends a silent
+ * mechanism, so the notice ends by saying so and what does: a session
+ * asked to.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -29,9 +33,12 @@ const WORDS: Readonly<
 		body: (silence) =>
 			`${count(silence.held, "time")} in the last day an idle session ` +
 			"passed the moment a warm was due and none was sent, so its cache " +
-			"was left to run out; a wake after that writes the whole " +
-			"conversation to the cache again." +
-			(silence.why === undefined ? "" : ` Idle warming says: ${silence.why}.`),
+			"was left to run out, and a wake after that pays to write the " +
+			"whole conversation to the cache again." +
+			(silence.why === undefined
+				? ""
+				: ` Why, as idle warming gives it: ${silence.why}.`) +
+			" There is nothing to press: ask a session to mend it.",
 	},
 };
 
@@ -43,18 +50,26 @@ export function silenceNotice(silence: Silence): Notice | undefined {
 }
 
 /**
- * Tell the person of `silence`: on the desktop, and in the window of
- * the session that found it where it has one. Never waited on, and
- * never throws: `ctx` may have been replaced since the silence was
- * found, and a notice nobody could be shown is only a notice lost.
+ * Tell the person of `silence`: in the window of the session that
+ * found it where it has one, and on the desktop. Answers whether
+ * either was reached. Never throws: `ctx` may have been replaced since
+ * the silence was found.
  */
-export function raiseSilence(silence: Silence, ctx: ExtensionContext): void {
+export async function raiseSilence(
+	silence: Silence,
+	ctx: ExtensionContext,
+): Promise<boolean> {
 	const notice = silenceNotice(silence);
-	if (!notice) return;
-	void notify(notice).catch(() => undefined);
+	if (!notice) return false;
+	let said = false;
 	try {
-		if (ctx.hasUI) ctx.ui.notify(`${notice.title}. ${notice.body}`, "warning");
+		if (ctx.hasUI) {
+			ctx.ui.notify(`${notice.title}. ${notice.body}`, "warning");
+			said = true;
+		}
 	} catch {
-		// A context the session replaced throws on use; the desktop was told.
+		// A context the session replaced throws on use; the desktop is next.
 	}
+	const shown = await notify(notice).catch(() => undefined);
+	return said || shown !== undefined;
 }
