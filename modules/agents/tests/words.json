@@ -1227,7 +1227,9 @@
       "name": "Links",
       "said": {
         "down": "{count} down",
-        "good": "all up"
+        "dropped": "{count} dropped today",
+        "good": "all up",
+        "refused": "{count} refused"
       },
       "term": "Agents/link"
     },
@@ -1404,6 +1406,8 @@
         "machines:step",
         "machines:reboot",
         "machines:measured",
+        "machines:link-drops",
+        "machines:link-refused",
         "machines:processor",
         "machines:accelerators",
         "machines:system",
@@ -1523,6 +1527,18 @@
       "id": "machines:measured",
       "in": "machines",
       "name": "Measured"
+    },
+    {
+      "id": "machines:link-drops",
+      "in": "machines",
+      "name": "Link Drops",
+      "term": "Agents/link"
+    },
+    {
+      "id": "machines:link-refused",
+      "in": "machines",
+      "name": "Link Refused",
+      "term": "Agents/link"
     },
     {
       "id": "machines:processor",

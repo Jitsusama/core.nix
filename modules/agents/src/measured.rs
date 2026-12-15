@@ -32,10 +32,9 @@ use crate::survey::{self, Hold};
 
 /// The fields of a machine's record a place shows or Health judges,
 /// which the node's watch is told to tell of and no other. The node
-/// matches a change by the names of the record's own fields, so each is
-/// one of those whole and never a path into one; a telling then carries
-/// all that moved since the last, when it was measured among it.
-pub(crate) const SHOWN: [&str; 22] = [
+/// matches a change by a field's own name, so each is one whole and no
+/// path into one; a telling carries all that moved since the last.
+pub(crate) const SHOWN: [&str; 23] = [
     "state",
     "booted",
     "here",
@@ -46,6 +45,7 @@ pub(crate) const SHOWN: [&str; 22] = [
     "disk_band",
     "room",
     "links",
+    "link",
     "health",
     "firmware",
     "model_name",

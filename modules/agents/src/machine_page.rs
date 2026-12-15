@@ -547,6 +547,34 @@ impl<'s, 'a> Page<'s, 'a> {
                 rows.push(self.under("health", id, &name, &short));
             }
         }
+        // The node's own word of its link with this machine, which it
+        // says of every machine but its own: unread from a node of
+        // before that word.
+        if machine["here"] != true {
+            let link = &machine["link"];
+            let drops = link["dropped_last_day"].as_u64();
+            let drops = drops.map(|drops| usize::try_from(drops).unwrap_or(usize::MAX));
+            let drops = match drops {
+                None => spoken.unread(),
+                Some(0) => spoken.word("agents/none"),
+                Some(drops) => {
+                    let count = spoken.whole(drops);
+                    spoken.say("agents/todayCount", &[("count", &count)])
+                }
+            };
+            let name = spoken.name("machines:link-drops");
+            rows.push(self.under("health", "link-drops", &name, &drops));
+            let refused = &link["refused"];
+            match crate::clock::ms_of(&refused["at"]) {
+                Some(when) => rows.push(timed("link-refused", None, at(when, Form::Moment))),
+                // A refusal that stands with no moment kept of it.
+                None if refused.is_object() => {
+                    let name = spoken.name("machines:link-refused");
+                    rows.push(self.under("health", "link-refused", &name, &spoken.unread()));
+                }
+                None => {}
+            }
+        }
         rows
     }
 
@@ -988,6 +1016,51 @@ mod tests {
             asked_by("tide01"),
             Some(("made-for".to_owned(), json!("cell:TIDE01"))),
             "a name's letters are small where an address's are capitals: the door is the cell's"
+        );
+    }
+
+    // A machine's page said its links by the machines they reach and
+    // nothing of how they held.
+    #[test]
+    fn its_link_with_the_node_says_what_dropped_and_when_it_was_last_refused() {
+        let read = Read::new();
+        let health = |machine: Value| {
+            let survey = Survey {
+                machines: vec![&machine],
+                ..read.survey()
+            };
+            let made = place(&survey, "kestrel").expect("kestrel is listed");
+            let said = |id: &str| {
+                let key = format!("row:machine/kestrel:health:{id}");
+                let row = made.rows.iter().find(|row| row["key"] == key.as_str());
+                row.map(|row| row["side"].clone())
+            };
+            [said("link-drops"), said("link-refused")]
+        };
+        let kestrel = |link: Value| json!({"name": "kestrel", "state": "ready", "link": link});
+        let said = |said: &str| Some(json!([{"said": said}]));
+        let at = "2026-12-14T09:15:00Z";
+        let when = crate::clock::ms_of(&json!(at));
+        assert_eq!(
+            [
+                health(kestrel(
+                    json!({"dropped_last_day": 2, "refused": {"at": at}})
+                )),
+                health(kestrel(json!({"dropped_last_day": 0, "refused": {}}))),
+                health(kestrel(json!({"dropped_last_day": 0}))),
+                health(kestrel(Value::Null)),
+                health(json!({"name": "kestrel", "state": "ready", "here": true})),
+            ],
+            [
+                [said("2 today"), Some(json!([{"as": "moment", "at": when}]))],
+                [said("none"), said("\u{2026}")],
+                [said("none"), None],
+                [said("\u{2026}"), None],
+                [None, None],
+            ],
+            "what dropped in the last day and the moment of a refusal that stands; a \
+             refusal with no moment kept is unread, one from a node before the word \
+             says nothing of its drops, and the node says none of its own machine"
         );
     }
 

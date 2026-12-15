@@ -1,6 +1,6 @@
-//! Health (the place `health`): nine checks in one order always (Cells,
-//! Machines, Queue, Receptors, Starts, Carried, Budgets, Spec, Asked
-//! For), each good, worth a look or bad, each stepping in to the place
+//! Health (the place `health`): ten checks in one order always (Cells,
+//! Machines, Links, Queue, Receptors, Starts, Carried, Budgets, Spec,
+//! Asked For), each good, worth a look or bad, each stepping in to the place
 //! that holds what it judges, then Pause All Agents. Starts has no such
 //! place: it steps in to the row under it, which stands there only
 //! while starts are stopped, and has no act otherwise.
@@ -11,18 +11,21 @@
 //! one rule: a machine out of reach that holds no cell is not ill
 //! health, and one that holds a cell is bad.
 //!
-//! Links is no check: the node says a link's state by its machine's
-//! readiness and nothing else, so a link down is a machine out of
-//! reach, which Machines judges, and a check of links could never be
-//! ill. It returns the day a link has a fact of its own on its
-//! machine's record: how often it ended in the last day, and why its
-//! last was refused.
+//! Links reads the node's own word of its link with each other
+//! machine (`link` on that machine's record): how many links with it
+//! dropped in the last day, and whether a refusal stands under its
+//! name. A link down is a machine out of reach, which Machines judges,
+//! so Links is worth a look only where a machine is out of reach and
+//! its refusal stands: the node tried and was turned away. A refusal
+//! on a machine in reach weighs nothing, since any end can say a name,
+//! and drops alone are said and are no ill. A node from before the
+//! word says no `link`, and Links is unread there.
 //!
 //! A check whose source the daemon doesn't hear, or whose source is
 //! silent, says "…" and holds its place; its reading is handed in by
 //! what reads it ([`Signs`], signs.rs).
 //!
-//! Long because nine checks are laid out here, four of them judged
+//! Long because ten checks are laid out here, five of them judged
 //! here from the node's records, and their cases are two fifths of it:
 //! the rule of a machine out of reach alone takes three of them.
 
@@ -53,9 +56,10 @@ const THING: &str = "agents:health";
 /// work may start, so it wears the mark of Start New Work, the place
 /// the top's Start opens, and what is carried is a cell, so Carried
 /// wears the agents' own.
-const CHECKS: [(&str, &str, &str); 9] = [
+const CHECKS: [(&str, &str, &str); 10] = [
     ("cells", "agents:health:cells", "agents:cells"),
     ("machines", "agents:health:machines", "agents:machines"),
+    ("links", "agents:health:links", "agents:machines"),
     ("queue", "agents:health:queue", "jobs"),
     ("receptors", "agents:health:receptors", "receptors"),
     ("starts", "agents:health:starts", "agents:start-new-work"),
@@ -222,7 +226,7 @@ impl Check {
 /// own for a headline so, which the shell draws on cadence's rows.
 const PENDING: &str = "pending";
 
-/// The nine checks, in their order.
+/// The ten checks, in their order.
 fn checks(survey: &Survey) -> Vec<Check> {
     let signs = survey.signs;
     let spoken = survey.spoken;
@@ -241,6 +245,7 @@ fn checks(survey: &Survey) -> Vec<Check> {
             brief,
             ..Check::of("machines", machines_place::PLACE, machines)
         },
+        Check::of("links", machines_place::PLACE, links(survey)),
         Check::of("queue", "queue", queue(survey)),
         Check::of("receptors", "receptors", signs.receptors.clone()),
         // The row that lifts a stop stands under Starts only while
@@ -296,7 +301,7 @@ pub fn place(survey: &Survey) -> Made {
 /// Health at a glance, as Agents' top says it and as its own head does,
 /// the two made by the one rule from the one reading: "all well", else
 /// the two worst checks and how many more, each in its hue, with a
-/// strip of the nine, a stroke a check by how it reads.
+/// strip of the ten, a stroke a check by how it reads.
 #[must_use]
 pub fn glance(survey: &Survey) -> Glance {
     glance_of(survey.spoken, &checks(survey), survey.signs.unsure)
@@ -573,6 +578,45 @@ fn machines(survey: &Survey) -> (Option<Reading>, Option<String>) {
     (Some(Reading::new(Health::Good, said)), None)
 }
 
+/// Links, by the node's own word of its link with each other machine:
+/// how many are down, how many of those it was refused by, and how
+/// many links dropped in the last day. Worth a look only while a
+/// machine out of reach has refused it; not read while the node is
+/// away or says that word of no machine, as one from before it does.
+fn links(survey: &Survey) -> Option<Reading> {
+    let spoken = survey.spoken;
+    let said = |machine: &&&Value| machine["link"].is_object();
+    let linked: Vec<&Value> = survey.machines.iter().filter(said).copied().collect();
+    if survey.signs.node_away || linked.is_empty() {
+        return None;
+    }
+    let down = || linked.iter().filter(|machine| !survey::reached(machine));
+    // A refusal on a machine in reach is another end saying its name.
+    let refused = down().filter(|machine| machine["link"]["refused"].is_object());
+    let (refused, down) = (refused.count(), down().count());
+    let drops = |machine: &&Value| machine["link"]["dropped_last_day"].as_u64();
+    let dropped: u64 = linked.iter().filter_map(drops).sum();
+    let counted = |word: &str, count: usize| {
+        let key = format!("agents:health:links/{word}");
+        let count = spoken.whole(count);
+        (count != "0").then(|| spoken.say(&key, &[("count", &count)]))
+    };
+    let dropped = usize::try_from(dropped).unwrap_or(usize::MAX);
+    let up = counted("down", down).unwrap_or_else(|| spoken.word("agents:health:links/good"));
+    let rest = [counted("refused", refused), counted("dropped", dropped)];
+    let rest = rest.map(Option::unwrap_or_default);
+    let health = if refused > 0 {
+        Health::Watch
+    } else {
+        Health::Good
+    };
+    let [refused, dropped] = rest;
+    Some(Reading::new(
+        health,
+        Spoken::dotted(&[up, refused, dropped]),
+    ))
+}
+
 /// Queue: the heavy work the machines the node reaches have in hand,
 /// worth a look while one with work waiting is short of memory; not
 /// read while the node is away, has said no machine or read no queue.
@@ -738,7 +782,7 @@ mod tests {
         );
         assert_eq!(
             made.beside[0]["head"]["said"],
-            json!("Machines 1 out of reach \u{b7} Cells 1 stuck \u{b7} 1 more"),
+            json!("Machines 1 out of reach \u{b7} Cells 1 stuck \u{b7} 2 more"),
             "the two worst are named and the rest counted"
         );
     }
@@ -761,6 +805,7 @@ mod tests {
             [
                 "cells",
                 "machines",
+                "links",
                 "queue",
                 "receptors",
                 "starts",
@@ -777,7 +822,7 @@ mod tests {
         assert_eq!(spec["hue"], json!("muted"));
         assert_eq!(
             made.beside[0]["head"]["said"],
-            json!("Machines 1 out of reach \u{b7} Cells 1 stuck"),
+            json!("Machines 1 out of reach \u{b7} Cells 1 stuck \u{b7} 1 more"),
             "a check not read is not among the ill"
         );
     }
@@ -969,6 +1014,71 @@ mod tests {
             check(&place(&well), "cells")["glyph"],
             json!("fine"),
             "and one that is well the tick"
+        );
+    }
+
+    // A link said nothing of its own, only its machine's readiness, so
+    // Links was no check; the node now says what dropped and whether a
+    // refusal stands.
+    #[test]
+    fn links_say_what_dropped_and_are_ill_only_of_a_refusal_by_a_machine_out_of_reach() {
+        let read = Read::new();
+        let links = |machines: &[Value], signs: &Signs| {
+            let made = place(&Survey {
+                machines: machines.iter().collect(),
+                signs,
+                ..read.survey()
+            });
+            let check = check(&made, "links");
+            let said = check["side"][0]["said"].as_str().map(str::to_owned);
+            let held = check["held"]["health"].as_str().map(str::to_owned);
+            (said.unwrap_or_default(), held.unwrap_or_default())
+        };
+        let own: Vec<Value> = read.survey().machines.into_iter().cloned().collect();
+        let but = |change: &dyn Fn(&mut Value)| {
+            let mut machines = own.clone();
+            machines.iter_mut().for_each(change);
+            machines
+        };
+        let said = |said: &str, held: &str| (said.to_owned(), held.to_owned());
+        let here = &UNREAD_SIGNS;
+        assert_eq!(
+            links(&own, here),
+            said("2 down \u{b7} 1 refused \u{b7} 3 dropped today", "watch"),
+            "skiff is out of reach and refused the node; heron's refusal, in reach, weighs \
+             nothing, and dory's link is down with none"
+        );
+        let unrefused = but(&|machine| {
+            if machine["name"] == "skiff" {
+                machine["link"]["refused"] = Value::Null;
+            }
+        });
+        assert_eq!(
+            links(&unrefused, here),
+            said("2 down \u{b7} 3 dropped today", "good"),
+            "links down and links dropped are said and are no ill"
+        );
+        let up = but(&|machine| {
+            if machine["here"] != true {
+                machine["state"] = json!("ready");
+                machine["link"] = json!({"dropped_last_day": 0, "refused": {}});
+            }
+        });
+        assert_eq!(
+            links(&up, here),
+            said("all up", "good"),
+            "none down, none dropped"
+        );
+        let before = but(&|machine| machine["link"] = Value::Null);
+        let away = Signs {
+            node_away: true,
+            ..UNREAD_SIGNS.clone()
+        };
+        assert_eq!(
+            [links(&before, here), links(&own, &away)],
+            [said("\u{2026}", "unread"), said("\u{2026}", "unread")],
+            "a node from before the word says it of no machine, and one away says nothing \
+             of now: unread, never all up"
         );
     }
 
