@@ -8,17 +8,25 @@ use receptor_say::Declared;
 
 use crate::model::Change;
 
-/// Whether a change asks a review the receptor counts.
+/// Whether a change asks a review the receptor counts, and how.
 pub trait Asks {
     /// Whether `change` asks a review counted here.
-    fn asks(&self, change: &Change) -> bool;
+    fn asks(&self, change: &Change) -> bool {
+        self.way(change).is_some()
+    }
+
+    /// How `change` asks a review counted here, as mycelium takes a way:
+    /// `directly` where it asks the login, else `through:ORG/SLUG` of the
+    /// first declared team it asks, as GitHub spells that team; none
+    /// where it asks no review counted here.
+    fn way(&self, change: &Change) -> Option<String>;
 }
 
 impl Asks for Declared {
-    /// Whether `change` asks this login's review, as GitHub matches
-    /// logins, case aside.
-    fn asks(&self, change: &Change) -> bool {
-        change.review_asked_of.iter().any(|one| self.is(one))
+    /// `directly` where `change` asks this login's review, as GitHub
+    /// matches logins, case aside.
+    fn way(&self, change: &Change) -> Option<String> {
+        (change.review_asked_of.iter().any(|one| self.is(one))).then(|| "directly".to_owned())
     }
 }
 
@@ -70,11 +78,14 @@ pub struct Whose {
 }
 
 impl Asks for Whose {
-    /// Whether `change` asks the login's review, or a declared team's.
-    fn asks(&self, change: &Change) -> bool {
-        self.login.asks(change)
-            || (change.review_asked_through)
+    /// `directly` where `change` asks the login's review, else through
+    /// the first declared team's it asks.
+    fn way(&self, change: &Change) -> Option<String> {
+        self.login.way(change).or_else(|| {
+            (change.review_asked_through)
                 .iter()
-                .any(|team| self.teams.holds(team))
+                .find(|team| self.teams.holds(team))
+                .map(|team| format!("through:{team}"))
+        })
     }
 }

@@ -116,7 +116,7 @@ impl<Out: Write> Window<Out> {
             let words = format!("{cant} {address}; ask another window or open one");
             return Err(door::Refusal { code, words });
         }
-        self.modes.stand(&[&opening, ASKED, "Esc leaves it"]);
+        self.modes.stand(&[&opening, ASKED, self.esc()]);
         Ok(door::Came::Opening)
     }
 

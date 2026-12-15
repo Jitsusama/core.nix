@@ -745,7 +745,9 @@ feed speaks.
   past the eleven minutes says it as its first step ends, unless a
   pass before it said it and none has worked since: while passes fail
   the line is said once, not once a pass. After a start the eleven
-  minutes are counted from the daemon's beginning until a pass works.
+  minutes are counted from the daemon's beginning until a pass works,
+  or from the last status it said while it held for a newer watch's
+  history, which says one each heartbeat.
   A write ends the silence and begins the count of another: a pass
   slow for eleven minutes after its own write says so once more, in
   words of its own, that it wrote and when. The clearing, a pass's

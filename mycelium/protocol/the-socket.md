@@ -1939,13 +1939,18 @@ seconds since 1970 began. Whatever measures the machine reads them
 then, the commit from `/etc/mycelium/system.json` and the second from
 `/var/lib/mycelium-system/since`, since a node outlives the switch
 that brings a new system. `since` is absent where the second file
-stands for no commit or another's. `built_from` itself is absent
+stands for no commit or another's, or counts a moment later than a
+calendar holds; of a second file that stands and is not read as this
+commit's moment the node's log is told. `built_from` itself is absent
 where the system lays no commit, as one built from a tree with
-changes no commit holds; where the file names no commit whole, which
-the node's log is told, each such line once an hour; from a node
-built before the word; and where a node hears a word that names no
-commit whole. A reader takes its absence as not known, never as not
-running that commit. A word a node hears and can't read at all, a
+changes no commit holds; where the file names no commit whole, holds
+more than 4096 bytes or is a link that leads to no file, which the
+node's log is told, each such line once an hour and eight of them an
+hour at the most; from a node built before the word; and where a node
+hears a word that names no commit whole. A `since` a node hears that
+counts no seconds, or more than a calendar holds, is left out alone.
+A reader takes its absence as not known, never as not running that
+commit. A word a node hears and can't read at all, a
 number past any it counts or one nested deeper than it reads, is
 none said and costs the record nothing else where the record is
 read from its text, as a link's frames and the socket's answers
@@ -5524,7 +5529,8 @@ program's flags: the hash holds the seed's `words` and `link` alone.
 It is never an asker's word: the node that
 counts a start drops whatever `asked` a client or a worker's session
 handed it and says its own. It says none where the start was relayed
-to it, where an agent's start has no cell, where its command has no
+to it, but for one it takes as an agent's, below, where an agent's
+start has no cell, where its command has no
 such word or more than one, where that word's value is no JSON object
 whose `v` is 1 or 2 (the seed of a sprout that names its quest, hashed
 as the first is and holding nothing of that quest), or where `words`
@@ -5539,9 +5545,10 @@ must speak for a link, as no session or fenced process there does, and
 the node's own record, laid as the machine was made, must name that
 machine its maker; where one of the three fails of a start it took as
 its maker's, its log says why once. Of every other relay
-it drops it: one a worker machine beside relayed, one over a link no key
-proved, a carry's arrival where no person works, and any on a machine
-that keeps no maker. An `asked` that isn't this shape, or says one of
+it drops it, keeping at most which session asked, below: one a worker
+machine beside relayed, one over a link no key proved, a carry's
+arrival where no person works, and any on a machine that keeps no
+maker. An `asked` that isn't this shape, or says one of
 its three keys twice, is read as none, as a `made_by` is, and a key it
 doesn't know is passed over. One that says no `words` is read as
 none too, unless it is a cell's that says `joined` once, as a count,
@@ -5585,6 +5592,27 @@ it is said only where that session answers to the cell the start
 counts toward; where they differ, or no session is proved, the key
 is left out and the sprout begins all the same. No node says it of
 a plain `"Start"` or of the person's sprout.
+
+A node a start is relayed to keeps that key of a start it takes as an
+agent's too, and nothing else the relaying node said. Where the link's
+key proved the relay, the asker that relayed it is that link's own
+end, and the start's `made_by` names a cell, its line says an `asked`
+of its own: `by` that cell, `at` when this node counted the start,
+`words` as it hashes the seed it was handed, or, of a sprout's own
+command that hands none, the first words that command tells its lane,
+hashed as a seed of those words and no link is, and `asker` as the
+relaying node said it, in the letters above or left out. So a lane a
+worker machine's session sprouts on a machine beside is known there by
+the session that asked for it. The node goes by the relaying node's
+word for which of its sessions asked and proves none of it; it keeps
+nothing of how the asking hold stood; and where the start names no
+cell, or its command hands its session neither one seed nor, as a
+sprout's own, its first words, it says no `asked`. An `asked` so said
+that names no session is kept on no line, as a node keeps none it
+counts that says who asked alone. None so kept is told to the session
+its start begins, and no node reads it yet: it is kept for a build
+that answers which session began a lane beside, and that build says
+so here.
 
 A `"Start"` a cell's session asks at a node's own socket may say
 `"behind": true`: that session's word that the person is behind it,

@@ -26,6 +26,16 @@ to an area, each a module of `tests.rs` that shares its helpers:
   with no key beside who asked where that hold counts no terminals.
   A session that answers to another cell than the start counts
   toward is left out of its line.
+- `relayed_asker.rs`: which session asked a lane a machine beside
+  relays, as the machine that takes it keeps it. Of a relay the
+  link's key proved, asked by that link's own end, its line says
+  the session the relaying node said, beside who asked as the
+  start's `made_by` says, when and of which words as this
+  machine reads them itself, and nothing of how the asking hold
+  stood, a name of one letter and of sixty-four both kept; of a
+  relay unproved, or asked by no link's end, of one that names
+  its asker in other letters than a session's, and of one whose
+  command is no sprout's own, nothing.
 - `beside.rs`: a lane sprouted on a room beside the asker's own. It
   is asked of that room through the link reaching it, to begin in a
   tree cut there for the zone named, booked here toward the asking

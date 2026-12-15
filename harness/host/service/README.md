@@ -224,13 +224,17 @@ input pipeline or screen. No unit or running host is installed yet.
   program and the count of its words (commandToldLate), comparing
   the command whole, so one changed in a word alone is said again;
   it keeps the first that prints a key, and reads the config again
-  once the gateway refuses that key, saying so (keyRefusedLate) and
-  then the command it reads, changed or not. One named wrongly is so
+  once that command fails or the gateway refuses its key, saying a
+  refusal (keyRefusedLate) and then the command it reads, and where
+  that is word for word the one let go. One named wrongly is so
   mended in the config alone, whether it failed or printed something
-  that was no key. A key is one word of plain characters: a command
-  that prints a blank, a second line or a character no plain line
-  has, as one printing its usage does, printed no key, and is never
-  kept. A refusal may be of a key grown old, the command right: the
+  that was no key. A key is one word of plain ASCII characters: a
+  command that prints a blank, a second line or any other character,
+  as one printing its usage does, printed no key, and is never kept;
+  it is told so before any line of its own. A refusal is a 401 in a
+  request's error and says no key, so a request still out with an
+  older key lets the command kept since go as well, at the cost of
+  one more run and one more line. A refusal may be of a key grown old, the command right: the
   config read then may tell none, which fails that one request and
   is read again at the next. A failed command's own last line
   reaches the request's failure, said as the command's, only where

@@ -555,7 +555,7 @@ fn filed_by_kind(
 /// The most of a line behind a figure an ask quotes, in characters, so
 /// one long line can't grow every ask that names it: on 10 December one
 /// line of the crowded machines ran to 1,969.
-const LINE_MOST: usize = 300;
+pub(super) const LINE_MOST: usize = 300;
 
 /// What's behind a measure's figure, for an ask of the whole measure:
 /// its first three lines and how many more, quoted, since what was read

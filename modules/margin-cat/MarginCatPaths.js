@@ -391,6 +391,7 @@ function onward(way, to, at) {
     if (stops !== null) {
         follows(way, stops, cols);
     }
+    Falls.turnsBack(way, legs, at);
     seats(way, plan ?? to, stays ? [] : cols);
     // She lands only where she stops: from a leap that flows, in her stride or off a side,
     // she walks on with no landing where she has her own length or more to go (Joel,

@@ -87,8 +87,8 @@ export interface GatewayKeyOptions {
 	/**
 	 * What the config tells now, asked at each resolve of a host that
 	 * was told no command as it started, until one it tells prints a
-	 * key, and again once the gateway refuses that key. Without it such
-	 * a host is told none until it restarts.
+	 * key, and again once that command fails or the gateway refuses
+	 * its key. Without it such a host is told none until it restarts.
 	 */
 	toldNow?: () => ToldCommand;
 	/**
@@ -145,6 +145,8 @@ export function gatewayKey(options: GatewayKeyOptions): GatewayKey {
 interface Held {
 	key: string;
 	stamp: string | undefined;
+	/** How many refusals had come as its resolve began. */
+	refusals: number;
 }
 
 function renewingKey(
@@ -155,13 +157,16 @@ function renewingKey(
 ): GatewayKey {
 	let held: Held | undefined;
 	let pending: Promise<string> | undefined;
-	let refusedSince = false;
+	// Counted, so a refusal that comes while a resolve runs isn't
+	// written over as that resolve ends: the key it brings is held
+	// as of the refusals before it, and the next request resolves.
+	let refusals = 0;
 
 	const renew = async (): Promise<string> => {
 		const stamp = await readStamp(stampFile);
+		const began = refusals;
 		const key = await resolve();
-		held = { key, stamp };
-		refusedSince = false;
+		held = { key, stamp, refusals: began };
 		return key;
 	};
 
@@ -170,7 +175,8 @@ function renewingKey(
 		async current() {
 			if (pending) return pending;
 			const stamp = await readStamp(stampFile);
-			if (held && !refusedSince && !due(held, stamp, now())) return held.key;
+			if (held && held.refusals === refusals && !due(held, stamp, now()))
+				return held.key;
 			// Another request may have started a resolve while the stamp was read.
 			if (pending) return pending;
 			pending = renew().finally(() => {
@@ -179,7 +185,7 @@ function renewingKey(
 			return pending;
 		},
 		refused() {
-			refusedSince = true;
+			refusals += 1;
 			toldRefused?.();
 		},
 	};
@@ -260,8 +266,12 @@ export const NO_TOKEN_COMMAND =
  * named wrongly is mended in the config alone, whether it failed or
  * printed something else. A refusal that lands while a kept command
  * runs lets it go all the same, since the key refused was that
- * command's too. A command told as the host started is the host's
- * until it restarts, refused or not.
+ * command's too. A kept command that fails is let go as well: it
+ * brings no key the gateway could refuse, so nothing else would
+ * send the host to its config. A refusal says no key, so one that
+ * comes late, of a key an earlier command printed, lets the command
+ * kept since go too, at the cost of one more run. A command told as
+ * the host started is the host's until it restarts, refused or not.
  */
 function resolverOf(
 	started: ToldCommand,
@@ -270,13 +280,15 @@ function resolverOf(
 	refusedLate: (() => void) | undefined,
 ): { readonly resolve: ResolveKey; readonly refused: () => void } {
 	let told = started;
-	const toldAtStart = started.command?.[0] !== undefined;
+	// Whether the host is told its command late: it started told
+	// none, and has a config to ask.
+	const late = started.command?.[0] === undefined && toldNow !== undefined;
 	// Whether the command is the host's for now: one told as it
 	// started, or one told since that has printed a key the gateway
-	// hasn't refused.
-	let kept = toldAtStart || toldNow === undefined;
+	// hasn't refused and hasn't failed since.
+	let kept = !late;
 	const refused = () => {
-		if (toldAtStart || toldNow === undefined || !kept) return;
+		if (!late || !kept) return;
 		kept = false;
 		refusedLate?.();
 	};
@@ -294,7 +306,13 @@ function resolverOf(
 			const why = `the host's environment holds no key and ${told.untold ?? NO_TOKEN_COMMAND}; once tokenCommand there names the launcher's command that prints the key, as the list of its words, ${mend}`;
 			throw new Error(`${UNRESOLVED}: ${why}`);
 		}
-		const key = await printedBy(program, words, withinMs, asking);
+		let key: string;
+		try {
+			key = await printedBy(program, words, withinMs, late);
+		} catch (error) {
+			if (late) kept = false;
+			throw error;
+		}
 		if (asking) kept = true;
 		return key;
 	};
@@ -303,8 +321,8 @@ function resolverOf(
 
 /**
  * The key `program` prints, run with `words` by no shell. A key is
- * one word of plain characters, so what holds a blank, a second line
- * or a character no plain line has ({@link NOT_PLAIN}) is no key: a
+ * one word of plain ASCII characters ({@link ONE_WORD}), so what
+ * holds a blank, a second line or any other character is no key: a
  * request would carry it in a header its sender refuses before the
  * gateway is asked, and no refusal would let the command go.
  * `readAgain` says the config is read again at the next resolve, for
@@ -323,7 +341,7 @@ function printedBy(
 			{ timeout: withinMs, encoding: "utf8" },
 			(error, stdout, stderr) => {
 				const key = stdout.trim();
-				const more = /\s/u.test(key) || NOT_PLAIN.test(key);
+				const more = key !== "" && !ONE_WORD.test(key);
 				if (error || !key || more) {
 					const why = whyNoKey([program, ...words], stderr, error, {
 						withinMs,
@@ -344,6 +362,12 @@ const UNRESOLVED = "Gateway key could not be resolved";
 
 /** The longest line of a command's own that a request's failure carries. */
 const SAID_AT_MOST = 200;
+
+/**
+ * What a key is: one word of ASCII's printing characters, which is
+ * all a request's header carries whole.
+ */
+const ONE_WORD = /^[!-~]+$/u;
 
 /**
  * A character no plain line has: a control, a format character such
@@ -389,9 +413,10 @@ function lastSaid(
  * setting that names it, never its other words, which a request's
  * failure would carry to where a model reads them. `readAgain` says
  * the config is read again at the next resolve, so a program's name
- * mended there needs no restart. `more` says it ended well and
- * printed more than a key is: a blank, a second line or a character
- * no plain line has.
+ * mended there needs no restart. `more` says it printed more than a
+ * key is: a blank, a second line or a character that isn't plain
+ * ASCII. Where it ended well, that is said before any line of its
+ * own, which follows as its last.
  */
 function whyNoKey(
 	command: readonly string[],
@@ -416,14 +441,15 @@ function whyNoKey(
 	// one it stops for printing past what is read isn't, and says its
 	// own code (gateway-key-command.test.ts holds both).
 	const ranLong = error?.killed === true;
-	if (typeof said === "string" && !ranLong)
+	const printedMore = more && !error;
+	if (typeof said === "string" && !ranLong && !printedMore)
 		return `the launcher's command said: ${said}`;
 	const ended = ranLong
 		? `was stopped after ${withinMs / 1000} seconds`
 		: error
 			? `ended ${error.code ?? error.signal ?? "badly"}`
 			: more
-				? "printed more than a key, which is one word of plain characters,"
+				? "printed more than a key, which is one word of plain ASCII characters,"
 				: "printed no key";
 	const why =
 		said === undefined

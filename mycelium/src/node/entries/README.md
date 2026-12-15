@@ -21,8 +21,10 @@ What `../entries.rs` keeps apart from itself, each a module of it:
   machine, and read by this machine's reader; one the record shows
   on another machine is asked of that machine as the session that
   asks, and judged there. An asker no session is proved for is
-  refused, saying who is read what. This is of the node alone: no
-  link's end and no tool asks so yet.
+  refused, saying who is read what. A session proved at the worker
+  socket, by the hold its process runs in (`../worker/entries.rs`),
+  is answered the same. No link's end asks so, and no tool does
+  yet.
 - `carried.rs`: a follow that stands, held to its session's own
   machine. Once the node has said `Quiet` such a follow asks the
   record whether its session runs on another machine now, by the

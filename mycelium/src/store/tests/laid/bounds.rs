@@ -1,6 +1,5 @@
 //! What bounds a file another account laid, past whom it speaks as, and
-//! what becomes of the copies: the second council's findings on the
-//! close (6 December 2026). A laid file is held to a stamp a tidy
+//! what becomes of the copies. A laid file is held to a stamp a tidy
 //! reads, to a size, to its session's own quest where it invites and
 //! to a name no session elsewhere has; one that can't be opened, kept
 //! or judged is never taken; and the copies go hourly, with the folder
@@ -232,9 +231,9 @@ fn an_invite_is_taken_to_a_quest_either_session_of_its_senders_names() {
 
 /// A session elsewhere answers to 64 of the addresses it lists: the
 /// first, and of the rest those it lists last, as a worker's gate
-/// holds them (`forage::judged_by`). Until 11 December 2026 the
-/// first 64 were read, so the newest of one that listed more spoke
-/// for a session here that listed it too.
+/// holds them (`forage::judged_by`). Were the first 64 read, the
+/// newest of one that lists more would speak for a session here
+/// that lists it too.
 #[test]
 fn a_name_a_session_elsewhere_lists_past_its_first_64_speaks_for_none_here() {
     let (_dir, store, messages, _own) = worker_store();

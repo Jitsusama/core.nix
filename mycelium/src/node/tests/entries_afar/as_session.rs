@@ -63,7 +63,9 @@ fn booked(node: &Shared<Memory>, relayed: Option<&str>, asker: Option<&str>) {
 }
 
 /// Keeps in `node`'s book of starts that the hold `held` here
-/// began as [`booked`] says of [`HOLD`].
+/// began as [`booked`] says of [`HOLD`]. A start relayed here is
+/// kept as one taken as its maker's, the person's: of an agent's
+/// relay the book reads no word of who asked.
 pub(in crate::node::tests) fn booked_as(
     node: &Shared<Memory>,
     held: &str,
@@ -75,7 +77,12 @@ pub(in crate::node::tests) fn booked_as(
     if let Some(asker) = asker {
         who["asker"] = json!(asker);
     }
-    let mut line = json!({"at": at, "by": {"Agent": "strict"}, "started_by": "4UHC5Q",
+    let by = if relayed.is_some() {
+        json!("Person")
+    } else {
+        json!({"Agent": "strict"})
+    };
+    let mut line = json!({"at": at, "by": by, "started_by": "4UHC5Q",
                           "program": "pi", "asked": who});
     if let Some(relayed) = relayed {
         line["relayed_from"] = json!(relayed);

@@ -313,6 +313,21 @@ function fallsOn(way, cols, at) {
     }
 }
 
+// Set off again on a window's side the other way along it from the way she was drawn
+// climbing (`at.facing`), she turns about there before she climbs, through her front with
+// her feet to the window (MarginCatPosed.js's ends()): she was mirrored head for tail in
+// the one frame (Joel, 2026-12-15: "profiles for walking up and down the screens from
+// various mirrored positions and that it looks natural"). `from` is the first leg she
+// sets off on.
+function turnsBack(way, from, at) {
+    const first = way.legs[from];
+    if (first?.kind === "climbs" && first.turn && first.facing === -at.facing) {
+        way.legs.splice(from, 0, { kind: "holds", from: first.from, to: first.from,
+            facing: first.facing, turn: first.turn, name: "turns", pose: Ways.HOLDS.turns,
+            ms: MarginCat.TURNS, ease: null });
+    }
+}
+
 // From wherever it is on a way, onto something that holds it on
 // `cols`: fallen from a row closed under it, or shoved clear of a
 // window grown into it, then, in the air, a grab at an edge in reach or

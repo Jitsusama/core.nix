@@ -20,9 +20,13 @@
 //! first is what whoever finds two windows moved for one press has to
 //! go on. It says passed, not taken, since a window that hung up may
 //! have read none of it. One that hung up and couldn't be asked
-//! whether it runs, for a reason of the daemon's own, is a warning
-//! with that reason, paced by its kind: the show is then answered as
+//! whether it runs, for a reason that isn't its socket saying it
+//! ended, is a warning with that reason: the show is then answered as
 //! one whose window runs on, and nothing else would name the fault.
+//! Each reason is paced as a kind of its own. A window can cause one
+//! itself, by shutting its socket's name to the daemon, and paced
+//! with the rest that would hold back a fault of the daemon's own,
+//! whose reason is in the line left unsaid.
 //!
 //! And of its own start, once, where the daemon itself reads as a
 //! session's: every show it passes on is then refused by its window,
@@ -67,7 +71,19 @@ pub fn over(journal: &Journal, asked: &Value, process: u32, how: Ended) {
 /// `asked` and couldn't be asked a hello, for `why`.
 pub fn unasked(journal: &Journal, asked: &Value, process: u32, why: &io::Error) {
     let line = couldnt_ask(asked, process, why);
-    journal.say(WARNING, "a hello that couldn't be asked", line);
+    journal.say(WARNING, &unasked_as(why), line);
+}
+
+/// The kind a hello that couldn't be asked for `why` is paced as: one
+/// to each reason the system tells apart, so no reason holds back
+/// another's line. The journal's pace bounds how many it tells apart.
+#[must_use]
+pub fn unasked_as(why: &io::Error) -> String {
+    format!(
+        "a hello that couldn't be asked, {:?}, {:?}",
+        why.kind(),
+        why.raw_os_error()
+    )
 }
 
 /// What the journal is told of the window of `process`, which hung up
@@ -394,6 +410,26 @@ mod tests {
                 "and what comes of the show: {line}"
             );
         }
+    }
+
+    #[test]
+    fn a_hello_unasked_for_another_reason_is_paced_apart() {
+        // A window can shut its own socket's name to the daemon, once
+        // a minute if it likes; the daemon out of files is another
+        // matter, and its reason is in the line that would go unsaid.
+        let shut_out = io::Error::from_raw_os_error(libc::EACCES);
+        let out_of_files = io::Error::from_raw_os_error(libc::EMFILE);
+
+        assert_ne!(
+            unasked_as(&shut_out),
+            unasked_as(&out_of_files),
+            "two reasons are paced as one kind, so either holds the other's line back"
+        );
+        assert_eq!(
+            unasked_as(&shut_out),
+            unasked_as(&io::Error::from_raw_os_error(libc::EACCES)),
+            "one reason is paced as two kinds, so each of its lines is said"
+        );
     }
 
     #[test]

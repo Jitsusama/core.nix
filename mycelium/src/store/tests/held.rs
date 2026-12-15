@@ -98,18 +98,13 @@ fn held_since(nth: usize) -> String {
 const UNLISTED: &str = "the messages of the hour the record of what was held back from kestrel \
                         was kept against can't all be listed, so the ";
 
-// Council 000135, three readers, on the hour kept by what isn't
-// held: such a record reads only against the store's listing, and
-// a listing that failed read as an empty one. The record then
-// answered as held nothing it didn't name, with not a word said,
-// and the next keep wrote that over it: an hour of lines held
-// back, judged again by no link after. One read so stands, said.
-// Council 000139, three readers: a keep refused until the listing
-// mends loses what its link holds where the link ends first, and
-// waits for good on a fault that stays. A keep made meanwhile
-// only names what its link holds beside the record, which needs
-// no listing. The messages folder taken away is such a fault,
-// where it read as an empty one too (two readers).
+// A record kept by what isn't held reads only against the store's
+// listing of its hour. Where the messages folder is taken away
+// that listing fails: the read answers none and says so, the
+// record's hour stands as it was written, and a keep made
+// meanwhile is kept, naming what its link holds beside it, which
+// needs no listing. With the folder back, the next read answers
+// what the record held and what the link held since.
 #[test]
 fn a_record_whose_hours_messages_cant_be_listed_stands_until_it_is_read() {
     let (_dir, store, claims, messages) = kept();
@@ -146,12 +141,11 @@ fn a_record_whose_hours_messages_cant_be_listed_stands_until_it_is_read() {
     );
 }
 
-// Council 000139, four readers: the link that read short holds
-// none of what it wasn't answered, so each keep it makes for as
-// long as it stands must carry what the record held, not only the
-// first that can list the hour; and that must end once a link
-// reads the record whole and holds it itself, or nothing could
-// leave the record within its week.
+// A link that read the record short of its hour holds none of
+// what it wasn't answered, and each keep made after carries what
+// the record held, the second as the first. Once a read answers
+// the record whole, a keep writes what its link holds alone;
+// were it to carry the record still, nothing could leave it.
 #[test]
 fn what_a_record_read_late_held_rides_each_keep_until_a_link_reads_it_whole() {
     let (_dir, store, claims, messages) = kept();
@@ -185,10 +179,10 @@ fn what_a_record_read_late_held_rides_each_keep_until_a_link_reads_it_whole() {
     );
 }
 
-// Council 000139, test-skeptic: the read short of its hour was
-// proved only where it answered none. One short of a day's folder
-// answers what the record names and what was listed of the rest,
-// says how many with the folder that wasn't listed, and stands.
+// A record read short of one day's folder answers what it names
+// and what was listed of the rest, says how many those are and
+// which folder wasn't listed, and leaves it as written: with the
+// folder listed, the next read answers the one of that folder too.
 #[test]
 fn a_record_read_short_of_one_folder_answers_what_it_names_and_what_was_listed() {
     if rustix::process::geteuid().is_root() {
@@ -234,11 +228,11 @@ fn a_record_read_short_of_one_folder_answers_what_it_names_and_what_was_listed()
     );
 }
 
-// Council 000139, three readers: a record whose own file can't be
-// opened, for a want of descriptors or a mode that may lift, was
-// taken as empty and written over by the next keep, as one that
-// parses as none is. It stands, said, and a keep writes nothing
-// over what it can't read.
+// A record whose own file can't be opened, as under a mode that
+// may lift, stands: the read answers none of it and says so, and
+// a keep fails, writing nothing over what it can't read. Once it
+// opens a keep is kept, and the next read answers what the record
+// held and what the link held since.
 #[test]
 fn a_record_whose_file_cant_be_opened_stands_until_it_can() {
     if rustix::process::geteuid().is_root() {
@@ -279,10 +273,10 @@ fn a_record_whose_file_cant_be_opened_stands_until_it_can() {
     );
 }
 
-// Council 000139, two readers: a record that stood unread and has
-// come to read as no record by the keep holds nothing to keep, so
-// the keep writes over it, and that was said nowhere, the log left
-// holding only that the record stood.
+// A record that stood unread and reads as no record by the time
+// of a keep is written over by it, the record then holding what
+// its link does, and the one line said then says that the record
+// is none any more.
 #[test]
 fn a_record_that_stood_and_reads_as_none_by_the_keep_is_said_and_written_over() {
     let (_dir, store, claims, messages) = kept();
@@ -312,11 +306,11 @@ fn a_record_that_stood_and_reads_as_none_by_the_keep_is_said_and_written_over() 
     );
 }
 
-// The same council: a keep lists the hour too, and one that
-// lists short of a folder would write as not held only what it
-// listed, so whatever that folder holds that isn't held back is
-// answered as held by the read after. A keep whose listing fails
-// names each it holds.
+// A keep lists the hour too. Were one that listed short of a
+// folder to write as not held only what it listed, whatever that
+// folder holds that isn't held back would be answered as held by
+// the read after. A keep whose listing fails names each it holds:
+// the read after answers those and no more.
 #[test]
 fn a_keep_whose_listing_fails_names_each_it_holds() {
     if rustix::process::geteuid().is_root() {
@@ -350,11 +344,9 @@ fn a_keep_whose_listing_fails_names_each_it_holds() {
     );
 }
 
-// The same council, four readers: what is older than the hour
-// lies in a file of its own, and where that couldn't be read the
-// hour's record went with it, taken as empty in a line that named
-// neither file. The hour is read without it, and the line says
-// which file it is.
+// What is older than the hour lies in a file of its own. Where
+// that file can't be read the hour's record is read whole without
+// it, and the one line said names the file that can't be.
 #[test]
 fn what_is_older_that_cant_be_read_takes_none_of_the_hour_with_it() {
     let (_dir, store, claims, _messages) = kept();
@@ -377,10 +369,11 @@ fn what_is_older_that_cant_be_read_takes_none_of_the_hour_with_it() {
     );
 }
 
-// The same council, three readers: a record that parses and is
-// of neither shape was said in the words of a reader that tries
-// both, that it matched no variant, which names nothing to mend.
-// It is said by what is wrong with the shape it nearest is.
+// A record that parses and is of neither shape holds none, and
+// is said by what is wrong with the shape it nearest is: the word
+// it has too many, or the number it is. The words of a reader
+// that tries both shapes, that it matched no variant, would name
+// nothing to mend.
 #[test]
 fn a_record_of_neither_shape_is_said_by_what_is_wrong_with_it() {
     let (_dir, store, claims, _messages) = kept();
@@ -406,13 +399,14 @@ fn a_record_of_neither_shape_is_said_by_what_is_wrong_with_it() {
     );
 }
 
-// Council 000140, three readers: the file of what is older than
-// the hour held the same fault the record beside it was mended
-// for. One that couldn't be opened for a cause that may pass, a
-// want of descriptors as a node opens its links, was taken as
-// none, and the next keep wrote over it: what was held back from
-// before the hour, up to a week of it, judged again by no link.
-// It stands with its record, said, until a keep can read it.
+// The file of what is older than the hour stands with its record
+// where it can't be opened, as under a mode that may lift: the
+// read answers the hour's and says that its record stands until
+// what is older is read, and a keep made meanwhile is kept,
+// writing nothing over that file and naming what its link holds
+// beside what the record held. Once it opens a keep is kept, and
+// the next read answers the hour's, what is older and what the
+// link held since.
 #[test]
 fn a_file_of_what_is_older_that_cant_be_opened_stands_with_its_record() {
     if rustix::process::geteuid().is_root() {
@@ -463,13 +457,11 @@ fn a_file_of_what_is_older_that_cant_be_opened_stands_with_its_record() {
     );
 }
 
-// Council 000140, four readers: a keep whose own listing fails
-// names each message it holds, which is the megabytes a minute
-// the hour's record was shaped to end, and no line said a listing
-// had failed or which folder. It is said, once until a keep can
-// list again. Each keep here lists for itself, ten seconds past
-// the one before (council 000142: two that share one listing ask
-// nothing of the once).
+// A keep whose own listing fails says so, and which folder wasn't
+// listed, once until a keep can list again, whichever machine it
+// keeps for. Each keep here lists for itself, made eleven seconds
+// after the one before: two that shared one listing would ask
+// nothing of the once.
 #[tokio::test(start_paused = true)]
 async fn a_keep_whose_listing_fails_says_so_once_until_a_keep_lists_again() {
     if rustix::process::geteuid().is_root() {
@@ -515,11 +507,11 @@ async fn a_keep_whose_listing_fails_says_so_once_until_a_keep_lists_again() {
     );
 }
 
-// Council 000135: a node taken back to a build from before the
-// hour's record and forward again holds a list of ids with a file
-// of what is older left beside it from before. Pinned as main
-// reads it: the list is the whole of the record, the file beside
-// it read by none, and the next keep writes that file over.
+// A list of ids with a file of what is older left beside it, as
+// a node taken back to a build from before the hour's record and
+// forward again would hold. A pin: the list is the whole of the
+// record, the file beside it is read by none, and the next keep
+// writes that file over.
 #[test]
 fn a_file_of_what_is_older_left_beside_an_older_builds_list_is_read_by_none() {
     let (_dir, store, claims, _messages) = kept();
@@ -546,10 +538,10 @@ fn a_file_of_what_is_older_left_beside_an_older_builds_list_is_read_by_none() {
     );
 }
 
-// The same council: a record that names none as not held holds
-// all the store holds of its hour, and one with no such list
-// holds only what it names. Pinned as main reads the two, with
-// nothing said of either.
+// A record that names none as not held holds all the store holds
+// of its hour, and one with no such list holds only what it
+// names, here none. A pin of the two, with nothing said of
+// either.
 #[test]
 fn a_record_naming_none_unheld_holds_its_hour_and_one_with_no_such_list_none_of_it() {
     let (_dir, store, claims, _messages) = kept();
@@ -570,13 +562,12 @@ fn a_record_naming_none_unheld_holds_its_hour_and_one_with_no_such_list_none_of_
     assert!(said.is_empty(), "and nothing is said of either: {said:?}");
 }
 
-// Council 000140, test-skeptic: #1751's tests make one keep
-// while the hour stays unlisted, so a keep that took the record
-// as read by then, and let the keep after write over it, passed
-// them. Pinned as main keeps: each keep made meanwhile names what
-// its link holds then beside the record, which stands, and what
-// a keep before it named stays named, the second here holding
-// none of the first's (council 000142).
+// A pin of two keeps made while the hour stays unlisted: each
+// names what its link holds then beside the record, which stands,
+// and what the keep before it named stays named, the second here
+// holding none of the first's. Were a keep to take the record as
+// read by then and let the keep after write over it, the next
+// read would answer less.
 #[test]
 fn each_keep_made_while_the_hour_stays_unlisted_names_what_its_link_holds_then() {
     let (_dir, store, claims, messages) = kept();

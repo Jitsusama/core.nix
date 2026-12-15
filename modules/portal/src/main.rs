@@ -400,7 +400,11 @@ fn open(
     // And how its window stands is said to each program that asks,
     // at a socket that takes a show as its door does.
     let terminal = served::terminal(std::env::var("KITTY_PID").ok());
-    shows.serves(Served::open(runtime.as_deref(), terminal).taking(knock.clone()));
+    // One begun on a cell's address says which before its window
+    // runs, so a show of that cell is asked of this window first.
+    let served = Served::open(runtime.as_deref(), terminal);
+    let served = served.begun_on(asked.cell.as_deref());
+    shows.serves(served.taking(knock.clone()));
     let _door = Door::open(runtime.as_deref(), knock);
     let hears = || {
         let watch = tell.clone();
