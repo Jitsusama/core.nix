@@ -1652,12 +1652,17 @@ Singleton {
             unhosted(Viewers.rowSaid(lost.id, reopenRows[lost.id]), "opening");
         if (may !== "begins")
             return;
+        // Where sessions are held and an Ostiole is installed it is begun
+        // with no window of its own and shown in an ostiole once it runs
+        // (rowReopened); else in a window of its own, as it was.
         lookFor([lost.cwd], there => {
             root.lookedFor(lost.id);
-            if (there[0])
-                reopened(lost, lost.cwd);
-            else
+            if (!there[0])
                 gone?.(lost.cwd, "");
+            else if (root.holds && portalRuns().length > 0)
+                root.rowReopened(lost);
+            else
+                reopened(lost, lost.cwd);
         });
     }
 
@@ -2131,6 +2136,7 @@ Singleton {
     onRunningChanged: {
         root.begunAt = Reopening.seenRunning(root.begunAt, root.running,
             owner => Places.hostSays(owner, root.hostList(owner)));
+        root.rowsShown();
         arranging.restart();
         root.placeOpened();
         root.viewKept();
@@ -4862,6 +4868,127 @@ Singleton {
     // machine to say so (a council, 2026-12-15).
     function ostioleSaid(did, why) {
         const words = `${did} for those his press reopens${why === "" ? "" : `: ${why}`}`;
+        console.info(`sessions: ${words}`);
+        Report.say(words);
+    }
+    // A row's own Reopen where sessions are held and an Ostiole is
+    // installed: he asked that the launcher "bring things up in ostiole
+    // instead of a new pi window" (Joel, 2026-12-14), so the session is
+    // begun held with no window of its own, as his Reopen Them All begins
+    // each (reopenedHeld), and shown in an ostiole once its pi says it
+    // runs (rowsShown). Until then it is due one, by its id, with when he
+    // pressed and where his keys were.
+    property var rowsDue: Places.byName()
+    function rowReopened(lost) {
+        root.rowsDue = Places.byName(root.rowsDue,
+            { [lost.id]: { at: Date.now(), from: root.keysAt() } });
+        root.reopenedHeld(lost, lost.cwd);
+    }
+    // Shows each one a row's Reopen began that runs by now and says its
+    // address, and lets go of each that didn't come to run for as long as
+    // one begun is taken as begun (Reopening.begunLately), said: shown
+    // whenever it came, a session his press began an hour ago would
+    // bring a window up by the shell's own hand.
+    function rowsShown() {
+        const due = root.rowsDue;
+        const ids = Object.keys(due);
+        if (ids.length === 0)
+            return;
+        const listed = owner => Places.hostSays(owner, root.hostList(owner));
+        const found = ids.map(id => Places.foundHere(id, root.running, [], listed));
+        const late = ids.filter(id => !Reopening.begunLately({ [id]: due[id].at }, id,
+            Date.now()));
+        const runs = ids.filter((id, nth) => !late.includes(id) && found[nth].as === "running"
+            && PiSource.capitals(found[nth].session.address) !== "");
+        if (runs.length + late.length === 0)
+            return;
+        root.rowsDue = Reopening.without(due, runs.concat(late));
+        for (const id of late)
+            console.info(`sessions: ${Viewers.idSaid(id, wordsShown)}, begun by its row's `
+                + "Reopen, is shown in no ostiole: its pi didn't say it runs in time");
+        for (const id of runs)
+            root.rowShown(found[ids.indexOf(id)].session, due[id].from);
+    }
+    // Shows `session`, which a row's Reopen began with no window, his
+    // keys at `from` as he pressed: in the ostiole the desk can tell among
+    // those the one address lists, one on its cell already ahead of the
+    // one he used last (Ostioles.chosen), asked by its name to show the
+    // cell (modules/portal/contract, Show), and raised once it says it
+    // does or has begun to. The window is named because the desk has
+    // tied it to one of its own by then: a show that named none could
+    // land in one no window here can be told for, and nothing would be
+    // raised. Where his keys moved since the press no ostiole is asked,
+    // since a show turns the one he may be typing in; where they moved
+    // while it was asked the one that took it is left where it is. With
+    // none open, none the desk can tell, nothing at the address, no
+    // answer in an ask's patience or a refusal, it opens as a Go To with
+    // no ostiole to turn does (openedOwn), without the focus where his
+    // keys moved, and a refusal is said with its code.
+    function rowShown(session, from) {
+        const address = PiSource.capitals(session.address);
+        const moved = () => root.keysWent(from) ? "the focus moved since the press" : "";
+        const own = why => {
+            if (why !== "")
+                root.rowSaid(`showed ${address} in no ostiole`, why);
+            root.openedOwn(session, moved());
+        };
+        if (root.windowHere(session) || moved() !== "") {
+            own("");
+            return;
+        }
+        const waits = () => root.rowSaid(`waits to show ${address}`,
+            "the one address is not answering");
+        root.ostiolesAnswer({ ask: "list", kind: "window" }, waits, answer => {
+            const unlisted = Ostioles.unlisted(answer);
+            if (answer === undefined || unlisted !== "") {
+                own(answer === undefined ? "those open were never listed"
+                    : `those open were not listed, the address saying ${unlisted}`);
+                return;
+            }
+            const one = Ostioles.chosen(Ostioles.listed(answer?.records), ostioleWindows(),
+                address);
+            if (one === null || moved() !== "") {
+                own("");
+                return;
+            }
+            const named = { ask: "show", address, window: `window:${one.pid}` };
+            root.ostiolesAnswer(named, waits, shown => {
+                const told = Ostioles.shown(shown);
+                if (told.refused !== "") {
+                    own(`the ostiole of process ${one.pid} said ${told.refused}`);
+                    return;
+                }
+                const did = `${told.state === "shown" ? "showed" : "began to show"} ${address} `
+                    + `in the ostiole in window ${one.window}`;
+                if (moved() !== "") {
+                    root.rowSaid(`${did} and left it where it is`, moved());
+                    return;
+                }
+                Niri.act({ FocusWindow: { id: one.window } });
+                root.rowSaid(`${did} and raised it`, "");
+            });
+        });
+    }
+    // Asks the one address `said` and tells `then` its answer, once: null
+    // with nothing at the address, and undefined where none came within
+    // the patience an ask of an ostiole is given (ostiolePatience).
+    // `waits` is run where the address is there and not answering
+    // (ostiolesAsked).
+    function ostiolesAnswer(said, waits, then) {
+        const asked = { over: false, waits };
+        const end = Ostioles.once(then);
+        asked.settle = answer => {
+            asked.over = true;
+            end(answer);
+        };
+        root.ostiolesAsked(said, asked);
+        ostioleLapse.createObject(root, { ask: { lapsed: () => asked.settle(undefined) } });
+    }
+    // What a row's Reopen came to in an ostiole, and why where it came
+    // to none, said to the journal whatever the reports option says, as
+    // his Reopen Them All's ends are (ostioleSaid).
+    function rowSaid(did, why) {
+        const words = `${did}, for its row's Reopen${why === "" ? "" : `: ${why}`}`;
         console.info(`sessions: ${words}`);
         Report.say(words);
     }
