@@ -1874,9 +1874,17 @@ session that node proved asked it. Where the book holds such a
 start, the pair of each one it holds is `from` and `asker`, and the
 ask is its maker's as an `EntriesFor` must be, `proven` and `made`
 and from the link's own end, this machine's reader reads the entries
-as it does for `EntriesFor`, taking a turn of the same four reads
-and eight follows, and the log says once that the machine was
-answered. Every other ask is refused and runs no reader:
+as it does for `EntriesFor`, and the log says once that the machine
+was answered. Such an ask takes a turn of four reads and eight
+follows that asks by sessions have of their own, apart from those
+of `EntriesFor`, so an agent's asks and the person's take none of
+each other's; the next past them is refused at once as
+`4 asks by sessions over links for a session's entries are being
+answered here already, the most at once: ask again once one has
+ended`, or as `8 asks by sessions over links to follow a session's
+entries are being answered here already, the most at once: ask
+without following, and follow again once one has ended`.
+Every other ask is refused and runs no reader:
 `session ASKER reads none of session SESSION's entries: MACHINE's
 node saw it begin in no hold; ask its quest for them` where that
 record gives the session no hold, as on a machine that keeps none;
