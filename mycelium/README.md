@@ -345,23 +345,30 @@ The harness mesh's messages and presence, carried between machines:
   machines' own word.
   Beside `held`, the pack's `would` says what the follower's watch
   would do by it, as `{"act": "stop", "machine": "skiff", "since":
-  "2026-12-15T12:00:00Z"}`, and nothing is done by it: it is the
-  stopping and starting of machines by demand run dry, so a day of
+  "2026-12-15T12:00:00Z"}`, and nothing is done by it: it is a dry
+  run of the stopping and starting of machines by demand, so a day of
   kept lines says what that would have done. Its `act` is `start`
   as soon as `one_more` is held, and names no machine. It is `stop`
   or `empty` only once `one_fewer` has been held of the same machine
   in every line since one read twenty minutes before or earlier:
   `stop` where the pack's emptiest, that machine, holds no session
-  in each of those lines, and `empty` where it holds some in each,
-  which would move first. Its
+  and has under one core taken in each of those lines, and `empty`
+  where it holds some in each, which would move first. Its
   `since` is the `at` of the first of those lines. A line that holds
-  nothing, holds `as_is`, names another machine, says no time or is
-  dated before the one it follows begins the twenty minutes again,
-  and so does one in which the machine holds sessions where it held
-  none, or none where it held some, so a machine just emptied is
-  quiet for twenty minutes before it would stop; until they pass,
-  as in a line with no `held`, there is no
-  `would`. One with a part this build doesn't know reads as none.
+  nothing, holds `as_is`, names another machine, says no time, is
+  dated before the one it follows or more than two and a half
+  minutes after it begins the twenty minutes again, and so does one
+  in which the machine holds sessions where it held none, or none
+  where it held some, or holds none and has a core or more taken, as
+  by a run lent to it: a machine just emptied, or just done with its
+  work, is quiet for twenty minutes before it would stop. Until
+  they pass, as in a line with no `held`, there is no `would`, so a
+  line without one says the watch holds nothing, hasn't held it long
+  enough or wasn't looking, and doesn't say which. It names one
+  machine at a time, the pack's emptiest, and says it again in each
+  line while it holds. What it says a machine holds is what the
+  follower's node knows, never the machine's own word. One with a
+  part this build doesn't know reads as none.
   A
   `pack` this build can't read, as one a later build wrote, reads as
   none, and the rest of its line stands.
