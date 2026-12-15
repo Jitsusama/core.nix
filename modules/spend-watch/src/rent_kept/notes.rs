@@ -98,35 +98,35 @@ pub(super) fn notes(
         return notes;
     };
     let seen = *seen;
-    if now - seen > UNSEEN {
+    let stale = now - seen > UNSEEN;
+    if stale {
         notes.push(format!(
             "The machines were last listed at {}, so what they cost an hour now isn't said.",
             zone.clock(seen, now)
         ));
     }
-    let unseen = uncounted.unwrap_or(Uncounted {
-        today: 0.0,
-        month: 0.0,
-    });
-    if unseen.today >= 1.0 {
+    // The minutes are counted up to the last listing while it speaks
+    // of now, and up to now once it doesn't, and say which.
+    let upto = if stale { "now" } else { "the last listing" };
+    let unseen = uncounted.unwrap_or(Uncounted { today: 0, month: 0 });
+    if unseen.today >= 1 {
         notes.push(format!(
-            "Of today up to the last listing, {} minutes lay between no two samples \
-             and count nothing.",
+            "Of today up to {upto}, {} minutes lay between no two samples and count nothing.",
             unseen.today
         ));
     }
     // The month's are said where they are more than the day's, which
     // the line above has said, and in hours once minutes are no
     // figure to read.
-    if unseen.month >= 1.0 && unseen.month > unseen.today {
-        let span = if unseen.month < 90.0 {
+    if unseen.month >= 1 && unseen.month > unseen.today {
+        let span = if unseen.month < 90 {
             format!("{} minutes", unseen.month)
         } else {
-            format!("{} hours", (unseen.month / 60.0).round())
+            // The nearest hour, a half going up.
+            format!("{} hours", (unseen.month + 30) / 60)
         };
         notes.push(format!(
-            "Of this month up to the last listing, {span} lay between no two samples and \
-             count nothing."
+            "Of this month up to {upto}, {span} lay between no two samples and count nothing."
         ));
     }
     if !short.unpriced.is_empty() {
