@@ -367,6 +367,26 @@ fn an_open_an_ask_from_outside_began_as_the_window_turns_goes_on_to_its_own_cell
     notes(&opened, &[ended, waited, ":bd 2 unlists it", chosen]);
 }
 
+// What a cell asks of him is said before who chose it, in no turn
+// as in one: the line of a cell that asks keeps the ask alone.
+#[test]
+fn a_cell_shown_from_outside_that_asks_of_him_says_its_ask_alone() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 15));
+    opened.until("ready");
+    opened.gives();
+    let mut lanes = says("NEARBY", "lanes Are Woven", "needs-you");
+    lanes["asks"] = json!("Shall I land it?");
+    node_says(&mut opened, &[lanes]);
+    opened.waits(&[]);
+    let answered = asks_outside(&mut opened, "NEARBY");
+    let opening = Ok(Ok(Came::Opening));
+    assert_eq!(answered.try_recv(), opening, "the lanes, asked for");
+    opened.hears_joined("NEARBY", "echo at NEARBY; sleep 30");
+    opened.until("at NEARBY");
+    shows_the_cell(&opened, "NEARBY");
+    notes(&opened, &["Shall I land it?", "i types to the cell"]);
+}
+
 // One ask from outside ended the window in that turn too, where the
 // cell it named couldn't be joined: the ask had taken the turn's
 // open over, and nothing was left opening once it was refused.
