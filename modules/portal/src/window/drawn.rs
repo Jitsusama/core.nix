@@ -15,12 +15,22 @@ impl<Out: Write> Window<Out> {
     /// nothing typed, as it is after any cell opens. Where he has
     /// pressed Escape at the empty screen meanwhile the keys are his
     /// already, and nothing is held.
+    ///
+    /// What a wait kept of his typing goes to the join made again
+    /// as that first shows something (`rejoined/kept.rs`), and
+    /// not at the window's next look at its wait, a second on.
     pub(super) fn first_drawn(&mut self, said: &Said) {
-        if self.unread && matches!(said, Said::Wakeup) && self.joined.shows() {
+        if !matches!(said, Said::Wakeup) {
+            return;
+        }
+        if self.unread && self.joined.shows() {
             self.unread = false;
             self.modes.opened_unnamed(Instant::now());
             // Until now the line said that nothing typed was kept.
             self.says_its_ask();
+        }
+        if !self.keeps_typed() {
+            self.sends_kept();
         }
     }
 }
