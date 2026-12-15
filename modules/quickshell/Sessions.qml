@@ -4745,7 +4745,7 @@ Singleton {
         }
         if (portalsDue.length > 0 && portalsBack(root.reopening?.placed ?? []) > 0)
             return;
-        const asked = { at: Date.now(), from: root.keysIn(), opened: false, came: null,
+        const asked = { at: Date.now(), from: root.keysAt(), opened: false, came: null,
             had: Object.keys(Niri.windows) };
         ostioleComing = asked;
         const settle = Ostioles.once(answer => root.ostioleSettled(asked, answer));
@@ -4758,7 +4758,7 @@ Singleton {
     function ostioleSettled(asked, answer) {
         const said = "for those his press reopens";
         const moved = answer === undefined ? "those open were never listed"
-            : root.keysMoved(asked.from) ? "the focus moved since the press" : "";
+            : root.keysWent(asked.from) ? "the focus moved since the press" : "";
         const one = answer === undefined ? null
             : Ostioles.chosen(Ostioles.listed(answer?.records), ostioleWindows(), null);
         const runs = portalRuns();
