@@ -2255,10 +2255,11 @@ that made both tells the made machine it goes to of that carry over
 another link, and an ask could come before that word. Then the made
 machine's end of the link between them, once (`Weigh`, A Link): on
 anything but `"Weighed"` within ten seconds the carry is refused,
-`ADDRESS isn't carried to ROOM, and still runs here: ROOM was asked
+`ADDRESS isn't carried to ROOM, and still runs on NAME: ROOM was asked
 first whether it would let its arrival, and didn't say it would: WHY`,
-WHY being the made machine's own words, that no link reaches it, or that
-its link is too old to carry the ask. It is asked once a carry and never
+NAME being the machine the session runs on and WHY the made machine's
+own words, that no link reaches it, or that its link is too old to
+carry the ask. It is asked once a carry and never
 again of itself. The ask is made with no carry's lock held, so no other
 carry on the machine waits behind a made machine that answers nothing,
 and the ten seconds are over the whole of it, the dial of a link let
@@ -2266,7 +2267,7 @@ rest among them. With the yes the carry is judged again from its
 beginning, as any carry asked then would be, and the yes lets that
 one carry alone: where the carry judged again is of another
 session, made machine, quest, asker or reason it is refused, `ADDRESS
-isn't carried to ROOM, and still runs here: ROOM was asked first whether
+isn't carried to ROOM, and still runs on NAME: ROOM was asked first whether
 it would let its arrival, and by its answer the carry that would be
 made was another than the one it was asked of, so its yes isn't
 taken for this one; a carry asked anew asks it anew`. A yes

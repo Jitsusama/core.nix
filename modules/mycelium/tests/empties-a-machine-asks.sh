@@ -258,4 +258,82 @@ ends 77 "dry onto a machine saying a carry lays no tree"
 closes "$lays_none $would_refuse" "dry onto a machine saying a carry lays no tree"
 asked_nothing "dry onto a machine saying a carry lays no tree"
 
+# Named a file of whom the person typed to inside the day, the program
+# reads that from the file alone: a session it names is passed over
+# whatever its presence says, in any case of its letters, and one it
+# doesn't name is asked though its presence says it was spoken to
+# lately, at no time that reads, or never.
+# The file holds these lines: the time it was read, then an address each.
+typed() {
+	printf '%s\n' "$@" >"$WORK/typed"
+}
+read_now=$(date -u +%Y-%m-%dT%H:%M:%S.250Z)
+fresh
+typed "$read_now" tern Skiff
+listing "$free"
+run --only skiff --typed-to "$WORK/typed"
+ends 0 "named in the list of whom the person typed to"
+says "passes over skiff: the person spoke to it inside a day" \
+	"named in the list of whom the person typed to"
+says "by $WORK/typed of $read_now the person typed in a day to: TERN SKIFF" \
+	"named in the list of whom the person typed to"
+asked_nothing "named in the list of whom the person typed to"
+# CASE, then what skiff's presence says, and the words asked with.
+unnamed() {
+	local it
+	fresh
+	typed "$read_now" "${@:4}"
+	it=$(session skiff kestrel Q-ONE "{\"presence\":$2}")
+	listing "$it"
+	run "$3" --typed-to "$WORK/typed"
+	ends 0 "$1"
+	says "moved skiff to osprey" "$1"
+}
+unnamed "spoken to lately by its presence, and not in the list" \
+	"{\"spoken_at\":\"$lately\"}" --all tern
+unnamed "spoken to at no time that reads, and not in the list" '{"spoken_at":"lately"}' --all tern
+unnamed "driven and saying no time, with a list of nobody" '{"driven":true}' --all
+says "the person typed in a day to: nobody" "driven and saying no time, with a list of nobody"
+
+# A file that can't be read, opens with no time in UTC, was read in a
+# time to come or over six hours ago, or holds a line that is no
+# address, is asked wrongly: the run ends 64 and asks the node
+# nothing, dry or not, so a broken file never reads as nobody.
+opens="empties-a-machine: --typed-to wants the time it was read, then an address a line;"
+# CASE and what it says of the file, then the file's lines; none for no file.
+mistyped() {
+	fresh
+	if (($# > 2)); then
+		typed "${@:3}"
+	fi
+	listing "$free"
+	run --all --dry --typed-to "$WORK/typed"
+	ends 64 "$1"
+	grep -qxF "$opens $WORK/typed $2" "$WORK/err" || fail "$1: it isn't told «$2»"
+	[[ ! -e "$WORK/calls" ]] || fail "$1: the node was asked"
+}
+ahead=$(date -u -d '1 hour' +%Y-%m-%dT%H:%M:%SZ)
+old=$(date -u -d '6 hours ago 1 minute ago' +%Y-%m-%dT%H:%M:%SZ)
+no_time="opens with no time in UTC, as 2026-01-02T03:04:05Z"
+mistyped "a list that is no file" "is no file that can be read"
+mistyped "a list opening with an empty line" "$no_time" ""
+mistyped "a list opening with an address" "$no_time" skiff
+mistyped "a list read at a time not in UTC" "$no_time" "${read_now%Z}+00:00"
+mistyped "a list read at no day there is" "$no_time" "2026-02-31T03:04:05Z"
+mistyped "a list read in a time to come" "says it was read at $ahead, which is yet to come" \
+	"$ahead"
+mistyped "a list read over six hours ago" \
+	"was read at $old, over six hours ago; read it again" "$old" skiff
+mistyped "a list holding two addresses on a line" "holds a line that is no address" \
+	"$read_now" "skiff tern"
+mistyped "a list holding an empty line" "holds a line that is no address" "$read_now" "" skiff
+# One read inside six hours is taken.
+inside=$(date -u -d '5 hours ago 59 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
+fresh
+typed "$inside" tern
+listing "$free"
+run --all --typed-to "$WORK/typed"
+ends 0 "a list read inside six hours"
+says "moved skiff to osprey" "a list read inside six hours"
+
 echo "empties-a-machine-asks: every case held"

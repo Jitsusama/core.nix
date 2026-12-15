@@ -54,6 +54,17 @@ that can't be read, or that it answers with no list in it, ends the run at
   inside a day.** When they spoke is a presence's own word, which only a
   newer build says, so `--all` passes over a session they wrote in that
   says no time; `--only` still moves one it names.
+- **Named a file of whom the person typed to, it reads that alone.**
+  `--typed-to FILE` names a file whose first line is the second it was
+  read from the person's keys, a time in UTC, and whose every line after
+  is an address they typed to inside the day. A session it names is passed
+  over, in any case of its letters; one it doesn't name is asked whatever
+  its presence says of when it was spoken to, since that word is its
+  harness's reading and not their keys. A file that can't be read, opens
+  with no such time, was read in a time to come or over six hours ago, or
+  holds a line that is no address ends the run at 64 with nothing asked,
+  dry or not, so a broken file never reads as their typing to nobody. The
+  run's second line says the file, its time and whom it names.
 - **It asks no session a third time inside an hour**, by the askings it
   keeps in its state folder; a later run asks one passed over.
 - **It asks a carry again for one refusal only.** The machine left may hear

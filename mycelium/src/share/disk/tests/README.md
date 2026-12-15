@@ -9,7 +9,8 @@ area, each a module of that `tests`:
   that keeps the file's own; and in any other folder, at the mode
   given. Where a system refuses the bit that passes a folder's group
   on, as a build's sandbox does, a case that needs it says that it
-  judged nothing.
+  judged nothing, and the rule itself is held with no folder, by a
+  case over a table of folders' modes and files'.
 - `locked.rs`: the lock a node holds on a quest while it writes a file
   of its record, which `../../lock.rs` keeps and the disk's writes
   take. What its record says, which lock met under its name is taken
