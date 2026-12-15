@@ -11,8 +11,10 @@
 //!
 //! Nothing is drawn while it waits and no key is read: the line it
 //! says is written where the portal was typed, and Ctrl+C ends it as
-//! it ends any program there. A portal not asked to wait ends as it
-//! always has.
+//! it ends any program there. Its doors are open all the while, and
+//! a show asked at one is kept for the window that opens once the
+//! cell is there, which answers it then or finds it asked too long
+//! ago to. A portal not asked to wait ends as it always has.
 //!
 //! A cell named whose session ended for good is never coming, and a
 //! portal kept from before a boot is opened again on its cell
@@ -140,7 +142,11 @@ fn coming(
 /// watch of the sessions that ended for good, which `told` hears
 /// too, and `sessions` lists the node's sessions, as the wait
 /// begins, as an end is said, and as a cell moves while `coming`
-/// says a session of the name may be refused.
+/// says a session of the name may be refused. A show asked of it
+/// from outside in that wait is handed to `kept` once what it
+/// waits on is there, the first asked first and each with its
+/// answer still to give; a wait that fails keeps none, so each
+/// caller is told at once that its ask was let go.
 ///
 /// # Errors
 ///
@@ -151,7 +157,7 @@ pub fn held(
     (waits, named): (bool, Option<&str>),
     mut watched: impl FnMut() -> Result<Held, Failure>,
     told: &Receiver<Told>,
-    _kept: impl FnMut(Asked),
+    kept: impl FnMut(Asked),
     mut says: impl FnMut(&str),
     pause: impl Fn(),
     (ends, sessions): (
@@ -185,10 +191,16 @@ pub fn held(
         }
         None => "no session is here yet: waiting for one · Ctrl+C leaves".to_owned(),
     });
+    let mut shows = Vec::new();
     loop {
         // Each watch says every change, and nothing ends either
         // while the portal runs.
         let ended = match told.recv() {
+            // A show asked from outside is the window's to answer.
+            Ok(Told::Outside(asked)) => {
+                shows.push(asked);
+                continue;
+            }
             Ok(Told::Node(Heard::Answer(answer))) => {
                 drop(held.took(&answer));
                 false
@@ -207,6 +219,7 @@ pub fn held(
             returns = coming(named, ends.as_ref(), &sessions)?;
         }
     }
+    shows.into_iter().for_each(kept);
     Ok(held)
 }
 

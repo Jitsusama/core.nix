@@ -410,6 +410,7 @@ fn open(
     let waiting = |words: &str| drop(context.tell("pending", "muted", words));
     let waits = (asked.waits, asked.cell.as_deref());
     let pause = || std::thread::sleep(coming::AGAIN);
+    // A show asked in the wait is told again, for its window to hear.
     let held = coming::held(waits, watched, told, knock, waiting, pause, gone)?;
     let says = tell.clone();
     node::talks(&node, move |heard| {
