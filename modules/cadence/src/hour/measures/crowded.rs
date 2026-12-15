@@ -60,7 +60,13 @@
 //! wrong, not a build old (round 000494, F7, F13). That last is a
 //! known wrong: a machine just stopped, noted by a node whose clock
 //! is over ten minutes fast, is counted on what a link carried
-//! before the stop until the hour passes the stamp (F1).
+//! before the stop, for as long as that carry is within the hour
+//! and the hour is over ten minutes short of the stamp, so an hour
+//! at most (F1; round 000502, F1, F9, F18). Its other half is left
+//! as it was: a stop stamped ahead whose own row crowds stands over
+//! every carry, and its machine reads off with no word of the
+//! stamp, on the doubt alone, since the reason given above is
+//! another build's and not a clock's (round 000502, F4).
 //!
 //! The allowance is the stop's alone, on purpose: a carry stamped a
 //! second ahead of the hour still lies under every stop, which fails
@@ -206,7 +212,13 @@ const AHEAD: i64 = AFTER;
 
 /// How many machines with room, and how many things a machine is
 /// over, a line says by name before it counts the rest.
-const MOST: usize = 3;
+const NAMED: usize = 3;
+
+/// How many letters of a thing a machine is over a line says: twice
+/// the longest a node says, `memory`. At a name's length three of
+/// them took two thirds of what its owner's ask quotes of a line,
+/// and what the line says of a stop was cut away (round 000502, F14).
+const WORD: usize = 12;
 
 impl Knows {
     fn of(row: &Crowded, now: i64) -> Self {
@@ -260,7 +272,11 @@ impl Knows {
 /// the two are one reading (round 000490, F3, F20): [`Stop::of`] asks
 /// this, so the clause is held to the weight by construction, and a
 /// break of the reading there alone changes no answer. None is no time
-/// known: none that reads, or one over [`AHEAD`] of the hour.
+/// known: none that reads, or one over [`AHEAD`] of the hour. That a
+/// stop this reads as none, whose record says a time, is one stamped
+/// ahead holds only while `near` is the one filter here: a second
+/// reason to say none would be worded as a clock's (round 000502,
+/// F11, F15).
 /// One ahead by no more than that is read as the time it says, and
 /// so stands as one said at the hour does, over every carry, none
 /// of which reads ahead of the hour: the stop is stamped by its
@@ -513,9 +529,21 @@ fn counted_as(m: &Judged) -> String {
 /// What a machine is over as its line says it: the first three of
 /// its node's words and how many more, since a row carries as many
 /// as its node sends and the line goes whole into its owner's ask.
+/// A word is made sayable first, by a name's letters and [`WORD`] of
+/// them, and one that leaves nothing, or is said already, takes no
+/// place and isn't counted: cut to three first, a row's junk hid the
+/// one word that says what the machine is over (round 000502, F2).
 fn over_as(words: &[String]) -> String {
-    let said: Vec<String> = words.iter().take(MOST).map(|word| plain(word)).collect();
-    match words.len().saturating_sub(MOST) {
+    let mut said: Vec<String> = Vec::new();
+    for word in words {
+        let word: String = plain(word).chars().take(WORD).collect();
+        if !word.is_empty() && !said.contains(&word) {
+            said.push(word);
+        }
+    }
+    let more = said.len().saturating_sub(NAMED);
+    said.truncate(NAMED);
+    match more {
         0 => said.join(", "),
         more => format!("{} and {more} more", said.join(", ")),
     }
@@ -528,13 +556,13 @@ fn over_as(words: &[String]) -> String {
 fn some_of(machines: &[String], one: &str, many: &str) -> String {
     let named = machines
         .iter()
-        .take(MOST)
+        .take(NAMED)
         .map(|name| plain(name))
         .collect::<Vec<_>>()
         .join(", ");
     match machines.len() {
         1 => format!("{named} {one}"),
-        some if some > MOST => format!("{named} and {} more {many}", some - MOST),
+        some if some > NAMED => format!("{named} and {} more {many}", some - NAMED),
         _ => format!("{named} {many}"),
     }
 }
@@ -545,10 +573,10 @@ fn some_of(machines: &[String], one: &str, many: &str) -> String {
 /// ask, so a row can't word any of it by what it calls its machine;
 /// what a row says it is over goes by the same.
 fn plain(name: &str) -> String {
-    const MOST: usize = 63;
+    const LETTERS: usize = 63;
     name.chars()
         .filter(|c| c.is_ascii_alphanumeric() || "-_.@".contains(*c))
-        .take(MOST)
+        .take(LETTERS)
         .collect()
 }
 
