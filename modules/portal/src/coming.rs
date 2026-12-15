@@ -784,7 +784,7 @@ mod tests {
         let (asked, answered) = show("GATE01");
         let gate = cell("GATE01", "π - Gate on a Room - core.nix");
         let came = Told::Node(Heard::Answer(json!({"changed": [gate]})));
-        for heard in [Told::Outside(asked), came] {
+        for heard in [Told::Outside(crate::door::Outside::Show(asked)), came] {
             tell.send(heard).expect("it's heard");
         }
         let nothing = || Ok(Held::default());

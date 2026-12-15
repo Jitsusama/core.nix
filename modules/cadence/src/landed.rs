@@ -183,8 +183,11 @@ impl<'a> Answer<'a> {
     /// naming an opener cadence doesn't know, which leaves landings
     /// unseen as a folder unread would: its id, whole, whose it was,
     /// and as `opener` what its file holds where the opener is named,
-    /// whole, be it a name or what is none. They are in the order of
-    /// their ids, as the line for a person counts its first.
+    /// whole, be it a name or what is none: whatever JSON the file
+    /// held, of any type and as large as a look's file may be, one
+    /// record a look however many there are, so a script asks its type
+    /// before it reads it as a name. They are in the order of their
+    /// ids, as the line for a person counts its first.
     /// With either not empty the rows may count more.
     /// `seen` holds each landing a session's run is counted from by his
     /// having seen it (`pieces::ended_seen`), which is in no run: its
@@ -197,7 +200,13 @@ impl<'a> Answer<'a> {
     /// session's clock's, which can run late. Neither is proof of a key
     /// of his, nor the first that the launcher wrote it: the folder is
     /// any session's to write, and the daemon that dates a look for
-    /// the launcher does for whatever asks it. It is this
+    /// the launcher does for whatever asks it. `opened` is the time of
+    /// the look given and not of the first that showed the landing:
+    /// where one the launcher dated shows it, that one is given though
+    /// a clock stamped another earlier (`Known::seen_by`), and a look
+    /// is launcher-dated only until a clock resolves it or he answers
+    /// it, so the look, its time and the span from `reached` can each
+    /// differ between two reads of one landing. It is this
     /// look's read of every session: the hour reads none of a session
     /// with work named for it, so `named_work_read` is false, always,
     /// and a run here may be of a session the card counts apart.
@@ -285,21 +294,15 @@ impl<'a> Answer<'a> {
     /// since the launcher dates a walk's Open as it does his press and
     /// the mark is a file's, which a session can write; one a
     /// session's clock dated is said as stamped by a clock that can
-    /// run late, so he doesn't take the span for when it was opened.
+    /// run late, so he doesn't take the span for when it was opened
+    /// (`Opened::opened_said`, whose words the hour's journal says too).
     fn under(&self) -> Vec<String> {
         let said = self.seen.iter().map(|one| {
-            let (named, after) = (one.look.named(), lasting(one.look.at - one.reached));
-            let opened = if one.look.in_launcher() {
-                format!("the look named {named} was marked as opened in the launcher {after} after")
-            } else {
-                format!(
-                    "the look named {named} was stamped as opened {after} after, by a \
-                     session's clock, which can run late"
-                )
-            };
+            let after = format!("{} after", lasting(one.look.at - one.reached));
+            let (named, opened) = (one.look.named(), one.look.opened_said(&after));
             format!(
                 "{} by {} is read as seen, so that session's run is counted from after \
-                 it: it reached this machine {} ago and {opened}",
+                 it: it reached this machine {} ago and the look named {named} {opened}",
                 one.change,
                 one.by,
                 lasting(self.now - one.reached),

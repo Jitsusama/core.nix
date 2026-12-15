@@ -36,6 +36,7 @@ import QtQuick
 import "PiSource.js" as Pi
 import "GivingBack.js" as GivingBack
 import "Hearing.js" as Hearing
+import "HeldListing.js" as HeldListing
 import "Kept.js" as Kept
 import "Ostioles.js" as Ostioles
 import "Places.js" as Places
@@ -354,7 +355,9 @@ Singleton {
     // two sessions on the one quest, so what is held here is listed
     // first: while a hold still runs the first, nothing is begun, said;
     // with none, another is, and the first is let go (passedOver). A
-    // listing with no answer tells neither, so nothing is begun. Nor
+    // listing with no answer tells neither, nor does one that failed,
+    // which lists none as one where nothing is held does
+    // (HeldListing.unlisted), so nothing is begun. Nor
     // is anything begun while the first's own begin is out: a hold is
     // listed only once its node has begun it, and a start's ask may
     // be out, or ended unanswered and waited on for its node's minute
@@ -364,8 +367,9 @@ Singleton {
     // (beginLanded). And a listing's answer is for the first as it
     // stood when asked, which it may stand as no more: come to run
     // meanwhile, shown or let go as late (rowsShown), that one is
-    // the press's answer and nothing more is begun; another begun since by a later press, this press is
-    // judged anew, beside that one; let go, the listing judges it as
+    // the press's answer and nothing more is begun; another begun
+    // since by a later press, this press is judged anew, beside
+    // that one; let go, the listing judges it as
     // it would have, so a press the foot answered with start it again
     // begins it where nothing holds it. Where
     // the machine's pi can't be run, or the folder is gone, nothing
@@ -401,7 +405,7 @@ Singleton {
         // Marked in place, as a press is (pressBegan): a press that
         // comes while what is held is listed begins nothing either.
         first.looked = true;
-        root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
+        root.nodeAsked(SessionStarts.holdsAsked(realm), (listed, ended) => {
             first.looked = false;
             if (root.startsDue[press.key] !== undefined && root.startsDue[press.key] !== first) {
                 root.begunHeld(one, press, told, windowed);
@@ -414,13 +418,15 @@ Singleton {
                 return;
             }
             const holding = SessionStarts.holdResuming(listed, first.id, root.seatedHere());
-            if (listed !== null && !root.holdResumes(holding)) {
+            const unread = HeldListing.unlisted(listed, ended);
+            if (unread === "" && !root.holdResumes(holding)) {
                 root.begunFresh(begins, press, first.id);
                 return;
             }
             console.info(`sessions: began none for ${press.act}: the one begun before `
-                + (listed === null ? "may be held still, what is held here listed to no answer"
-                    : `is held still, as ${root.holdSaid(holding)}, its pi yet to say it runs`)
+                + (root.holdResumes(holding)
+                    ? `is held still, as ${root.holdSaid(holding)}, its pi yet to say it runs`
+                    : `may be held still, ${unread}`)
                 + `: ${Viewers.idSaid(first.id, wordsShown)}`);
             root.unhosted(press.said, "heldAlready");
         });
@@ -885,7 +891,8 @@ Singleton {
     }
 
     // Asks the realm's node, or its holder, by `command`, and tells `then`
-    // all it printed, once: nothing, where it couldn't be run at all, which
+    // all it printed and how it ended, as its exit, once: nothing and no
+    // end, where it couldn't be run at all, which
     // Quickshell says by ending it unstarted, with no stream to finish, so
     // a Reopen whose mycelium isn't found is still begun (begunSaid) rather
     // than left waiting unsaid. The cases put their own in its place.
@@ -900,13 +907,23 @@ Singleton {
             required property var then
             property bool began: false
             property bool told: false
+            // What it printed and how it ended, each null until known:
+            // which of the two Quickshell says first is not promised,
+            // so it is told once both are. An end by a signal is no
+            // exit of its own, and is told as -1.
+            property var printed: null
+            property var ended: null
 
-            function tell(text) {
+            function tell(text, code) {
                 if (told)
                     return;
                 told = true;
-                then(text);
+                then(text, code);
                 destroy();
+            }
+            function settle() {
+                if (printed !== null && ended !== null)
+                    tell(printed, ended);
             }
 
             running: true
@@ -915,8 +932,15 @@ Singleton {
                 if (!running && !began)
                     tell("");
             }
+            onExited: (code, status) => {
+                ask.ended = status === 0 ? code : -1;
+                ask.settle();
+            }
             stdout: StdioCollector {
-                onStreamFinished: ask.tell(text)
+                onStreamFinished: {
+                    ask.printed = text;
+                    ask.settle();
+                }
             }
         }
     }
@@ -928,12 +952,12 @@ Singleton {
     property var nodeAsking: []
     function nodeAsked(command, then) {
         const ask = { looked: false, told: false, process: null, command };
-        ask.tell = text => {
+        ask.tell = (text, ended) => {
             if (ask.told)
                 return;
             ask.told = true;
             root.nodeAsking = root.nodeAsking.filter(one => one !== ask);
-            then(text);
+            then(text, ended);
         };
         root.nodeAsking = root.nodeAsking.concat([ask]);
         askPatience.start();

@@ -40,18 +40,16 @@ const SAID_BY: &str = "no ask of a cell says one; a source is said in this node'
                        by hand: tell your orchestrator, as a finding, naming the source asked";
 
 impl Tray {
-    /// Whether the table the node read as it started says `source`;
-    /// not until it has read it.
+    /// Whether the table the node last read says `source`; not until
+    /// it has read it.
     pub(in crate::node) fn says(&self, source: &str) -> bool {
-        self.open
-            .get()
-            .is_some_and(|open| open.sources().says(source))
+        self.open().is_some_and(|open| open.sources().says(source))
     }
 
     /// Whether the node has read its table, after which what it says
-    /// stands for as long as the node runs.
+    /// stands until its file is rewritten ([`Self::opened_again`]).
     pub(in crate::node) fn is_opened(&self) -> bool {
-        self.open.get().is_some()
+        self.open().is_some()
     }
 }
 

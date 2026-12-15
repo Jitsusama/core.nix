@@ -340,7 +340,7 @@ pub const BRANCHES: &str = ":branches";
 
 /// The rows inside Switch Branch's row of key `parent`, one for each
 /// branch `listed` says as switch.rs lists them,
-/// `{name, at_s, here, elsewhere, path}`, in its order.
+/// `{name, at_s, here, elsewhere, tree, path}`, in its order.
 #[must_use]
 pub fn branches(parent: &str, listed: &[Value], words: &Words) -> Vec<Value> {
     let repository = parent
@@ -354,14 +354,17 @@ pub fn branches(parent: &str, listed: &[Value], words: &Words) -> Vec<Value> {
             let path = one["path"].as_str()?;
             let here = one["here"].as_bool().unwrap_or(false);
             let mut side = Vec::new();
-            // The tree that holds it is held too, as git names it from
-            // home, so the shell finds the cell at work there (Doors.qml).
+            // The tree that holds it is held too, its folder as git
+            // names it, so the shell finds the cell at work there
+            // (Doors.qml): the side's words no longer say which home.
             let mut held = json!({"path": path, "branch": name});
             if here {
                 side.push(json!({"said": words.branch_here}));
             } else if let Some(tree) = one["elsewhere"].as_str() {
                 side.push(json!({"said": words.branch_elsewhere.replace("{tree}", tree)}));
-                held["tree"] = json!(tree);
+                if let Some(folder) = one["tree"].as_str() {
+                    held["tree"] = json!(folder);
+                }
             }
             if let Some(at) = one["at_s"].as_u64() {
                 side.push(json!({"at": at.saturating_mul(1000), "as": "came", "keep": 1}));

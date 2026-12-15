@@ -27,6 +27,7 @@ mod kit;
 mod known_here;
 mod stopped;
 mod talked;
+mod work_disk;
 pub use attended::Attended;
 pub use booted::Booted;
 pub use built_from::{BuiltFrom, SystemFiles};
@@ -35,6 +36,7 @@ pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub use stopped::Stopped;
 pub use talked::MOST_TALKED;
+pub use work_disk::WorkDisk;
 
 /// Whom a machine is held for, as the node deciding where work goes holds
 /// it.
@@ -357,6 +359,9 @@ pub struct Machine {
         deserialize_with = "disk::band_or_none"
     )]
     pub disk_band: Option<Band>,
+    /// Its work disk, where another than its home's ([`WorkDisk`]).
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "work_disk")]
+    pub work_disk: Option<WorkDisk>,
     /// Its graphics and neural processors, by the driver that runs each;
     /// unknown where they can't be listed. One of a kind this build
     /// doesn't know is left out of what is read
@@ -1319,7 +1324,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         ),
         None => (read.power, room),
     };
-    let disk = disk_of(&sources.home);
+    let disk = work_disk::of(&sources.home);
     Machine {
         name: name.to_owned(),
         measured_at: now.to_string(),
@@ -1337,6 +1342,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
             .disk_guard
             .as_deref()
             .and_then(|status| disk::band(status, &sources.home, now.as_second())),
+        work_disk: WorkDisk::read(&sources.home, sources.found_queue.as_deref()),
         accelerators: read.accelerators,
         power,
         room,
@@ -1418,16 +1424,6 @@ struct Read {
     memory: Option<u64>,
     accelerators: Option<Vec<Accelerator>>,
     power: Option<Power>,
-}
-
-/// The size of the disk holding `home` and how much of it is free to its
-/// account, which leaves out what only root may write.
-fn disk_of(home: &Path) -> Option<(u64, u64)> {
-    let stat = rustix::fs::statvfs(home).ok()?;
-    Some((
-        stat.f_blocks.checked_mul(stat.f_frsize)?,
-        stat.f_bavail.checked_mul(stat.f_frsize)?,
-    ))
 }
 
 #[cfg(target_os = "linux")]
@@ -2233,6 +2229,9 @@ mod tests {
     // How the mark of the person, here or away, is read off its
     // file.
     mod reads_the_mark;
+
+    // The disk its node shares with another account.
+    mod says_its_work_disk;
 
     #[test]
     fn a_boot_is_named_by_what_its_system_said_less_its_line_end() {

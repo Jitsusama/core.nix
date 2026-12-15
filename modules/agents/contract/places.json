@@ -6157,6 +6157,10 @@
         {
           "said": "45% of 96 cores",
           "keep": 1
+        },
+        {
+          "said": "…",
+          "keep": 0
         }
       ],
       "graph": {
@@ -6233,6 +6237,10 @@
         {
           "keep": 2,
           "said": "1 cell"
+        },
+        {
+          "keep": 0,
+          "said": "…"
         }
       ],
       "thing": "machine:dory"
@@ -6319,6 +6327,10 @@
         {
           "said": "4% of 96 cores",
           "keep": 1
+        },
+        {
+          "said": "…",
+          "keep": 0
         }
       ],
       "graph": {
@@ -7521,9 +7533,22 @@
           "key": "verb:more",
           "step": "rows",
           "to": "carried"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
         }
       ],
       "depth": 0,
+      "drawer": {
+        "facts": [
+          {
+            "name": "Carried",
+            "said": "carries kept by another machine's node are not counted yet"
+          }
+        ],
+        "title": "Carried"
+      },
       "glyph": "fine",
       "held": {
         "health": "good"
@@ -7536,7 +7561,7 @@
       "place": "health",
       "side": [
         {
-          "said": "3 today"
+          "said": "3 from here today"
         }
       ]
     }

@@ -384,6 +384,18 @@ async fn a_lent_machine_never_names_a_starter_by_a_row_another_machine_carries()
         1,
         "kestrel carries the row that names OAR001, so tern's word of it is said unkept"
     );
+    let lane = skiff
+        .presences()
+        .into_iter()
+        .find(|one| one.session == "lane");
+    assert_eq!(
+        lane.map(|one| (
+            one.elsewhere.clone(),
+            one.body.get(mesh::STARTED_BY_AS).cloned()
+        )),
+        Some((Some("kestrel".to_owned()), Some(json!("OAR001")))),
+        "the lane's row stays kestrel's and names the starter kestrel said, none by tern's word"
+    );
 }
 
 // A cell that sprouted a lane on the lent machine is carried to

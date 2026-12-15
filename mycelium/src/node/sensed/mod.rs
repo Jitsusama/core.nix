@@ -70,7 +70,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use serde_json::Value;
 use tokio::sync::watch;
@@ -180,8 +180,9 @@ pub(super) struct Tray {
     /// The file what changes hold rests in.
     file: Option<PathBuf>,
     held: Mutex<Held>,
-    /// The person's table of open units, once the node has read it.
-    open: OnceLock<Open>,
+    /// The person's table of open units, once the node has read it,
+    /// as it last read it ([`Self::opened_again`]).
+    open: RwLock<Option<Arc<Open>>>,
     /// Held while it is put to rest, so two rests never cross and the
     /// one written last is the newer.
     resting: Mutex<()>,
@@ -217,7 +218,7 @@ impl Tray {
         let tray = Self {
             file,
             held: Mutex::new(held),
-            open: OnceLock::new(),
+            open: RwLock::default(),
             resting: Mutex::default(),
             told: watch::Sender::new(0),
             waiting: Mutex::default(),
@@ -235,8 +236,12 @@ impl Tray {
     /// held apart, the table not yet known, so here it is kept where
     /// this table would take it and let go where it wouldn't.
     pub(super) fn opened(&self, open: &Open) {
-        if self.open.set(open.clone()).is_err() {
-            return;
+        {
+            let mut table = self.open.write().unwrap_or_else(PoisonError::into_inner);
+            if table.is_some() {
+                return;
+            }
+            *table = Some(Arc::new(open.clone()));
         }
         let mut held = self.lock();
         let unjudged = std::mem::take(&mut held.unjudged);
@@ -718,6 +723,7 @@ mod moved;
 mod record;
 mod rekeyed;
 mod rest;
+mod retaken;
 mod rolled;
 mod source;
 #[cfg(test)]

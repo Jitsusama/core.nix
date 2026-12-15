@@ -1,8 +1,9 @@
 //! The line of a machine that took the stop by the press's road,
 //! where only how it took it couldn't be noted: said as given the
 //! stop and asked again, apart from one that couldn't be given it,
-//! and from one that couldn't be and may hold it from that ask
-//! or one before. Each is rationed as the failure it tells of.
+//! and from one that couldn't be and may hold it from that ask,
+//! one before or either. Each is rationed as the failure it tells
+//! of.
 
 use super::super::{Told, carried_line};
 use super::one;
@@ -21,8 +22,14 @@ fn failing(why: &str, landed: Landed) -> Carried {
 #[test]
 fn a_machine_that_took_the_stop_unnoted_is_said_as_given_it_and_asked_again() {
     let why = format!("{UNNOTED}: the pause's folder is held by another");
-    let lines = [Landed::Now, Landed::Maybe, Landed::No]
-        .map(|landed| carried_line(&failing(&why, landed), AGAIN_MS));
+    let known = [
+        Landed::Now,
+        Landed::MayThis,
+        Landed::MayBefore,
+        Landed::MayEither,
+        Landed::No,
+    ];
+    let lines = known.map(|landed| carried_line(&failing(&why, landed), AGAIN_MS));
     assert_eq!(
         lines,
         [
@@ -31,6 +38,16 @@ fn a_machine_that_took_the_stop_unnoted_is_said_as_given_it_and_asked_again() {
              stop, so it stays named as asked, which a resume undoes: the pause's \
              folder is held by another"
                 .to_owned(),
+            format!(
+                "<4>couldn't give gone the stop joel-1, which it may hold from this \
+                 ask, tried again in a minute, told again hourly while it fails the \
+                 same way: {why}"
+            ),
+            format!(
+                "<4>couldn't give gone the stop joel-1, which it may hold from an ask \
+                 before, tried again in a minute, told again hourly while it fails the \
+                 same way: {why}"
+            ),
             format!(
                 "<4>couldn't give gone the stop joel-1, which it may hold from this ask \
                  or one before, tried again in a minute, told again hourly while it \
@@ -43,8 +60,8 @@ fn a_machine_that_took_the_stop_unnoted_is_said_as_given_it_and_asked_again() {
         ],
         "a machine that holds the stop, the note of how it took it failing, is said \
          as given it and asked again, in the words the press's road gives; one that \
-         failed where that ask or one before may have landed, as one that may hold \
-         it; and one that failed, as not given it"
+         failed where that ask, one before or either may have landed, as one that \
+         may hold it from that; and one that failed, as not given it"
     );
 }
 

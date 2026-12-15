@@ -625,7 +625,7 @@ fn a_lock_that_shuts_over_a_stop_taken_away_while_a_machine_is_asked_is_told_of_
 }
 
 #[test]
-fn a_lock_that_cant_be_opened_is_told_once_a_look_however_many_machines_are_owed() {
+fn a_lock_that_cant_be_opened_is_told_of_each_machine_owed_and_none_is_asked() {
     let state = scratch("node-meanwhile-shut");
     let (mut here, mut carrier) = pressed_alone(&state, 1);
     let named = naming(&["bare", "odd"]);
@@ -638,14 +638,14 @@ fn a_lock_that_cant_be_opened_is_told_once_a_look_however_many_machines_are_owed
 
     assert_eq!(
         (
-            gives.len(),
-            gives[0].machine.as_str(),
+            gives.iter().map(|one| one.machine.as_str()).collect(),
             soon,
             (runs_on(&here, "bare"), runs_on(&here, "odd")),
         ),
-        (1, "bare", vec![], (0, 0)),
-        "a lock no machine's ask can open is told once, of the first machine \
-         owed, and each waits the minute: {gives:?}"
+        (vec!["bare", "odd"], vec![], (0, 0)),
+        "a lock no machine's ask can open is told of each machine owed, since a \
+         line names one machine and says nothing of the rest, and each waits the \
+         minute: {gives:?}"
     );
     fs::remove_file(&lock).expect("the lock that names itself");
 

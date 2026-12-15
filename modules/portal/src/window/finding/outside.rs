@@ -5,7 +5,8 @@
 //! window's once it shows, whoever had them, so nothing he types
 //! next goes to a cell he didn't give them to. The line says the
 //! cell was asked for from outside, and the journal which process
-//! asked, since no key of his in this window did: so the session
+//! asked and whether the cell was shown by then or still opening,
+//! since no key of his in this window did: so the session
 //! of a look that cell points him at isn't told he saw it, as it
 //! is where a key of his goes there.
 //!
@@ -35,6 +36,8 @@ use crate::cells::{self, Cell};
 use crate::door;
 use crate::window::{By, Window};
 
+mod said;
+
 /// What the line says, beside the cell being opened, of a cell no
 /// key of his in this window asked for.
 const ASKED: &str = "asked from outside";
@@ -43,10 +46,18 @@ const ASKED: &str = "asked from outside";
 const SHOWN: &str = "shown from outside";
 
 impl<Out: Write> Window<Out> {
+    /// Does what a caller asked of the window from outside.
+    pub(in crate::window) fn asked_from_outside(&mut self, asked: &door::Outside) {
+        match asked {
+            door::Outside::Show(asked) => self.asked_to_show(asked),
+            door::Outside::Say(line) => self.says_from_outside(line),
+        }
+    }
+
     /// Shows the cell a caller at the door asked for, where the
     /// node holds one at that address, and says what came of it to
     /// the caller and to the journal.
-    pub(in crate::window) fn asked_from_outside(&mut self, asked: &door::Asked) {
+    fn asked_to_show(&mut self, asked: &door::Asked) {
         let named = |cell: &Cell| cell.address.eq_ignore_ascii_case(&asked.address);
         let cell = cells::sessions(&self.held).into_iter().find(named);
         // Heard only once its caller was told nothing came of it, as
@@ -77,7 +88,8 @@ impl<Out: Write> Window<Out> {
                 self.journal.unanswered(address, by, &late.words);
             }
             Err(refused) => self.journal.outside(address, by, Some(&refused.words)),
-            Ok(_) => self.journal.outside(address, by, None),
+            Ok(door::Came::Shown) => self.journal.outside(address, by, None),
+            Ok(door::Came::Opening) => self.journal.opening(address, by),
         }
         self.serves();
         // A caller that has given up is told nothing.
@@ -131,16 +143,21 @@ impl<Out: Write> Window<Out> {
 
     /// Says of the cell just shown that it was shown from outside,
     /// where that is how it came and the line says nothing else of
-    /// it, as what its session asks of him. What he was typing as
-    /// it came was meant for the cell before it, so it is nobody's
-    /// to its end, as at a cell a window opened on unnamed.
-    pub(in crate::window) fn says_it_came_from_outside(&mut self) {
+    /// it, as what its session asks of him. Where it came as the
+    /// window `turned` from a session that ended, the line says
+    /// which ended and this after it: the cell is none the window
+    /// was turning to. What he was typing as it came was meant for
+    /// the cell before it, so it is nobody's to its end, as at a
+    /// cell a window opened on unnamed.
+    pub(in crate::window) fn says_it_came_from_outside(&mut self, turned: bool) {
         if self.by != By::Outside {
             return;
         }
         self.modes.opened_unnamed(Instant::now());
-        if self.modes.note.is_none() {
-            self.modes.note = Some(vec![SHOWN.to_owned()]);
+        match &mut self.modes.note {
+            Some(ended) if turned => ended.push(SHOWN.to_owned()),
+            Some(_) => {}
+            None => self.modes.note = Some(vec![SHOWN.to_owned()]),
         }
     }
 }
