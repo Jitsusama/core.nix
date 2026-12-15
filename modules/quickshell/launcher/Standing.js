@@ -157,21 +157,22 @@ function restYielding(into, keys, commands) {
 // launcher can't reach" being most of the foot by itself (WCJQSG's ruling
 // [d769b455]; docs/design.md: a long name ends in an ellipsis, and a cut
 // falls at a whole word). Only a tell is cut, never a key's mark or word.
-// A tell may run over entries, each bearing a colour as no key does: the
-// first entry's two texts give way, then the words of each entry after
-// it up to the first key; the mark such an entry opens with is never
-// cut.
 //
-// A hold taken back is two such entries, its why alone and then what
-// wasn't done beside its mark (Becoming.told), and gives way by a rule
-// of its own (B3QV1X [d8d50761]): the why is what he doesn't know, and
-// what wasn't done is what he pressed a moment ago. So what wasn't done
-// goes first, to its opening words, which name the thing; then the why
-// a word at a time; a why left too few words to say anything goes
-// whole, since one word and a mark reads as broken; and only then the
-// thing's name. Its why was one word to a cut at plain spaces, and what
-// wasn't done was never looked at, so neither gave way at any width.
-const NAMED_IN = 2;
+// A tell made of a why and then what was or wasn't done beside its mark
+// (Becoming.told) gives way by a rule of its own. Where what wasn't done
+// opens with the thing's name (its entry says in how many words, NAMES),
+// he pressed it a moment ago and the why is what he doesn't know (B3QV1X
+// [d8d50761]): so what wasn't done goes first, to its name, and then the
+// why a word at a time. A why left too few words to say anything goes
+// whole, its entry with it, since one word beside a mark reads as broken
+// and an empty entry still draws its dot; what was or wasn't done is
+// then said from its whole again, in the room the why left, and cut to
+// its name and at the last through it. Where it names nothing, as a
+// link that found no place says, only the why's part differs: nothing
+// goes before it. Such a tell's why was one word to a cut at plain
+// spaces, and its second entry was never looked at, so it gave way at
+// no width.
+const NAMES = 5;
 const WHY_SAYS = 3;
 function toldCut(said, wide, room) {
     if (said.length === 0 || wide(said) <= room) {
@@ -180,35 +181,40 @@ function toldCut(said, wide, room) {
     const shorter = text => {
         const whole = text.replace(CUT_BEFORE, "");
         const at = whole.search(CUT_AT);
-        const cut = at < 0 ? "" : whole.slice(0, at).replace(CUT_LEAVES, "");
-        return cut === "" ? text : `${cut}\u2026`;
+        const stem = at < 0 ? "" : whole.slice(0, at).replace(CUT_LEAVES, "");
+        return stem === "" ? text : `${stem}\u2026`;
     };
-    const key = said.findIndex((one, at) => at > 0 && one.length <= KEY_BEARS);
-    const tells = key < 0 ? said.length : key;
-    const made = said.map((one, at) => (at < tells ? one.slice() : one));
-    const words = text => text.replace(CUT_BEFORE, "").split(WORD_ENDS).length;
-    // Cuts one text a word at a time while the tell is too wide, to no
-    // fewer words than `least`.
-    const cut = (entry, at, least) => {
-        let next = shorter(String(made[entry][at]));
-        while (wide(made) > room && next !== made[entry][at] && words(next) >= least) {
-            made[entry][at] = next;
+    const counted = text => text.replace(CUT_BEFORE, "").split(WORD_ENDS).length;
+    // Cuts one text of a tell a word at a time while the tell is too
+    // wide, to no fewer words than `least`.
+    const cut = (tell, entry, text, least) => {
+        let next = shorter(String(tell[entry][text]));
+        while (wide(tell) > room && next !== tell[entry][text] && counted(next) >= least) {
+            tell[entry][text] = next;
             next = shorter(next);
         }
     };
-    if (tells === 2 && made[0][1] === "") {
-        cut(1, 1, NAMED_IN);
-        cut(0, 0, WHY_SAYS);
-        if (wide(made) > room) {
-            made[0][0] = "";
-        }
-        cut(1, 1, 1);
+    const held = said.length > 1 && said[0].length > KEY_BEARS && said[0][1] === ""
+        && said[1].length > KEY_BEARS;
+    if (!held) {
+        const made = [said[0].slice()].concat(said.slice(1));
+        cut(made, 0, 0, 1);
+        cut(made, 0, 1, 1);
         return made;
     }
-    for (const [entry, at] of [[0, 0]].concat(made.slice(0, tells).map((_, to) => [to, 1]))) {
-        cut(entry, at, 1);
+    const named = Math.max(0, Number(said[1][NAMES] ?? 0));
+    const made = [said[0].slice(), said[1].slice()].concat(said.slice(2));
+    if (named > 0) {
+        cut(made, 1, 1, named);
     }
-    return made;
+    cut(made, 0, 0, WHY_SAYS);
+    if (wide(made) <= room) {
+        return made;
+    }
+    const left = [said[1].slice()].concat(said.slice(2));
+    cut(left, 0, 1, Math.max(named, 1));
+    cut(left, 0, 1, 1);
+    return left;
 }
 
 // Whether the selected row's d and y need telling the foot anew: all it
