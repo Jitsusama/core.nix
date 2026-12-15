@@ -453,8 +453,11 @@ fn serve(shared: &Arc<Shared>, stream: UnixStream, connection: u64) {
         if let Ask::Own { id, said } = &asked
             && shared.is_slow(said)
         {
-            apart(shared, (id, said), &told, &hangup, &peer);
-            continue;
+            // Hung up on for want of a thread, it is read no further.
+            if apart(shared, (id, said), &told, &hangup, &peer) {
+                continue;
+            }
+            break;
         }
         // The daemon's own asks are answered before the lock is taken, so
         // one handing its ask to the daemon's loop never waits on a change.
@@ -560,14 +563,15 @@ fn next_line(reading: &mut impl BufRead, longest: usize) -> Next {
 }
 
 /// One of the daemon's slow asks, answered on a thread of its own once
-/// it's done, so nothing asked after it waits on it.
+/// it's done, so nothing asked after it waits on it; or false, where
+/// no thread could be had and its caller was hung up on.
 fn apart(
     shared: &Arc<Shared>,
     (id, said): (&Value, &Value),
     told: &SyncSender<String>,
     stream: &Arc<UnixStream>,
     peer: &Arc<Peer>,
-) {
+) -> bool {
     let (serving, told) = (Arc::clone(shared), told.clone());
     let (id, said, asked) = (id.clone(), said.clone(), Arc::clone(stream));
     let named = Arc::clone(peer);
@@ -581,10 +585,12 @@ fn apart(
     };
     // With no thread to answer on, its caller would wait on an answer
     // that never comes: it is hung up on instead, and told so by that.
-    if shared.started("slow ask", answers).is_err() {
+    let begun = shared.started("slow ask", answers).is_ok();
+    if !begun {
         shared.threadless(peer, Instant::now());
         let _ = stream.shutdown(Shutdown::Both);
     }
+    begun
 }
 
 /// Each source by its word, as every line but health says it: one given
