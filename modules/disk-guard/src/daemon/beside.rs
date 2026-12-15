@@ -15,8 +15,9 @@ impl Guard {
     /// goes; only one nothing has measured yet, whose size nobody
     /// knows, is left out. A writer taken with no record waits on
     /// every disk it has a file open on, read only where a pass in
-    /// `band` could give way to its thaw: the read opens every file
-    /// the writer has open, once for each writer frozen for the disk.
+    /// `band` could give way to its thaw, which none does of a disk
+    /// given way to already: the read opens every file the writer
+    /// has open, once for each writer frozen for the disk.
     pub(super) fn elsewhere(&self, device: u64, band: Band) -> Vec<Elsewhere> {
         let others = self
             .watched
@@ -30,7 +31,7 @@ impl Guard {
         for other in &mut others {
             let given = |watched: &Watched| watched.path == other.path && watched.given_way();
             other.given = self.watched.values().any(given);
-            if band >= Band::NearlyFull || other.band < Band::NearlyFull {
+            if band >= Band::NearlyFull || other.band < Band::NearlyFull || other.given {
                 continue;
             }
             // Each as `beside` names them: in the record's order.

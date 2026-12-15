@@ -2597,6 +2597,11 @@ or launchd, and [`home.nix`][2] the account's.
   won't measure is judged by the band it began the pass in, as its
   step judges it by the band last measured; one nothing has
   measured gives no way, as its step would hold the writer for it.
+  One the pass reads and its step couldn't is judged as the pass
+  reads it: where the step after can't read it either, that step
+  puts the thaw off and holds the writer for that disk, which a
+  pass then gives way to the once, as to any its step can't
+  measure.
   The pass's own disk is not among them, since a pass gives way to
   a thaw only short of nearly full. Where more than one writer is
   frozen for a disk the pass gives way for the first whose disks

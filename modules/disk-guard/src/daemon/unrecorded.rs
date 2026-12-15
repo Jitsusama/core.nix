@@ -448,13 +448,14 @@ mod tests {
     // disks, or on none of its own; and as one frozen for that
     // disk, where the record holds another disk's writer before
     // it. A disk nothing has measured is waited on and beside no
-    // pass.
+    // pass; and one given way to already is given way to by none,
+    // so no writer frozen for it is read.
     #[test]
     fn the_disks_a_writer_waits_on_are_read_only_for_a_pass_that_could_give_way_to_its_thaw() {
         let home = tempfile::tempdir().unwrap();
         let mut guard = watching(home.path());
         guard.processes = PathBuf::from("/proc");
-        let mut waited = |first: Band, second: Option<Band>, pass: Band| {
+        let mut waited = |first: Band, second: Option<Band>, pass: Band, given: bool| {
             let disks = Disks::in_bands(Some(first), second);
             let taken = Frozen {
                 path: PathBuf::from("/first"),
@@ -469,8 +470,15 @@ mod tests {
                 ..recorded.clone()
             };
             guard.memory.frozen = vec![anothers, recorded, taken];
-            let third = disks.device("/third");
+            let (third, held) = (disks.device("/third"), disks.device("/first"));
             guard.watched = disks.watched;
+            if given {
+                let disk = guard.watched.get_mut(&held).unwrap();
+                disk.space = disk.measured(&at(0.0), Err(std::io::Error::other("unread")));
+                guard.gave_way(Some(&crate::giving_way::Way::Short(PathBuf::from(
+                    "/first",
+                ))));
+            }
             let beside = guard.elsewhere(third, pass);
             let also = |other: &crate::giving_way::Elsewhere| {
                 let also = other.frozen.iter().map(|waiting| waiting.also.clone());
@@ -487,16 +495,18 @@ mod tests {
         let beside = |also| vec![frozen(also), (second.clone(), vec![vec![]])];
         assert_eq!(
             [
-                waited(NearlyFull, Some(Healthy), Filling),
-                waited(NearlyFull, Some(Healthy), NearlyFull),
-                waited(Filling, Some(Healthy), Healthy),
-                waited(NearlyFull, None, Filling),
+                waited(NearlyFull, Some(Healthy), Filling, false),
+                waited(NearlyFull, Some(Healthy), NearlyFull, false),
+                waited(Filling, Some(Healthy), Healthy, false),
+                waited(NearlyFull, None, Filling, false),
+                waited(NearlyFull, Some(Healthy), Filling, true),
             ],
             [
                 beside(vec![second.clone()]),
                 beside(vec![]),
                 beside(vec![]),
-                vec![frozen(vec![second.clone()])]
+                vec![frozen(vec![second.clone()])],
+                beside(vec![]),
             ],
             "a pass under nearly full, beside a nearly full disk two writers are frozen \
              for, isn't told the other disk the one taken with no record has a file \
@@ -504,7 +514,8 @@ mod tests {
              or the writer's files were read for a \
              nearly full pass, or beside a disk with room as the pass began, neither \
              of which gives way to a thaw; or a disk nothing has measured is beside \
-             the pass, or isn't waited on"
+             the pass, or isn't waited on; or the files were read for a disk a pass \
+             gave way to already"
         );
     }
 
@@ -514,7 +525,9 @@ mod tests {
     // step measured, or past its next measure, a disk grown short
     // again was given no way. The one disk given way to: held of
     // each the step couldn't measure, none of them was given way
-    // to once.
+    // to once. For its writer's thaw as for its room: the step
+    // after thaws by the band last measured, so given way to
+    // again for a thaw, the pass ended at every step for nothing.
     #[test]
     fn a_disk_is_held_as_given_way_to_only_while_no_step_measures_it() {
         let home = tempfile::tempdir().unwrap();
@@ -524,10 +537,17 @@ mod tests {
         let second = disks.device("/second");
         guard.watched = disks.watched;
         let short = crate::giving_way::Way::Short(PathBuf::from("/first"));
+        let thaw = crate::giving_way::Way::Thaw {
+            path: PathBuf::from("/first"),
+            writer: crate::giving_way::Writer {
+                name: "writer".to_owned(),
+                unit: "app.scope".to_owned(),
+            },
+        };
         // Given way to, and how many of the disks beside a pass
         // on the third are held to have been.
-        let given = |guard: &mut super::super::Guard| {
-            guard.gave_way(Some(&short));
+        let given = |guard: &mut super::super::Guard, way| {
+            guard.gave_way(Some(way));
             let beside = guard.elsewhere(third, Filling);
             beside.iter().filter(|other| other.given).count()
         };
@@ -536,20 +556,23 @@ mod tests {
             let disk = guard.watched.get_mut(&disk).unwrap();
             disk.space = disk.measured(&at(0.0), found);
         };
-        let measured = given(&mut guard);
+        let measured = given(&mut guard, &short);
         for disk in [first, second] {
             stepped(&mut guard, disk, Err(std::io::Error::other("unread")));
         }
-        let unmeasured = given(&mut guard);
+        let unmeasured = given(&mut guard, &short);
         stepped(&mut guard, first, Ok(ROOM));
         let read = guard.elsewhere(third, Filling);
         let read = read.iter().filter(|other| other.given).count();
+        stepped(&mut guard, first, Err(std::io::Error::other("unread")));
+        let thawed = given(&mut guard, &thaw);
         assert_eq!(
-            (measured, unmeasured, read),
-            (0, 1, 0),
+            (measured, unmeasured, read, thawed),
+            (0, 1, 0, 1),
             "a disk its step measured was held as given way to, or one its step \
              couldn't measure wasn't, alone of the two beside the pass no step could \
-             measure; or it was held so past the step that measured it again"
+             measure; or it was held so past the step that measured it again; or one \
+             given way to for its writer's thaw wasn't held so"
         );
     }
 

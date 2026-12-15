@@ -66,7 +66,9 @@ mod git;
 mod giving_way;
 #[cfg(target_os = "linux")]
 mod giving_way_steps;
+#[cfg(target_os = "linux")]
 mod giving_way_thaws;
+#[cfg(target_os = "linux")]
 mod giving_way_unmeasured;
 mod holders;
 #[cfg(target_os = "linux")]

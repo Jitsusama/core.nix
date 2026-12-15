@@ -107,7 +107,11 @@ fn a_pass_gives_way_to_the_thaw_of_the_first_writer_whose_disks_have_room() {
 // once gives way to it no more until a step measures it: ended for
 // it at every step the pass alone could read it, the pass cleared
 // nothing of its own disk for as long. What a writer waits on is
-// weighed by it all the same.
+// weighed by it all the same, as it measures now: the pass reads
+// it where the step couldn't, and its read is the best word of
+// what the step after will find. Where that step can't read it
+// either it puts the thaw off and holds the writer for that disk,
+// which is then the one given way to: one pass more, and no more.
 #[test]
 fn a_pass_gives_no_way_again_to_a_disk_no_step_has_measured_since_one_did() {
     let found = |beside: Vec<Elsewhere>, reads: Band| {

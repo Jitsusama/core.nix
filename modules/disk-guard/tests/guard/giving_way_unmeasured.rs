@@ -22,7 +22,11 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 // disk no pass could run on, and cleared nothing. It gives way the
 // once, and at the third step goes on: the first disk reads nearly
 // full at that pass's own measures, so its first rest ends at its
-// first look and it rests none after.
+// first look and it rests none after, a pass aimed as for a
+// filling disk still, which could give way. The measure a step
+// makes of a disk is the first asked of it in that step; the
+// status isn't read for it, since a pacer's beat, made ten seconds
+// into a pass, measures the disk too.
 #[test]
 fn a_guard_s_pass_gives_way_once_to_a_disk_its_step_couldnt_measure() {
     let (first, second) = two_disks();
@@ -58,30 +62,30 @@ fn a_guard_s_pass_gives_way_once_to_a_disk_its_step_couldnt_measure() {
         }
         guard.step(&after(start, seconds), &CALM).unwrap();
         let row = last_pass(&home, "reach");
-        let status = home.status();
-        let unmeasured = (status["filesystems"].as_array().into_iter().flatten())
-            .filter(|disk| disk["unmeasured"].is_object())
-            .map(|disk| disk["path"].as_str().unwrap_or_default().to_owned())
-            .collect::<Vec<_>>();
         let left = entries.iter().filter(|entry| entry.exists()).count();
+        // The band the pass began in, which is what it is aimed by.
+        let journal = home.journal();
+        let began = journal.iter().rev().find(|line| line["event"] == "start");
+        let aimed = began.and_then(|line| line["band"].as_str().map(str::to_owned));
         (
-            unmeasured,
             left,
             row["gave_way"].as_str().map(str::to_owned),
+            (aimed, row["rests"].as_u64()),
         )
     };
     let gave = stepped(21_600.0);
     nearly.store(true, Ordering::Relaxed);
     let went_on = stepped(21_605.0);
     let short = format!("{} grown short of room", mount(&beside).display());
-    let unread = vec![mount(&beside).display().to_string()];
+    let filling = |rests| (Some("filling".to_owned()), Some(rests));
     assert_eq!(
         (whole, gave, went_on),
-        (2, (unread.clone(), 2, Some(short)), (unread, 0, None)),
-        "the first step took an entry, or the second couldn't measure the second disk \
-         alone; or its pass on the first went on beside the second disk grown short, \
-         which the step held as last measured, or its row didn't name it; or the \
-         pass of the step after, which couldn't measure that disk either, gave way \
-         to it again and left the first disk's entries"
+        (2, (2, Some(short), filling(0)), (0, None, filling(0))),
+        "the first step took an entry; or the second's pass on the first went on \
+         beside the second disk grown short, which the step held as last measured, \
+         or its row didn't name it; or the pass of the step after, which couldn't \
+         measure that disk either, gave way to it again and left the first disk's \
+         entries, or was no pass that could give way: aimed as for a nearly full \
+         disk, or one that rested"
     );
 }

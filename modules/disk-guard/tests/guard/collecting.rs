@@ -1569,8 +1569,9 @@ fn a_store_s_garbage_that_gave_way_before_its_first_batch_rests_none() {
 // disk stops answering once the listing is out and answers again
 // once the listing is kept: a listing is heard only inside a later
 // step, so none lies between its beginning and the disk's silence.
-// A busy machine brings no pass after its first step's upkeep, so
-// what goes is taken by the garbage's own.
+// A listing heard at a step that can't measure the disk names no
+// batch, so it makes no upkeep due, and what goes is taken by the
+// garbage's own pass; a busy machine keeps the store's linking off.
 #[test]
 fn garbage_listed_at_a_step_that_couldnt_measure_its_disk_goes_once_a_step_can() {
     let store = Store::new();
