@@ -1968,6 +1968,7 @@ pub fn is_quest(id: &str) -> bool {
 mod tests {
     use super::*;
 
+    mod cut_by;
     pub(super) mod kept_apart;
 
     fn quest(dir: &Path) -> Quest {

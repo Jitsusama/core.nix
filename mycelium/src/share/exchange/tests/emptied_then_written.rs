@@ -177,3 +177,61 @@ fn a_workers_copy_cut_to_nothing_is_let_be_and_said_once() {
         "wanted the log told once a link of one file, however often it is cut"
     );
 }
+
+/// The copies skiff's node keeps of [`NOTES`] in its own folder of
+/// what went at another machine's word, each with its text, the
+/// first kept first.
+fn kept_of_notes(skiff: &Machine) -> Vec<(PathBuf, String)> {
+    let lots = skiff.places.state.join("before-share/deleted").join(QUEST);
+    if !lots.is_dir() {
+        return Vec::new();
+    }
+    let mut kept = Vec::new();
+    for lot in fs::read_dir(lots).expect("the lots listed") {
+        let folder = lot.expect("a lot").path().join("record/attachments");
+        for file in fs::read_dir(folder).expect("a lot's files listed") {
+            kept.push(file.expect("a kept file").path());
+        }
+    }
+    kept.sort();
+    let read = |at: PathBuf| {
+        let text = fs::read_to_string(&at).expect("a kept copy read");
+        (at, text)
+    };
+    kept.into_iter().map(read).collect()
+}
+
+/// What skiff's ledger of the quest keeps of the files tern holds
+/// cut to nothing, as it is written: null where it keeps none.
+fn cut_by_tern(skiff: &Machine) -> serde_json::Value {
+    let ledger = skiff.places.ledgers().read(QUEST);
+    let ledger = ledger.expect("skiff's ledger read");
+    let written = serde_json::to_value(&*ledger).expect("a ledger is written as JSON");
+    written["cut_by"]["tern"].clone()
+}
+
+// A worker that writes a file anew without ever holding it cut to
+// nothing wrote on this end's copy, as any change is: nothing of
+// what it replaces is kept and nobody is told.
+#[test]
+fn a_write_into_a_file_never_held_cut_keeps_nothing_and_tells_nobody() {
+    let (skiff, tern, mut near, mut far) = both_holding_the_last_run();
+    near.findings();
+    tern.write(NOTES, AFTER);
+    talked_out(&mut near, &mut far);
+    assert_eq!(
+        skiff.read(NOTES).as_deref(),
+        Some(AFTER),
+        "wanted tern's write taken"
+    );
+    assert_eq!(
+        (kept_of_notes(&skiff), told_since(&mut near)),
+        (Vec::new(), Vec::new()),
+        "wanted no copy kept of what tern's write replaced, and no session told"
+    );
+    assert_eq!(
+        cut_by_tern(&skiff),
+        serde_json::Value::Null,
+        "wanted skiff's ledger keeping nothing as cut by tern"
+    );
+}
