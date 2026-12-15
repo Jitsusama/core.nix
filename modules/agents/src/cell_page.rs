@@ -642,10 +642,12 @@ impl<'a> Page<'_, 'a> {
     /// machine's do (`surveyed.rs`'s `spend_seen`): nothing is said
     /// while the screen is shared, and a day spend-watch didn't read is
     /// unread. Of a day it read, a cell it says nothing of is unread
-    /// too, where a network's sum over such cells is none: its book of
-    /// spans holds only sessions that spent, this month or in the last
-    /// seven days, on the machines whose logs it is brought, so nothing
-    /// in it tells a cell that spent none from one it never read.
+    /// too: its book of spans holds only sessions that spent, this
+    /// month or in the last seven days, on the machines whose logs it
+    /// is brought, so nothing in it tells a cell that spent none from
+    /// one it never read. Where a sum over the cell counts it as
+    /// nothing all the same (`cell_spend.rs`'s `Trust`), each says
+    /// none, as the sum does.
     fn spend(&self) -> Vec<Value> {
         const PART: &str = "spend";
         let words = self.words();
@@ -661,7 +663,7 @@ impl<'a> Page<'_, 'a> {
         };
         // The watch says a span under a cent as no words, which the
         // figure then says as none.
-        let over = |period: &str| Says::of(cell_spend::span(inputs, id, period));
+        let over = |period: &str| Says::of(cell_spend::over(self.realm, self.session(), period));
         let (today, hour) = (over("today"), over("hour"));
         // The row says what its Today under it does, never one unread
         // over the other read.

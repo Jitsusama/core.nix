@@ -260,7 +260,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         rent_lapsed: Rent::lapsed(spend, realm.now_ms).or_else(|| Rent::left(left)),
         rent_listed: rent::listed(spend.or(left)),
         spend_seen: spend_seen(inputs.spend.as_ref(), inputs.sharing),
-        spans: spend_spans::Book::of(realm, spend, here),
+        spans: spend_spans::Book::of(realm, spend),
         spent: &|session| spent(spend, session),
         landed: &landed,
         acts_of: &|lead| acts_of(realm, lead),

@@ -743,11 +743,13 @@ On a cell's page as the daemon makes it today:
   Hour, This Week, This Month, Its Runs) keeping its place with an empty
   side; of a day spend-watch didn't read, or one a watch on hold wrote,
   each says "…"; and of a day it read, a span it says in no words,
-  under a cent, is "none". A cell it says nothing of at all stays "…",
-  where a network's sum over such cells is none: its spans name only
-  sessions that spent, this month or in the last seven days, on the
-  machines whose logs it is brought, so they can't tell a cell that
-  spent none from one it never read. The row says what its Today does, and Its Runs
+  under a cent, is "none". A cell it says nothing of at all stays "…":
+  its spans name only sessions that spent, this month or in the last
+  seven days, on the machines whose logs it is brought, so they can't
+  tell a cell that spent none from one it never read. Where a machine's
+  or a network's Month counts such a cell as nothing all the same (a
+  network's page, below), each of its spans says "none" as that sum
+  does, and Its Runs with them. The row says what its Today does, and Its Runs
   says "none" only beside a Today that was read.
 - Standing's bar, and Context's, is the share of its context that is
   full, from nothing to one, and warns from four fifths, whatever the
@@ -816,8 +818,8 @@ A session carried in brings its file, so the watch reads its month
 from the start. While the page holds any other cell the watch doesn't
 name, Month says "…": the watch doesn't say which other machines' logs
 it is brought or how lately, and a sum short of a cell is never the
-whole. A cell's own page trusts nothing of this: its Month stays "…"
-while the book doesn't name it.
+whole. A cell's own page reads the same rule: a cell a sum counts as
+nothing says "none" of each span there.
 Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
 says "…" while one of them is unread; Health says how many of its cells are stuck and how
