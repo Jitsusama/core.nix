@@ -81,11 +81,10 @@ fn page(at: &str, path: &str) -> Option<Value> {
     let mut stream = TcpStream::connect_timeout(&to, WAIT).ok()?;
     stream.set_read_timeout(Some(WAIT)).ok()?;
     stream.set_write_timeout(Some(WAIT)).ok()?;
-    write!(
-        stream,
-        "GET {path} HTTP/1.0\r\nHost: {at}\r\nConnection: close\r\n\r\n"
-    )
-    .ok()?;
+    // The ask goes in one write: `write!` on a bare stream sends each piece
+    // of its format as a packet of its own.
+    let ask = format!("GET {path} HTTP/1.0\r\nHost: {at}\r\nConnection: close\r\n\r\n");
+    stream.write_all(ask.as_bytes()).ok()?;
     let mut answer = Vec::new();
     stream.take(MOST_BYTES).read_to_end(&mut answer).ok()?;
     serde_json::from_str(body(&answer)?.trim()).ok()
@@ -260,10 +259,19 @@ mod tests {
         let at = listener.local_addr().expect("its address").to_string();
         let serving = thread::spawn(move || {
             let (mut stream, _) = listener.accept().expect("an ask");
-            let mut ask = [0; 512];
-            let _ = stream.read(&mut ask);
+            // The ask is read to its end: a socket closed with some of it
+            // unread is reset, which takes the answer from the reader too.
+            let mut ask = Vec::new();
+            let mut piece = [0; 512];
+            while !ask.ends_with(b"\r\n\r\n") {
+                match stream.read(&mut piece) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => ask.extend_from_slice(&piece[..n]),
+                }
+            }
             // A reader that stops at its bound shuts the rest out.
-            let _ = write!(stream, "HTTP/1.0 200 OK\r\n\r\n{answer}");
+            let whole = format!("HTTP/1.0 200 OK\r\n\r\n{answer}");
+            let _ = stream.write_all(whole.as_bytes());
         });
         let read = page(&at, "/data/status_log.asp");
         serving.join().expect("the stand-in ended");
