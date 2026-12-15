@@ -17,17 +17,25 @@ pragma ComponentBehavior: Bound
 // address that never answers each end in an ostiole opened on the cell,
 // the refusal said; one that comes to run long after the press is shown
 // nowhere, as is one that never does, by a clock of the shell's own, and
-// one nothing came to begin is let go at once; two due at once are each
+// one nothing came to begin is let go at once; an address that drops the
+// shell is waited for, said, and asked again as it greets, and with
+// nothing there, whether it went as an ostiole was asked to show the cell
+// or stands away as he presses, by no name or by one that takes no
+// connection, an ostiole opens on the cell saying so, until the address
+// is back at its name; two due at once are each
 // shown as it comes to run, and one told of with no address waits for
 // it; and with no Ostiole installed it opens in a window of its own
 // as it did. A session he starts on a quest, his words carried to a new
 // one and a closed one resumed take the same road, the first two under
 // an id the shell mints, each saying which act it was for; words told
-// to a program of its own still open a window. It exits 0 once that
-// holds, and otherwise 1, saying what didn't. The check reads what the
+// to a program of its own still open a window. The road waits for a
+// switch of the shell's that is off as it begins: until a step turns
+// it on a row's Reopen and a start each open a window of its own. It
+// exits 0 once that holds, and otherwise 1, saying what didn't. The check reads what the
 // shell wrote for the lines of each end.
 import qs
 import Quickshell
+import Quickshell.Io
 import QtQuick
 import "Expect.js" as Expect
 import "go-to-cases.js" as GoToCases
@@ -46,6 +54,8 @@ ShellRoot {
     // moved, or the list says an ostiole was used since he pressed.
     readonly property string moved: "the focus moved since the press"
     readonly property string typed: "an ostiole was typed in or begun since the press"
+    // Why one opens on its cell with the address away.
+    readonly property string away: "nothing answers at the one address"
     // The patience the shell began with, put back after a step set it
     // short.
     property int fullPatience: 0
@@ -71,6 +81,18 @@ ShellRoot {
     // Each ask the node was put, and the folders said gone.
     property var nodeAsked: []
     property var gone: []
+    // Each session that was ever due an ostiole, heard as the shell
+    // sets them: a step that ends in nothing waits on it for its press
+    // to have been read.
+    property var everDue: []
+    Connections {
+        target: Sessions
+        function onRowsDueChanged() {
+            const fresh = Object.keys(Sessions.rowsDue).filter(id => !root.everDue.includes(id));
+            if (fresh.length > 0)
+                root.everDue = root.everDue.concat(fresh);
+        }
+    }
     // What niri, the journal and the address had been told as the step
     // was pressed, and whether the node has told of its session since.
     property var pressed: ({ acts: 0, spawns: 0, said: 0, shows: 0, node: 0, at: 0,
@@ -110,6 +132,16 @@ ShellRoot {
     }
     function behind(address, why) {
         return `opened an ostiole on ${address}, held here, left where it opened: ${why}`;
+    }
+    // What came of one the address was away for: said shown in none,
+    // with why, after `first`, and an ostiole opened on its cell.
+    function openedAway(first, address, shows) {
+        return { raised: [], begun: [`an ostiole on ${address}`],
+            said: first.concat([root.inNone(address, root.away),
+                `opened an ostiole on ${address}, held here`]), shows, due: [] };
+    }
+    function waitsFor(address) {
+        return `waits to show ${address}, ${root.of}: the one address is not answering`;
     }
     // The ostioles that run, the one at `nth` used in the second after
     // this one, as the address says it: floored to the second.
@@ -157,8 +189,22 @@ ShellRoot {
     // with no `id` its session is the one the shell minted, which
     // `meant` and `also`, a thing more it holds, are given.
     readonly property var steps: [
+        // The road's switch is off as the shell begins, an Ostiole
+        // installed: each press opens a window of its own, as it did.
+        { path: "a row reopened before the road's switch is on",
+            id: "s-off", address: "",
+            meant: () => ({ raised: [], begun: ["a window of its own"],
+                said: ["resumed session s-off", "joined session s-off held as h-row"],
+                shows: [], due: [] }) },
+        { path: "a session started before the road's switch is on", address: "",
+            press: () => Sessions.start("QEST-KEEL", root.folder, false, "Keel"),
+            meant: () => ({ raised: [], begun: ["a window of its own"],
+                said: ["started a session on QEST-KEEL"], shows: [], due: [] }) },
         { path: "a row reopened with two ostioles open, neither on its cell",
             id: "s-one", address: "ROWONE",
+            sets: () => {
+                Sessions.ostioleStarts = true;
+            },
             meant: () => ({ raised: [51], begun: [], said: [root.resumed("s-one"),
                 `showed ROWONE in the ostiole in window 51 and raised it, ${root.of}`],
                 shows: ["ROWONE window:9002"], due: [] }) },
@@ -370,6 +416,13 @@ ShellRoot {
             sets: () => {
                 Sessions.reopenEntry = id => ({ id, returning: { by: "nothing" } });
             },
+            // What it ends in is what stood before its press, so it ends
+            // only once it was due and is due no more: ended at the first
+            // look, before the folder's look had answered, the entry put
+            // back below let the next step begin it (a council,
+            // 2026-12-15).
+            ended: () => root.everDue.includes("s-unbegun")
+                && Sessions.rowsDue["s-unbegun"] === undefined,
             meant: () => ({ raised: [], begun: [], said: [], shows: [], due: [] }),
             clears: () => {
                 Sessions.reopenEntry = id => Sessions.toReopen.find(each => each.id === id);
@@ -448,6 +501,69 @@ ShellRoot {
             also: id => Expect.same("it starts afresh on its quest, in the folder given",
                 root.begunFrom("--folder"), [`--folder ${root.folder} -- env `
                     + `QUEST_WORKFLOW_AUTOLOAD_ID=QEST-KEEL pi --session-id ${id}`]) },
+        { path: "one whose address is slow to list its ostioles, and then drops the shell",
+            id: "s-dropped", address: "ROWDROPPED",
+            sets: () => {
+                at.keeps = true;
+            },
+            ended: () => at.kept.length > 0,
+            meant: () => ({ raised: [], begun: [], said: [root.resumed("s-dropped")], shows: [],
+                due: [] }) },
+        // The address stays, as his does through a daemon starting again:
+        // the ask it dropped is asked again as it greets.
+        { path: "the address greeting again, its ostioles listed then", unpressed: true,
+            sets: () => {
+                at.keeps = false;
+                at.drops();
+            },
+            meant: () => ({ raised: [51], begun: [], said: [root.resumed("s-dropped"),
+                root.waitsFor("ROWDROPPED"),
+                `showed ROWDROPPED in the ostiole in window 51 and raised it, ${root.of}`],
+                shows: ["ROWDROPPED window:9002"], due: [] }) },
+        { path: "one whose address is slow to list its ostioles, and then goes",
+            id: "s-gone", address: "ROWGONE",
+            sets: () => {
+                at.keeps = true;
+            },
+            ended: () => at.kept.length > 0,
+            meant: () => ({ raised: [], begun: [], said: [root.resumed("s-gone")], shows: [],
+                due: [] }) },
+        { path: "its ostioles listed, the one asked to show it slow", unpressed: true,
+            sets: () => at.answers(),
+            ended: () => at.kept.some(one => one.show !== undefined),
+            meant: () => ({ raised: [], begun: [], said: [root.resumed("s-gone")],
+                shows: ["ROWGONE window:9002"], due: [] }) },
+        // Said as the ostiole's own refusal, nothing told his journal
+        // that the address went under the show.
+        { path: "the address gone for good as its ostiole was asked to show it",
+            unpressed: true,
+            sets: () => {
+                at.keeps = false;
+                at.drops();
+                at.active = false;
+            },
+            meant: () => root.openedAway([root.resumed("s-gone"), root.waitsFor("ROWGONE")],
+                "ROWGONE", ["ROWGONE window:9002"]) },
+        { path: "one reopened with nothing at the address, as the shell has found",
+            id: "s-absent", address: "ROWABSENT",
+            meant: () => root.openedAway([root.resumed("s-absent")], "ROWABSENT", []) },
+        // A name with nothing listening behind it is nothing there too,
+        // and no daemon on its way: waited for, the row's session was
+        // shown nowhere until the wait for a list had ended.
+        { path: "one reopened with a name at the address that takes no connection",
+            id: "s-refusing", address: "ROWREFUSING",
+            sets: () => left.setText("nothing listens here\n"),
+            saw: () => Object.assign(root.came(), { name: GoToCases.nameRead(name) }),
+            meant: () => Object.assign(root.openedAway([root.resumed("s-refusing")],
+                "ROWREFUSING", []), { name: "nothing listens here" }) },
+        { path: "one reopened once the address is back at its name",
+            id: "s-back", address: "ROWBACK",
+            sets: () => {
+                at.active = true;
+            },
+            meant: () => ({ raised: [51], begun: [], said: [root.resumed("s-back"),
+                `showed ROWBACK in the ostiole in window 51 and raised it, ${root.of}`],
+                shows: ["ROWBACK window:9002"], due: [] }) },
         { path: "one reopened with no Ostiole installed",
             id: "s-plain", address: "",
             sets: () => {
@@ -533,13 +649,15 @@ ShellRoot {
                 if (one.untold !== true)
                     tells(due, one.address);
             }
+            const saw = one.saw ?? came;
             const ended = one.ended ? pressed.told && one.ended()
-                : JSON.stringify(came()) === JSON.stringify(one.meant(pressed.began));
-            // Every end here comes of a stand-in that answers at once or
-            // of the patience a step set short.
+                : JSON.stringify(saw()) === JSON.stringify(one.meant(pressed.began));
+            // Every end here comes of a stand-in that answers at once, of
+            // the patience a step set short, or of the shell trying the
+            // address again, two seconds after it dropped.
             if (!ended && Date.now() - pressed.at < 10000)
                 return;
-            Expect.same(one.path, came(), one.meant(pressed.began));
+            Expect.same(one.path, saw(), one.meant(pressed.began));
             (one.also ?? (() => {}))(pressed.began);
             (one.clears ?? (() => {}))();
             step += 1;
@@ -568,6 +686,26 @@ ShellRoot {
         id: at
 
         active: true
+    }
+    // Lays a plain file at the address's name once the stand-in has let
+    // it go: a connection to it is refused.
+    FileView {
+        id: left
+
+        path: at.path
+        preload: false
+        blockWrites: true
+        printErrors: false
+    }
+    // Reads the name back, apart from the view that laid it, which holds
+    // the words it was given whether or not they reached the name.
+    FileView {
+        id: name
+
+        path: at.path
+        preload: false
+        blockLoading: true
+        printErrors: false
     }
 
     Timer {

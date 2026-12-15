@@ -120,9 +120,10 @@ pub struct Signs<'a> {
     /// Whether Joel has stopped agents starting sessions, as the node
     /// says while it answers (`starts_stopped::said`).
     pub starts_stopped: Option<bool>,
-    /// Whether the node's watch of its sessions has answered with its
-    /// records and stands: until then its cells are an empty list or
-    /// its last, and no reading of now.
+    /// Whether the node's list of sessions counts as read: its watch
+    /// has answered with its records and stands, or the node is away
+    /// and the list read as that watch went (surveyed.rs). Otherwise
+    /// its cells are an empty list or its last, and no reading of now.
     pub cells_read: bool,
     /// The node's `carry` records of the last day, once its watch of
     /// them has answered with its records and while it stands.
@@ -995,7 +996,7 @@ mod tests {
         assert_eq!(machines["held"], json!({"health": "good"}));
         assert_eq!(machines["hue"], json!("program"));
         // The same with fewer of them out of reach: one, then none.
-        let said = |back: &[&str]| {
+        let said = |back: &[&str], signs: &Signs| {
             let reached = |one: &&Value| {
                 let mut one = (*one).clone();
                 if back.iter().any(|name| one["name"] == *name) {
@@ -1007,7 +1008,7 @@ mod tests {
             let survey = Survey {
                 machines: machines.iter().collect(),
                 cells: &cells,
-                signs: &answered,
+                signs,
                 ..read.survey()
             };
             let machines = check(&place(&survey), "machines").clone();
@@ -1017,13 +1018,19 @@ mod tests {
             ]
         };
         assert_eq!(
-            [said(&["skiff"]), said(&["skiff", "dory"])],
+            [
+                said(&["skiff"], &answered),
+                said(&["skiff", "dory"], &answered),
+                said(&["skiff", "dory"], &UNREAD_SIGNS)
+            ],
             [
                 [json!("1 out of reach holds no cell"), json!("fine")],
+                [json!("all in reach"), json!("fine")],
                 [json!("all in reach"), json!("fine")]
             ],
             "one is said as one, and all in reach only where none is out of reach, \
-             each under the tick"
+             each under the tick; that well needs nothing of the cells' list, and is \
+             said before it answers"
         );
     }
 

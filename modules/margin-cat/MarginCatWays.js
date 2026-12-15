@@ -67,7 +67,7 @@ const STAND = "standing";
 // Peeking in over the screen's edge, it peers, then looks about. Its paw goes up where it faces.
 const HOLDS = { turns: "walkingB", thinks: "walkingB", settles: "walkingB", grabs: "walkingB",
     crouches: "pouncing", lands: "pouncing", shoved: "pouncing",
-    bats: "battingLeft", shakes: "grooming", waits: "sitting", watches: "sitting",
+    bats: "battingLeft", shakes: "shakingA", waits: "sitting", watches: "sitting",
     sends: "sitting", notices: "earFlick", eyes: "tailSwish", wiggles: "pouncing",
     pins: "battingLeft", looks: "earFlick", follows: "earFlick", peers: "sitting" };
 

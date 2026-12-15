@@ -4366,6 +4366,15 @@ fn what_a_guard_left_moved_aside_by_a_name_that_isnt_utf8_is_emptied() {
     assert_eq!(resumptions, 1, "what was resumed was resumed again");
 }
 
+/// A measure that ended at `wall`, its place among the guard's
+/// measures unsaid.
+fn read_at(wall: f64) -> disk_guard::daemon::Moment {
+    disk_guard::daemon::Moment {
+        wall,
+        ..Default::default()
+    }
+}
+
 /// A filling disk as a status says it, forecast to fill a minute
 /// after 1900 at ten bytes a second.
 fn filling_disk() -> disk_guard::daemon::FilesystemStatus {
@@ -4445,7 +4454,7 @@ fn a_fresh_measure_moves_the_band_a_status_shows() {
         }),
         ..filling_disk()
     };
-    status.measured(&space(210), &bands, 1900.0, None);
+    status.measured(&space(210), &bands, read_at(1900.0), None);
     assert_eq!(
         status.unmeasured, None,
         "a disk a beat measured is still said as unmeasured"
@@ -4465,21 +4474,21 @@ fn a_fresh_measure_moves_the_band_a_status_shows() {
         Some(60.0),
         "still the band it was made for"
     );
-    status.measured(&space(300), &bands, 1900.0, None);
+    status.measured(&space(300), &bands, read_at(1900.0), None);
     assert_eq!(status.band, Band::Healthy);
     assert_eq!(status.free, 300);
     assert_eq!(status.forecast, None);
     status.band = Band::Filling;
     status.exhausted = true;
     status.full_at = None;
-    status.measured(&space(200), &bands, 1900.0, None);
+    status.measured(&space(200), &bands, read_at(1900.0), None);
     assert!(status.exhausted, "the same band's pass still holds");
     assert!(
         status.says.contains("has cleared all it may"),
         "{}",
         status.says
     );
-    status.measured(&space(50), &bands, 1900.0, None);
+    status.measured(&space(50), &bands, read_at(1900.0), None);
     assert_eq!(status.band, Band::NearlyFull);
     assert!(!status.exhausted, "a worse band's pass hasn't run yet");
     assert!(
@@ -4490,14 +4499,14 @@ fn a_fresh_measure_moves_the_band_a_status_shows() {
     // Under a writers' hold a beat's measure works out whether the disk
     // waits from its band, whichever way the band moved.
     status.held = true;
-    status.measured(&space(50), &bands, 1900.0, None);
+    status.measured(&space(50), &bands, read_at(1900.0), None);
     assert!(!status.waiting, "a nearly full disk waited on a hold");
     assert!(
         status.says.contains("is clearing everything"),
         "{}",
         status.says
     );
-    status.measured(&space(200), &bands, 1900.0, None);
+    status.measured(&space(200), &bands, read_at(1900.0), None);
     assert_eq!(status.band, Band::Filling);
     assert!(status.waiting, "a held disk back to filling didn't wait");
     assert!(status.says.contains("waits to clear"), "{}", status.says);
@@ -4516,7 +4525,7 @@ fn a_fresh_measure_drops_a_forecast_whose_moment_has_passed() {
         free: 200,
         btrfs: None,
     };
-    status.measured(&space, &bands, 1960.0, None);
+    status.measured(&space, &bands, read_at(1960.0), None);
     assert_eq!(
         status.full_at, None,
         "a disk with room left at its forecast's moment hasn't filled"
@@ -4531,10 +4540,31 @@ fn a_fresh_measure_drops_a_forecast_whose_moment_has_passed() {
     // moment already come, so only the moment is held here.
     status.nix_floor = Some(100);
     status.floor_at = Some(1960.0);
-    status.measured(&space, &bands, 1960.0, None);
+    status.measured(&space, &bands, read_at(1960.0), None);
     assert_eq!(
         status.floor_at, None,
         "a disk above Nix's floor at its forecast's moment hasn't reached it"
+    );
+}
+
+// A beat stamps the status it writes again and counts a band's
+// forecast down by as long as the last stamp stood, to nothing once
+// its moment has passed: unstamped, a guard deep in a pass read as
+// stopped, and a forecast stood still for as long as the pass ran.
+#[test]
+fn a_beat_stamps_the_status_and_counts_its_forecasts_down() {
+    let mut status = disk_guard::daemon::Status {
+        filesystems: vec![filling_disk()],
+        ..blank(1900.0)
+    };
+    status.beats(1930.0);
+    let within = (status.heartbeat, status.filesystems[0].forecast);
+    status.beats(1990.0);
+    assert_eq!(
+        (within, status.heartbeat, status.filesystems[0].forecast),
+        ((1930.0, Some(30.0)), 1990.0, None),
+        "a beat thirty seconds on and one ninety on didn't each stamp the status, with \
+         a minute's forecast counted down to thirty seconds and then gone"
     );
 }
 
@@ -4545,7 +4575,11 @@ fn a_fresh_measure_drops_a_forecast_whose_moment_has_passed() {
 fn a_beat_that_cant_measure_a_disk_says_no_time_to_nixs_floor() {
     let mut status = above_nixs_floor();
     (status.forecast, status.full_at) = (Some(30.0), Some(2000.0));
-    status.unread(&std::io::Error::other("no room read"), 1900.0, None);
+    status.unread(
+        &std::io::Error::other("no room read"),
+        read_at(1900.0),
+        None,
+    );
     let ahead = (
         status.fill_per_hour,
         status.forecast,
@@ -4577,12 +4611,12 @@ fn a_fill_set_aside_is_said_again_within_two_hours_and_not_past_them() {
     let again = |lasted: f64, twice: bool| {
         let mut status = above_nixs_floor();
         status.floor_at = Some(90_000.0);
-        status.unread(&failed(), 1900.0, None);
+        status.unread(&failed(), read_at(1900.0), None);
         if twice {
-            status.unread(&failed(), 1930.0, None);
+            status.unread(&failed(), read_at(1930.0), None);
         }
         let aside = (status.fill_per_hour, status.floor_at);
-        status.measured(&room, &bands, 1900.0 + lasted, None);
+        status.measured(&room, &bands, read_at(1900.0 + lasted), None);
         (aside, status.fill_per_hour, status.floor_at)
     };
     let said = ((None, None), Some(36_000.0), Some(90_000.0));
@@ -4612,15 +4646,15 @@ fn a_fresh_measure_above_nixs_floor_says_when_it_reaches_it() {
         btrfs: None,
     };
     let mut status = above_nixs_floor();
-    status.measured(&space(490), &bands, 1900.0, None);
+    status.measured(&space(490), &bands, read_at(1900.0), None);
     assert_eq!(
         status.says,
         "The disk has 490 B free. At this rate it reaches the 100 B Nix keeps free in 1 m, \
          where Nix collects its own garbage as it builds.",
         "above the floor, when it reaches it"
     );
-    status.measured(&space(300), &bands, 1900.0, None);
-    status.measured(&space(100), &bands, 1900.0, None);
+    status.measured(&space(300), &bands, read_at(1900.0), None);
+    status.measured(&space(100), &bands, read_at(1900.0), None);
     assert!(
         !status.says.contains("At this rate"),
         "at the floor, neither it nor when it fills: {}",
@@ -4630,13 +4664,13 @@ fn a_fresh_measure_above_nixs_floor_says_when_it_reaches_it() {
     // lifts it back above has Nix collecting, so it fills at no time told.
     status.floor_at = None;
     status.full_at = Some(1960.0);
-    status.measured(&space(90), &bands, 1900.0, None);
+    status.measured(&space(90), &bands, read_at(1900.0), None);
     assert!(
         status.says.contains("At this rate it fills in 1 m."),
         "under the floor, when it fills: {}",
         status.says
     );
-    status.measured(&space(200), &bands, 1900.0, None);
+    status.measured(&space(200), &bands, read_at(1900.0), None);
     assert!(
         !status.says.contains("At this rate"),
         "back above the floor, not when it fills: {}",
@@ -4669,15 +4703,15 @@ fn a_fresh_measures_machine_sentence_says_what_its_own_does() {
             status.says
         );
     };
-    status.measured(&space(490), &bands, 1900.0, None);
+    status.measured(&space(490), &bands, read_at(1900.0), None);
     agrees(&status, "above the floor");
-    status.measured(&space(100), &bands, 1900.0, None);
+    status.measured(&space(100), &bands, read_at(1900.0), None);
     agrees(&status, "at the floor");
     status.floor_at = None;
     status.full_at = Some(1960.0);
-    status.measured(&space(90), &bands, 1900.0, None);
+    status.measured(&space(90), &bands, read_at(1900.0), None);
     agrees(&status, "under the floor");
-    status.measured(&space(200), &bands, 1900.0, None);
+    status.measured(&space(200), &bands, read_at(1900.0), None);
     agrees(&status, "back above the floor");
 }
 
