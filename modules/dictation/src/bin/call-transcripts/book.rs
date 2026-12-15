@@ -456,6 +456,27 @@ impl Book {
         })
     }
 
+    /// Each call written down that holds no summary and isn't being
+    /// written now, by its key, with when it ended, the longest ended
+    /// first, for the summarizer to find what it still owes (owed.rs).
+    pub fn unsummed(&self) -> impl Iterator<Item = (&str, u64)> + '_ {
+        let mut unsummed: Vec<(&str, u64)> = self
+            .records
+            .iter()
+            .filter(|record| {
+                record.transcript.is_some() && record.summary.is_none() && !record.transcribing
+            })
+            .filter_map(|record| Some((record.key.as_str(), record.ended?)))
+            .collect();
+        unsummed.sort_by_key(|(_, ended)| *ended);
+        unsummed.into_iter()
+    }
+
+    /// Whether a call is being written now, the speech model at work.
+    pub fn being_written(&self) -> bool {
+        self.records.iter().any(|record| record.transcribing)
+    }
+
     /// Whether the calls' folder couldn't be listed, or a call's record in
     /// it couldn't be read, as it was read at the start.
     pub fn failing(&self) -> bool {

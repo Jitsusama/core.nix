@@ -33,6 +33,18 @@
       }
     },
     {
+      "id": "home:game-console",
+      "in": "home",
+      "name": "Game Console",
+      "glyph": "gamepad",
+      "said": {
+        "on": "on",
+        "away": "away",
+        "lastOn": "last on {time} ago",
+        "read": "read {time} ago"
+      }
+    },
+    {
       "id": "home:mode",
       "in": "home:thermostat",
       "name": "Mode",
@@ -85,6 +97,12 @@
       "in": "home",
       "name": "Address",
       "term": "Network/address"
+    },
+    {
+      "id": "home:model",
+      "in": "home",
+      "name": "Model",
+      "term": "Machine/model"
     },
     {
       "id": "home:power",

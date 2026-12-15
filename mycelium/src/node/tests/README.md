@@ -577,7 +577,13 @@ areas sharing one would hide one from a reader:
   a refusal letting the turn go; a room not given the quest to write,
   refused with whose the gift is and its call; and a word that is no
   quest's id, or a room no quest is given by, refused with no call
-  and with who is told.
+  and with who is told. A session's own word that it refused its
+  carry lets the pair's turn go, where it says so since another time
+  than before the turn; the turn's refusal, with when to ask again,
+  and the log saying each ask it refuses once. Held as they stood:
+  no turn goes on a session's word of a carry to another machine, of
+  one not refused or of one with no time in words, nor on the word
+  of another quest's session.
 - `worker_machine_eases.rs`: a worker machine's node easing its
   machine. Serving no quests' record, reading for itself the machine
   that made it and running its sessions as another account, its look

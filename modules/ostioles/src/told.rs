@@ -169,21 +169,8 @@ pub fn journalled(
     why: Option<&Refused>,
     of: Option<u32>,
 ) -> String {
-    // What was said is between quotes, and what wasn't is the journal's
-    // own words for it.
-    let word = |said: &Value| match said.as_str() {
-        Some(said) if !said.is_empty() => quoted(written(said.as_bytes(), WORD)),
-        _ => "no word".to_owned(),
-    };
     let cell = cell_of(asked);
-    let by = match caller {
-        None => "no process the kernel names".to_owned(),
-        Some(Caller { process, program }) => {
-            let program = program.as_deref().map(quoted);
-            let program = program.unwrap_or_else(|| "a program that can't be read".to_owned());
-            format!("process {process}, {program},")
-        }
-    };
+    let by = asked_by(caller);
     let how = if let Some(shown) = said.get("shown") {
         format!("{} in {}", word(&shown["state"]), word(&shown["window"]))
     } else if let Some(error) = said.get("error") {
@@ -198,6 +185,28 @@ pub fn journalled(
     };
     let of = of.map_or_else(String::new, |of| format!(", asked of process {of}"));
     format!("a show of {cell} asked by {by} was {how}{of}{since}")
+}
+
+/// A word the ask or a window said, as the journal is told it: between
+/// quotes, and where there is none the journal's own words for that.
+pub(crate) fn word(said: &Value) -> String {
+    match said.as_str() {
+        Some(said) if !said.is_empty() => quoted(written(said.as_bytes(), WORD)),
+        _ => "no word".to_owned(),
+    }
+}
+
+/// Who asked, as the journal is told it: the process the kernel named
+/// as `caller` and its program, or that it named none.
+pub(crate) fn asked_by(caller: Option<&Caller>) -> String {
+    match caller {
+        None => "no process the kernel names".to_owned(),
+        Some(Caller { process, program }) => {
+            let program = program.as_deref().map(quoted);
+            let program = program.unwrap_or_else(|| "a program that can't be read".to_owned());
+            format!("process {process}, {program},")
+        }
+    }
 }
 
 /// What the journal is told as the daemon starts, where `own` says

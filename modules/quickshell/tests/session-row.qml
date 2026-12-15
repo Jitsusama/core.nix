@@ -263,6 +263,18 @@ QtObject {
             .filter(said => !view.includes(said)).join(" | ");
         if (wired !== "")
             failures.push(`the view makes its served rows of what the shell can say: ${wired}`);
+        // What the view hears to make a row again is its own wiring too, which
+        // the seam's case stands in for: a collection by the name it is
+        // turned on under among the launcher's sources, and what it lists
+        // under a closed orchestrator by its talks, the served and his own.
+        const heard = ["lenderOf: name => provider.source(name)",
+            ".find(one => one.settings.name === name) ?? null;",
+            "under: row => provider.placeUnder(row)",
+            "onTalksMovesChanged: places.underMoved()",
+            "onSaidToChanged: places.underMoved()"]
+            .filter(said => !view.includes(said)).join(" | ");
+        if (heard !== "")
+            failures.push(`the view hears what the rows it stands in for wait on: ${heard}`);
         // Carry Home's own wiring is the view's alone to hold, as no check
         // lays a session on a second machine: it takes the act where the
         // daemon serves it on a row of its own too, sends it only to this

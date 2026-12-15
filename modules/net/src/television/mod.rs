@@ -10,6 +10,7 @@
 //!   of them there.
 //! - `kept`: what the TV allowed, sealed for this account.
 //! - `wake`: Wake-on-LAN to its hardware address.
+//! - `power`: its power set on or to standby, from what it says now.
 //!
 //! Only the keys below are sent; any other word is refused before the TV
 //! is reached, so nothing else of the TV's (its settings, its text input)
@@ -18,6 +19,7 @@
 
 pub mod apps;
 pub mod kept;
+pub mod power;
 pub mod remote;
 pub mod wake;
 
@@ -211,6 +213,26 @@ pub fn press(
     device: &Device,
     word: &str,
 ) -> Result<(), Failure> {
+    let first = pressed(context, network, device, word)?;
+    said(
+        context,
+        &pressed_answer(device, word, first),
+        &format!(
+            "Pressed {} on {}.\n",
+            spoken(word),
+            terminal_kit::layout::spaced(&device.name)
+        ),
+    )
+}
+
+/// Presses the key `word` names on the TV, as `press` does but saying
+/// nothing of it once it went. Whether this machine was allowed now.
+fn pressed(
+    context: &Context,
+    network: &Network,
+    device: &Device,
+    word: &str,
+) -> Result<bool, Failure> {
     let code = code(word).ok_or_else(|| {
         Failure::new(Exit::Usage, format!("a TV has no key net calls {word}"))
             .because(format!("the keys are {}", words()))
@@ -283,15 +305,7 @@ pub fn press(
         &kept_now,
         Keeping::Went,
     );
-    said(
-        context,
-        &pressed_answer(device, word, first),
-        &format!(
-            "Pressed {} on {}.\n",
-            spoken(word),
-            terminal_kit::layout::spaced(&device.name)
-        ),
-    )
+    Ok(first)
 }
 
 /// Why what the TV allowed is being kept: the key went, or it didn't and
@@ -516,6 +530,27 @@ fn refused(device: &Device, word: &str, why: remote::Why) -> Failure {
 /// heard waking. `network` is the record the TV was found in, which says
 /// whether this machine is home.
 pub fn wake(context: &Context, network: &Network, device: &Device) -> Result<(), Failure> {
+    let heard = woken(context, network, device)?;
+    said(
+        context,
+        &woken_answer(device, heard),
+        &woken_line(device, heard),
+    )
+}
+
+/// What a terminal is told of `device`'s wake, by whether it was heard.
+fn woken_line(device: &Device, heard: bool) -> String {
+    let name = terminal_kit::layout::spaced(&device.name);
+    if heard {
+        format!("{name} is awake.\n")
+    } else {
+        format!("Sent {name} its wake; eero gives it no address, so net can't hear it wake.\n")
+    }
+}
+
+/// Wakes the TV, as `wake` does but saying nothing of it once it woke.
+/// Whether it was heard waking: one eero gives no address can't be.
+fn woken(context: &Context, network: &Network, device: &Device) -> Result<bool, Failure> {
     let mac = television(device, allowed_before)?;
     let address = address(device);
     wake::send(mac, address).map_err(|error| {
@@ -525,15 +560,8 @@ pub fn wake(context: &Context, network: &Network, device: &Device) -> Result<(),
         )
         .because(error.to_string())
     })?;
-    let name = terminal_kit::layout::spaced(&device.name);
     let Some(address) = address else {
-        return said(
-            context,
-            &woken_answer(device, false),
-            &format!(
-                "Sent {name} its wake; eero gives it no address, so net can't hear it wake.\n"
-            ),
-        );
+        return Ok(false);
     };
     let waiting = context.wait(&format!("waking {}", device.name)).ok();
     let woke = heard_waking(
@@ -565,11 +593,7 @@ pub fn wake(context: &Context, network: &Network, device: &Device) -> Result<(),
     if let Some(waiting) = waiting {
         let _ = waiting.done(&format!("{} is awake", device.name));
     }
-    said(
-        context,
-        &woken_answer(device, true),
-        &format!("{name} is awake.\n"),
-    )
+    Ok(true)
 }
 
 /// Asks `awake` until the TV says it's on or `until` passes, each ask at

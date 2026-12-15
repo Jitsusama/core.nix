@@ -93,6 +93,8 @@ fn each_device_comes_first_then_each_control_then_its_values() {
     for pressed in ["volume-down", "volume-up", "play", "pause"] {
         tail.push((format!("{TELEVISION}:{pressed}"), Some(TELEVISION), 1));
     }
+    // Then each console away from the network, which holds no row inside.
+    tail.push((AWAY.to_owned(), None, 0));
     let tail: Vec<(&str, Option<&str>, u64)> = tail
         .iter()
         .map(|(key, parent, depth)| (key.as_str(), *parent, *depth))
@@ -100,7 +102,57 @@ fn each_device_comes_first_then_each_control_then_its_values() {
     assert_eq!(
         laid[laid.len() - tail.len()..],
         tail[..],
-        "the TV's rows weren't laid last: it, its power and its words, its apps, then each key"
+        "the TV's rows weren't laid last but for the console away: it, its power and its \
+         words, its apps, then each key"
+    );
+}
+
+const CONSOLE: &str = "row:home:mac:02:00:00:00:00:0f";
+const AWAY: &str = "row:home:mac:02:00:00:00:00:18";
+
+#[test]
+fn a_console_is_on_or_away_and_says_when_it_was_last_on_with_nothing_to_set() {
+    let rows = made();
+    let (on, away) = (row(&rows, CONSOLE), row(&rows, AWAY));
+    assert_eq!(
+        (side(&on), side(&away)),
+        (vec!["on"], vec!["away"]),
+        "a console isn't said on, or away, by one light word"
+    );
+    assert_eq!(
+        (&on["thing"], &on["glyph"]),
+        (&json!("home:game-console"), &json!("gamepad")),
+        "a console isn't a game console drawn as a gamepad"
+    );
+    assert_eq!(
+        away["note"],
+        json!({"at": 1_794_087_507_000_u64, "as": "ago", "said": "last on {time} ago"}),
+        "the console away doesn't say when it was last on, for the shell to word"
+    );
+    for console in [&on, &away] {
+        assert_eq!(
+            console["acts"],
+            json!([{"key": "verb:details", "step": "drawer"}]),
+            "a console offers more than its details: {console:#}"
+        );
+    }
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row["parent"] == CONSOLE || row["parent"] == AWAY),
+        "a console holds a row inside it"
+    );
+    let facts = |row: &Value| row["drawer"]["facts"].clone();
+    assert_eq!(
+        (facts(&on), facts(&away)),
+        (
+            json!([
+                {"name": "Model", "said": "Switch"},
+                {"name": "Address", "said": "10.0.0.47"},
+            ]),
+            json!([{"name": "Model", "said": "Steam Deck"}]),
+        ),
+        "a console's drawer isn't its model, then its address only while it's on"
     );
 }
 
@@ -137,28 +189,51 @@ fn a_tv_sets_its_power_and_presses_its_keys_each_saying_whose() {
         vec!["chosen"],
         "the TV, on, didn't say its power stands on"
     );
-    let louder = row(&rows, &format!("{TELEVISION}:volume-up"));
-    assert_eq!(
+    // Each key's row is named by one table and presses by another, so
+    // every key the daemon presses is held to its name, its verb and the
+    // words that find it, lest a row say one key and press another.
+    for (pressed, name, verb, keywords) in [
         (
-            &louder["name"],
-            &louder["kind"],
-            &louder["acts"],
-            &louder["note"],
+            "volume-up",
+            "Louder",
+            "verb:home-louder",
+            "volume volume up",
         ),
         (
-            &json!("Louder"),
-            &json!("press"),
-            &json!([{
-                "key": "verb:home-louder",
-                "ask": {
-                    "ask": "home", "do": "press", "device": "mac:02:00:00:00:00:90",
-                    "key": "volume-up",
-                },
-            }]),
-            &json!([{"said": "Living Room"}]),
+            "volume-down",
+            "Quieter",
+            "verb:home-quieter",
+            "volume volume down",
         ),
-        "Louder wasn't a press of its key, saying whose it is by its device alone"
-    );
+        ("play", "Play", "verb:home-resume", "remote play"),
+        ("pause", "Pause", "verb:home-pause", "remote pause"),
+    ] {
+        let press = row(&rows, &format!("{TELEVISION}:{pressed}"));
+        assert_eq!(
+            (
+                &press["name"],
+                &press["kind"],
+                &press["acts"],
+                &press["note"],
+                &press["held"],
+            ),
+            (
+                &json!(name),
+                &json!("press"),
+                &json!([{
+                    "key": verb,
+                    "ask": {
+                        "ask": "home", "do": "press", "device": "mac:02:00:00:00:00:90",
+                        "key": pressed,
+                    },
+                }]),
+                &json!([{"said": "Living Room"}]),
+                &json!({"keywords": keywords}),
+            ),
+            "{name} wasn't a press of {pressed}, found by its words, saying whose it is by its \
+             device alone"
+        );
+    }
     assert_eq!(
         row(&rows, &format!("{THERMOSTAT}:mode:cool"))["note"],
         json!([{"said": "thermostat 1"}, {"said": "Mode"}]),
