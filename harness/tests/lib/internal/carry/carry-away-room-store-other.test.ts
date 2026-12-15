@@ -47,6 +47,25 @@ function hearing(store: string) {
 	return { asked, through };
 }
 
+describe("a carry away from a room whose store's settings can't be read", () => {
+	// Such a tree leaves out only what the store's own branch holds, so
+	// with no store named it would leave as its whole history.
+	it("still names the store to a tree that views no remote's branch", async () => {
+		const { origin, room, base } = await twoRooms();
+		const led = await seated(room, origin);
+		await git(led, "update-ref", "-d", "refs/remotes/origin/main");
+		await commit(led, "work.txt", "never pushed\n");
+		const unread: Exec = (command, args) =>
+			args[0] === "config" && args.includes("--list")
+				? Promise.resolve({ code: 128, stdout: "", stderr: "fatal: unread" })
+				: exec(command, args);
+
+		const { tree: went } = await carried(room, led, true, unread);
+
+		expect(went?.needs).toEqual([{ commit: base, on: "origin/main" }]);
+	});
+});
+
 describe("a carry away from a room, of a tree of another repository than its store's", () => {
 	it("asks the store of none of that tree's commits", async () => {
 		const { room } = await twoRooms();
