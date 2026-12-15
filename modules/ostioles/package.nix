@@ -21,7 +21,9 @@ rustPlatform.buildRustPackage rec {
       ./Cargo.toml
       ./Cargo.lock
       ./src
-      ./tests
+      # Its own tests alone: what else the folder holds drives the built
+      # daemon for another check, and builds nothing here.
+      (lib.fileset.fileFilter (file: file.hasExt "rs") ./tests)
       ../daemon-client/Cargo.toml
       ../daemon-client/src
       ../daemon-serve/Cargo.toml

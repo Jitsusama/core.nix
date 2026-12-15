@@ -45,6 +45,30 @@ onLinux {
   # are asked too, each with the windows it says are open and at the
   # time it says.
   ostioles-holds-every-window-at-one-address = pkgs.callPackage ./package.nix { };
+  # The daemon and an ostiole as they are installed, neither stood in
+  # for: the window runs on a pseudo-terminal against the portal's
+  # stand-in node, the daemon lists it as its socket is made, and a show
+  # asked of the daemon as his launcher's row would ask it is passed to
+  # that window, answered, and drawn on the window's terminal
+  # (tests/show-in-a-real-ostiole.py). Its output is how long each took in
+  # milliseconds on the builder that ran it, for a person to read as a
+  # baseline: the check holds no step to a time, since a builder is as
+  # loaded as its neighbours make it.
+  ostioles-shows-a-cell-in-an-ostiole-that-runs =
+    pkgs.runCommand "ostioles-shows-a-cell-in-an-ostiole-that-runs"
+      {
+        nativeBuildInputs = [ pkgs.python3 ];
+      }
+      ''
+        mkdir $out shared
+        # How long a busy builder is given, which every paced test reads.
+        cp ${../../tests/lib/vm_helpers.py} shared/vm_helpers.py
+        PYTHONPATH=shared python3 ${./tests/show-in-a-real-ostiole.py} \
+          ${lib.getExe (pkgs.callPackage ./package.nix { })} \
+          ${pkgs.callPackage ../portal/package.nix { }}/bin/ostiole \
+          ${../portal/tests/node-standing-in.py} $out/times \
+          ${lib.getExe pkgs.bash} ${../portal/tests/cell-standing-in.sh}
+      '';
   # clippy finds nothing in the ostioles daemon, its tests included.
   ostioles-passes-clippy = passesClippy "ostioles-passes-clippy" (pkgs.callPackage ./package.nix { });
   # A machine code is written on brings the daemon beside the portal, on
