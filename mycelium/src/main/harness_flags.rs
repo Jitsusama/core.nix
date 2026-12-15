@@ -1,0 +1,65 @@
+//! What a node is told of the harness its machine's sessions run
+//! under: the folder it keeps its state in, and the link that names
+//! the build its next session starts under.
+
+use std::path::PathBuf;
+
+use super::unit_said::HARNESS_LINK_SAID;
+
+/// What a node is told of its sessions' harness.
+#[derive(clap::Args)]
+pub(super) struct HarnessFlags {
+    /// The harness's own folder of this machine's sessions, the one
+    /// that holds its `work` and its `quest-workflow`, named whole
+    /// from the root. It is for a machine whose node's own account
+    /// holds no work tree of a session, as a worker machine's, whose
+    /// node runs as one account and its sessions as another: told
+    /// it, the node seeks the harness's work trees, its records of
+    /// the sessions holding each and pi's records of their quests
+    /// under it and not under its own state home, and judges by them a run
+    /// another machine's agent asks in one: such a run is refused
+    /// where a quest of the tree isn't shared with that machine, and
+    /// none is spared its fence on their word, nor is a run asked at
+    /// the node's own socket named a quest by them. A unit says it
+    /// as `MYCELIUM_HARNESS_STATE` in the node's environment, which a
+    /// build from before this flag reads past. Told of none, the
+    /// node reads its own state home.
+    #[arg(long, value_name = "DIR")]
+    pub(super) harness_state: Option<PathBuf>,
+    /// The link whose target is the harness this machine's sessions
+    /// start under, named whole from the root, as the module that
+    /// lays that harness knows it. Told it, the node reads that link
+    /// alone for the `starts_under` it says with its machine: the
+    /// commit from `share/agentic-harness/commit` in the link's
+    /// target where that file stands, else the last part of the
+    /// target's own name where that is forty of 0-9 and a-f, and
+    /// since when from the link's own time. A unit says it as
+    /// `MYCELIUM_HARNESS_LINK` in the node's environment, which a
+    /// build from before this flag reads past. Told of none, the
+    /// node reads the profile its own takes of the harness move;
+    /// told of one not named whole from the root it does the same,
+    /// and its log says so.
+    #[arg(long, value_name = "LINK")]
+    pub(super) harness_link: Option<PathBuf>,
+}
+
+impl HarnessFlags {
+    /// The link the node of `machine` reads what its sessions start
+    /// under from, where it was told one named whole from the root.
+    /// Of one that isn't the log is told, and it is none: once, as
+    /// the node starts, which is the one time this is asked.
+    pub(super) fn link(&self, machine: &str) -> Option<PathBuf> {
+        let link = self.harness_link.as_ref()?;
+        if !link.is_absolute() {
+            tell!(
+                "mycelium: {machine}'s node passes over the harness link it was told, {}: it \
+                 isn't named whole from the root, as `--harness-link`, or \
+                 `{HARNESS_LINK_SAID}` in its unit, must name it. It reads the profile its \
+                 own takes of the harness move, as a node told of none does",
+                link.display()
+            );
+            return None;
+        }
+        Some(link.clone())
+    }
+}
