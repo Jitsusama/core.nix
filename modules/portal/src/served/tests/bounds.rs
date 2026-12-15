@@ -35,7 +35,7 @@ fn window(
     tell: impl Fn(Asked) + Send + Sync + 'static,
     patience: Duration,
 ) -> Served {
-    quiet(Some(&state.0), None).taking_by(tell, whose::his, patience)
+    silent(Some(&state.0), None).taking_by(tell, whose::his, patience)
 }
 
 /// A window served under `state` that keeps each show it is told
@@ -202,11 +202,14 @@ fn a_show_gives_its_place_back_however_it_ends() {
     let let_go = vec!["no-answer"; MOST - 2];
     let wanted = [let_go, vec!["no-cell"], vec!["shown"]].concat();
     assert_eq!(ends, wanted, "how the shows it held ended");
-    // As many again are each taken: every place came back.
+    // As many again are each taken and held together: every
+    // place came back, and not one of them over and over.
+    let mut again = Vec::new();
     for id in 1..=MOST {
         caller.send(&show(100 + id, "GATE01"));
         let taken = kept.recv_timeout(SOON);
         assert!(taken.is_ok(), "show {id} after them found no room");
+        again.push(taken);
     }
 }
 

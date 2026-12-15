@@ -16,7 +16,7 @@ use crate::door::Came;
 fn a_show_asked_before_the_window_takes_shows_waits_and_is_answered_as_a_show() {
     let state = State::of("lf-a");
     // Its socket is made and its record stands: a caller can come.
-    let bound = quiet(Some(&state.0), Some(4100));
+    let bound = silent(Some(&state.0), Some(4100));
     let mut early = UnixStream::connect(socket(&state)).expect("a socket to ask at");
     let show = json!({"id": 1, "ask": "show", "address": "GATE01"});
     writeln!(early, "{show}").expect("the ask is sent");
@@ -43,7 +43,7 @@ fn a_show_asked_before_the_window_takes_shows_waits_and_is_answered_as_a_show() 
 #[test]
 fn a_window_that_ends_holds_no_record_and_tells_each_watch_it_is_gone() {
     let state = State::of("lf-b");
-    let served = quiet(Some(&state.0), None).taking_by(drop, whose::his, HELD);
+    let served = quiet(Some(&state.0), None);
     let mut watching = caller(&state);
     let whole = watching.ask(&json!({"id": 1, "ask": "watch", "kind": "window"}));
     assert_eq!(whole["records"][0]["key"], key(), "its watch: {whole}");
