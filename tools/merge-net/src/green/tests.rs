@@ -400,7 +400,7 @@ fn a_file_that_cant_be_read_is_begun_again_and_said() {
     fs::write(path(&state), "{").unwrap();
     begins(&state, "h", "");
     let unread = "green.json can't be read, so what the net kept of its green head is begun \
-                  again from nothing";
+                  again from the runs it still keeps behind rounds";
     assert!(said(&state).contains(unread), "{}", said(&state));
     passes(&state, "h", "", "vm-a");
     assert_eq!(newest(&state).as_deref(), Some("h"), "{}", said(&state));

@@ -498,7 +498,7 @@ fn change(state: &State, change: impl FnOnce(&mut Kept) -> Vec<String>) {
         Err(why) => {
             state.say(&format!(
                 "green.json can't be read, so what the net kept of its green head is begun \
-                 again from nothing: {why}"
+                 again from the runs it still keeps behind rounds: {why}"
             ));
             Kept::begun(state)
         }
