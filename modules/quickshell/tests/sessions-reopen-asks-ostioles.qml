@@ -7,14 +7,16 @@ pragma ComponentBehavior: Bound
 // read by nothing. With nothing at the address an ostiole is opened,
 // whether the shell had found that out by the press or does after it; an
 // address that drops an ask and stays is asked again once it greets, and
-// one that goes for good while asked is nothing at the address.
+// one that goes for good while asked is nothing at the address, as is a
+// name left there that takes no connection.
 // Else the one raised is the one used last among those the address lists,
 // never the terminal a dead one's file still names, though it was used
 // after them all. With none listed one is opened, once, however often he
 // presses while it is asked for or on its way, a terminal he already had
 // or another program's window being none of its own; once its window is
 // listed a press raises that, and once he has closed it a press asks
-// afresh, as one does once the wait for an opened one's window is over. A
+// afresh, as one does once the wait for an opened one's window is over,
+// saying then that its window never came. A
 // press again while the address is asked is the press his keys are judged
 // by. An answer that comes after his keys moved raises none and opens
 // none, and nor does one that never comes, one to an ask that had ended
@@ -25,6 +27,7 @@ pragma ComponentBehavior: Bound
 // the journal here is the stand-in's and his machine's is the console.
 import qs
 import Quickshell
+import Quickshell.Io
 import QtQuick
 import "Expect.js" as Expect
 import "go-to-cases.js" as GoToCases
@@ -46,6 +49,12 @@ ShellRoot {
         + "the one opened is still coming"
     readonly property string waits: `waits to list those open ${of}: `
         + "the one address is not answering"
+    // What it says at a press that finds the wait for an opened one's
+    // window over.
+    readonly property string gaveUp: `gave up on the ostiole opened ${of}: `
+        + "its window never came"
+    // How long an ask of the address was waited for as the case began.
+    property int fullPatience: 0
     // How often the address had been greeted as it last went.
     property int greetings: 0
     // The ostiole coming, as though asked for longer ago than a viewer's
@@ -120,7 +129,7 @@ ShellRoot {
                 at.windows = root.running;
             },
             meant: () => ({ raised: [51], begun: [],
-                said: [`raised the ostiole in window 51 ${root.of}`], lists: 1,
+                said: [root.gaveUp, `raised the ostiole in window 51 ${root.of}`], lists: 1,
                 coming: "none" }) },
         { path: "pressed with the one on a cell used after the one on none",
             sets: () => root.stands(root.terminals.map(one => one[0] === 50 ? [50, 500, 40]
@@ -189,7 +198,7 @@ ShellRoot {
             clears: () => root.aged() },
         { path: "pressed with nothing at the one address, as the shell has found",
             meant: () => ({ raised: [], begun: [root.opens],
-                said: [`opened an ostiole ${root.of}`], lists: 6,
+                said: [root.gaveUp, `opened an ostiole ${root.of}`], lists: 6,
                 coming: "opened true, came null" }),
             clears: () => {
                 root.aged();
@@ -205,7 +214,7 @@ ShellRoot {
                 at.keeps = true;
             },
             ended: () => at.kept.length > 0,
-            meant: () => ({ raised: [], begun: [], said: [], lists: 7,
+            meant: () => ({ raised: [], begun: [], said: [root.gaveUp], lists: 7,
                 coming: "opened false, came null" }) },
         { path: "its answer, to an ask that had ended", unpressed: true,
             sets: () => {
@@ -214,7 +223,7 @@ ShellRoot {
                 at.answers();
             },
             meant: () => ({ raised: [], begun: [],
-                said: [`let an answer go ${root.of}: its ask had ended`], lists: 7,
+                said: [root.gaveUp, `let an answer go ${root.of}: its ask had ended`], lists: 7,
                 coming: "none" }) },
         { path: "pressed where the address answers an error in a list's place",
             sets: () => {
@@ -292,7 +301,7 @@ ShellRoot {
                 at.keeps = true;
             },
             ended: () => at.kept.length > 0,
-            meant: () => ({ raised: [], begun: [], said: [], lists: 11,
+            meant: () => ({ raised: [], begun: [], said: [root.gaveUp], lists: 11,
                 coming: "opened false, came null" }) },
         { path: "its answer, his keys in another window by then", unpressed: true,
             sets: () => {
@@ -301,8 +310,9 @@ ShellRoot {
                 at.keeps = false;
                 at.answers();
             },
-            meant: () => ({ raised: [], begun: [], said: [`left the ostiole in window 51 `
-                + `where it is ${root.of}: the focus moved since the press`], lists: 11,
+            meant: () => ({ raised: [], begun: [], said: [root.gaveUp,
+                `left the ostiole in window 51 where it is ${root.of}: `
+                + "the focus moved since the press"], lists: 11,
                 coming: "none" }) },
         { path: "pressed with none open, the address slow to answer",
             sets: () => {
@@ -325,6 +335,7 @@ ShellRoot {
             } },
         { path: "pressed where the address never answers",
             sets: () => {
+                root.fullPatience = Sessions.ostiolePatience;
                 Sessions.ostiolePatience = root.shortPatience;
                 at.windows = root.running;
                 at.keeps = true;
@@ -358,7 +369,37 @@ ShellRoot {
                 at.windows = [];
             },
             meant: () => ({ raised: [], begun: [], said: [`opened no ostiole ${root.of}: `
-                + "no Ostiole is installed"], lists: 14, coming: "none" }) }
+                + "no Ostiole is installed"], lists: 14, coming: "none" }) },
+        { path: "pressed with two that run, the address slow and then leaving its name",
+            sets: () => {
+                Sessions.ostiolePatience = root.fullPatience;
+                Sessions.portalWords = root.entry;
+                at.windows = root.running;
+                at.keeps = true;
+            },
+            ended: () => at.kept.length > 0,
+            meant: () => ({ raised: [], begun: [], said: [], lists: 15,
+                coming: "opened false, came null" }) },
+        // A name with nothing listening behind it, as a socket unit that
+        // stopped or a service manager that crashed leaves: a connection
+        // there is refused at every try, and waited on as a daemon
+        // starting again is, the press opened none until its wait ended.
+        { path: "the address gone while asked, its name left taking no connection",
+            unpressed: true,
+            sets: () => {
+                at.keeps = false;
+                at.drops();
+                at.active = false;
+                left.setText("nothing listens here\n");
+            },
+            meant: () => ({ raised: [], begun: [root.opens],
+                said: [root.waits, `opened an ostiole ${root.of}`], lists: 15,
+                coming: "opened true, came null" }),
+            clears: () => root.aged() },
+        { path: "pressed with the name still taking no connection",
+            meant: () => ({ raised: [], begun: [root.opens],
+                said: [root.gaveUp, `opened an ostiole ${root.of}`], lists: 15,
+                coming: "opened true, came null" }) }
     ]
     property int step: -1
 
@@ -438,6 +479,18 @@ ShellRoot {
         id: at
 
         active: false
+    }
+    // Lays a plain file at the address's name once the stand-in has let
+    // it go, before the turn is over: a connection to it is refused. It
+    // is given words to hold, a file view writing nothing where it is
+    // handed the nothing it already holds.
+    FileView {
+        id: left
+
+        path: at.path
+        preload: false
+        blockWrites: true
+        printErrors: false
     }
 
     Timer {

@@ -4743,6 +4743,10 @@ Singleton {
     // as a Go To pressed again is (ostioleTurned). Once the one opened
     // has its window a press raises that, the one address not listing it
     // until its program has begun; closed since, a press asks afresh.
+    // One that finds the wait for an opened one's window over says that
+    // its window never came before it asks afresh: the journal's last
+    // word on the press before was that one was opened (a council,
+    // 2026-12-15).
     function ostioleForAll() {
         const coming = ostioleComing;
         const fresh = coming !== null && Date.now() - coming.at < viewPatience;
@@ -4757,6 +4761,8 @@ Singleton {
             root.ostioleSaid(`raised the ostiole opened in window ${coming.came}`, "");
             return;
         }
+        if (coming?.opened === true && coming.came === null)
+            root.ostioleSaid("gave up on the ostiole opened", "its window never came");
         if (portalsDue.length > 0 && portalsBack(root.reopening?.placed ?? []) > 0)
             return;
         const asked = { at: Date.now(), from: root.keysAt(), opened: false, came: null,
@@ -4775,7 +4781,7 @@ Singleton {
     // Asks the one address `said`, for `asked`: its `settle` is given the
     // answer, once, and is what its own wait calls too, and `over` says
     // it was. An answer of none at all is no daemon there only where
-    // nothing is at the address's path: the address is systemd's socket
+    // the address is away (ostiolesAway): the address is systemd's socket
     // and its daemon starts again at every switch, the shell's link to
     // it down for two seconds or more each time, and read as no daemon a
     // press in that gap opened a second ostiole beside the one he had (a
@@ -4788,7 +4794,7 @@ Singleton {
         ostiolesAt.find(said, answer => {
             if (asked.over)
                 return;
-            if (answer !== null || ostiolesAt.failedWith === ostiolesAt.serverNotFound) {
+            if (answer !== null || root.ostiolesAway()) {
                 asked.settle(answer);
                 return;
             }
@@ -4796,9 +4802,20 @@ Singleton {
             asked.waits();
         });
     }
+    // Whether the address last failed as one with no daemon behind it:
+    // nothing at its path, or a name there that refuses a connection. A
+    // socket systemd holds takes a connection while its daemon starts
+    // again, so a refusal is no daemon on its way: it is the name a
+    // stopped socket unit or a service manager that crashed left behind,
+    // and waited on it kept his press from opening one until its wait
+    // had ended (a council, 2026-12-15).
+    function ostiolesAway() {
+        const failed = ostiolesAt.failedWith;
+        return failed === ostiolesAt.serverNotFound || failed === ostiolesAt.connectionRefused;
+    }
     // The asks held for the address to greet, each { said, asked }.
     property var ostiolesHeld: []
-    // The address greeted (`there`), or its path found empty: each ask
+    // The address greeted (`there`), or found away: each ask
     // held for it is asked now, or answered that no daemon is there. One
     // whose wait ended meanwhile is asked nothing: its asker has gone on.
     function ostiolesHeard(there) {
@@ -4819,7 +4836,7 @@ Singleton {
                 root.ostiolesHeard(true);
         }
         function onFailedWithChanged() {
-            if (ostiolesAt.failedWith === ostiolesAt.serverNotFound)
+            if (root.ostiolesAway())
                 root.ostiolesHeard(false);
         }
     }
@@ -5966,8 +5983,10 @@ Singleton {
         // that one.
         const coming = ostioleComing;
         if (coming?.opened === true && coming.came === null && named === "kitty"
-            && !coming.had.includes(String(window.id)))
+            && !coming.had.includes(String(window.id))) {
             ostioleComing = Object.assign({}, coming, { came: window.id });
+            root.ostioleSaid(`took window ${window.id} for the ostiole opened`, "");
+        }
     }
     // Nor is one the script says no kitty took (untaken), asked for no
     // later than the script began: his next press asks afresh, as a
