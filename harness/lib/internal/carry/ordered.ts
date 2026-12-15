@@ -165,6 +165,8 @@ interface Said {
  * the carry itself, so no orchestrator is named for it. A node's carry
  * whose reason opens with the program that asked it is that program's
  * asking, the node having chosen nothing; any other is the node's own.
+ * The node believes the machine such an ask comes from and takes the
+ * unit's name as the asker's word, so the name is said as given.
  */
 function saidOf(carried: CarriedBy, own: string): Said {
 	const { why } = carried;
@@ -199,7 +201,7 @@ function saidOf(carried: CarriedBy, own: string): Said {
 	return {
 		how: `at the asking of ${unit} on ${machine}`,
 		why: words,
-		whose: `The person didn't carry it, and no orchestrator ordered it: ${unit}, a program on ${machine}, asked the mycelium node on ${node} to, and the node checked that it may.`,
+		whose: `The person didn't carry it, and no orchestrator ordered it: a program on ${machine} that gave its name as ${unit} asked the mycelium node on ${node} to, and the node checked that the ask came from ${machine} and that it may.`,
 	};
 }
 
