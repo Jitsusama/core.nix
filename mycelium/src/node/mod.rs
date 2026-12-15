@@ -27373,6 +27373,8 @@ mod tests {
     // And what a node does of a carry it carried on that failed.
     mod carry_failed;
     mod dated_before;
+    // And why it leaves no word of one, by the name of its machine.
+    mod unstarted_named;
     // And an agent's carry of a session its carries closed too often.
     mod came_back_paced;
     // And the build a node says it runs.

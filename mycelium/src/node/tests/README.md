@@ -842,7 +842,9 @@ areas sharing one would hide one from a reader:
   is taken back, and a wait over ten weeks long held to its end
   and told by the same minute a day before it; and, of no clock
   set back, nothing held where the wait would end past the last
-  time a timestamp holds.
+  time a timestamp holds. `came_back_paced/named.rs` holds that
+  each refusal names the machine the session ran again on, asked
+  of osprey's node.
 - `carry_failed.rs`: what a node does of a carry it carried on that
   failed. `carry_failed/both.rs` holds a carry of two sessions three
   ways (both brought back, neither gone, neither brought back), and
@@ -943,6 +945,15 @@ areas sharing one would hide one from a reader:
   was started from before the look not at all. One whose done file
   is dated since the carry, or at its order's own instant, has no
   look made for it.
+- `unstarted_named.rs`: why a node leaves no word that a session's
+  carry failed with nothing started, said by the name of the machine
+  it was carried from. Asked of osprey's node, six whys are each
+  held whole: the session seen on tern, no carry from osprey kept,
+  its newest carry from osprey not kept as failed, that carry
+  failed at its start, its done file left before that carry was
+  ordered, and its done file started from. The node is the one
+  `carry_failed.rs`'s cases begin on, named osprey, its record
+  rewritten to say the carry was osprey's.
 - `stop_let_go.rs`: a carry a node carried on whose start the
   person's stop of agents' starts refused on the node's own
   machine. The start began nowhere, so the carry is kept failed
