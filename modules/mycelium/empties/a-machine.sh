@@ -27,8 +27,9 @@
 # ever in doubt.
 #
 # A session is passed over, with a line saying why, and never forced:
-# one in a turn, one that has a command out, one a terminal is joined
-# to, one the person spoke to inside a day, one
+# one in a turn, one that has a command out its harness doesn't say it
+# lays again where the session arrives (`laidAgain`), one a terminal is
+# joined to, one the person spoke to inside a day, one
 # whose presence the list doesn't hold, one with no quest, one whose
 # quest has another session on the machine or on a second machine, and
 # one this program asked twice inside the hour, which it keeps in
@@ -97,7 +98,8 @@ OPTIONS
                      kept here, whose arrival files say a
                      session came whole; with none, the
                      list of sessions alone is read
-  --with-waits       ask a session with a command out too
+  --with-waits       ask a session though a command it has
+                     out isn't laid again where it arrives
   --state FOLDER     where the sessions asked are kept
 
 EXAMPLES
@@ -307,6 +309,10 @@ judged() {
 	day=$(($(date -u +%s) - 86400))
 	jq -r --arg from "$from" --argjson all "$all" --argjson only "$chosen" \
 		--argjson waits "$with_waits" --argjson day "$day" '
+		# The commands a session has out that its harness does not say
+		# it lays again where the session arrives: only `true` says so.
+		def kept: (.presence.waits // [])
+			| map(select((try .laidAgain catch null) != true));
 		.Ok.Sessions as $every
 		| $every[] | select(.machine == $from) | . as $one
 		| ([$every[] | select(.quest != null and .quest == $one.quest)]) as $kin
@@ -330,8 +336,8 @@ judged() {
 			elif $spoke != null and $spoke > $day then "the person spoke to it inside a day"
 			elif $all == 1 and $spoke == null and .presence.driven != false
 			then "it can'"'"'t say when the person last wrote in it, so only --only moves it"
-			elif $waits == 0 and ((.presence.waits // []) | length) > 0
-			then "it has a command out: " + (.presence.waits[0].label // "" | tostring
+			elif $waits == 0 and (kept | length) > 0
+			then "it has a command out: " + ((try kept[0].label catch null) // "" | tostring
 				| gsub("\\p{Cc}"; " ") | .[0:80])
 			else "" end) as $why
 		| [(if $why == "" then "ask" else "pass" end), .id, .address, (.quest // "-"),
