@@ -90,7 +90,7 @@ fn end_marks(store: &Folders) -> std::io::Result<()> {
     store.keeps_copies(WAIT)
 }
 
-/// The twin of the pin beside it in `modes.rs`, for a room made
+/// The twin of the pin beside it in `modes.rs`, for a worker made
 /// before its answering end followed what the node took: no end of a
 /// build that keeps copies answers there, so no mark stands, and a
 /// line that end relays from a sender held elsewhere is read and
@@ -167,7 +167,7 @@ fn with_no_mark_a_presence_and_a_holding_an_end_from_before_writes_are_read() {
 }
 
 /// What other accounts laid before their files were judged is taken
-/// as it stood where no mark stands too, the once: on a room whose
+/// as it stood where no mark stands too, the once: on a worker whose
 /// answering end is of a build from before, no opening at the
 /// strictest ever comes, and a line a session let go since laid for
 /// itself would be left unread there for good.

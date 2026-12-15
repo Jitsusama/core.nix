@@ -894,9 +894,9 @@ pub enum Request {
     /// `asker`, which is no ask of the person's. Only the end of the
     /// link to `from` is to ask it. The request proves nothing of
     /// who asks, so a node judges `asker` only with the machine the
-    /// link proved, and one that judges no such ask refuses it. A
-    /// variant of its own: a node too old to know it refuses it
-    /// whole, so none answers it as [`Request::EntriesFor`].
+    /// link proved, by who its book of starts says asked the start
+    /// of that session's hold. A variant of its own: a node too old
+    /// to know it refuses it whole, never as [`Request::EntriesFor`].
     EntriesAs(EntriesAs),
     /// What the machine `machine`, one this node made or holds as a
     /// worker, wants told of `source`: the units its own cells sense

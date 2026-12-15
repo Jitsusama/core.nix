@@ -32,8 +32,9 @@
   # that names a picture of its own is held over white and black and clears
   # by 0.92, not Osaka Jade's 0.88, so it builds; saying 0.88 itself, its
   # words read Lc 73.8 over white and the other machine's 73.1; and it's
-  # held over that picture's own ends once it says them. A theme file that
-  # names a picture and neither end of it is held over white too.
+  # held over that picture's own ends once it says them. Under a theme whose
+  # page is more whole than 0.92 it keeps the theme's, 0.96 here. A theme
+  # file that names a picture and neither end of it is held over white too.
   a-faint-theme-is-refused =
     let
       contrast = import ./contrast.nix { inherit lib; };
@@ -77,6 +78,15 @@
       noEnds = refusedOf {
         file = builtins.toFile "a-picture-and-no-ends.toml" (
           lib.replaceStrings [ "lightest = \"#dcc58a\"\n" "darkest = \"#090f0d\"\n" ] [ "" "" ] (
+            builtins.readFile ./osaka-jade.toml
+          )
+        );
+      };
+      # Another picture under a theme whose page is more whole than 0.92.
+      wholerOverAnother = homeOf {
+        wallpaper.desktop = "/a/picture/of/its/own.png";
+        file = builtins.toFile "a-page-more-whole.toml" (
+          lib.replaceStrings [ "opacity = \"0.88\"" ] [ "opacity = \"0.96\"" ] (
             builtins.readFile ./osaka-jade.toml
           )
         );
@@ -149,6 +159,8 @@
       && !lib.any (lib.hasInfix "#dcc58a") anotherPictureClearer
       && lib.any (lib.hasInfix "${words} lightest (#ffffff) through: Lc 73.8, under 75") noEnds
       && !lib.any (lib.hasInfix "#dcc58a") noEnds
+      && wholerOverAnother.jitsusama.theme.window.opacity == "0.96"
+      && refusals wholerOverAnother == [ ]
       && anotherPictureSaid == [ ]
       && lib.any (lib.hasInfix "window.opacity is 1.5: a page is whole at 1") tooWhole
       && !lib.any (lib.hasInfix "letting") tooWhole

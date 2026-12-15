@@ -1291,7 +1291,8 @@ or launchd, and [`home.nix`][2] the account's.
   runaway's writes doesn't put off the freeze, and a save the full disk
   refuses doesn't stop it. A guard a switch stops mid-freeze thus
   leaves the next one a record: a minute on, one its scope calls frozen
-  is taken as frozen, and thawed with room as any other, rather than
+  is taken as frozen, and thawed as a writer found with no record is,
+  once every disk it has a file open on has room, rather than
   left stopped with nothing ever thawing it. A freeze's or a thaw's
   journal line the disk refuses goes in the log instead and the step
   goes on, as a pass's lines do, so a thaw keeps every writer it left
@@ -2571,9 +2572,19 @@ or launchd, and [`home.nix`][2] the account's.
   it only once every watched disk it has a file open on is under
   nearly full: while one is nearly full, critically full or
   measured by nothing it stays frozen and its record moves to the
-  fullest of them, said once in the log, and a disk that never
-  measures leaves it to a thaw by hand. A writer frozen with a
-  record keeps the one disk it was frozen for. To everything else
+  fullest of them, said once in the log with what its thaw waits
+  for and how to thaw it by hand, and a disk that never measures
+  leaves it to that. Only the writer's own files are read, and only
+  while the process of its pid may be the writer still: a pid come
+  round again to another process, a writer gone and a zombie hold
+  nothing on, whatever the others of its scope have open, and a
+  start that won't read is taken as the writer's, its files read
+  all the same. A writer a freeze cut short
+  left behind is such a one, its pid kept and not its disk, and one
+  taken before the record said so keeps the one disk guessed. A
+  pass may give way once to the thaw of such a writer that is then
+  held on. A writer frozen with a record keeps the one disk it was
+  frozen for. To everything else
   a disk nothing has measured is no
   disk yet, and counts as healthy. A beat whose measure fails
   says the same of it, since through a pass only the beats write the
@@ -3396,13 +3407,13 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |
-| `src/daemon/unrecorded.rs` | a writer found frozen with no record: its disk, and when it thaws |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
 | `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most, disks' least |
 | `src/daemon/tests.rs`     | the cases of what a guard decides that need no guard     |
 | `src/daemon/unmeasured.rs` | a disk a step can't measure: what is kept of it, and what is said |
+| `src/daemon/unrecorded.rs` | a writer found frozen with no record: its disk, and when it thaws |
 | `src/daemon/watching.rs`   | which disks are watched: each a source's folder or the store lies on |
 | `src/daemon/who_writes.rs` | what the status says of who writes: who most, and unread |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |

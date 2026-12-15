@@ -7,6 +7,7 @@ use ready_rows::numbers::Numbers;
 use serde_json::{Value, json};
 
 use super::super::tests::told;
+use super::super::{Held, WATCH};
 use super::*;
 
 /// The room's sensor hearing `lux`, as light.rs says it.
@@ -18,6 +19,11 @@ fn sensing(lux: &Value) -> Value {
 /// The Room Light inside eDP-1 from `records`, read as `read` says, its
 /// part named by its id.
 fn row_of(records: &[Value], read: Reading) -> Option<Value> {
+    served(&Light::of(records), read)
+}
+
+/// The Room Light inside eDP-1 of `light`, read as `read` says.
+fn served(light: &Light, read: Reading) -> Option<Value> {
     let numbers = Numbers::default();
     let named = |id: &str| id.to_owned();
     let inside = Inside {
@@ -27,7 +33,7 @@ fn row_of(records: &[Value], read: Reading) -> Option<Value> {
         numbers: &numbers,
         now: 0,
     };
-    row(&Light::of(records), &inside, read, &told())
+    row(light, &inside, read, &told())
 }
 
 #[test]
@@ -100,25 +106,59 @@ fn in_its_first_second_it_says_an_ellipsis_and_copies_nothing() {
 }
 
 #[test]
-fn with_nothing_to_copy_past_its_first_second_no_room_light_is_served() {
-    // Joel, 2026-10-26: every row has a Return act, and one that can do
-    // nothing doesn't belong in the launcher. The screen's drawer and its
-    // Brightness still say the light isn't read.
+fn with_no_lux_read_it_keeps_its_place_with_an_ellipsis_and_copies_nothing() {
+    // Each way the row has no lux to say: a look the machine daemon
+    // hasn't answered past its first second, a sensor that says none
+    // with the light read, which is the first answer of every look, and
+    // the same sensor before and after that second.
+    let unread = [
+        (json!(123.4), Reading::Unread, "not read past its second"),
+        (Value::Null, Reading::Read, "read, its sensor saying none"),
+        (Value::Null, Reading::Waiting, "in its first second"),
+        (Value::Null, Reading::Unread, "unread, its sensor silent"),
+    ];
+    for (lux, read, when) in unread {
+        let room = row_of(&[sensing(&lux)], read);
+        let said = room.as_ref().map(|row| (&row["side"], &row["acts"]));
+        assert_eq!(
+            said,
+            Some((&json!([{"said": "\u{2026}"}]), &json!([]))),
+            "a light {when} doesn't keep its row with an ellipsis and no act: {room:?}"
+        );
+    }
+}
+
+#[test]
+fn the_first_answer_of_a_look_takes_no_room_light_away() {
+    // The machine daemon lets go of each sensor's lux as its last watch
+    // ends, so the answer a look's watch begins with says none, and the
+    // lux comes in a change about a tenth of a second after.
+    let mut held = Held::default();
+    held.look(true);
+    let begun = json!({"id": WATCH, "records": [sensing(&Value::Null)]}).to_string();
+    assert!(held.heard(&begun), "the watch's answer wasn't the light's");
+    let first = served(&held.light(), held.reading);
     assert_eq!(
-        row_of(&[sensing(&json!(123.4))], Reading::Unread),
-        None,
-        "a light not read past its first second is served as a row Return does nothing on"
+        first.as_ref().map(|row| &row["side"]),
+        Some(&json!([{"said": "\u{2026}"}])),
+        "the Room Light left at a look's first answer, to come back a moment later: {first:?}"
     );
+    let told = json!({"id": WATCH, "changed": [sensing(&json!(123.4))]}).to_string();
+    assert!(held.heard(&told), "the change wasn't the light's");
+    let read = served(&held.light(), held.reading).expect("no Room Light once its lux is told");
     assert_eq!(
-        row_of(&[sensing(&Value::Null)], Reading::Read),
-        None,
-        "a sensor saying no lux is served as a row Return does nothing on"
+        read["acts"],
+        json!([{"key": "verb:copy", "copy": "123 lx"}]),
+        "the lux told after the first answer isn't what Return copies"
     );
-    let silent = row_of(&[sensing(&Value::Null)], Reading::Waiting).expect("no Room Light");
+}
+
+#[test]
+fn a_dark_room_is_a_reading_and_copies() {
+    let dark = row_of(&[sensing(&json!(0))], Reading::Read).expect("no Room Light");
     assert_eq!(
-        silent["side"],
-        json!([{"said": "\u{2026}"}]),
-        "a sensor yet to say its lux isn't waited for in its first second: {silent}"
+        dark["acts"][0]["key"], "verb:copy",
+        "a room heard dark is taken for a sensor saying nothing: {dark}"
     );
 }
 

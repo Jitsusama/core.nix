@@ -63,12 +63,15 @@ for darker in '#080f0d' '#090e0d' '#090f0c'; do
   [[ $said != *wallpaper.lightest* ]] || wrong "Holding $darker, it was said past its lightest."
 done
 
-# A picture kept in greys, a level lighter in each than the lightest's red,
-# which has no green or blue of its own to measure.
-magick -size 2x1 'xc:gray(221)' -colorspace Gray grey.png
+# A picture kept in greys, which has no green or blue of its own to
+# measure: one within the lightest's red and past its green and blue, so
+# it's refused by its lightest only where those two are read as the grey,
+# and by its darkest where they're read as nothing.
+magick -size 2x1 'xc:gray(200)' -colorspace Gray grey.png
 read_picture grey.png
-((ended != 0)) || wrong "A grey picture a level past its lightest passed."
+((ended != 0)) || wrong "A grey picture past its lightest in green and blue passed."
 [[ $said == *wallpaper.lightest* ]] || wrong "A grey picture wasn't read as the colours it shows."
+[[ $said != *wallpaper.darkest* ]] || wrong "A grey picture's green and blue were read as none."
 
 # A magick that says three levels where six are asked, one that writes a
 # level as bash can't count, and one that says a level past 255.

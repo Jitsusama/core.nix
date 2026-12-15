@@ -38,6 +38,14 @@ Scope {
     required property var launcher
     // Whether it's up, and on which screen: the one focused as the chord came.
     property bool up: false
+    // The sessions are told as the line takes the keys and as it gives
+    // them back, for a guard on where his keys are (Sessions.keysWent).
+    onUpChanged: {
+        if (up)
+            Sessions.layerTook("the talk line");
+        else
+            Sessions.layerLeft("the talk line");
+    }
     property var screen: null
     // Who hears it, `{ to, name }`: the void, or null while none stands at Agents' top.
     property var hears: null

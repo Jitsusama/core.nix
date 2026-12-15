@@ -295,8 +295,7 @@ and its folder's name), the door finds no row of Code's.
   drawer's Spent Today is read by that function too: the amount its
   page's Today says, what went on its councils and fleets beside it,
   and no fact at all where that Today says no amount; an ended cell's
-  drawer says it though its row doesn't. What rebuilding its context
-  cost is said in the drawer only of a day read. In the costliest lens
+  drawer says it though its row doesn't. In the costliest lens
   that figure is the lens's own, said once at `keep` 3, and a cell
   only the day's book names is listed after every cell with an
   amount. In the heaviest lens it follows what
@@ -709,7 +708,16 @@ On a cell's page as the daemon makes it today:
 - Footprint says the processors the cell keeps busy and the memory it
   holds, as Processor and Memory do under it, where its hold was read,
   and "…" where it wasn't; its other figures say "…".
-- Context Rebuilt, Since and A Turn say "…".
+- Context Rebuilt says what spend-watch says rebuilding the cell's
+  context cost today ("$1.20"), read by one function for the page and
+  the cell's drawer. It is "none" where the watch's book of today
+  names the cell and says it in no words, under a cent, and the drawer
+  then holds no such fact. It is "…" of a day the watch didn't read
+  and of a cell its book of today doesn't name: that book holds only
+  cells that spent a cent today, so one running on a plan, or on a
+  machine whose logs weren't brought, may have rebuilt unseen. It
+  says nothing while the screen is shared.
+- Since and A Turn say "…".
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
   today's rows make it, each fact as `name` and `said`. Its eyebrow is
   its address, then its machine ("TIDE01 · heron"), and the address
@@ -1071,6 +1079,13 @@ and of its carries: unread until that watch has answered with its
 records, while it is away, and while the machines' watch is. What a
 node last said is no reading of now, and neither is the empty list of
 a watch yet to answer, which would say none stuck and none today.
+Starts is asked of the node five seconds after each answer, or after
+five seconds' wait for one: what it last said, to that poll or to Let
+Them Start, is held through one ask it fails and is no reading after a
+second in a row, ten to twenty seconds after its last answer. So a
+node that is up and not answering leaves Starts unread, with
+no step and no row under it, though its watches still stand, until
+its first answer after says it anew.
 Cells is worth a look while a cell is stuck. Queue sums the heavy work
 the reached machines have in hand and is worth a look while work waits
 on a machine short of memory. Starts is worth a look while Joel has
@@ -1241,7 +1256,8 @@ The last row is the act Pause All Agents, after a gap, which asks first.
 `head:health` says "all well", else the two worst checks and how many
 more, with a strip of a stroke a check where not all is well. While
 Machines is unread, the node away or yet to say a machine, or Cells or
-Carried is, its own watch yet to answer, or a
+Carried is, its own watch yet to answer, or Starts is, the node not
+saying how they stand, or a
 cadence on this machine hasn't said both its headlines, or a source of
 Asked For is here and unread, and no check is ill, it says "…":
 nothing ill is then not all well, and the top's row wears Health's
@@ -1281,7 +1297,11 @@ back to Carried.
 
 `head:carried` is named Carried and says how many stand each way, the
 ill first ("1 refused · 1 on its way · 2 arrived"), or "none" on a
-day of none, when the place holds its headline alone. Carries in a
+day of none, when the place holds its headline alone. It says "…"
+of an empty list until the node's watch of its carries has answered,
+and while that watch or its watch of its machines is away, as Health's
+Carried does: that is then no day of none. A list
+last heard keeps its counts. Carries in a
 state these words don't know are listed, and counted last as so many
 more ("1 arrived · 1 more"); where a day holds only such the headline
 says how many ("1 today").

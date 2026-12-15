@@ -36,9 +36,9 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   read.
 - `entries_as.jsonl`: the line a link's end writes its node for a
   session's entries asked as a session and, after it, the line a
-  node that judges no such ask answers, each one JSON value: one
-  text for the cases that hold either, so a word moved on one side
-  reddens the other.
+  node that saw the session asked for begin in no hold answers,
+  each one JSON value: one text for the cases that hold either, so
+  a word moved on one side reddens the other.
 - `entries_as.rs`: a session's entries asked as a session, written
   back as read, the kept line among them; that the kept text is
   two lines, each one JSON value, and no more; and the word by
