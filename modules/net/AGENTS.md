@@ -459,10 +459,11 @@ time, in the order they came, and another device's don't wait on them. A
 TV's power set to standby presses its power key only while it says it's
 on, since the key turns it either way. What a done act changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
-after the write, kept over any round's reading taken before it, and a
-TV's power as set. Without that the launcher, which holds the row drawn
-as it will stand for five seconds, would put a change that worked back
-until the next minute's round. Each answers `done` or an error whose
+after the write, kept over any round's reading taken before it or in its
+second, answering as each such round found it, and given up once a round
+holds no thermostat there; and a TV's power as set. Without that the
+launcher, which holds the row drawn as it will stand for five seconds,
+would put a change that worked back until the next minute's round. Each answers `done` or an error whose
 `said` the row shows, with why where there is one, coded by how it
 failed: `refused`, `bad-ask`, `no-device`, `unavailable`, `try-again`,
 `no-record` or `failed`. Every word is the launcher's, from the words
