@@ -397,7 +397,7 @@ fn open(
     // at a socket that takes a show as its door does.
     let terminal = served::terminal(std::env::var("KITTY_PID").ok());
     shows.serves(Served::open(runtime.as_deref(), terminal).taking(knock.clone()));
-    let _door = Door::open(runtime.as_deref(), knock);
+    let _door = Door::open(runtime.as_deref(), knock.clone());
     let hears = || {
         let watch = tell.clone();
         // A window that has closed hears nothing more.
@@ -410,7 +410,7 @@ fn open(
     let waiting = |words: &str| drop(context.tell("pending", "muted", words));
     let waits = (asked.waits, asked.cell.as_deref());
     let pause = || std::thread::sleep(coming::AGAIN);
-    let held = coming::held(waits, watched, told, waiting, pause, gone)?;
+    let held = coming::held(waits, watched, told, knock, waiting, pause, gone)?;
     let says = tell.clone();
     node::talks(&node, move |heard| {
         let _ = says.send(Told::Node(heard));
