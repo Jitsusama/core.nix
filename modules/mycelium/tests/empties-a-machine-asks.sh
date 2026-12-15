@@ -62,6 +62,8 @@ passed_over "commands out that are no list" "it has a command out: " \
 	'{"presence":{"waits":"a watch"}}'
 passed_over "commands out that are one object" "it has a command out: a watch" \
 	'{"presence":{"waits":{"label":"a watch","laidAgain":true}}}'
+passed_over "commands out said to be false" "it has a command out: " \
+	'{"presence":{"waits":false}}'
 passed_over "no presence listed" \
 	"its presence isn't in the list, so what it is at can't be read" '{"presence":null}'
 passed_over "spoken to at no time that reads" \
