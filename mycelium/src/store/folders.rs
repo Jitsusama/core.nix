@@ -3962,7 +3962,7 @@ fn write_whole(dir: &Path, file: &str, body: &Value) -> io::Result<()> {
 
 /// Writes `file`, a machine's sessions gone as `claims` holds them, to
 /// the folder [`GONE_TOLD`] names beside them as well, where it names
-/// one: where the claims are the node's account's alone, as a room's
+/// one: where the claims are the node's account's alone, as a worker's
 /// are, a session reads from there which sessions elsewhere ended.
 /// Each other machine's that the folder lacks, or holds a copy of that
 /// is behind the claims', is written with it: a folder made anew, as

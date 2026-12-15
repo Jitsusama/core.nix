@@ -58,7 +58,7 @@ fn put_back(store: &impl Store, machine: &str, standing: bool) -> Revived {
     // What it ran for the machines beside it is its node's word alone
     // too, and counted from that node's start.
     said.beside = None;
-    // So is which machine made it, which names it a machine beside one
+    // So is which machine made it, which names it a worker beside one
     // made by the same: a node that stays silent begins no lane, so
     // none is asked of it on a word from before its link dropped.
     said.made_by = None;
