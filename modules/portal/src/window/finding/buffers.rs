@@ -149,7 +149,9 @@ impl<Out: Write> Window<Out> {
         }
         self.journal.answers(now);
         self.follows_sessions();
+        let ended = self.ended();
         self.notes_buffers();
+        self.says_began_again(&ended);
         self.asks_what_became(false);
         self.opens_wanted();
     }
