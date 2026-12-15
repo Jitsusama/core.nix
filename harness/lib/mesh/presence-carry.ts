@@ -28,9 +28,9 @@ export interface CarrySaid {
 	 * When it was ordered, as an ISO string: the end of the millisecond
 	 * its steer was put in, else when the session took it. One process
 	 * says an order under one time; a seat that starts again first takes
-	 * the order anew, under the time it was put back. No two orders
-	 * share a `since`, so a reader tells a refusal from the one before
-	 * it by that, never by its words.
+	 * the order anew, under the time it was put back. A reader tells
+	 * a refusal from the one before it by `since`, when it was said,
+	 * never by its words.
 	 */
 	readonly at: string;
 	/**
@@ -135,9 +135,10 @@ export interface CarrySaying {
 /**
  * Says through `say` how each order stands, as it changes. An order
  * keeps the time it was first said with while one process holds it,
- * so its states there name one order: `put`, unless that is later than now, which no node's steer
- * is, else the clock as it was first said. A `say` that throws stops
- * nothing: the carry or the refusal it goes with matters more.
+ * so its states there name one order: `put`, unless that is later
+ * than now, which no node's steer is, else the clock as it was first
+ * said. A `say` that throws stops nothing: the carry or the refusal
+ * it goes with matters more.
  */
 export function carrySaying(
 	say: ((carry: CarrySaid | undefined) => void) | undefined,
