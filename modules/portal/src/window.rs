@@ -76,6 +76,7 @@ use crate::theme::Theme;
 use crate::verbs;
 use crate::wrote::Written;
 
+mod drawn;
 mod finding;
 mod focus;
 mod messages;
@@ -863,21 +864,6 @@ impl<Out: Write> Window<Out> {
             Told::Node(Heard::Silent) => self.node_silent(),
         }
         Ok(None)
-    }
-
-    /// Notes the first thing drawn by a cell he didn't name, once its
-    /// screen holds something to read: he can read it from now, so
-    /// what he types is his once half a second has passed with
-    /// nothing typed, as it is after any cell opens. Where he has
-    /// pressed Escape at the empty screen meanwhile the keys are his
-    /// already, and nothing is held.
-    fn first_drawn(&mut self, said: &Said) {
-        if self.unread && matches!(said, Said::Wakeup) && self.joined.shows() {
-            self.unread = false;
-            self.modes.opened_unnamed(Instant::now());
-            // Until now the line said that nothing typed was kept.
-            self.says_its_ask();
-        }
     }
 
     /// Answers what the cell's screen said: what it asks of its terminal
