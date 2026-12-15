@@ -11,6 +11,15 @@
 }:
 let
   command = pkgs.callPackage ./package.nix { };
+  # What each file of cases is handed: the program, the stand-in mycelium
+  # and the kit.
+  held = builtins.concatStringsSep " " (
+    map (file: "${file}") [
+      ./a-machine.sh
+      ../tests/a-node-an-emptying-asks.sh
+      ../tests/empties-a-machine-kit.sh
+    ]
+  );
 in
 onLinux {
   # A session is carried only once its quest is given to the landing
@@ -28,10 +37,8 @@ onLinux {
     pkgs.runCommandLocal "mycelium-empties-a-machine-one-session-at-a-time"
       { nativeBuildInputs = [ pkgs.jq ]; }
       ''
-        for cases in ${../tests/empties-a-machine.sh} ${../tests/empties-a-machine-asks.sh}; do
-          bash "$cases" ${./a-machine.sh} ${../tests/a-node-an-emptying-asks.sh} \
-            ${../tests/empties-a-machine-kit.sh}
-        done
+        bash ${../tests/empties-a-machine.sh} ${held}
+        bash ${../tests/empties-a-machine-asks.sh} ${held}
         ${pkgs.lib.getExe command} --help | grep -qx USAGE
         touch "$out"
       '';
