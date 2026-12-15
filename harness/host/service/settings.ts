@@ -290,8 +290,9 @@ export function keyFailedLate(path: string, why: string): string {
 
 /**
  * What a host says the first time a command it hasn't kept gives no
- * key, and again only once that command has printed one since or
- * another is run: `why`, which is the command's program and how it
+ * key, and again only once that command has printed one since,
+ * another is run or none was told in between: `why`, which is the
+ * command's program and how it
  * ended, never a line of its own, and when the command is run or
  * read again, by whether the host
  * was told it `late`. Without it such a command's failures reach
