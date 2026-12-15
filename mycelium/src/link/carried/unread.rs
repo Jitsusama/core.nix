@@ -43,11 +43,12 @@ impl Unread {
     /// this build reads as none, and tells the log of it where it is
     /// the link's first, its tenth or ten times as many again: its
     /// length, what it is by its keys ([`shape`]), the ask it would
-    /// answer where it holds a `reply` and one of `unanswered` waits
-    /// under its number, and how many there were. A piece said of an
-    /// ask crosses while the ask waits, so a line with no `reply` is
-    /// no answer lost and names none. A line not told is not read
-    /// again.
+    /// answer where this build reads it as JSON that holds a `reply`
+    /// and one of `unanswered` waits under its number, and how many
+    /// there were. A piece said of an ask crosses while the ask
+    /// waits, so a line with no `reply` is no answer lost and names
+    /// none; a line read as no JSON has no number to read, and names
+    /// none either. A line not told is not read again.
     pub(super) fn heard<A>(&mut self, line: &str, unanswered: &HashMap<u64, A>, machine: &str) {
         self.0 = self.0.saturating_add(1);
         let many = self.0;
