@@ -169,6 +169,22 @@ by `/`, and each part is written with `%`, `:` and `/` as `%25`, `%3A`
 and `%2F`, so a tree's network is `network/tree.kelp%3Ajitsusama%2Ftides`.
 The thing itself keeps its colon: `cell:TIDE01`.
 
+**A watch's first answer waits on no making but its own.** The thread
+of the connection that asks makes the place the watch names, from what
+the daemon's loop last weighed, read beside it, and answers with its
+rows: one realm and the one place, 0.26 and 3.0 ms of a cell's page,
+where a turn of the loop's makes every place watched, 27.9 ms with
+eight pages held, and the old rows first where they are owed, 6.1 ms
+(measured at 161 made-up cells, 2026-12-15). The loop is woken all the
+same and makes the place again with the rest, telling the watch only
+what reads otherwise. While the loop holds what it weighs to be
+written the watch waits, a quarter of a second at the most, and is then
+answered with what is held and told the rest as the loop makes it; a
+record watched by its key is left to the loop too. KNOWN WRONG: every
+place the shell keeps watched is still made again at every turn of the
+loop's, 3.0 ms a cell's page, since nothing of a page is kept between
+makings.
+
 The home row reads `summary:mycelium`: its side, its strip and the six
 facts of its drawer. It is the one record watched while the launcher is
 shut, paced at ten seconds.

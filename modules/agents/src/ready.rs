@@ -12,6 +12,13 @@
 //! between its first two, so a part is written with `%`, `:` and `/` as
 //! `%25`, `%3A` and `%2F`. A record watched by its key (a drawer, the
 //! home row's summary) is made while that key is watched.
+//!
+//! A place is made apart from being kept, so the loop makes every place
+//! watched with nothing here held, and the thread of a watch beginning
+//! makes the one place it names beside it (watching.rs). What that
+//! thread made first is kept until a making of the loop's has had the
+//! chance to see its watch, which may have begun after the loop last
+//! asked what is watched.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -82,6 +89,26 @@ impl Makers {
         self.keyed
             .iter()
             .find_map(|(prefix, maker)| Some((*maker, key.strip_prefix(prefix)?)))
+    }
+
+    /// The place `name` as `realm` makes it now, and no rows where it
+    /// names nothing these make.
+    pub fn made(&self, realm: &Realm, name: &str) -> Made {
+        self.place(name)
+            .and_then(|(maker, rest)| maker(realm, &rest))
+            // Here, so every place's headline says a node away the
+            // same way, whoever made it.
+            .map(|made| crate::page::hushed(realm, made))
+            .unwrap_or_default()
+    }
+
+    /// Each record of `keys` that `realm` has something to say of now.
+    pub fn records(&self, realm: &Realm, keys: &BTreeSet<String>) -> Vec<Value> {
+        let made = keys.iter().filter_map(|key| {
+            let (maker, rest) = self.key(key)?;
+            maker(realm, rest)
+        });
+        made.collect()
     }
 
     /// Whether `name`, a place's or a key, is one of these to make. A key
@@ -165,6 +192,10 @@ pub struct Ready {
     makers: Makers,
     places: BTreeMap<String, Kept>,
     keyed: Kept,
+    /// The places a watch's own thread made first that no making of the
+    /// loop's has kept since, so none is let go for a watch the loop
+    /// hadn't heard of when it asked what is watched.
+    first: BTreeSet<String>,
 }
 
 impl Default for Ready {
@@ -180,7 +211,13 @@ impl Ready {
             makers,
             places: BTreeMap::new(),
             keyed: Kept::default(),
+            first: BTreeSet::new(),
         }
+    }
+
+    /// What makes these places.
+    pub fn makers(&self) -> Makers {
+        self.makers
     }
 
     /// Whether nothing is held, so nothing would be let go.
@@ -191,13 +228,30 @@ impl Ready {
     /// Makes what is `watched` from `realm`, and lets go what no longer
     /// is, answering what a watch must be told.
     pub fn take(&mut self, realm: &Realm, watched: &Watched) -> Moved {
+        let places = watched.places.iter();
+        let places = places.map(|name| (name.clone(), self.makers.made(realm, name)));
+        let keyed = self.makers.records(realm, &watched.keys);
+        self.taken(watched, places.collect(), keyed)
+    }
+
+    /// Keeps `places` and `keyed`, which are what is `watched` as it
+    /// was just made, and lets go what no longer is, answering what a
+    /// watch must be told. A place first made by its watch's own thread
+    /// is kept through the one taking after, watched or not.
+    pub fn taken(
+        &mut self,
+        watched: &Watched,
+        places: Vec<(String, Made)>,
+        keyed: Vec<Value>,
+    ) -> Moved {
+        let first = std::mem::take(&mut self.first);
         let mut moved = Moved::default();
         let mut told = |more: Moved| {
             moved.changed.extend(more.changed);
             moved.gone.extend(more.gone);
         };
         self.places.retain(|name, kept| {
-            let stays = watched.places.contains(name);
+            let stays = watched.places.contains(name) || first.contains(name);
             if !stays {
                 told(Moved {
                     changed: Vec::new(),
@@ -206,32 +260,30 @@ impl Ready {
             }
             stays
         });
-        for name in &watched.places {
-            let made = self
-                .makers
-                .place(name)
-                .and_then(|(maker, rest)| maker(realm, &rest))
-                // Here, so every place's headline says a node away the
-                // same way, whoever made it.
-                .map(|made| crate::page::hushed(realm, made))
-                .unwrap_or_default();
-            told(
-                self.places
-                    .entry(name.clone())
-                    .or_default()
-                    .take(made.rows, made.beside),
-            );
+        for (name, made) in places {
+            let kept = self.places.entry(name).or_default();
+            told(kept.take(made.rows, made.beside));
         }
-        let keyed = watched
-            .keys
-            .iter()
-            .filter_map(|key| {
-                let (maker, rest) = self.makers.key(key)?;
-                maker(realm, rest)
-            })
-            .collect();
         told(self.keyed.take(Vec::new(), keyed));
         moved
+    }
+
+    /// Whether the place `name` is held, so a watch beginning on it has
+    /// nothing to make.
+    pub fn holds(&self, name: &str) -> bool {
+        self.places.contains_key(name)
+    }
+
+    /// Keeps `made`, the place `name` as the thread of a watch beginning
+    /// made it, answering what that watch must be told; none where the
+    /// place is held already, which the loop made from nothing older.
+    pub fn first(&mut self, name: &str, made: Made) -> Option<Moved> {
+        if self.places.contains_key(name) {
+            return None;
+        }
+        self.first.insert(name.to_owned());
+        let kept = self.places.entry(name.to_owned()).or_default();
+        Some(kept.take(made.rows, made.beside))
     }
 }
 
@@ -366,6 +418,55 @@ mod tests {
             ready.is_empty(),
             "and nothing is held while nothing is watched"
         );
+    }
+
+    /// The place `name` as it is made now, for a watch's thread to keep.
+    fn made(name: &str) -> Made {
+        let inputs = Inputs::default();
+        inputs.knowing(0, |known| TIDES.made(&Realm::of(&inputs, known, 0), name))
+    }
+
+    #[test]
+    fn a_place_its_watch_made_first_is_kept_until_the_loop_could_see_the_watch() {
+        let mut ready = Ready::of(TIDES);
+        let first = ready.first("tides/dory", made("tides/dory"));
+        assert_eq!(
+            first.map(|moved| moved.changed.len()),
+            Some(3),
+            "a place nothing held is kept as its watch's thread made it, and told whole"
+        );
+        assert!(
+            ready.first("tides/dory", made("tides/dory")).is_none(),
+            "a place held already is left as it is held, and nothing is told twice"
+        );
+        // The loop asked what is watched before this watch was heard of.
+        let (told, gone) = taking(&mut ready, &watched(&["tides/skiff"], &[]));
+        assert_eq!(
+            told.len(),
+            3,
+            "the place the loop knew of is made: {told:?}"
+        );
+        assert!(
+            gone.is_empty(),
+            "a place first made was let go by a making that hadn't heard of its watch: {gone:?}"
+        );
+        let (told, gone) = taking(&mut ready, &watched(&["tides/dory", "tides/skiff"], &[]));
+        assert!(
+            told.is_empty() && gone.is_empty(),
+            "made again by the loop it reads as it did, so its watch is told nothing: {told:?}"
+        );
+        let (_, gone) = taking(&mut ready, &watched(&["tides/skiff"], &[]));
+        assert_eq!(
+            gone.len(),
+            3,
+            "and it goes once the loop finds it unwatched"
+        );
+        // One whose watch never came to be held outlasts one making only.
+        assert!(ready.first("tides/gull", made("tides/gull")).is_some());
+        let (_, gone) = taking(&mut ready, &watched(&["tides/skiff"], &[]));
+        assert!(gone.is_empty(), "kept through the one making after");
+        let (_, gone) = taking(&mut ready, &watched(&["tides/skiff"], &[]));
+        assert_eq!(gone.len(), 3, "and let go at the next: {gone:?}");
     }
 
     #[test]
