@@ -101,8 +101,7 @@ then; its record names no cell until it does. A window asked for the
 cell it shows while it opens another leaves that one unopened: the cell
 asked for last is the one shown. An ask is answered within five seconds
 or refused as `too-slow`. A `show` may be the first line on its
-connection: no `hello`
-is owed before it.
+connection: no `hello` is owed before it.
 
 An address is letters, figures, `-` and `_`, 64 at the most. A window
 holds eight shows unanswered at once, whoever asked each, and refuses one
