@@ -6,14 +6,20 @@
 //! is said there that the window worked out for the record alone.
 //!
 //! The machine a cell's session runs on is said where the window
-//! was told it, which today is only for a buffer whose cell the
-//! node was asked the end of; the node is asked nothing for it.
+//! was told it: by the cell's own record in the node's watch while
+//! the node holds the cell, as Ctrl+V reads it (pasting.rs), and
+//! after that by what the node said became of its session. The
+//! node is asked nothing for it.
 
 use std::borrow::Cow;
 use std::io::Write;
 use std::time::{Instant, SystemTime};
 
+use daemon_serve::watch::Held;
+use terminal_kit::layout::one_line;
+
 use super::Window;
+use crate::buffers::Buffers;
 use crate::modes::Mode;
 use crate::served::{Shown, Stood};
 
@@ -21,15 +27,11 @@ impl<Out: Write> Window<Out> {
     /// Tells the record how the window stands now, which tells
     /// those who watch it only where that isn't as it last said.
     pub(super) fn serves(&mut self) {
-        let was = self.buffers.was(&self.cell.address);
-        let machine = was.map(|was| was.machine.as_str());
         let shown = Shown {
             address: Cow::Borrowed(&self.cell.address),
             session: Cow::Borrowed(&self.cell.session),
             name: Cow::Borrowed(&self.cell.name),
-            machine: machine
-                .filter(|machine| !machine.is_empty())
-                .map(Cow::Borrowed),
+            machine: machine(&self.held, &self.buffers, &self.cell.address),
         };
         let stood = Stood {
             shows: Some(shown),
@@ -50,4 +52,20 @@ impl<Out: Write> Window<Out> {
         let then = now.checked_sub(at.elapsed()).unwrap_or(now);
         self.shows.served().touched(then);
     }
+}
+
+/// The machine the session of the cell at `address` runs on, on one
+/// line: as its cell's record names it among the node's cells, or
+/// once the node holds no such cell, as the node named it when
+/// asked what became of the session. None where neither names one.
+fn machine<'a>(held: &'a Held, buffers: &'a Buffers, address: &str) -> Option<Cow<'a, str>> {
+    let record = held.get(&format!("cell:{address}"));
+    let runs = record.and_then(|cell| cell.get("machine")?.as_str());
+    let was = buffers.was(address);
+    let named = runs.or_else(|| was.map(|was| was.machine.as_str()))?;
+    let named = match one_line(named) {
+        Cow::Borrowed(named) => Cow::Borrowed(named.trim()),
+        Cow::Owned(named) => Cow::Owned(named.trim().to_owned()),
+    };
+    Some(named).filter(|named| !named.is_empty())
 }
