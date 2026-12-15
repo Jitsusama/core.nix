@@ -11,15 +11,18 @@
   its end is told it once, by one word, for one raised, left where it is, opened without the
   focus or with it; a key is since a press only past the letting go of the press's own, and a
   stretch of use the press was made in only once it has outlasted the press by a second and a
-  half, each held to the millisecond by figures; nothing ever heard of his keys is read as
+  half, each held to the millisecond by figures, as is a stretch begun since the press; the
+  press the shell hands that rule is held by keys gone still half a second past it, raised,
+  and a millisecond later, left where it is; nothing ever heard of his keys is read as
   keys in use from before the press, so by itself it holds no raise, shown for a press laid
-  ahead of any key, and one that comes later opens without the focus, said; what the shell
-  hands that rule at a press made now is held by no step; a
+  ahead of any key, and one that comes later opens without the focus, said; the now the
+  shell hands that rule at a press made now is held by no step; a
   raise's line says the word of his keys it went by, and how long before its press where
-  both are laid; one that says a start's id and began a millisecond past two seconds before
-  the press is not shown as the session it began, said, and the start stays due for its
-  own, which is shown though its start reads as two seconds before the press; nor is one
-  begun since the press that is held elsewhere than its start answered, though one a host
+  both are laid; one that says a start's id, or his words', names when it began and began a
+  millisecond past two seconds before the press is not shown as the session it began, said,
+  and the start stays due for its own, which is shown though its start reads as two seconds
+  before the press; nor is one saying either's id, begun since the press, that is held
+  elsewhere than its start answered, though one a host
   runs, or one listed in no hold at all, is taken by when it began alone, said; the same
   start, or the same words in the same folder, pressed while the first is due begins nothing
   and says so, a second press at once included, and begins another once the first is due no
