@@ -25,9 +25,10 @@ pub(crate) fn written(said: &[u8], most: usize) -> String {
 }
 
 /// The kind of line the journal is told of a show answered as `said`,
-/// which the line is paced by, or none where each is said.
+/// which the line is paced by, or none where each is said; `why` is
+/// why it was refused for who asked, where it was.
 #[must_use]
-pub fn paced_as(said: &Value) -> Option<&'static str> {
+pub fn paced_as(said: &Value, _why: Option<&Refused>) -> Option<&'static str> {
     if said.get("shown").is_some() {
         return None;
     }
@@ -46,14 +47,16 @@ pub fn paced_as(said: &Value) -> Option<&'static str> {
 }
 
 /// What the journal is told of one show: the cell `asked` names, who
-/// asked it, how it was answered, as `said` says, and `why` where it
-/// was refused for who asked.
+/// asked it, how it was answered, as `said` says, `why` where it was
+/// refused for who asked, and the process of the window it was asked
+/// `of`, where one was.
 #[must_use]
 pub fn journalled(
     caller: Option<&Caller>,
     asked: &Value,
     said: &Value,
     why: Option<&Refused>,
+    _of: Option<u32>,
 ) -> String {
     // What was said is between quotes, and what wasn't is the journal's
     // own words for it.
@@ -112,23 +115,44 @@ mod tests {
     fn a_show_refused_is_paced_by_its_code_and_one_shown_is_said_each_time() {
         let refused_as = |code: &str| json!({"error": {"code": code, "message": "words"}});
 
-        assert_eq!(paced_as(&json!({"shown": {"state": "shown"}})), None);
+        assert_eq!(paced_as(&json!({"shown": {"state": "shown"}}), None), None);
         assert_eq!(
-            paced_as(&refused_as("not-the-persons")),
+            paced_as(&refused_as("not-the-persons"), None),
             Some("a show refused as not-the-persons")
         );
         assert_eq!(
-            paced_as(&refused_as("no-window")),
+            paced_as(&refused_as("no-window"), None),
             Some("a show refused as no-window")
         );
         assert_eq!(
-            paced_as(&refused_as("a code of a window's own making")),
+            paced_as(&refused_as("a code of a window's own making"), None),
             Some("a show refused otherwise"),
             "a code any window can say is a kind of its own"
         );
         assert_eq!(
-            paced_as(&json!({"neither": true})),
+            paced_as(&json!({"neither": true}), None),
             Some("a show refused otherwise")
+        );
+    }
+
+    #[test]
+    fn an_asker_that_cant_be_read_is_paced_apart_from_a_sessions() {
+        let a_sessions = Refused::ASessionS {
+            asked: 4312,
+            mark: "PI_BASH_CALL",
+            carrier: 4312,
+        };
+
+        for unread in [Refused::Unread(4312), Refused::Unnamed] {
+            assert_eq!(
+                paced_as(&refusal(&unread), Some(&unread)),
+                Some("a show refused of an asker unread"),
+                "a session's command, which asks as often as it likes, holds it back"
+            );
+        }
+        assert_eq!(
+            paced_as(&refusal(&a_sessions), Some(&a_sessions)),
+            Some("a show refused as not-the-persons")
         );
     }
 
@@ -153,18 +177,44 @@ mod tests {
         let by = "asked by process 4312, \"/nix/store/abc-quickshell/bin/quickshell\",";
 
         assert_eq!(
-            journalled(Some(&caller), &asked, &shown, None),
-            format!("a show of \"K7QF2M\" {by} was \"shown\" in \"window:77\"")
+            journalled(Some(&caller), &asked, &shown, None, Some(77)),
+            format!(
+                "a show of \"K7QF2M\" {by} was \"shown\" in \"window:77\", asked of process 77"
+            )
         );
         assert_eq!(
-            journalled(Some(&caller), &asked, &refusal(&started), Some(&started)),
+            journalled(Some(&caller), &asked, &shown, None, Some(78)),
+            format!(
+                "a show of \"K7QF2M\" {by} was \"shown\" in \"window:77\", asked of process 78"
+            ),
+            "the window its taker names is the taker's word, and the process asked is not"
+        );
+        let slow = json!({"error": {"code": "too-slow", "message": "words"}});
+        assert_eq!(
+            journalled(Some(&caller), &asked, &slow, None, Some(77)),
+            format!("a show of \"K7QF2M\" {by} was refused as \"too-slow\", asked of process 77")
+        );
+        assert_eq!(
+            journalled(
+                Some(&caller),
+                &asked,
+                &refusal(&started),
+                Some(&started),
+                None
+            ),
             format!(
                 "a show of \"K7QF2M\" {by} was refused as \"not-the-persons\": process 900, \
                  which started it, carries PI_BASH_CALL"
             )
         );
         assert_eq!(
-            journalled(Some(&caller), &asked, &refusal(&itself), Some(&itself)),
+            journalled(
+                Some(&caller),
+                &asked,
+                &refusal(&itself),
+                Some(&itself),
+                None
+            ),
             format!(
                 "a show of \"K7QF2M\" {by} was refused as \"not-the-persons\": it carries \
                  SUBAGENT_RUN_ID"
@@ -172,7 +222,13 @@ mod tests {
         );
         let unread = Refused::Unread(4312);
         assert_eq!(
-            journalled(Some(&caller), &asked, &refusal(&unread), Some(&unread)),
+            journalled(
+                Some(&caller),
+                &asked,
+                &refusal(&unread),
+                Some(&unread),
+                None
+            ),
             format!(
                 "a show of \"K7QF2M\" {by} was refused as \"not-the-persons\": it ended or \
                  can't be read"
@@ -180,7 +236,7 @@ mod tests {
         );
         let unnamed = Refused::Unnamed;
         assert_eq!(
-            journalled(None, &asked, &refusal(&unnamed), Some(&unnamed)),
+            journalled(None, &asked, &refusal(&unnamed), Some(&unnamed), None),
             "a show of \"K7QF2M\" asked by no process the kernel names was refused as \
              \"not-the-persons\""
         );
@@ -196,7 +252,7 @@ mod tests {
         let asked = json!({"ask": "show", "address": posing});
         let said = json!({"error": {"code": "no-window", "message": "words"}});
 
-        let line = journalled(Some(&caller), &asked, &said, None);
+        let line = journalled(Some(&caller), &asked, &said, None, None);
 
         assert_eq!(
             line,
@@ -215,7 +271,7 @@ mod tests {
         let asked = json!({"ask": "show", "address": format!("K7\n<3>forged {}", "x".repeat(900))});
         let said = json!({"shown": {"window": "window:77\nforged", "state": "sho\twn"}});
 
-        let line = journalled(Some(&caller), &asked, &said, None);
+        let line = journalled(Some(&caller), &asked, &said, None, None);
 
         assert!(
             !line.contains('\n') && !line.contains('\t'),

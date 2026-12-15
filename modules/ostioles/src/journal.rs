@@ -161,6 +161,28 @@ mod tests {
     }
 
     #[test]
+    fn a_kind_unsaid_for_a_minute_gives_its_place_to_a_new_one() {
+        let mut pace = Pace::default();
+        let began = Instant::now();
+        for kind in 0..PACED_MOST {
+            pace.said(&format!("kind-{kind}"), line("one"), began);
+        }
+        let later = began + EVERY;
+        let last = format!("kind-{}", PACED_MOST - 1);
+        pace.said(&last, line("two"), later);
+
+        let said = pace.said("no thread", line("three"), later);
+
+        assert_eq!(
+            said.as_deref(),
+            Some("three"),
+            "a kind first said late was held back by another's line"
+        );
+        let after = pace.said(&last, line("four"), later);
+        assert_eq!(after, None, "a kind said within the minute lost its pace");
+    }
+
+    #[test]
     fn however_many_kinds_are_sent_no_more_than_sixteen_lines_are_said_in_a_minute() {
         let mut pace = Pace::default();
         let began = Instant::now();

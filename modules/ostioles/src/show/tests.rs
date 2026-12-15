@@ -2,7 +2,7 @@
 //! how each way a window fails to answer ends it, over sockets that
 //! stand in for windows'.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
@@ -364,9 +364,13 @@ fn a_socket_another_process_listens_on_takes_no_show() {
     let posing = window(&sockets, 1, took(1));
     let asked = json!({"ask": "show", "address": "K7QF2M"});
 
-    let said = super::shown(&sockets, &[on(1, "B3QV1X")], &asked, WAITS);
+    let (said, of) = super::shown(&sockets, &[on(1, "B3QV1X")], &asked, WAITS);
 
     assert_eq!(code_of(&said), "no-window", "{said}");
+    assert_eq!(
+        of, None,
+        "no window was asked, and one is said to have been"
+    );
     assert!(
         posing.try_recv().is_err(),
         "a socket its window's process doesn't listen on was asked to show a cell"
@@ -380,9 +384,14 @@ fn a_socket_its_own_process_listens_on_takes_the_show() {
     let _window = window(&sockets, own, took(own));
     let asked = json!({"ask": "show", "address": "K7QF2M"});
 
-    let said = super::shown(&sockets, &[on(own, "B3QV1X")], &asked, WAITS);
+    let (said, of) = super::shown(&sockets, &[on(own, "B3QV1X")], &asked, WAITS);
 
     assert_eq!(window_of(&said), &json!(format!("window:{own}")), "{said}");
+    assert_eq!(
+        of,
+        Some(own),
+        "the process that was asked is said beside its answer"
+    );
 }
 
 #[test]
@@ -466,6 +475,35 @@ fn a_socket_that_takes_no_connection_is_too_slow() {
     assert!(
         words.contains("window:11 didn't take the show of K7QF2M"),
         "a window that took no connection is said to have taken the show: {words}"
+    );
+}
+
+#[test]
+fn a_window_that_takes_the_ask_a_little_at_a_time_is_held_to_the_one_wait() {
+    let sockets = sockets("slow-taker");
+    let listener = UnixListener::bind(sockets.join("11")).expect("its socket is made");
+    thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("a connection is taken");
+        let mut some = [0; 4096];
+        while stream.read(&mut some).is_ok_and(|read| read > 0) {
+            // Its pace: a little is taken within any wait a write is
+            // given, so no one write of the ask runs out.
+            thread::sleep(Duration::from_millis(20));
+        }
+    });
+    // An address past what a socket holds unread, so the ask is
+    // written only as fast as it's taken: the better part of a minute.
+    let asked = json!({"ask": "show", "address": "x".repeat(8 << 20)});
+
+    let said = answered(move || {
+        let waits = Duration::from_millis(300);
+        shown(&sockets, &[on(11, "B3QV1X")], &asked, waits)
+    });
+
+    assert_eq!(
+        said.as_ref().map(code_of),
+        Some(&json!("too-slow")),
+        "the ask was written past the show's one wait: {said:?}"
     );
 }
 

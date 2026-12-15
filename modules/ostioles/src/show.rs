@@ -56,11 +56,17 @@ const SAID_BACK: usize = 24;
 /// Answers a show `asked` of the daemon: passes it to the window that
 /// takes it, of `windows` as they are listed, each at the socket of its
 /// process in `sockets`, waited on for `waits`, and says what it said, or
-/// refuses. The answer has no id yet.
+/// refuses. The answer has no id yet, and beside it is the process of
+/// the window that was asked and didn't end, where one was.
 #[must_use]
-pub fn shown(sockets: &Path, windows: &[Value], asked: &Value, waits: Duration) -> Value {
+pub fn shown(
+    sockets: &Path,
+    windows: &[Value],
+    asked: &Value,
+    waits: Duration,
+) -> (Value, Option<u32>) {
     let its = |stream: &UnixStream, process: u32| socket::other_end(stream) == Some(process);
-    passing(sockets, windows, asked, waits, &its)
+    (passing(sockets, windows, asked, waits, &its), None)
 }
 
 /// Answers a show as [`shown`] does, a window's socket taken as that

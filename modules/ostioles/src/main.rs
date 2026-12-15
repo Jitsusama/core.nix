@@ -390,8 +390,8 @@ fn hold(asked: Asked) -> Result<(), Failure> {
         let journal = Arc::clone(&journal);
         Box::new(move |asked: &Value, stream: &UnixStream| {
             let by = caller::asker(stream);
-            let said = if let Some(why) = &by.refused {
-                caller::refusal(why)
+            let (said, of) = if let Some(why) = &by.refused {
+                (caller::refusal(why), None)
             } else {
                 let windows = listed
                     .lock()
@@ -399,8 +399,9 @@ fn hold(asked: Asked) -> Result<(), Failure> {
                     .clone();
                 show::shown(&sockets, &windows, asked, show::WAITS)
             };
-            let line = told::journalled(by.caller.as_ref(), asked, &said, by.refused.as_ref());
-            match told::paced_as(&said) {
+            let why = by.refused.as_ref();
+            let line = told::journalled(by.caller.as_ref(), asked, &said, why, of);
+            match told::paced_as(&said, why) {
                 Some(kind) => journal.say(INFO, kind, line),
                 None => journal.tell(INFO, &line),
             }
