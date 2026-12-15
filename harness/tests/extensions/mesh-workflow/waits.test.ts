@@ -86,4 +86,23 @@ describe("the jobs a session's presence says it waits on", () => {
 			laid,
 		]);
 	});
+
+	it("say it of a wait for word its host runs, which no call is judged for, and of no fleet", async () => {
+		const word = { job: "j9", label: "word of 2 senses" };
+		const fleet = { job: "j10", label: "a fleet" };
+		const running = [
+			{ id: "j9", kind: "sense", label: word.label },
+			{ id: "j10", kind: "subagent", label: fleet.label },
+		];
+		await startSession(noNode(), {}, [], undefined, undefined, (emit, on) => {
+			on("jobs:ask:v1", (answer) =>
+				(answer as (host: unknown) => void)({ running: () => running }),
+			);
+			answerWaits({ emit, on } as never, () => [
+				{ ...word, laidAgain: true },
+				{ ...fleet, laidAgain: true },
+			]);
+		});
+		expect(presence()?.waits).toEqual([{ ...word, laidAgain: true }, fleet]);
+	});
 });
