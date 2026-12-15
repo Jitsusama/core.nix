@@ -106,6 +106,26 @@ onLinux {
         touch $out
       '';
 
+  # A window that's on another machine is drawn in the theme's colours: the
+  # ssh kitten gives every colour its scheme leaves out kitty's own, so the
+  # scheme's file, read back by kitty, holds the page and the words the
+  # theme keeps read there and, for the selection, the cursor and a
+  # program's sixteen, what theme.conf holds
+  # (tests/keeps-the-theme-on-another-machine-test.py).
+  kitty-keeps-the-theme-on-another-machine =
+    pkgs.runCommandLocal "kitty-keeps-the-theme-on-another-machine"
+      { nativeBuildInputs = [ pkgs.kitty ]; }
+      ''
+        export HOME=$PWD
+        kitty +launch ${./tests/keeps-the-theme-on-another-machine-test.py} \
+          ${configFile."kitty/theme.conf".source} ${configFile."kitty/elsewhere.conf".source} \
+          ${lib.escapeShellArgs [
+            home.jitsusama.theme.elsewhere.background
+            home.jitsusama.theme.elsewhere.foreground
+          ]}
+        touch $out
+      '';
+
   # kitty draws the monospaced face with the features the account's
   # fontconfig gives it: shaped through kitty's own font code, an equals
   # sign, a comparison and an arrow change their glyphs beside the face
