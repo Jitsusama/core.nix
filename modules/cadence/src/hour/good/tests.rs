@@ -64,6 +64,30 @@ fn heavy_runs() -> Measure {
     measures::heavy::heavy(Some(""), &[], window, &TimeZone::UTC, "OWNER").measure
 }
 
+/// spend-watch's three measures judged, of a collection whose rent is
+/// read and was listed a minute before, under a watch that beats, so
+/// the targets they really carry are held to good.md and not only
+/// their keys (round 000526, F7).
+fn of_spend_watch() -> Vec<Measure> {
+    let listed = jiff::Timestamp::from_second(NOW - 60).expect("a time");
+    let rent = serde_json::json!({
+        "rate": null, "hours": vec![0.0; 20], "seen": listed.to_string(),
+    });
+    let collection = serde_json::json!({"findings": [], "rent": rent}).to_string();
+    let status = serde_json::json!({"v": 1, "heartbeat": NOW - 30}).to_string();
+    let (collection, status) = (Some(collection.as_str()), Some(status.as_str()));
+    let mut judged = vec![
+        measures::unbilled::unbilled(collection, status, NOW, "OWNER"),
+        measures::unresolved::unresolved(collection, status, NOW, "OWNER"),
+    ];
+    judged.extend(measures::listed::listed(collection, status, NOW, "OWNER"));
+    assert!(
+        judged.len() == 3 && judged.iter().all(|m| m.target.is_some()),
+        "spend-watch's three measures weren't each made and judged: {judged:?}"
+    );
+    judged
+}
+
 /// A measure the hour would show under `key`, held to `target`.
 fn held(key: &str, target: Option<f64>) -> Measure {
     Measure {
@@ -161,9 +185,6 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         crowded_hour(),
         measures::pains(None, NOW, "OWNER"),
         measures::wifi::video(None, &TimeZone::UTC),
-        measures::unbilled::unbilled(None, None, NOW, "OWNER"),
-        measures::unresolved::unresolved(None, None, NOW, "OWNER"),
-        measures::listed::listed(None, None, NOW, "OWNER"),
         measures::carried(&[], &[], "here"),
         world_here(),
         heavy_runs(),
@@ -186,6 +207,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
             &TimeZone::UTC,
         ),
     ];
+    shown.extend(of_spend_watch());
     shown.extend(measures::apps::apps(None, NOW));
     shown.extend(timer_running());
     shown.extend(measures::load::load("", NOW));

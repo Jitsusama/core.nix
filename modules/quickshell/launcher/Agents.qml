@@ -96,6 +96,7 @@ Provider {
         shutPace: provider.shutPace
         actMade: (ready, key, one, row) => provider.placeAct(ready, key, one, row)
         lent: ours => provider.lentTo(ours)
+        lenderOf: name => provider.source(name)
         leads: row => provider.placeLeads(row)
         returns: (row, acts) => provider.placeReturns(row, acts)
         under: row => provider.placeUnder(row)

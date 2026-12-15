@@ -619,9 +619,10 @@ holding a space, as one broken across two lines does, is counted too.
 
 - Measures: `machines-list-stale`
 - Target: 0 lists of rented machines over an hour old.
-- Joel, 15 Dec 00:05: "I have been shouting about this for weeks."
+- Joel, 15 Dec 00:05, of rented machines left idle and costing: "I have been shouting about
+  this for weeks."
 - Over costs him: hours in which what the rented machines cost is said nowhere, and nobody
-  is asked why.
+  is asked why. The measure is made only where spend-watch's collection holds rent.
 
 ## Spent Landing Nothing
 
