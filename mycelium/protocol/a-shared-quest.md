@@ -2049,8 +2049,10 @@ A change found while hearing the other end is said at the next look:
   its owner: on a worker machine the node lays a file, and the sessions
   that write it are another account, of the folder's group. So a file
   home keeps to its owner alone is read and written by the sessions of
-  a worker given the quest, and a file laid by an older build keeps its
-  mode until the node next writes it.
+  a worker given the quest. A file an older build laid is given the
+  same where it stands, as a link first says its quest: its mode alone
+  changes, so no byte is written, the time of its last write stands
+  and nothing crosses for it, and the log says on how many.
   Each file is written under a hidden name beside it, flushed to its
   disk and then renamed into place. Where its mode can't be set, or
   its write, flush or rename fails, the hidden file is removed, tried
