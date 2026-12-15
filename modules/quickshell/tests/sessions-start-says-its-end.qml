@@ -71,6 +71,13 @@ ShellRoot {
     property var holdsSaid: ""
     property bool holdsLater: false
     property var holdsOwed: []
+    // While `startsLater`, a start is answered only as the step says
+    // (`startsOwed`), as a node that waits for room answers one.
+    property bool startsLater: false
+    property var startsOwed: []
+    // What a start is answered where that is not a start taken: null
+    // where each is taken.
+    property var startsSaid: null
     // A hold's line of that list, its pi begun under the session `id`.
     function holding(hold, id) {
         return JSON.stringify({ id: hold, command: ["pi", "--session-id", id], joined: 0 });
@@ -155,6 +162,12 @@ ShellRoot {
     }
     function adrift() {
         Sessions.start("QEST-ADRIFT", `${root.folder}-given-back`, false, "Adrift");
+    }
+    function yard() {
+        Sessions.start("QEST-YARD", root.folder, false, "Yard");
+    }
+    function wharf() {
+        Sessions.start("QEST-WHARF", root.folder, false, "Wharf");
     }
 
     // Each press in turn: `does` presses it or lays what ends it, `meant`
@@ -439,7 +452,115 @@ ShellRoot {
                 delete one.held;
                 node.tell({ changed: [one] });
             },
-            meant: root.meant([], { raised: [51], due: 0 }) }
+            meant: root.meant([], { raised: [51], due: 0 }) },
+        // A node waits up to a minute for room before it begins a
+        // start, and a hold is listed only once it is begun: a first
+        // whose start was unanswered read as held no more, another was
+        // begun beside it and the first was begun later too, two
+        // sessions for the one intent (a council, 2026-12-15).
+        { path: "one more start is begun, its node slow to answer the start",
+            does: () => {
+                root.startsLater = true;
+                root.yard();
+            },
+            meant: root.meant(["Yard: heldBegun"], { started: 1, due: 1 }) },
+        // The shell ends an ask it has waited two looks on: stopped
+        // here, so the start stays out for as long as the steps take,
+        // on no clock. An ask made later starts those looks anew.
+        { path: "it is said not shown yet, its start unanswered still",
+            does: () => {
+                Sessions.askTimer.stop();
+                root.aged(root.minted[12], Sessions.startsWithin + root.short);
+            },
+            meant: root.meant(["Yard: heldUnseen"], { due: 1 }) },
+        { path: "pressed then with no hold of it to list yet, the same start begins nothing",
+            does: root.yard, meant: root.meant(["Yard: heldAlready"], { due: 1 }) },
+        { path: "its start answered and nothing held for it, the same start begins another",
+            does: () => {
+                root.startsLater = false;
+                root.startsOwed.forEach(answer => answer());
+                root.startsOwed = [];
+                root.yard();
+            },
+            meant: root.meant(["Yard: heldBegun"], { started: 1, due: 1 }) },
+        // A listing's answer acted on the first as it stood when it was
+        // asked. Shown meanwhile, its window is the press's answer:
+        // another was begun beside the one on his screen.
+        { path: "that one is shown while what is held is listed for a press of the same start",
+            does: () => {
+                root.aged(root.minted[13], Sessions.startsWithin + root.short);
+                root.holdsLater = true;
+                root.yard();
+                root.runs(root.minted[13], "YARDED");
+            },
+            meant: root.meant(["Yard: heldUnseen", "Yard: heldCame"], { raised: [51], due: 0 }) },
+        { path: "the listing answered then, nothing held, begins none beside the one shown",
+            does: () => {
+                root.holdsLater = false;
+                root.holdsOwed.forEach(then => then(""));
+                root.holdsOwed = [];
+            },
+            meant: root.meant([], {}) },
+        { path: "the same start pressed once that one is shown begins another",
+            does: root.yard, meant: root.meant(["Yard: heldBegun"], { started: 1, due: 1 }) },
+        // Let go meanwhile, the foot says to start it again, and the
+        // press that does begins one: the listing asked before then
+        // answered for a first that is no more, and began one beside it.
+        { path: "let go while what is held is listed, and pressed again, it is begun once",
+            does: () => {
+                root.aged(root.minted[14], Sessions.startsWithin + root.short);
+                root.holdsLater = true;
+                root.yard();
+                Sessions.begunAt = Object.create(null);
+                root.holdsLater = false;
+                root.yard();
+            },
+            meant: root.meant(["Yard: heldUnseen", "Yard: heldLost", "Yard: heldBegun"],
+                { started: 1, due: 1 }) },
+        { path: "the listing asked before answers, nothing held: none is begun beside that one",
+            does: () => {
+                root.holdsOwed.forEach(then => then(""));
+                root.holdsOwed = [];
+            },
+            meant: root.meant(["Yard: heldAlready"], { due: 1 }) },
+        // A node that began none leaves the start to a holder of the
+        // shell's own, and that is a begin landed too: held as still
+        // out, each press of it was refused until it was let go.
+        { path: "one more start is begun by a holder of the shell's own, its node beginning none",
+            does: () => {
+                root.startsSaid = JSON.stringify({ Err: "no room is kept here" });
+                root.wharf();
+            },
+            meant: root.meant(["Wharf: heldBegun"], { started: 1, due: 2 }),
+            after: () => {
+                root.startsSaid = null;
+            } },
+        { path: "said not shown yet and pressed with nothing held, that start begins another",
+            does: () => {
+                root.aged(root.minted[16], Sessions.startsWithin + root.short);
+                root.wharf();
+            },
+            meant: root.meant(["Wharf: heldUnseen", "Wharf: heldBegun"], { started: 1, due: 2 }) },
+        // Let go with no press since, the foot says to start it again
+        // and the press that asked is the one that did: a listing's
+        // answer that began nothing then left that press doing nothing.
+        { path: "that one is let go while what is held is listed for a press of the same start",
+            does: () => {
+                root.aged(root.minted[17], Sessions.startsWithin + root.short);
+                root.holdsLater = true;
+                root.wharf();
+                const kept = Object.assign(Object.create(null), Sessions.begunAt);
+                delete kept[root.minted[17]];
+                Sessions.begunAt = kept;
+            },
+            meant: root.meant(["Wharf: heldUnseen", "Wharf: heldLost"], { due: 1 }) },
+        { path: "the listing answered then, nothing held, begins it for the press that asked",
+            does: () => {
+                root.holdsLater = false;
+                root.holdsOwed.forEach(then => then(""));
+                root.holdsOwed = [];
+            },
+            meant: root.meant(["Wharf: heldBegun"], { started: 1, due: 2 }) }
     ]
     property int step: -1
 
@@ -494,7 +615,12 @@ ShellRoot {
                         root.holdsOwed = root.holdsOwed.concat([then]);
                         return;
                     }
-                    then(command.includes("start") ? GoToCases.startTook(command)
+                    if (command.includes("start") && root.startsLater) {
+                        root.startsOwed = root.startsOwed.concat([
+                            () => then(GoToCases.startTook(command))]);
+                        return;
+                    }
+                    then(command.includes("start") ? root.startsSaid ?? GoToCases.startTook(command)
                         : command.includes("holds") ? root.holdsSaid : "");
                 };
                 GoToCases.desk(Sessions, Niri, [[50, 500, 5], [51, 600, 9]]);

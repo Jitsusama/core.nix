@@ -354,7 +354,20 @@ Singleton {
     // two sessions on the one quest, so what is held here is listed
     // first: while a hold still runs the first, nothing is begun, said;
     // with none, another is, and the first is let go (passedOver). A
-    // listing with no answer tells neither, so nothing is begun. Where
+    // listing with no answer tells neither, so nothing is begun. Nor
+    // is anything begun while the first's own begin is out: a hold is
+    // listed only once its node has begun it, and a start's ask may
+    // be out, or ended unanswered and waited on for its node's minute
+    // (ownedUnless), well past a start's time. Read as held no more,
+    // another was begun beside a first that was begun later too (a
+    // council, 2026-12-15); it is listed once its begin has landed
+    // (beginLanded). And a listing's answer is for the first as it
+    // stood when asked, which it may stand as no more: come to run
+    // meanwhile, shown or let go as late (rowsShown), that one is
+    // the press's answer and nothing more is begun; another begun since by a later press, this press is
+    // judged anew, beside that one; let go, the listing judges it as
+    // it would have, so a press the foot answered with start it again
+    // begins it where nothing holds it. Where
     // the machine's pi can't be run, or the folder is gone, nothing
     // begun with no window would ever show, so it opens its window as
     // it did (`windowed`), the journal saying why.
@@ -371,9 +384,17 @@ Singleton {
             root.begunFresh(begins, press, "");
             return;
         }
-        if (root.rowsDue[first.id]?.unseen !== true || first.looked === true) {
+        const due = root.rowsDue[first.id];
+        if (due?.unseen !== true || first.looked === true) {
             console.info(`sessions: began none for ${press.act}: the same was begun a moment `
                 + "ago and isn't shown yet");
+            root.unhosted(press.said, "heldAlready");
+            return;
+        }
+        if (due.landed !== true) {
+            console.info(`sessions: began none for ${press.act}: the one begun before is being `
+                + "begun still, no hold of it to list yet: "
+                + Viewers.idSaid(first.id, wordsShown));
             root.unhosted(press.said, "heldAlready");
             return;
         }
@@ -382,6 +403,16 @@ Singleton {
         first.looked = true;
         root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
             first.looked = false;
+            if (root.startsDue[press.key] !== undefined && root.startsDue[press.key] !== first) {
+                root.begunHeld(one, press, told, windowed);
+                return;
+            }
+            if (root.rowsDue[first.id] === undefined && root.foundRunning(first.id)) {
+                console.info(`sessions: began none for ${press.act}: the one begun before came `
+                    + "to run while what is held here was listed: "
+                    + Viewers.idSaid(first.id, wordsShown));
+                return;
+            }
             const holding = SessionStarts.holdResuming(listed, first.id, root.seatedHere());
             if (listed !== null && !root.holdResumes(holding)) {
                 root.begunFresh(begins, press, first.id);
@@ -437,6 +468,16 @@ Singleton {
         const press = root.rowsDue[id];
         if (hold !== "" && press?.said !== undefined)
             press.hold = hold;
+    }
+    // Marks the begin of the start `id` as landed: its node answered
+    // the start, or a holder of the shell's own begins it, its node
+    // having begun none. From then a hold of it can be listed, and a
+    // press of the same start is judged by that listing (begunHeld).
+    // Marked in place, as a press's other marks are.
+    function beginLanded(id) {
+        const press = root.rowsDue[id];
+        if (press?.said !== undefined)
+            press.landed = true;
     }
     // Each start begun with no window that is due an ostiole still, by
     // what it starts (pressSaid's key), to the id minted for it and
@@ -1135,6 +1176,7 @@ Singleton {
         const how = one.fresh === true ? "started unsaved" : "resumed";
         if (said.began !== undefined) {
             opens.racing = false;
+            root.beginLanded(one.id);
             root.startHeld(one.id, said.began);
             Report.say(`${how} session ${one.id}${opens.window ? "" : " without a window"}`);
             if (said.began === "")
@@ -1197,6 +1239,7 @@ Singleton {
                 return;
             }
             root.lateStarts = root.lateStarts.filter(late => late !== opens);
+            root.beginLanded(one.id);
             if (root.holdResumes(holding)) {
                 const told = said.late === true || said.unread === true ? ""
                     : root.untold(one, opens);
@@ -5159,11 +5202,16 @@ Singleton {
     // raised as his press's (a council, 2026-12-15). It is let go as
     // the mark goes, said.
     onBegunAtChanged: root.rowsLetGo()
+    // Whether the session `id` is found running here, a hosted one by
+    // its host's own list.
+    function foundRunning(id) {
+        const listed = owner => Places.hostSays(owner, root.hostList(owner));
+        return Places.foundHere(id, root.running, [], listed).as === "running";
+    }
     function rowsLetGo() {
         const due = root.rowsDue;
-        const listed = owner => Places.hostSays(owner, root.hostList(owner));
         const gone = Object.keys(due).filter(id => root.begunAt[id] === undefined
-            && Places.foundHere(id, root.running, [], listed).as !== "running");
+            && !root.foundRunning(id));
         if (gone.length === 0)
             return;
         root.rowsDue = Reopening.without(due, gone);
