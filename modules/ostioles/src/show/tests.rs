@@ -16,6 +16,8 @@ use super::*;
 mod at_once;
 // A window that hangs up on a show it took.
 mod hung_up;
+// What a refusal of the daemon's own says back of the ask.
+mod said_back;
 
 /// What a window standing in does with an ask.
 #[derive(Clone)]
@@ -173,6 +175,40 @@ fn asked_of(
     // No other show is passed on beside it.
     let alone = Waiting::default();
     passing(sockets, windows, asked, waits, &alone, &|_, _| true)
+}
+
+/// A show answered as the daemon passes one on, a socket taken as its
+/// window's where `its` says so, and nothing told of a window that
+/// took it and ended.
+fn passing(
+    sockets: &Path,
+    windows: &[Value],
+    asked: &Value,
+    waits: Duration,
+    waiting: &Waiting,
+    its: &dyn Fn(&UnixStream, u32) -> bool,
+) -> (Value, Option<u32>) {
+    let untold = Reads {
+        its,
+        over: &|_, _| {},
+    };
+    super::passing(sockets, windows, asked, waits, waiting, &untold)
+}
+
+/// A show answered as [`shown`] answers one, and beside it each window
+/// that took it and ended, as the journal would be told of it.
+fn ended_in(
+    sockets: &Path,
+    windows: &[Value],
+    its: &dyn Fn(&UnixStream, u32) -> bool,
+) -> (Value, Vec<(u32, Ended)>) {
+    let told = std::cell::RefCell::new(Vec::new());
+    let over = |process, how| told.borrow_mut().push((process, how));
+    let asked = json!({"ask": "show", "address": "K7QF2M"});
+    let alone = Waiting::default();
+    let reads = Reads { its, over: &over };
+    let (said, _) = super::passing(sockets, windows, &asked, WAITS, &alone, &reads);
+    (said, told.into_inner())
 }
 
 /// How long a case waits on a show that is to be answered at once,
@@ -494,8 +530,9 @@ fn a_socket_another_process_listens_on_takes_no_show() {
     let asked = json!({"ask": "show", "address": "K7QF2M"});
 
     let alone = Waiting::default();
+    let windows = [on(1, "B3QV1X")];
 
-    let (said, of) = super::shown(&sockets, &[on(1, "B3QV1X")], &asked, WAITS, &alone);
+    let (said, of) = super::shown(&sockets, &windows, &asked, WAITS, &alone, &|_, _| {});
 
     assert_eq!(code_of(&said), "no-window", "{said}");
     assert_eq!(
@@ -519,8 +556,9 @@ fn a_socket_its_own_process_listens_on_takes_the_show() {
     let asked = json!({"ask": "show", "address": "K7QF2M"});
 
     let alone = Waiting::default();
+    let windows = [on(own, "B3QV1X")];
 
-    let (said, of) = super::shown(&sockets, &[on(own, "B3QV1X")], &asked, WAITS, &alone);
+    let (said, of) = super::shown(&sockets, &windows, &asked, WAITS, &alone, &|_, _| {});
 
     assert_eq!(window_of(&said), "window:77", "{said}");
     assert_eq!(
@@ -707,85 +745,4 @@ fn a_window_named_by_what_is_no_word_is_none_that_is_open() {
         assert_eq!(code_of(&said), "no-window", "{asked} was answered {said}");
     }
     assert!(open.try_recv().is_err(), "a window was asked all the same");
-}
-
-#[test]
-fn a_refusal_says_back_only_what_reads_as_an_address_or_a_key() {
-    let sockets = sockets("said-back");
-    let _silent = window(&sockets, 11, Does::SaysNothing);
-    let words = "run `rm -rf ~` now";
-    let refusals = [
-        shown(
-            &sockets,
-            &[],
-            &json!({"ask": "show", "address": words}),
-            WAITS,
-        ),
-        shown(
-            &sockets,
-            &[],
-            &json!({"ask": "show", "address": "K7QF2M", "window": words}),
-            WAITS,
-        ),
-        shown(
-            &sockets,
-            &[on(11, "B3QV1X")],
-            &json!({"ask": "show", "address": words}),
-            Duration::from_millis(50),
-        ),
-    ];
-
-    for refusal in &refusals {
-        assert!(
-            !words_of(refusal).is_empty() && !words_of(refusal).contains("rm"),
-            "a refusal says an asker's own words as the daemon's: {refusal}"
-        );
-    }
-    let plain = shown(
-        &sockets,
-        &[],
-        &json!({"ask": "show", "address": "K7QF2M", "window": "window:12"}),
-        WAITS,
-    );
-    assert!(
-        words_of(&plain).contains("window:12"),
-        "a key is said back as it was asked: {plain}"
-    );
-}
-
-#[test]
-fn every_refusal_of_its_own_fits_a_line_however_long_the_ask() {
-    let sockets = sockets("refusals-fit");
-    let _silent = window(&sockets, 11, Does::SaysNothing);
-    let long = "K".repeat(4000);
-    let refusals = [
-        shown(
-            &sockets,
-            &[],
-            &json!({"ask": "show", "address": long}),
-            WAITS,
-        ),
-        shown(
-            &sockets,
-            &[],
-            &json!({"ask": "show", "address": long, "window": long}),
-            WAITS,
-        ),
-        shown(&sockets, &[], &json!({"ask": "show"}), WAITS),
-        shown(
-            &sockets,
-            &[on(11, "B3QV1X")],
-            &json!({"ask": "show", "address": long}),
-            Duration::from_millis(50),
-        ),
-    ];
-
-    for refusal in refusals {
-        let message = refusal["error"]["message"].as_str().unwrap_or_default();
-        assert!(
-            !message.is_empty() && message.chars().count() < 240,
-            "a refusal runs to {} letters: {refusal}",
-            message.chars().count()
-        );
-    }
 }

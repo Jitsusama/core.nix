@@ -29,7 +29,9 @@
 //! is given a place or refused one, so what the count bounds is the
 //! threads that wait their six seconds, not the threads begun: a
 //! program that asks without end spends one for as long as a refusal
-//! takes, each time.
+//! takes, each time, which is as long as its environment takes to
+//! read (../who-asked), so nothing here bounds how many are begun at
+//! once.
 //!
 //! A show is the person's own press, so before one is passed on the
 //! process that asked is read, as the kernel names it, and one that runs
@@ -333,7 +335,13 @@ fn hold(asked: Asked) -> Result<(), Failure> {
         getuid().as_raw(),
         std::process::id(),
     );
-    if let Some(a_sessions) = told::started(own.as_ref().err()) {
+    let set_to = |name: &str| std::env::var(name).ok();
+    let by_its_unit = handed::by_its_unit(
+        set_to("LISTEN_PID").as_deref(),
+        set_to("LISTEN_FDS").as_deref(),
+        std::process::id(),
+    );
+    if let Some(a_sessions) = told::started(own.as_ref().err(), by_its_unit) {
         journal.tell(WARNING, &a_sessions);
     }
     let show = {
@@ -350,7 +358,8 @@ fn hold(asked: Asked) -> Result<(), Failure> {
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .clone();
-                show::shown(&sockets, &windows, asked, show::WAITS, &waiting)
+                let over = |process, how| told::over(&journal, asked, process, how);
+                show::shown(&sockets, &windows, asked, show::WAITS, &waiting, &over)
             };
             told::tell(&journal, &by, asked, &said, of);
             Some(said)

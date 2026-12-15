@@ -53,6 +53,36 @@ fn with_every_window_gone_a_show_is_refused() {
 }
 
 #[test]
+fn a_window_that_took_a_show_and_ended_is_told_with_how_its_end_was_read() {
+    let anothers = AtomicUsize::new(0);
+    // The third window's socket is its own as the show is passed to
+    // it, and another process's by the time it is asked a hello.
+    let its = |_: &UnixStream, process: u32| {
+        process != 13 || anothers.fetch_add(1, Ordering::SeqCst) == 0
+    };
+    let sockets = sockets("ended-told");
+    let _refuses = window(&sockets, 11, Does::Ends);
+    let _lingers = window(&sockets, 12, Does::Lingers);
+    let _anothers = window(&sockets, 13, Does::HangsUp);
+    let _takes = window(&sockets, 15, took(15));
+    // The fourth has no socket, so it took no show to end on.
+    let windows = [11, 12, 13, 14, 15].map(|process| on(process, "B3QV1X"));
+
+    let (said, told) = ended_in(&sockets, &windows, &its);
+
+    assert_eq!(window_of(&said), "window:15", "{said}");
+    assert_eq!(
+        told,
+        [
+            (11, Ended::Refused),
+            (12, Ended::HungUp),
+            (13, Ended::Anothers)
+        ],
+        "each window that took the show and ended is told, and how, and no other"
+    );
+}
+
+#[test]
 fn a_window_that_took_the_show_and_hung_up_may_yet_show_it_so_no_other_is_tried() {
     let sockets = sockets("hangs-up");
     let _first = window(&sockets, 11, Does::HangsUp);
@@ -203,7 +233,7 @@ fn a_hello_that_couldnt_be_asked_is_no_word_that_its_window_ended() {
     // which reads the same way.
     let (shuts, shut) = mpsc::channel();
     let _runs = hangs_up_once_it(&sockets, move |_| {
-        let to_all = std::fs::Permissions::from_mode(0);
+        let to_all = std::fs::Permissions::from_mode(0o000);
         let _ = shuts.send(std::fs::set_permissions(&socket, to_all));
     });
     let second = window(&sockets, 12, took(12));
