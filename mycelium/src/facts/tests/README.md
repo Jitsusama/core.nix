@@ -53,8 +53,15 @@ The tests of what a machine says of itself past those in
   reading costs a record read from text only itself; one shaped as
   the private name's map costs no reader its record and is read as
   none said, a kept word that is or holds one being passed on to no
-  reader; and one in another
-  shape under a typed key is none said. A word this build knows is
+  reader, nor one whose lists and objects lie more than 64 deep,
+  whatever the innermost holds; and one in another
+  shape under a typed key is none said. Of what a machine reaches,
+  a network under the private name or with no yes or no is left out
+  alone, no more than 64 networks of 64 bytes are kept, and one
+  past reading costs all of it; what is no map is told to the log
+  by its shape alone. What a machine declares is none declared
+  where it holds the private name or lies more than 64 deep, so the
+  record said again is read. A word this build knows is
   kept under each key, and a key kept as said that says null is not
   said again. A record read from a value keeps a machine
   that says such a map. Asked of text, the one reader hands a plain

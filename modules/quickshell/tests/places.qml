@@ -2960,6 +2960,27 @@ QtObject {
                 "the listing of what is held here failed, ending 77",
                 "the listing of what is held here failed, ending 1",
                 "the listing of what is held here failed, ending -1", "", ""]);
+        // Which of a program's end and its stream's close Quickshell
+        // says first is not promised, and a case that runs a program
+        // sees only the order it happens to give. Each order is fed
+        // here, with nothing printed and an end as done among them, the
+        // answer a node that is well gives most (a council, 2026-12-15).
+        expect("an ask's program is told once what it printed and how it ended are both known",
+            [[null, null], ["held", null], [null, 77], ["", null], [null, 0], ["", 0],
+                ["held", 77], ["", -1], ["held", 0]]
+                .map(([printed, ended]) => HeldListing.settled(printed, ended)),
+            [null, null, null, null, null, { printed: "", ended: 0 },
+                { printed: "held", ended: 77 }, { printed: "", ended: -1 },
+                { printed: "held", ended: 0 }]);
+        // A listing that couldn't be run at all prints nothing and says
+        // no end. Read by its words it tells that nothing is held, which
+        // is right before a begin and wrong where a hold named once is
+        // looked for: there only an end said as done is believed.
+        expect("a listing says a hold is held no more only where its program ended as done",
+            [["", 0], ["held", 0], ["", undefined], ["held", undefined], [null, 0], ["", 77],
+                ["", -1], [null, undefined]]
+                .map(([listed, ended]) => HeldListing.whole(listed, ended)),
+            [true, true, false, false, false, false, false, false]);
         expect("the node's answer to a start says what it began, that it stands, or why not",
             [{ Ok: { Started: { machine: "skiff", held: "h-9", attach: [] } } },
                 { Err: "s-1 is held on skiff already, so it isn't reopened" },

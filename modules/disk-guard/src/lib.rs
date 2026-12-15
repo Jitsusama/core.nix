@@ -23,6 +23,14 @@ pub fn quoted(path: &std::path::Path) -> String {
     format!("\"{}\"", path.to_string_lossy().escape_debug())
 }
 
+/// Whether a line can say `path` as it is: one that is UTF-8 and
+/// holds no control character, so a name another process chose
+/// can't break the line it is said on.
+pub fn sayable(path: &std::path::Path) -> bool {
+    let name = path.to_str();
+    name.is_some_and(|name| !name.chars().any(char::is_control))
+}
+
 /// What marks a line on the error stream as a warning for systemd's
 /// journal, so `journalctl -p warning` finds it. A Mac's log file would
 /// show it as written, so there it's left off.

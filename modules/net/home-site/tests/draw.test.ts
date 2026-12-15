@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import type { Record } from "../../../local-sites/kit/records.ts";
-import { outline, UNTOLD, unlinedSaid } from "../draw.ts";
+import { opens, outline, UNTOLD, unlinedSaid } from "../draw.ts";
 import { dial, screen } from "../marks.ts";
 import {
   CONSOLES,
@@ -231,8 +231,10 @@ it("draws a game console as its pad, its name, one light word and how old eero's
   holds(html, '<span class="says">away</span><span class="when"></span>');
   holds(
     html,
-    '<span class="says">on</span><span class="when"><span class="age" data-at="1699999700">5 minutes ago',
+    '<span class="says">on</span><span class="when"><span class="age" data-at="1699999700" data-aged>5 minutes ago',
   );
+  // The TV, read a minute ago, is fresh, as a live page is unless it says otherwise.
+  holds(html, '<span class="when"><span class="age" data-at="1699999940" data-aged></span></span>');
   assert.ok(!html.includes("Last on"), "when it was last on is said only once it's opened");
 });
 
@@ -248,13 +250,26 @@ it("opens a console on to its model, address, who read it and way, one away to i
   const read = played();
   const deck = read.places.find((each) => each.id === DECK);
   assert.ok(deck !== undefined, "the console away wasn't a place");
-  const held = { ...deck, addresses: ["10.0.0.48"], is: { ...deck.is, model: "Steam Deck" } };
+  const is = { ...deck.is, model: "Steam Deck", readAt: 1_699_999_700 };
+  const held = { ...deck, addresses: ["10.0.0.48"], is };
   const places = read.places.map((each) => (each.id === DECK ? held : each));
   const away = drawn([DECK], { ...read, places });
   holds(away, '<dt>Last on</dt><dd><span class="age" data-at="1699989200">3 hours ago</span>');
   assert.ok(!away.includes("10.0.0.48"), "a console away gave an address");
   assert.ok(!away.includes("<dt>Model</dt>"), "a console away gave a model");
+  assert.ok(!away.includes("<dt>Read</dt>"), "a console away said eero read it on");
   assert.ok(!away.includes('data-way="n"'), "a console away led to an entry it has none of");
+});
+
+// net gives a device no read_at where eero's record holds no time it can parse
+// (src/sources/eero.rs), so a console on says on with no age, and no reading of it.
+it("says a console on unread by any moment is on, with no age and no reading", () => {
+  const unread = CONSOLES.map((record) => ({ ...record, read_at: null }));
+  const read = house([...RECORDS, ...unread]);
+  holds(drawn([], read), '<span class="says">on</span><span class="when"></span>');
+  const opened = drawn([SWITCH], read);
+  holds(opened, '<dt>Model</dt><dd><span translate="no">Switch OLED</span></dd>');
+  assert.ok(!opened.includes("<dt>Read</dt>"), "eero was said to have read it at no moment");
 });
 
 // net gives a console away no time where eero's last_active won't parse.
@@ -266,6 +281,13 @@ it("offers no opening on a console away never seen on, as it holds nothing", () 
     assert.ok(!row.includes("aria-expanded"), `it offered to open on ${path.join()}: ${row}`);
     assert.ok(!row.includes('role="group"'), `it opened to nothing on ${path.join()}: ${row}`);
   }
+  // A press or an address asks the same rule before opening a device, so neither opens it.
+  const holding = never.places.filter((each) => opens(never, each, NOW)).map((each) => each.id);
+  assert.deepEqual(
+    holding,
+    never.places.map((each) => each.id).filter((id) => id !== DECK),
+    "what opens isn't every device but the console never seen on",
+  );
 });
 
 // An id net won't take stays so, so the row says why it has no line, never that a wait mends

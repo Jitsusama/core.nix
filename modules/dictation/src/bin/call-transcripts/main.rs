@@ -22,7 +22,10 @@
 //!     them over SOCKET in the shell's daemon interface (book.rs); the
 //!     summary's model is asked through SUMMARIZER, a program that
 //!     answers as `ask` does (summarizer.rs); with none, a call is only
-//!     written down, and a notice says so
+//!     written down, and a notice says so; a call ended within the
+//!     week that's written down and has no summary is summed up too,
+//!     and what Joel was told of those is kept in the state folder,
+//!     `call-transcripts/summaries.json` (owed.rs)
 //! call-transcripts ask SUMMARIZER_DIR
 //!     answer prompts a line each, as JSON, with the language model in
 //!     SUMMARIZER_DIR, until the input ends (ask.rs)
@@ -93,6 +96,7 @@ mod meet;
 mod meeting;
 mod naming;
 mod notices;
+mod owed;
 mod pipe;
 mod presence;
 mod private;

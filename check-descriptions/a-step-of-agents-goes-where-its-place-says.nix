@@ -10,6 +10,8 @@
   written with their colon, slash and percent escaped and read back whole; a mycelium: link
   names the top, Health, Footprint, a cell's page, a quest or a budget and nothing else; the
   collections that hold a place of the launcher's are named once each, and of the rows made
-  lines for want of one those it now holds are named by place; and
+  lines for want of one those it now holds are named by place, as are the rows served no act
+  whose making no longer says whether anything is listed under them, with those their place
+  serves no more; and
   every step the seam's own rows serve is one of the three
 ''
