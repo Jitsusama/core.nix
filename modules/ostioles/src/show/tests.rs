@@ -52,8 +52,8 @@ fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
     thread::spawn(move || {
         // Kept so a window saying nothing doesn't hang up either.
         let mut kept = Vec::new();
-        for stream in listener.incoming() {
-            let mut stream = stream.expect("a connection is taken");
+        loop {
+            let (mut stream, _) = listener.accept().expect("a connection is taken");
             let mut line = String::new();
             let mut lines = BufReader::new(stream.try_clone().expect("it is read too"));
             lines.read_line(&mut line).expect("an ask is read");
@@ -71,9 +71,14 @@ fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
                     writeln!(stream, "{said}").expect("its answer is written");
                 }
                 Does::HangsUp => {}
-                // Its listener goes with the thread, the name it was
-                // bound at left behind, as a window's that ended is.
-                Does::Ends => return,
+                // Its listener goes before the connection does, as a
+                // process that ends closes the older of the two first,
+                // so the show that reads the hang-up finds none; the
+                // name it was bound at is left behind.
+                Does::Ends => {
+                    drop(listener);
+                    return;
+                }
                 Does::SaysNothing => kept.push(stream),
                 Does::SaysRaw(said) => {
                     // A show that gave it up is written no more.
@@ -83,6 +88,7 @@ fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
                 // The wait is the case's own, which it names.
                 Does::EndsAfter(wait) => {
                     thread::sleep(*wait);
+                    drop(listener);
                     return;
                 }
             }
