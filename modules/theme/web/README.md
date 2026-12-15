@@ -79,8 +79,11 @@ What the theme module gives a website, on every machine:
   as `layout-probe-names-a-squeeze-that-wraps` runs it.
 - `column-test.py` holds `column.js` to a page's one column, and to the
   column inside each frame, card and part that scrolls, with the page of
-  15 December 2026 as its first case, as
-  `column-probe-holds-a-page-to-one-column` runs it.
+  15 December 2026 as its first case, and `column-lines-test.py` holds
+  it to what one line draws, a button and a chip, and to leaving the
+  page as it found it; `column-probe-holds-a-page-to-one-column` runs
+  both, and both open their page through `column_page.py`. They are
+  two files since one had reached the 800 lines no code file passes.
 - `homes-test.py` holds `homes.js` to its cases in headless Chromium, as the
   `homes-probe-reads-as-the-reader` check runs it, and `looks-test.py`
   holds `looks.js` to its, as `looks-probe-finds-what-a-deploy-lost` does,
