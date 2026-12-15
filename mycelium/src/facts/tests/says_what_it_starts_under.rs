@@ -118,6 +118,29 @@ fn a_profile_pointed_at_another_build_says_that_builds_commit() {
     assert_eq!(says["commit"], other);
 }
 
+// A machine with no profile, one whose profile names a build that is
+// gone, and one whose build names no commit, as a build from before
+// a build said one, each say nothing and tell the log nothing: none
+// is a fault.
+#[test]
+fn a_machine_whose_build_names_no_commit_says_nothing_and_tells_no_log() {
+    let none = tempfile::tempdir().expect("a folder");
+    let gone = tempfile::tempdir().expect("a folder");
+    let build = pointed_at(gone.path(), "build", Some(COMMIT));
+    std::fs::remove_dir_all(build).expect("the build taken away");
+    let old = tempfile::tempdir().expect("a folder");
+    pointed_at(old.path(), "build", None);
+    for (home, what) in [
+        (none.path(), "no profile"),
+        (gone.path(), "a profile to no build"),
+        (old.path(), "a build that names no commit"),
+    ] {
+        let (says, told) = measured(home);
+        assert_eq!(says, Value::Null, "{what}");
+        assert_eq!(told, Vec::<String>::new(), "{what} is told to no log");
+    }
+}
+
 // A build whose file names no commit whole is no fact, and the log is
 // told why, the file named: a short commit, one in capitals, one with
 // a word after it, two lines, and a file past the bytes read of one.

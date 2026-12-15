@@ -40,6 +40,8 @@ The tests of what a machine says of itself past those in
   fact and the log is told why. A record keeps such a word another
   node said and reads any other as none said, through a plain read
   and through each reader that holds the record whole first.
+  No profile, a build that is gone and a build that names no commit
+  say nothing and tell no log.
 - `reads_the_mark.rs`: how the mark of the person, here or away, is
   read off its file. A file met empty as it is written is read once
   more, by the clock and the wait a case hands the reading and,
