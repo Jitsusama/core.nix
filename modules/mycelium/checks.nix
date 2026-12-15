@@ -17501,11 +17501,14 @@ onLinux {
         # end and either the two tell each other their carries or that
         # end made this machine: never a worker's, which is passed to
         # the same judgement (`refused_of_worker` of src/link/mod.rs),
-        # nor that of a machine this one made (`whose` and
+        # nor that of a machine this one made, refused by this end's
+        # own way in whatever else the link says (`whose` and
         # `take_bidding` of src/link/asks/biddings.rs). It is given
         # only over a link this machine's node keeps, from the node's
-        # own process, 64 waiting at the most and one told past them
-        # dropped (`for_node` and `to_node` there, `asked_of` of
+        # own process, none longer than 4096 bytes (`LONGEST`), 64
+        # waiting at the most and one told past them dropped, and
+        # the log's lines of those the node keeps none of counted
+        # (`for_node`, `to_node` and `Unkepts` there, `asked_of` of
         # src/link/asks/asking.rs); a link the other end dialled drops
         # each. The node reads it as a bidding and refuses another
         # person's, one 30 days old or more than 300 s ahead, and one

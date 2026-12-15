@@ -71,8 +71,17 @@ fn each_session_says_what_it_spent_over_each_span() {
             "dollars": dollars, "estimated": said.starts_with("about"), "said": said,
         })
     };
+    let collected = serde_json::to_value(&collected).expect("the collection is JSON");
+    let named = &collected["sessionsOverNames"];
+    // The word and whom it promises are held as one: a rule that came
+    // to name fewer, mended in this case alone, would leave the file
+    // saying `month` over them (round 000524, F2, F8, F16).
     assert_eq!(
-        serde_json::to_value(&collected).expect("the collection is JSON")["sessionsOver"],
+        named, "month",
+        "a collection that names the month's spenders didn't say so"
+    );
+    assert_eq!(
+        collected["sessionsOver"],
         serde_json::json!({
             // The hour before gave half of its four dollars as though it
             // were spent evenly, so the last hour is said as about.

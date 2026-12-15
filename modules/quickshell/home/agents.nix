@@ -4,6 +4,8 @@
   "AgentSources.qml"
   "Away.qml"
   "GivingBack.js"
+  # How a listing of what is held here ended, read by Sessions.qml.
+  "HeldListing.js"
   # Which ostiole a Go To turns to a cell, read by Sessions.qml.
   "Ostioles.js"
   "PiSource.qml"

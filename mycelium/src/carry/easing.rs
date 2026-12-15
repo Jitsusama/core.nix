@@ -105,18 +105,15 @@ pub struct Looked<'a> {
     pub now: Timestamp,
 }
 
-/// `here`'s sessions that run or are parked, with what `looked` tells of
-/// each; what it can't tell is none.
+/// `here`'s sessions, with what `looked` tells of each; what it can't
+/// tell is none. A look sets apart one that neither runs nor is parked
+/// this boot ([`empties::apart`]).
 #[must_use]
 pub fn cells(here: &str, looked: &Looked) -> Vec<Cell> {
     looked
         .sessions
         .iter()
         .filter(|session| session.machine == here)
-        .filter(|session| {
-            matches!(session.state, State::Idle | State::Busy)
-                || super::parked(session, looked.boot)
-        })
         .map(|session| {
             let recorded = looked
                 .orchestrators
@@ -1133,7 +1130,7 @@ impl Easing {
         &mut self,
         here: &Here,
         mut reading: Reading,
-        mut cells: Vec<Cell>,
+        cells: Vec<Cell>,
         holds: &BTreeMap<String, Holds>,
         kept_eases: Result<usize, String>,
         now: Timestamp,
@@ -1156,12 +1153,14 @@ impl Easing {
         // was kept is let back as the node says so (`after_act`).
         self.gone
             .retain(|_, chosen| now.duration_since(*chosen) < ease::PIN);
+        let (mut cells, rest) = empties::apart(cells);
         let handed = cells.len();
         for cell in &mut cells {
             cell.asleep |= self.asleep.contains(&cell.session.id);
         }
         // Said of each session still here, one this look passes over too.
-        let (mut line, emptying) = empties::begun(here, &cells, &reading, &self.history, now);
+        let here_still = (&*cells, &*rest);
+        let (mut line, emptying) = empties::begun(here, here_still, &reading, &self.history, now);
         // Where its node makes carries, one chosen has a carry on its
         // way or is gone, and is handed to no look. Where it makes none
         // the session never left: it is handed on as chosen, to be put
@@ -1554,6 +1553,7 @@ mod tests {
                     None
                 ),
                 ("s2", None, Some(false), None, None, false, None, Some(512)),
+                ("s4", None, None, None, None, false, None, None),
                 // Parked in no host, so off the person's screen unsaid.
                 ("s5", None, None, Some(false), None, true, None, None),
                 (
@@ -1567,8 +1567,8 @@ mod tests {
                     None
                 ),
             ],
-            "only this machine's running or parked sessions, each unknown left none: \
-             busy only once its harness marks background runs, an expired lease let go"
+            "each of this machine's sessions, s4 that neither runs nor is parked too, each unknown \
+             left none: busy only once its harness marks background runs, an expired lease let go"
         );
     }
 

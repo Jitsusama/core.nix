@@ -101,6 +101,7 @@
   "Sessions.qml" = [
     "GivingBack.js"
     "Hearing.js"
+    "HeldListing.js"
     "Kept.js"
     "Ostioles.js"
     "PiSource.js"

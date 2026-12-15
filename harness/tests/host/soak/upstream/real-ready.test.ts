@@ -211,8 +211,9 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 	// The shell's own refusal ends on a mend of its own, release the
 	// key alone where it lies, which leaves the names passed with
 	// none: so the mend that passes is said after it, where a reader
-	// ends. The shell's reader stops at the first key it finds, so
-	// the words speak of that key and of no other the shell may hold.
+	// ends, with the scope the first refusal gives its own. The
+	// shell's reader stops at the first key it finds, so the words
+	// say nothing of what the shell holds.
 	it("says the mend that passes last, where the shell's first key, under a name not passed, is no plain one", () => {
 		naming(BASE);
 
@@ -226,7 +227,7 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 		);
 		expect(
 			said.endsWith(
-				" Mending the shell's refusal where it lies leaves the names passed with no key still, so the first key this shell holds is none to move: put a usable key under a name passed, then run again.\n",
+				" Mending the shell's refusal where it lies leaves the names passed with no key still: put a usable key under a name passed that the key is read from, for this command alone, as tests/host/soak/README.md shows, then run again.\n",
 			),
 			`the mend that passes is the last thing said, and it said: ${said}`,
 		).toBe(true);

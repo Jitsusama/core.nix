@@ -279,21 +279,6 @@ impl Bound {
         self.taking_by(tell, who_asked::asker, door::PATIENCE)
     }
 
-    /// Hears callers as [`Bound::taking`] does where a show and a
-    /// line to say go two ways: each show to `shows`, as the door
-    /// says its own, and each line to `lines`.
-    #[must_use]
-    pub fn taking_each(
-        self,
-        shows: impl Fn(door::Asked) + Send + Sync + 'static,
-        lines: impl Fn(door::Line) + Send + Sync + 'static,
-    ) -> Served {
-        self.taking(move |asked| match asked {
-            Outside::Show(asked) => shows(asked),
-            Outside::Say(line) => lines(line),
-        })
-    }
-
     /// Takes a show as [`Bound::taking`] does, who asked each read
     /// by `whose` and the window given `patience` to say what came
     /// of it. Both are handed in here and set by nothing a program

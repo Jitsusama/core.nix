@@ -5,7 +5,8 @@
 //! window's once it shows, whoever had them, so nothing he types
 //! next goes to a cell he didn't give them to. The line says the
 //! cell was asked for from outside, and the journal which process
-//! asked, since no key of his in this window did: so the session
+//! asked and whether the cell was shown by then or still opening,
+//! since no key of his in this window did: so the session
 //! of a look that cell points him at isn't told he saw it, as it
 //! is where a key of his goes there.
 //!
@@ -64,10 +65,7 @@ impl<Out: Write> Window<Out> {
         let late = asked.at.elapsed() > door::PATIENCE;
         let wont = |code, words| Err(door::Refusal { code, words });
         let came = match cell {
-            _ if late => wont(
-                door::Code::TooLate,
-                "its window heard too late to answer".to_owned(),
-            ),
+            _ if late => wont(door::Code::TooLate, door::TOO_LATE.to_owned()),
             Some(cell) => self.shows_as_asked(cell),
             None if self.answering => wont(
                 door::Code::NoCell,
@@ -87,7 +85,8 @@ impl<Out: Write> Window<Out> {
                 self.journal.unanswered(address, by, &late.words);
             }
             Err(refused) => self.journal.outside(address, by, Some(&refused.words)),
-            Ok(_) => self.journal.outside(address, by, None),
+            Ok(door::Came::Shown) => self.journal.outside(address, by, None),
+            Ok(door::Came::Opening) => self.journal.opening(address, by),
         }
         self.serves();
         // A caller that has given up is told nothing.

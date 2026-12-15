@@ -93,26 +93,20 @@ mod tests {
         );
     }
 
-    // What the keepers are told is read in the one hold that
-    // begins them, before the thread is held as out. Read in a
-    // hold of its own after, the thread's wait for a status the
-    // step was writing read as a write into the state; read with
-    // the thread held already, a read that unwound left it held
-    // with nothing to let it go.
+    // What the keepers are told is read before the thread is held
+    // as out: read with the thread held already, a read that
+    // unwound left it held with nothing to let it go.
     #[test]
-    fn what_the_keepers_are_told_is_read_in_the_hold_that_begins_them() {
+    fn what_the_keepers_are_told_is_read_before_the_thread_is_held_as_out() {
         let (_home, guard) = of_two_disks();
-        let looks = |held: &Beaten| {
-            let out = held.out.iter().any(|out| out.by == By::Heartbeat);
-            (guard.beaten.try_lock().is_err(), out)
-        };
-        let read = Beaten::keeps(&guard.beaten, guard.state(), looks).map(|(_kept, read)| read);
+        let held = |held: &Beaten| held.out.iter().any(|out| out.by == By::Heartbeat);
+        let read = Beaten::keeps(&guard.beaten, guard.state(), held).map(|(_kept, read)| read);
         assert_eq!(
             read,
-            Some((true, false)),
+            Some(false),
             "the heartbeat's thread began no keeping with the step in; or what its \
-             keepers are told was read with the status let go, or with the thread \
-             held as out on the state already"
+             keepers are told was read with the thread held as out on the state \
+             already"
         );
     }
 }

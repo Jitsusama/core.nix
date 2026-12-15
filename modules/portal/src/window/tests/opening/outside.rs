@@ -163,19 +163,24 @@ fn a_cell_asked_for_from_outside_over_a_list_has_the_list_left_for_it() {
 }
 
 #[test]
-fn what_came_of_an_ask_from_outside_is_journalled_in_a_word_of_three() {
+fn what_came_of_an_ask_from_outside_is_journalled_in_a_word_of_four() {
     let mut opened = opened_in("echo ready; sleep 30", (80, 15));
     opened.until("ready");
     let (heard, journal, folder) = journal::tests::listening("asked-outside");
     opened.window.journal = journal;
     asks_outside(&mut opened, "GATE01");
     asks_outside(&mut opened, "NOPE01");
+    // A cell it began to open isn't shown yet, and its socket
+    // tells the caller so: the journal says the same, and says
+    // it again of an ask that finds the cell opening already.
+    asks_outside(&mut opened, "MIRROR");
+    asks_outside(&mut opened, "MIRROR");
     // An ask heard late was refused nothing its caller heard of:
     // the caller was told the window didn't answer.
     let long = door::PATIENCE + Duration::from_secs(1);
     let late = Instant::now().checked_sub(long);
     if let Some(since) = late {
-        asked_outside_at(&mut opened, "MIRROR", since);
+        asked_outside_at(&mut opened, "LATE01", since);
     }
     let entries: Vec<_> = std::iter::from_fn(|| journal::tests::next(&heard)).collect();
     let came = |address: &str| {
@@ -187,8 +192,14 @@ fn what_came_of_an_ask_from_outside_is_journalled_in_a_word_of_three() {
     };
     assert_eq!(came("GATE01"), "shown", "the cell shown already");
     assert_eq!(came("NOPE01"), "refused", "a cell it holds none of");
+    assert_eq!(came("MIRROR"), "opening", "a cell it began to open");
+    let opening = |entry: &&String| {
+        entry.contains("PORTAL_ASKED=MIRROR\n") && entry.contains("PORTAL_ASKED_CAME=opening\n")
+    };
+    let twice = entries.iter().filter(opening).count();
+    assert_eq!(twice, 2, "both asks for the cell opening: {entries:?}");
     if late.is_some() {
-        assert_eq!(came("MIRROR"), "unanswered", "an ask heard late");
+        assert_eq!(came("LATE01"), "unanswered", "an ask heard late");
     }
     journal::tests::gone(&folder);
 }

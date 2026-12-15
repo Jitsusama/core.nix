@@ -23,9 +23,10 @@
  * otherwise than the names passed are, as for a key no header
  * carries, its own refusal is said between, and what mends this
  * one is said last, where a reader ends: a usable key under a name
- * passed, which the first key the shell holds is not. The shell's
- * reader stops at that first key, so no more is said of any other
- * it holds. The stand-in is asked of the whole shell either way: a
+ * passed that the key is read from, for the one command. The
+ * shell's reader stops at the first key it finds, so nothing is
+ * said of any other it holds, and that first one is one to move
+ * only once it is mended. The stand-in is asked of the whole shell either way: a
  * stand-in it holds is a slip to mend before anything real is
  * started from it.
  */
@@ -43,7 +44,7 @@ const WHOLE_SHELL_OTHERWISE =
 
 /** What follows the whole shell's other refusal: the mend that passes, said last. */
 const MENDS_BOTH =
-	"Mending the shell's refusal where it lies leaves the names passed with no key still, so the first key this shell holds is none to move: put a usable key under a name passed, then run again.";
+	"Mending the shell's refusal where it lies leaves the names passed with no key still: put a usable key under a name passed that the key is read from, for this command alone, as tests/host/soak/README.md shows, then run again.";
 
 /** What something thrown says. */
 const saidBy = (thrown: unknown): string =>

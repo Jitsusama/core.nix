@@ -7425,8 +7425,9 @@ def test_carried_lists_each_carry_newest_first_and_carries_an_arrived_one_back_i
     offering no Carry Back, and Carry Back says so in place while the node is asked (DCU5J4,
     items 1 and 2).
     """
-    # Health's check counts the day's carries, on their way or arrived.
-    on_carried(shell, "2 today")
+    # Health's check counts the day's carries this machine's node kept, on their way or
+    # arrived, and says them as from here.
+    on_carried(shell, "2 from here today")
     took = presented_after(shell, "ret")
     logging.getLogger(__name__).info("LAB the step into Carried was presented %s ms on", took)
     shell.launcher_until(lambda shown: shown["rows"][:2] == ["Paused Quest", "Listening Quest"])
@@ -7469,7 +7470,7 @@ def test_typing_in_carried_finds_a_carry_among_its_rows_and_return_carries_it_ba
     second, since a carry found by its letters is still the daemon's row and must offer and do
     the act the listed one does.
     """
-    on_carried(shell, "2 today")
+    on_carried(shell, "2 from here today")
     shell.step_in()
     shell.launcher_until(lambda shown: shown["rows"][:2] == ["Paused Quest", "Listening Quest"])
     shell.type_in("listening", selecting="Listening Quest")
@@ -7541,7 +7542,7 @@ def test_a_carry_asks_nothing_so_it_stays_out_of_for_you_and_goes_by_its_quest(
         )
         # Served first, so a For You holding them is For You's own miss: these two, not the
         # case before's, which the node may not yet have read gone.
-        on_carried(shell, "2 today")
+        on_carried(shell, "2 from here today")
         # Carried still holds the case before's two, and is watched again only as it's stepped
         # into, so the answer a frame after the step is the place being made, as it ships: the
         # bound, off for every other case, is set far out, and theirs never stand dimmed above.
