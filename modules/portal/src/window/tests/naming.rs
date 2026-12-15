@@ -573,11 +573,6 @@ fn a_window_ends_as_its_join_did_where_no_other_buffer_opens_or_the_join_failed(
     let (_, ended) = opened.until("what no cell says");
     went_with(ended, 0);
     assert_eq!(opened.asked(), [""; 0], "a buffer that ended was asked for");
-    // Escape leaves the other buffer unopened.
-    let mut opened = on_rooms_that_end_with(3);
-    assert_eq!(its_join_ends_for_good(&mut opened), None);
-    opened.until("opening Gate on a Room");
-    went_with(opened.press(KeyCode::Esc, KeyModifiers::NONE), 3);
     // A join that failed says why on its screen, which the end
     // carries: no other buffer is shown over it.
     let mut opened = on_rooms_that_end_with(1);

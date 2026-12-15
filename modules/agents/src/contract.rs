@@ -38,6 +38,16 @@ pub fn now_ms() -> i64 {
     realm()["now"].as_i64().expect("the realm says its moment")
 }
 
+/// Lays beside the collection `inputs` hold a status whose heartbeat
+/// is of the contract's moment, so that spend-watch vouches for it.
+pub fn vouching(inputs: &mut Inputs) {
+    let (heard, now) = (std::time::Instant::now(), now_ms());
+    inputs.spend_watch.collected(inputs.spend.clone());
+    let beat = json!({"heartbeat": now / 1000});
+    inputs.spend_watch.beat(Some(&beat), true, (heard, now));
+    inputs.spend_watch.show(&mut inputs.spend, heard);
+}
+
 /// The realm's records of `kind` as the node serves them, each keyed
 /// `<kind>:<id>`.
 fn records(realm: &Value, kind: &str) -> Value {

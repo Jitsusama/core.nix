@@ -218,22 +218,23 @@ it("names an app by its id where its name doesn't draw as written, and none by a
 
 // The ids net takes and refuses, from the one list net's own case reads too
 // (src/television/apps_tests.rs), so the two rules can't drift with both green: capitals,
-// which net takes, words a shell takes plain but net doesn't, and more that open well and go
-// wrong later.
+// which net takes at any place in an id, words a shell takes plain but net doesn't, letters a
+// case-blind match would fold into a to z, controls, and more that open well and go wrong later.
 const { taken: TAKEN, refused: REFUSED }: { taken: string[]; refused: string[] } = JSON.parse(
   readFileSync(new URL("app-ids.json", import.meta.url), "utf8"),
 );
 
+// Every app net can't name is marked so, on screen or not, so none says a wait would mend it.
 it("names an app by an id only where net takes the id, as net's own rule does", () => {
   const ids = [...TAKEN, ...REFUSED];
   // Each name rings a bell, so each app is named by its id where it's named at all.
   const apps = ids.map((id, at) => ({ id, name: `app ${at}\u0007` }));
   const read = house(mended(LIVING, "television", { app: undefined, apps }));
   assert.deepEqual(
-    controlOf(LIVING, "Apps", read).values.map((each) => each.line),
+    controlOf(LIVING, "Apps", read).values.map((each) => [each.line, each.unnamed]),
     [
-      ...TAKEN.map((id) => `home devices 'Living Room' apps open ${id}`),
-      ...REFUSED.map(() => undefined),
+      ...TAKEN.map((id) => [`home devices 'Living Room' apps open ${id}`, undefined]),
+      ...REFUSED.map(() => [undefined, true]),
     ],
   );
 });

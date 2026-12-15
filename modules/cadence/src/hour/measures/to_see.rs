@@ -91,6 +91,7 @@ pub mod known;
 pub mod named;
 pub mod pieces;
 mod words;
+pub mod writers;
 
 use named::Named;
 use pieces::{Known, Row, rows};
@@ -120,7 +121,7 @@ pub const SINCE: i64 = 86_400;
 /// How far back notes are read for the day's landings, in seconds: a day
 /// further than a landing counts. The mesh holds tens of thousands of
 /// messages a day and every one is opened, so no further; who wrote a
-/// change is asked of older ones, and read further ([`writers_back`]).
+/// change is asked of older ones, and read further ([`writers::read`]).
 const READ: i64 = 2 * SINCE;
 
 /// How far past now, in seconds, a message's stamp may stand and still be
@@ -269,6 +270,9 @@ struct Lines {
     merged: Option<String>,
     /// Whose a line of a session that landed it says it was.
     whose: Option<String>,
+    /// Who, of those that landed it, said in their own words that it
+    /// was another's than theirs.
+    given_by: Vec<String>,
     gave: Gave,
     /// Who landed it: the senders of the notes that did, who alone may
     /// say in passing whose it was and what it gave him.
@@ -281,6 +285,7 @@ impl Lines {
             at,
             merged: None,
             whose: None,
+            given_by: Vec::new(),
             gave: Gave::Unsaid,
             landed_by: Vec::new(),
         }
@@ -315,7 +320,13 @@ fn heard<'a>(notes: impl IntoIterator<Item = Note<'a>>) -> BTreeMap<String, Line
         for one in each {
             let change = the_same(one.change);
             let lands = if signed {
-                one.opens && one.by == note.from
+                // The first signed note of a change is its merger's.
+                // A later one from another session lands nothing and
+                // joins no one to its landers: by it any session
+                // could then say whose the change was (round 000522,
+                // F16).
+                let merger = read.get(&change).and_then(|kept| kept.merged.as_deref());
+                one.opens && one.by == note.from && merger.is_none_or(|by| by == note.from)
             } else {
                 // A session's own note lands what isn't landed yet, by a
                 // line that says what it gave him: a recap says neither.
@@ -339,6 +350,9 @@ fn heard<'a>(notes: impl IntoIterator<Item = Note<'a>>) -> BTreeMap<String, Line
                 kept.merged.get_or_insert_with(|| one.by.to_owned());
             } else {
                 kept.whose.get_or_insert_with(|| one.by.to_owned());
+                if one.by != note.from {
+                    kept.given_by.push(note.from.to_owned());
+                }
             }
             kept.gave.hear(one.gave);
         }
@@ -370,39 +384,6 @@ pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) ->
     landings
 }
 
-/// Who wrote each change landed at `since_ms` or later, by the change,
-/// from the mesh's `notes`, for asking a change's writer of it
-/// (`written`). It is the session a line names in the own words of a
-/// session that landed it; else the one the mesh says merged it, unless
-/// that session merges for others, which it is known to by its own
-/// word: somewhere in `notes` it says a change it merged was another's.
-/// A change such a gate merged and said no writer of has none here,
-/// though its landing still counts to the gate ([`landings`]).
-#[must_use]
-pub fn writers<'a>(
-    notes: impl IntoIterator<Item = Note<'a>>,
-    since_ms: i64,
-) -> BTreeMap<String, String> {
-    let heard = heard(notes);
-    let gates: Vec<&str> = heard
-        .values()
-        .filter(|lines| lines.whose.is_some() && lines.whose != lines.merged)
-        .filter_map(|lines| lines.merged.as_deref())
-        .collect();
-    heard
-        .iter()
-        .filter(|(_, lines)| lines.at >= since_ms)
-        .filter_map(|(change, lines)| {
-            let its_own = |merger: &&str| !gates.contains(merger);
-            let merged = lines.merged.as_deref().filter(its_own);
-            Some((
-                change.clone(),
-                lines.whose.as_deref().or(merged)?.to_owned(),
-            ))
-        })
-        .collect()
-}
-
 /// The changes landed in the `SINCE` before `now`, in seconds, from the
 /// mesh's messages of then and of the day before, each let go as it's
 /// read unless it speaks of a landing.
@@ -414,21 +395,6 @@ pub fn writers<'a>(
 pub fn read(mesh: &Mesh, now: i64) -> Result<Vec<Landing>, String> {
     let sent = sent_back(mesh, now, SINCE)?;
     Ok(landings(as_notes(&sent), (now - SINCE) * 1000))
-}
-
-/// Who wrote each change landed in the `back` seconds before `now`
-/// ([`writers`]), read as [`read`] reads a day's landings: from the
-/// mesh's messages of then and of the day before it, so a longer `back`
-/// opens as many more messages. A change behind a median can be older
-/// than a day.
-///
-/// # Errors
-///
-/// When the mesh's messages can't be listed or one can't be read, said
-/// why, so a mesh unread is never a span in which no writer was said.
-pub fn writers_back(mesh: &Mesh, now: i64, back: i64) -> Result<BTreeMap<String, String>, String> {
-    let sent = sent_back(mesh, now, back)?;
-    Ok(writers(as_notes(&sent), (now - back) * 1000))
 }
 
 /// The mesh's messages that speak of a landing, sent in the `back`

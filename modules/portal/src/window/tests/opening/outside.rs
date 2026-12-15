@@ -422,7 +422,7 @@ fn an_open_an_ask_from_outside_began_as_the_window_turns_goes_on_to_its_own_cell
     let kept = Some("NEARBY".to_owned());
     assert_eq!(opened.window.opening, kept, "the open that keeps it");
     let asked = "asked from outside";
-    let line = ["opening lanes Are Woven", asked, "Esc closes the window"];
+    let line = ["opening lanes Are Woven", asked, "Esc leaves it"];
     notes(&opened, &line);
     // The turn's own join answers late, of no cell it opens now.
     let late = joins(&opened, "GATE01", "echo the gate again; sleep 30");
@@ -484,8 +484,8 @@ fn a_cell_asked_for_from_outside_that_can_t_be_joined_leaves_a_window_its_turn_t
     assert_eq!(ended, None, "a cell refused ended the window");
     assert_eq!(opened.asked(), ["join GATE01"], "the turn it goes on with");
     let cant = "NEARBY has nothing to join";
-    let closes = "Esc closes the window";
-    notes(&opened, &[cant, "opening Gate on a Room", closes]);
+    let leaves = "Esc leaves it";
+    notes(&opened, &[cant, "opening Gate on a Room", leaves]);
     // Read by the terminal before the gate came.
     let before = Instant::now();
     opened.hears_joined("GATE01", "echo the gate again; sleep 30");
