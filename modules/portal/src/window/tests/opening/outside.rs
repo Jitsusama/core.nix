@@ -199,8 +199,9 @@ fn a_cell_the_window_can_t_ask_its_node_for_is_refused_and_not_said_to_be_openin
     // ending: the window holds the cell and can open none.
     opened.asked = mpsc::channel().1;
     let answered = asks_outside(&mut opened, "MIRROR");
-    let words = "its node can't be asked, so it opens no cell at MIRROR; ask another";
-    let wont = refused(Code::NodeSilent, words);
+    let cant = "it can no longer ask its node, so it opens no cell at MIRROR";
+    let words = format!("{cant}; ask another window or open one");
+    let wont = refused(Code::NodeSilent, &words);
     assert_eq!(answered.try_recv(), Ok(wont), "a cell it can't ask for");
     assert_eq!(opened.window.opening, None, "it holds one as opening");
     notes(&opened, &["nothing is left to ask the node"]);
