@@ -818,10 +818,14 @@ fn weekly(
 /// looking again at each heartbeat: the newer one replaces this when it's
 /// run, or the history is put back to a shape this one reads. Stopping
 /// instead would only be started again every few seconds by systemd.
-fn hold(config: &Config) -> Result<(), String> {
+/// It answers when it last said so, none where it held for nothing:
+/// what the first pass's silence is counted from
+/// ([`Lapse::after_start`]).
+fn hold(config: &Config) -> Result<Option<Instant>, String> {
     let path = config.history();
     let mut writer = Writer::new();
     let mut told = false;
+    let mut said = None;
     while let Some(shape) = History::newer(&path) {
         if !told {
             eprintln!(
@@ -833,9 +837,10 @@ fn hold(config: &Config) -> Result<(), String> {
             told = true;
         }
         turn_on_hold(config, &mut writer, shape, time::now())?;
+        said = Some(Instant::now());
         std::thread::sleep(HEARTBEAT);
     }
-    Ok(())
+    Ok(said)
 }
 
 /// One turn of a watch on hold, as of `now`: it writes for the shell
@@ -1071,9 +1076,9 @@ fn opened(path: &Path) -> Result<History, String> {
 pub fn run(config: &Config) -> Result<(), String> {
     // What only a start does, in steps said once its walk has ended.
     let mut start = Steps::begun();
+    let (_lock, history, held) = turned(config, &mut start)?;
     // What a silence is counted from, handed from pass to pass.
-    let mut lapse = Lapse::since(start.began.at);
-    let (_lock, history) = turned(config, &mut start)?;
+    let mut lapse = Lapse::after_start(start.began.at, held);
     let (wake, inbox): (Sender<Wake>, Receiver<Wake>) = mpsc::channel();
     let hub = hub(config)?;
     hub.doing(doer(config, wake.clone()));
@@ -1252,16 +1257,20 @@ fn repace(history: &History, feeds: &mut [Feed], pace: Pace, now: f64) -> Pace {
 /// a newer daemon keeps the history, that held through, as the step
 /// `turn`; then the history opened, waited for while another connection
 /// keeps it busy and brought to this shape where it was older, as the
-/// step `history`. Both are the `start`'s own steps.
-fn turned(config: &Config, start: &mut Steps) -> Result<(std::fs::File, History), String> {
+/// step `history`. Both are the `start`'s own steps. With them, when
+/// the hold last said its status, where it held ([`hold`]).
+fn turned(
+    config: &Config,
+    start: &mut Steps,
+) -> Result<(std::fs::File, History, Option<Instant>), String> {
     let by = Instant::now() + TURN;
     let lock = waited(&config.state, by)?;
     config.runtime()?;
-    hold(config)?;
+    let held = hold(config)?;
     start.ended("turn");
     let history = opened_in_turn(&config.history(), by)?;
     start.ended("history");
-    Ok((lock, history))
+    Ok((lock, history, held))
 }
 
 /// What `came` of a pass: one that worked lets go of what the pass
@@ -1279,14 +1288,31 @@ fn ended<T>(
     start: &mut Option<Steps>,
     lapse: &mut Lapse,
 ) -> Option<Steps> {
+    ended_by(came, steps, kept, start, lapse, Mark::now)
+}
+
+/// [`ended`], the clearing of a pass that worked ending when `now`
+/// says, read once what was kept is let go of: a case hands it a
+/// clock of its own. Ended by the wall's clock alone, a case of made
+/// up moments couldn't tell a count begun anew from one only untold
+/// (round 000506, F2, F4, F11, F14).
+fn ended_by<T>(
+    came: Result<T, String>,
+    steps: &mut Steps,
+    kept: &mut Option<(T, Instant, Instant)>,
+    start: &mut Option<Steps>,
+    lapse: &mut Lapse,
+    now: impl FnOnce() -> Mark,
+) -> Option<Steps> {
     let opening = match came {
         Ok(shown) => {
-            steps.cleared(kept, shown);
+            steps.cleared(kept, shown, now);
             start.take()
         }
         Err(error) => {
             eprintln!("a pass failed: {error}");
             Beat::handed_back(steps.beat.as_ref(), kept);
+            steps.lapse = steps.lapse.map(|made| made.failed(*lapse));
             None
         }
     };
@@ -1520,14 +1546,21 @@ impl Steps {
     /// the pass holds none. The clearing's end tells the journal of no
     /// silence: the pass has ended, the status is said at the loop's
     /// next turn, and the pass's own line says what the clearing took
-    /// (round 000503, F2, F20). The next silence is counted from here.
-    fn cleared<T>(&mut self, kept: &mut Option<(T, Instant, Instant)>, shown: T) {
+    /// (round 000503, F2, F20). The next silence is counted from here,
+    /// the moment `now` says once what was kept is let go of, which
+    /// is the one the pass is kept as having worked at.
+    fn cleared<T>(
+        &mut self,
+        kept: &mut Option<(T, Instant, Instant)>,
+        shown: T,
+        now: impl FnOnce() -> Mark,
+    ) {
         drop(kept.take());
-        let _ = self.ended_at("cleared", Mark::now());
-        let now = Instant::now();
-        let said = self.beat.as_ref().map_or(now, |beat| beat.at);
-        *kept = Some((shown, said, now));
-        self.lapse = Some(Lapse::since(now));
+        let mark = now();
+        let _ = self.ended_at("cleared", mark);
+        let said = self.beat.as_ref().map_or(mark.at, |beat| beat.at);
+        *kept = Some((shown, said, mark.at));
+        self.lapse = Some(Lapse::since(mark.at));
     }
 
     /// The step `name` ended now.
@@ -2493,7 +2526,7 @@ mod tests {
         let mut kept = Some((Freed(Rc::clone(&old)), Instant::now(), Instant::now()));
         let mut steps = Steps::begun();
         steps.ended("picture");
-        steps.cleared(&mut kept, Freed(Rc::clone(&new)));
+        steps.cleared(&mut kept, Freed(Rc::clone(&new)), Mark::now);
         let freed = old.get().expect("the last status wasn't let go of");
         assert!(
             freed <= steps.last.at,

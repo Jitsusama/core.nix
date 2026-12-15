@@ -11,7 +11,10 @@
 use super::beats::{until_beat, until_next};
 use super::first_pass_tests::mark;
 use super::rent_tests::{Quiet, config_at, file_written};
-use super::{Beat, FAILING, HEARTBEAT, Lapse, Refresh, Steps, Told, beat, ended, pass, wait_for};
+use super::{
+    Beat, FAILING, HEARTBEAT, Lapse, Mark, Refresh, Steps, Told, beat, ended, ended_by, pass,
+    wait_for,
+};
 use crate::config::Config;
 use crate::history::History;
 use crate::interface::Hub;
@@ -147,11 +150,9 @@ fn a_pass_says_the_watch_runs_as_it_begins_unless_none_has_worked_for_long() {
 // after it does until the pass writes. The write ends that silence
 // and the count of another begins: a step eleven minutes past the
 // write hands back a line again, once, in the words of a pass that
-// wrote. Asked of the beat, which the write lays anew, the second
-// line said none had written (round 000500, F4, F13); held to once a
-// pass, there was no second line, and the journal's last word was
-// that a write would end the silence (round 000503, F3, F14, F18).
-// No step that says the status hands back a line.
+// wrote. No step that says the status hands back a line. What the
+// pass says of the silence after its write is a case of its own
+// below.
 #[test]
 fn a_step_says_no_status_once_no_pass_has_worked_for_as_long_as_the_heartbeat_goes_on() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -202,15 +203,47 @@ fn a_step_says_no_status_once_no_pass_has_worked_for_as_long_as_the_heartbeat_go
         "a step half a minute after the pass wrote its own status didn't say it again, \
          or told the journal: {told:?}"
     );
-    let late = 2 * FAILING.as_secs();
+}
+
+// A pass that told the journal before its write tells it once more of
+// the silence after: a write ends one silence and begins the count of
+// another. Asked of the beat, which the write lays anew, the second
+// line said none had written (round 000500, F4, F13); held to once a
+// pass, there was no second line, and the journal's last word was
+// that a write would end the silence (round 000503, F3, F14, F18).
+// This was the tail of a case named for something else (round 000506,
+// F8).
+#[test]
+fn a_pass_that_told_before_its_write_tells_once_more_of_the_silence_after() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let config = config_at(dir.path(), Value::Null);
+    let worked = Instant::now();
+    let last = (held(1.0), worked, worked);
+    let began = worked + FAILING;
+    let lapse = Lapse::since(worked);
+    let mut steps = Steps::begun_beating(&config, Some(&last), mark(began, 0, 0), lapse);
+    assert!(
+        steps.ended_at("logs", mark(began, 1, 0)).is_some(),
+        "a pass begun past the heartbeat's end didn't tell the journal before its write"
+    );
+    steps.holds(
+        status_under(dir.path()),
+        &held(2.0),
+        began + Duration::from_secs(60),
+    );
+    let late = 60 + FAILING.as_secs();
     assert_eq!(
         [
+            steps
+                .ended_at("notices", mark(began, late - 1, 0))
+                .as_deref(),
             steps.ended_at("notices", mark(began, late, 0)).as_deref(),
             steps
                 .ended_at("report", mark(began, late + 300, 0))
                 .as_deref()
         ],
         [
+            None,
             Some(
                 "a pass is at work, its notices step just ended, 11 minutes after it wrote \
                  its status, so the status isn't said again until the pass ends and the \
@@ -218,8 +251,64 @@ fn a_step_says_no_status_once_no_pass_has_worked_for_as_long_as_the_heartbeat_go
             ),
             None
         ],
-        "a pass that told the journal before its write didn't tell it of the silence \
-         after, eleven minutes past the write, or told it twice of that one"
+        "a pass that told the journal before its write told it of the silence after a \
+         second short of eleven minutes past the write, or not at them, or twice"
+    );
+}
+
+// A start's own steps tell the journal of no silence, however long
+// they take and though one of them writes: no pass is at work then,
+// and the start's line says what it took. The wait for the lock is
+// ten minutes at most and a history brought to a new shape takes
+// minutes more, so a start's step can end past the eleven minutes.
+// The case that held this of a pass with none before it went when
+// such a pass began to count, and nothing held it of a start (round
+// 000506, F5).
+#[test]
+fn a_starts_own_steps_tell_the_journal_of_no_silence() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let began = Instant::now();
+    let mut start = Steps::begun_at(mark(began, 0, 0));
+    let long = 2 * FAILING.as_secs();
+    let turn = start.ended_at("turn", mark(began, long, 0));
+    start.holds(status_under(dir.path()), &held(1.0), began + 2 * FAILING);
+    let walk = start.ended_at("walk", mark(began, 2 * long, 0));
+    assert_eq!(
+        [turn, walk],
+        [None, None],
+        "a start's step that ended past the eleven minutes told the journal a pass \
+         was at work, before the start wrote or after"
+    );
+}
+
+// After a start the silence is counted from the daemon's beginning
+// or, where it held for a newer watch's history, from when the hold
+// last said its status: a hold says one each heartbeat for as long as
+// it lasts. Counted from the beginning, the first pass after a hold
+// of three hours told the journal no status had been said for 180
+// minutes, a status having been said half a minute before (round
+// 000506, F1, F13). The loop's own use of this is read, not run.
+#[test]
+fn a_start_that_held_counts_its_silence_from_when_the_hold_last_said_its_status() {
+    let began = Instant::now();
+    let held_until = began + Duration::from_secs(10_800);
+    let told = |mut lapse: Lapse, from: Instant, secs: u64| {
+        lapse
+            .line("logs", from + Duration::from_secs(secs))
+            .map(|line| line.contains("no pass has worked for 11 minutes"))
+    };
+    let short = FAILING.as_secs() - 1;
+    let after = |held| Lapse::after_start(began, held);
+    assert_eq!(
+        [
+            told(after(Some(held_until)), held_until, short),
+            told(after(Some(held_until)), held_until, short + 1),
+            told(after(None), began, short),
+            told(after(None), began, short + 1),
+        ],
+        [None, Some(true), None, Some(true)],
+        "a start that held didn't count its silence from when the hold last said its \
+         status, or one that didn't from the daemon's beginning"
     );
 }
 
@@ -296,7 +385,8 @@ fn a_pass_begun_past_the_heartbeats_end_tells_the_journal_as_its_first_step_ends
 }
 
 /// What the first step of a pass begun at `began` tells the journal,
-/// the pass then ending as `came`: as the loop begins and ends one.
+/// a second in, the pass then ending as `came` a second after that:
+/// as the loop begins and ends one, by the case's own clock.
 fn pass_told(
     config: &Config,
     kept: &mut Option<(Status, Instant, Instant)>,
@@ -306,7 +396,9 @@ fn pass_told(
 ) -> Option<String> {
     let mut steps = Steps::begun_beating(config, kept.as_ref(), mark(began, 0, 0), *lapse);
     let told = steps.ended_at("logs", mark(began, 1, 0));
-    let _ = ended(came, &mut steps, kept, &mut None, lapse);
+    let _ = ended_by(came, &mut steps, kept, &mut None, lapse, || {
+        mark(began, 2, 0)
+    });
     told
 }
 
@@ -316,8 +408,14 @@ fn pass_told(
 // Kept by each pass, every pass that failed past the eleven minutes
 // told the journal again, a line a pass, 30 to 300 seconds apart, for
 // as long as an outage lasted, where the code before said none (round
-// 000503, F4, F17). A pass that works begins the count anew, and the
-// next silence is told.
+// 000503, F4, F17). A pass that works begins the count anew, from
+// the end of its clearing: a pass that begins two seconds short of
+// eleven minutes after that tells nothing, and the next silence is
+// told as eleven minutes, not as the twenty-five since the case
+// began. The clearing ended by the wall's clock, moments after the
+// case began, so the count read the same begun anew or only untold,
+// with a second of the wall's clock to spare (round 000506, F2, F4,
+// F11, F14).
 #[test]
 fn a_silence_one_pass_told_is_told_by_no_later_pass_until_one_works() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -326,6 +424,8 @@ fn a_silence_one_pass_told_is_told_by_no_later_pass_until_one_works() {
     let mut kept = Some((held(1.0), worked, worked));
     let mut lapse = Lapse::since(worked);
     let past = |secs: u64| worked + FAILING + Duration::from_secs(secs);
+    // The pass that works clears two seconds after it begins.
+    let cleared = past(182);
     let failed = || Err("a case's failure".to_owned());
     let mut told = |began: Instant, came: Result<Status, String>| {
         pass_told(&config, &mut kept, &mut lapse, began, came)
@@ -335,7 +435,12 @@ fn a_silence_one_pass_told_is_told_by_no_later_pass_until_one_works() {
             told(past(60), failed()).as_deref(),
             told(past(120), failed()).as_deref(),
             told(past(180), Ok(held(2.0))).as_deref(),
-            told(worked + 3 * FAILING, failed()).as_deref()
+            told(
+                cleared + FAILING.saturating_sub(Duration::from_secs(3)),
+                failed()
+            )
+            .as_deref(),
+            told(cleared + FAILING, failed()).as_deref()
         ],
         [
             Some(
@@ -345,21 +450,60 @@ fn a_silence_one_pass_told_is_told_by_no_later_pass_until_one_works() {
             ),
             None,
             None,
+            None,
             Some(
-                "a pass is at work, its logs step just ended, but no pass has worked for 33 \
+                "a pass is at work, its logs step just ended, but no pass has worked for 11 \
                  minutes, so no status is said until one writes it and the watch reads as \
                  stopped meanwhile"
             )
         ],
         "a silence wasn't told by the first pass past the eleven minutes, or was told \
-         again by a pass after it before one worked, or the silence after a pass that \
-         worked wasn't told"
+         again by a pass after it before one worked, or a pass short of eleven minutes \
+         after one that worked told one, or the silence after a pass that worked \
+         wasn't told as counted from its clearing"
     );
 }
 
-// A pass slow after its own write, as under a notice the desktop holds
-// or a clearing that faults its picture back from swap, says its own
-// status until eleven minutes after the write and none from there. The
+// A pass that fails after its write hands on what it was lent, not
+// what it made: its write is no pass's that worked, so the next pass
+// counts from the last that did and says so as a pass yet to write.
+// No step after a write can fail today; handed on as made, the next
+// pass counted from that write and said, of itself, that it wrote
+// (round 000506, F3, F12, F15).
+#[test]
+fn a_pass_that_fails_after_its_write_hands_on_the_silence_it_was_lent() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let config = config_at(dir.path(), Value::Null);
+    let worked = Instant::now();
+    let mut kept = Some((held(1.0), worked, worked));
+    let mut lapse = Lapse::since(worked);
+    let began = worked + Duration::from_secs(300);
+    let mut steps = Steps::begun_beating(&config, kept.as_ref(), mark(began, 0, 0), lapse);
+    steps.holds(
+        status_under(dir.path()),
+        &held(2.0),
+        began + Duration::from_secs(60),
+    );
+    let failure: Result<Status, String> = Err("a case's failure".to_owned());
+    let _ = ended(failure, &mut steps, &mut kept, &mut None, &mut lapse);
+    let next = worked + FAILING;
+    assert_eq!(
+        pass_told(&config, &mut kept, &mut lapse, next, Ok(held(3.0))).as_deref(),
+        Some(
+            "a pass is at work, its logs step just ended, but no pass has worked for 11 \
+             minutes, so no status is said until one writes it and the watch reads as \
+             stopped meanwhile"
+        ),
+        "the pass after one that failed after its write didn't count from the last \
+         pass that worked, or said it had written"
+    );
+}
+
+// A pass slow after its own write, as under a notice the desktop
+// holds, says its own status until eleven minutes after the write
+// and none from there. Its steps after the write are the write's
+// own, the notices and the report, the clearing's end telling no
+// line (round 000506, F7). The
 // first step to end then or later hands the journal a line that says the
 // pass wrote, and when: said in the words of a pass yet to write, it
 // sent its reader looking for a write that had happened.
@@ -391,25 +535,19 @@ fn a_pass_slow_after_its_write_tells_the_journal_it_wrote_and_when() {
         let told = steps.ended_at(name, mark(began, secs, 0));
         (told, taken(dir.path()).is_some())
     };
-    let line = "a pass is at work, its desk step just ended, 11 minutes after it wrote its \
-                status, so the status isn't said again until the pass ends and the watch \
-                reads as stopped meanwhile";
+    let line = "a pass is at work, its report step just ended, 11 minutes after it wrote \
+                its status, so the status isn't said again until the pass ends and the \
+                watch reads as stopped meanwhile";
     assert_eq!(
         [
-            heard("notices", end - 2),
-            heard("report", end - 1),
-            heard("desk", end),
-            heard("later", end + 600)
+            heard("written", end - 2),
+            heard("notices", end - 1),
+            heard("report", end),
         ],
-        [
-            (None, true),
-            (None, false),
-            (Some(line.to_owned()), false),
-            (None, false)
-        ],
+        [(None, true), (None, false), (Some(line.to_owned()), false),],
         "a pass slow after its write didn't say its status two seconds short of the \
          heartbeat's end, or told the journal a second short of it, or not as a step \
-         ended at it, or not that it wrote and when, or twice, or said a status after"
+         ended at it, or not that it wrote and when, or said a status then"
     );
 }
 
@@ -536,7 +674,7 @@ fn a_pass_that_ends_counts_its_next_beat_from_when_its_status_was_last_said() {
     let mut steps = Steps::begun_at(mark(began, 0, 0));
     steps.holds(status_under(dir.path()), &held(1.0), last_said);
     let mut kept = None;
-    steps.cleared(&mut kept, ());
+    steps.cleared(&mut kept, (), Mark::now);
     let ((), said_at, worked_at) = kept.expect("the pass's status wasn't kept");
     assert!(
         said_at == last_said && worked_at >= steps.last.at && worked_at != said_at,
