@@ -47,6 +47,10 @@
 # whole one ends the run in a line that opens `WATCHED IS RED`. A half
 # whose build ended well and said no line of the crate compiled built
 # nothing of this tree, and is red by a line that opens `STALE IS RED`.
+# A half that is red over a target folder kept from an earlier run is
+# asked once more from nothing, the folder emptied, under a line that
+# opens `ANEW`, and is red only where that asking is; a green over one
+# stands. Each line of a build's end closes `kept` or `from-nothing`.
 #
 # THE ADDRESS, WHAT IT LEAVES and WHAT IT CAN'T SEE: its row in
 # scripts/README.md.
@@ -190,19 +194,12 @@ aged=
 # A key in a path or after a question mark is still said as handed.
 apart() {
   local whole=$1 kind rest host at
-  bare=${whole}
-  key=
-  plain=
-  more=
-  past=
-  unsaid=
-  also=
+  bare=${whole} key='' plain='' more='' past='' unsaid='' also=''
   if [[ ${whole} =~ ^([A-Za-z0-9][A-Za-z0-9+.-]*)::(.*)$ ]]; then
     rest=${BASH_REMATCH[2]}
     if [[ ${rest} == *@* ]]; then
       bare="an address not said: an @ stands in what git hands its helper ${BASH_REMATCH[1]}"
-      key=${rest%@*}@
-      unsaid=${whole}
+      key=${rest%@*}@ unsaid=${whole}
     fi
   elif [[ ${whole} =~ ^([A-Za-z0-9][A-Za-z0-9+.-]*)://(.*)$ ]]; then
     kind=${BASH_REMATCH[1]}
@@ -219,8 +216,7 @@ apart() {
         if [[ ${rest%%/*} == *@* ]]; then
           bare="an address not said: an @ stands past its host's end"
           host+=${rest%%/*}
-          key=${host%@*}@
-          unsaid=${whole}
+          key=${host%@*}@ unsaid=${whole}
           also=${kind}://${host##*@}${rest#"${rest%%/*}"}
         fi
         ;;
@@ -238,8 +234,7 @@ apart() {
         elif [[ ${rest} == *@\[* ]]; then
           bare="an address not said: an @ stands before a bracket past its host's end"
           at=${whole#*://}
-          key=${at%%@\[*}@
-          unsaid=${whole}
+          key=${at%%@\[*}@ unsaid=${whole}
         elif [[ ${rest} == *%* ]]; then
           bare="an address not said: a percent sign stands past its host's end"
           unsaid=${whole}
@@ -253,8 +248,7 @@ apart() {
         ;;
     esac
   elif [[ ${whole} == *:* && ${whole%%:*} != */* ]]; then
-    host=${whole%%:*}
-    rest=${whole#*:}
+    host=${whole%%:*} rest=${whole#*:}
     if [[ ${host##*@} == \[* && ${host##*@} != *\]* && ${rest} == *\]*:* ]]; then
       at=${rest#*\]}
       host+=:${rest%%\]*}\]${at%%:*}
@@ -262,9 +256,7 @@ apart() {
     fi
     if [[ ${host} != *@* && ${rest} == *@* ]]; then
       bare="an address not said: an @ stands past its host's end"
-      key=${whole%@*}@
-      more=${rest%@*}@
-      unsaid=${whole}
+      key=${whole%@*}@ more=${rest%@*}@ unsaid=${whole}
     elif [[ ${host} == *[][]*@* ]]; then
       bare="an address not said: a bracket stands before an @ in its host"
       key=${host%@*}@
@@ -272,8 +264,7 @@ apart() {
       unsaid=${whole}
     elif [[ ${rest} == *@\[* ]]; then
       bare="an address not said: an @ stands before a bracket past its host's end"
-      key=${whole%%@\[*}@
-      unsaid=${whole}
+      key=${whole%%@\[*}@ unsaid=${whole}
     else
       [[ ${host} != *@* ]] || key=${host%@*}@
       bare=${host##*@}:${rest}
@@ -301,13 +292,8 @@ one_line() {
 }
 apart "${from}"
 one_line "${bare}"
-named=${said}
-key_named=${key}
-plain_named=${plain}
-more_named=${more}
-past_named=${past}
-unsaid_named=${unsaid}
-also_named=${also}
+named=${said} key_named=${key} plain_named=${plain} more_named=${more}
+past_named=${past} unsaid_named=${unsaid} also_named=${also}
 if [[ ${from} != origin ]]; then
   echo "WRITERS_GATE_FROM names ${named}: main is fetched from there" >> "${L}"
 fi
@@ -378,25 +364,15 @@ sieved() {
 # them, so a main fetched from another repository by such a setting
 # shows here. Where git can't say it, the line says that, and not
 # that main was fetched from nothing.
-key_read=
-plain_read=
-more_read=
-past_read=
-unsaid_read=
-also_read=
+key_read='' plain_read='' more_read='' past_read='' unsaid_read='' also_read=''
 reads=$(git ls-remote --get-url "${from}" 2> "${out}/fetch-$$.words") || reads=
 if [[ -z ${reads} ]]; then
   reads="an address git couldn't say"
 else
   apart "${reads}"
   one_line "${bare}"
-  reads=${said}
-  key_read=${key}
-  plain_read=${plain}
-  more_read=${more}
-  past_read=${past}
-  unsaid_read=${unsaid}
-  also_read=${also}
+  reads=${said} key_read=${key} plain_read=${plain} more_read=${more}
+  past_read=${past} unsaid_read=${unsaid} also_read=${also}
 fi
 sieved
 echo "main is fetched from ${reads}, as git reads ${named} by this checkout's" \
@@ -433,7 +409,7 @@ if [[ -n ${RED_FIRST_MAIN+set} ]]; then
   unset RED_FIRST_MAIN
 fi
 # A folder used before says nothing of that run while this one runs.
-rm -f "${out}/rc" "${out}/rc.txt" "${out}"/fetch-*.words
+rm -rf "${out}/rc" "${out}/rc.txt" "${out}"/fetch-*.words "${out}"/kept-*
 end() {
   {
     date -u +%FT%TZ 2>> "${out}/said.date"
@@ -443,8 +419,7 @@ end() {
     [[ -z ${aged} ]] || echo "head-age=${aged}"
     echo "rc=$1"
   } >> "${L}"
-  echo "rc=$1" > "${out}/rc"
-  echo "rc=$1" > "${out}/rc.txt"
+  echo "rc=$1" | tee "${out}/rc" > "${out}/rc.txt"
   echo "writers-gate: rc=$1, said in ${L}"
 }
 cd "${crate_at}" || {
@@ -510,8 +485,34 @@ step() {
   heard
   CARGO_TARGET_DIR=${target} "$@" > "${out}/${name}.out" 2>&1 || code=$?
   ended=$(date -u +%T)
-  echo "${name}-rc=${code} seconds=$((SECONDS - began)) ended ${ended}" >> "${L}"
+  echo "${name}-rc=${code} seconds=$((SECONDS - began)) ended ${ended}${was:+ ${was}}" >> "${L}"
   return "${code}"
+}
+# A red over a target folder kept from an earlier run may be the
+# folder's and not the head's, so what is red over one is asked once
+# more from nothing, the folder emptied, and that asking alone is the
+# run's word of it; a green over one stands as it is. `was` says which
+# the folder is as a build in it ends: the seconds of a build over a
+# kept one are no measure of a build from nothing.
+anew() {
+  local name=$1 target=$2 was='from-nothing' held
+  shift 2
+  held=$(find "${target}" -mindepth 1 -print -quit 2> /dev/null) || held=
+  [[ -z ${held} ]] || was=kept
+  "$@" && return 0
+  [[ ${was} == kept ]] || return 1
+  mkdir -p "${out}/kept-${name}" && cp "${out}"/*.out "${out}/kept-${name}/"
+  if ! rm -rf "${target}" 2> /dev/null; then
+    echo "ANEW: ${name} was red over ${target}, a folder kept from an earlier run, which can't" \
+      "be emptied, so it is asked no more and its red stands as said over a kept folder." >> "${L}"
+    return 1
+  fi
+  echo "ANEW: ${name} was red over ${target}, a folder kept from an earlier run, so its lines" \
+    "above judge nothing: the folder is emptied and ${name} is asked once more from nothing," \
+    "which alone is this run's word of it. What each step had said by then is kept under" \
+    "${out}/kept-${name}." >> "${L}"
+  was='from-nothing'
+  "$@"
 }
 # One half of the tests, built and then run. A build that ended well
 # and said no line of the crate compiled ran tests it never built. The
@@ -695,9 +696,9 @@ echo "the tests run at the head ${H:0:12}: what main gained since ${base:0:12} i
   "against it" >> "${L}"
 step red-first "${K}/rf" "${dev[@]}" -c bash scripts/red-first.sh "${base}" "${H}" &
 rp=$!
-half lib "${K}/lib" --lib &
+anew lib "${K}/lib" half lib "${K}/lib" --lib &
 lp=$!
-rest &
+anew rest "${K}/rest" rest &
 op=$!
 wait "${rp}" || bad=1
 wait "${lp}" || bad=1
