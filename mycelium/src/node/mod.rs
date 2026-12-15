@@ -526,9 +526,9 @@ const _: () = assert!(
      wait on neither"
 );
 
-/// How often the node looks whether its machine leaves soon enough for its
-/// sessions to be told to hand over (`handover`).
-const LEAVING_EVERY: Duration = Duration::from_secs(60);
+/// How often the node's loop runs `each_minute` (in it the look whether its machine leaves soon,
+/// `handover`, and the look for idle sessions) and looks again at what is held, changed or not.
+pub const LEAVING_EVERY: Duration = Duration::from_secs(60);
 
 /// The longest a session is held as being reopened by a start running
 /// here, relayed or asked of this node, that hasn't answered. One
