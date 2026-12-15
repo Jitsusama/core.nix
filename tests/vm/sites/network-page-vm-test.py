@@ -90,21 +90,14 @@ def eero_written(served: BaseMachine) -> Iterator[BaseMachine]:
     served.succeed(as_the_account(f"rm -f {EERO_WRITES} && systemctl --user restart net.service"))
 
 
-def test_the_server_serves_the_network_page(served: BaseMachine) -> None:
-    """The page and its script are served by name, the page's way home its own, with no strip."""
-    page = served.succeed(f"curl -sf {SITES}/network/")
+@pytest.mark.parametrize("mount", ["network", "home"])
+def test_the_server_serves_the_page(served: BaseMachine, mount: str) -> None:
+    """Each page and its script are served by name, its way home its own, with no strip."""
+    page = served.succeed(f"curl -sf {SITES}/{mount}/")
     # The page draws its own way home on its mark's line, so its build writes no strip over it.
-    assert '<a class="way-home" href="../">' in page, "the page was served without its way home"
+    assert '<a class="way-home" href="../">' in page, f"{mount} was served without its way home"
     assert '<nav class="sites-strip"' not in page, "a strip was written over its own way home"
-    served.succeed(f"curl -sf {SITES}/network/site.js")
-
-
-def test_the_server_serves_the_home_page(served: BaseMachine) -> None:
-    """The home page and its script are served by name beside it, its way home its own."""
-    page = served.succeed(f"curl -sf {SITES}/home/")
-    assert '<a class="way-home" href="../">' in page, "the home page came without its way home"
-    assert '<nav class="sites-strip"' not in page, "a strip was written over its own way home"
-    served.succeed(f"curl -sf {SITES}/home/site.js")
+    served.succeed(f"curl -sf {SITES}/{mount}/site.js")
 
 
 def test_the_feed_says_how_each_source_stands_before_eero_has(served: BaseMachine) -> None:
