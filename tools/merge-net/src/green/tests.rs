@@ -392,5 +392,135 @@ fn a_file_that_cant_be_written_is_said() {
     let log = said(&state);
     let unwritten = "green.json can't be written, so what the net just said of a head is kept \
                      nowhere";
-    assert!(log.contains(unwritten), "{log}");
+    assert_eq!(
+        (log.contains(unwritten), log.contains("h is green")),
+        (true, false),
+        "a green that could be kept nowhere was said, or the file's fault wasn't: {log}"
+    );
+}
+
+#[test]
+fn a_head_begun_after_a_head_was_let_go_waits_on_its_test_still() {
+    // The test behind h0 is never heard of. Eight heads later h0 is
+    // let go, and the head begun after that knows of the test still.
+    let state = Scratch::named("green-trim-later");
+    round(&state, "h0", "vm-0", "vm-a");
+    for at in 1..=KEPT {
+        round(&state, &format!("h{at}"), "", "vm-a");
+    }
+    round(&state, "h9", "", "vm-b");
+    let log = said(&state);
+    let line = "h9 isn't green: its round passed without running what is broken and hasn't \
+                passed since: vm-0 (nothing was heard of it at h0)";
+    assert_eq!(
+        (newest(&state).as_deref(), log.contains(line)),
+        (None, true),
+        "a head begun after a head was let go forgot the test still unheard there: {log}"
+    );
+    // Heard at last, at the head it ran at, it is unheard no more.
+    heard(&state, "h0", "vm-0", Came::Passed);
+    round(&state, "h10", "", "vm-b");
+    assert_eq!(newest(&state).as_deref(), Some("h10"), "{}", said(&state));
+}
+
+#[test]
+fn a_break_at_a_head_let_go_makes_it_no_newer_head() {
+    // g ran both tests itself and is green, which lets f go while
+    // its own runs of them go on.
+    let state = Scratch::named("green-broke-let-go");
+    round(&state, "f", "vm-long vm-other", "vm-a");
+    round(&state, "g", "", "vm-long vm-other");
+    assert_eq!(newest(&state).as_deref(), Some("g"), "{}", said(&state));
+    begins(&state, "j", "vm-long");
+    broke(&state, "j", "vm-long", Broke::Failed);
+    // f's runs end late: one breaks, which g's own pass outlives,
+    // and one passes, which mends nothing that broke at j.
+    broke(&state, "f", "vm-other", Broke::Failed);
+    heard(&state, "f", "vm-long", Came::Passed);
+    round(&state, "k", "", "vm-b");
+    let log = said(&state);
+    let line = "k isn't green: its round passed without running what is broken and hasn't \
+                passed since: vm-long (failed twice at j)\n";
+    assert_eq!(
+        (newest(&state).as_deref(), log.contains(line)),
+        (Some("g"), true),
+        "a break at a head let go made it the newest head, or outlived a later pass: {log}"
+    );
+}
+
+#[test]
+fn a_net_that_begins_from_nothing_waits_on_what_still_runs_behind_rounds() {
+    // The file is new with this build, or was unreadable; a run the
+    // settler keeps from before goes on at its old head.
+    for (name, kept) in [
+        ("green-begun-absent", None),
+        ("green-begun-unread", Some("{")),
+    ] {
+        let state = Scratch::named(name);
+        let job = json!({
+            "kind": "trail", "base": "e", "head": "g", "test": "vm-long", "beside": []
+        });
+        fs::create_dir_all(state.root.join("settling")).unwrap();
+        fs::write(state.root.join("settling/vm-long.json"), job.to_string()).unwrap();
+        if let Some(kept) = kept {
+            fs::write(path(&state), kept).unwrap();
+        }
+        round(&state, "j", "", "vm-b");
+        let log = said(&state);
+        let line = "j isn't said green before these, which its round didn't run and which run \
+                    behind rounds before it, end there: vm-long";
+        assert_eq!(
+            (newest(&state).as_deref(), log.contains(line)),
+            (None, true),
+            "a net begun from nothing said a head green over a run still kept: {log}"
+        );
+        heard(&state, "g", "vm-long", Came::Passed);
+        assert_eq!(newest(&state).as_deref(), Some("j"), "{}", said(&state));
+    }
+}
+
+#[test]
+fn a_test_heard_at_a_later_head_isnt_waited_on_at_an_earlier_one() {
+    // The run behind g took j's head as j's round began, and j's
+    // round failed by another test: g hears nothing, and the test
+    // passed at j all the same.
+    let state = Scratch::named("green-heard-later");
+    round(&state, "g", "vm-long", "vm-a");
+    begins(&state, "j", "vm-long");
+    failed_round(&state, "j");
+    heard(&state, "j", "vm-long", Came::Passed);
+    round(&state, "k", "", "vm-b");
+    assert_eq!(newest(&state).as_deref(), Some("k"), "{}", said(&state));
+}
+
+#[test]
+fn a_break_at_an_older_head_is_outlived_by_a_later_rounds_pass() {
+    let state = Scratch::named("green-broke-older");
+    round(&state, "g", "vm-long", "vm-a");
+    // j's round runs the test itself, and passes.
+    round(&state, "j", "vm-other", "vm-long");
+    broke(&state, "g", "vm-long", Broke::Failed);
+    heard(&state, "j", "vm-other", Came::Passed);
+    round(&state, "k", "", "vm-b");
+    let log = said(&state);
+    assert_eq!(
+        (
+            newest(&state).as_deref(),
+            log.contains("g isn't green: vm-long failed there twice")
+        ),
+        (Some("k"), true),
+        "a break at an older head outlived a later round's pass of the test: {log}"
+    );
+}
+
+#[test]
+fn a_result_heard_before_its_test_is_handed_is_kept() {
+    // A round begun again at its head hands a test its first round
+    // ran itself; the run answers from the record at once, before
+    // the hand names it.
+    let state = Scratch::named("green-heard-unhanded");
+    begins(&state, "h", "");
+    heard(&state, "h", "vm-long", Came::Passed);
+    round(&state, "h", "vm-long", "vm-a");
+    assert_eq!(newest(&state).as_deref(), Some("h"), "{}", said(&state));
 }
