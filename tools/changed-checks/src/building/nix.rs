@@ -31,6 +31,9 @@ use crate::quarantine;
 use crate::runs::Run;
 
 mod rooted;
+mod said;
+
+pub use said::Said;
 
 /// How a build Nix was asked for ended.
 pub struct Ended {
@@ -40,6 +43,8 @@ pub struct Ended {
     pub failed: std::collections::BTreeSet<String>,
     /// Its lines that begin `error:`.
     pub errors: Vec<String>,
+    /// What its log said of its derivations (`said`).
+    pub said: Said,
     /// What it wrote on its standard output, where it was asked which
     /// derivations it built.
     pub named: Vec<u8>,
@@ -140,9 +145,10 @@ pub fn build(words: &[String], naming: bool) -> Result<Ended, Unbuilt> {
     // holds. Read after the log, it would wait on Nix and Nix on it,
     // so it is read beside the log.
     let named = whole(child.stdout.take());
-    let mut errors = Vec::new();
+    let (mut errors, mut said) = (Vec::new(), Said::default());
     let failed = quarantine::passed_on(&mut child, |line| {
         errors.extend(line.starts_with("error:").then(|| line.to_owned()));
+        said.read(line);
     });
     let status = child.wait().map_err(unrun)?;
     drop(held);
@@ -150,6 +156,7 @@ pub fn build(words: &[String], naming: bool) -> Result<Ended, Unbuilt> {
         passed: ended(status, words.len(), began.elapsed())?,
         failed,
         errors,
+        said,
         named: named.join().unwrap_or_default(),
     })
 }

@@ -79,7 +79,10 @@
 //!
 //! Each run that reaches its base adds a line to `changed-checks/runs.jsonl`
 //! under XDG's state folder, saying what each evaluation and the build took
-//! (`runs.rs` says what it holds).
+//! (`runs.rs` says what it holds). A build whose builders ended red only
+//! in derivations the base's checks rest on too is built once more, and
+//! adds a line to `changed-checks/once-more.jsonl` there
+//! (`building/beneath.rs`).
 
 mod alone;
 mod beside;
@@ -497,9 +500,10 @@ fn compare(
                     Vec::new()
                 };
                 building = Some((!targets.is_empty()).then(|| {
-                    let derivations = after.clone();
-                    scope
-                        .spawn(move || built(flake, compared, system, held, &targets, &derivations))
+                    let (base, tree) = (before.clone(), after.clone());
+                    let both =
+                        move || built(flake, compared, system, held, &targets, (&base, &tree));
+                    scope.spawn(both)
                 }));
             }
             let (judged, of) = ((before, recorded.as_ref()), (base, system));
@@ -544,7 +548,7 @@ fn compare(
                 Ok(None)
             } else {
                 say_vm_tests(&targets);
-                built(flake, compared, system, held, &targets, &after).map(Some)
+                built(flake, compared, system, held, &targets, (&before, &after)).map(Some)
             }
         }
         None => Ok(None),

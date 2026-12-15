@@ -25,6 +25,10 @@
 ///   answers, so asks made beside each other are under way together;
 /// - once a test writes `names-also`, it names each path that lists
 ///   too, as it would a path asked of under another spelling.
+///
+/// Asked what derivations rest on, it records the ask in
+/// `requisites-asked` and answers what `beneath` lists, once a test
+/// writes it, or that it can't be asked, once one writes `store-down`.
 pub const NIX_STORE: &str = r#"#!/bin/sh
 if [ "$1" = --print-fixed-path ]; then
   cat "$STAND_IN/fixed.$4" 2>/dev/null || exit 1
@@ -67,6 +71,16 @@ No such file or directory" >&2
     fi
   done
   [ -n "$listed" ] && cat "$STAND_IN/names-also" 2>/dev/null
+  exit 0
+fi
+if [ "$1 $2" = "--query --requisites" ]; then
+  shift 2
+  echo "$@" >> "$STAND_IN/requisites-asked"
+  if [ -e "$STAND_IN/store-down" ]; then
+    echo "error: cannot connect to socket at '/nix/var/nix/daemon-socket/socket'" >&2
+    exit 1
+  fi
+  cat "$STAND_IN/beneath" 2>/dev/null
   exit 0
 fi
 [ "$1 $2" = "--query --referrers-closure" ] || exit 1

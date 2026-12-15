@@ -17,6 +17,7 @@ use crate::quarantine::{self, Held};
 use crate::there::{self, Sent};
 use crate::{offload_dir, run, state};
 
+mod beneath;
 mod compared;
 mod nix;
 mod once_more;
@@ -94,7 +95,7 @@ const ALONE_AT_ONCE: usize = 6;
 
 /// Build `targets`, each that main quarantines alone after the rest, from
 /// the derivations `after` evaluated for them in a tree that was `commit`,
-/// if it was a commit. They're built beside each
+/// if it was a commit, the base's being `before`. They're built beside each
 /// other, `ALONE_AT_ONCE` at a time, after the rest, so what they share is
 /// built once by then. A quarantined check's failure blocks nothing unless
 /// its entry names subtests and its log names a failure outside them, or
@@ -105,7 +106,7 @@ pub fn built(
     system: &str,
     held: &[Held],
     targets: &[String],
-    after: &Derivations,
+    (before, after): (&Derivations, &Derivations),
 ) -> Result<Built, Unbuilt> {
     let began = Instant::now();
     let (quarantined, blocking): (Vec<&str>, Vec<&str>) = targets
@@ -122,8 +123,10 @@ pub fn built(
     let kept = Kept {
         targets: targets.iter().map(String::as_str).collect(),
         after,
+        before,
         commit,
         asked: OnceLock::new(),
+        base: beneath::Base::default(),
     };
     if !blocking.is_empty() {
         sent = build(flake, system, &blocking, &kept)?;
@@ -244,6 +247,10 @@ fn each_alone<'a>(
 struct Kept<'a> {
     targets: Vec<&'a str>,
     after: &'a Derivations,
+    /// The base's derivations, and what the store says they rest on,
+    /// asked once a run by the first build to want it (`beneath`).
+    before: &'a Derivations,
+    base: beneath::Base,
     /// The commit the tree was when the run compared it, if it was one.
     commit: Option<&'a str>,
     asked: OnceLock<Asked<'a>>,
@@ -423,14 +430,15 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
     // built, and held to those the run compared (`compared`).
     let read = compared::as_it_stands(kept.commit, targets, &words);
     let first = nix::build(&words, !read.is_empty())?;
+    beneath::counted(&first.said, kept);
     let mut failed = first.failed;
     let ended = if first.passed {
         compared::passed(&read, kept.compared(targets), &first.named)
     } else {
-        // What Nix couldn't obtain from a file handed it is built once
-        // more, and no more than once, and that build is asked which
-        // derivations it built (`once_more`).
-        let lost = once_more::Failed {
+        // What Nix couldn't obtain from a file handed it, or what ended
+        // red where the base's checks rest on it, is built once more,
+        // and no more than once (`once_more`).
+        let failing = once_more::Failed {
             flake,
             system,
             commit: kept.commit,
@@ -439,16 +447,7 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
             compared: kept.compared(targets),
             read: &read,
         };
-        match lost.again(&first.errors) {
-            Some(again) => match nix::build(&again.words, true) {
-                Ok(second) => {
-                    failed.extend(second.failed);
-                    again.ended(second.passed, &second.errors, &second.named)
-                }
-                Err(unbuilt) => again.unbegun(unbuilt)?,
-            },
-            None => compared::failed(&read),
-        }
+        failing.ended(&first.errors, &first.said, kept, &mut failed)?
     };
     // The log of a build that isn't met, or that failed reading a
     // tree no commit pins, may be of a derivation the run never
