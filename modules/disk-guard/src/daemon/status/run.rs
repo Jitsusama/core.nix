@@ -318,8 +318,10 @@ mod tests {
     // the beat after was warned of, half a minute behind a plain
     // line. A plain line of a run nine beats old puts none off,
     // the beat after it that makes five of eight warned of at
-    // once; one at its eighth can't show either way, since the
-    // ninth beat drops the run's first, which found the step out.
+    // once; one at its seventh or eighth can't show either way:
+    // the beat out after it makes four of eight at the most, and
+    // the ninth beat drops the run's first, which found the step
+    // out.
     #[test]
     fn a_young_runs_plain_line_puts_its_next_warning_off_two_beats_and_no_more() {
         assert_eq!(
@@ -356,9 +358,10 @@ mod tests {
     fn a_runs_plain_gap_outlasts_a_quiet_stretch() {
         let pairs = format!("OO{}", "I".repeat(8)).repeat(9);
         let found = format!("{pairs}{}", "OI".repeat(40));
+        let stretch = u32::try_from(pairs.len()).unwrap();
         let behind: Vec<_> = lines(&found)
             .into_iter()
-            .filter(|(beat, _)| *beat > 90)
+            .filter(|(beat, _)| *beat > stretch)
             .collect();
         assert_eq!(
             behind,
