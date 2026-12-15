@@ -17,7 +17,7 @@
   running before the press is not shown as the session it began, said once, and stays due for
   its own, which is shown though its start reads as a moment before the press; nor is one
   begun since the press that is held elsewhere than its start answered, though one a host
-  runs, which sits in no hold, is taken by when it began alone, said; the same
+  runs, or one listed in no hold at all, is taken by when it began alone, said; the same
   start, or the same words in the same folder, pressed while the first is due begins nothing
   and says so, a second press at once included, and begins another once the first is due no
   more; pressed once the first was said not shown yet it begins nothing while a hold still

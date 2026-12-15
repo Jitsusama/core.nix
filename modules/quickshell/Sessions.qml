@@ -5294,7 +5294,11 @@ Singleton {
     // hold it began (startHeld), the session must be said to sit in
     // that hold too, which is the node's word (KP0L6A, 2026-12-15).
     // One a host of pi's runs is never said held, its process being
-    // the host's, so it is taken by when its pi began alone, said.
+    // the host's, and one whose pi is a child of what its hold runs is
+    // listed in no hold for good, which program a machine names as its
+    // pi being the machine's word: each is taken by when its pi began
+    // alone, said, so none stays unshown. Only one listed in another
+    // hold is refused.
     // Asked only of a start: a row's Reopen and a reopening carry the
     // session's own id, and one living under it is the one to show. One
     // not taken stays due, each why said to the journal once.
@@ -5303,16 +5307,18 @@ Singleton {
             return true;
         const since = !Reopening.startedSince(session.presence, 0)
             || Reopening.startedSince(session.presence, press.at - root.startReadWithin);
-        const hosted = Boolean(session.presence?.hosted) && press.hold !== undefined;
+        const hosted = Boolean(session.presence?.hosted);
+        const loose = press.hold !== undefined && (hosted || typeof session.held !== "string");
         // Each marked in place: the press stands as it is, and a mark
         // laid by a new map would look at those due again from here.
-        if (since && hosted && press.hosted !== true) {
-            press.hosted = true;
-            console.info(`sessions: one that says it is the session ${press.act} began is run `
-                + "by a host, which sits in no hold of its own, so it is taken by when its pi "
-                + `began alone: ${Viewers.idSaid(id, wordsShown)}`);
+        if (since && loose && press.loose !== true) {
+            press.loose = true;
+            console.info(`sessions: one that says it is the session ${press.act} began is `
+                + (hosted ? "run by a host, which sits in no hold of its own"
+                    : "listed in no hold, as one whose pi is a child of what its hold runs is")
+                + `, so it is taken by when its pi began alone: ${Viewers.idSaid(id, wordsShown)}`);
         }
-        if (since && (press.hold === undefined || hosted || session.held === press.hold))
+        if (since && (press.hold === undefined || loose || session.held === press.hold))
             return true;
         const why = since ? "unheld" : "before";
         if (press[why] !== true) {
@@ -5321,7 +5327,7 @@ Singleton {
                 + (since ? "is held elsewhere than its start answered"
                     : "was running before the press")
                 + `, so it is not shown as that: ${Viewers.idSaid(id, wordsShown)}`
-                + (since ? `, held as ${Viewers.wordsSaid(session.held ?? "nothing", wordsShown)}`
+                + (since ? `, held as ${Viewers.wordsSaid(session.held, wordsShown)}`
                     + ` where its start answered ${press.hold}` : ""));
         }
         return false;
