@@ -603,6 +603,14 @@ holding a space, as one broken across two lines does, is counted too.
   a dirty hack, it needs to be clean and integrated and work for all the things"
 - Over costs him: a team's work going on his default key from the hour it starts.
 
+## Machines List Stale
+
+- Measures: `machines-list-stale`
+- Target: 0 lists of rented machines over an hour old.
+- Joel, 15 Dec 00:05: "I have been shouting about this for weeks."
+- Over costs him: hours in which what the rented machines cost is said nowhere, and nobody
+  is asked why.
+
 ## Spent Landing Nothing
 
 - Measures: `spent-landing-nothing`
