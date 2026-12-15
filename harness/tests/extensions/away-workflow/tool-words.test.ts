@@ -8,10 +8,16 @@
  * blocking on me". A draft saved for him is his to send when he
  * likes, and nothing waits on it: the session says once where it is
  * and goes on.
+ *
+ * 15 December: only that line lists a session as needing him. A
+ * question a reply merely ends on lists nothing and rings nothing.
  */
 
 import { describe, expect, it } from "vitest";
-import { needsNothing } from "../../../extensions/away-workflow/asking.ts";
+import {
+	askIn,
+	needsNothing,
+} from "../../../extensions/away-workflow/asking.ts";
 import { AWAY_TOOL } from "../../../extensions/away-workflow/tool-words.ts";
 
 describe("what the away tool teaches of a message saved as a draft", () => {
@@ -85,6 +91,58 @@ describe("what the away tool teaches of a message saved as a draft", () => {
 	});
 });
 
+// Joel, 15 December, of the page that says only what waits on him
+// rings: "let's build it and iterate as we go along". A reply that
+// closed on a question listed its session and rang, so the line that
+// teaches the mark says the mark alone lists, and what goes on it.
+describe("what the away tool teaches of an ask work can't go on without", () => {
+	const taught = AWAY_TOOL.promptGuidelines.filter((line) =>
+		line.includes("a last line starting `Needs you:`"),
+	);
+
+	// A session that goes on with other work while one thing waits on
+	// its person marks that one thing, or it would reach no list at all.
+	it("says in one line of its own that the mark is for what work can't go on without, though other work goes on", () => {
+		expect(taught).toHaveLength(1);
+		expect(taught[0]).toMatch(
+			/^When the user is not away and work of yours can't go on without their go, choice or answer, whether or not other work goes on meanwhile, end the reply with a last line starting `Needs you:` /,
+		);
+	});
+
+	it("says the ask whole, so it can be answered where it is read", () => {
+		expect(taught[0]).toContain(
+			"that says it whole: what is being decided, the options, where each leads, which you would choose and what it holds up.",
+		);
+	});
+
+	it("says only the mark lists it, and that a closing question is listed nowhere and rings nothing", () => {
+		expect(taught[0]).toContain(
+			"In a session of theirs only that line lists it as needing them.",
+		);
+		expect(taught[0]).toMatch(
+			/A closing question without it is listed nowhere and rings nothing: they read it only when they next come to the session, so close on one only where nothing waits on its answer\.$/,
+		);
+	});
+
+	// No line may still teach that a question a reply ends on stands.
+	it("teaches nowhere that a question a reply ended on stands", () => {
+		expect(
+			AWAY_TOOL.promptGuidelines.filter((line) =>
+				line.includes("a question a reply ended on"),
+			),
+		).toEqual([]);
+	});
+
+	// What the line says lists a session is what the code reads as
+	// asking, and what it says is listed nowhere is read as asking nothing.
+	it("teaches what the reader takes as asking, and as not", () => {
+		expect(
+			askIn("Both build.\n\nNeeds you: pick the first or the second."),
+		).toBe("pick the first or the second.");
+		expect(askIn("Both build.\n\nShall I take the first?")).toBeUndefined();
+	});
+});
+
 describe("what the away tool teaches of an ask that no longer needs them", () => {
 	const line = AWAY_TOOL.promptGuidelines.find((one) =>
 		one.includes("`Needs you: nothing`"),
@@ -96,7 +154,7 @@ describe("what the away tool teaches of an ask that no longer needs them", () =>
 
 	it("says in one line of its own what takes a standing ask back", () => {
 		expect(taught).toHaveLength(1);
-		expect(line).toMatch(/^With the user not away, an ask so listed,/);
+		expect(line).toMatch(/^With the user not away, an ask so listed stands /);
 		expect(line).toContain("stands until they answer it");
 		expect(line).toContain(
 			"Only once that ask no longer needs them, as when a peer answered it, end a reply with the last line `Needs you: nothing`",

@@ -17,21 +17,34 @@
  * it needs on that line, on the lines under it or in the paragraph
  * after it. A mark that says "nothing" asks nothing, with or without
  * its reason after it, as does one that says "nothing yet" or "nothing
- * more" so, and a quoted one is somebody else's. Unmarked,
- * it asks
- * when it ends on a question: its last line, or the line its closing
- * list of choices stands under ("Which do you want?", then the two).
- * A question with anything else after it is taken as answered or
- * rhetorical ("Is it live? Yes."), and so are a quoted line, a line
- * that only ends by quoting a question, and a heading over a list.
- * That misses "Do you want A or B? I'd pick A.", choices that each
- * run past a line, and a reply that asks in plain statements: no
- * phrase is matched and
- * no model is asked, since either would guess, and a list of what
- * needs someone that cries wolf is read by nobody. Such a reply is
- * reached by the mark, and by what its session knows without reading
- * it (`answered.ts`). A `Done:` or `Waiting:` line still says nothing
- * is left for the person, whatever came before it.
+ * more" so, and a quoted one is somebody else's.
+ *
+ * Unmarked, it asks nothing. Until 15 December 2026 a reply that
+ * ended on a question asked too, by its last line or the line its
+ * closing list of choices stood under, and each rang for its person
+ * whether or not anything was stuck until they answered: a session
+ * closes on "Shall I go on?" by habit, with work it can reverse still
+ * in reach. Joel, 8 December, to a session holding a merge for his
+ * word: "fuck, stop blocking on me". So a closing question is read
+ * where it is said, in the reply, when he comes to the session, and
+ * lists nothing; a question some work of the session's can't go on
+ * without goes on the mark, which it is taught to say whole. No
+ * phrase is matched and no model is asked for a reply that asks in
+ * plain statements either, since both would guess, and a list of
+ * what needs someone that cries wolf is read by nobody. Such a reply
+ * is reached by the mark, and by what its session knows without
+ * reading it (`answered.ts`). A
+ * `Done:` or `Waiting:` line still says nothing is left for the
+ * person, whatever came before it.
+ *
+ * What a closing question is stays read here for one thing: to know
+ * a question kept on disk from before that day for one a closing
+ * question alone raised, which a start then drops (kept-wants.ts).
+ * Its last line, or the line its closing list of choices stands
+ * under ("Which do you want?", then the two); a question with
+ * anything else after it was taken as answered or rhetorical ("Is it
+ * live? Yes."), and so were a quoted line, a line that only ends by
+ * quoting a question, and a heading over a list.
  */
 
 import { endingOf, lastLineOf } from "../../lib/internal/session/ending.ts";
@@ -292,12 +305,22 @@ function endsOn(text: string): string | undefined {
 
 /**
  * The line of a reply that asks its person something: what its
- * `Needs you:` mark says, else the question it ends on. Nothing where
- * it asks nothing, or ends `Done:` or `Waiting:`, which say nothing is
- * left for them. A `Blocked:` line is no ask here: it says its own
- * want.
+ * `Needs you:` mark says. Nothing where it is unmarked, whatever
+ * question it ends on, or ends `Done:` or `Waiting:`, which say
+ * nothing is left for them. A `Blocked:` line is no ask here: it says
+ * its own want.
  */
 export function askIn(text: string): string | undefined {
 	if (endingOf(text) !== undefined) return undefined;
-	return needsYouLine(text) ?? endsOn(text);
+	return needsYouLine(text);
+}
+
+/**
+ * Whether a reply asked only by the question it ends on: no mark says
+ * what it needs, and it says no ending. Such a reply listed its
+ * session until 15 December 2026, and lists nothing since.
+ */
+export function askedOnlyByClosing(text: string): boolean {
+	if (endingOf(text) !== undefined) return false;
+	return needsYouLine(text) === undefined && endsOn(text) !== undefined;
 }
