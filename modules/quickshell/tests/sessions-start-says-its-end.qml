@@ -256,10 +256,18 @@ ShellRoot {
                 at.windows = root.open("");
                 Sessions.attaching = ({});
                 Sessions.keysTouch = { inUse: false, came: 0, went: 0 };
-                root.hears(0);
+                root.hears(5000);
             },
             meant: root.meant(["STARTED: heldBehind"],
-                { ostioles: ["STARTED, unfocused"], ends: ["behind"], due: 2 }),
+                { ostioles: ["STARTED, unfocused"], ends: ["behind"], due: 2 }) },
+        // Held then too, a Go To pressed before the first word of his
+        // keys never came forward.
+        { path: "with nothing heard of his keys yet one shown at its press is raised",
+            does: () => {
+                at.windows = root.open("STARTED");
+                root.hears(0);
+            },
+            meant: root.meant([], { raised: [50], ends: ["raised"], due: 2 }),
             after: () => {
                 Sessions.keysTouch = { inUse: false, came: 1, went: 2 };
             } },
@@ -305,10 +313,12 @@ ShellRoot {
         { path: "one saying a start's id that began before the press is not taken for it",
             does: () => node.tell({ changed: [root.told(root.minted[8], "FORGED", 1),
                 root.told(root.minted[5], "OTHER")] }),
-            meant: root.meant(["another thing: heldBehind"],
-                { ostioles: ["OTHER, unfocused"], due: 2 }) },
-        { path: "its own pi, begun since the press, is shown as it says it runs",
-            does: () => root.runs(root.minted[8], "SPARLED", Date.now()),
+            meant: root.meant([], { raised: [51], due: 2 }) },
+        // A process's start is read off the second the machine booted,
+        // so one begun at the press may read as just before it.
+        { path: "its own pi, read as begun a moment before the press, is shown as it runs",
+            does: () => root.runs(root.minted[8], "SPARLED",
+                Sessions.rowsDue[root.minted[8]].at - 500),
             meant: root.meant([], { raised: [51], due: 1 }) }
     ]
     property int step: -1
@@ -325,6 +335,9 @@ ShellRoot {
             Ostioles.touchedSince({ inUse: true, came: 5800, went: 0 }, 5000, 6300), true);
         Expect.same("keys in use from the press on are since it once they have outlasted it",
             [6400, 6600].map(now => Ostioles.touchedSince({ inUse: true, came: 4900, went: 0 },
+                5000, now)), [false, true]);
+        Expect.same("nothing heard of his keys reads as keys in use since before the press",
+            [6400, 6600].map(now => Ostioles.touchedSince({ inUse: false, came: 0, went: 0 },
                 5000, now)), [false, true]);
         Expect.same("a stretch of use is told by when it began, and ended a second before said",
             [Ostioles.touched({ inUse: false, came: 1, went: 2 }, true, 7000),

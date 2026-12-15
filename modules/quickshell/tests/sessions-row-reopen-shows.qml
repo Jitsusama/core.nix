@@ -114,13 +114,16 @@ ShellRoot {
     }
     // What came of the last press: the windows raised, the programs
     // begun, the journal's lines, the shows the address was asked, and
-    // the sessions still due an ostiole.
+    // the sessions still due an ostiole. A raise's line is read without
+    // its count of how long his keys were still, and with any other
+    // word of them whole, so one raised on another fails its step.
+    readonly property var longStill: /: his keys still since \d+ ms before the press$/
     function came() {
         return { raised: Niri.acts.slice(pressed.acts).filter(act => act.FocusWindow)
                 .map(act => act.FocusWindow.id),
             begun: Niri.spawns.slice(pressed.spawns).map(root.opens),
-            said: Report.said.slice(pressed.said), shows: at.shows.slice(pressed.shows),
-            due: Object.keys(Sessions.rowsDue) };
+            said: Report.said.slice(pressed.said).map(line => line.replace(longStill, "")),
+            shows: at.shows.slice(pressed.shows), due: Object.keys(Sessions.rowsDue) };
     }
     function resumed(id) {
         return `resumed session ${id} without a window`;
