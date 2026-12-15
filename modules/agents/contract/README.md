@@ -1023,10 +1023,17 @@ collection the daemon already reads; nothing here prices anything.
 `head:machines`, and Machines on the top, say the whole's rate last, in
 spend-watch's own words (`said.rate`, "about $153 an hour"): the rate
 of what the cloud lists, which a lent machine rent doesn't list is no
-part of, and no sum over Machines' rows. A
+part of, and no sum over Machines' rows. Where rent is held and is no
+reading of now, its last sample over an hour old, that rate exists and
+can't be said: the headline says "…" in its place, and nothing only
+where no rent is held at all. A
 machine's row says its own rate last, where rent lists a machine of its
 name, one out of reach or stopped too, whose disks are paid for either
-way. A rate is said only of a machine the node and rent agree on: one
+way. One rent says no figure of that may still be rented says "…"
+there, as its page and Idle's sum do: a lent machine rent doesn't
+list, and any machine that is lent or that rent last listed once rent
+is no reading of now. One rent never listed that isn't lent says
+nothing. A rate is said only of a machine the node and rent agree on: one
 rent last saw stopped that the node reaches has started since, its
 listed rate its disks' alone, so its row and its page's Rent say "…"
 for the rate until spend-watch's next sample, as Idle's sum does over

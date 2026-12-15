@@ -163,7 +163,9 @@
   or one rent last listed or any at all where rent says nothing of which are rented,
   a stale list of none still ruling out his own, rent that says no moment it was
   sampled listing nothing, a machine's own page saying its
-  rent unread wherever Idle withholds over it, a
+  rent unread wherever Idle withholds over it, Machines' headline saying the
+  whole's rate unread where rent is held and is no reading of now, and the row of
+  a lent machine or one rent last listed saying its rate unread there too, a
   machine rent lists never said to cost none on its own page, its notes only in
   Machines'
   drawer,

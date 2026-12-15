@@ -520,17 +520,16 @@ fn side(survey: &Survey, stood: &Stood) -> Vec<Value> {
     let rent = survey
         .rent
         .and_then(|rent| rent.machine(survey::name_of(machine)));
-    let rent = match rent {
-        Some(rent) => rent.an_hour(spoken, rent::node_runs(survey, machine)),
+    let rent = if let Some(rent) = rent {
+        rent.an_hour(spoken, rent::node_runs(survey, machine))
+    } else {
         // One rent says no figure of that may still be rented, a lent
         // one it doesn't list or any it last listed once it is no
         // reading of now, has a rate that can't be said: unread, where
         // any rent is held, by the rule Idle's sum and its own page
         // read (survey.rs's `rentable`), so the three say one thing.
-        None => {
-            let held = survey.rent.is_some() || survey.rent_lapsed.is_some();
-            (held && survey.rentable(machine)).then(|| spoken.unread())
-        }
+        let held = survey.rent.is_some() || survey.rent_lapsed.is_some();
+        (held && survey.rentable(machine)).then(|| spoken.unread())
     };
     let rent = rent.map(|rate| kept(rate, 0));
     if !stood.reached() {
@@ -884,7 +883,7 @@ mod tests {
     }
 
     #[test]
-    fn rent_last_sampled_over_an_hour_ago_is_said_nowhere_on_machines() {
+    fn rent_last_sampled_over_an_hour_ago_is_marked_wherever_a_rate_would_stand() {
         let read = Read::new();
         let mut spend = read.spend().clone();
         spend["rent"]["seen"] = json!("2026-12-14T10:59:00Z");
@@ -896,8 +895,9 @@ mod tests {
         let made = place(&stale);
         assert_eq!(
             made.beside[0]["head"]["said"],
-            json!("5 hold cells \u{b7} 37% of 400 cores"),
-            "a rate spend-watch no longer stands by is not the realm's now"
+            json!("5 hold cells \u{b7} 37% of 400 cores \u{b7} \u{2026}"),
+            "a rate spend-watch no longer stands by is not the realm's now, and one it \
+             stood by an hour ago still exists: the mark stands in its place"
         );
         let costly = |row: &&Value| row["side"].to_string().contains("an hour");
         let keys: Vec<&Value> = made
@@ -907,6 +907,20 @@ mod tests {
             .map(|row| &row["key"])
             .collect();
         assert_eq!(keys, Vec::<&Value>::new(), "and no row says a rate either");
+        let marked = |row: &&Value| {
+            let last = row["side"].as_array().and_then(|side| side.last());
+            last == Some(&json!({"said": "\u{2026}", "keep": 0}))
+        };
+        let marked: Vec<&str> = (made.rows.iter().filter(marked))
+            .filter_map(|row| row["key"].as_str())
+            .filter_map(|key| key.strip_prefix("row:machines:machine:"))
+            .collect();
+        assert_eq!(
+            marked,
+            vec!["osprey", "dory", "heron", "tern"],
+            "each machine rent last listed, and each lent one, says its rate unread last, \
+             as Idle's sum does over it; his own, which rent never listed, says nothing"
+        );
     }
 
     /// A realm of made machines, each as the node says one.
