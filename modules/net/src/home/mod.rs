@@ -32,6 +32,7 @@
 pub mod act;
 mod commands;
 pub mod rows;
+pub mod told;
 mod views;
 pub mod words;
 
