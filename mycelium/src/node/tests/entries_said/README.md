@@ -21,3 +21,15 @@ it:
   another machine takes none of this machine's reader's. An ask
   in no ask's shape, and one whose process took its asker's
   number, are refused a session as they are the person.
+- `at_worker.rs`: a session's entries asked at this node's worker
+  socket. The one session the node lists in the hold its asker
+  runs in, kept alone there by the node's own record, is read the
+  entries of a session it started, a strict hold too, and the log
+  says which hold asked for whose. A session another started, one
+  its own start brought back or says arrived, and one in a hold the
+  book keeps no start of are each refused in the line the node's
+  own socket refuses a session by, and the log says nothing of an
+  ask refused. A hold that lists no session or two, and a session
+  the record doesn't keep alone in its hold, are refused before
+  any judge. Entries asked on the connection a session is held by
+  are refused one of their own.
