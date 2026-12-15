@@ -127,8 +127,12 @@ pub mod entries_bounds {
         LAST_WITHIN, LINE_LONGEST, LONGEST, QUIET_EVERY, SAID_MOST, unasked,
     };
 }
+mod arrangements;
 mod bidding;
 mod entries_shape;
+mod own_file;
+mod passes;
+use passes::accept_passes;
 mod feeding;
 mod fences;
 mod formed;
@@ -609,25 +613,6 @@ fn ticking(period: Duration) -> tokio::time::Interval {
     let mut every = tokio::time::interval(period);
     every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     every
-}
-
-/// Whether a client that couldn't be taken leaves the socket able to take
-/// the next: the process or the system out of files, buffers or memory, or
-/// a client that left before it was taken. Each passes as clients end, so
-/// the node rests and carries on rather than ending every link it holds.
-fn accept_passes(error: &io::Error) -> bool {
-    use rustix::io::Errno;
-    matches!(
-        Errno::from_io_error(error),
-        Some(
-            Errno::MFILE
-                | Errno::NFILE
-                | Errno::NOBUFS
-                | Errno::NOMEM
-                | Errno::CONNABORTED
-                | Errno::INTR
-        )
-    )
 }
 
 /// Says how the read of the messages the store held at start `ended`
@@ -3021,7 +3006,7 @@ impl<S: Store> Shared<S> {
 
 /// The kinds the node holds itself in the daemon interface, which no
 /// served file may take.
-pub const HOLDS: [&str; 24] = [
+pub const HOLDS: [&str; 25] = [
     "session",
     "machine",
     "message",
@@ -3039,6 +3024,7 @@ pub const HOLDS: [&str; 24] = [
     tie::KIND,
     formed::KIND,
     bidding::KIND,
+    arrangements::KIND,
     ended::KIND,
     feed::KIND,
     hub::KIND,
@@ -7168,6 +7154,8 @@ struct Shared<S> {
     formed: Arc<Formed>,
     /// What the person bid on each change, kept across restarts.
     biddings: Arc<bidding::Biddings>,
+    /// What the person arranged with each author, kept across restarts.
+    arrangements: Arc<arrangements::Arrangements>,
     /// The networks of ties as last woven, and how often a weaving
     /// wove others than the one before it.
     weaving: Arc<woven::Weaving>,
@@ -7661,6 +7649,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             ties,
             formed,
             biddings,
+            arrangements,
             ended,
             fed,
             hubs,
@@ -7717,6 +7706,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             (ties, tie::LIVE.to_vec()),
             (formed, vec!["left"]),
             (biddings, vec!["mode", "by", "surface", "at"]),
+            (arrangements, arrangements::LIVE.to_vec()),
             (ended, ended::LIVE.to_vec()),
             // A cell fed again is fed later, and of another kind maybe.
             (fed, vec!["at", "kind"]),
@@ -7800,6 +7790,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
                 return Some(self.formed.records(now));
             }
             bidding::KIND => return Some(self.biddings.records(jiff::Timestamp::now())),
+            arrangements::KIND => return Some(self.arrangements.records()),
             cell::KIND => return Some(self.cell_records()),
             "session" => return Some(self.session_records()),
             "machine" => Some(self.machine_records()),
@@ -7851,6 +7842,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // alone is told.
             formed::KIND => Some(self.formed.told()),
             bidding::KIND => Some(self.biddings.told()),
+            arrangements::KIND => Some(self.arrangements.told()),
             "machine" => Some(self.said.machines.subscribe()),
             // A cell is a session's, a machine's or a receptor's, so is
             // told as any of them changes, and a machine's shows at once.
@@ -10650,6 +10642,7 @@ impl<S: Store> Shared<S> {
             // Beside the carries too, its realm's own in the machine's state.
             formed: Arc::new(Formed::beside(&carries, &hello.realm)),
             biddings: Arc::new(bidding::Biddings::beside(&carries, &hello.realm)),
+            arrangements: Arc::new(arrangements::Arrangements::beside(&carries, &hello.realm)),
             // Beside the carries too, as `mycelium timings` reads them.
             timings: Arc::new(crate::timings::Log::at(
                 carries.with_file_name(crate::timings::FOLDER),
@@ -15389,6 +15382,7 @@ impl<S: Store> Shared<S> {
             Request::Free { .. } => Err("freeing a quest is answered by `frees`".to_owned()),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
             Request::Bid(_) => Err("a bid is answered by `bid_asked`".to_owned()),
+            Request::Arrange(_) => Err("arranging is answered by `arrange_asked`".to_owned()),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
             Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
@@ -25906,6 +25900,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Free { quest }) => shared.frees(quest).await.into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
         Ok(Request::Bid(bid)) => shared.bid_asked(bid).await.into(),
+        Ok(Request::Arrange(asked)) => shared.arrange_asked(asked).await.into(),
         Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
         Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
         Ok(Request::MadeSaid(asked)) => shared.made_said(asked).await.into(),
@@ -27627,6 +27622,8 @@ mod tests {
     mod sprout_said;
     // And a bid a surface asks, kept only where the surface is proved.
     mod bid_asked;
+    // And an arrangement a surface asks, kept by the same proving.
+    mod arrange_asked;
     // And what a steer bears of the surface that asks it.
     mod steer_asked;
     // And a sprout asked again under its asker's name for it.
