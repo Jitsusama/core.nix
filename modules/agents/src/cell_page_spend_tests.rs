@@ -317,6 +317,105 @@ fn a_cells_row_its_drawer_and_its_pages_today_say_one_amount_or_none_of_them_doe
     );
 }
 
+// A cell is its address, and the watch keeps its books by pi's id: a
+// cell alive since October whose id began today said that id's day as
+// its week and its month (home's read of 15 December).
+#[test]
+fn a_span_an_id_began_inside_after_an_earlier_one_held_its_address_is_a_floor() {
+    const COSTLIEST: &str = "lens/costliest";
+    const WHY: &str = "what a cell spent before its session began isn't counted";
+    let began = |ago: i64| {
+        contract::inputs_but(|realm| {
+            contract::resumed(realm, "s-reef02", contract::now_ms() - ago);
+        })
+    };
+    let (half_hour, four_days) = (30 * 60 * 1000, 4 * 24 * 60 * 60 * 1000);
+    let said = |inputs: &Inputs| spend(inputs, "REEF02")[..4].to_vec();
+    assert_eq!(
+        (said(&began(half_hour)), said(&began(four_days))),
+        (
+            vec![
+                json!(["$12+ today"]),
+                json!(["$12+"]),
+                json!(["$96+"]),
+                json!(["$310+"])
+            ],
+            vec![
+                json!(["$12 today"]),
+                json!(["$12"]),
+                json!(["$96"]),
+                json!(["$310+"])
+            ],
+        ),
+        "an id begun today, in a week begun today, on a quest of the 4th says each span a \
+         floor; one begun last week says its month alone so"
+    );
+    let today = began(half_hour);
+    let floor = || Some("$12+".to_owned());
+    assert_eq!(
+        amounts(&today, COSTLIEST, "REEF02"),
+        [floor(), floor(), floor()],
+        "its row, its drawer and its page's Today say the one floor"
+    );
+    let id = contract::id_begun(contract::now_ms() - half_hour);
+    let now = u128::try_from(contract::now_ms()).unwrap_or(0);
+    assert_eq!(
+        today.knowing(now, |known| (known.spent)(&id)),
+        floor(),
+        "and so does what every row is made knowing it spent"
+    );
+    let row = page(&today, "REEF02");
+    let drawn = |id: &str| {
+        let row = row(id);
+        let acts = row["acts"].as_array().expect("its acts").iter();
+        let acts = acts.map(|act| act["key"].clone()).collect::<Vec<_>>();
+        (row["drawer"]["facts"][0]["said"].clone(), json!(acts))
+    };
+    assert_eq!(
+        (
+            drawn("spend:month"),
+            drawn("spend:hour"),
+            row("spend:week")["drawer"]["title"].clone()
+        ),
+        (
+            (json!(WHY), json!(["verb:copy", "verb:details"])),
+            (json!(WHY), json!(["verb:copy", "verb:details"])),
+            json!("Week")
+        ),
+        "a floor's drawer says why under the figure's own name, with Peek after Copy"
+    );
+    let under = contract::inputs_but(|realm| {
+        let id = contract::resumed(realm, "s-reef02", contract::now_ms() - half_hour);
+        realm["spend"]["sessionsOver"][&id]["hour"] = json!({"dollars": 0.0, "said": ""});
+    });
+    let hour = page(&under, "REEF02")("spend:hour");
+    assert_eq!(
+        (
+            &hour["side"][0]["said"],
+            &hour["acts"],
+            &hour["drawer"]["facts"][0]["said"]
+        ),
+        (
+            &json!("\u{2026}"),
+            &json!([{"key": "verb:details", "step": "drawer"}]),
+            &json!(WHY)
+        ),
+        "a floor of nothing is no figure: the mark of one unread, with why and nothing to copy"
+    );
+    let unmoved = contract::inputs_but(|realm| {
+        contract::resumed(realm, "s-reef02", contract::now_ms() - half_hour);
+        realm["session"]["s-reef02"]["presence"]["questInfo"]["id"] = json!("QEST-20261214-REEF02");
+    });
+    assert_eq!(
+        (
+            said(&unmoved),
+            page(&unmoved, "REEF02")("spend:month")["drawer"].clone()
+        ),
+        (said(&contract::inputs()), Value::Null),
+        "an id begun the day its quest was is taken as its address's first, and says each whole"
+    );
+}
+
 /// What `cell`'s drawer says rebuilding its context cost, then what
 /// its page's Context Rebuilt says at its right and what Return on it
 /// copies.

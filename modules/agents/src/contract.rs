@@ -48,6 +48,27 @@ pub fn vouching(inputs: &mut Inputs) {
     inputs.spend_watch.show(&mut inputs.spend, heard);
 }
 
+/// An id as pi makes a session's, begun at `ms` since 1970: a UUID of
+/// version 7, which opens with that instant.
+pub fn id_begun(ms: i64) -> String {
+    let hex = format!("{ms:012x}");
+    format!("{}-{}-7000-8000-000000000000", &hex[..8], &hex[8..])
+}
+
+/// Gives the session `key` of `realm` a new id begun at `ms`, as a cell
+/// whose address an earlier id held, the watch's books naming the new
+/// id as they named the old; the id is returned.
+pub fn resumed(realm: &mut Value, key: &str, ms: i64) -> String {
+    let id = id_begun(ms);
+    realm["session"][key]["presence"]["session"] = json!(id);
+    for book in ["sessionsOver", "sessions", "sessionsToday"] {
+        if let Some(said) = realm["spend"][book].get(key).cloned() {
+            realm["spend"][book][&id] = said;
+        }
+    }
+    id
+}
+
 /// The realm's records of `kind` as the node serves them, each keyed
 /// `<kind>:<id>`.
 fn records(realm: &Value, kind: &str) -> Value {

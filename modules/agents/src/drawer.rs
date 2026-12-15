@@ -950,8 +950,9 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
         // a day nothing read it says no fact, where the page a step in
         // says so.
         || {
-            let own = cell_spend::amount(known.spend, known.sharing, id);
-            own.map_or_else(String::new, |(said, _)| said.to_owned())
+            let short = cell_spend::short_today(session, known.today);
+            let own = cell_spend::amount(known.spend, known.sharing, id, short);
+            own.map_or_else(String::new, |(said, _)| said.into_owned())
         },
         |family| {
             words

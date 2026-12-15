@@ -29,9 +29,12 @@
 //! summed here too (`summed`), by the one rule. The watch names the machines whose
 //! logs it looks at (`machinesRead`), which says where it looks and
 //! not that a brought log had arrived, so a cell elsewhere that it
-//! doesn't name leaves each sum short of it.
+//! doesn't name leaves each sum short of it. So does a cell whose
+//! address an earlier id held, over each span its id began inside: the
+//! book says a figure of the id and none of the address
+//! (`cell_spend.rs`'s `resumed`).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use ready_rows::money::{dollars, maybe_about};
 use serde_json::{Value, json};
@@ -57,6 +60,11 @@ pub struct Book<'a> {
     /// The machine its watch runs on, where the node names one: a cell
     /// it leaves out elsewhere is unread whatever the book earns.
     here: Option<&'a str>,
+    /// The cells whose address an earlier id held, by pi's id for each,
+    /// with when that id began, and the moment its spans are weighed
+    /// against.
+    resumed: HashMap<&'a str, i64>,
+    now_ms: i64,
 }
 
 impl<'a> Book<'a> {
@@ -76,6 +84,8 @@ impl<'a> Book<'a> {
             quiet,
             untrusted: None,
             here: None,
+            resumed: HashMap::new(),
+            now_ms: 0,
         }
     }
 
@@ -88,6 +98,8 @@ impl<'a> Book<'a> {
         Self {
             untrusted: cell_spend::untrusted(realm),
             here: here.and_then(|machine| machine["name"].as_str()),
+            resumed: cell_spend::resumed_in(realm),
+            now_ms: realm.now_ms,
             ..Self::trusting(spend, cell_spend::quiet(realm))
         }
     }
@@ -124,13 +136,16 @@ pub struct Sum {
     cause: Option<Untrusted>,
     /// Whether a cell it leaves out is unread on another machine.
     elsewhere: bool,
+    /// Whether a cell's id began inside the span after an earlier one
+    /// held its address, whose spend the book says under that id alone.
+    earlier: bool,
 }
 
 impl Sum {
     /// Whether it is over every cell.
     #[must_use]
     pub fn whole(&self) -> bool {
-        self.read == self.of
+        self.read == self.of && !self.earlier
     }
 
     /// The amount, where there is one to say: the whole's as the book
@@ -163,20 +178,22 @@ impl Sum {
     /// leaves a cell on its own machine out; and that it vouches for
     /// no cell elsewhere, where it leaves one there out. A cell it
     /// names with no figure over the span is counted and has no cause
-    /// here to say.
+    /// here to say. Last, that an earlier id's spend isn't counted,
+    /// where a cell's id began inside the span.
     #[must_use]
     pub fn why(&self, spoken: &Spoken) -> Option<String> {
         if self.whole() {
             return None;
         }
         let (read, count) = (self.read.to_string(), self.of.to_string());
-        let short = spoken.say("agents:spend/readOf", &[("read", &read), ("count", &count)]);
+        let short = (self.read != self.of)
+            .then(|| spoken.say("agents:spend/readOf", &[("read", &read), ("count", &count)]));
         let cause = self.cause.map(|cause| spoken.word(cause));
-        let elsewhere = self
-            .elsewhere
-            .then(|| spoken.word("agents:spend/elsewhere"));
-        let causes = [cause, elsewhere].map(Option::unwrap_or_default);
-        Some(Spoken::dotted(&[&[short], &causes[..]].concat()))
+        let said = |held: bool, word: &str| held.then(|| spoken.word(word));
+        let elsewhere = said(self.elsewhere, "agents:spend/elsewhere");
+        let earlier = said(self.earlier, cell_spend::EARLIER);
+        let causes = [short, cause, elsewhere, earlier].map(Option::unwrap_or_default);
+        Some(Spoken::dotted(&causes))
     }
 }
 
@@ -201,8 +218,11 @@ pub fn summed(book: &Book, cells: &[&Cell], span: &str) -> Option<Sum> {
         of: cells.len(),
         cause: None,
         elsewhere: false,
+        earlier: false,
     };
     for cell in cells {
+        let began = book.resumed.get(cell.session);
+        sum.earlier |= began.is_some_and(|at| cell_spend::inside(*at, book.now_ms, span));
         let quiet =
             || book.quiet.contains(cell.session) && cell_spend::unnamed(watch, cell.session);
         // A figure under nothing is none the watch counted.
@@ -489,6 +509,77 @@ mod tests {
                  where it has one"
             );
         }
+    }
+
+    // A sum counted each cell by its current id, so a cell whose address
+    // an earlier id held left its sum short of that id, said as whole.
+    #[test]
+    fn a_sum_over_a_cell_an_earlier_id_held_the_address_of_is_a_floor_that_says_so() {
+        let earlier = "what a cell spent before its session began isn't counted";
+        holds(vec![
+            (
+                "an id begun half an hour ago on a quest of the 3rd",
+                |realm| {
+                    contract::resumed(realm, "s-tide01", contract::now_ms() - 30 * 60 * 1000);
+                },
+                true,
+                "heron",
+                json!(earlier),
+            ),
+            (
+                "an id begun last week",
+                |realm| {
+                    let day = 24 * 60 * 60 * 1000;
+                    contract::resumed(realm, "s-tide01", contract::now_ms() - 4 * day);
+                },
+                true,
+                "heron",
+                json!(earlier),
+            ),
+            (
+                "an id begun last month",
+                |realm| {
+                    let day = 24 * 60 * 60 * 1000;
+                    contract::resumed(realm, "s-tide01", contract::now_ms() - 20 * day);
+                },
+                true,
+                "heron",
+                Value::Null,
+            ),
+            (
+                "an id begun today beside cells the watch hasn't read",
+                |realm| {
+                    contract::resumed(realm, "s-lamp01", contract::now_ms() - 30 * 60 * 1000);
+                },
+                false,
+                "harbour",
+                json!(format!(
+                    "of the cells here, the spend watch has read 1 of 5 \u{b7} nothing says it \
+                     still runs \u{b7} {earlier}"
+                )),
+            ),
+        ]);
+        let inputs = contract::inputs_but(|realm| {
+            contract::resumed(realm, "s-tide01", contract::now_ms() - 30 * 60 * 1000);
+        });
+        let made = contract::made_of(&inputs, "machine/heron", &[]);
+        let said = |id: &str| made[&format!("row:machine/heron:{id}")]["row"]["side"].clone();
+        assert_eq!(
+            [said("spend:hour"), said("spend:week"), said("spend:month")],
+            [
+                json!([{"said": "$6.15+"}]),
+                json!([{"said": "$380+"}]),
+                json!([{"said": "$1,590+"}])
+            ],
+            "each sum over the cell is a floor"
+        );
+        let spend = said("spend");
+        let last = spend.as_array().and_then(|side| side.last()).cloned();
+        assert_eq!(
+            last.map(|item| item["said"].clone()),
+            Some(json!("its cells $31+")),
+            "and so is what its cells spent today"
+        );
     }
 
     // A figure short of a cell was a dead end: a mark, or a floor, with

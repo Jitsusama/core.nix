@@ -381,10 +381,25 @@ impl Inputs {
     }
 
     /// What a session spent today, by pi's id for it, where its page's
-    /// Today says an amount (`cell_spend.rs`).
-    fn spent(&self, id: &str) -> Option<String> {
-        let (said, _) = cell_spend::amount(self.spend.as_ref(), self.sharing, id)?;
-        Some(said.to_owned())
+    /// Today says an amount (`cell_spend.rs`), a floor where `short`.
+    fn spent(&self, id: &str, short: bool) -> Option<String> {
+        let (said, _) = cell_spend::amount(self.spend.as_ref(), self.sharing, id, short)?;
+        Some(said.into_owned())
+    }
+
+    /// The sessions whose today is short of what their address spent,
+    /// by pi's id for each (`cell_spend.rs`'s `short_today`): none
+    /// where no amount is said at all.
+    fn short_today(&self, now_ms: u128) -> HashSet<&str> {
+        if self.sharing || self.spend.is_none() {
+            return HashSet::new();
+        }
+        let today = clock::date_of(i64::try_from(now_ms).unwrap_or(i64::MAX));
+        let sessions = self.sessions.records().map(|(_, one)| Session(one));
+        sessions
+            .filter(|session| cell_spend::short_today(*session, &today))
+            .map(Session::id)
+            .collect()
     }
 
     /// Each quest's title as the node's quest records give it, by its id.
@@ -1000,7 +1015,8 @@ impl Inputs {
             .joining(&self.joined)
             .reaching(&self.reached);
         let jobs: Vec<Value> = self.jobs.records().map(|(_, job)| job.clone()).collect();
-        let spent = |id: &str| self.spent(id);
+        let short = self.short_today(now_ms);
+        let spent = |id: &str| self.spent(id, short.contains(id));
         let family = |quest: &str| self.family(quest);
         let listed = |address: &str| self.listed(address);
         let windowed = |session: Session| session.windowed();

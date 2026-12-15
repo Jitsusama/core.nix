@@ -5,8 +5,14 @@
 //! (`surveyed.rs`'s `spend_seen`); what it says of this cell is its
 //! book of spans, or for today its book of days where that names a
 //! session the spans don't.
+//!
+//! The watch keeps its books by pi's id for a session, and a cell is its
+//! address: one whose address an earlier id held says a floor over each
+//! span that id began inside (`resumed`, `inside`), until the watch
+//! says a book by quest (B3QV1X's ruling, 2026-12-15).
 
-use std::collections::HashSet;
+use std::borrow::Cow;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
@@ -165,6 +171,112 @@ pub fn unnamed(watch: &Value, session: &str) -> bool {
     !watch["sessionsOver"][session].is_object() && watch["sessions"][session].is_null()
 }
 
+/// The vocabulary's word for why a span is a floor of an address an
+/// earlier id held: what that id spent isn't counted.
+pub const EARLIER: &str = "agents:spend/earlier";
+
+/// The sixty minutes the watch's last hour is, in milliseconds.
+const HOUR_MS: i64 = 60 * 60 * 1000;
+
+/// When pi made the session id `id`, in milliseconds since 1970: its ids
+/// are UUIDs of version 7, whose first twelve hex digits are that
+/// instant. None of an id of any other shape.
+fn minted(id: &str) -> Option<i64> {
+    let hex: String = id.chars().filter(|part| *part != '-').collect();
+    let shaped = hex.len() == 32 && hex.bytes().all(|digit| digit.is_ascii_hexdigit());
+    if !shaped || hex.as_bytes()[12] != b'7' {
+        return None;
+    }
+    i64::from_str_radix(&hex[..12], 16).ok()
+}
+
+/// The date of `ms` since 1970 where Joel is, `2026-12-15`, as the watch
+/// cuts its days; in UTC where the C library can't say.
+fn date_of(ms: i64) -> String {
+    let local = clock::date_of(ms);
+    if local.is_empty() {
+        clock::text_of(ms)[..10].to_owned()
+    } else {
+        local
+    }
+}
+
+/// When the id of `session` began, where an earlier id held its address:
+/// it is on its own quest, whose id ends in its address and holds the
+/// day that address began, and that day is before the id's own, in UTC
+/// and where Joel is alike, since nothing says which the quest's is. A
+/// second id begun on the quest's own day is taken as the first, so its
+/// spans say whole what is short of a day's spend at most.
+#[must_use]
+pub fn resumed(session: Session) -> Option<i64> {
+    let at = minted(session.id())?;
+    let (day, address) = session.quest().strip_prefix("QEST-")?.split_once('-')?;
+    let dated = day.len() == 8 && day.bytes().all(|digit| digit.is_ascii_digit());
+    if !dated || !address.eq_ignore_ascii_case(session.address()) {
+        return None;
+    }
+    let plain = |date: &str| date.replace('-', "");
+    let (utc, local) = (plain(&clock::text_of(at)[..10]), plain(&date_of(at)));
+    (day < utc.as_str() && day < local.as_str()).then_some(at)
+}
+
+/// Each session of `realm` an earlier id held the address of, by pi's id
+/// for it, with when that id began: what a sum over cells weighs.
+#[must_use]
+pub fn resumed_in<'a>(realm: &Realm<'a>) -> HashMap<&'a str, i64> {
+    let sessions = realm.cells().iter().map(|cell| cell.session);
+    sessions
+        .filter_map(|session| Some((session.id(), resumed(session)?)))
+        .collect()
+}
+
+/// The day a date falls on, counted from 1970's first.
+fn day_of(date: &str) -> Option<i64> {
+    let midnight = Value::from(format!("{date}T00:00:00Z"));
+    clock::ms_of(&midnight).map(|ms| ms.div_euclid(24 * HOUR_MS))
+}
+
+/// Whether an id begun at `began` began inside the watch's span `period`
+/// as it stands at `now_ms`: its last sixty minutes, today, this week
+/// from Monday and this month from its first, each where Joel is. A
+/// date that can't be read is taken as inside, which says a floor.
+#[must_use]
+pub fn inside(began: i64, now_ms: i64, period: &str) -> bool {
+    let (date, today) = (date_of(began), date_of(now_ms));
+    match period {
+        "hour" => now_ms.saturating_sub(began) < HOUR_MS,
+        "today" => date >= today,
+        "week" => day_of(&date)
+            .zip(day_of(&today))
+            .is_none_or(|(day, today)| {
+                // 1970's first day was a Thursday, the week's fourth.
+                day >= today - (today + 3).rem_euclid(7)
+            }),
+        "month" => date.get(..7) >= today.get(..7),
+        _ => false,
+    }
+}
+
+/// Whether what the watch says `session` spent over `period` is short
+/// of what its address spent: an earlier id held the address, and this
+/// one began inside the span.
+#[must_use]
+pub fn short(session: Session, now_ms: i64, period: &str) -> bool {
+    resumed(session).is_some_and(|began| inside(began, now_ms, period))
+}
+
+/// The same of today, for a reader that holds the date and no clock.
+#[must_use]
+pub fn short_today(session: Session, today: &str) -> bool {
+    resumed(session).is_some_and(|began| date_of(began).as_str() >= today)
+}
+
+/// An amount as a floor says it.
+#[must_use]
+pub fn floored(said: &str) -> String {
+    format!("{said}+")
+}
+
 /// What a span of a cell's spend says, or what rebuilding its context
 /// cost today (`rebuilt`), which is said the same three ways.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -182,6 +294,20 @@ pub enum Span<'a> {
     /// words holds, so nothing where only the day's book said it, and
     /// never under nothing, which is where a lens orders the unread.
     Said(&'a str, f64),
+    /// The same, of a span the cell's id began inside after an earlier
+    /// id held its address: a floor, and with no words no figure.
+    Short(&'a str, f64),
+}
+
+impl Span<'_> {
+    /// This, as a floor where `short` and it says anything.
+    #[must_use]
+    pub fn floor(self, short: bool) -> Self {
+        match self {
+            Span::Said(said, dollars) if short => Span::Short(said, dollars),
+            other => other,
+        }
+    }
 }
 
 /// The collection, where it read a day that may be shown.
@@ -216,14 +342,19 @@ pub fn over<'a>(inputs: &'a Inputs, quiet: bool, session: &str, period: &str) ->
 /// What `session` spent today where the watch says an amount of it, in
 /// the watch's words, and how much to order by: what its row ends with
 /// and its drawer's Spent Today says, and nothing wherever its page's
-/// Today says none, unread or nothing at all.
+/// Today says none, unread or nothing at all. A floor where `short`, as
+/// its page says it of an id that began today (`short`).
 pub fn amount<'a>(
     spend: Option<&'a Value>,
     sharing: bool,
     session: &str,
-) -> Option<(&'a str, f64)> {
+    short: bool,
+) -> Option<(Cow<'a, str>, f64)> {
     match span_of(spend, sharing, session, "today") {
-        Span::Said(said, dollars) if !said.is_empty() => Some((said, dollars)),
+        Span::Said(said, dollars) if !said.is_empty() && short => {
+            Some((Cow::Owned(floored(said)), dollars))
+        }
+        Span::Said(said, dollars) if !said.is_empty() => Some((Cow::Borrowed(said), dollars)),
         _ => None,
     }
 }
@@ -277,6 +408,70 @@ mod tests {
     /// shown.
     fn today(inputs: &Inputs) -> (Span<'_>, bool) {
         (span(inputs, "s-tide01", "today"), read(inputs).is_some())
+    }
+
+    /// A session at LAMP01 under pi's `id`, with `quest` loaded.
+    fn cell(id: &str, quest: &str) -> Value {
+        json!({"presence": {
+            "addresses": ["LAMP01"], "session": id, "questInfo": {"id": quest}}})
+    }
+
+    // Nothing told the daemon when a cell's id began, or that another
+    // had held its address before it.
+    #[test]
+    fn an_id_begun_after_its_addresss_day_is_one_an_earlier_id_came_before() {
+        let noon = contract::now_ms();
+        let id = contract::id_begun(noon);
+        let began = |id: &str, quest: &str| resumed(Session(&cell(id, quest)));
+        assert_eq!(
+            minted("01a27224-b416-77a4-86c2-678378b8a4b6"),
+            Some(1_797_211_337_750),
+            "an id of pi's opens with the instant it was made"
+        );
+        assert_eq!(
+            [
+                began(&id, "QEST-20261202-LAMP01"),
+                began(&id, "QEST-20261214-LAMP01"),
+                began(&id, "QEST-20261202-REEF01"),
+                began(&id, ""),
+                began(&id, "QEST-2026122-LAMP01"),
+                began("s-lamp01", "QEST-20261202-LAMP01"),
+                began(&id.replace("-7000", "-4000"), "QEST-20261202-LAMP01"),
+            ],
+            [Some(noon), None, None, None, None, None, None],
+            "only an id begun after the day its own quest was: not one begun that day, one \
+             on another's quest, on none or on one of no day, nor an id that says no instant"
+        );
+    }
+
+    #[test]
+    fn an_id_began_inside_each_span_that_began_before_it() {
+        const DAY: i64 = 24 * HOUR_MS;
+        // Noon on Wednesday the 16th of December 2026.
+        let now = contract::now_ms() + 2 * DAY;
+        let spans = |began: i64| {
+            ["hour", "today", "week", "month", "year"].map(|span| inside(began, now, span))
+        };
+        assert_eq!(
+            [
+                spans(now - HOUR_MS / 2),
+                spans(now - HOUR_MS),
+                spans(now - 2 * DAY),
+                spans(now - 3 * DAY),
+                spans(now - 16 * DAY),
+                spans(now + DAY),
+            ],
+            [
+                [true, true, true, true, false],
+                [false, true, true, true, false],
+                [false, false, true, true, false],
+                [false, false, false, true, false],
+                [false, false, false, false, false],
+                [true, true, true, true, false],
+            ],
+            "half an hour ago, an hour ago, Monday, Sunday, the 30th of November and \
+             tomorrow, against the hour, the day, the week from Monday, the month and no span"
+        );
     }
 
     // What every row is made knowing of a session's day was read out of

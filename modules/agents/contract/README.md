@@ -751,6 +751,22 @@ On a cell's page as the daemon makes it today:
   network's page, below), each of its spans says "none" as that sum
   does, and Its Runs with them. The row says what its Today does, and Its Runs
   says "none" only beside a Today that was read.
+- A cell is its address, and the watch keeps its books by pi's id for a
+  session. Where an earlier id held the cell's address, each span its
+  id began inside says a floor, "$16+", and "…" where the id spent
+  under a cent, with a drawer of its own (Peek, `verb:details`, after
+  Copy) whose one fact says that what a cell spent before its session
+  began isn't counted; its row in a list and its drawer's Spent Today
+  say the same floor. A span that began after the id did says the
+  amount. An earlier id is known only so: the cell is on a quest whose
+  id ends in its address, pi's id opens with the instant it was made
+  (a UUID of version 7), and the day in the quest's id is before that
+  instant's day, in UTC and where Joel is alike. An id begun on the
+  quest's own day is taken as the address's first. The spans are the
+  watch's: its last sixty minutes, today, the week from Monday and the
+  month, each where Joel is.
+- Among its identifying facts the quest's id is named Quest Id
+  (`quest-id`), so no page says Quest twice.
 - Standing's bar, and Context's, is the share of its context that is
   full, from nothing to one, and warns from four fifths, whatever the
   cell's standing wears.
@@ -822,7 +838,11 @@ says it still runs, its book doesn't say it names the month's
 spenders, it says no read of every log yet, that read isn't of the
 last 15 minutes; then, where such a cell is unread on another machine,
 that it vouches only for cells on its own. A cell it names with no
-figure over the span is counted and has no cause to say. With no
+figure over the span is counted and has no cause to say. A sum over a
+cell whose span is a floor on its own page, an earlier id having held
+its address, is a floor too, and its fact ends by saying that what a
+cell spent before its session began isn't counted; where every cell is
+read that is all it says. With no
 collection read, or one that read no day, each sum says "…" whatever
 figures the file holds, and the fact says the spend watch has no
 reading now; a page of no cells says none over every span all the same.
