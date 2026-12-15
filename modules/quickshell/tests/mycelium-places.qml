@@ -634,13 +634,11 @@ ShellRoot {
             ["$612 today \u00b7 as usual \u00b7 Week 84%", true, true]);
         // Start New Work is served its step alone and this launcher lends no row for it,
         // so it's left with no act: a line, as any served row with none is, where it alone
-        // wore its hue and Return on it shut the launcher. AI Spend still shows its drawer.
+        // wore its hue and Return on it shut the launcher.
         const start = named(rows, "Start New Work");
         Expect.same("one it holds no row for, left with no act, is a line whose Return holds"
             + " still", [start.idle, start.still, start.stillWhy, typeof start.run, !start.verbs],
             [true, true, "nothing more here", "undefined", true]);
-        Expect.same("and one left with its drawer is no line", [spend.idle, spend.still],
-            [undefined, undefined]);
         Expect.same("Home's record, as the daemon says it",
             [places.summary.said, places.summary.waits, places.summary.side.length],
             ["1 answer \u00b7 3 of 12 moving \u00b7 $214 today", true, 3]);
@@ -822,8 +820,9 @@ ShellRoot {
             [traffic?.still, traffic?.stillWhy, typeof traffic?.run, footprint.still],
             [true, "nothing more here", "undefined", undefined]);
         const quest = named(named(rows, "Work").verbs(), "Quest");
-        Expect.same("a figure whose place the launcher holds none for copies",
-            [quest.figure, quest.watches === undefined], [true, true]);
+        Expect.same("a figure whose place the launcher holds none for copies, so it's no line",
+            [quest.figure, quest.watches === undefined, quest.idle, quest.still],
+            [true, true, undefined, undefined]);
         const repository = named(named(rows, "Work").verbs(), "Repository");
         Expect.same("one the launcher holds stands as served and steps into its own row's",
             [repository.key.startsWith("code:"), repository.side, names(repository.verbs())],

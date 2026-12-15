@@ -3,7 +3,8 @@
   (launcher/MyceliumPlaces.qml), run in Quickshell over a stand-in daemon serving the seam's own
   rows: the top is its eight parts in the daemon's order, with Home's record beside it and
   nothing else watched; a part of the launcher's own stands as the row Agents lends, saying what
-  the daemon serves of it, and one the launcher holds no row for steps nowhere; a place is
+  the daemon serves of it, and one the launcher holds no row for steps nowhere, a line whose
+  Return holds still where the step was its only act; a place is
   watched only once its step is held, and its rows fill the step as they come; a cell's Return
   is what Agents makes of its first act, its other acts are in reach of its row in the order
   served, and one Agents doesn't make is sent as served; the shell says he went; a cell's page

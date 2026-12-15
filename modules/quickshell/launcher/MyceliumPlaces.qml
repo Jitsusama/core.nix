@@ -687,16 +687,9 @@ Scope {
         if (how === "under")
             return stood(paged(ready.thing(row, key, Object.assign(stepping(to), cell)),
                 ready, row), row);
-        // A row with no act and nothing under it, as a part nothing reads yet (Footprint's
-        // Traffic saying "…"), is no act: its mark is as quiet as its neighbours' that hold
-        // more (Choice.qml's idle), where it alone wore its hue (B3QV1X, 2026-12-14). Its
-        // Return holds still, the launcher open and the cursor where it was, and the foot
-        // says there's nothing more: Return shut the launcher on a line he'd only come to
-        // read, as on any row with no act (B3QV1X, 2026-12-14).
-        const idle = first === null && typeof cell.verbs !== "function"
-            ? { idle: true, still: true, stillWhy: places.nothingMore } : {};
         if (how !== "door")
-            return stood(ready.thing(row, key, Object.assign(idle, ending(first, cell))), row);
+            return stood(ready.thing(row, key,
+                Object.assign(actless(first, cell), ending(first, cell))), row);
         const door = paged(ready.thing(row, key, Object.assign(stepping(to), cell, {
             lands: true,
             stays: true,
@@ -712,6 +705,17 @@ Scope {
         else if (door.returns === undefined)
             door.returns = returned(ready, row, key, to, cell.operands);
         return door;
+    }
+    // A row with no act and nothing under it, as a part nothing reads yet (Footprint's
+    // Traffic saying "…"), is no act: its mark is as quiet as its neighbours' that hold
+    // more (Choice.qml's idle), where it alone wore its hue (B3QV1X, 2026-12-14). Its
+    // Return holds still, the launcher open and the cursor where it was, and the foot
+    // says there's nothing more: Return shut the launcher on a line he'd only come to
+    // read, as on any row with no act (B3QV1X, 2026-12-14). `first` is its first act, null
+    // for none, and `fields` what it is given beside the served row.
+    function actless(first, fields) {
+        return first === null && typeof fields.verbs !== "function"
+            ? { idle: true, still: true, stillWhy: places.nothingMore } : {};
     }
     // What a row's Return ends is its act's to ask for, as on the act's own row: whether a
     // Return ends something is read from the act a row returns, never from a row holding
@@ -832,11 +836,15 @@ Scope {
     function lentRow(ready, row, key, ours) {
         const lend = () => typeof lent === "function" ? lent(ours, row) ?? null : null;
         const own = lend();
-        // While the launcher holds none, the row as served without its step.
-        if (own === null)
-            return ready.thing(Object.assign({}, row, {
-                acts: ready.actsOf(row).filter(one => one.step !== "rows")
-            }), key, {});
+        // While the launcher holds none, the row as served without its step. One the step
+        // was all of is left with no act, so it's a line as any served row with none is
+        // (actless): made as served it alone wore its hue on its page, and Return on it
+        // shut the launcher (B3QV1X, 2026-12-15).
+        if (own === null) {
+            const left = ready.actsOf(row).filter(one => one.step !== "rows");
+            return ready.thing(Object.assign({}, row, { acts: left }), key,
+                actless(left[0] ?? null, {}));
+        }
         // One thing of a collection's, as a cell's quest, stands as served and holds what
         // its own row holds, read as it's asked for: that row is made again as its thing
         // moves, a quest's session parking, which this place isn't told.
