@@ -218,12 +218,12 @@ fn leaves(machine: &Shared<Memory>, key: u64, at: &str) {
     machine.lock().joins.leaves(key, "skiff", at);
 }
 
-// The protocol owner's ruling of 14 December 2026: no node hears a
-// hosted conversation begin, so nothing of a start is its to say;
-// what only the node knows of one is its count of the joins said
-// to it. The host that holds a conversation asks of it by its id
-// and is answered that count, with the hold the host runs in, on a
-// connection of its own or on the one that holds a presence.
+// No node hears a hosted conversation begin, so nothing of a start
+// is its to say; what only the node knows of one is its count of
+// the joins said to it. The host that holds a conversation asks of
+// it by its id and is answered that count, with the hold the host
+// runs in, on a connection of its own or on the one that holds a
+// presence.
 #[tokio::test]
 async fn a_pi_host_is_told_how_many_are_joined_to_a_conversation_it_holds() {
     let dir = tempfile::tempdir().expect("a temporary folder");
