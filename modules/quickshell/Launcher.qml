@@ -11115,8 +11115,13 @@ Scope {
         // opening has wait on its first frame, each given a turn of its
         // own until that one has run, so the opening's own wait is told
         // of its frame a turn later, as a turn with no room has it, and a
-        // check reads what its line says then. Only a shell that reports
-        // takes it.
+        // check reads what its line says then. That one holds its turn
+        // two milliseconds by the shell's clock first, as a loaded turn
+        // holds what it runs: where the shell's own thread draws, the
+        // swap's time is kept once this turn's handlers are done, and a
+        // time kept under half a millisecond after the hearing rounds to
+        // none, which hid the fault from the case (2026-12-15). Only a
+        // shell that reports takes it.
         function frameWorkTried(road: string): void {
             if (!Options.reports) {
                 console.info("launcher: frameWorkTried refused, as this shell doesn't report");
@@ -11125,6 +11130,10 @@ Scope {
             if (road === "opening") {
                 root.afterFramesAlone = true;
                 root.afterFrames = root.afterFrames.concat([() => {
+                    const from = KeyTimes.now();
+                    let spun = 0;
+                    while (KeyTimes.now() - from < 2)
+                        spun += 1;
                     root.afterFramesAlone = false;
                     Report.say("one waited ahead of an opening's frame");
                 }]);

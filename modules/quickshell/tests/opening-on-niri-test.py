@@ -3707,7 +3707,9 @@ def test_an_opening_told_of_its_frame_a_turn_later_says_its_drawing_apart(shell:
     on the shell's own thread, which keeps the swap's time after the shell's handler heard it,
     so read a turn later the time kept made the hearing come before the swap. The shell has
     one wait ahead of the opening's own and gives each a turn of its own, so the opening is
-    told a turn later on every run and no load is waited for.
+    told a turn later on every run and no load is waited for; that wait holds its turn two
+    milliseconds, since a swap kept a fifth of a millisecond after it was heard rounded to
+    none and said its split under the old rule too.
     """
     shell.unshared()
     shell.launcher_until(lambda shown: shown.get("kept"))
