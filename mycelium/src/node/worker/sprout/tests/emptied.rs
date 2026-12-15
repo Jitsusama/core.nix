@@ -112,14 +112,14 @@ async fn a_lane_in_its_askers_tree_on_a_machine_being_emptied_is_refused_with_wh
         .await
         .expect_err("a lane in the asker's tree begins nowhere while skiff is emptied");
     assert!(
-        refused.starts_with("skiff is being emptied and 5e551011's tree is here alone"),
+        refused.starts_with(
+            "skiff is being emptied and 5e551011's tree is on it alone, so nothing sprouts in "
+        ),
         "it says why nothing begins: {refused}"
     );
     assert!(
         refused.ends_with(
-            "sprout it with no repository (--in none), which begins on a machine beside \
-             skiff, or on one by name with a zone (--on MACHINE --zone ZONE), or ask again \
-             once its own session has moved"
+            ": sprout with no repository (--in none), or ask again once its session has moved"
         ),
         "it ends on what its asker can do: {refused}"
     );
@@ -151,9 +151,12 @@ async fn a_lane_that_names_the_machine_being_emptied_is_refused_and_never_moved(
     let refused = sprouts(&skiff, asked)
         .await
         .expect_err("a lane that names skiff begins nowhere while it is emptied");
-    assert!(
-        refused.starts_with("skiff is being emptied, so 5e551011 sprouts nothing on it by name"),
-        "it says the machine named takes nothing: {refused}"
+    assert_eq!(
+        refused,
+        "skiff is being emptied, so 5e551011 sprouts nothing on it by name: name no machine \
+         and no repository (--in none), or a machine beside it with a zone (--on MACHINE \
+         --zone ZONE)",
+        "it says the machine named takes nothing, and what to do"
     );
     assert!(
         tern.lock().expect("what tern was asked").is_empty(),
@@ -182,10 +185,10 @@ async fn a_strict_holds_lane_on_a_machine_being_emptied_is_refused_until_it_has_
         .expect_err("a strict hold's lane begins nowhere while skiff is emptied");
     assert!(
         refused.ends_with(
-            "so its lane would be strict, which no machine beside skiff begins, and skiff is \
-             being emptied: 5e551011 sprouts nothing until its own session has moved"
+            "so its lane would be strict, which no machine beside skiff begins, and that one \
+             is being emptied: ask again once 5e551011's session has moved"
         ),
-        "it says the hold sprouts nothing until it has moved: {refused}"
+        "it says to ask again once the hold's session has moved: {refused}"
     );
     assert!(
         tern.lock().expect("what tern was asked").is_empty(),
@@ -213,8 +216,8 @@ async fn a_lane_no_cloud_machine_beside_takes_is_refused_and_asks_nothing() {
         .expect_err("no cloud machine a sprout may name is beside skiff");
     assert_eq!(
         refused,
-        "skiff is being emptied and no machine beside it that a sprout here may name takes \
-         a lane now, so 5e551011 sprouts nothing: ask again once one does, or once its own \
+        "skiff is being emptied and no machine beside it that a sprout on it may name takes \
+         a lane now, so 5e551011 sprouts nothing: ask again once one does, or once its \
          session has moved",
         "it says no machine beside takes the lane, and what to do"
     );
