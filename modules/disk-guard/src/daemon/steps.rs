@@ -530,19 +530,23 @@ impl Guard {
             return;
         }
         let watching = Request::Watching { paths };
-        let heard = crate::socket::ask(socket, &watching, HEARTBEAT_TIMEOUT);
-        self.system_heard = heard.is_ok();
-        self.collected_on = match heard {
-            Ok(Reply::Collects(held)) => self.collects_on(&held),
-            _ => BTreeSet::new(),
-        };
+        self.heard(crate::socket::ask(socket, &watching, HEARTBEAT_TIMEOUT));
     }
 
-    /// The disks of the paths the machine's guard answers that it
-    /// collects on, each looked up through the step's one door.
-    pub(super) fn collects_on(&self, held: &[PathBuf]) -> BTreeSet<u64> {
-        let on = |path: &PathBuf| self.lies(path).ok();
-        held.iter().filter_map(on).collect()
+    /// Takes what the machine's guard answered a heartbeat: whether
+    /// it answered, and the disks of the paths it collects on, each
+    /// looked up through the step's one door. A path whose lookup
+    /// fails is on no disk the guard knows, and is left out with
+    /// nothing said.
+    pub(super) fn heard(&mut self, heard: io::Result<Reply>) {
+        self.system_heard = heard.is_ok();
+        self.collected_on = match heard {
+            Ok(Reply::Collects(held)) => {
+                let on = |path: &PathBuf| self.lies(path).ok();
+                held.iter().filter_map(on).collect()
+            }
+            _ => BTreeSet::new(),
+        };
     }
 }
 

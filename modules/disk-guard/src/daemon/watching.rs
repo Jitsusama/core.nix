@@ -285,6 +285,8 @@ mod tests {
     use crate::daemon::tests::{looks_of, watched_at};
     use crate::daemon::unmeasured::Missing;
     use crate::pool::pool;
+    use crate::socket::Reply;
+    use std::collections::BTreeSet;
     use std::fs;
     use std::io;
     use std::os::unix::fs::symlink;
@@ -500,7 +502,16 @@ mod tests {
         // What the machine's guard answers a heartbeat it collects
         // on, handed over with no socket between: asked through
         // one, the answer had to come inside the heartbeat's wait.
-        let collected = guard.collects_on(&[home.path().to_owned()]);
+        // A path whose lookup fails is on no disk, and left out.
+        let gone = home.path().join("gone");
+        guard.heard(Ok(Reply::Collects(vec![
+            home.path().to_owned(),
+            gone.clone(),
+        ])));
+        let collected = (guard.system_heard, guard.collected_on.clone());
+        let answered = took();
+        guard.heard(Err(io::Error::other("nobody answers")));
+        let silent = (guard.system_heard, guard.collected_on.clone());
         let held = |folders: &[&Path]| -> Vec<(PathBuf, bool)> {
             let held = |folder: &&Path| (folder.to_path_buf(), true);
             folders.iter().map(held).collect()
@@ -509,18 +520,28 @@ mod tests {
         let resting = [state.as_path(), home];
         let resting = &resting[..if cfg!(target_os = "linux") { 2 } else { 0 }];
         assert_eq!(
-            (alone, probed, systems, took(), collected.len()),
+            (alone, probed, systems, answered, took()),
             (
                 held(&[&store, &store, home, &store]),
                 held(resting),
                 held(&[&store, &store]),
-                held(&[home]),
-                1
+                held(&[home, &gone]),
+                Vec::new()
             ),
             "a look for the store's disk, for the disk a collecting pass is asked \
              for, for a resting pass's disks or for one the machine's guard \
              collects on wasn't made, or was made with the step held as out by \
-             nothing; or the home the machine collects on was read as on no disk"
+             nothing; or an answer that failed was looked up"
+        );
+        assert_eq!(
+            (collected, silent),
+            (
+                (true, BTreeSet::from([pool(home).unwrap()])),
+                (false, BTreeSet::new())
+            ),
+            "the machine's guard wasn't read as heard, or as collecting on the \
+             home's disk and on that alone, a path that can't be looked up being \
+             on none; or one that didn't answer was read as heard or as collecting"
         );
     }
 
