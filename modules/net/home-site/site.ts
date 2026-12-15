@@ -18,7 +18,7 @@ import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { said, tell } from "../../local-sites/kit/status.ts";
 import { minus, Walk } from "../../local-sites/kit/walk.ts";
 import { outline, UNTOLD } from "./draw.ts";
-import { Heard } from "./heard.ts";
+import { Away, Heard } from "./heard.ts";
 import { type House, houseOf } from "./model.ts";
 import { agesAgain, element, write } from "./page.ts";
 import { fragmentOf, namedBy } from "./words.ts";
@@ -42,6 +42,8 @@ let copied = "";
 let walks = 0;
 // What the watch couldn't read, said until net's records come whole again.
 const heard = new Heard();
+// How the watch of the consoles away stands, and what it couldn't read.
+const away = new Away();
 
 /**
  * Whether the house holds no device the page draws, as in net's first minute, when it tells
@@ -62,7 +64,7 @@ function sayWhen(): void {
   }
   const unread = house === undefined || house.unread === 0 ? "" : unreadSaid(house.unread);
   const live = standing.state === "live" ? READS : "";
-  const words = [said(standing), live, unread, heard.said(), copied];
+  const words = [said(standing), live, unread, heard.said(), away.said(), copied];
   tell(asof, words.filter(Boolean).join(" "), standing.state);
 }
 
@@ -110,13 +112,18 @@ let landing = location.hash;
 
 /**
  * Opens the device the address names, the first time the house holds a device after it
- * changed, answering whether it did; a round that tells none leaves the address to try again.
+ * changed, answering whether it did; a round that tells none leaves the address to try again,
+ * as does one naming nothing before the consoles away have been told, since they come on a
+ * watch of their own and the address may name one.
  */
 function land(): boolean {
   if (house === undefined || landing === "" || house.places.length === 0) {
     return false;
   }
   const device = namedBy(house, landing);
+  if (device === undefined && !away.told()) {
+    return false;
+  }
   landing = "";
   if (device !== undefined && house.places.some((each) => each.id === device.id)) {
     walk.path = [device.id];
@@ -245,33 +252,38 @@ addEventListener("hashchange", () => {
 
 // ---- What's watched. ----
 
-// The devices as net last told them, and whether the watch of the consoles off the network
-// stands live: what that watch holds is drawn only while it does, since a console it last
-// held away may have been switched on since, and the foot counts only the devices' watch.
+// The devices as net last told them. The consoles off the network are drawn as `away` says,
+// only while their watch is live and told whole since, and the foot counts only the devices'
+// watch in how the page stands, saying of the consoles away only that they aren't shown.
 let devices: Held | undefined;
-let awayLive = false;
 
 /** The house again from what both watches hold, drawn. */
 function told(): void {
   if (devices === undefined) {
     return;
   }
-  house = houseOf(devices.all(), awayLive ? awayWatch.held.all() : []);
+  house = houseOf(devices.all(), away.now(awayWatch.held.all()));
   draw();
 }
 
 const awayWatch = follow(
   { feed: "net", kind: "away" },
   {
-    moved: told,
+    moved: (_held: Held, change: Moved) => {
+      away.moved(change.whole);
+      told();
+    },
     stands: (stood) => {
-      if ((stood.state === "live") !== awayLive) {
-        awayLive = stood.state === "live";
+      if (away.stands(stood)) {
         told();
+      } else {
+        sayWhen();
       }
     },
-    // A console away the page couldn't read is left out; the devices' watch says what it can't.
-    problem: () => undefined,
+    problem: (what) => {
+      away.heard.problem(what);
+      sayWhen();
+    },
   },
 );
 

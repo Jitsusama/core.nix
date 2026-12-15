@@ -62,8 +62,8 @@ that can't be read, or that it answers with no list in it, ends the run at
 - **It leaves at most one carry in doubt.** A carry not read back whole
   stops the run, which says which session and ends 1.
 - **It takes neither machine on trust.** Both must be ready and say
-  `arrives_fenced`, and the landing one must lack nothing a session needs,
-  read again before each session.
+  `arrives_fenced`, and the landing one must carry no taint whose effect is
+  `never` and lack nothing a session needs, read again before each session.
 - **It stops, ends and unmarks no machine, and looks at no tree.** A tree
   of no living session may hold work that was never pushed, so a machine it
   emptied of sessions is not thereby safe to delete.

@@ -54,8 +54,11 @@ function napping(machine, id, address) {
 
 // The desk as niri and the windows daemon tell of it, laid on the shell's
 // `sessions` and on niri's stand-in `niri`: each window a terminal's one,
-// given as [id, pid, order], `order` greater the later he used it.
+// given as [id, pid, order], `order` greater the later he used it. His
+// keys are laid as heard of and long still, since nothing heard of them
+// is raised over nothing.
 function desk(sessions, niri, given) {
+    sessions.keysTouch = { inUse: false, came: 1, went: 2 };
     const kept = Object.create(null);
     const listed = Object.create(null);
     for (const [id, pid, order] of given) {

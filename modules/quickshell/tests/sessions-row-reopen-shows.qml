@@ -114,13 +114,16 @@ ShellRoot {
     }
     // What came of the last press: the windows raised, the programs
     // begun, the journal's lines, the shows the address was asked, and
-    // the sessions still due an ostiole.
+    // the sessions still due an ostiole. A raise's line is read without
+    // its count of how long his keys were still, and with any other
+    // word of them whole, so one raised on another fails its step.
+    readonly property var longStill: /: his keys still since \d+ ms before the press$/
     function came() {
         return { raised: Niri.acts.slice(pressed.acts).filter(act => act.FocusWindow)
                 .map(act => act.FocusWindow.id),
             begun: Niri.spawns.slice(pressed.spawns).map(root.opens),
-            said: Report.said.slice(pressed.said), shows: at.shows.slice(pressed.shows),
-            due: Object.keys(Sessions.rowsDue) };
+            said: Report.said.slice(pressed.said).map(line => line.replace(longStill, "")),
+            shows: at.shows.slice(pressed.shows), due: Object.keys(Sessions.rowsDue) };
     }
     function resumed(id) {
         return `resumed session ${id} without a window`;
@@ -185,14 +188,14 @@ ShellRoot {
     }
     // Lays the press of the one due as `id` as made five seconds ago, so
     // no clock is waited on for a key that comes now to read as since
-    // it; and his keys as still and never used, as each such step ends.
+    // it; and his keys as heard of and long still, as each such step ends.
     function pressedAgo(id) {
         Sessions.rowsDue = Object.assign(Object.create(null), Sessions.rowsDue, { [id]:
             Object.assign({}, Sessions.rowsDue[id], { at: Date.now() - 5000 }) });
     }
     function keysStill() {
         Sessions.keysInUse = false;
-        Sessions.keysTouch = { inUse: false, came: 0, went: 0 };
+        Sessions.keysTouch = { inUse: false, came: 1, went: 2 };
     }
 
     // Each Reopen in turn: `sets` lays what it stands on, `then` runs

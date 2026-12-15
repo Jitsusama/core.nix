@@ -1,11 +1,13 @@
 # The lines the shell itself must write of a Go To's ends, reports on or off,
-# each without the "sessions: " it opens with and each whole but the one that
-# ends in how long a late window took, a start by the space and three dots
-# it ends in (modules/quickshell/tests/sessions-wrote.sh): what the two Go To
+# each without the "sessions: " it opens with and each whole but those that
+# end in a time, how long a late window took or how long his keys were still
+# at a raise, each a start by the space and three dots it ends in
+# (modules/quickshell/tests/sessions-wrote.sh): what the two Go To
 # checks hand their builder (checks/sessions.nix, goToCaseHeard), kept apart
 # so that file stays under its length.
 let
   moved = "the focus moved since the press";
+  still = "his keys still since ...";
 in
 {
   # A window left where it opened: one that came too late, and two after his
@@ -20,9 +22,9 @@ in
   # shown in an ostiole that runs is said as a row's Reopen is, by the road
   # the two share (Sessions.rowShown), its act named last.
   ostiole = [
-    "showed TURNSHOWN in the ostiole in window 51 and raised it, for his Go To"
+    "showed TURNSHOWN in the ostiole in window 51 and raised it, for his Go To: ${still}"
     "Go To asked nothing more of TURNSHOWN: an ostiole is still being asked to show it"
-    "showed LATELYSHOWN in the ostiole in window 50 and raised it, for his Go To"
+    "showed LATELYSHOWN in the ostiole in window 50 and raised it, for his Go To: ${still}"
     "found LATELYSHOWN in the ostiole in window 50 and left it where it is, for his Go To: ${moved}"
     "showed HELDNONE in no ostiole, for his Go To: the ostiole of process 9002 said no-answer"
     "showed HUNGNEVER in no ostiole, for his Go To: those open were never listed"

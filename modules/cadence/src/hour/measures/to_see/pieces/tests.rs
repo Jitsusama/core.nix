@@ -297,7 +297,9 @@ fn looked(mut known: Known, reached: &[(&str, i64)], by: &str, opened: i64) -> K
     known.opened = vec![Opened {
         by: by.to_owned(),
         at: at(opened),
-        look: "a (opened, by its openedAt)".to_owned(),
+        look: "a".to_owned(),
+        state: "opened".to_owned(),
+        field: "openedAt",
     }];
     known
 }
@@ -403,17 +405,39 @@ fn a_landing_seen_ends_the_run_and_no_mend_after_brings_back_what_it_cut_off() {
         "the landings after one he has seen didn't each count"
     );
     let at = |hours: i64| TEN / 1000 + hours * 3600;
+    let ended = ended_seen(&landed, &known);
     assert_eq!(
-        ended_seen(&landed, &known),
-        [format!(
+        ended,
+        [Seen {
+            change: "core.nix#4".to_owned(),
+            by: "WRITER1".to_owned(),
+            reached: at(3),
+            look: known.opened[0].clone(),
+        }],
+        "the landing that ended the run by his having seen it wasn't given with when it \
+         reached him and the look that saw it, or an older one he has seen was given too"
+    );
+    assert_eq!(
+        ended[0].journal(),
+        format!(
             "core.nix#4 by WRITER1 is read as seen and ends that session's run: it reached \
              his machine at {} and he opened the look a (opened, by its openedAt) at {}, \
              in seconds",
             at(3),
             at(4)
-        )],
-        "the landing that ended the run by his having seen it wasn't said with when it \
-         reached him and the look that saw it, or an older one he has seen was said too"
+        ),
+        "the hour's journal didn't say a landing read as seen with each time as the \
+         journals it was read from give it"
+    );
+    // A look's id is any session's to write, and the journal's line is
+    // one line.
+    let mut forged = ended[0].clone();
+    forged.look.look = "b\ncadence: c".to_owned();
+    assert!(
+        forged.journal().contains("the look b?cadence??c (opened"),
+        "the hour's journal said a look's id as its file gives it, not as one short \
+         word of one line: {}",
+        forged.journal()
     );
     // A page that said what it gave him, on his machine before the look.
     let mut worded = landed.to_vec();
