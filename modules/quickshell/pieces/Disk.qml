@@ -369,6 +369,29 @@ Piece {
             : `had ${shown(unseen.free)} free ${duration(lasted)} ago`);
     }
 
+    // What the Disks place says of each disk the guards watch (Machine.qml),
+    // asked here so the place and the row say one thing of a disk.
+    // The room of `disk`, beside it.
+    function roomOf(disk) {
+        return `${shown(disk.free)} free`;
+    }
+    // The side of a short disk's row: its room and what the guard is doing
+    // about it (`doing`), or the band it's in where the place has no words
+    // for that.
+    function sideOf(disk, doing) {
+        return `${roomOf(disk)} \u00b7 ${doing ?? banded(disk.band)}`;
+    }
+    // How many seconds until `disk` is full at its fill's trend, 0 where
+    // its guard gives none.
+    function fullIn(disk) {
+        return typeof disk.full_at === "number" ? disk.full_at - Date.now() / 1000 : 0;
+    }
+    // The place's headline for the disk that speaks for the rest, in the
+    // place's own words, which `says` fills by the phrase's name.
+    function headOf(disk, says) {
+        return says("head", { free: shown(disk.free), mount: disk.path });
+    }
+
     // The time, in wall seconds, for what counts how long a disk has
     // gone unmeasured. It is read again as a status is told and as the
     // minute's clock turns, and what reads it is worked out again with
