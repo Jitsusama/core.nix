@@ -107,10 +107,12 @@ fn thermostat_side(place: &Place, device: &Device, words: &Words) -> Vec<Value> 
     let Some(thermostat) = &device.thermostat else {
         return Vec::new();
     };
-    let doing = thermostat.running.as_deref().map(|running| match running {
-        "idle" => words.said(thing, "resting", &[]),
-        other => words.said(thing, other, &[]),
-    });
+    // Said by the word the thermostat runs by, idle, heating or cooling,
+    // each a phrase of the launcher's words.
+    let doing = thermostat
+        .running
+        .as_deref()
+        .map(|running| words.said(thing, running, &[]));
     [
         thermostat
             .temperature_c

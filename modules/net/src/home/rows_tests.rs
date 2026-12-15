@@ -116,7 +116,7 @@ fn a_devices_row_says_what_it_does_now_and_when_it_was_read() {
         json!([
             {"label": "Temperature", "value": "21.9 °C"},
             {"label": "Humidity", "value": "47% humidity"},
-            {"label": "Bedroom", "value": "20.5 °C, empty"},
+            {"label": "Bedroom", "value": "20.5 °C, nobody there"},
             {"label": "Address", "value": "10.0.0.30"},
         ]),
         "the thermostat's drawer didn't hold its figures"
