@@ -246,7 +246,9 @@ impl Bound {
     /// window is opening the cell its portal was begun on, where
     /// `named` is an address as a door takes one, in capitals as a
     /// node says one: it shows nothing of that cell yet, and may
-    /// wait for it. Begun on a name or on none, it says none.
+    /// wait for it. A name of one plain word reads as an address
+    /// and is said so too; begun on any other, or on none, it
+    /// says none.
     #[must_use]
     pub fn begun_on(mut self, named: Option<&str>) -> Self {
         if let Some(address) = named.filter(|named| door::names_a_cell(named)) {
