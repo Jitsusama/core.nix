@@ -135,6 +135,27 @@ fn a_tie_of_more_openers_than_the_line_names_counts_the_rest_and_keeps_each_apar
         "a tie of more openers than the line names named them all, or didn't count \
          the rest, or ran one opener's words into the next's"
     );
+    // One more than it names is counted as one, and as many as it
+    // names leaves none to count.
+    assert_eq!(
+        [said(&each[..4]), said(&each[..3])],
+        [
+            format!(
+                "4, no one opener given by the most of them: 4 openers are each given by \
+                 1 of them (a list and no name, first by the look b of GATE01; a number \
+                 and no name, first by the look c of GATE01; a record and no name, first \
+                 by the look d of GATE01; and 1 more){ENDS}"
+            ),
+            format!(
+                "3, no one opener given by the most of them: 3 openers are each given by \
+                 1 of them (a number and no name, first by the look c of GATE01; a record \
+                 and no name, first by the look d of GATE01; z, first by the look e of \
+                 GATE01){ENDS}"
+            ),
+        ],
+        "a tie of one opener more than the line names didn't count the one, or a \
+         tie of as many as it names counted some as left out"
+    );
 }
 
 #[test]

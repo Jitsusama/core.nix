@@ -137,17 +137,16 @@ fn main_read(core: &Path, now: i64) -> Result<Main, String> {
 /// harness's own, "keeps the time the launcher opened it beside the
 /// stamp" in this repository's
 /// harness/tests/lib/mesh/looks/leaving.test.ts, since no case of
-/// cadence's could), so a look that stands opened
-/// is read by the earlier of the two: the launcher's where it opened
-/// the look, the stamp where a session did. A look that only shows
-/// the
-/// clock resolves as seen first, writing its own time over the
-/// launcher's, so it never gets an `openedAt` (`leaveSeenLooks`, then
+/// cadence's could), so a look that stands opened is read by the
+/// earlier of the two: the launcher's where it opened the look, the
+/// stamp where a session did. A look that only shows the clock
+/// resolves as seen first, writing its own time over the launcher's,
+/// so it never gets an `openedAt` (`leaveSeenLooks`, then
 /// `stampOpenedLooks`) and is read by when it was resolved; until the
 /// clock does, it stands opened with the launcher's time alone and is
 /// read by that, so its time moves later between two hours. That
-/// time, and an answered look's
-/// `openedAt`, are the clock's and not the launcher's: a minute late at
+/// time, and an answered look's `openedAt`, are the clock's and not
+/// the launcher's: a minute late at
 /// most while a session of his runs to tick it, and as late as the
 /// next session's first tick where none does, as across a restart. A
 /// look of those two kinds opened before a change reached him can so
