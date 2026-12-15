@@ -120,9 +120,10 @@ pub struct Signs<'a> {
     /// Whether Joel has stopped agents starting sessions, as the node
     /// says while it answers (`starts_stopped::said`).
     pub starts_stopped: Option<bool>,
-    /// Whether the node's watch of its sessions has answered with its
-    /// records and stands: until then its cells are an empty list or
-    /// its last, and no reading of now.
+    /// Whether the node's list of sessions counts as read: its watch
+    /// has answered with its records and stands, or the node is away
+    /// and the list read as that watch went (surveyed.rs). Otherwise
+    /// its cells are an empty list or its last, and no reading of now.
     pub cells_read: bool,
     /// The node's `carry` records of the last day, once its watch of
     /// them has answered with its records and while it stands.
