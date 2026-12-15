@@ -58,9 +58,11 @@ use crate::offer::Offer;
 use crate::room::{Limit, Room};
 
 mod fill;
+mod lends;
 mod said;
 mod saturation;
 use fill::{fills, tightest};
+use lends::cores_of;
 use said::LACK_SAID;
 pub use said::{ending_to, reasons_to, said, said_to};
 pub use saturation::Saturation;
@@ -2566,13 +2568,6 @@ pub(crate) fn cores_taken(machine: &Machine, now: jiff::Timestamp) -> Option<(u3
         said.max(busy.unwrap_or(0.0))
     };
     Some((cores, taken))
-}
-
-/// The cores work on `machine` may use: those it declares, else those
-/// it shows.
-fn cores_of(machine: &Machine) -> Option<u32> {
-    let declared = machine.declared.as_ref().and_then(|said| said.cores);
-    declared.or(machine.cpu.cores)
 }
 
 /// Whether `machine`, away now, could have `asked` of its cores free
