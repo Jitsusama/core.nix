@@ -181,6 +181,23 @@ fn the_house_is_a_line_each_saying_what_it_is_does_and_is_set_to() {
 }
 
 #[test]
+fn an_empty_house_says_so_and_how_a_device_joins_it_in_lines_that_end() {
+    let mut network = network();
+    for device in &mut network.devices {
+        device.thermostat = None;
+        device.television = None;
+    }
+    for (text, words) in set(|room| devices(&network, now(&network), &Pen::plain(), room)) {
+        assert!(
+            words.contains("No device in the house is known yet.")
+                && words.contains("A thermostat joins once paired, and a TV once it answers.")
+                && text.ends_with('\n'),
+            "the empty house wasn't said as two whole lines: {text:?}"
+        );
+    }
+}
+
+#[test]
 fn a_thermostat_shows_its_controls_then_the_house_then_its_place_on_the_network() {
     let network = network();
     let house = places(&network);

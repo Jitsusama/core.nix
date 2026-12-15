@@ -409,10 +409,12 @@ its controls first, then what it says now, then its entry on the network
 (`net devices NAME`); and each act is a leaf under it: `mode`, `heat`,
 `cool` and `read` for a thermostat, `press`, `apps` and `wake` for a TV,
 `pair` and `forget` for any HomeKit accessory. A setting typed with no
-value, or one too many, goes on whole, so what a thermostat takes says
-what's wrong. The acts once typed after `net devices NAME` are kept
-there unlisted, each refusing with the line to type to Home. Each
-control is declared
+value is told so with the line holding one, before the record is read;
+one too many the kit refuses. The acts once typed after `net devices
+NAME` are still taken there and handed to Home as typed, `thermostat`
+as Home's own setting words or a read, so no line typed before stops
+working; any other word after a name is one too many. Each control is
+declared
 rather than drawn by hand, `home::Control`: a choice with its words, or
 a number with its least, most, step and unit, and where it stands now,
 so the launcher and the page draw it alike from `net.home/1` and

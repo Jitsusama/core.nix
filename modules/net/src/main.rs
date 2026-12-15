@@ -108,12 +108,16 @@ fn run(context: &Context) -> Result<(), Failure> {
                 views::device(&network, device, now(), &context.out, context.room)
             })
         }
-        [
-            "devices" | "device",
-            name,
-            act @ ("thermostat" | "press" | "apps" | "wake" | "pair" | "forget"),
-            ..,
-        ] => Err(moved(name, act)),
+        // A device's act typed here before it moved to Home is Home's to
+        // do, as typed, so no line typed before stops working.
+        ["devices" | "device", name, act, rest @ ..] if commands::MOVED.contains(act) => {
+            run_home(context, &moved(name, act, rest))
+        }
+        ["devices" | "device", _, extra, ..] => {
+            Err(Failure::new(Exit::Usage, "net devices takes no more words")
+                .because(format!("{extra} is one too many"))
+                .try_this("net devices --help"))
+        }
         ["home", rest @ ..] => run_home(context, rest),
         _ => Err(unknown()),
     }
@@ -143,19 +147,21 @@ fn run_home(context: &Context, words: &[&str]) -> Result<(), Failure> {
             let network = record()?;
             homekit::thermostat(context, named(&network, name)?, &[])
         }
-        // What follows a setting goes on whole, so a value forgotten or one
-        // too many is refused by what a thermostat takes.
+        // A setting with no value is said so before the record is read; one
+        // value too many the kit refuses before here.
         [
             "devices" | "device",
             name,
             change @ ("mode" | "heat" | "cool"),
-            rest @ ..,
+        ] => Err(unvalued(name, change)),
+        [
+            "devices" | "device",
+            name,
+            change @ ("mode" | "heat" | "cool"),
+            value,
         ] => {
             let network = record()?;
-            let asked: Vec<&str> = std::iter::once(*change)
-                .chain(rest.iter().copied())
-                .collect();
-            homekit::thermostat(context, named(&network, name)?, &asked)
+            homekit::thermostat(context, named(&network, name)?, &[*change, *value])
         }
         ["devices" | "device", name, "press", key] => {
             let network = record()?;
@@ -205,14 +211,29 @@ fn outside(device: &Device) -> Failure {
     ))
 }
 
-/// Why an act once typed after `net devices NAME` is refused: it moved to
-/// Home, where the line to type now is.
-fn moved(name: &str, act: &str) -> Failure {
-    let typed = if act == "thermostat" { "read" } else { act };
-    Failure::new(Exit::Usage, format!("net devices NAME {act} moved to home"))
-        .because("a device's controls are Home's; the network keeps its links and addresses")
+/// Home's words for an act once typed after `net devices NAME`, so a line
+/// typed before does what it did: each act as it was but the thermostat,
+/// whose words after it are Home's own settings, or a read where none
+/// follow.
+fn moved<'a>(name: &'a str, act: &'a str, rest: &[&'a str]) -> Vec<&'a str> {
+    let mut words = vec!["devices", name];
+    match (act, rest) {
+        ("thermostat", []) => words.push("read"),
+        ("thermostat", _) => {}
+        _ => words.push(act),
+    }
+    words.extend_from_slice(rest);
+    words
+}
+
+/// What Home says to a thermostat's setting typed with no value, naming
+/// the line with one.
+fn unvalued(name: &str, change: &str) -> Failure {
+    let value = if change == "mode" { "auto" } else { "21" };
+    Failure::new(Exit::Usage, format!("{change} needs a value"))
+        .because("a thermostat is set to a mode, or a set point in degrees")
         .try_this(format!(
-            "home devices {} {typed}",
+            "home devices {} {change} {value}",
             terminal_kit::failure::shell_word(name)
         ))
 }

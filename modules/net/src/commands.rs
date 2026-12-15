@@ -49,11 +49,15 @@ pub fn help() -> Help {
 /// Every device, and one by its name: a collection answering to its
 /// singular too, as eero's are.
 fn devices() -> Help {
-    let listed = Help::new("devices", "every device, or one in full")
+    Help::new("devices", "every device, or one in full")
         .alias("device")
         .argument(
             "<name>",
             "a device's name, in any case, one of its addresses, or its id",
+        )
+        .argument(
+            "[act...]",
+            "an act once typed here, done by home as typed: home devices --help",
         )
         .example(
             "net devices",
@@ -70,25 +74,12 @@ fn devices() -> Help {
             Exit::Unavailable,
             "there's no record of the home network yet, or the device is off it",
         )
-        .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set");
-    MOVED.into_iter().map(moved).fold(listed, Help::subcommand)
+        .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }
 
-/// The acts once typed after `net devices NAME`, now Home's.
-const MOVED: [&str; 6] = ["thermostat", "press", "apps", "wake", "pair", "forget"];
-
-/// An act moved to Home, kept unlisted so a line typed before is told
-/// where it went rather than that its word is one too many.
-fn moved(act: &str) -> Help {
-    Help::new(
-        act,
-        "moved to home devices NAME, where the house's acts are",
-    )
-    .argument("[words...]", "read by nothing, since the act is Home's now")
-    .exit(Exit::Usage, "always, naming the line to type to home")
-    .unlisted()
-    .never_done()
-}
+/// The acts once typed after `net devices NAME`, now Home's, which net
+/// still hands Home as typed, so no line typed before stops working.
+pub const MOVED: [&str; 6] = ["thermostat", "press", "apps", "wake", "pair", "forget"];
 
 /// Who fills this machine's uplink: its own sockets, not the network's.
 fn uplink() -> Help {
@@ -171,31 +162,54 @@ mod tests {
         }
     }
 
-    /// A line typed to `net devices NAME` before its act moved is walked
-    /// to net's body, which names the line to type to Home instead.
+    /// How the kit ends net started with `said`, before any record is
+    /// read: only a refusal can end there.
+    fn ended(said: &[&str]) -> (terminal_kit::Exit, String) {
+        let ending = terminal_kit::run(
+            &super::help(),
+            "0",
+            &terminal_kit::Environment::of([false; 3], &[]),
+            said.iter().map(|word| (*word).to_owned()).collect(),
+            crate::run,
+        );
+        (ending.exit, ending.stderr)
+    }
+
+    /// A line typed to `net devices NAME` before its act moved is handed
+    /// to Home as typed, so it does what it did; any other word after a
+    /// name is one too many, as it was.
     #[test]
-    fn an_act_typed_to_net_before_it_moved_says_where_it_went() {
-        let net = super::help();
-        for act in super::MOVED {
-            let args: Vec<String> = ["devices", "Living Room", act, "power"]
-                .into_iter()
-                .map(str::to_owned)
-                .collect();
-            let walked = tree::walk(&net, &args);
-            assert!(
-                walked.is_ok(),
-                "net devices NAME {act} is refused: {:?}",
-                walked.err()
+    fn an_act_typed_to_net_before_it_moved_is_done_by_home_as_typed() {
+        for (act, rest, handed) in [
+            ("thermostat", &[][..], &["read"][..]),
+            ("thermostat", &["heat", "21"], &["heat", "21"]),
+            ("press", &["power"], &["press", "power"]),
+            ("apps", &["open", "Netflix"], &["apps", "open", "Netflix"]),
+            ("wake", &[], &["wake"]),
+            ("pair", &[], &["pair"]),
+            ("forget", &["here"], &["forget", "here"]),
+        ] {
+            let mut typed = vec!["devices", "Living Room"];
+            typed.extend_from_slice(handed);
+            assert_eq!(
+                crate::moved("Living Room", act, rest),
+                typed,
+                "net devices NAME {act} wasn't handed to Home as typed"
             );
         }
-        let said = crate::moved("Living Room", "thermostat");
-        assert_eq!(
-            (said.what.as_str(), said.then.as_deref()),
-            (
-                "net devices NAME thermostat moved to home",
-                Some("home devices 'Living Room' read")
-            ),
-            "the old thermostat line wasn't sent to Home's read"
+        let (exit, said) = ended(&["devices", "Hall", "thermostat", "heat"]);
+        assert!(
+            exit == terminal_kit::Exit::Usage
+                && said.contains("heat needs a value")
+                && said.contains("home devices Hall heat 21"),
+            "an old thermostat line wasn't handed through net's body to Home: {said}"
+        );
+        let (exit, said) = ended(&["devices", "Study", "ports"]);
+        assert!(
+            exit == terminal_kit::Exit::Usage
+                && said.contains("net devices takes no more words")
+                && said.contains("ports is one too many"),
+            "a word after a name that no act is wasn't said as one too many: {said}"
         );
     }
 }
