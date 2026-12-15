@@ -18,6 +18,13 @@ fn turning_to_the_gate() -> Opened {
     opened
 }
 
+/// What the line says of the rooms' end once that turn is over.
+const ENDED: [&str; 3] = [
+    "Rooms Link to Rooms ended",
+    "waited for 3 times in 5 min, no more",
+    ":bd 2 unlists it",
+];
+
 #[test]
 fn a_buffer_turned_to_that_can_t_be_joined_is_turned_on_from_until_none_is_left() {
     let mut opened = turning_to_the_gate();
@@ -291,7 +298,8 @@ fn escape_as_a_window_turns_leaves_the_turn_and_the_window_stays_on_what_ended()
     assert_eq!(ended, None, "Escape as it turned ended the window");
     let on = opened.window.cell.address.clone();
     assert_eq!(on, "ROOMS1", "the cell it stays on");
-    notes(&opened, &["Rooms Link to Rooms ended", ":bd 2 unlists it"]);
+    // The line says what it would have over the gate.
+    notes(&opened, &ENDED);
     let mode = &opened.window.modes.mode;
     assert_eq!(*mode, Mode::Normal, "whose the keys are");
     // The gate's answer comes for an open he left: nothing opens.
@@ -303,6 +311,11 @@ fn escape_as_a_window_turns_leaves_the_turn_and_the_window_stays_on_what_ended()
     assert_eq!(ended, None, "a key after it ended the window");
     let typing = matches!(opened.window.modes.mode, Mode::Command(_));
     assert!(typing, "the key after Escape wasn't his");
+    // And what he types to the session that ended ends nothing.
+    let keys = [KeyCode::Esc, KeyCode::Char('i'), KeyCode::Char('x')];
+    let ended = keys.map(|key| opened.press(key, KeyModifiers::NONE));
+    assert_eq!(ended, [None, None, None], "typing to it ended the window");
+    assert_eq!(opened.asked(), [""; 0], "a key there asked the node");
 }
 
 // While a turn is held the window hears no key but Escape, as
@@ -321,7 +334,7 @@ fn a_turn_held_hears_no_key_but_escape_which_leaves_it_and_closes_nothing() {
     assert_eq!(opened.asked(), [""; 0], "a key in the hold asked the node");
     let ended = opened.press(KeyCode::Esc, KeyModifiers::NONE);
     assert_eq!(ended, None, "Escape in the hold ended the window");
-    notes(&opened, &["Rooms Link to Rooms ended", ":bd 2 unlists it"]);
+    notes(&opened, &ENDED);
     // The hold is over with the turn: no second on asks again.
     let later = Instant::now() + Duration::from_secs(2);
     assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
