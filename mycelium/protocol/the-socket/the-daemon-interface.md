@@ -1990,7 +1990,10 @@ leaves open here: a session not fifteen minutes old that runs in no
 hold is given the one a presence under its id first names. A
 session carried between two machines neither of which made the
 other is refused as another's still, as is one that asked a start
-from afar and was carried to the machine the start ran on. A link
+from afar and was carried to the machine the start ran on. A
+carry's line is kept as the carry is ordered, so a session that
+refused its carry and ended here since reads as carried still, to
+an ask made under its id from the machine the order named. A link
 says `entries_as` as it connects where it carries such an ask, since
 one older would hand it on as the person's; a link that doesn't say
 is handed none.
