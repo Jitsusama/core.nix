@@ -113,7 +113,7 @@ fn a_buffer_refused_before_the_session_ended_is_asked_for_anew_as_the_window_tur
 fn unanswered(opened: &Opened, address: &str) -> Told {
     let cell = cells::at(&opened.window.held, address).expect("it's held");
     let silent = Failure::new(Exit::Unavailable, SILENT_AT).because(REFUSED);
-    Told::Reach(Answered::Words(Box::new(cell), Err(silent)))
+    Told::Reach(Answered::Silent(Box::new(cell), silent))
 }
 
 /// What a node that isn't answering is said by, and why.

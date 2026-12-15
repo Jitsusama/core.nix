@@ -71,6 +71,7 @@ impl<Out: Write> Window<Out> {
             Answered::Held(started, holder) => self.held_by(&started, holder.as_deref()),
             Answered::Places(typed, back, found) => self.modes.places_found(&typed, back, found),
             Answered::Fit(typed, found) => self.modes.places_fit(&typed, found),
+            Answered::Silent(cell, silent) => self.answered(Answered::Words(cell, Err(silent)))?,
             Answered::Words(cell, words) => {
                 if self.opening.as_deref() != Some(&cell.address) {
                     // No cell he asked for: the one shown, where

@@ -196,6 +196,9 @@ pub enum Answered {
     Seen(String, Option<Value>),
     /// The words that join a cell, or why nothing joins it.
     Words(Box<Cell>, Result<Vec<String>, Failure>),
+    /// That the node said nothing of how a cell is joined, and why
+    /// no word came: no answer about the cell, as `Words` is.
+    Silent(Box<Cell>, Failure),
     /// Since when each of the cells asked of has needed Joel, or
     /// nothing where the node didn't say.
     Waited(Wants, Option<Waits>),
@@ -478,10 +481,10 @@ fn settled<Asked>(asks: &Receiver<Asked>, still: Duration) -> Option<Asked> {
 
 fn answered(reach: &Reach, asked: Asked) -> Answered {
     match asked {
-        Asked::Join(cell) => {
-            let words = reach.words(&cell);
-            Answered::Words(Box::new(cell), words)
-        }
+        Asked::Join(cell) => match reach.joins(&cell) {
+            Ok(words) => Answered::Words(Box::new(cell), words),
+            Err(silent) => Answered::Silent(Box::new(cell), silent),
+        },
         // Waits the node can't give stay unread, which the window says
         // in words where it would say them.
         Asked::Waits(wants) => {
@@ -662,6 +665,7 @@ mod tests {
             let said = match answered {
                 Answered::Seen(id, _) => format!("seen {id}"),
                 Answered::Words(cell, _) => format!("words {}", cell.address),
+                Answered::Silent(cell, _) => format!("silent {}", cell.address),
                 Answered::Waited(..) => "waits".to_owned(),
                 Answered::Lines(_) => "lines".to_owned(),
                 Answered::States(_) => "states".to_owned(),
