@@ -1746,8 +1746,9 @@ def test_a_press_says_a_key_of_his_made_it_only_where_one_did(shell: Shell) -> N
             f"a Park his own Return sent said no key of his made it:\n{pressed}"
         )
         # Both steers are in, the walk's and his, before the cell is taken away.
+        both = {"pause", "park"}
         deadline = time.monotonic() + 10
-        while len(list(inbox.glob("*.json"))) < 2:
+        while not both <= {json.loads(one.read_text())["act"] for one in inbox.glob("*.json")}:
             assert time.monotonic() < deadline, "his Park never reached the cell's inbox"
             time.sleep(0.1)
     finally:

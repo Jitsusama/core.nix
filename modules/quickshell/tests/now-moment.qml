@@ -216,8 +216,9 @@ ShellRoot {
         readonly property int heldFor: 30000
         property var unheardAt: ({})
 
-        // Whether each answer taken was said to be a key of his, in the order of
-        // `answered` (Agents' answerKept's `his`, which only true says).
+        // Whether each answer taken was said to be a key of his, oldest first and never
+        // let go, so a case reads its own from the end (Agents' answerKept's `his`, which
+        // only true says).
         property var answeredHis: []
 
         // As Agents' answerKept, which keeps the answer among the session's before it goes,
@@ -2167,8 +2168,8 @@ ShellRoot {
                 && JSON.stringify(now.looksSeenAway) === "{}",
             JSON.stringify([sends(fromStale), now.looksSeenAway]));
         expect("an answer his own Return sends is said a key of his",
-            JSON.stringify(agents.answeredHis.slice(fromStale)) === "[true]",
-            JSON.stringify(agents.answeredHis.slice(fromStale)));
+            JSON.stringify(agents.answeredHis.slice(-1)) === "[true]",
+            JSON.stringify(agents.answeredHis.slice(-1)));
         fresh();
         Sessions.wanting = [room("ROOMC1", "Room C")];
         const staleHere = reads()[0];
@@ -2229,8 +2230,8 @@ ShellRoot {
                 && now.looksBackOwed === false,
             JSON.stringify([owed, sends(fromQuiet), now.looksBackOwed]));
         expect("and neither send back, made at no Return of his, is said a key of his",
-            JSON.stringify(agents.answeredHis.slice(fromQuiet)) === "[false,false]",
-            JSON.stringify(agents.answeredHis.slice(fromQuiet)));
+            JSON.stringify(agents.answeredHis.slice(-2)) === "[false,false]",
+            JSON.stringify(agents.answeredHis.slice(-2)));
 
         // Sent with nothing heard of it, it may have arrived, so Agents takes no second
         // answer for a while (answerKept), as its stand-in here does: a try inside that sent
