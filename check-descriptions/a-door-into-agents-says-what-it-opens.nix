@@ -41,11 +41,12 @@
   door kept; and Machine's Cells, once an opening found cells here, stands
   unread wherever the launcher is, marked as found by its place
   alone, and says its row again only in Machine by that opening's own answer; and a
-  budget's cells are watched only inside AI Spend's Budgets, each budget it lists and
-  nothing else behind it, a budget live cells draw on holding Cells last under a gap,
-  listed alike for Return and for Tab, which says their line and opens them under Cells
-  called as the budget's row is, and is stepped into for it though its own acts lie on
-  its row, one none draws on holding its own alone, a row made before the answers told
-  as they come, AI Spend told only as a door comes, goes or says something else, and out
-  of Budgets a door an answer found standing unread
+  budget's cells are watched only inside Budgets, as AI Spend lists it or as Agents
+  does, each budget it lists and nothing else behind it, a budget live cells draw on
+  holding Cells last under a gap, listed alike for Return and for Tab, which says their
+  line and opens them under Cells called as the budget's row is, and is stepped into
+  for it though its own acts lie on its row, one none draws on holding its own alone,
+  a row made before the answers and a binding that asked it told as they come, AI
+  Spend told once as a door comes, goes or says something else and no more, and a
+  launcher shut inside a budget watching none, a door an answer found standing unread
 ''

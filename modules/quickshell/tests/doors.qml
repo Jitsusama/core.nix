@@ -264,6 +264,9 @@ ShellRoot {
     // The two budgets' rows as made before he was inside Budgets.
     property var proxyRow: null
     property var planRow: null
+    // Whether the first holds its acts alone, bound as the launcher binds
+    // it of the row he rests on.
+    readonly property bool proxyAlone: root.proxyRow?.actsOnly ?? true
     // What the seam's head says of the cells that draw on `proxy`.
     readonly property string proxySays: "1 needs you \u00b7 1 of 2 moving"
     // How often AI Spend was told a budget's door may have moved.
@@ -898,7 +901,8 @@ ShellRoot {
         Expect.same("a budget an earlier answer found cells on is stepped into for its "
             + "door, which stands unread", [root.planRow.actsOnly,
                 root.planRow.targets()[1]?.side], [false, "\u2026"]);
-        theLauncher.held = [{ row: budgetRow("row:spend:budgets") }];
+        // Budgets as Agents lists it: a row of its own that says it is.
+        theLauncher.held = [{ row: { key: "agents:budgets", doorBudget: "" } }];
         wait("the budgets' doors");
     }
 
@@ -936,6 +940,9 @@ ShellRoot {
         Expect.same("AI Spend was told as the doors joined, and is told nothing more by a "
             + "budget listed or by its cells heard saying the same",
             [told > 0, root.budgetsMoved - told], [true, 0]);
+        Expect.same("and a binding that asked a budget's row whether it holds its acts "
+            + "alone, as the launcher's of the row he rests on, was told as its door came",
+            root.proxyAlone, false);
         theLauncher.walked = null;
         const went = door.run();
         Expect.same("it opens the cells that draw on the budget, under Cells, called as "
@@ -943,18 +950,30 @@ ShellRoot {
             [went, theLauncher.walked?.trail, theLauncher.walked?.onto?.key],
             [true, ["collection:agents", "row:mycelium:cells", "lens:budget:proxy"],
                 "The proxy"]);
-        theLauncher.held = [];
+        // Inside the budget, under AI Spend's own Budgets.
+        theLauncher.held = [{ row: budgetRow("row:spend:budgets") }, { row: proxy }];
+        Expect.same("inside a budget, what AI Spend is told of holds what that budget's "
+            + "door says, so its line moving tells it",
+            [doors.inBudget, JSON.parse(doors.budgetsSay())],
+            ["proxy", [["proxy"], [{ said: root.proxySays }]]]);
+        doors.budgetTold.said = "";
+        const before = root.budgetsMoved;
+        doors.budgetHeard();
+        doors.budgetHeard();
+        Expect.same("heard saying something else than it was last told, AI Spend is told "
+            + "the once", root.budgetsMoved - before, 1);
+        theLauncher.open = false;
         wait("Budgets left");
     }
 
-    // Out of Budgets nothing of them is watched, and a door found stands
-    // unread, so a way back finds its row.
+    // Shut inside a budget, nothing of them is watched, and a door found
+    // stands unread, so a way back finds its row.
     function budgetsLeft() {
         if (watching().some(watch => watch.includes("lens/budget")))
             return;
         const proxy = root.proxyRow;
-        Expect.same("out of Budgets no budget's cells are watched, and a door an answer "
-            + "found stands unread, its budget stepped into still",
+        Expect.same("shut inside a budget, no budget's cells are watched, and a door an "
+            + "answer found stands unread, its budget stepped into still",
             [keys(proxy.targets()), proxy.targets()[1]?.side, proxy.actsOnly],
             [["copy", "spend:cells:proxy"], "\u2026", false]);
         Qt.exit(0);

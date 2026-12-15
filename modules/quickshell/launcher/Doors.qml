@@ -473,8 +473,9 @@ Provider {
 
     // A budget in AI Spend holds Cells, the door to the cells that draw on
     // it (the daemon's `lens/budget/<name>`), saying that place's own
-    // line. Each budget's place is watched only while he's inside AI
-    // Spend's Budgets, the first eight of them, so a budget's row knows
+    // line. Each budget's place is watched only while he's inside
+    // Budgets, AI Spend's row or Agents' own of it, the first eight of
+    // them by name, so a budget's row knows
     // whether it holds a door before he steps into it: one whose acts lie
     // all on its row is stepped into only where a door stands inside. The
     // door is last under a gap, as a repository's is, and one an earlier
@@ -490,11 +491,12 @@ Provider {
             .filter(name => typeof name === "string")
     // The budget whose row he's inside, by its name, or "" in none.
     readonly property string inBudget: provider.budgetSteps.find(name => name !== "") ?? ""
-    // The budgets AI Spend lists, by name, a line each, read while he's
-    // inside Budgets and kept as last read there: written out, so the
-    // watches are made again only as the names change, never at each
-    // thing AI Spend hears nor as he comes and goes, when each is only
-    // begun or let go.
+    // The budgets AI Spend lists, by name and in the names' own order, a
+    // line each, read while he's inside Budgets and kept as last read
+    // there: written out, so the watches are made again only as the names
+    // change, never at each thing AI Spend hears, nor as budgets trade
+    // places by what they have spent, nor as he comes and goes, when each
+    // is only begun or let go.
     readonly property var spend: source("spend")
     property string budgetsListed: ""
     onBudgetsNowChanged: {
@@ -507,7 +509,7 @@ Provider {
             return "";
         void served.placings;
         return served.keys.map(key => Doors.budgetOf(served.served(key), key) ?? "")
-            .filter(name => name !== "").slice(0, provider.budgetsMost).join("\n");
+            .filter(name => name !== "").sort().slice(0, provider.budgetsMost).join("\n");
     }
     function budgetNames() {
         return provider.budgetsListed === "" ? [] : provider.budgetsListed.split("\n");
@@ -526,18 +528,18 @@ Provider {
             inside === "" ? null : provider.budgetSays(inside)]);
     }
     function budgetHeard() {
-        provider.budgetsWeighed();
         const say = provider.budgetsSay();
         if (say === provider.budgetTold.said)
             return;
         provider.budgetTold.said = say;
+        provider.budgetTurns += 1;
         provider.budgetMoved();
     }
     // A step into Budgets or out of a budget is listed by the launcher
     // itself, so what stands then is what was told.
     onBudgetStepsChanged: {
-        provider.budgetsWeighed();
         provider.budgetTold.said = provider.budgetsSay();
+        provider.budgetTurns += 1;
     }
     Instantiator {
         id: budgets
@@ -613,8 +615,11 @@ Provider {
     // A row of AI Spend as made, `made`, of the row served under `key`.
     // Budgets and a budget each say which they are, so a step into either
     // is known; a budget lists its door after what it holds, and holds
-    // its acts alone only where it has no door (budgetsWeighed). Any
-    // other is as made.
+    // its acts alone only where it has no door, read as it's asked: made
+    // again with that field a getter (Provider.qml's gotten), which reads
+    // the doors' turns, so a binding that asked it, as the launcher's of
+    // the row he rests on, is told when a door comes or goes. Any other
+    // is as made.
     function budgetDoored(made, row, key) {
         const name = Doors.budgetOf(row, key);
         const own = made?.verbs;
@@ -622,26 +627,23 @@ Provider {
             return made;
         if (name === "" || typeof own !== "function")
             return Object.assign(made, { doorBudget: name });
-        const inside = () => provider.withBudgetDoor(own(), name, made.name);
-        provider.budgetRows[name] = { row: made, alone: made.actsOnly === true };
-        return Object.assign(made, {
+        const label = made.name;
+        const alone = made.actsOnly === true;
+        const inside = () => provider.withBudgetDoor(own(), name, label);
+        return provider.gotten(Object.assign(made, {
             doorBudget: name,
             verbs: inside,
-            targets: inside,
-            actsOnly: made.actsOnly === true && provider.budgetSays(name) === null
+            targets: inside
+        }), {
+            actsOnly: () => {
+                void provider.budgetTurns;
+                return alone && provider.budgetSays(name) === null;
+            }
         });
     }
-    // The row last made of each budget, by name, and whether its own acts
-    // lie all on it. Whether it holds them alone is written on the row as
-    // its door comes and goes, the row being asked it at every weighing:
-    // Qt's engine falls over where a field is defined anew as one read.
-    readonly property var budgetRows: Object.create(null)
-    function budgetsWeighed() {
-        for (const name in provider.budgetRows) {
-            const made = provider.budgetRows[name];
-            made.row.actsOnly = made.alone && provider.budgetSays(name) === null;
-        }
-    }
+    // Counts each time what the budgets' doors say may have turned, for
+    // whoever bound what a budget's row answers of its acts.
+    property int budgetTurns: 0
 
     // A row's `acts` with Its Cell for the cell at work in the tree at
     // `tree`, its folder as git names it, as a branch in Code that

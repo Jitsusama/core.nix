@@ -4200,7 +4200,11 @@ Provider {
             glyph: spent.glyph,
             hue: spent.hue
         }, spent.verbs), {
-            ask: "which?"
+            ask: "which?",
+            // It says it is Budgets as AI Spend's own row does, so the
+            // doors watch each budget's cells inside it here too
+            // (Doors.qml's budgetSteps).
+            doorBudget: spent.doorBudget
         });
     }
 
