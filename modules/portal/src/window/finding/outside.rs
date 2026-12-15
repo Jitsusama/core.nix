@@ -103,6 +103,14 @@ impl<Out: Write> Window<Out> {
     /// asked for nothing.
     fn shows_as_asked(&mut self, cell: Cell) -> Result<door::Came, door::Refusal> {
         if cell.address == self.cell.address {
+            // One whose session ended under him, which he left the
+            // window on, is asked for again where it is: told that
+            // it was shown, a caller took it for one to type to.
+            if self.asks_for_it_again(&cell) {
+                let said = self.modes.note.get_or_insert_default();
+                said.push(ASKED.to_owned());
+                return Ok(door::Came::Opening);
+            }
             // One his key began is his, and while the session shown
             // has ended the open is all that keeps the window,
             // whoever began it or took it over: both go on.
