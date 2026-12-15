@@ -26,7 +26,8 @@ The tests of what a machine says of itself past those in
   is measured, and eight such lines an hour at the most. A file of
   4096 bytes is read and one a byte longer is not. A link that leads
   to no file is told to the log where no file at all is not. A
-  moment past any a calendar holds is left out alone. A record keeps a
+  moment past any a calendar holds is left out alone, told in words
+  of its own. A record keeps a
   word that names a commit whole and reads any other as none said,
   one that can't be read at all among them, which costs a record
   read from text only itself. A word is kept through each reader

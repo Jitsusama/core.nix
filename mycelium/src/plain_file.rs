@@ -110,16 +110,6 @@ mod tests {
     /// rather than hangs.
     const PATIENCE: Duration = Duration::from_secs(10);
 
-    /// What the plain file `file` holds within `most` bytes.
-    fn within(file: &Path, most: u64) -> io::Result<Option<Vec<u8>>> {
-        read_within(file, most)
-    }
-
-    /// What `from` holds within `most` bytes.
-    fn taken_in(from: impl io::Read, most: u64) -> io::Result<Option<Vec<u8>>> {
-        taken_within(from, most)
-    }
-
     #[test]
     fn a_plain_file_is_read_whole() {
         let folder = tempfile::tempdir().expect("a folder");
@@ -241,7 +231,7 @@ mod tests {
         laid.set_len(16 * 1024 * 1024)
             .expect("it is made as long as the bound of all");
         let before = read_by_this_thread();
-        let held = within(&file, 4096).expect("a plain file is opened");
+        let held = read_within(&file, 4096).expect("a plain file is opened");
         let taken = read_by_this_thread() - before;
         assert_eq!(
             held.map(|held| held.len()),
@@ -249,8 +239,27 @@ mod tests {
             "a file past the bound given holds none a reader takes"
         );
         assert!(
-            taken < 64 * 1024,
-            "it says how long it is, so none of it is read to tell: {taken} bytes were"
+            taken < 4096,
+            "it says how long it is, so not so much as the bound given is read to tell: \
+             {taken} bytes were"
+        );
+    }
+
+    // A bound given past the bound every reader is held to is held
+    // to that one: a file a byte past sixteen mebibytes is none,
+    // whatever bound its reader gives.
+    #[test]
+    fn a_bound_given_past_the_bound_of_all_is_held_to_it() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("cuts.json");
+        let laid = fs::File::create(&file).expect("the file is made");
+        laid.set_len(16 * 1024 * 1024 + 1)
+            .expect("it is made a byte past the bound of all");
+        let held = read_within(&file, u64::MAX).expect("a plain file is opened");
+        assert_eq!(
+            held.map(|held| held.len()),
+            None,
+            "a file past the bound of all, under a bound given past it"
         );
     }
 
@@ -261,14 +270,14 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         let file = folder.path().join("system.json");
         fs::write(&file, [b'a'; 4096]).expect("a file of the bound");
-        let held = within(&file, 4096).expect("a plain file is read");
+        let held = read_within(&file, 4096).expect("a plain file is read");
         assert_eq!(
             held.map(|held| held.len()),
             Some(4096),
             "every byte of a file of the bound"
         );
         fs::write(&file, [b'a'; 4097]).expect("a file a byte past the bound");
-        let held = within(&file, 4096).expect("a plain file is opened");
+        let held = read_within(&file, 4096).expect("a plain file is opened");
         assert_eq!(
             held.map(|held| held.len()),
             None,
@@ -281,9 +290,10 @@ mod tests {
     #[test]
     fn what_is_no_plain_file_is_refused_under_a_bound_given_as_under_none() {
         let folder = tempfile::tempdir().expect("a folder");
-        let error = within(folder.path(), 4096).expect_err("a folder isn't read");
+        let error = read_within(folder.path(), 4096).expect_err("a folder isn't read");
         assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
-        let error = within(&folder.path().join("system.json"), 4096).expect_err("nothing is there");
+        let nothing = folder.path().join("system.json");
+        let error = read_within(&nothing, 4096).expect_err("nothing is there");
         assert_eq!(error.kind(), io::ErrorKind::NotFound, "{error}");
     }
 
@@ -323,7 +333,7 @@ mod tests {
     #[test]
     fn a_reader_that_never_ends_is_none_a_byte_past_a_bound_given() {
         let mut endless = Counted(io::repeat(0), 0);
-        let held = taken_in(&mut endless, 4096).expect("what never ends is read to the bound");
+        let held = taken_within(&mut endless, 4096).expect("what never ends is read to the bound");
         assert_eq!(held.map(|held| held.len()), None, "it is past the bound");
         assert_eq!(
             endless.1, 4097,
