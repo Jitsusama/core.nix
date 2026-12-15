@@ -6902,9 +6902,21 @@ Scope {
         }
         if (steppedAsLed(row))
             return went();
+        // A walk's step says each part of its work by a name of its own
+        // (walkSpan) to whatever listens for spans, an opening's stall
+        // among them, and a step passed apart from the last, which alone
+        // is searched. Any walk's does, a spot's and a led row's as a kept
+        // opening's fill into the place its chord named: his opening of
+        // 05:31:56Z, 15 Dec 2026, into Notices was usable 52 ms in, and
+        // its longest stall said 14 ms only as filling. The parts are cut
+        // where the step's own line cuts them (Stepped.stepped): its rows
+        // and its places are that line's making.
+        const walkFrom = walk?.begun ? KeyTimes.now() : -1;
+        const whose = passing ? "a passed step's" : "the last step's";
         const things = asThing(row, held.length === 0 || collecting);
         const spent = {};
         const into = inside(row, things, spent);
+        const walkRows = walkSpan(`${whose} rows`, walkFrom);
         // A collection with nothing in it still holds the places its
         // vocabulary names, which a step into it shows: Agents with no
         // agent running still leads to its Quests and Runs. A row
@@ -6916,6 +6928,7 @@ Scope {
         if (meant)
             learnAfterFrame(typed, row.key);
         const made = Date.now();
+        const walkMade = walkSpan(`${whose} places`, walkRows);
         // Going back lands on the row stepped into, as oil's - lands on the
         // folder it came from, though it was stepped into without being
         // selected, as the file picker holds each folder on the way to
@@ -6933,6 +6946,7 @@ Scope {
             newlyHeld = null;
         }
         const pushed = Date.now();
+        const walkHeld = walkSpan(`${whose} holding`, walkMade);
         if (row.from)
             row.from.opened();
         // A step into a place opens it as an opening does, the place made
@@ -6953,14 +6967,17 @@ Scope {
         if (typeof row.stepped === "function")
             row.stepped();
         const opened = Date.now();
+        const walkOpened = walkSpan(`${whose} place opening`, walkHeld);
         // What was typed found the row, so it goes: inside, everything the row
         // holds shows, and the left arrow puts it back on the way out. Stepped
         // into from a collection's match, the match stays selected among all
         // it holds (Joel, 2026-10-26: stepping in keeps the match). A step
         // whose line holds its words, as a save's name, puts them back.
         searchParts = null;
-        if (!passing)
+        if (!passing) {
             listedAsStep(() => listStepped(row));
+            walkSpan("a walk's search", walkOpened);
+        }
         // Said as a key's are: making the step's lists, what each part of
         // stepping took, and the search that drew its rows, whose parts
         // restart() left.
@@ -6970,6 +6987,16 @@ Scope {
             keyTimed(`\u2192 ${row.name}`, began, heard, pressed, collected, true, thread,
                 row.key);
         return went();
+    }
+
+    // A part of a walk's step that began at `from` is felt by `name`, and
+    // gives when the next begins: nothing is read or said for a step that
+    // is no walk's (`from` under 0), as a Return's into the row selected.
+    function walkSpan(name, from) {
+        if (from < 0)
+            return -1;
+        feltSpan(name, from);
+        return KeyTimes.now();
     }
 
     // When a step began, on each clock its timing reads.
@@ -7017,8 +7044,12 @@ Scope {
     function walkStopped(begun, list) {
         const stoppedAt = Date.now();
         if (list) {
+            // The search that lists where a walk stopped is the walk's, by
+            // the name its last step's bears (enter).
+            const stopped = KeyTimes.now();
             searchParts = null;
             listedAsStep(() => listHeld());
+            feltSpan("a walk's search", stopped);
             searchParts = trials.passed(searchParts, stoppedAt - begun.began);
         }
         if (held.length > 0 && stepTimed())
@@ -13502,7 +13533,12 @@ Scope {
         // notices were each searched and laid out for a frame showing
         // only the last. All 19 of Joel's Super+N openings were past 50
         // ms, a median 204 (2026-11-11 to 14).
+        // Asking where the name leads makes the rows a walk then steps
+        // through, as Now makes the notices' own (leadsTo), so it's felt
+        // by a name of its own beside the walk's parts (enter).
+        const leadAt = KeyTimes.now();
         const { leading, rows } = leadingTo(name) ?? { leading: null, rows: [] };
+        feltSpan("where the place leads", leadAt);
         if (leading !== null && leading.settings.name !== name) {
             const begun = stepBegun();
             intoWhole(leading.settings.name, rows.length > 0);
