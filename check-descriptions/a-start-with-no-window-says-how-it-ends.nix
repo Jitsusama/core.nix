@@ -11,8 +11,10 @@
   its end is told it once, by one word, for one raised, left where it is, opened without the
   focus or with it; a key is since a press only past the letting go of the press's own, and a
   stretch of use the press was made in only once it has outlasted the press by a second and a
-  half; nothing ever heard of his keys is read as keys in use from before the press, so one
-  shown at its press is raised and one that comes later opens without the focus, said; a
+  half, each held to the millisecond by figures; nothing ever heard of his keys is read as
+  keys in use from before the press, so by itself it holds no raise, shown for a press laid
+  ahead of any key, and one that comes later opens without the focus, said; what the shell
+  hands that rule at a press made now is held by no step; a
   raise's line says the word of his keys it went by, and how long before its press where
   both are laid; one that says a start's id and began a millisecond past two seconds before
   the press is not shown as the session it began, said, and the start stays due for its

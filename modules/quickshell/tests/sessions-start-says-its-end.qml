@@ -49,7 +49,9 @@ ShellRoot {
     // the second and a half a press's own keys are given: laid at now,
     // the step's two asks of the address raced that bound on a busy
     // builder (a council, 2026-12-15). The bound's edge is held by
-    // figures (reads), on no clock.
+    // figures (reads), on no clock, to the millisecond; what the shell
+    // hands that rule at a press made now is held by no step, until
+    // the shell reads a clock a case can lay.
     readonly property int ahead: 60 * 60 * 1000
     // How often the shell looks for one due that never came to run, in
     // the step that waits for that, and the shell's own, put back after.
@@ -122,18 +124,19 @@ ShellRoot {
         return Object.assign({ foot, windows: 0, ostioles: [], raised: [], started: 0,
             ends: [], due: 0 }, rest);
     }
-    // Shows the session at STARTED as for a press made at `at` that asks
-    // to hear its end, as a Go To through this road will; `hears` lays
-    // that press `ago` before now.
-    function heard(at) {
+    // Shows the session at STARTED as for a press made at the instant
+    // `at` that asks to hear its end, as a Go To through this road
+    // will, the press named `act` where a step's line must be its own;
+    // `hearsAgo` lays that press the span `ago` before now.
+    function hearsAt(at, act) {
         Sessions.rowShown(Sessions.running.find(one => one.address === "STARTED"),
-            { act: "a press that hears", at, from: Sessions.keysAt(),
+            { act: act ?? "a press that hears", at, from: Sessions.keysAt(),
                 ended: word => {
                     root.ends = root.ends.concat([word]);
                 } });
     }
-    function hears(ago) {
-        root.heard(Date.now() - ago);
+    function hearsAgo(ago) {
+        root.hearsAt(Date.now() - ago);
     }
     // The two ostioles that run, the first on the cell at `address`.
     function open(address) {
@@ -303,19 +306,19 @@ ShellRoot {
             },
             meant: root.meant(["Moor: heldBehind"], { ostioles: ["MOORED, unfocused"], due: 2 }) },
         { path: "a press that asks is told one opened without the focus, his keys in use",
-            does: () => root.hears(5000),
+            does: () => root.hearsAgo(5000),
             meant: root.meant(["STARTED: heldBehind"],
                 { ostioles: ["STARTED, unfocused"], ends: ["behind"], due: 2 }) },
         { path: "it is told one on the cell already was left where it is",
             does: () => {
                 at.windows = root.open("STARTED");
-                root.hears(5000);
+                root.hearsAgo(5000);
             },
             meant: root.meant(["STARTED: heldBehind"], { ends: ["left"], due: 2 }) },
         { path: "his keys still, it is told that one was raised",
             does: () => {
                 Sessions.keysInUse = false;
-                root.hears(0);
+                root.hearsAgo(0);
             },
             meant: root.meant([], { raised: [50], ends: ["raised"], due: 2 }) },
         // One asked for a moment ago is coming still and none is asked
@@ -324,7 +327,7 @@ ShellRoot {
             does: () => {
                 at.windows = [];
                 Sessions.attaching = ({});
-                root.hears(0);
+                root.hearsAgo(0);
             },
             meant: root.meant([], { ostioles: ["STARTED"], ends: ["own"], due: 2 }) },
         // Nothing told of his keys is not his keys still: read as still,
@@ -335,16 +338,18 @@ ShellRoot {
                 at.windows = root.open("");
                 Sessions.attaching = ({});
                 Sessions.keysTouch = { inUse: false, came: 0, went: 0 };
-                root.hears(5000);
+                root.hearsAgo(5000);
             },
             meant: root.meant(["STARTED: heldBehind"],
                 { ostioles: ["STARTED, unfocused"], ends: ["behind"], due: 2 }) },
         // Held then too, a Go To pressed before the first word of his
-        // keys never came forward.
-        { path: "with nothing heard of his keys yet one shown at its press is raised",
+        // keys never came forward. The press is laid ahead, where no key
+        // can be since it: that nothing heard holds no raise by itself
+        // is what the step shows, and the bound's edge is reads()'s.
+        { path: "with nothing heard of his keys yet one shown ahead of its press is raised",
             does: () => {
                 at.windows = root.open("STARTED");
-                root.hears(-root.ahead);
+                root.hearsAt(Date.now() + root.ahead);
             },
             meant: root.meant([], { raised: [50], ends: ["raised"], due: 2 }),
             after: () => {
@@ -352,30 +357,38 @@ ShellRoot {
             } },
         // The key he pressed with, and the hand still on it, are the
         // press's own: read as since it, every start came up behind him.
-        { path: "his keys in use from before the press and through it, one is raised",
+        { path: "his keys in use from before a press laid ahead, one is raised",
             does: () => {
                 at.windows = root.open("STARTED");
                 Sessions.keysInUse = true;
-                root.hears(-root.ahead);
+                root.hearsAt(Date.now() + root.ahead);
             },
             meant: root.meant([], { raised: [50], ends: ["raised"], due: 2 }) },
+        // His keys going still here are stamped by the clock, a second
+        // back: left so, a raise further on rode on how long the steps
+        // between took (a council, 2026-12-15), so the step that stamps
+        // them puts them back heard of and long still.
         { path: "a key that came since the press holds the raise though his keys went still",
             does: () => {
                 Sessions.keysInUse = false;
-                root.hears(5000);
+                root.hearsAgo(5000);
             },
-            meant: root.meant(["STARTED: heldBehind"], { ends: ["left"], due: 2 }) },
+            meant: root.meant(["STARTED: heldBehind"], { ends: ["left"], due: 2 }),
+            after: () => {
+                Sessions.keysTouch = { inUse: false, came: 1, went: 2 };
+            } },
         // The figure is what the line is for, to tell a rule that read
         // his keys wrong: press and keys are both laid, so it is said
         // whole, and a raise told another time than its press's says
-        // another. His keys are left heard of and long still: left as a
-        // step set them, a raise further on rode on how long the steps
-        // between took (a council, 2026-12-15).
+        // another. Its press has a name of its own: under the name the
+        // steps above press by, its whole line met their wanted line's
+        // start too, and that line could fail no more (a council,
+        // 2026-12-15).
         { path: "a raise's line says how long before its press his keys went still",
             does: () => {
                 const pressed = Date.now() - 5000;
                 Sessions.keysTouch = { inUse: false, came: 1, went: pressed - 700 };
-                root.heard(pressed);
+                root.hearsAt(pressed, "a press laid with its keys");
             },
             meant: root.meant([], { raised: [50], ends: ["raised"], due: 2 }),
             after: () => {
@@ -407,9 +420,12 @@ ShellRoot {
         // began. Told beside one that is his, so the step ends on that.
         // Begun a millisecond past the slack a start is read by: begun
         // in 1970, any slack up to years passed (a council, 2026-12-15).
-        { path: "one saying a start's id that began before the press is not taken for it",
+        // His words to a new session mint an id the same way and are
+        // held to the same rule, which one saying their id shows.
+        { path: "one saying a start's id, or his words', that began before the press is not taken",
             does: () => node.tell({ changed: [root.told(root.minted[9], "FORGED",
-                Sessions.rowsDue[root.minted[9]].at - 2001), root.told(root.minted[6], "OTHER")] }),
+                Sessions.rowsDue[root.minted[9]].at - 2001), root.told(root.minted[5], "MIMED",
+                Sessions.rowsDue[root.minted[5]].at - 2001), root.told(root.minted[6], "OTHER")] }),
             meant: root.meant([], { raised: [51], due: 2 }) },
         // On his own machine a pi's start is its presence's own word,
         // which any program of his writes: the hold a session sits in
@@ -420,8 +436,9 @@ ShellRoot {
                 root.told(root.minted[5], "WORDED")] }),
             meant: root.meant([], { raised: [51], due: 1 }) },
         // A process's start is read off the second the machine booted,
-        // so one begun at the press may read as up to two seconds
-        // before it: at the whole of that slack it is taken still.
+        // so one begun at the press may read as up to a second before
+        // it, and the slack the shell gives is twice that
+        // (startReadWithin): at the whole of it the pi is taken still.
         { path: "its own pi, read as begun two seconds before the press, is shown as it runs",
             does: () => root.runs(root.minted[9], "SPARLED",
                 Sessions.rowsDue[root.minted[9]].at - 2000),
@@ -575,11 +592,14 @@ ShellRoot {
         Expect.same("a stretch of use begun since the press is since it from its first key",
             Ostioles.touchedSince({ inUse: true, came: 5800, went: 0 }, 5000, 6300), true);
         Expect.same("keys in use from the press on are since it once they have outlasted it",
-            [6400, 6600].map(now => Ostioles.touchedSince({ inUse: true, came: 4900, went: 0 },
+            [6500, 6501].map(now => Ostioles.touchedSince({ inUse: true, came: 4900, went: 0 },
                 5000, now)), [false, true]);
         Expect.same("nothing heard of his keys reads as keys in use since before the press",
-            [6400, 6600].map(now => Ostioles.touchedSince({ inUse: false, came: 0, went: 0 },
+            [6500, 6501].map(now => Ostioles.touchedSince({ inUse: false, came: 0, went: 0 },
                 5000, now)), [false, true]);
+        Expect.same("keys gone still are since a press past half a second after it, no sooner",
+            [5500, 5501].map(went => Ostioles.touchedSince({ inUse: false, came: 4000, went },
+                5000, 9000)), [false, true]);
         Expect.same("a raise's line says the word of his keys it went by, beside its press",
             [{ inUse: false, came: 4000, went: 4500 }, { inUse: true, came: 5800, went: 4500 },
                 { inUse: true, came: 4000, went: 0 }, { inUse: false, came: 0, went: 0 }]
