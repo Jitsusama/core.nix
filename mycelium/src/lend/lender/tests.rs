@@ -519,7 +519,7 @@ async fn a_machine_the_lend_names_none_for_or_two_for_is_refused() {
 
 // A lend whose prefix is one machine's name stands beside the lend its
 // provider's machines share, as one handed a budget the rest aren't:
-// both start its name, and the machine was refused every lend for it.
+// both start its name, and the longer of them is the machine's own.
 #[tokio::test]
 async fn of_the_lends_that_name_a_machine_the_longest_prefix_is_its_own() {
     let mut lending = Lending::with(&json!({
@@ -775,9 +775,9 @@ async fn a_machine_two_lends_name_whole_is_refused_and_a_lend_naming_none_isnt_t
 
 // The place of a fault is found by reading the text again, which
 // stops at a key said twice, though a lend is read with the last of
-// them: so a key said twice before the fault was once given as the
-// fault's place. It is placed still, in words that say it is a key
-// said twice, and the fault's own place waits until it is said once.
+// them. So a key said twice before the fault is placed in its stead,
+// in words that say it is a key said twice, and the fault's own place
+// isn't said until the key is said once.
 #[tokio::test]
 async fn a_key_said_twice_before_a_fault_is_placed_in_the_faults_stead() {
     let lending = Lending::new();
@@ -815,9 +815,9 @@ async fn a_key_said_twice_before_a_fault_is_placed_in_the_faults_stead() {
         )),
         "a key spelt the second time with an escape is the same key, as the lend reads it"
     );
-    // The place was where the reading stood once it had passed the
-    // white space after the key: a column on where the colon stood
-    // apart, and the start of the line below where it stood there.
+    // The place is the key's own end, and not where the reading stands
+    // once it has passed the white space after it: the same column
+    // whether a space, a tab or a line's end stands before the colon.
     for apart in [" ", "\t ", "\n", "\r\n  "] {
         assert_eq!(
             unread(&format!(
@@ -833,9 +833,9 @@ async fn a_key_said_twice_before_a_fault_is_placed_in_the_faults_stead() {
     }
 }
 
-// Each place tested stood in a file whose every key was said once in
-// the whole text, so a reading that took a key of a second entry for
-// one said twice would have passed them all.
+// Two entries that each say the same keys once say no key twice, so
+// a fault in the second is placed where it stands, and not as a key
+// said twice.
 #[tokio::test]
 async fn a_key_two_entries_each_say_once_is_not_one_said_twice() {
     let lending = Lending::new();
@@ -856,11 +856,11 @@ async fn a_key_two_entries_each_say_once_is_not_one_said_twice() {
     );
 }
 
-// The fault's place was said only where the text's reading and the
-// JSON's met faults that read alike. The JSON is read with its keys in
-// order, budgets before vms, so a file with a fault in each lost its
-// place; and two faults that read alike, the first under a key said
-// again after it, were placed at the value the lend is never read with.
+// A fault is placed by the text's reading alone. The JSON is read with
+// its keys in order, budgets before vms, yet of a fault in each the
+// first in the text is placed. A key or a budget said twice, its first
+// value one the lend is never read with, is placed as said twice; and
+// a fault the text's reading words as no JSON is placed still.
 #[tokio::test]
 async fn a_fault_is_placed_by_the_text_alone_where_it_says_no_key_twice() {
     let lending = Lending::new();
@@ -1567,9 +1567,9 @@ async fn a_hand_whose_key_or_upstream_cant_be_trusted_is_refused() {
         "the key isn't said: {why}"
     );
     assert!(why.contains("can't stand"), "{why}");
-    // Round 3's F2, F10, F17 and F25: a key goes only to an upstream
-    // within the login's runtime folder, where no other account's
-    // process can stand a socket to read it.
+    // A key goes only to an upstream within the login's runtime
+    // folder, where no other account's process can stand a socket to
+    // read it.
     handed
         .hand(hands(Path::new("relay/agents.sock"), "Bearer handed-key"))
         .expect("an upstream named within the runtime folder is taken");
@@ -1602,8 +1602,8 @@ async fn a_hand_whose_key_or_upstream_cant_be_trusted_is_refused() {
     homeless
         .hand(hands(Path::new("relay/agents.sock"), "Bearer handed-key"))
         .expect("one named within it is found there once there is one");
-    // Round 2's F18: a refused hand can't stand in for the lend before
-    // it, but leaves it standing neither, so it fails closed.
+    // A refused hand can't stand in for the lend before it, but
+    // leaves it standing neither, so it fails closed.
     assert!(
         !handed.lends(),
         "nothing refused is taken, and what it would replace stands no more"
@@ -1810,9 +1810,9 @@ async fn a_lend_that_cant_be_read_says_nothing_of_a_hand_though_a_cut_still_take
 }
 
 // A lender that hands a machine nothing says why: a lend naming no budget
-// to hand, no lend for the machine, a cut whatever the file hands, cuts
-// that can't be read though the file can't be either. Short of those, a
-// file unread or naming the machine twice can't say, and no file, no why.
+// to hand, no lend for the machine, a cut of one handed a budget, cuts
+// unread though the lend file is too. A lender that reads no file says
+// no why; a lend file unread or naming the machine twice is an error.
 #[tokio::test]
 async fn a_machine_handed_nothing_is_told_why_where_the_lend_says_so() {
     let lend = json!({
@@ -1882,9 +1882,9 @@ async fn a_machine_handed_nothing_is_told_why_where_the_lend_says_so() {
     );
 }
 
-// The lender answers what a hand changed of what stood: none said anew
-// then not again, a lend then the same again, one taken back, no lend
-// where none stood or in one's place; and says each in the hand's turn.
+// The lender answers what a hand changed of what stood: none held, anew
+// then again; a lend, then the same again; one taken back; and no lend,
+// where none stood or in the place of one that did.
 #[test]
 fn a_hand_answers_what_it_changed_of_what_stood() {
     let folder = tempfile::tempdir().expect("a folder");
@@ -1976,8 +1976,8 @@ fn a_hand_answers_what_it_changed_of_what_stood() {
     );
 }
 
-// A hand that found its lend lapsed said, as it took the word, that no
-// word of it had come since.
+// A hand that finds its lend past its time says so before what it
+// changed, and never that no word of it came since: it is the word.
 #[test]
 fn a_hand_that_finds_its_lend_lapsed_says_so_as_the_word_it_is() {
     let folder = tempfile::tempdir().expect("a folder");
@@ -2054,9 +2054,9 @@ fn a_hand_that_finds_its_lend_lapsed_says_so_as_the_word_it_is() {
     );
 }
 
-// A hand that came as a link came back said the lend before it had
-// lapsed, and that this machine had held none and borrowed each: of a
-// lend that stood, and was lent of, until that hand.
+// A lend stands, and is lent of, past its time while no link reaches
+// its lender. The hand that comes as the link does says it is past its
+// time, and never that this machine held none or borrowed each before.
 #[test]
 fn a_hand_as_a_link_comes_back_says_nothing_of_the_time_before_it() {
     use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -2114,8 +2114,8 @@ fn a_hand_as_a_link_comes_back_says_nothing_of_the_time_before_it() {
     );
 }
 
-// A lend that ended with a link reaching its lender, which sent no word
-// of it, said nothing: the log's last word stayed that it was handed.
+// A lend that ends with a link reaching its lender, which sent no word
+// of it, says so once, and that this machine holds none and borrows each.
 #[test]
 fn a_lend_that_lapses_with_a_link_says_so_once() {
     let lapsed = || said_of("has lapsed, with no word of it from osprey since");
@@ -2242,10 +2242,10 @@ fn of_hands_taking_back_a_standing_lend_together_one_says_so() {
     }
 }
 
-// The tokens fed with a hand were written before its turn, so of two
-// hands that came together one's lend could stand beside the other's
-// feeds. What a hand does first is done within its turn, before its
-// lend is held.
+// What a hand does first is done once within its turn, before its lend
+// is held, so what comes with a hand, as the tokens fed with it, is
+// taken in the hands' order. A lender that reads its own file does it
+// all the same.
 #[test]
 fn what_a_hand_does_first_is_done_within_its_turn() {
     let folder = tempfile::tempdir().expect("a folder");
@@ -2504,8 +2504,8 @@ async fn a_lend_taken_back_or_standing_too_long_lends_nothing_here() {
     assert!(!stale.lends(), "a lend not handed again in time ends");
 }
 
-// Round 2's F7 and F13: a lend lasting no time can't show that handing it
-// again keeps it standing past when the first would have ended.
+// A lend lasting no time can't show that handing it again keeps it
+// standing past when the first would have ended.
 #[test]
 fn a_lend_handed_again_stands_past_the_first_ones_end_until_its_own() {
     let folder = tempfile::tempdir().expect("a folder");
