@@ -227,20 +227,48 @@ async fn linked_to_a_kestrel_the_case_answers(dir: &Path) -> (PathBuf, Running, 
     (near_socket, near, kestrels)
 }
 
-/// How long kestrel's end of the link is waited on for what a case
-/// wants of it next, a little short of the [`PATIENCE`] the case's
-/// asker may stand still ([`while_it_comes`]). The asker stands
-/// still on a word of the far end's only from after this wait
-/// began, so where that word never comes this wait runs out first:
-/// its words, which name what was wanted, are the ones a failure
-/// reads, ahead of the asker's, which say only that it stood still.
-const FAR_PATIENCE: Duration = PATIENCE.saturating_sub(Duration::from_secs(3));
+/// How far ahead of its asker's standing still a wait on kestrel's
+/// end runs out ([`FAR_PATIENCE`]).
+const AHEAD: Duration = Duration::from_secs(3);
 
-/// When a wait on kestrel's end that begins now runs out
-/// ([`FAR_PATIENCE`]).
-fn far_by() -> tokio::time::Instant {
-    tokio::time::Instant::now() + FAR_PATIENCE
+/// How long kestrel's end of the link is waited on for what a case
+/// wants of it next, [`AHEAD`] short of the [`PATIENCE`] the case's
+/// asker may stand still ([`while_it_comes`]). The asker stands
+/// still on a word of the far end's only from after the moment
+/// this wait is counted from, so where that word never comes this
+/// wait runs out first on the clock: its words, which name what was
+/// wanted, are the ones a failure reads, ahead of the asker's,
+/// which say only that it stood still. That is a margin and no
+/// proof of order: the two waits share the case's one thread, and
+/// one held past both moments may print the asker's words first. A
+/// patience that leaves this wait no longer than the margin refuses
+/// to build, since a wait of nothing would fail each case at once.
+const FAR_PATIENCE: Duration = match PATIENCE.checked_sub(AHEAD) {
+    Some(left) if left.as_nanos() > AHEAD.as_nanos() => left,
+    _ => panic!("PATIENCE leaves kestrel's end no wait ahead of its asker's"),
+};
+
+/// The moment a wait on kestrel's end runs out, and what the case
+/// did as it took it, for the words that wait fails by.
+#[derive(Clone, Copy)]
+struct Until {
+    /// When the wait runs out.
+    at: tokio::time::Instant,
+    /// What the case did as it took the moment, which the wait is
+    /// counted from.
+    since: &'static str,
 }
+
+/// When a wait on kestrel's end counted from now runs out
+/// ([`FAR_PATIENCE`]), now being where `since` says the case is.
+fn far_by(since: &'static str) -> Until {
+    let at = tokio::time::Instant::now() + FAR_PATIENCE;
+    Until { at, since }
+}
+
+/// Where a case takes the moment its first waits on kestrel's end
+/// run out: before its asker is begun.
+const ASKER_BEGUN: &str = "where the case began its asker";
 
 /// Waits on an asker's thread for the word the case's far end sends
 /// at `word` once `what` is so. Two waits run out ahead of this one:
@@ -269,15 +297,20 @@ fn waits_on_the_far_end(word: &std::sync::mpsc::Receiver<()>, what: &str) {
 
 /// The next line kestrel's end of the link says to the node the case
 /// stands in for, `what` the case wants of it, waited on until `by`.
-/// A hang-up, a read that failed and an end that says nothing by
-/// then each fail in their own words.
+/// A hang-up, a read that failed and an end that had not said it by
+/// then each fail in their own words. One moment may bound several
+/// lines in turn, so the words of the last say how long from what
+/// it was counted and not that the end said nothing in that time.
 async fn line_said(
     lines: &mut tokio::io::Lines<BufReader<tokio::net::UnixStream>>,
     what: &str,
-    by: tokio::time::Instant,
+    by: Until,
 ) -> String {
-    let Ok(read) = tokio::time::timeout_at(by, lines.next_line()).await else {
-        panic!("wanted {what}, and kestrel's end said nothing in {FAR_PATIENCE:?}");
+    let Ok(read) = tokio::time::timeout_at(by.at, lines.next_line()).await else {
+        panic!(
+            "wanted {what}, and kestrel's end had not said it in {FAR_PATIENCE:?} from {}",
+            by.since
+        );
     };
     match read {
         Ok(Some(line)) => line,
@@ -291,15 +324,20 @@ async fn line_said(
 /// after its ask and, by the socket under them, where the case
 /// answers. Held open and unanswered, they keep that run standing.
 /// Its reaching that node and its ask are waited on in turn until
-/// `by`, the one moment for both.
+/// `by`, the one moment for both: the asker stands still on either
+/// from where it was begun, so a moment each would let the second
+/// run out after the asker's.
 async fn asked_a_fed_run(
     kestrels: &UnixListener,
-    by: tokio::time::Instant,
+    by: Until,
 ) -> tokio::io::Lines<BufReader<tokio::net::UnixStream>> {
     use tokio::io::AsyncBufReadExt as _;
 
-    let Ok(asked) = tokio::time::timeout_at(by, kestrels.accept()).await else {
-        panic!("wanted kestrel's end to reach its node, and none did in {FAR_PATIENCE:?}");
+    let Ok(asked) = tokio::time::timeout_at(by.at, kestrels.accept()).await else {
+        panic!(
+            "wanted kestrel's end to reach its node, and it did not in {FAR_PATIENCE:?} from {}",
+            by.since
+        );
     };
     let (asked, _) = asked.expect("it connects");
     let mut lines = BufReader::new(asked).lines();
@@ -311,6 +349,26 @@ async fn asked_a_fed_run(
         "kestrel's node is asked the fed run: {run}"
     );
     lines
+}
+
+/// Holds that the next line kestrel's end of the link says to the
+/// node the case stands in for is the `which` piece, `given` as its
+/// asker gave it, waited on until `by`.
+async fn handed_on(
+    lines: &mut tokio::io::Lines<BufReader<tokio::net::UnixStream>>,
+    which: &str,
+    given: &[u8],
+    by: Until,
+) {
+    let line = line_said(lines, &format!("the {which} piece handed on"), by).await;
+    let piece: Value = serde_json::from_str(&line).unwrap_or_else(|why| {
+        panic!("wanted the {which} piece in JSON, and {line:?} is none: {why}")
+    });
+    assert_eq!(
+        piece,
+        json!({"Piece": STANDARD.encode(given)}),
+        "wanted the {which} piece its asker gave handed to kestrel's node, in its turn"
+    );
 }
 
 // A record ends with the bytes that went on from its node, and a
@@ -333,8 +391,10 @@ async fn a_piece_no_far_end_said_it_takes_is_none_of_the_count_a_record_ends_wit
         asker.feeds(b"four");
         (asker.says.shutdown(std::net::Shutdown::Write)).expect("it hangs up");
     });
+    // Taken before the asker is begun, which the join below does.
+    let by = far_by(ASKER_BEGUN);
     let holds = async {
-        let lines = asked_a_fed_run(&kestrels, far_by()).await;
+        let lines = asked_a_fed_run(&kestrels, by).await;
         handed.send(()).expect("the asker waits on this");
         // Held open and unanswered until the case ends.
         lines
@@ -401,13 +461,13 @@ async fn each_piece_the_far_end_said_it_takes_is_counted_as_it_goes_on_to_the_li
         }
         (asker.says.shutdown(std::net::Shutdown::Write)).expect("it hangs up");
     });
+    // The run's ask and its first piece are waited on until the one
+    // moment, taken before the asker is begun, which the join below
+    // does; the second piece until one taken before the asker hears
+    // that the first went on. So each wait here is counted from
+    // before its asker stood still on it.
+    let by = far_by(ASKER_BEGUN);
     let holds = async {
-        // The run's ask and its first piece are waited on until the
-        // one moment, taken before the asker is answered; each piece
-        // after until one taken before the asker hears that the
-        // piece ahead of it went on. So each wait here began before
-        // its asker stood still on it.
-        let mut by = far_by();
         let mut lines = asked_a_fed_run(&kestrels, by).await;
         let running = json!({"Ok": {"Running": {"machine": "kestrel"}}});
         let answers = lines.get_mut().get_mut();
@@ -416,23 +476,18 @@ async fn each_piece_the_far_end_said_it_takes_is_counted_as_it_goes_on_to_the_li
             answered.is_ok(),
             "wanted the run answered as running: {answered:?}"
         );
-        for (which, given) in [("first", b"four"), ("second", b"more")] {
-            let line = line_said(&mut lines, &format!("the {which} piece handed on"), by).await;
-            let piece: Value = serde_json::from_str(&line).unwrap_or_else(|why| {
-                panic!("wanted the {which} piece in JSON, and {line:?} is none: {why}")
-            });
-            assert_eq!(
-                piece,
-                json!({"Piece": STANDARD.encode(given)}),
-                "wanted the {which} piece its asker gave handed to kestrel's node, in its turn"
-            );
-            by = far_by();
+        let tells = |which: &str| {
             let told = went_on.send(());
             assert!(
                 told.is_ok(),
                 "wanted the asker waiting to hear the {which} piece went on, and it is gone"
             );
-        }
+        };
+        handed_on(&mut lines, "first", b"four", by).await;
+        let by = far_by("where the first piece went on");
+        tells("first");
+        handed_on(&mut lines, "second", b"more", by).await;
+        tells("second");
         // Held open, with no piece more read, until the case ends.
         lines
     };
