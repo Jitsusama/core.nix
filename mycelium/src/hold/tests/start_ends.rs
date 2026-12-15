@@ -16,7 +16,7 @@ use std::process::ExitStatus;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use crate::hold::start::{Scope, Starter};
+use crate::hold::start::{Ends, How, Scope, Starter, ends};
 
 /// How long a case waits to be told of an end: far past the instant a
 /// stand-in takes to end, for a machine building much else, and never
@@ -39,6 +39,15 @@ fn starter(program: &Path, does: &str) -> Starter {
     }
 }
 
+/// Who is told a hold's end, as `tells` hears it.
+fn telling(tells: mpsc::Sender<Told>) -> Ends {
+    Box::new(move |id, status, after| {
+        tells
+            .send((id.to_owned(), status, after))
+            .expect("its case still listens");
+    })
+}
+
 /// Starts a hold of `starter` in `folder`, as a node does `by_a_node`
 /// and as a terminal does otherwise, whose end is told to `tells`.
 fn started(
@@ -47,7 +56,20 @@ fn started(
     by_a_node: bool,
     tells: mpsc::Sender<Told>,
 ) -> io::Result<String> {
-    todo!()
+    let command = ["true".to_owned()];
+    let told = (&[][..], &command[..]);
+    let mode = (by_a_node, How::default());
+    let told_to = (|_| (), Some(telling(tells)));
+    starter
+        .start_ending(
+            crate::hold::new_id(),
+            "harbour",
+            folder,
+            told,
+            mode,
+            told_to,
+        )
+        .map(|(id, _)| id)
 }
 
 /// What a node's log says of hold `id` once its holder has ended as
@@ -56,10 +78,11 @@ fn started(
 fn said_as_it_ended(
     held: &Path,
     id: &str,
-    how: (ExitStatus, Duration),
+    (status, after): (ExitStatus, Duration),
     tells: mpsc::Sender<Told>,
 ) -> Vec<String> {
-    todo!()
+    ends::ended(id, (Some(status), after), Some(held), Some(telling(tells)));
+    crate::lines::said_holding(id)
 }
 
 // A node that started a hold heard of its end only from the hold's
@@ -107,8 +130,8 @@ fn a_start_is_told_its_holds_end_by_how_its_holder_ended() {
 fn a_holder_that_never_held_has_no_end_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (tells, told) = mpsc::channel();
-    let refuses = starter(&dir.path().join("refuses"), "echo 'no room'\nexit 7");
-    let refused = started(&refuses, dir.path(), true, tells);
+    let full = starter(&dir.path().join("full"), "echo 'no room'\nexit 7");
+    let refused = started(&full, dir.path(), true, tells);
     assert!(refused.is_err(), "it holds nothing: {refused:?}");
     assert_eq!(
         told.recv_timeout(PATIENCE),

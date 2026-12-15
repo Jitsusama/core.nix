@@ -8,7 +8,8 @@ use std::time::Duration;
 
 pub use super::kit::Kit;
 
-mod ends;
+pub(in crate::hold) mod ends;
+pub use ends::Ends;
 
 /// How long a holder has to say it holds before it is given up on.
 const HOLDS_WITHIN: Duration = Duration::from_secs(10);
