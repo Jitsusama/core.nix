@@ -236,16 +236,19 @@ input pipeline or screen. No unit or running host is installed yet.
   is told changes. A command the host hasn't
   kept that gives no key, told as the host started or told late,
   is said in the journal too (keyGaveNone): once for each command,
-  until it prints a key, so that a host with no key can be read
+  until it prints a key or the host is told none in between, so
+  that a host with no key can be read
   from its journal by whoever reads the machine, and not from its
   sessions' failures alone. The journal says of a failed command
   its program and how it ended, never a line of its own, which
   the request that failed carries to its session alone. What
   reports such a request's failure to the journal says it by its
   message, as a parked conversation's warm does, so the journal's
-  own writers (run.ts) cut each line they write from where a
+  own writer (run.ts) cuts each line it writes from where a
   failure opens the launcher's line to its end
-  (withoutLaunchersLine). A line an extension or pi writes to
+  (withoutLaunchersLine), and only in words that hold such a
+  failure's opening first, so a folder named in the opening's
+  words costs a line nothing. A line an extension or pi writes to
   standard error itself passes no such writer.
   A key is one word of plain
   ASCII characters, 4,096 at most and the first no exclamation
