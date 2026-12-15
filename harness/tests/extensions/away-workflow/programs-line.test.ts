@@ -29,6 +29,8 @@ const SESSION = "0199aaaa-0000-7000-8000-00000000000a";
 /** When its question first stood, on the machine it left. */
 const FIRST = new Date(Date.now() - 27 * 60_000).toISOString();
 const ASK = "merge it now, or hold it for the release?";
+/** The reply that asked it, kept with it: its mark is what tells it asks. */
+const ASKED = `The head is ready.\n\nNeeds you: ${ASK}`;
 /**
  * What a node starts a session it carried with, letter for letter as
  * mycelium's carry says it (`carry_on`), the machine's name apart.
@@ -111,7 +113,9 @@ beforeEach(() => {
 	resetAway();
 	rmSync(machineAwayPath(), { force: true });
 	// As an arrival keeps it, before the session's log is placed.
-	writeKept(SESSION, [{ kind: "question", said: ASK, since: FIRST }]);
+	writeKept(SESSION, [
+		{ kind: "question", said: ASK, asked: ASKED, since: FIRST },
+	]);
 	session = activate();
 });
 
@@ -132,7 +136,7 @@ describe("a question a session was carried with", () => {
 
 		expect(session.known()).toEqual([wantId("question", FIRST)]);
 		expect(readKept(SESSION)).toEqual([
-			{ kind: "question", said: ASK, since: FIRST },
+			{ kind: "question", said: ASK, asked: ASKED, since: FIRST },
 		]);
 	});
 

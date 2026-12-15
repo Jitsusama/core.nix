@@ -530,13 +530,28 @@ Joel, 2026-12-15 19:39Z: "he just starees at me". Sat by her it faced out of the
 him all through her answer. It now sits turned three quarters her way (`puppySettling`),
 and no drawing of its visit has it square on to him.
 
+Joel, 2026-12-15 19:39Z: "i want more attention on the dog". By her each pose of it was one
+drawing held and then swapped for the next: it stood, held one bow most of a second, was
+sat a frame later and sat frozen a second more, then faced the other way mid-trot. Now it's
+brought from each into the next, as he asked of everything on 14 Dec ("things don't ever
+just pop into view, I want them to be brought in"): it goes down into the bow through two
+drawings and wags in it, comes up through a stand to sit, looks up after her as she hops,
+wags where it sits as she flicks an ear, then gets up, turns about in a drawing of its own
+shown each way, and trots off. By her no drawing of it shows a third of a second, and none
+under two frames.
+
 - Held by `margin-cat-puppy.qml`: "from just behind its column's edge, drawn only within it,
   facing the cat"
-- Held by `margin-cat-puppy.qml`: "it bows as the cat eyes it, as long as the cat thinks
-  besides"
-- Held by `margin-cat-puppy.qml`: "the cat answers with a hop where it sits, the puppy sitting"
-- Held by `margin-cat-puppy.qml`: "then it turns and trots back behind the edge as the cat
-  watches"
+- Held by `margin-cat-puppy.qml`: "it goes down into its bow as the cat eyes it and wags
+  there, as long as she thinks"
+- Held by `margin-cat-puppy.qml`: "the cat answers with a hop where it sits; it gets up, sits
+  and looks up after her"
+- Held by `margin-cat-puppy.qml`: "and flicks an ear after, the puppy wagging where it sits"
+- Held by `margin-cat-puppy.qml`: "by the cat no drawing of it is held a third of a second,
+  nor under two frames"
+- Held by `margin-cat-puppy.qml`: "then it gets up, turns about and trots back behind the
+  edge as the cat watches"
+- Held by `margin-cat-puppy.qml`: "turning where it stood, moved not a cell until it trots"
 - Held by `margin-cat-puppy.qml`: "the cat never leaves its seat"
 - Held by `margin-cat-puppy.qml`: "all its visit it's side on or turned her way, never sat
   square on to Joel"
@@ -1409,6 +1424,15 @@ dives off the side, reaches for the ledge with her forepaws and lands on it crou
 Climbed down to in her stride, it takes her as long as that much ground at her pace and
 she walks on; from a stand she lands first.
 
+The same way taken up was as stiff: off the end of a ledge in a gap she slid out level
+through the air, snapped upright beside the gap with nothing to cling to and climbed from
+there. She now reaches up onto the side over the ledge in four drawings she had, each
+planted (`Posed.boards`): stretched out past the ledge's end, upright with her belly to
+the side and never her back, reaching for it, then on it in a stride of her climb. She
+goes out and comes upright before she goes up, so nothing of her crosses the corner of the
+window over her, and walked up to in her stride it's at her pace. Only a gap no taller
+than she is, as his laptop has, is taken so.
+
 - Held by `margin-cat-journeys.qml`: "over each end of a top, down it and up it, she's bent
   over its corner and planted"
 - Held by `margin-cat-journeys.qml`: "off a top's end and down its side, or up one and over
@@ -1420,9 +1444,12 @@ she walks on; from a stand she lands first.
   side under it are still gone round in the old turned drawings.
 - Held by `margin-cat-journeys.qml`: "down a side to a ledge right beside her she steps onto
   it, planted, at her pace"
+- Held by `margin-cat-journeys.qml`: "off a ledge's end up onto the side over it she reaches
+  up, planted, at her pace"
 - Owed since 2026-12-15: a ledge further from the side than her own length she still leaps
-  to from a crouch on it, and going up a side to a ledge in a gap she still climbs the air
-  beside the gap. Whether her step down looks right to him he says on his laptop.
+  to from a crouch on it, and a side with less than her height of it over a ledge, or over
+  a gap taller than she is, she still leaps onto level. Whether her step down and her reach
+  up look right to him he says on his laptop.
 - Owed since 2026-12-15: "i hate how he just appears when the kitty picks a spot, and he
   just starees at me" and "he should have like a mailbag and follow after the kitty": the
   puppy is to trot in wearing his mailbag, set it down, and pack it and follow her when she

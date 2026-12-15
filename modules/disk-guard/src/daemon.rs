@@ -84,7 +84,7 @@ struct Watched {
     /// unless the band gets worse than it was.
     rest: Option<Rest>,
     /// The pool this filesystem's freed blocks go back to, as an image on
-    /// it that discards (`pool::backed_by`).
+    /// it that discards (`pool::image_of`).
     backing: Option<u64>,
     /// The band the pass last due for it reached for, when it reached: a
     /// forecast's is past the band the disk is in (`short::calm`).
@@ -254,6 +254,8 @@ pub struct Guard {
     /// step holds as out: its watch's, those beside it, and each
     /// file a writer it walks has open.
     lookup: crate::pool::Lookup,
+    /// What finds the file a disk first watched lives in.
+    image: crate::pool::Image,
     last: Option<LastPass>,
     /// The pass whose failing still stands: kept through passes elsewhere
     /// or ones that free nothing, until a pass on its disk frees some or

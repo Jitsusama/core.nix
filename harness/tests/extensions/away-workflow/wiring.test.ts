@@ -1852,15 +1852,28 @@ describe("saying what it wants of the person", () => {
 		expect(pi.jobs.length, "the Waiting run was sent back").toBe(2);
 	});
 
-	it("says the question a run ended on, with the person here, until they answer", async () => {
+	// 15 December: a reply that closed on a question listed its session
+	// as needing its person, and rang for them, whether or not anything
+	// was stuck until they answered. Only the mark lists one now.
+	it("says no want for a reply that merely ends on a question, with the person here", async () => {
 		const pi = activate();
 		await pi.fire("session_start");
 
 		await pi.runEnds("Two ways on.\n\nShall I take the first?");
+		await pi.runEnds("Which do you want?\n\n1. The first\n2. The second");
+
+		expect(pi.wants, "wants a closing question raised").toEqual([]);
+	});
+
+	it("says the ask a run marked Needs you:, with the person here, until they answer", async () => {
+		const pi = activate();
+		await pi.fire("session_start");
+
+		await pi.runEnds("Two ways on.\n\nNeeds you: say which of the two.");
 		await pi.runEnds("Here's what I found.");
-		expect(saidOf(pi.wants)).toEqual([["question", "Shall I take the first?"]]);
+		expect(saidOf(pi.wants)).toEqual([["question", "say which of the two."]]);
 		expect(askedOf(pi.wants)).toEqual([
-			"Two ways on.\n\nShall I take the first?",
+			"Two ways on.\n\nNeeds you: say which of the two.",
 		]);
 
 		await pi.fire("input", { text: "yes", source: "interactive" });
@@ -1871,13 +1884,13 @@ describe("saying what it wants of the person", () => {
 		const pi = activate();
 		await pi.fire("session_start");
 
-		await pi.runEnds("Two ways on.\n\nShall I take the first?");
+		await pi.runEnds("Two ways on.\n\nNeeds you: say which of the two.");
 		await pi.runEnds(
 			"Waiting: 09:00, then ask WCJQSG whether B opens or waits?",
 		);
 
 		expect(saidOf(pi.wants)).toEqual([
-			["question", "Shall I take the first?"],
+			["question", "say which of the two."],
 			["question", null],
 		]);
 	});
@@ -2017,7 +2030,7 @@ describe("saying what it wants of the person", () => {
 			const pi = activate();
 			await pi.fire("session_start");
 
-			await pi.runEnds("Shall I take the first?");
+			await pi.runEnds("Needs you: say whether I take the first.");
 			await pi.goAway();
 			await pi.runEnds(`Asked nobody.\n\n${ending}`);
 
@@ -2847,11 +2860,25 @@ describe("carrying on when nobody answers", () => {
 		const pi = activate();
 		await pi.fire("session_start");
 
-		await pi.runEnds("Built it.\n\nShall I merge it?");
+		await pi.runEnds("Built it.\n\nNeeds you: say whether I merge it.");
 		vi.advanceTimersByTime(QUIET_MS);
 
 		expect(desktop.map((n) => n.title)).toEqual(["PLAN-9 asked you something"]);
 		expect(pi.jobs[0]?.summary).toContain("Your question stands");
+	});
+
+	// A closing question waits on nobody: the session takes the plan's
+	// next item, and nothing reaches its person's desktop.
+	it("reaches nobody for a reply that merely ends on a question, and carries on", async () => {
+		const pi = activate();
+		await pi.fire("session_start");
+
+		await pi.runEnds("Built it.\n\nShall I merge it?");
+		vi.advanceTimersByTime(QUIET_MS);
+
+		expect(desktop, "what reached the desktop").toEqual([]);
+		expect(pi.jobs[0]?.summary).toContain("Carry on with it.");
+		expect(pi.jobs[0]?.summary).not.toContain("Your question stands");
 	});
 
 	it("tells each carry-on the question stands, not only the first", async () => {
@@ -2860,7 +2887,7 @@ describe("carrying on when nobody answers", () => {
 		const pi = activate();
 		await pi.fire("session_start");
 
-		await pi.runEnds("Built it.\n\nShall I merge it?");
+		await pi.runEnds("Built it.\n\nNeeds you: say whether I merge it.");
 		vi.advanceTimersByTime(QUIET_MS);
 		await pi.runEnds("Took the next item.");
 		vi.advanceTimersByTime(QUIET_MS);

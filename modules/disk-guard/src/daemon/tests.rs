@@ -290,6 +290,8 @@ fn a_pass_heeds_a_hold_begun_since_where_one_that_stood_kept_it_from_starting() 
 
 /// An account's guard with its state and its status in `home`, which
 /// watches the disk `home` is on through a scratch folder made there.
+/// It finds no disk in an image, whatever the machine mounts the
+/// folder from, so the looks a case counts are the same anywhere.
 pub(super) fn watching(home: &std::path::Path) -> super::Guard {
     let scratch = home.join("scratch");
     std::fs::create_dir(&scratch).unwrap();
@@ -307,7 +309,10 @@ pub(super) fn watching(home: &std::path::Path) -> super::Guard {
         system: None,
         running: Vec::new(),
     };
-    super::Guard::new(crate::config::Config::parse(&config).unwrap(), &places).unwrap()
+    let mut guard =
+        super::Guard::new(crate::config::Config::parse(&config).unwrap(), &places).unwrap();
+    guard.image_with(Arc::new(|_| None));
+    guard
 }
 
 /// Who runs under `processes`, their files looked up as the

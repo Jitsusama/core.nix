@@ -3,7 +3,8 @@
 //! each time the machine is measured: a node outlives the switch
 //! that brings a new system, and holds what the system it started
 //! under declared. The same is said of the harness its sessions
-//! start under, from the build its harness's profile names.
+//! start under, from the build one link names: the link its node
+//! was told of, or its harness's profile where it was told none.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -37,8 +38,9 @@ pub struct SystemFiles {
     /// The file that says since when: one line, the commit and the
     /// second the switch that first brought it ran, a space between.
     pub since: PathBuf,
-    /// The profile that names the harness its sessions start under:
-    /// a link to a build, which a take of the harness moves.
+    /// The link that names the harness its sessions start under: the
+    /// profile a take of the harness moves, or the link its node was
+    /// told of ([`super::Sources::taking`]).
     pub harness: PathBuf,
 }
 
@@ -97,17 +99,20 @@ impl BuiltFrom {
         Some(Self { commit, since })
     }
 
-    /// What the build the profile `profile` names says the harness
-    /// was built from, and since when the profile names it. None
-    /// where no profile stands there, its build is gone or its build
-    /// names no commit, which is no fault: a build from before a
-    /// build said one names none. None too where the build's file is
-    /// not read as a commit, the log then told why as it is of the
-    /// system's files. It says what the next session there starts
-    /// under, and nothing of a session that runs there.
-    pub(super) fn starts_under(profile: &Path) -> Option<Self> {
-        let commit = told(
-            &profile.join(HARNESS_COMMIT),
+    /// What the build the link `link` names says the harness was
+    /// built from, and since when the link names it: the commit its
+    /// file says where that file stands, and otherwise the one the
+    /// build itself is named by ([`named_by`]). None where no link
+    /// stands there, its build is gone or its build names no commit
+    /// either way, which is no fault. None too where the build's
+    /// file stands and is not read as a commit, the log then told
+    /// why as it is of the system's files: a file that stands is
+    /// the build's word, and its name is never read past it. It
+    /// says what the next session there starts under, and nothing
+    /// of a session that runs there.
+    pub(super) fn starts_under(link: &Path) -> Option<Self> {
+        let commit = told_or(
+            &link.join(HARNESS_COMMIT),
             "so this machine says nothing of the commit its harness was built from",
             |said| {
                 let said = said.strip_suffix('\n').unwrap_or(said);
@@ -117,10 +122,11 @@ impl BuiltFrom {
                     Err("names no commit of forty of 0-9 and a-f alone")
                 }
             },
+            || named_by(link),
         )?;
         Some(Self {
             commit,
-            since: pointed(profile),
+            since: pointed(link),
         })
     }
 }
@@ -128,6 +134,35 @@ impl BuiltFrom {
 /// The file a build of the harness names its commit in: the commit
 /// whole and no more than a line's end after it.
 const HARNESS_COMMIT: &str = "share/agentic-harness/commit";
+
+/// The commit the build `link` leads to is named by, where the last
+/// part of that build's own name is one whole: a harness laid in a
+/// folder named by its commit says it so, and writes no file of it.
+/// None where `link` is no link, leads to no folder that stands, or
+/// leads to a name that is none.
+fn named_by(link: &Path) -> Option<String> {
+    let build = std::fs::read_link(link).ok()?;
+    link.metadata().ok().filter(std::fs::Metadata::is_dir)?;
+    let name = build.file_name()?.to_str()?;
+    is_commit(name).then(|| name.to_owned())
+}
+
+impl super::Sources {
+    /// Where the facts of a machine whose node takes builds with
+    /// `builds` are measured from: as [`Self::here`], with the file
+    /// its takes' endings are kept in and, where the node was told
+    /// the link its sessions' harness stands at, that link alone in
+    /// the place of the harness's profile.
+    #[must_use]
+    pub fn taking(builds: &crate::take::Given) -> Self {
+        let mut sources = Self::here();
+        sources.taken.clone_from(&builds.kept);
+        if let Some(link) = &builds.starts_under {
+            sources.system.harness.clone_from(link);
+        }
+        sources
+    }
+}
 
 /// The second the link `profile` was pointed where it points: its
 /// own time, never that of the build it names, which a store keeps
@@ -146,8 +181,19 @@ fn told<R>(
     so: &str,
     reads: impl FnOnce(&str) -> Result<R, &'static str>,
 ) -> Option<R> {
+    told_or(file, so, reads, || None)
+}
+
+/// [`told`], and what `unlaid` makes of it where no file stands
+/// there: never where one stands and is not read.
+fn told_or<R>(
+    file: &Path,
+    so: &str,
+    reads: impl FnOnce(&str) -> Result<R, &'static str>,
+    unlaid: impl FnOnce() -> Option<R>,
+) -> Option<R> {
     let why = match text(file) {
-        Ok(None) => return None,
+        Ok(None) => return unlaid(),
         Ok(Some(said)) => match reads(&said) {
             Ok(read) => return Some(read),
             Err(why) => why.to_owned(),
