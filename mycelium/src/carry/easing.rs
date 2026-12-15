@@ -1554,6 +1554,7 @@ mod tests {
                     None
                 ),
                 ("s2", None, Some(false), None, None, false, None, Some(512)),
+                ("s4", None, None, None, None, false, None, None),
                 // Parked in no host, so off the person's screen unsaid.
                 ("s5", None, None, Some(false), None, true, None, None),
                 (
@@ -1567,8 +1568,8 @@ mod tests {
                     None
                 ),
             ],
-            "only this machine's running or parked sessions, each unknown left none: \
-             busy only once its harness marks background runs, an expired lease let go"
+            "each of this machine's sessions, s4 that neither runs nor is parked too, each unknown \
+             left none: busy only once its harness marks background runs, an expired lease let go"
         );
     }
 
