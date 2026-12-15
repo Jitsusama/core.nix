@@ -201,7 +201,6 @@ says_then() {
 	during_wait "$lays"
 	run --all --within 20
 }
-clock='[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
 
 # A session that says it refused the carry asked of it is passed over
 # at the look that reads it, with its own why, and the run stops short
@@ -220,19 +219,23 @@ with work not pushed" "a session that refused"
 ordered "share Q-ONE carry Q-ONE" "a session that refused"
 waits=$(wc -l <"$WORK/sleeps")
 ((waits == 1)) || fail "a session that refused: it waited $waits times, not once"
+# An hour from the asking, to the second: the run kept the second it
+# asked at just before it said so, two seconds before at the most.
+asked=$(grep -F "asks the carry of skiff" "$WORK/out" | cut -c1-8)
+asked=$(date -u -d "1970-01-01 $asked" +%s)
+hour=""
+for more in 3598 3599 3600; do
+	second=$(date -u -d "@$((asked + more))" +%H:%M:%S)
+	hour="${hour:+$hour|}$second"
+done
 grep -qE "stops asking: the node keeps the turn of kestrel and osprey for that carry until \
-about $clock, so no other is asked between them\$" "$WORK/out" ||
-	fail "a session that refused: it never said until when the turn is kept"
-# An hour after the asking, which was within these five seconds.
-hour=$(date -u -d '+3595 seconds' +%H)
-or=$(date -u -d '+3600 seconds' +%H)
-grep -qE "for that carry until about ($hour|$or):" "$WORK/out" ||
+about ($hour)Z, so no other is asked between them\$" "$WORK/out" ||
 	fail "a session that refused: the turn isn't said kept an hour from the asking"
 closes "left: skiff (Q-ONE): it refused its carry to osprey, and nothing moved: it holds a \
 tree with work not pushed" "a session that refused"
 closes "left: tern (Q-TWO): not asked, the node keeps the turn of kestrel and osprey" \
 	"a session that refused"
-grep -qE "stopped short for a turn the node keeps: ask again after about $clock\$" \
+grep -qE "stopped short for a turn the node keeps: ask again after about ($hour)Z\$" \
 	"$WORK/out" ||
 	fail "a session that refused: its end never said it stopped short"
 closes "moved 0, 0 read back whole by an arrival's file and 0 by the list alone; passed over 1" \
@@ -255,10 +258,14 @@ ends 75 "a refusal with no why"
 closes "passes over skiff: it refused its carry to osprey, and nothing moved: it says no more" \
 	"a refusal with no why"
 says_then refused osprey '{"why": "a\u001b[2Jb\nc"}'
-closes "and nothing moved: a [2Jb c" "a refusal with an escape in it"
+ends 75 "a refusal with an escape in it"
+closes "passes over skiff: it refused its carry to osprey, and nothing moved: a [2Jb c" \
+	"a refusal with an escape in it"
 long=$(printf 'w%.0s' {1..401})
 says_then refused osprey "{\"why\": \"$long\"}"
-closes "and nothing moved: ${long:0:400}" "a long refusal"
+ends 75 "a long refusal"
+closes "passes over skiff: it refused its carry to osprey, and nothing moved: ${long:0:400}" \
+	"a long refusal"
 
 # The landing machine is the one named, in whatever case.
 says_then refused OSPREY
@@ -302,6 +309,10 @@ lays=$(carry_said refused osprey '{"at": "2026-01-02T04:04:05.000Z"}')
 during_wait "$lays"
 run --all --within 20
 ends 75 "a refusal said anew"
+closes "passes over skiff: it refused its carry to osprey, and nothing moved: it holds a tree \
+with work not pushed" "a refusal said anew"
+waits=$(wc -l <"$WORK/sleeps")
+((waits == 1)) || fail "a refusal said anew: it waited $waits times, not once"
 
 # At its bound the run says what the session says of its carry, where
 # it says it waits to begin or that it is under way, and since when.
