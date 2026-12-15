@@ -90,6 +90,14 @@ impl Guard {
             // first and kept as this beat's day.
             (read.lock().unwrap_or_else(PoisonError::into_inner)).clear();
             beat();
+            // The step out on a measure, nothing is kept either:
+            // what the keepers write lies in the guard's state, on a
+            // disk it watches and as likely the one that holds the
+            // step, and out on that here this thread made no second
+            // beat to name the disk.
+            if (beaten.lock().unwrap_or_else(PoisonError::into_inner)).waits() {
+                return;
+            }
             // A place is asked which disk it is on with the status let
             // go, about the beat's own measure of it. One that won't
             // say, or that the beat left to another's measure, has no

@@ -218,9 +218,10 @@ fn a_step_that_follows_the_heartbeat_out_names_the_disk_as_it_goes() {
     let beating = std::thread::Builder::new()
         .name(BEATS.to_owned())
         .spawn(move || {
+            // For a beat that made no measure, or unwound before
+            // one, so the case fails and doesn't wait for good.
+            let _ended = Ended(goes);
             beat();
-            // For a beat that made no measure, so the case ends.
-            goes.send(false).unwrap();
         })
         .unwrap();
     let out_first = went.recv().unwrap();
@@ -240,24 +241,36 @@ fn a_step_that_follows_the_heartbeat_out_names_the_disk_as_it_goes() {
     }
     let said = crate::said_in(name, SAYING, name);
     let said: Vec<_> = (said.lines())
-        .filter(|line| line.contains(" hasn't answered ") || line.contains(" its measure "))
+        .filter(|line| line.contains(" the heartbeat's measure ") || line.contains(" its measure "))
         .collect();
-    let warns = disk_guard::WARNING_LEVEL;
     let disk = status["filesystems"][0]["path"]
         .as_str()
         .unwrap_or_default();
-    let follows = format!("{warns}disk-guard: {disk} hasn't answered the heartbeat's measure for ");
-    let goes_on = format!(
-        ", and the step now measures {disk}: while neither answers the guard does \
-         nothing, and its status goes unstamped"
-    );
+    // Which of its lines the step says is by how long the
+    // heartbeat's measure had been out, which is the machine's to
+    // say: each names the disk and what follows if it won't answer.
+    let follows = |line: &&str| {
+        line.contains(&format!(" {disk}"))
+            && line.contains(" the step ")
+            && line.ends_with("the guard does nothing, and its status goes unstamped")
+    };
+    let answers = format!("disk-guard: {disk} answered its measure after ");
     assert!(
-        said.len() == 2
-            && said[0].starts_with(&follows)
-            && said[0].ends_with(&goes_on)
-            && said[1].starts_with(&format!("disk-guard: {disk} answered its measure after ")),
-        "a step that went out on {disk} behind the heartbeat's thread didn't say once, \
-         as a warning, that the disk hadn't answered that thread and that the step \
-         asks it too, with one line after as the heartbeat's measure answered: {said:?}"
+        said.first().is_some_and(follows)
+            && said.iter().skip(1).all(|line| line.starts_with(&answers))
+            && said.len() <= 2,
+        "a step that went out on {disk} behind the heartbeat's thread didn't say once \
+         that the heartbeat's measure of the disk was out and that the step asks it \
+         too, with no line after but the heartbeat's measure answering: {said:?}"
     );
+}
+
+/// Says, as the heartbeat's thread ends however it ends, that it
+/// is at no measure.
+struct Ended(mpsc::Sender<bool>);
+
+impl Drop for Ended {
+    fn drop(&mut self) {
+        self.0.send(false).ok();
+    }
 }

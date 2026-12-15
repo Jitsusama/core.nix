@@ -2688,13 +2688,21 @@ or launchd, and [`home.nix`][2] the account's.
   after another. It gives up no
   measure: the guard does nothing more until the disk answers.
   So where the heartbeat's thread is out first the step goes out
-  after it all the same, and says as it does, once of that
-  measure, which disk hasn't answered the heartbeat's thread and
-  which the step now asks: held there too, it leaves no beat to
-  say so. A step looks for the disk each folder lies on before
-  it measures any, held as out by nothing: a disk that answers
-  neither holds the step there, the heartbeat's thread goes out
-  on it after, and nothing names it.
+  after it all the same, at its own measure or a pacer's beat,
+  and says as it does which disk hasn't answered the heartbeat's
+  thread and which the step now asks: held there too, it leaves
+  no beat to say so. It says so as a warning once the
+  heartbeat's measure is a second out, and once more as it
+  comes to ask that very disk; sooner, the two have only met,
+  as they do on disks that answer, which is said once and
+  plainly, with no answer after. While the step is out the
+  heartbeat's thread keeps nothing either: no day's least, no
+  swap's most, none of what the disks have written. A step
+  looks for the disk each folder lies on before it measures
+  any, held as out by nothing: a folder that won't be looked up
+  holds the step there with no line naming it, and where the
+  disk above it answers the heartbeat's thread, the status is
+  stamped all the while.
   The lines that name a disk out and its answer are said with
   the status held, so that neither is said after the other's
   news; on a Mac the guard's standard error is a file on a disk
@@ -3542,6 +3550,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/status/beaten.rs` | the status the beats keep between a step's writes, and what is told to it |
+| `src/daemon/status/out.rs` | a disk a measure is out on, and what is said of it as it is found so, followed out and answered |
 | `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |
 | `src/daemon/status/weighed.rs` | its cases of a step's word of a disk weighed with the beats' |
 | `src/daemon/status/stepped.rs` | its cases of a step out on its own measure, and the status of two disks its cases share |

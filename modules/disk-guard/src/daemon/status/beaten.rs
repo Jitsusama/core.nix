@@ -4,11 +4,10 @@
 
 use super::super::unmeasured::{Missing, Moment, Unmeasured};
 use super::super::wall_now;
+use super::out::{By, Out};
 use super::{FilesystemStatus, Status};
-use crate::WARNING_LEVEL;
 use crate::band::Space;
 use crate::filesystem::Measure;
-use crate::words::span;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -30,74 +29,6 @@ type Judged<'a> = (&'a crate::config::Bands, Option<&'a Path>);
 
 /// What a measure found, and its place among the guard's measures.
 type Found<'a> = (&'a io::Result<Space>, Moment);
-
-/// Whose measure of a disk is out: the step's, which is each the
-/// step's own thread makes or waits on, its own of a disk, its
-/// pass's and its pacer's beats; or the heartbeat's thread's.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::daemon) enum By {
-    Step,
-    Heartbeat,
-}
-
-/// The disk at `path` asked at `since` and not heard of, how many
-/// beats made since have found it so, and whose measure it is.
-pub(super) struct Out {
-    path: PathBuf,
-    since: f64,
-    found: u32,
-    by: By,
-}
-
-impl Out {
-    fn asked(path: &Path, since: f64, by: By) -> Out {
-        Out {
-            path: path.to_owned(),
-            since,
-            found: 0,
-            by,
-        }
-    }
-
-    /// What a beat that finds it out at `now` says of it: the second
-    /// to, and no other. Said by none, a guard whose beats don't
-    /// measure a disk for as long as it doesn't answer had no line
-    /// naming it; said by the first, two beats that met for an
-    /// instant warned of a disk that answers. By how many found it
-    /// and not by how long it is out, so a beat apart at the least;
-    /// and once a measure, so a disk slow at each is said at each.
-    /// With what waits on it: the step's own thread does nothing
-    /// more until its measure answers.
-    fn unanswered(&mut self, now: f64) -> Option<String> {
-        self.found = self.found.saturating_add(1);
-        let (path, lasted) = (self.path.display(), span(now - self.since));
-        let waits = match self.by {
-            By::Step => "the guard's steps wait on it, and its status goes unstamped",
-            By::Heartbeat => "no beat measures it",
-        };
-        (self.found == 2).then(|| {
-            format!(
-                "{WARNING_LEVEL}disk-guard: {path} hasn't answered a measure for \
-                 {lasted}; until it does {waits}"
-            )
-        })
-    }
-
-    /// What is said as its measure returns at `now`, where it was
-    /// said out: that it answered, or that it `failed` and why, as a
-    /// warning. A disk that stops answering ends on a failure more
-    /// often than on a read, and said to have answered, its outage
-    /// read as over.
-    fn answered(self, now: f64, failed: Option<&io::Error>) -> Option<String> {
-        let (path, lasted) = (self.path.display(), span(now - self.since));
-        (self.found >= 2).then(|| match failed {
-            None => format!("disk-guard: {path} answered its measure after {lasted}"),
-            Some(why) => format!(
-                "{WARNING_LEVEL}disk-guard: {path} failed its measure after {lasted}: {why}"
-            ),
-        })
-    }
-}
 
 impl Status {
     /// Stamps a beat at `now`. A band's forecast is a span from when
@@ -157,36 +88,44 @@ impl Beaten {
     /// A beat of a pass's pacer is made `by` the step, on its own
     /// thread.
     pub(super) fn begins(&mut self, path: &Path, now: f64, by: By) -> bool {
-        let others = |out: &Out| out.by != by && (by == By::Heartbeat || out.path == path);
-        let out = self.out.iter().any(others);
-        if !out {
-            self.out.push(Out::asked(path, now, by));
+        let (goes, follows) = self.begun(path, now, by);
+        if let Some(follows) = follows {
+            say!("{follows}");
         }
-        !out
+        goes
+    }
+
+    /// `begins`, with what a pacer's beat says as it goes out
+    /// (`steps`) handed back unsaid. It is the step's own thread
+    /// as the step's measure is: out behind the heartbeat's thread
+    /// with no line, on a row beside the one that thread waits on,
+    /// it left no beat to name either disk.
+    pub(super) fn begun(&mut self, path: &Path, now: f64, by: By) -> (bool, Option<String>) {
+        let others = |out: &Out| out.by != by && (by == By::Heartbeat || out.path == path);
+        if self.out.iter().any(others) {
+            return (false, None);
+        }
+        match by {
+            By::Step => (true, self.steps(path, now)),
+            By::Heartbeat => {
+                self.out.push(Out::asked(path, now, by));
+                (true, None)
+            }
+        }
     }
 
     /// Holds the step's own measure of the disk at `path` as out
-    /// from `now`, and answers what is said where the heartbeat's
-    /// thread is out on a measure no line has named. The step goes
-    /// out whoever else is, as it gives up no measure, and where
-    /// its disk won't answer either no beat is left to name one:
-    /// the heartbeat's thread, first to a silent disk, was
-    /// followed out by the step, and the guard went silent with no
-    /// line of which disk. Said by the step as it goes, once of
-    /// that measure, which then says its answer; two that met for
-    /// an instant say it of a disk that answers.
+    /// from `now`, and answers what the step says where the
+    /// heartbeat's thread is out on a measure (`Out::followed`).
+    /// The step goes out whoever else is, as it gives up no
+    /// measure, and where its disk won't answer either no beat is
+    /// left to name one: the heartbeat's thread, first to a silent
+    /// disk, was followed out by the step, and the guard went
+    /// silent with no line of which disk.
     pub(super) fn steps(&mut self, path: &Path, now: f64) -> Option<String> {
-        let unnamed = |out: &&mut Out| out.by == By::Heartbeat && out.found < 2;
-        let said = self.out.iter_mut().find(unnamed).map(|other| {
-            other.found = 2;
-            let (silent, lasted) = (other.path.display(), span(now - other.since));
-            format!(
-                "{WARNING_LEVEL}disk-guard: {silent} hasn't answered the heartbeat's \
-                 measure for {lasted}, and the step now measures {}: while neither \
-                 answers the guard does nothing, and its status goes unstamped",
-                path.display()
-            )
-        });
+        let heartbeats = |out: &&mut Out| out.by == By::Heartbeat;
+        let other = self.out.iter_mut().find(heartbeats);
+        let said = other.and_then(|other| other.followed(path, now));
         self.out.push(Out::asked(path, now, By::Step));
         said
     }
@@ -211,7 +150,7 @@ impl Beaten {
 
     /// Whether the step is out on a measure, and the guard clears
     /// nothing until it answers.
-    pub(super) fn waits(&self) -> bool {
+    pub(in crate::daemon) fn waits(&self) -> bool {
         self.out.iter().any(|out| out.by == By::Step)
     }
 
@@ -357,59 +296,6 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::{Arc, Mutex};
-
-    // A guard whose beats don't measure a disk while it doesn't
-    // answer says which disk and for how long, at the second beat to
-    // find it so and at no other; and that it answered, only where
-    // it was said not to: one beat that met another's measure for an
-    // instant says nothing, of the measure or of its answer.
-    #[test]
-    fn a_measure_found_out_twice_is_said_once_and_its_answer_after() {
-        let mut out = Out::asked(Path::new("/data"), 100.0, By::Heartbeat);
-        let said = [
-            out.unanswered(100.0),
-            out.unanswered(112.0),
-            out.unanswered(124.0),
-            out.answered(130.0, None),
-        ];
-        let mut met = Out::asked(Path::new("/data"), 100.0, By::Heartbeat);
-        let unsaid = [met.unanswered(110.0), met.answered(130.0, None)];
-        let warns = crate::WARNING_LEVEL;
-        let unanswered = format!(
-            "{warns}disk-guard: /data hasn't answered a measure for 12 s; until it does \
-             no beat measures it"
-        );
-        let answered = "disk-guard: /data answered its measure after 30 s".to_owned();
-        assert_eq!(
-            (said, unsaid),
-            ([None, Some(unanswered), None, Some(answered)], [None, None]),
-            "a measure found out isn't said at the second beat to find it so and no \
-             other, as a warning with its disk and for how long, with its answer said \
-             after; or one beat that met it said it, or its answer"
-        );
-        // The step's own thread out on it, and a measure that came
-        // back failed: each is said as what it is.
-        let mut stepped = Out::asked(Path::new("/data"), 100.0, By::Step);
-        stepped.unanswered(105.0);
-        let short = io::Error::other("short");
-        assert_eq!(
-            (
-                stepped.unanswered(140.0),
-                stepped.answered(150.0, Some(&short))
-            ),
-            (
-                Some(format!(
-                    "{warns}disk-guard: /data hasn't answered a measure for 40 s; until it \
-                     does the guard's steps wait on it, and its status goes unstamped"
-                )),
-                Some(format!(
-                    "{warns}disk-guard: /data failed its measure after 50 s: short"
-                ))
-            ),
-            "a measure the step's own thread is out on isn't said with what waits on \
-             it, or one that came back failed is said to have answered"
-        );
-    }
 
     // One disk that won't answer keeps no beat from the others, nor
     // the status from a step: a beat measures every disk the status
@@ -662,9 +548,9 @@ mod tests {
 
     // A measure that unwinds returns no answer to take: left held
     // as out, its disk was measured by no beat after it for as long
-    // as the guard ran. The thread it unwinds ends with it, so the
-    // beat after is another's: a pass's pacer's, where the
-    // heartbeat's own thread went.
+    // as the guard ran. The heartbeat's unwinds here and a pass's
+    // pacer's is the beat after: a thread heeds only the other's
+    // measures, so its own next beat shows nothing of one left out.
     #[test]
     fn a_disk_whose_measure_unwound_is_measured_by_the_beat_after() {
         let (_home, mut guard) = of_two_disks();
@@ -678,9 +564,9 @@ mod tests {
             );
             Ok(room(60))
         }));
-        let mut beat = guard.beating();
+        let mut beat = guard.beats();
         let unwound = catch_unwind(AssertUnwindSafe(&mut beat)).is_err();
-        beat();
+        guard.beating()();
         assert_eq!(
             (unwound, asked.load(Ordering::Relaxed)),
             (true, 3),

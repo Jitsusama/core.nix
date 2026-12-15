@@ -4,7 +4,7 @@
 //! cases of the beats share.
 
 use super::beat_on;
-use super::beaten::By;
+use super::out::By;
 use crate::band::{Band, Space, Thresholds};
 use crate::daemon::tests::{watched_at, watching};
 use crate::daemon::{Guard, Why};
@@ -230,10 +230,11 @@ fn a_disk_the_step_is_out_on_is_named_whether_the_status_says_it_or_not() {
 // behind the heartbeat's thread, first to a disk that won't
 // answer, it left no beat to count that disk out, and the guard
 // went silent with no line of which disk. The step says the
-// heartbeat's measure as it goes: once of that measure, and not of
-// one a pacer's beats have named.
+// heartbeat's measure as it goes, at its own measure and at a
+// pacer's beat alike: of the disk beside it, again as it comes to
+// ask that very disk, and not of one a pacer's beats have named.
 #[test]
-fn a_step_that_follows_the_heartbeat_out_says_its_measure_once() {
+fn a_step_that_follows_the_heartbeat_out_says_which_disk_that_thread_waits_on() {
     let (_home, guard) = of_two_disks();
     let mut beaten = guard.beaten.lock().unwrap();
     let (one, two) = (Path::new("/one"), Path::new("/two"));
@@ -242,25 +243,70 @@ fn a_step_that_follows_the_heartbeat_out_says_its_measure_once() {
     beaten.begins(two, 100.0, By::Heartbeat);
     let follows = beaten.steps(one, 103.0);
     beaten.returned(one, By::Step);
-    let again = beaten.steps(two, 104.0);
+    let onto = beaten.steps(two, 104.0);
     beaten.returned(two, By::Step);
     beaten.returned(two, By::Heartbeat);
     beaten.begins(two, 200.0, By::Heartbeat);
-    let named = [210.0, 220.0].map(|now| beaten.asks(now, By::Step).1.len());
-    let after = beaten.steps(one, 230.0);
+    let pacers = [
+        beaten.begun(two, 203.0, By::Step),
+        beaten.begun(one, 204.0, By::Step),
+    ];
+    beaten.returned(one, By::Step);
+    beaten.returned(two, By::Heartbeat);
+    beaten.begins(two, 300.0, By::Heartbeat);
+    let named = [310.0, 320.0].map(|now| beaten.asks(now, By::Step).1.len());
+    let after = beaten.steps(one, 330.0);
     let warns = crate::WARNING_LEVEL;
-    let line = format!(
-        "{warns}disk-guard: /two hasn't answered the heartbeat's measure for 3 s, and \
-         the step now measures /one: while neither answers the guard does nothing, \
-         and its status goes unstamped"
-    );
+    let unanswered = |lasted: &str, asks: &str| {
+        format!(
+            "{warns}disk-guard: /two hasn't answered the heartbeat's measure for \
+             {lasted}, and the step now measures {asks} the guard does nothing, and \
+             its status goes unstamped"
+        )
+    };
+    let beside = "/one: while neither answers";
     assert_eq!(
-        (alone, follows, again, named, after),
-        (None, Some(line), None, [0, 1], None),
+        (alone, follows, onto, pacers, named, after),
+        (
+            None,
+            Some(unanswered("3 s", beside)),
+            Some(unanswered("4 s", "it too: until it answers")),
+            [(false, None), (true, Some(unanswered("4 s", beside)))],
+            [0, 1],
+            None
+        ),
         "a step that went out with nobody else out said a line; or one that went out \
-         behind the heartbeat's thread didn't say which disk that thread waits on and \
-         which it asks, or said it twice of one measure, or of one a pacer's second \
-         beat had named"
+         behind the heartbeat's thread, at its own measure or a pacer's beat, didn't \
+         say which disk that thread waits on and which it asks, and again as it came \
+         to ask that very disk; or a pacer's beat measured a disk the heartbeat's \
+         thread is out on; or the step warned of a measure a pacer's second beat had \
+         named"
+    );
+}
+
+// What the heartbeat's thread keeps beside the status lies in the
+// guard's state, on a disk it watches and as likely the one that
+// holds the step. Kept all the same while the step was out, that
+// thread went out on the disk under no measure, before the second
+// beat that names it.
+#[test]
+fn the_heartbeats_thread_keeps_nothing_while_the_step_is_out() {
+    let (home, mut guard) = of_two_disks();
+    let (processes, kept) = (
+        home.path().join("proc"),
+        home.path().join("state/swap.json"),
+    );
+    std::fs::create_dir_all(&processes).unwrap();
+    let swapped = "SwapTotal: 2048 kB\nSwapFree: 1024 kB\n";
+    std::fs::write(processes.join("meminfo"), swapped).unwrap();
+    stepped_through_a_beat(home.path(), &mut guard, measures_one);
+    let within = kept.exists();
+    guard.beats()();
+    assert_eq!(
+        (within, kept.exists()),
+        (false, true),
+        "the heartbeat's thread kept swap's most at a beat made while the step was \
+         out on a measure, or kept none at a beat made once it had answered"
     );
 }
 

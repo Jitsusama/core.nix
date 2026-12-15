@@ -24,14 +24,15 @@ use std::{fs, io};
 
 mod beaten;
 mod filesystem;
+mod out;
 #[cfg(test)]
 mod stepped;
 #[cfg(test)]
 mod weighed;
 
 use beaten::Asked;
-pub(super) use beaten::{Beaten, By, stepping};
 pub use filesystem::FilesystemStatus;
+pub(super) use {beaten::Beaten, beaten::stepping, out::By};
 
 /// How often the status file is written when nothing in it has changed,
 /// so its heartbeat says the guard is alive.
