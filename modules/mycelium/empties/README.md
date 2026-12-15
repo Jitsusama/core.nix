@@ -67,7 +67,15 @@ that can't be read, or that it answers with no list in it, ends the run at
   stops the run, which says which session and ends 1.
 - **It takes neither machine on trust.** Both must be ready and say
   `arrives_fenced`, and the landing one must carry no taint whose effect is
-  `never` and lack nothing a session needs, read again before each session.
+  `never`, say that a carry onto it lays a session's trees and lack nothing
+  a session needs, read again before each session. What a carry onto it
+  takes is its own line, `declared.carry_takes` in the list of machines,
+  held to what a session's carry holds it to: an object of 400 characters
+  or fewer whose `takes` is the number 1 and whose `roomTrees` is `true`.
+  The program can't tell which session holds a tree, so a machine that
+  doesn't say so is refused for every session; and the list is the word of
+  the machine it runs on, so a machine that has just said it is refused
+  until that machine has heard it.
 - **It stops, ends and unmarks no machine, and looks at no tree.** A tree
   of no living session may hold work that was never pushed, so a machine it
   emptied of sessions is not thereby safe to delete.
