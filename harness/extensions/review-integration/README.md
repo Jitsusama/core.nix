@@ -942,6 +942,21 @@ or closed once it shows closed; one still queued after a week is
 let go. On 8 November the record held 320 landings and none of
 World's.
 
+A merge may say which of the person's kinds of notice its landing
+is, as `noticeKind`: `important`, `interest` or `none`
+(`lib/internal/session/notice-kind.ts`), kept on the landing and,
+for a queued change, with its note until it lands. Important is
+only what they will meet today without asking and would otherwise
+be surprised by, as a change to what every session runs on or to
+how their machine or their sessions behave; a thing they may try
+when they like is interest, and a report of finished work is none.
+A merge that says important without `person`, the one sentence of
+what changes for them, is refused before anything merges, so
+nothing reaches their important unexplained. A landing that says
+no kind carries none, and its reader takes it as no reaction. A
+session never says `needs`: that is worked out from what a thing
+is, and an approval or a post said as a landing carries no kind.
+
 ### Who a Round Asks
 
 A round works with no `ask` subsection at all. It then asks the

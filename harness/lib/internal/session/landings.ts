@@ -20,6 +20,7 @@
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "../record.ts";
+import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { oneLine } from "./wants.ts";
 
 /** Said on the bus when something lands. */
@@ -44,6 +45,13 @@ export interface Landing {
 	readonly what: string;
 	/** What it means to the session's person, in one line, when said. */
 	readonly person?: string;
+	/**
+	 * Which of the person's kinds of notice its session says it is
+	 * (notice-kind.ts). None on a landing its session marked nothing
+	 * on, which a reader takes as no reaction, and on an approval or a
+	 * post, which no session marks.
+	 */
+	readonly noticeKind?: SaidNoticeKind;
 	/**
 	 * Where a person opens it, when it has a web page: the launcher
 	 * opens a change by it, since `ref` drops the change's owner.
@@ -179,14 +187,26 @@ const COMMIT = /^[0-9a-f]{7,64}$/;
 /** Whether a payload is a landing, as this version says one. */
 export function isLanding(data: unknown): data is Landing {
 	if (typeof data !== "object" || data === null) return false;
-	const { at, ref, what, person, url, commit, onto, areas, approval, posted } =
-		data as Record<string, unknown>;
+	const {
+		at,
+		ref,
+		what,
+		person,
+		noticeKind,
+		url,
+		commit,
+		onto,
+		areas,
+		approval,
+		posted,
+	} = data as Record<string, unknown>;
 	return (
 		typeof at === "string" &&
 		typeof ref === "string" &&
 		ref !== "" &&
 		typeof what === "string" &&
 		(person === undefined || typeof person === "string") &&
+		(noticeKind === undefined || isSaidNoticeKind(noticeKind)) &&
 		(url === undefined || typeof url === "string") &&
 		(commit === undefined ||
 			(typeof commit === "string" && COMMIT.test(commit))) &&
@@ -210,6 +230,7 @@ export function sayLanded(
 		ref: string;
 		what: string;
 		person?: string;
+		noticeKind?: SaidNoticeKind;
 		url?: string;
 		commit?: string;
 		onto?: string;
@@ -231,6 +252,7 @@ export function sayLanded(
 		ref: landed.ref,
 		what: oneLine(landed.what),
 		...(person ? { person } : {}),
+		...(landed.noticeKind ? { noticeKind: landed.noticeKind } : {}),
 		...(url ? { url } : {}),
 		...(commit ? { commit } : {}),
 		...(onto ? { onto } : {}),

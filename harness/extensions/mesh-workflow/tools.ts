@@ -26,6 +26,10 @@ import {
 } from "../../lib/core/session/index.ts";
 import { askAuthored } from "../../lib/internal/session/authored.ts";
 import { noPersonRefusal } from "../../lib/internal/session/no-person.ts";
+import {
+	NOTICE_KIND_WORDS,
+	SAID_NOTICE_KINDS,
+} from "../../lib/internal/session/notice-kind.ts";
 import { findJobHost } from "../../lib/jobs/index.ts";
 import { takesUpCarried } from "../../lib/jobs/take-up.ts";
 import {
@@ -76,7 +80,12 @@ import {
 } from "./tools/groups.ts";
 import { type Answer, answer, type Local, peers } from "./tools/local.ts";
 import { NO_LIST, NOT_TAKEN, refusalsMet } from "./tools/look-refused.ts";
-import { pointingSaid, type ShowPersonParams } from "./tools/look-said.ts";
+import {
+	NOTICE_KIND_LEFT_OFF,
+	noticeKindLeftOff,
+	pointingSaid,
+	type ShowPersonParams,
+} from "./tools/look-said.ts";
 import { NEED_GRANTS_NOTHING } from "./tools/need.ts";
 import {
 	type AsksFrom,
@@ -529,6 +538,11 @@ export function registerTools(
 						"A label of yours that folds looks whatever they open, e.g. the mesh question's id they serve: a later look on the same thread replaces the earlier one. Never shown to the person",
 				}),
 			),
+			noticeKind: Type.Optional(
+				StringEnum([...SAID_NOTICE_KINDS], {
+					description: `For a look that asks nothing back, which of the person's kinds of notice it is: ${NOTICE_KIND_WORDS}. Left out, it reads as interest. Never on a look with choices, which needs them by what it is`,
+				}),
+			),
 			withdraw: Type.Optional(
 				Type.Boolean({
 					description:
@@ -606,7 +620,7 @@ export function registerTools(
 					)
 				: whereSaid(look.title, true);
 			return answer(
-				`${where} ${leavingOf(look)}${look.choices ? " What they pick comes back as a message." : ""}${told.note ? ` ${told.note}` : ""}`,
+				`${where} ${leavingOf(look)}${look.choices ? " What they pick comes back as a message." : ""}${noticeKindLeftOff(params) ? ` ${NOTICE_KIND_LEFT_OFF}` : ""}${told.note ? ` ${told.note}` : ""}`,
 				{ look, ...(told.record ? { ask: told.record } : {}) },
 			);
 		}, "shown"),
