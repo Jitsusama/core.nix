@@ -620,18 +620,6 @@ fn ticking(period: Duration) -> tokio::time::Interval {
     every
 }
 
-/// Says how the read of the messages the store held at start `ended`
-/// where it failed, and that each ask from then on reads the part of
-/// them the node held by then, as the asks that waited for it do.
-fn read_ended(ended: &Result<(), tokio::task::JoinError>) {
-    if let Err(error) = ended {
-        said!(
-            "the messages the store holds couldn't all be read, so what asks of them from \
-             here on reads the part that was: {error}"
-        );
-    }
-}
-
 /// Takes each client of the node's socket, and each worker of its worker
 /// socket where it serves one, serving each in a task of its own, apart
 /// from the node's loop, so a step of the loop that waits keeps none in
@@ -659,7 +647,7 @@ async fn take_clients<S: Store>(
     let read = shared.at_start.begin();
     let node = shared.clone();
     tokio::spawn(async move {
-        read_ended(&reading.await);
+        before_read::read_ended(&reading.await);
         // Let go here, however the read ended, so no ask waits on.
         drop(read);
         node.builds.taking.notify_one();
