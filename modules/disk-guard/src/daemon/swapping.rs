@@ -18,8 +18,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 /// Each place the status `beaten` holds: none until this guard has a
 /// status of its own, which names the disks it watches.
-fn watched(beaten: &Mutex<Beaten>) -> Vec<PathBuf> {
-    let beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
+fn watched(beaten: &Beaten) -> Vec<PathBuf> {
     let Some(status) = beaten.status.as_ref() else {
         return Vec::new();
     };
@@ -29,8 +28,7 @@ fn watched(beaten: &Mutex<Beaten>) -> Vec<PathBuf> {
 
 /// What the status `beaten` holds of each disk, its wear among it:
 /// nothing until this guard has a status of its own.
-fn disks(beaten: &Mutex<Beaten>) -> Vec<crate::disks::DiskStatus> {
-    let beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
+fn disks(beaten: &Beaten) -> Vec<crate::disks::DiskStatus> {
     let status = beaten.status.as_ref();
     status.map_or_else(Vec::new, |status| status.disks.clone())
 }
@@ -100,24 +98,24 @@ impl Guard {
             // number: its reading is kept as that disk's, beside the
             // days of its own.
             let read = std::mem::take(&mut *read.lock().unwrap_or_else(PoisonError::into_inner));
-            let places: Vec<_> = watched(&beaten)
-                .into_iter()
-                .map(|path| {
-                    let day = read.iter().find(|(place, _)| *place == path);
-                    let day = day.and_then(|(_, day)| *day);
-                    (path, day)
-                })
-                .collect();
-            let said = written.as_ref().map(|_| disks(&beaten));
             // The step out, nothing is kept either; and what is
             // kept is held as out on the guard's state until the
-            // last keeper has written. Held once the status is
-            // read, which a write of the step's can hold: held
-            // before, this thread's wait for the status read as
-            // a write into the state that nobody had made.
-            let Some(_kept) = Beaten::keeps(&beaten, &state) else {
+            // last keeper has written. What the keepers are told
+            // of the status is read as that begins, in its hold.
+            let wears = written.is_some();
+            let says = |beaten: &Beaten| (watched(beaten), wears.then(|| disks(beaten)));
+            let Some((_kept, (places, said))) = Beaten::keeps(&beaten, &state, says) else {
                 return;
             };
+            let day = |path: &PathBuf| {
+                let day = read.iter().find(|(place, _)| place == path);
+                day.and_then(|(_, day)| *day)
+            };
+            let places: Vec<_> = places
+                .into_iter()
+                .map(|path| (day(&path), path))
+                .map(|(day, path)| (path, day))
+                .collect();
             let now = wall_now();
             least.beat(now, places);
             if let (Some(written), Some(said)) = (written.as_mut(), said) {

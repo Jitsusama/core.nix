@@ -100,16 +100,16 @@ fn heartbeat_of(written: &Path) -> Option<f64> {
 
 // A guard at work is found out by the heartbeat's beats too: a
 // pass at rest asks its disk every second, and a step asks every
-// folder and disk. Its thread ends something between them, a
-// step as it comes to write the status or a beat of a pass's
-// pacer, so two beats running that each meet an asking are no
-// run: named there, a disk that answers was warned of. A step
-// with no news writes no status for half a minute and ends a
-// run all the same: counted by the status's stamp, a guard whose
-// steps each met a beat was warned of as held. With nothing
-// ended since, the beat after names what the step is out on.
+// folder and disk. Its thread reaches its status between them,
+// as it comes to write it, or a beat of a pass's pacer, so two
+// beats running that each meet an asking are no run: named
+// there, a disk that answers was warned of. A step with no news
+// writes no status for half a minute and has reached it all the
+// same: counted by the status's stamp, a guard whose steps each
+// met a beat was warned of as held. With neither reached since,
+// the beat after names what the step is out on.
 #[test]
-fn a_step_found_out_at_two_beats_with_a_step_ended_between_is_a_guard_at_work() {
+fn a_step_found_out_at_two_beats_with_its_status_reached_between_is_a_guard_at_work() {
     let (_home, mut guard) = of_two_disks();
     guard.write_status(0.0).unwrap();
     let found = |guard: &Guard, folder: &str, now: f64| {
@@ -136,8 +136,9 @@ fn a_step_found_out_at_two_beats_with_a_step_ended_between_is_a_guard_at_work() 
         (true, vec![vec![], vec![], vec![], vec![named]]),
         "the step's second write of its status had news, so the case proves nothing \
          of one with none; or a step found out at two beats running was named though \
-         a step ended between them with no news to write, or a pacer's beat was made \
-         between them; or wasn't at the beat after, with nothing ended since"
+         its thread reached its status between them with no news to write, or a \
+         pacer's beat was made between them; or wasn't at the beat after, with \
+         neither reached since"
     );
 }
 
@@ -558,7 +559,7 @@ fn what_the_heartbeats_thread_keeps_is_let_go_where_a_keeper_unwinds() {
     let (_home, guard) = of_two_disks();
     let (state, mut began) = (guard.state(), false);
     let unwound = catch_unwind(AssertUnwindSafe(|| {
-        let kept = Beaten::keeps(&guard.beaten, state);
+        let kept = Beaten::keeps(&guard.beaten, state, |_| ());
         began = kept.is_some();
         std::panic::resume_unwind(Box::new("a keeper unwinds, as the case means"));
     }));

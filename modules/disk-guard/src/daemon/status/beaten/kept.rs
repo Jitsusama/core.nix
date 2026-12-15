@@ -19,29 +19,79 @@ impl Beaten {
     /// nothing while the step is out: out on the state too, this
     /// thread made no second beat to name the disk that holds the
     /// step. Begun with the status held, so no step goes out
-    /// between the look and the first write. The step is looked
-    /// for once: one that goes out as the keepers keep finds them
-    /// writing still, and says so as it goes.
-    pub(in crate::daemon) fn keeps<'a>(
+    /// between the look and the first write, and with what `read`
+    /// reads of the status read in that hold: read in a hold of
+    /// its own after, this thread's wait for a status the step
+    /// was writing read as a write into the state that nobody had
+    /// made. The step is looked for once: one that goes out as
+    /// the keepers keep finds them writing still, and says so as
+    /// it goes.
+    pub(in crate::daemon) fn keeps<'a, T>(
         beaten: &'a Mutex<Beaten>,
         state: &'a Path,
-    ) -> Option<Kept<'a>> {
+        read: impl FnOnce(&Beaten) -> T,
+    ) -> Option<(Kept<'a>, T)> {
         let mut held = beaten.lock().unwrap_or_else(PoisonError::into_inner);
         if held.waits() {
             return None;
         }
+        let read = read(&held);
         let out = Out::asked(state, wall_now(), By::Heartbeat).of(Asking::Write);
         held.out.push(out);
-        Some(Kept(beaten, state))
+        Some((Kept(beaten, state), read))
+    }
+
+    /// Lets the heartbeat's thread go from what it kept in `state`,
+    /// done at `now`, with what is said of it handed back unsaid:
+    /// that it is back from its write, where a step warned of it.
+    fn kept(&mut self, state: &Path, now: f64) -> Option<String> {
+        self.returned(state, By::Heartbeat)?.back(now)
     }
 }
 
 impl Drop for Kept<'_> {
     fn drop(&mut self) {
+        // Timed before the status is waited for, which a write of
+        // the step's can hold.
+        let now = wall_now();
         let mut beaten = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let out = beaten.returned(self.1, By::Heartbeat);
-        if let Some(back) = out.and_then(|out| out.back(wall_now())) {
+        if let Some(back) = beaten.kept(self.1, now) {
             say!("{back}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::stepped::of_two_disks;
+    use super::{Asking, By, Kept, Out};
+    use std::path::Path;
+
+    // What the heartbeat's thread kept is let go with what is said
+    // of it: that the thread is back from its write, where a step
+    // warned behind it. Said as the write answered, a state that
+    // failed the keeper's write read as taking writes again.
+    #[test]
+    fn the_heartbeats_thread_is_said_back_from_a_write_a_step_warned_of() {
+        let (_home, guard) = of_two_disks();
+        let state = guard.state();
+        let mut beaten = guard.beaten.lock().unwrap();
+        (beaten.out).push(Out::asked(state, 100.0, By::Heartbeat).of(Asking::Write));
+        let warned = beaten.steps((Path::new("/one"), Asking::Room), 103.0);
+        let back = beaten.kept(state, 104.0);
+        drop(beaten);
+        drop(Kept(&guard.beaten, state));
+        let held = guard.beaten.lock().unwrap().returned(state, By::Heartbeat);
+        let said = format!(
+            "disk-guard: the heartbeat's thread is back from its write into {} after 4 s",
+            state.display()
+        );
+        assert_eq!(
+            (warned.is_some(), back, held.is_some()),
+            (true, Some(said), false),
+            "a step that went out three seconds behind the heartbeat's write into the \
+             state didn't warn of it; or that thread, let go, wasn't said back from \
+             its write; or it was held as out still"
+        );
     }
 }

@@ -2744,10 +2744,11 @@ or launchd, and [`home.nix`][2] the account's.
   folder that stops taking writes once its disk's measure has
   answered holds the thread there, and a step that goes out
   behind it says so as it goes, as behind a measure. It is held
-  so once it has read the status, so its wait for a status the
-  step is writing reads as no write, and it is said back from
-  its write as it is let go, not answered: a keeper says its
-  own failure. The step is looked for once, as the keepers
+  so in the one hold of the status in which it reads what its
+  keepers are told, so its wait for a status the step is
+  writing reads as no write, and it is said back from its
+  write as it is let go, not answered: a keeper says its own
+  failure. The step is looked for once, as the keepers
   begin: one that goes out as they keep finds them writing
   still. What a pass at rest syncs there, and the opening of
   that probe, is the step's own asking, held as out as its
@@ -2780,15 +2781,22 @@ or launchd, and [`home.nix`][2] the account's.
   the status's stamp isn't the measure, since a step with no
   news stamps none for half a minute. A step that fails before
   it reaches its status counts nothing. A run is named at its
-  second beat and at each that doubles it. An asking named
-  only so, gone by the beat after, isn't said to have
-  answered, which read as the run over; one out still at that
-  beat is named as itself, and answers as any. A named run's
-  end is said by the beat that finds it, and timed to that
-  beat: one that finds the step's thread reached either, or
-  one that finds the step in. With either reached between
-  them, the guard is at work, and two beats that each met an
-  asking are no run. Other looks
+  second beat, and after at twice the length one was last
+  named at. An asking named only so, gone by the beat after,
+  isn't said to have answered, which read as the run over; one
+  out still at that beat is named as itself, and answers as
+  any. A named run's end is said by the beat that finds the
+  step's thread reached either, and timed to that beat from
+  the first that found the step out. A beat that finds the
+  step in ends the count of beats running and says nothing:
+  the step is between two askings there, or at a write nothing
+  holds as out, and its thread has reached nothing; counted
+  on, two beats minutes apart that each met an asking were
+  beats running. Nor does it bring the naming back to two
+  beats, which warned of a step in at one beat of three every
+  minute and a half. With either reached between them, the
+  guard is at work, and two beats that each met an asking are
+  no run. Other looks
   the step's thread makes are held by nothing, among them:
   whether the disk of a folder that failed its lookup is
   mounted where it was, where a disk first watched is mounted

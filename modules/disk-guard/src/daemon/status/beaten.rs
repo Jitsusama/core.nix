@@ -69,8 +69,9 @@ impl Beaten {
     /// reaching neither its status nor a beat of a pass between
     /// them, are a run (`Run`), named with what the step is out
     /// on then, though the beat before found another
-    /// (`Out::found_running`), and said as it ends; a pacer's
-    /// beat is the step's thread at work, counted as it begins.
+    /// (`Out::found_running`), and said over once that thread
+    /// reaches either; a pacer's beat is the step's thread at
+    /// work, counted as it begins.
     /// Only the other's is heeded: a thread makes its measures
     /// one after another, so none of its own is out as its beat
     /// asks.
@@ -451,9 +452,10 @@ mod tests {
     // named only so isn't said to have answered, which read as
     // the run over; one out still at the beat after is named as
     // itself, and answers as any. A named run's end is said by
-    // the beat that finds it: one that finds the step's thread
-    // reached its status, though the step is out on the next
-    // asking, or one that finds the step in.
+    // the beat that finds the step's thread reached its status,
+    // though the step is out on the next asking. One that finds
+    // the step in says nothing, and begins the count of beats
+    // running anew, at twice the length a run was last named at.
     #[test]
     fn a_step_found_out_at_beats_running_that_reached_no_status_is_named_as_a_run() {
         let (_home, guard) = of_two_disks();
@@ -479,7 +481,8 @@ mod tests {
         drop(Beaten::stepped(&guard.beaten));
         said.extend(alone);
         // A run named with an asking that is out still at the
-        // beat after, and found over by a beat with the step in.
+        // beat after; then a beat with the step in, two that find
+        // it out, and one that finds its status reached.
         let (eighth, ninth) = (Path::new("/8"), Path::new("/9"));
         beaten().steps((eighth, Asking::Place), 360.0);
         said.push(found(369.0));
@@ -494,7 +497,14 @@ mod tests {
             (out.answered(440.0, None), "/9 answered its lookup"),
         ]
         .map(|(said, of)| said.is_some_and(|said| said.contains(of)));
-        said.extend([still, found(459.0), found(489.0)]);
+        said.extend([still, found(459.0)]);
+        for (folder, now) in [("/10", 480.0), ("/11", 510.0)] {
+            beaten().steps((Path::new(folder), Asking::Place), now);
+            said.push(found(now + 9.0));
+            beaten().returned(Path::new(folder), By::Step).unwrap();
+        }
+        drop(Beaten::stepped(&guard.beaten));
+        said.push(found(549.0));
         let warns = crate::WARNING_LEVEL;
         let run = |beats: u32, over: &str, folder: &str| {
             vec![format!(
@@ -504,22 +514,18 @@ mod tests {
                  {folder}, for 9 s"
             )]
         };
-        let ended = |finds: &str, lasted: &str| {
+        let ended = |lasted: &str| {
             vec![format!(
-                "disk-guard: the heartbeat's thread finds {finds} again, {lasted} after \
-                 it first found the step out"
+                "disk-guard: the heartbeat's thread finds the step's thread reached its \
+                 status or a beat of a pass again, {lasted} after it first found the \
+                 step out"
             )]
         };
-        let reached = "the step's thread reached its status or a beat of a pass";
         let quiet = Vec::new;
         let (second, fourth) = (run(2, "30 s", "/1"), run(4, "1 m 30 s", "/3"));
         let running = [second, quiet(), fourth, quiet(), quiet(), quiet()];
-        let alone = [ended(reached, "4 m"), quiet(), quiet(), quiet()];
-        let last = [
-            run(2, "30 s", "/9"),
-            quiet(),
-            ended("the step in", "1 m 30 s"),
-        ];
+        let alone = [ended("4 m"), quiet(), quiet(), quiet()];
+        let last = [run(2, "30 s", "/9"), quiet(), quiet(), quiet(), quiet()];
         let expected = [
             &[quiet()][..],
             &running[..],
@@ -527,7 +533,7 @@ mod tests {
             &alone[..],
             &[quiet()][..],
             &last[..],
-            &[quiet()][..],
+            &[ended("3 m")][..],
         ];
         assert_eq!(
             (said, named),
@@ -536,8 +542,10 @@ mod tests {
              status reached at none, wasn't named as a run at the second, the fourth \
              and the eighth alone, with what it was out on then; or a folder was said \
              to have answered; or the run's end wasn't said, once, by a beat that found \
-             the status reached and the step out again, or by one that found the step \
-             in; or one asking out through four beats wasn't named as itself at the \
+             the status reached, with the step out again or in; or a beat that found \
+             the step in said a thing, or the two that found it out after were named \
+             as a run of four, or of two; or one asking out through four beats wasn't \
+             named as itself at the \
              second, or was named as a run too, or had the end of a run said after it; \
              or an asking a run named, out still at the beat after, wasn't named as \
              itself, or wasn't said to have answered"
