@@ -86,13 +86,15 @@ impl Unmeasured {
 
 /// How a disk filled, as its status row said before a measure of
 /// it failed: its fill an hour, and when its next band starts, when
-/// it is full and when it reaches Nix's floor, each in wall seconds.
+/// it is full and when it reaches Nix's floor, each in wall seconds;
+/// and when that was worked out, which is how old it is.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Aside {
     pub(super) fill_per_hour: Option<f64>,
     pub(super) next_at: Option<f64>,
     pub(super) full_at: Option<f64>,
     pub(super) floor_at: Option<f64>,
+    pub(super) made: f64,
 }
 
 /// What the beats since a step's last write couldn't measure of a

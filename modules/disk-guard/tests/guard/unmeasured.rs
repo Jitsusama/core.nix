@@ -589,17 +589,20 @@ fn a_step_that_writes_between_two_beats_keeps_the_fill_a_failed_beat_set_aside()
 #[test]
 fn a_beat_that_measures_again_says_the_fill_a_failed_step_set_aside() {
     let (measured, after) = forecasts_about(|guard, start| {
-        guard.step(&after(start, 805.0), &CALM).unwrap();
+        guard.step(&after(start, 4400.0), &CALM).unwrap();
         guard.measure_with(Arc::new(|_| Ok(room(23))));
         guard.beating()();
     });
-    // The steps come 800 seconds ahead of the beat's own clock, and
-    // what is left until the next band is counted from the last
-    // measure that read, not from the step that couldn't.
+    // The last step that read comes 800 seconds ahead of the beat's
+    // own clock and the one that couldn't an hour after it, and what
+    // is left until the next band is counted from the read: more
+    // than the read said by up to those 800 seconds, and not by the
+    // hour to the step that couldn't.
     let left = |status: &serde_json::Value| status["filesystems"][0]["forecast"].as_f64();
     let ahead = left(&measured).map(|left| left + 800.0);
+    let counted = left(&measured) < left(&after) && left(&after) <= ahead;
     assert_eq!(
-        (told(&after), fills(&after), left(&after) <= ahead),
+        (told(&after), fills(&after), counted),
         ([true; 3], fills(&measured), true),
         "a beat that measured a disk again, after a step that couldn't, doesn't tell \
          its fill and when it is full as the last step to measure it did, or counts \
