@@ -15,13 +15,26 @@
 //! another it would tell him of a press he made elsewhere. One that
 //! names none, or a window not listed, is refused at once
 //! (`no-window`), and so is one whose window's socket has gone or is
-//! another process's by now (socket.rs).
+//! another process's by now (socket.rs). A window just started is not
+//! listed until the daemon has heard its first record, so a caller
+//! names one it read from the daemon, in a show's answer or a list,
+//! and never one it only knows it started. A connection the daemon
+//! itself couldn't make, as where it can make no socket, reads as the
+//! window's socket gone too, as it does for a show (show.rs): nothing
+//! was passed, and the caller is told to list the windows, where it
+//! finds the one it named still there and asks again.
 //!
 //! The words are passed as they were asked, read by nothing here: what
 //! a row takes is its window's to say (`bad-words`), and a second
 //! reading of it here would be a second rule to keep. What is no
 //! string is passed too, and refused there. The journal is never told
-//! them (say/told.rs).
+//! them (say/told.rs). So their size is unread as well: an ask is as
+//! long as daemon-serve takes a line, which the daemon holds whole
+//! before it is asked here, and passing it on holds it once more for
+//! as many lines as have a place, each for no longer than the one
+//! wait. A window reads a line by the same bound, which what is
+//! passed is under, being the ask less the window it named, and
+//! refuses words a row doesn't take.
 //!
 //! A window that is passed the line and says nothing in the daemon's
 //! wait, or hangs up with no answer, may yet say it, and is refused as

@@ -162,7 +162,7 @@ nothing.
 | ----------------- | ----------------------------------------------------- |
 | `bad-address`     | the ask names no one address of at most 64 letters, figures, `-` and `_` |
 | `bad-words`       | from `say` alone: its words are no one line a row takes (Say); nothing is said |
-| `busy`            | the window holds eight shows unanswered already, or took six lines to say in the last minute, or the one address passes on sixteen shows, or sixteen lines: nothing is moved or said; a show is good again in a moment, a line once one the window took is a minute old |
+| `busy`            | the window holds eight shows unanswered already, or took six lines to say in the last minute, or the one address passes on sixteen shows, or sixteen lines: nothing is moved or said; a show is good again in a moment, and so is a line the one address refused, while a line the window refused is good once one it took is a minute old |
 | `no-cell`         | the window's node holds no cell at the address         |
 | `node-silent`     | its node isn't answering, and the window holds no cell at the address; or it holds one and can no longer ask its node |
 | `no-answer`       | the window let the ask go unheard, as one that is ending or still waits for another cell does: nothing is moved |
@@ -326,7 +326,10 @@ It chooses no window for a line, since a line is about one window, the
 one its caller raised: said in another it would tell him of a press he
 made elsewhere. A line that names none, or a window the daemon doesn't
 list, is refused `no-window` at once, and so is one whose window's
-socket has gone or is another process's by then. The daemon checks its
+socket has gone or is another process's by then. A window just started
+is listed once the daemon has heard its first record, so a caller names
+a key it read from the daemon, in a show's answer or a list, and a line
+for one not yet there is asked again once it is. The daemon checks its
 own caller first, as it does for a `show`, and refuses a session's
 `not-the-persons` in the words a window says of a line. It reads
 nothing of `words`: it asks the window `say` and the words as they were
@@ -341,8 +344,9 @@ no connection, or not the ask, in time is `too-slow` as well, with
 nothing said. The daemon passes on sixteen lines at once, counted apart
 from the sixteen shows, and refuses one more `busy` at once with no
 window asked; how many lines a window takes in a minute is the window's
-to refuse. Its journal says who asked a line, for which window and how
-it was answered, and never the words.
+to refuse. Its journal says who asked a line, for which window where
+the ask named one by its key, and how it was answered, and never the
+words.
 
 A window whose socket stands and that answers no watch through thirty
 seconds of being asked is followed no longer, until its socket is made

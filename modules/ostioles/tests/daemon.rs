@@ -27,6 +27,15 @@
 //! started, is refused and no window is asked, while that command reads
 //! the windows as any does.
 //!
+//! And a line to say asked of it: it goes to the window it names, its
+//! words as they were asked, and to no other; one that names none, or
+//! a window not open, is refused and no window asked; what a window
+//! refuses is said in its own words; it's passed on while as many
+//! shows as may be wait on a window, and one past as many lines as
+//! are passed on at once is refused at once; a session's command is
+//! refused one as it is a show; and the journal names who asked each
+//! and its window, and never its words.
+//!
 //! The page of what an ostiole answers keeps examples beside it, each an
 //! ask and its answer (modules/portal/contract/asks.jsonl). Those of the
 //! one address are asked of the daemon here and must be answered as they
@@ -48,6 +57,8 @@
 //! answers as shown where it held the cell and as opening where it
 //! didn't, or refuses in the words it was started with, or says nothing
 //! at all, and then says of itself how many shows it holds unanswered.
+//! A line to say it takes the same three ways: it says of itself the
+//! line it was passed, refuses, or says nothing and counts it held.
 //!
 //! An asker standing in is this test program run again too
 //! (`an_asker_standing_in`), since the daemon reads who asks a show from

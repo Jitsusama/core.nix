@@ -19,8 +19,11 @@
 //! records whole, the window he touched last ahead (held.rs), and only
 //! where what it took moved them.
 //!
-//! It takes one act, a show of a cell, which it passes to the window that
-//! takes it and answers as that window did (show.rs). Each is answered on
+//! It takes two acts. One is a show of a cell, which it passes to the
+//! window that takes it and answers as that window did (show.rs). The
+//! other is a line to say, which it passes to the window the line
+//! names and to no other (say.rs), counted apart from the shows and
+//! otherwise as a show is in all that follows. Each is answered on
 //! a thread of its own from the windows as last listed, so a window slow
 //! to answer holds up neither the loop nor the next ask, and with no
 //! window open it's refused without waiting on anything. No more than
@@ -71,7 +74,7 @@
 //! window out. A place is a thread's, and is held until its thread has
 //! said it ended, however long since its socket went. What that program
 //! makes the daemon tell the journal is paced by its kind (journal.rs),
-//! so it crowds the journal no more, but for the two lines said each
+//! so it crowds the journal no more, but for the three lines said each
 //! time (journal.rs): a program standing in as windows that take a show
 //! and end has one said for each, each show.
 //! What it can still do is lay a socket under its own number and say
