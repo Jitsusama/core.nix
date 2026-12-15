@@ -1071,6 +1071,10 @@ and of its carries: unread until that watch has answered with its
 records, while it is away, and while the machines' watch is. What a
 node last said is no reading of now, and neither is the empty list of
 a watch yet to answer, which would say none stuck and none today.
+Starts is asked of the node each five seconds: what it last said is
+held through one ask it fails and is no reading after a second in a
+row, so a node that is up and not answering leaves Starts unread, with
+no step and no row under it, though its watches still stand.
 Cells is worth a look while a cell is stuck. Queue sums the heavy work
 the reached machines have in hand and is worth a look while work waits
 on a machine short of memory. Starts is worth a look while Joel has
@@ -1281,7 +1285,10 @@ back to Carried.
 
 `head:carried` is named Carried and says how many stand each way, the
 ill first ("1 refused · 1 on its way · 2 arrived"), or "none" on a
-day of none, when the place holds its headline alone. Carries in a
+day of none, when the place holds its headline alone. It says "…"
+of an empty list until the node's watch of its carries has answered,
+and while that watch is away: that is then no day of none. A list
+last heard keeps its counts. Carries in a
 state these words don't know are listed, and counted last as so many
 more ("1 arrived · 1 more"); where a day holds only such the headline
 says how many ("1 today").

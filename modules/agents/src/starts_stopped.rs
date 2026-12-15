@@ -44,6 +44,12 @@ const EVERY: Duration = Duration::from_secs(5);
 /// file's being there, in milliseconds.
 const PATIENCE: Duration = Duration::from_secs(5);
 
+/// How many asks in a row the node may leave unanswered or refuse
+/// before what it last said is no reading of now: one missed is a busy
+/// node, and a second, ten seconds on at the soonest, is a node that
+/// isn't answering, whatever its watches' sockets say.
+const UNHEARD_AFTER: u32 = 2;
+
 /// The most of a refused start's asker or program the drawer says, since
 /// an agent may write either and Let Them Start sits just below them.
 const SAID_AT_MOST: usize = 40;
@@ -79,7 +85,8 @@ pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
 }
 
 /// How the node says starts stand, where that is a reading of now:
-/// none before it has said, and none while its watch of its machines
+/// none before it has said, none once it has left [`UNHEARD_AFTER`]
+/// asks in a row unanswered, and none while its watch of its machines
 /// is away, when a stop last heard is not a stop known and nothing
 /// asked of a silent node would lift one (B3QV1X's ruling, 2026-12-15;
 /// the node away is itself said beside each head). Health's Starts and
@@ -196,23 +203,45 @@ impl Told {
         *last = Some(stood);
         heard
     }
+
+    /// Tells that the node no longer says how they stand, once for what
+    /// was last told, so its next answer is told again though it reads
+    /// the same; false once nothing hears.
+    pub fn lost(&self) -> bool {
+        let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        if last.take().is_none() {
+            return true;
+        }
+        self.to.send(Heard::StartsUnheard).is_ok()
+    }
+
+    /// Takes one ask's answer: tells how they stand where it answered,
+    /// and after [`UNHEARD_AFTER`] in a row that didn't, counted in
+    /// `missed`, that the node no longer says; false once nothing hears.
+    fn took(&self, answer: Option<Stood>, missed: &mut u32) -> bool {
+        let Some(stood) = answer else {
+            *missed = missed.saturating_add(1);
+            return *missed < UNHEARD_AFTER || self.lost();
+        };
+        *missed = 0;
+        self.tell(stood)
+    }
 }
 
 /// Asks the node how starts stand now and every [`EVERY`] after, telling
 /// each answer that reads otherwise than the last told; why one couldn't
-/// be had is journalled once until it changes, and what was last heard
-/// is held meanwhile, which is said again once the node's watches
-/// answer and not while they are away (`said`).
+/// be had is journalled once until it changes. What was last heard is
+/// held through one ask that failed and is no reading after a second
+/// (`Told::took`): a node up and wedged keeps its watches' sockets
+/// open, so only this poll knows it stopped answering.
 pub fn follow(node: PathBuf, told: Arc<Told>) {
     thread::spawn(move || {
-        let mut failed = String::new();
+        let (mut failed, mut missed) = (String::new(), 0);
         loop {
-            match asked(&node, "list") {
+            let answer = match asked(&node, "list") {
                 Ok(stood) => {
                     failed.clear();
-                    if !told.tell(stood) {
-                        return;
-                    }
+                    Some(stood)
                 }
                 Err(Unasked::Silent) => {
                     let why = "the node didn't answer in time".to_owned();
@@ -220,12 +249,18 @@ pub fn follow(node: PathBuf, told: Arc<Told>) {
                         eprintln!("agents: can't hear whether agents' starts are stopped: {why}");
                         failed = why;
                     }
+                    None
                 }
-                Err(Unasked::Refused(why)) if why != failed => {
-                    eprintln!("agents: can't hear whether agents' starts are stopped: {why}");
-                    failed = why;
+                Err(Unasked::Refused(why)) => {
+                    if why != failed {
+                        eprintln!("agents: can't hear whether agents' starts are stopped: {why}");
+                        failed = why;
+                    }
+                    None
                 }
-                Err(Unasked::Refused(_)) => {}
+            };
+            if !told.took(answer, &mut missed) {
+                return;
             }
             thread::sleep(EVERY);
         }
@@ -540,6 +575,33 @@ mod tests {
             stood,
             vec![true, false, true],
             "each change told once, the stop after Let Them Start among them"
+        );
+    }
+
+    // A node up and wedged kept Starts saying its last word, Let Them
+    // Start under it, for as long as it stayed so.
+    #[test]
+    fn a_node_that_stops_answering_is_told_after_a_second_ask_and_heard_again_after() {
+        let (to, heard) = std::sync::mpsc::channel();
+        let told = Told::new(to);
+        let mut missed = 0;
+        let stopped = || Some(stood(true, json!([])));
+        for answer in [stopped(), None, stopped(), None, None, None, stopped()] {
+            assert!(told.took(answer, &mut missed), "something hears");
+        }
+        let said: Vec<Option<bool>> = heard
+            .try_iter()
+            .filter_map(|heard| match heard {
+                Heard::Starts(stood) => Some(Some(stood.stopped)),
+                Heard::StartsUnheard => Some(None),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            said,
+            vec![Some(true), None, Some(true)],
+            "one ask missed holds what was last heard, a second tells it is no reading, \
+             once, and the same answer after is told again"
         );
     }
 

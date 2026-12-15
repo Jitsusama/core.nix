@@ -77,7 +77,8 @@ fn row(realm: &Realm, carry: &Value, titles: &HashMap<&str, &str>) -> Value {
 }
 
 /// Carried's rows and headline. It is made on a day of no carry too,
-/// with no row, so its headline says none.
+/// with no row, so its headline says none, and "…" until the node has
+/// answered its carries.
 pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
     if !rest.is_empty() {
         return None;
@@ -123,7 +124,13 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
             .fill("more", &[("count", &unworded.to_string())]);
         side.push(json!({"said": more, "keep": 1}));
     }
-    let said = if carries.is_empty() {
+    // None is said only of a list the node's watch of its carries has
+    // answered: before that, and while that watch is away, an empty
+    // list is not a day of no carry. A list last heard keeps its
+    // counts, as every headline keeps its line while the node is away.
+    let said = if carries.is_empty() && !realm.inputs.answered.carries {
+        words.agents.word("unread").to_owned()
+    } else if carries.is_empty() {
         words.agents.word("none").to_owned()
     } else if side.is_empty() {
         let count = carries.len().to_string();
@@ -221,6 +228,24 @@ mod tests {
             made["head:carried"]["head"],
             json!({"name": "Carried", "said": "none"}),
             "which says none"
+        );
+        // It said none of a node yet to answer its carries.
+        let mut unanswered = inputs;
+        unanswered.answered.carries = false;
+        let made = contract::made_of(&unanswered, PLACE, &[]);
+        assert_eq!(
+            made["head:carried"]["head"]["said"], "\u{2026}",
+            "and is unread until the node's watch of its carries has answered"
+        );
+        let mut away = contract::inputs();
+        away.answered.carries = false;
+        let (last, now) = (
+            contract::made_of(&away, PLACE, &[]),
+            contract::made(PLACE, &[]),
+        );
+        assert_eq!(
+            last["head:carried"]["head"]["said"], now["head:carried"]["head"]["said"],
+            "a list last heard keeps its counts while that watch is away"
         );
     }
 
