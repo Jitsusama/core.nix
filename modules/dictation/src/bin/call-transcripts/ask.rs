@@ -216,9 +216,10 @@ fn load_after<M: Memory, T>(
 /// where `memory` has enough available and too little of it free, and
 /// gives whether it made one: the gate first, as before the account's
 /// own asks, so root is asked for no cache a load couldn't follow. A
-/// machine that can't be asked, or that rests from a round, turns
-/// nothing back: the journal says why, and the account's groups are
-/// asked as on a machine with no such making, within their own bounds.
+/// machine that can't be asked, or that makes none now (a round asked
+/// too lately, or its time can't be kept or read), turns nothing back:
+/// the journal says why, and the account's groups are asked as on a
+/// machine with no such making, within their own bounds.
 fn roomed_by(
     size: u64,
     memory: &mut dyn Memory,
@@ -573,9 +574,9 @@ mod tests {
             roomed(&mut memory, Rooted::Spent(short())).0,
             Err(Unloaded::Spent(short()))
         );
-        // A machine that couldn't be asked, or that rests from a round
-        // another began, turns nothing back, and the account's own asks
-        // and gates follow as they always did.
+        // A machine that couldn't be asked, or that makes no round now,
+        // turns nothing back, and the account's own asks and gates
+        // follow as they always did.
         for ended in [Rooted::Unasked(short()), Rooted::Rested(short())] {
             let mut memory = Stood::with(15 * GIB, 4 * GIB);
             let (loaded, did) = loaded_after(&mut memory, ended);
