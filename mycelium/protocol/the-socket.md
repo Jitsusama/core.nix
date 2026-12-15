@@ -5460,8 +5460,11 @@ relayed to another machine's node ends there, and this book is told
 nothing of it; a hold that ends after the node that began it was
 started again is told to no book; a session that named the hold and
 is gone again between two of the node's judgements is read as none;
-and a hold begun again under an id the book holds a start of, and
-ended before its new line is kept, is read as the older start's.
+a hold begun again under an id the book holds a start of, and ended
+before its new line is kept, is read as the older start's; and
+where the file took a hold's end and not the line of the start that
+began it, that end read back is said of an older start of that
+machine and hold where the file holds one, and of none otherwise.
 
 A session an orchestrator's carry takes to another machine begins no
 new work there, so on the node that ordered the carry its start counts
