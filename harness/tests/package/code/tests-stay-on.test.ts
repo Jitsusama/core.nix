@@ -15,18 +15,28 @@
  * A skip is a case, a group or a bench turned off where it is written:
  * `.skip` and `.todo`; `.only`, which turns off every case beside it;
  * `.fails`, which passes a case because it fails; the `x` names some
- * runners give the same (`xit`, `xdescribe`, `xtest`); and a `skipIf`
- * or `runIf` whose condition is written `true` or `false`, a skip by
- * another name. A `skipIf` or `runIf` that asks the machine something
- * (its platform, a tool, root) is none, since it runs wherever it can,
- * and nor is a case that skips itself as it runs (`context.skip()`),
- * which no line's shape tells from one that had to: those are a
- * reader's to weigh. A name inside a string or a comment on its line
- * is no skip; one inside a template that spans lines is read as code,
- * since no line of it says where it stands.
+ * runners give the same (`xit`, `xdescribe`, `xtest`); `skip`, `todo`
+ * or `only` set `true` among a case's options; and a `skipIf` or
+ * `runIf` whose condition is written `true` or `false`, a skip by
+ * another name.
+ *
+ * What it doesn't count, which is a reader's to weigh: a `skipIf` or
+ * `runIf` with any other condition, whether it asks the machine
+ * something (its platform, a tool, root) or names a constant; a case
+ * that skips itself as it runs (`context.skip()`); `fails` among a
+ * case's options, a word this tree's own helpers use; and how many
+ * cases one skip turns off, since a skip kept under another name
+ * (`const run = exempt ? it.skip : it`) is one skip however many
+ * cases it is then given.
+ *
+ * It reads a line at a time. A name inside a string or a comment on
+ * its line is no skip; one inside a template that spans lines is read
+ * as code, since no line of it says where it stands, and a skip past a
+ * pattern that holds a quote on its line (`/'/`) is read as inside a
+ * string.
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { extensionOf, packageFiles } from "./package-files.ts";
@@ -50,32 +60,33 @@ const SKIPS = [
 	/\b(?:it|test|describe|suite|bench)(?:\.\w+)*\.(?:skip|todo|only|fails)\b/g,
 	/\bx(?:it|describe|test)\s*\(/g,
 	/\.(?:skipIf|runIf)\(\s*(?:true|false)\s*\)/g,
+	/\b(?:skip|todo|only)\s*:\s*true\b/g,
 ];
 
-/** The marks a string opens and closes with. */
-const QUOTES = ['"', "'", "`"];
+/**
+ * What a line's code has behind it once it is past: a string closed on
+ * the line, whatever it escapes, and a block comment closed on it.
+ */
+const PASSED =
+	/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\/\*.*?\*\//g;
 
-/** Whether what stands at the end of `before` is inside a string it opened. */
-function quoted(before: string): boolean {
-	return QUOTES.some((quote) => before.split(quote).length % 2 === 0);
-}
+/** What the rest of a line is inside, once it opens and isn't closed. */
+const OPENED = /["'`]|\/\/|\/\*/;
 
 /**
- * Whether what follows `before` on its line is a comment's: past a `//`
- * no string holds, or on a line of a block comment, which opens with
- * its `/*` or its `*`.
+ * Whether what follows `before`, the start of a line, is that line's
+ * code, and not inside a string or a comment `before` leaves open. A
+ * line of a block comment begun above opens with its `*`, and is the
+ * comment's as far as the `*\/` that closes it.
  */
-function commented(before: string): boolean {
-	const opening = before.trimStart();
-	if (opening.startsWith("/*") || opening.startsWith("*")) return true;
-	for (
-		let at = before.indexOf("//");
-		at !== -1;
-		at = before.indexOf("//", at + 2)
-	) {
-		if (!quoted(before.slice(0, at))) return true;
+function inCode(before: string): boolean {
+	let code = before;
+	if (before.trimStart().startsWith("*")) {
+		const closed = before.indexOf("*/");
+		if (closed === -1) return false;
+		code = before.slice(closed + 2);
 	}
-	return false;
+	return !OPENED.test(code.replace(PASSED, ""));
 }
 
 /** How many skips a line of a test's code holds. */
@@ -83,8 +94,7 @@ function skipsIn(line: string): number {
 	let found = 0;
 	for (const shape of SKIPS) {
 		for (const match of line.matchAll(shape)) {
-			const before = line.slice(0, match.index);
-			if (!quoted(before) && !commented(before)) found += 1;
+			if (inCode(line.slice(0, match.index))) found += 1;
 		}
 	}
 	return found;
@@ -108,9 +118,14 @@ function counted(): Map<string, number> {
 	return counts;
 }
 
-/** The list's lines that aren't comments or blank. */
+/**
+ * The list's lines that aren't comments or blank. A tree with no list
+ * has nothing waiting, so its skips are named rather than a file that
+ * couldn't be read.
+ */
 function listLines(): string[] {
-	const lines = readFileSync(LIST, "utf8").split("\n");
+	const text = existsSync(LIST) ? readFileSync(LIST, "utf8") : "";
+	const lines = text.split("\n");
 	return lines
 		.map((line) => line.trim())
 		.filter((line) => !/^(#|$)/.test(line));
@@ -218,7 +233,7 @@ describe("the package's tests", () => {
 		);
 		expect(
 			grown,
-			`these files skip a test more often than tests/package/code/skips-waiting.txt allows: make the test pass, or take it out with the code it tested, rather than skipping it:\n${grown.join("\n")}`,
+			`these files skip a test more often than tests/package/code/skips-waiting.txt allows: make the test pass, or take it out with the code it tested, rather than skipping it. Where a line only names a skip, inside a string that spans lines, write it so no line holds the name whole:\n${grown.join("\n")}`,
 		).toEqual([]);
 	});
 
