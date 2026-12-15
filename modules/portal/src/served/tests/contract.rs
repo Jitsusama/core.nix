@@ -1,6 +1,6 @@
 //! The contract's examples, replayed (`contract/asks.jsonl`, beside
 //! the page that says what an ostiole answers). Each ask the file
-//! gives a window that isn't a show is asked of a window made to
+//! gives a window that is neither of its own is asked of one made to
 //! stand as the example's own record says, and what it answers is
 //! held to the example's keys and the kind of value under each,
 //! never to its values, which are made up. So a key this window
@@ -19,7 +19,11 @@
 //! among them: a refusal's code and words are the contract's, and
 //! only the window's key is this process's own.
 //!
-//! Who asked a show is read by an asker standing in, as the
+//! A line to say is asked of a window standing in the same way:
+//! it says the line, or holds it, lets it go or has taken six
+//! first, as the example's `when` says is so.
+//!
+//! Who asked a show or a line is read by an asker standing in, as the
 //! example's `when` says it is: his own press, or a pi session's
 //! command (tests/whose.rs says why none is read for real here).
 //!
@@ -140,7 +144,8 @@ fn asked(example: &Value) -> Value {
 fn a_window_answers_each_ask_of_the_contract_s_that_isn_t_a_show_in_the_example_s_shape() {
     let mut replayed = 0;
     for (at, example) in examples() {
-        if example["of"] != "window" || example["ask"]["ask"] == "show" {
+        let own = ["show", "say"].map(Value::from);
+        if example["of"] != "window" || own.contains(&example["ask"]["ask"]) {
             continue;
         }
         let case = example["case"].as_str().unwrap_or_default();
@@ -285,5 +290,101 @@ fn a_window_answers_each_show_of_the_contract_s_as_the_example_says_it() {
     assert!(
         replayed > 0,
         "the contract gives a window no show to replay"
+    );
+}
+
+/// What a window standing in does with a line it is told.
+#[derive(Clone, Copy)]
+enum Does {
+    /// Says it, and says so.
+    Says,
+    /// Keeps it and says nothing of it.
+    Keeps,
+    /// Lets it go unheard.
+    Drops,
+}
+
+/// What the window standing in does with a line as `when` says is
+/// so. A `when` with no arm here fails, as a show's does.
+fn does(when: Option<&str>) -> Does {
+    match when {
+        Some("window-slow") => Does::Keeps,
+        Some("window-unheard") => Does::Drops,
+        // A session's line never reaches the window, nor does one
+        // past what it takes: were it told either, it would say it.
+        None | Some("asker-a-session" | "window-busy") => Does::Says,
+        Some(other) => panic!("no window stands in for a line when {other:?}"),
+    }
+}
+
+#[test]
+fn a_window_answers_each_line_to_say_of_the_contract_s_as_the_example_says_it() {
+    let mut replayed = 0;
+    let examples = examples();
+    for (at, example) in &examples {
+        let when = example["when"].as_str();
+        if example["of"] != "window" || example["ask"]["ask"] != "say" {
+            continue;
+        }
+        let whose: whose::Whose = match when {
+            Some("asker-a-session") => whose::a_session_s,
+            _ => whose::his,
+        };
+        let case = example["case"].as_str().unwrap_or_default();
+        let mut wanted = example["answer"].clone();
+        let window = given(&examples, example);
+        // An asker that isn't the person, words that are no line
+        // and a line past what the window takes are each refused
+        // with no window told.
+        let untold = ["not-the-persons", "bad-words", "busy"].map(Value::from);
+        let tells = usize::from(!untold.contains(&wanted["error"]["code"]));
+        let (hear, heard) = mpsc::channel();
+        let (keep, _kept) = mpsc::channel();
+        let does = does(when);
+        let tell = move |asked| {
+            let Outside::Say(line) = asked else {
+                return;
+            };
+            let _ = hear.send(line.words.clone());
+            match does {
+                Does::Says => drop(line.answer.send(Ok(()))),
+                Does::Keeps => drop(keep.send(line)),
+                Does::Drops => drop(line),
+            }
+        };
+        let patience = match when {
+            Some("window-slow") => SLOW,
+            _ => door::PATIENCE,
+        };
+        let state = State::of(&format!("y{at}"));
+        let silent = Journal::default();
+        let served = Served::journalled(Some(&state.0), None, silent);
+        let _served = served.taking_by(tell, whose, patience);
+        // As many lines as the window takes in a minute, asked by
+        // another and each said, so the example's is one more.
+        let mut other = caller(&state);
+        let fills = if when == Some("window-busy") { 6 } else { 0 };
+        for id in 1..=fills {
+            let said = other.ask(&json!({"id": id, "ask": "say", "words": "a line"}));
+            assert!(said["said"].is_object(), "{case}: line {id}: {said}");
+        }
+        let before = heard.try_iter().count();
+        assert_eq!(before, fills, "{case}: the lines said before it");
+        let answer = caller(&state).ask(&example["ask"]);
+        if wanted["said"].is_object() {
+            // The window that answers is the one given, which here
+            // is this process's own.
+            let named = &wanted["said"]["window"];
+            assert_eq!(*named, window["key"], "{case}: which window");
+            wanted["said"]["window"] = json!(key());
+        }
+        assert_eq!(answer, wanted, "{case}");
+        let told = heard.try_iter().count();
+        assert_eq!(told, tells, "{case}: how often the window was told");
+        replayed += 1;
+    }
+    assert!(
+        replayed > 0,
+        "the contract gives a window no line to replay"
     );
 }

@@ -1,8 +1,9 @@
 # What an Ostiole Answers
 
 An ostiole window draws a session for Joel. Other programs of his account
-ask it two things: which windows are open and what each shows, and to show
-a cell in one he already has open, as his launcher does on his own Return.
+ask it three things: which windows are open and what each shows; to show
+a cell in one he already has open, as his launcher does on his own
+Return; and to say on that window's row what came of such a press.
 This page is what both sides hold to. The examples beside it
 (`asks.jsonl`) are each an ask and what it is answered; a window's cases
 answer them and a client's stand-in answers from them, so neither side
@@ -15,7 +16,7 @@ A window speaks the house's daemon interface, version 1
 shell's client and daemon-client ask it as they ask any daemon and
 nothing here is a dialect. No site's feed is declared on these records:
 a feed is read by any process and any page of the machine, and these are
-the account's alone. What this page adds is one kind, one ask and its
+the account's alone. What this page adds is one kind, two asks and their
 refusals.
 
 ## What Stands
@@ -33,6 +34,9 @@ part is.
 - Served: `show` there, refused `not-the-persons` to a session's own
   ask: the window reads who asked (Who May Ask, which says what that
   keeps out and what it doesn't).
+- Served: `say` there, one line on the window's row, held to whom `show`
+  is held. The one address doesn't pass it on: a caller asks the window
+  it raised.
 
 ## A Window's Socket
 
@@ -154,13 +158,50 @@ nothing.
 | Code              | When                                                  |
 | ----------------- | ----------------------------------------------------- |
 | `bad-address`     | the ask names no one address of at most 64 letters, figures, `-` and `_` |
-| `busy`            | the window holds eight shows unanswered already, or the one address passes on sixteen: nothing is moved, and the ask is good again in a moment |
+| `bad-words`       | from `say` alone: its words are no one line a row takes (Say); nothing is said |
+| `busy`            | the window holds eight shows unanswered already, or took six lines to say in the last minute, or the one address passes on sixteen: nothing is moved, and the ask is good again in a moment |
 | `no-cell`         | the window's node holds no cell at the address         |
 | `node-silent`     | its node isn't answering, and the window holds no cell at the address; or it holds one and can no longer ask its node |
 | `no-answer`       | the window let the ask go unheard, as one that is ending or still waits for another cell does: nothing is moved |
-| `too-slow`        | the window said nothing in five seconds: no word on the cell, which may yet come up there |
+| `too-slow`        | the window said nothing in five seconds: no word on the cell, which may yet come up there, or on the line, which may yet be said |
 | `not-the-persons` | the ask isn't a press of his own (below)               |
 | `no-window`       | from the one address alone: no window is open, or the one named isn't |
+
+## Say
+
+```json
+{"id": 8, "ask": "say", "words": "Reopen brought no cell: its pi ended"}
+{"id": 8, "said": {"window": "window:4242"}}
+```
+
+The window says the words on its row, after the mark "said from outside",
+as a note like any other: it stands until the row's next thing or his
+next key, and `:messages` reads it back. Nothing else moves: no key,
+cell, buffer, cursor, focus or terminal. It is for what came of a press
+of his made somewhere else, said where he then looks: a caller that
+raised this window and brought it no cell says why here. A row too
+narrow for both sheds the words and keeps the mark, so no line a program
+wrote reads as the window's own.
+
+`words` is one line of 1 to 80 characters, and nothing in it is cut or
+mended: letters and figures of any script, the plain space, the
+punctuation a keyboard has and `« » ‘ ’ “ ” – — … ·`, with no
+space first or last. Anything else refuses the line whole as `bad-words`: every
+control, every character that turns a line about, hides or joins, every
+other space and separator, a picture, and a mark sent apart from its
+letter, so a caller sends each letter as one character. A window takes
+six lines in any minute, counted apart from the shows it holds, and
+refuses one more `busy` at once. A line the window lets go unheard, as
+one that is ending does, is refused `no-answer` at once; one it says
+nothing of in five seconds is `too-slow`, and may yet be said. `said` is
+answered once the line is on the row, and names the window that says it.
+A `say` may be the first line on its connection, as a `show` may.
+
+Its refusals are `show`'s, by the codes above and in this order:
+`not-the-persons`; `bad-words`; `busy`; then `no-answer` or `too-slow`.
+A window begun before the update that brought `say` answers it
+`unknown-ask`, the interface's own refusal: it has no row to say on by
+this ask, and its caller says its word to the desktop's notices.
 
 ## Who May Ask
 
@@ -184,7 +225,8 @@ started. A caller waits for its answer: one that says its show and ends
 at once is shown where the window read who asked in time, and refused
 `not-the-persons` where it did not. A window on a Mac reads no asker,
 and refuses every `show` at its socket `not-the-persons`, his own press
-and the daemon's ask among them.
+and the daemon's ask among them. `say` is held to whom `show` is held, by
+the same reading and the same refusals, in `show`'s own words.
 Nothing proves a caller that carries none is his launcher. The marks keep
 out a session's own ask and no more: a program of his account that
 descends from no session can still move which cell a window shows, which
@@ -199,7 +241,12 @@ and the next line of it ends with how many like it went unsaid since the
 last. A caller the window hangs up on, and a show refused `busy`, are
 each said there at that pace too. A window that ends with some still
 unsaid says how many, once, unless it is killed; its field
-`PORTAL_ASKED_UNSAID` holds the count. A window whose own process
+`PORTAL_ASKED_UNSAID` holds the count. A line to say that is refused for
+who asked it, or turned away `busy`, is said there too, each once a
+minute at most, with the process that asked and why and never its words,
+which a refused asker chose: its fields are `PORTAL_SAY_BY` and
+`PORTAL_SAY_CAME`, so no reader of the shows asked meets one among them.
+A window whose own process
 carries one of those names says so in its journal once, as its socket is
 first served: if he began that window, his login's environment holds a
 session's names, and every show asked from that login is refused, his
@@ -343,7 +390,7 @@ looking at, only while its terminal has the focus; `src/stands.rs` and
 
 ## Who May Signal In
 
-Three kinds of thing come to a window from outside, and each has one
+Four kinds of thing come to a window from outside, and each has one
 rule.
 
 - A read: `hello`, `get`, `list`, `watch` and `health`, for any program
@@ -358,12 +405,17 @@ rule.
   window does that types nothing to a cell, answers nothing one asks and
   ends none is to be asked this way, by the name the key language gives
   it; `show` is the first.
-- A program's word to him: never by this interface. What a session wants
+- What came of that press, said where he looks: `say`. A program that
+  made his press for him and raised a window may say one line on that
+  window's row of what the press did, after a mark that says it came
+  from outside. It is held to whom `show` is held, and each is
+  journalled with who asked.
+- A session's word to him: never by this interface. What a session wants
   him to see it says to its node, as a look or an ask, and the window
-  draws what its node holds; any other program says it to the desktop's
-  notices. So a thing said has one home and he reads it in one place. No
-  ask puts a note on a window's line or a page in a window, and this
-  page adds none.
+  draws what its node holds; any other program that made no press of his
+  says it to the desktop's notices. So a thing said has one home and he
+  reads it in one place. No ask puts a page in a window, and this page
+  adds none.
 
 ## The Examples
 
@@ -385,7 +437,7 @@ doesn't:
 | `node-silent`     | the window's node isn't answering                      |
 | `window-slow`     | the window is passed the ask and says nothing in time  |
 | `window-unheard`  | the window lets the ask go unheard                     |
-| `window-busy`     | the window holds as many shows as it takes at once     |
+| `window-busy`     | the window holds as many shows as it takes at once, or took as many lines as it takes in a minute |
 | `asker-a-session` | the asking process carries a pi session's mark         |
 
 A line with no `when` is asked by a program that runs for no session, of
