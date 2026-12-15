@@ -719,18 +719,22 @@ impl Inputs {
     /// or the line that says it was left unread, reads otherwise now.
     /// Spend-watch's collection and status are only held here: whether
     /// the collection is shown turns on when a heartbeat was last heard
-    /// (`Watch::show`). A status that can't be told there or gone is
-    /// taken as there, and so as no word of the watch either way.
+    /// (`Watch::show`). The status is looked at once, so what it reads
+    /// and whether it is there can't disagree: only a file not found is
+    /// gone, and one that can't be read, or doesn't parse, is there and
+    /// no word of the watch either way.
     fn read(&mut self, path: &Path, paths: &Paths) -> bool {
         if path == paths.spend {
             self.spend_watch.collected(file::read(path));
             false
         } else if path == paths.status {
-            let there = path.try_exists().unwrap_or(true);
+            let (status, there) = match std::fs::read(path) {
+                Ok(text) => (serde_json::from_slice::<Value>(&text).ok(), true),
+                Err(why) => (None, why.kind() != std::io::ErrorKind::NotFound),
+            };
             let wall = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
             let heard = (Instant::now(), wall);
-            self.spend_watch
-                .beat(file::read(path).as_ref(), there, heard);
+            self.spend_watch.beat(status.as_ref(), there, heard);
             false
         } else if path == paths.budgets {
             took(&mut self.budgets, file::read(path))
@@ -1185,8 +1189,9 @@ pub(crate) mod tests {
         // seconds, and how far the wall's clock then says it is on.
         let wake = |inputs: &mut Inputs, running: u64, wall: i64| {
             let at = (started + Duration::from_secs(running), noon + wall);
+            let stamped = inputs.heard_at;
             let (moved, _) = inputs.heard_all(Vec::new(), &mut Still::default(), &paths, at);
-            (moved, inputs.spend.is_some())
+            (moved, inputs.spend.is_some(), inputs.heard_at != stamped)
         };
         // The rows are made again each minute of the wall's clock
         // whatever was heard, so the wake that finds the watch stopped
@@ -1201,16 +1206,17 @@ pub(crate) mod tests {
                 wake(&mut inputs, 122, 7_202_000)
             ],
             [
-                (true, true),
-                (false, true),
-                (true, true),
-                (true, false),
-                (false, false)
+                (true, true, true),
+                (false, true, false),
+                (true, true, false),
+                (true, false, true),
+                (false, false, false)
             ],
             "shown at the first wake and within the two minutes; still shown at a wake \
              the wall's clock puts two hours on, the machine having slept; held back by \
-             the wake past two minutes of running time, the rows made again for it; and \
-             nothing more to do at the next"
+             the wake past two minutes of running time, the rows made again for it and \
+             the stamp a standing search is asked again by moved, as it is by nothing \
+             but what was heard; and nothing more to do at the next"
         );
     }
 
@@ -1234,11 +1240,17 @@ pub(crate) mod tests {
         let unread = shown(&paths);
         fs::write(&paths.status, r#"{"title": "AI spend"}"#).expect("the status");
         let unstamped = shown(&paths);
+        // As every start of the daemon beside a running watch reads it:
+        // the one stamp weighed against the wall's clock.
+        let current = json!({"heartbeat": clock::now_ms() / 1000});
+        fs::write(&paths.status, current.to_string()).expect("the status");
+        let current = shown(&paths);
         assert_eq!(
-            [bare, unread, unstamped],
-            [true, false, false],
+            [bare, unread, unstamped, current],
+            [true, false, false, true],
             "a collection with no status beside it is shown; one beside a status that \
-             doesn't read, or that bears no heartbeat, is vouched for by nothing"
+             doesn't read, or that bears no heartbeat, is vouched for by nothing; and \
+             one beside a heartbeat of now, the first this daemon reads, is shown"
         );
         let _ = fs::remove_dir_all(&folder);
     }

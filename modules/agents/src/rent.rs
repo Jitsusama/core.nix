@@ -467,11 +467,20 @@ mod tests {
             [
                 Rent::left(Some(&noted)),
                 Rent::left(Some(&json!({"today": "$612"}))),
-                Rent::left(None)
+                Rent::left(None),
+                Rent::left(Some(&json!({"hold": true}))),
+                Rent::left(Some(&json!({"hold": true, "rents": false})))
             ],
-            [Some(vec!["a note".to_owned()]), None, None],
+            [
+                Some(vec!["a note".to_owned()]),
+                None,
+                None,
+                Some(Vec::new()),
+                None
+            ],
             "what a stopped watch left is rent lapsed with its notes, though its sample \
-             is of now; and with no rent in it, nothing to say of"
+             is of now; with no rent in it, nothing to say of; and a hold's with no rent \
+             is what a hold of now says: unread, but where it says it rents nothing"
         );
     }
 

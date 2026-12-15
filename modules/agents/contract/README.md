@@ -1186,14 +1186,21 @@ is today's is the status written beside it (`status.json`), whose
 `heartbeat` moves at each write: as a pass ends, and every half minute
 between passes. The watch runs while a status with another heartbeat
 has landed within two minutes, counted on the machine's running time
-from the read that heard it, as the shell counts it: a sleep stops
-that clock as it stops the watch, and a step of the wall's clock moves
-nothing. The stamp is weighed against the daemon's clock once, at the
-first status the daemon reads: over two minutes old or over five
-ahead, the watch is not known to run until it writes again. A pass
-writes no status until it ends, so a pass over a minute and a half
-reads as a stop until it does, and so does a watch starting, until
-its first pass.
+from the read that heard it: a sleep stops that clock as it stops the
+watch, and a step of the wall's clock moves nothing. The shell's piece
+weighs every stamp against the wall's clock instead, so the two can
+say otherwise after a long pass, until the next heartbeat. The daemon
+weighs the stamp against its clock only while it holds no heartbeat
+and no look of its own has found the status absent, since such a
+status may have lain there before it started: over two minutes old or
+over five ahead, the watch is not known to run until it writes again.
+One that lands after a look found none was written since and counts
+from its read. A pass writes no status until it ends, and the
+heartbeat before it may be most of a minute old as it begins, so a
+pass of much over a minute can read as a stop until it does, and so
+does a watch starting, until its first pass. A watch whose passes fail
+goes on beating, and its last collection is vouched for as long. The
+journal says each judgement, stopped and running again, once.
 
 Once the watch has stopped, the collection is as one not written to
 every reader of spend: AI Spend and each cell's spend say "…". Rent

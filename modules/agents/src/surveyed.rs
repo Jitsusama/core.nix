@@ -1684,6 +1684,21 @@ mod tests {
         );
     }
 
+    /// Hears the files of `inputs`' spend-watch as one that stopped
+    /// left them: the collection, and beside it a status whose
+    /// heartbeat was stamped long before this daemon first read it.
+    /// Says whether the collection shown moved by it.
+    fn stop_spend_watch(inputs: &mut crate::inputs::Inputs) -> bool {
+        let now = Instant::now();
+        let collection = inputs.spend.clone();
+        inputs.spend_watch.collected(collection);
+        let long_ago = json!({"heartbeat": contract::now_ms() / 1000 - 3_600});
+        inputs
+            .spend_watch
+            .beat(Some(&long_ago), true, (now, contract::now_ms()));
+        inputs.spend_watch.show(&mut inputs.spend, now)
+    }
+
     // Held back at the source, a stopped watch's collection read as
     // one never written, and Rent left Machines as on an account that
     // rents nothing, at the moment the rent was least watched.
@@ -1702,18 +1717,8 @@ mod tests {
             (drawer["facts"][1].clone(), notes, spend)
         };
         let running = machines(&inputs);
-        // As the files are heard: the collection, and beside it a
-        // status whose heartbeat was stamped long before this daemon
-        // first read it.
-        let now = Instant::now();
-        let collection = inputs.spend.clone();
-        inputs.spend_watch.collected(collection);
-        let long_ago = json!({"heartbeat": contract::now_ms() / 1000 - 3_600});
-        inputs
-            .spend_watch
-            .beat(Some(&long_ago), true, (now, contract::now_ms()));
         assert!(
-            inputs.spend_watch.show(&mut inputs.spend, now) && inputs.spend.is_none(),
+            stop_spend_watch(&mut inputs) && inputs.spend.is_none(),
             "the watch stopped, its collection is held back"
         );
         let unread = json!("\u{2026}");
@@ -1745,26 +1750,37 @@ mod tests {
     // survey the list ready made.
     #[test]
     fn idle_reads_what_rent_last_listed_from_the_collection_itself() {
-        let idle = |listed: bool| {
-            let inputs = contract::inputs_but(|realm| {
+        let idle = |listed: bool, stopped: bool| {
+            let mut inputs = contract::inputs_but(|realm| {
                 let machines = realm["machine"].as_object_mut().expect("machines");
                 machines.retain(|name, _| name == "harbour");
                 let own = json!({"name": "shag", "state": "ready", "worker": false,
                     "cpu": {"cores": 8, "busy": 0.0}});
                 machines.insert("shag".to_owned(), own);
-                realm["spend"]["rent"]["seen"] = json!("2026-12-14T10:59:59Z");
+                if !stopped {
+                    realm["spend"]["rent"]["seen"] = json!("2026-12-14T10:59:59Z");
+                }
                 if listed {
                     realm["spend"]["rent"]["machines"]["shag"] = json!({"rate": 0.02});
                 }
             });
+            // Rent sampled lately, left by a watch that has stopped.
+            if stopped {
+                stop_spend_watch(&mut inputs);
+            }
             let records = made(&inputs, &["machines"]);
             keyed(&records, "row:machines:fold:idle")["row"]["side"][2].clone()
         };
         assert_eq!(
-            [idle(true), idle(false)],
+            [idle(true, false), idle(false, false)],
             [json!({"said": "\u{2026}", "keep": 0}), Value::Null],
             "rent gone stale, a machine of his own by the node's word that rent last \
              listed costs what can't be said; one it never listed costs none to say"
+        );
+        assert_eq!(
+            [idle(true, true), idle(false, true)],
+            [json!({"said": "\u{2026}", "keep": 0}), Value::Null],
+            "and the same of what a stopped watch left, whose list is the one held back"
         );
     }
 
