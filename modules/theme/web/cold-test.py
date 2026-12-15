@@ -4,7 +4,7 @@ The probe came from what Joel said on 15 December 2026 of a proposal
 that had passed every other probe: "i have tried reading that site and
 it is written and presented so poorly, I have no clue what it is trying
 to say". It judges nothing. It reads from a page as drawn what the cold
-read's three readers are each given (skill/cold-read.md), so the builder
+read's readers are each given (skill/cold-read.md), so the builder
 chooses none of it. Each case opens a small page at a desk's window or a
 phone's, runs the probe as a page's gate does, and reads what it left on
 the page. The cases pin what a first screen holds at each window, to the
