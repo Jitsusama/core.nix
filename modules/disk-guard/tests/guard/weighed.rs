@@ -6,6 +6,7 @@ use crate::daemon::{CALM, Home, tick, wall};
 use crate::giving_way_steps::{resting, room};
 use crate::surveying::after;
 use crate::unmeasured::{held, watching};
+use disk_guard::daemon::Guard;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
@@ -56,6 +57,14 @@ impl Within {
 /// either: a beat made within it gives way, and is made again
 /// within the pass's measure.
 fn beaten_as_its_pass_closes(early: bool, closing: Option<u64>) -> (serde_json::Value, f64) {
+    let (home, _, gone) = stepped_as_its_pass_closes(early, closing);
+    (home.status(), gone)
+}
+
+/// The home and the guard of `beaten_as_its_pass_closes`, as its
+/// step ends, with when the entry was found gone. Every measure the
+/// guard makes after fails where the pass's last did.
+pub(crate) fn stepped_as_its_pass_closes(early: bool, closing: Option<u64>) -> (Home, Guard, f64) {
     let home = Home::new();
     let out = home.cold_scratch("one").join("out");
     let mut guard = home.guard(resting(&home));
@@ -88,7 +97,7 @@ fn beaten_as_its_pass_closes(early: bool, closing: Option<u64>) -> (serde_json::
     *within.beat.lock().unwrap() = Some(guard.beating());
     guard.step(&tick(), &CALM).unwrap();
     let gone = gone.lock().unwrap().unwrap_or_default();
-    (home.status(), gone)
+    (home, guard, gone)
 }
 
 // A step writes again as its pass ends, hours after it measured: by

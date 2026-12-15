@@ -10,7 +10,7 @@
 //! account's alone: by each that writes a status, which is what names
 //! the disks it watches, so a guard run with none keeps no day.
 
-use super::status::Status;
+use super::status::Beaten;
 use super::{Guard, wall_now};
 use crate::config::Scope;
 use std::path::{Path, PathBuf};
@@ -18,9 +18,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 /// Each place the status `beaten` holds: none until this guard has a
 /// status of its own, which names the disks it watches.
-fn watched(beaten: &Mutex<Option<Status>>) -> Vec<PathBuf> {
+fn watched(beaten: &Mutex<Beaten>) -> Vec<PathBuf> {
     let beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
-    let Some(status) = beaten.as_ref() else {
+    let Some(status) = beaten.status.as_ref() else {
         return Vec::new();
     };
     let disks = status.filesystems.iter();
@@ -29,11 +29,10 @@ fn watched(beaten: &Mutex<Option<Status>>) -> Vec<PathBuf> {
 
 /// What the status `beaten` holds of each disk, its wear among it:
 /// nothing until this guard has a status of its own.
-fn disks(beaten: &Mutex<Option<Status>>) -> Vec<crate::disks::DiskStatus> {
+fn disks(beaten: &Mutex<Beaten>) -> Vec<crate::disks::DiskStatus> {
     let beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
-    beaten
-        .as_ref()
-        .map_or_else(Vec::new, |status| status.disks.clone())
+    let status = beaten.status.as_ref();
+    status.map_or_else(Vec::new, |status| status.disks.clone())
 }
 
 /// The disk the place `path` is on and what it has in use, read of one

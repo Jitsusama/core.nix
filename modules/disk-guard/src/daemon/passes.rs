@@ -5,7 +5,7 @@ use super::deletes::Spacing;
 use super::keeps_now::KeptNow;
 use super::relist::row_after;
 use super::spacing::{in_a_row, spacing_ended};
-use super::status::{Passing, Status};
+use super::status::{Beaten, Passing};
 use super::{Aim, Guard, Moment, Rest, Watched, aim};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
@@ -199,13 +199,10 @@ pub(super) fn say_pass(
 
 /// Says no pass is at work in `passing` and in the status `beaten` keeps
 /// for the beats to write.
-pub(super) fn no_pass_at_work(passing: &mut Option<Passing>, beaten: &Mutex<Option<Status>>) {
+pub(super) fn no_pass_at_work(passing: &mut Option<Passing>, beaten: &Mutex<Beaten>) {
     *passing = None;
-    if let Some(status) = beaten
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .as_mut()
-    {
+    let mut beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(status) = beaten.status.as_mut() {
         status.passing = None;
     }
 }
