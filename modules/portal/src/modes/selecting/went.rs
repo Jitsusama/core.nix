@@ -19,7 +19,9 @@
 //! spent, named on the line beside why, as `o once more`: `o`,
 //! `O`, `i`, `a`, Return and Insert, `g` then `i` or `I`, `p`,
 //! `P` and Ctrl+V. None waits for a second key: the one after a
-//! spent `i` is a key of its own. `I` and `A` type over a
+//! spent `i` is a key of its own, but a put, which is spent
+//! however late it comes, since the `p` of `ip` was pressed for
+//! the selection as its `i` was. `I` and `A` type over a
 //! selection too, so they type. A key spent is the key that
 //! asked (`still_held`): held down, its repeats are nobody's for
 //! as long as it is held. Ctrl+V is the one chord among them,
@@ -69,6 +71,10 @@ pub(in crate::modes) struct Went {
     /// When the chord was last spent for it, while no other key
     /// has been pressed since.
     chord: Option<Instant>,
+    /// Whether the key last pressed was `i` or `a` spent for it,
+    /// which over a selection begins an object: the put after it
+    /// is the `p` of `ip`, pressed for the selection too.
+    object: bool,
 }
 
 impl Went {
@@ -89,6 +95,13 @@ impl Went {
 /// chord among the keys spent.
 fn is_the_chord(key: &KeyEvent) -> bool {
     key.code == KeyCode::Char('v') && key.modifiers == KeyModifiers::CONTROL
+}
+
+/// Whether a key puts what he copied where nothing is selected:
+/// `p`, `P` and the chord.
+fn is_a_put(key: &KeyEvent) -> bool {
+    let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+    is_the_chord(key) || (plain && matches!(key.code, KeyCode::Char('p' | 'P')))
 }
 
 /// Whether a key, after the `first` of a pair where one waits,
@@ -113,8 +126,12 @@ impl Modes {
     pub fn unselected(&mut self) {
         if self.selects.take().is_some() {
             self.note = Some(parts(&[CHANGED]));
-            let (frame, chord) = (Frame::Undrawn, None);
-            self.went = Some(Went { frame, chord });
+            let (frame, chord, object) = (Frame::Undrawn, None, false);
+            self.went = Some(Went {
+                frame,
+                chord,
+                object,
+            });
         }
     }
 
@@ -165,17 +182,29 @@ impl Modes {
     /// typed before it is spent with it: the line names it beside
     /// why, as the journal then does. The chord spent is kept
     /// with what went until another key is pressed, and any other
-    /// key spent as the key that asked.
+    /// key spent as the key that asked. The put straight after a
+    /// spent `i` or `a` is spent however late it comes, seen or
+    /// not, as the object's second key it was pressed to be.
     pub(in crate::modes) fn spent_on_what_went(&mut self, key: &KeyEvent, now: Instant) -> bool {
         let first = self.pair.map(|(first, _)| first);
         // `v` or `V` alone begins one, which he then sees stand.
         let begins = first.is_none() && Span::begun_by(key).is_some();
         let unseen = !begins && self.went.is_some_and(|went| !went.seen(key, now));
-        let spent = unseen && is_a_selection_s(first, key);
+        let after = self.went.is_some_and(|went| went.object);
+        let spent = (unseen || (after && is_a_put(key))) && is_a_selection_s(first, key);
         let chord = (spent && is_the_chord(key)).then_some(now);
+        let object = spent && first.is_none() && matches!(key.code, KeyCode::Char('i' | 'a'));
         let went = self.went.filter(|_| !begins);
-        self.went = went.map(|went| Went { chord, ..went });
-        let why = if unseen { parts(&[CHANGED]) } else { vec![] };
+        self.went = went.map(|went| Went {
+            chord,
+            object,
+            ..went
+        });
+        let why = if unseen || spent {
+            parts(&[CHANGED])
+        } else {
+            vec![]
+        };
         if !spent {
             self.note = Some(why).filter(|why| !why.is_empty());
             return false;
