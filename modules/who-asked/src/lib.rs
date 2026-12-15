@@ -62,6 +62,9 @@ use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::process::{Pid, PidfdFlags, getuid, pidfd_open};
 use serde_json::{Value, json};
 
+// Why a show was refused, as a journal says it.
+mod journalled;
+
 /// What a command a pi session ran carries in its environment, as does
 /// everything that command starts: the harness sets the first for each
 /// command of a session's own and the others for all a subagent runs.
@@ -97,26 +100,6 @@ pub enum Refused {
         mark: &'static str,
         carrier: u32,
     },
-}
-
-impl Refused {
-    /// Why, as a journal says it beside the process that asked: the
-    /// one wording, whichever of the daemon and a window refused.
-    #[must_use]
-    pub fn journalled(&self) -> String {
-        match self {
-            Refused::Unnamed => "the kernel names no process that asked".to_owned(),
-            Refused::Unread(_) => "it ended or can't be read".to_owned(),
-            Refused::ASessionS {
-                asked,
-                mark,
-                carrier,
-            } if carrier == asked => format!("it carries {mark}"),
-            Refused::ASessionS { mark, carrier, .. } => {
-                format!("process {carrier}, which started it, carries {mark}")
-            }
-        }
-    }
 }
 
 /// The process that asked, as the kernel names it.
@@ -759,35 +742,6 @@ mod tests {
                 message.chars().count()
             );
         }
-    }
-
-    #[test]
-    fn why_a_show_was_refused_is_said_to_a_journal_in_one_wording() {
-        let (mark, asked) = ("PI_BASH_CALL", 4312);
-        let its_own = Refused::ASessionS {
-            asked,
-            mark,
-            carrier: asked,
-        };
-        let its_starters = Refused::ASessionS {
-            asked,
-            mark,
-            carrier: 900,
-        };
-
-        assert_eq!(
-            Refused::Unnamed.journalled(),
-            "the kernel names no process that asked"
-        );
-        assert_eq!(
-            Refused::Unread(asked).journalled(),
-            "it ended or can't be read"
-        );
-        assert_eq!(its_own.journalled(), "it carries PI_BASH_CALL");
-        assert_eq!(
-            its_starters.journalled(),
-            "process 900, which started it, carries PI_BASH_CALL"
-        );
     }
 
     #[test]
