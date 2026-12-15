@@ -262,4 +262,5 @@ fn gave(path: &Path, folder: u32) -> Gave {
 #[cfg(test)]
 mod tests {
     mod judged;
+    mod linked;
 }
