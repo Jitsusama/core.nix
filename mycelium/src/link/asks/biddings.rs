@@ -130,6 +130,9 @@ enum LetGo {
     /// The other end is neither a machine this one tells its carries
     /// with nor the one that made it.
     NotItsOwn,
+    /// The other end dialled the link and isn't the machine that made
+    /// this one.
+    Dialled,
     /// No node here takes one.
     Nodeless,
     /// It is longer than [`LONGEST`].
@@ -152,6 +155,7 @@ impl LetGo {
                  each other their carries or from the machine that made this one, so it is \
                  dropped"
             ),
+            Self::Dialled => String::new(),
             Self::MadeHere => format!(
                 "{other} told a bidding, which is taken from no machine this one made, so it \
                  is dropped"
@@ -180,7 +184,7 @@ impl LetGo {
 /// releases the other end shows no carries today, and this stands
 /// where that is ever otherwise.
 const fn whose(
-    proven: bool,
+    (proven, _dialled): (bool, bool),
     made_here: bool,
     (shows, maker): (bool, bool),
     node: bool,
@@ -221,7 +225,7 @@ impl<S: Store> End<S> {
     pub(in crate::link) fn take_bidding(&self, bidding: Value) {
         let own = (self.shows, self.made_by_other());
         let made_here = self.arrivals == Arrivals::Tells || self.handed_on.made();
-        let taken = whose(self.proven, made_here, own, self.node.is_some())
+        let taken = whose((self.proven, false), made_here, own, self.node.is_some())
             .and_then(|()| short(&bidding))
             .and_then(|()| self.handed_on.bid(bidding));
         let Err(why) = taken else {
