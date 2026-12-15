@@ -376,3 +376,64 @@ async fn an_end_said_inside_a_backs_minute_stands_through_an_away_that_names_its
         "its end, said, waited on a node said gone again: {took:?}"
     );
 }
+
+// An end the other end said stands whatever it says of its node
+// after: word that the node went, naming that session, neither
+// marks it out of reach nor keeps its end from being carried out
+// 20 s from the word, the node's answer or not.
+#[tokio::test(start_paused = true)]
+async fn an_away_that_names_a_session_whose_end_was_said_moves_nothing_of_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let kept = (true, dir.path());
+    let (_end, _reading, mut tern_writing) = linked_having_said(&skiff, kept, &["lane01"]).await;
+
+    says(&mut tern_writing, &[ends("lane01")]).await;
+    let held_from = tokio::time::Instant::now();
+    let since = now() - 3_000;
+    says(&mut tern_writing, &[away(since, &["lane01"])]).await;
+    passes(&skiff, &mut tern_writing, LOOK_EVERY, "sentinel").await;
+    assert_eq!(
+        out_since(&skiff, "lane01"),
+        None,
+        "the mark on a session whose end was said ahead of the away that names it"
+    );
+    says(&mut tern_writing, &[Frame::Back { at: since + 1 }]).await;
+    let nearly = ENDS_AFTER.saturating_sub(LOOK_EVERY * 3);
+    passes(&skiff, &mut tern_writing, nearly, "later").await;
+    assert!(
+        standing(&skiff, "lane01"),
+        "its end, said, was carried out inside the 20 s such a word is held: {:?}",
+        skiff.gone()
+    );
+    time_passes(LOOK_EVERY * 4).await;
+    until(&skiff, |store| !standing(store, "lane01")).await;
+    let took = held_from.elapsed();
+    assert!(
+        took < ENDS_AFTER + LOOK_EVERY * 4,
+        "its end, said, waited on the node's answer or its minute: {took:?}"
+    );
+}
+
+// A Have that names a session living inside the minute its node's
+// answer gave it is the other end's word that it lives: the end
+// held for it is taken back, and it stands past that minute, at a
+// home node's end of a worker's link and at any other end alike.
+#[tokio::test(start_paused = true)]
+async fn a_have_that_names_a_session_living_inside_its_backs_minute_keeps_it_past_the_minute() {
+    for worker in [true, false] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let kept = (worker, dir.path());
+        let (_link, mut tern_writing, since) = gone_having_said(&skiff, kept, &["lane01"]).await;
+        says(&mut tern_writing, &[Frame::Back { at: since + 1 }]).await;
+        says(&mut tern_writing, &[have_naming(&["lane01"])]).await;
+        minutes_pass(&skiff, &mut tern_writing, 2).await;
+        assert!(
+            standing(&skiff, "lane01") && skiff.gone().is_empty(),
+            "named living by a Have inside its minute, it was let go all the same (a \
+             worker's link: {worker}): {:?}",
+            skiff.gone()
+        );
+    }
+}

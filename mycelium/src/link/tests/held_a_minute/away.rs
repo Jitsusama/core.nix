@@ -599,3 +599,51 @@ async fn word_of_a_node_away_or_back_that_cant_be_read_is_let_go_and_the_link_st
         "the two lines: {said:?}"
     );
 }
+
+// An away is the other end's word of its own node's sessions, so
+// it moves nothing of one its link doesn't keep: another machine's
+// session it names, and a name no session has, stand as they
+// stood through the away, the answer and the minute after.
+#[tokio::test(start_paused = true)]
+async fn an_away_moves_nothing_of_a_session_its_link_doesnt_keep() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    skiff.start_elsewhere("far01", "kestrel", json!({"session": "far01"}));
+    let kept = (true, dir.path());
+    let (_end, _reading, mut tern_writing) = linked_having_said(&skiff, kept, &["lane01"]).await;
+    let before = crate::lines::said().len();
+
+    let since = now();
+    says(&mut tern_writing, &[away(since, &["far01", "nobody"])]).await;
+    says(&mut tern_writing, &[Frame::Back { at: since + 1 }]).await;
+    minutes_pass(&skiff, &mut tern_writing, 2).await;
+    assert_eq!(
+        (out_since(&skiff, "far01"), out_since(&skiff, "lane01")),
+        (None, None),
+        "the marks on kestrel's session, which tern named, and on tern's own, which it didn't"
+    );
+    assert!(
+        through(&skiff, "far01", "kestrel") && skiff.gone().is_empty(),
+        "kestrel's session, or one of tern's, ended for tern's word: {:?}",
+        skiff.gone()
+    );
+    let fared = said_past(before, "tern's node answered it again saying nothing of ");
+    assert!(
+        fared.is_empty(),
+        "an end was held for a session tern's link doesn't keep, and said so: {fared:?}"
+    );
+}
+
+// A session an away named whose end the other end says after all
+// is ended by that word, held the 20 s any such word is at a home
+// node and no longer: the away keeps no end from being said.
+#[tokio::test(start_paused = true)]
+async fn an_end_said_of_a_session_an_away_named_is_carried_out_as_any_end_said_is() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let kept = (true, dir.path());
+    let (_end, _reading, mut tern_writing) = linked_having_said(&skiff, kept, &["lane01"]).await;
+
+    says(&mut tern_writing, &[away(now(), &["lane01"])]).await;
+    its_end_said_is_carried_out_as_any(&skiff, &mut tern_writing, "on its node's answer").await;
+}
