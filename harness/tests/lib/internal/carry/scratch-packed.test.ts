@@ -4,7 +4,13 @@
  * goes in it, and what stays and is named with why.
  */
 
-import { chmodSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	statSync,
+	symlinkSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -13,6 +19,7 @@ import {
 	scratchArchiveOf,
 } from "../../../../lib/internal/carry/scratch-packed.ts";
 import { cacheWorkspacesRoot } from "../../../../lib/internal/quest/workspace/workspace-root.ts";
+import { writeWhole } from "../../../../lib/internal/write-whole.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import { heldIn, wrote } from "./support/scratch-archive.ts";
 
@@ -57,6 +64,18 @@ const WIDE: Bounds = { archiveBytes: 1 << 20, fileBytes: 1 << 16, entries: 64 };
 describe("the archive a carry packs of its quest's scratch", () => {
 	it("is named for its session, beside the done file", () => {
 		expect(scratchArchiveOf(SESSION)).toBe(NAME);
+	});
+
+	it("is read by whoever reads the done file written beside it", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md", "what was read\n");
+		writeWhole(join(at.into, `${SESSION}.done.json`), "{}\n");
+		const readBy = (name: string): string =>
+			(statSync(join(at.into, name)).mode & 0o777).toString(8);
+
+		await packed(at);
+
+		expect(readBy(NAME)).toBe(readBy(`${SESSION}.done.json`));
 	});
 
 	it("holds each plain file and each folder, an empty one too", async () => {
