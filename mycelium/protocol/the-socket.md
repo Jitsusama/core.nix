@@ -6290,6 +6290,19 @@ its start names a folder of its own, by an id the asking node makes,
 and no zone, so a node from before this word cuts no tree for it
 either, and its first words end as those of a sprout with no
 repository do.
+A worker's session that sprouts with no repository, naming no
+machine, on a cloud machine being emptied, one that says `cordoned`
+as `never`, is asked so of a cloud machine beside its own instead:
+one a sprout there may name, the one placement would choose now,
+looked for once, and its node's log says the machine it went to and
+that its own is being emptied. One that names a folder of its
+asker's tree, which is on that machine alone, or that machine by
+name, is refused in a line that names no flag past the mark and ends
+on what its asker can do; so is one from a hold that may sprout
+nothing looser than strict, which no machine beside begins, and one
+no such machine takes now. A sprout that tolerates `cordoned` begins
+where it was asked, as does one on a worker that costs nothing, both
+judged as placement judges any start.
 
 Each minute a node tells the cells that started and own a lane that
 sat idle. A session counts as such a lane where it is held, idle,
