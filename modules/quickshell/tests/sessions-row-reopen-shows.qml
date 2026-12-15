@@ -185,14 +185,14 @@ ShellRoot {
     }
     // Lays the press of the one due as `id` as made five seconds ago, so
     // no clock is waited on for a key that comes now to read as since
-    // it; and his keys as still and never used, as each such step ends.
+    // it; and his keys as heard of and long still, as each such step ends.
     function pressedAgo(id) {
         Sessions.rowsDue = Object.assign(Object.create(null), Sessions.rowsDue, { [id]:
             Object.assign({}, Sessions.rowsDue[id], { at: Date.now() - 5000 }) });
     }
     function keysStill() {
         Sessions.keysInUse = false;
-        Sessions.keysTouch = { inUse: false, came: 0, went: 0 };
+        Sessions.keysTouch = { inUse: false, came: 1, went: 2 };
     }
 
     // Each Reopen in turn: `sets` lays what it stands on, `then` runs
