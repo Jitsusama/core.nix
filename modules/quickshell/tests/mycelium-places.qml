@@ -1525,7 +1525,7 @@ ShellRoot {
     property real restedAt: 0
     property int movedAtStep: 0
     readonly property int restWait: 2000
-    readonly property int stepLate: 2000
+    readonly property int stepLate: 500
     readonly property int settled: 300
     function aheadAsked(place) {
         return watchesAsked.filter(one => one === `row+head of ${place}`).length;
@@ -1576,7 +1576,7 @@ ShellRoot {
         root.waiting = "the step, well after its answer";
     }
 
-    // Return, seconds after the answer, far longer than an unread side waits for its
+    // Return, half a second after the answer, four times as long as an unread side waits for its
     // figure: the step finds the rows held, and the unread one says its mark at once, as
     // served, neither waiting on a figure nor wearing anything from before.
     function steppedLate() {
@@ -1774,6 +1774,7 @@ ShellRoot {
             return;
         Expect.expect("a place a step holds asks the drawers beside the row drawn", asked,
             "Cells asked for no drawer by its key");
+        root.drawersAsked = root.keyed.cells.slice();
         theLauncher.held = [{ row: { key: "collection:agents" } }];
         root.turn = -1;
         root.waiting = "rows rested on in turn";
@@ -1787,6 +1788,15 @@ ShellRoot {
     readonly property var turns: ["networks", "machines", "health", "footprint", "machines",
         "cells"]
     property int turn: -1
+    // The drawers Cells asked for while a step held it, and those of them it held as the
+    // selection came to rest on its row. A watch ahead's whole answer names no drawer and
+    // asks none, so it speaks for none: let go there, the step back drew its drawer a round
+    // trip after its rows, where it drew with them before any place was watched ahead.
+    property var drawersAsked: []
+    property var drawersRested: []
+    function drawersHeld() {
+        return drawersAsked.filter(key => key in (places.watched.cells?.held ?? {}));
+    }
     function restedInTurn() {
         const place = turns[turn] ?? "";
         const live = ["row+head of mycelium", `row+head of ${place}`, "summary of mycelium"]
@@ -1802,7 +1812,13 @@ ShellRoot {
                 + " before it and no drawer",
                 [watching(), answered, root.keyed[place] ?? []], [live, true, []]);
         }
+        if (turn === turns.length - 1)
+            Expect.same("a place rested on keeps the drawers it held from his last step into"
+                + " it, asking for none", [drawersAsked.length > 0, drawersRested, drawersHeld()],
+                [true, drawersAsked, drawersAsked]);
         root.turn += 1;
+        if (turn === turns.length - 1)
+            root.drawersRested = drawersHeld();
         if (turn < turns.length) {
             theLauncher.selected = places.rows().find(row => row.watches === turns[turn]);
             theLauncher.restsOn = theLauncher.selected;
