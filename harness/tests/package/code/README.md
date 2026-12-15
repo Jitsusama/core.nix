@@ -26,9 +26,11 @@ merge would make, so a line main took off since a branch was cut stays
 off.
 
 `the-type-check-stays-strict.test.ts` has no list, since nothing waits:
-it writes down the settings `pnpm typecheck` runs with, and the gate
-runs main's copy of it beside the three, so a change that loosens one
-is refused by a rule it can't have changed.
+it writes down every setting `pnpm typecheck` runs with, and the gate
+runs main's copy of it beside the three, so a change that loosens one,
+or sets one the rule doesn't know, is refused by a rule it can't have
+changed. A setting changes in two changes: one that has the rule allow
+the new value beside the old, then the one that sets it.
 
 `package-files.test.ts` holds that list to what git keeps of the package
 whether it is a repository's top or a folder of one, and the package's

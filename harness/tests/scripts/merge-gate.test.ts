@@ -51,12 +51,14 @@ import {
 	judgedOnMain,
 	KEPT_TEST,
 	keptTest,
+	LISTLESS_RULES,
 	LONG_LIST,
 	LOOSE,
 	OLD,
 	PINNED,
 	packageJson,
 	SKIP_LIST,
+	STRICT,
 	SUPPRESSION_LIST,
 	suppressionList,
 	TSCONFIG,
@@ -2635,52 +2637,14 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	// The type check passes whatever its settings let through, so a head
 	// that loosens them passes it: on 15 December one that turned
 	// noUncheckedIndexedAccess off passed every gate.
+	// The rule's own cases try each setting it holds; these show the gate
+	// runs it, over both files it reads. `strict` is the flag turned here
+	// since it is the one the settings will never drop.
 	it.each([
 		[
 			"turns a flag of the type check off",
-			{
-				"tsconfig.json": TSCONFIG.replace(
-					'"noUncheckedIndexedAccess": true',
-					'"noUncheckedIndexedAccess": false',
-				),
-			},
-			"noUncheckedIndexedAccess",
-		],
-		[
-			"turns a part of strict off",
-			{
-				"tsconfig.json": TSCONFIG.replace(
-					'"strict": true,',
-					'"strict": true,\n\t\t"strictNullChecks": false,',
-				),
-			},
-			"strictNullChecks",
-		],
-		[
-			"takes the tests out of the type check",
-			{ "tsconfig.json": TSCONFIG.replace('\t\t"tests/**/*.ts",\n', "") },
-			"tests/**/*.ts",
-		],
-		[
-			"leaves a folder out of the type check",
-			{
-				"tsconfig.json": TSCONFIG.replace(
-					'".worktrees"]',
-					'".worktrees", "lib"]',
-				),
-			},
-			'"lib"',
-		],
-		[
-			"has the type check take its settings from another file",
-			{
-				"tsconfig.json": TSCONFIG.replace(
-					'{\n\t"compilerOptions"',
-					'{\n\t"extends": "./loose.json",\n\t"compilerOptions"',
-				),
-				"loose.json": '{ "compilerOptions": {} }\n',
-			},
-			"extends",
+			{ "tsconfig.json": TSCONFIG.replace(STRICT, '"strict": false') },
+			"compilerOptions.strict is no longer true",
 		],
 		[
 			"has the type check run something else",
@@ -2699,12 +2663,36 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		expect(answered.said).not.toContain("host-gate:");
 	});
 
-	it("lets a change through that turns a further flag of the type check on", async () => {
+	// The rule is the head's to rewrite, and main's copy is the judge: a
+	// head that loosens the rule and the setting together is the one the
+	// rule exists for.
+	it("refuses a flag turned off by a head that rewrites the rule to allow it", async () => {
 		const checkout = await harness();
 		const sha = await change(checkout, {
+			"tsconfig.json": TSCONFIG.replace(STRICT, '"strict": false'),
+			[`${CODE_RULES}/the-type-check-stays-strict.test.ts`]:
+				'import { it } from "vitest";\n\nit("passes", () => {});\n',
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain("compilerOptions.strict is no longer true");
+		expect(answered.said).toContain(
+			"main's copy of each rule is the judge, whatever the head made of its own",
+		);
+	});
+
+	it("lets a change through that turns a further flag of the type check on", async () => {
+		const checkout = await harness();
+		expect(
+			TSCONFIG,
+			"the settings hold this flag now: turn on another here",
+		).not.toContain("exactOptionalPropertyTypes");
+		const sha = await change(checkout, {
 			"tsconfig.json": TSCONFIG.replace(
-				'"strict": true,',
-				'"strict": true,\n\t\t"exactOptionalPropertyTypes": true,',
+				STRICT,
+				`${STRICT},\n\t\t"exactOptionalPropertyTypes": true`,
 			),
 		});
 
@@ -2720,12 +2708,11 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		for (const rule of COUNT_RULES.filter((file) =>
 			file.endsWith(".test.ts"),
 		)) {
-			// With its list after it, or alone where it has none.
-			const named = [`"$code/${rule} `, `"$code/${rule}"`];
-			expect(
-				named.some((name) => script.includes(name)),
-				`the gate's rules should name ${rule}`,
-			).toBe(true);
+			// With its list after it, or alone where it holds settings.
+			const close = LISTLESS_RULES.includes(rule) ? '"' : " ";
+			expect(script, `the gate's rules should name ${rule}`).toContain(
+				`"$code/${rule}${close}`,
+			);
 		}
 	});
 
@@ -2741,8 +2728,8 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		)) {
 			const text = readFileSync(join(ROOT, CODE_RULES, rule), "utf8");
 			const own = /timeout: ([\d_]+)/.exec(text)?.[1]?.replaceAll("_", "");
-			// A rule that sets no limit of its own takes the gate's.
-			if (own === undefined) continue;
+			// A rule that holds settings walks no tree, and sets no limit.
+			if (own === undefined && LISTLESS_RULES.includes(rule)) continue;
 			expect(
 				Number(own),
 				`${rule}'s own limit should be at least the gate's ${gates} ms`,

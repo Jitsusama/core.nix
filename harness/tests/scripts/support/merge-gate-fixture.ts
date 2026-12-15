@@ -27,7 +27,9 @@ export const BIOME = realpathSync(
 const VITEST = realpathSync(join(ROOT, "node_modules", "vitest", "vitest.mjs"));
 /** Where the package rules on code live, here and in the fixture. */
 export const CODE_RULES = "tests/package/code";
-/** The package rules whose counts only fall, which the gate runs, and what they import. */
+/** The rules of them that hold settings, and so have no list. */
+export const LISTLESS_RULES = ["the-type-check-stays-strict.test.ts"];
+/** The package rules the gate runs, and what they import. */
 export const COUNT_RULES = [
 	"every-long-file-says-why.test.ts",
 	"linters-stay-on.test.ts",
@@ -64,6 +66,8 @@ export const CONFIG = `{ "formatter": { "indentStyle": "tab" } }\n`;
 
 /** The type check's settings as this harness holds them, whole. */
 export const TSCONFIG = readFileSync(join(ROOT, "tsconfig.json"), "utf8");
+/** The flag of them a case turns, as the settings write it. */
+export const STRICT = '"strict": true';
 /** What this harness's type check runs. */
 const TYPECHECK = typecheckOf(readFileSync(join(ROOT, "package.json"), "utf8"));
 

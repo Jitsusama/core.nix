@@ -595,7 +595,7 @@ if [[ $counted != 0 ]]; then
   shown <<< "$said" >&2
   echo "merge-gate: main's count rules refuse $sha merged with main, or couldn't run on it; above says which." >&2
   echo "Do what it says in a checkout of the branch rebased on origin/main, run pnpm exec vitest run ${counts[*]}, push, and merge the new head." >&2
-  echo "Where main alone fails them, main is fixed first." >&2
+  echo "Where main alone fails them, main is fixed first. main's copy of each rule is the judge, whatever the head made of its own: a rule changes in a change of its own, before the change it would let through." >&2
   exit 1
 fi
 echo "merge-gate: no count that only falls has risen at $sha"

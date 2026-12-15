@@ -253,10 +253,15 @@ writes, and a merged list holding a line or a count main's doesn't is
 refused, so a head can neither loosen a rule nor list its own new entry.
 Beside them main's copy of a rule with no list holds the type check's
 settings (`tests/package/code/the-type-check-stays-strict.test.ts`):
-a head can turn a further flag on, and can't turn one off, take files
-out of what is checked, hand the settings to another file or have
-`pnpm typecheck` run something else. A setting held there changes in
-two changes, the rule first.
+every setting in `tsconfig.json` is one the rule names, so a head can
+turn a tightening flag on, and can't turn a held one off, set one the
+rule doesn't know, take files out of what is checked, hand the
+settings to another file or have `pnpm typecheck` run something else.
+A setting held there changes in two changes: one that has the rule
+allow the new value beside the old, then the one that sets it. The
+rule's header says what it leaves free: `paths`, the TypeScript the
+lock pins, pnpm's own settings, and the script that runs the type
+check, of which the gate runs the head's own copy.
 A test file that merge would take out of main is refused too, unless a
 commit of the head owns up to it by a line of its message, `Test-Gone:`
 and the file's path from the package's top, which the gate then says in
