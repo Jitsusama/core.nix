@@ -2,8 +2,8 @@
 //! "do": "set", "device", "control", "to" }` (src/home/rows.rs): the
 //! device found in the record the daemon last wrote, and the change made
 //! as `home devices NAME CONTROL TO` makes it, a thermostat's through its
-//! HomeKit pairing. The daemon answers each on a thread of its own, since
-//! a HomeKit write can wait seconds a step.
+//! `HomeKit` pairing. The daemon answers each on a thread of its own, since
+//! a `HomeKit` write can wait seconds a step.
 
 use std::fs;
 use std::path::{Path, PathBuf};
