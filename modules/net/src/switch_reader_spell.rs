@@ -206,10 +206,25 @@ fn on_link(table: &str, address: &str, kind: impl Fn(&str) -> Option<Link>) -> P
             )),
             Some(Link {
                 kind: WIRED_OR_WIFI,
-                under: Under::Tunnel(sort),
-            }) => away(format!(
+                under:
+                    Under::Tunnel {
+                        sort,
+                        link: beneath,
+                    },
+            }) if beneath == link => away(format!(
                 "the routes reach {host} over {link}, which carries a {sort} tunnel's network \
                  rather than a card's"
+            )),
+            Some(Link {
+                kind: WIRED_OR_WIFI,
+                under:
+                    Under::Tunnel {
+                        sort,
+                        link: beneath,
+                    },
+            }) => away(format!(
+                "the routes reach {host} over {link}, which stands on no card but on {beneath}, \
+                 a {sort} tunnel, so carries the tunnel's network"
             )),
             Some(Link {
                 kind: WIRED_OR_WIFI,
@@ -241,8 +256,8 @@ struct Link {
 /// the kernel lists beside it as its lowers, a card among them where it
 /// carries a card's traffic; a container's bridge, a veth or a tap stands
 /// on no card, and a VXLAN carries a tunnel's network rather than one of
-/// a card it stands on, as does a link over tunnels alone, though their
-/// type is the same.
+/// a card it stands on, as does a link with a tunnel and no card beneath
+/// it, though their type is the same.
 /// A link whose card the kernel doesn't list, as a macvlan whose card is
 /// in another namespace or an Open vSwitch bridge's own port, reads as one
 /// on none.
@@ -252,9 +267,13 @@ enum Under {
     /// The card beneath it, by name.
     Over(String),
     Made,
-    /// A tunnel, or a link over tunnels alone, by the kind the tunnel's
-    /// uevent names.
-    Tunnel(String),
+    /// A tunnel, or a link with a tunnel and no card beneath it: the kind
+    /// the tunnel's uevent names, and the tunnel's own name, so a line
+    /// says which link beneath to look at.
+    Tunnel {
+        sort: String,
+        link: String,
+    },
     /// What couldn't be read, and why.
     Unread(String),
 }
@@ -278,8 +297,10 @@ fn link_in(root: &Path, link: &str) -> Option<Link> {
 
 /// What the link `link` under `root` stands on, looking `depth` links down
 /// at most: a card where it has a device, a tunnel where its uevent names
-/// it one, the first card by name among its lowers where one is, a tunnel
-/// where tunnels alone are beneath it, and none where nothing is.
+/// it one, the first card by name among its lowers where one is, the
+/// first tunnel by name where one is beneath it and no card, and none
+/// where nothing is; but what can't be read outweighs a tunnel, since a
+/// link that can't be told counts as home.
 /// What can't be read is said rather than guessed, since a link gone
 /// between two reads leaves its folder gone too; but a lower gone since
 /// the listing is no lower, as it can no longer be a card beneath.
@@ -293,7 +314,10 @@ fn under(root: &Path, link: &str, depth: usize) -> Under {
     match fs::read_to_string(folder.join("uevent")) {
         Ok(uevent) => {
             if let Some(sort) = tunnel(&uevent) {
-                return Under::Tunnel(sort.to_owned());
+                return Under::Tunnel {
+                    sort: sort.to_owned(),
+                    link: link.to_owned(),
+                };
             }
         }
         Err(error) => return Under::Unread(format!("{link}'s uevent, {}", error.kind())),
@@ -318,14 +342,15 @@ fn under(root: &Path, link: &str, depth: usize) -> Under {
             Under::Over(card) => return Under::Over(card),
             Under::Made => {}
             // A tunnel beneath carries no card's network up, so a bridge
-            // over tunnels alone carries a tunnel's, said as the tunnel.
-            Under::Tunnel(sort) => tunneled = tunneled.or(Some(sort)),
+            // with a tunnel and no card beneath carries a tunnel's, said
+            // as the tunnel, whatever made links sit beside it.
+            found @ Under::Tunnel { .. } => tunneled = tunneled.or(Some(found)),
             Under::Unread(why) => unread = unread.or(Some(why)),
         }
     }
     match (unread, tunneled) {
         (Some(why), _) => Under::Unread(why),
-        (None, Some(sort)) => Under::Tunnel(sort),
+        (None, Some(found)) => found,
         (None, None) => Under::Made,
     }
 }
