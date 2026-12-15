@@ -23,7 +23,8 @@ QtObject {
     // Each turn's cases, run once the turn before has ended, as the shell's
     // event loop comes round.
     property var turns: [heardTogether, takenTogether, droppedBySearch, notTakenAfterSearch,
-        saidAgainInItsTurn, takenAfterSaidAgain, heardApart, takenApart, searchSaysWhose]
+        saidAgainInItsTurn, takenAfterSaidAgain, heardApart, takenApart, bothTakenApart,
+        searchSaysWhose]
     property int turn: 0
 
     Component.onCompleted: next()
@@ -58,9 +59,12 @@ QtObject {
         taken = [];
     }
 
-    // A key's own search, come after an answer in its turn, took it in.
+    // A key's own search, come after an answer in its turn, took it in, a
+    // list said again between the two or not: left for a turn on, the answer
+    // would be listed a second time, after the key had listed it.
     function droppedBySearch() {
         gathering.found(true, "keep");
+        gathering.searched(false);
         gathering.searched(true);
     }
     function notTakenAfterSearch() {
@@ -75,6 +79,7 @@ QtObject {
     function saidAgainInItsTurn() {
         gathering.found(false, "neap 13");
         gathering.searched(false);
+        Expect.same("a list said again doesn't take an answer in as it's made", taken, []);
     }
     function takenAfterSaidAgain() {
         Expect.same("an answer come in the turn of a list said again is still taken in",
@@ -91,15 +96,25 @@ QtObject {
             [{ fresh: false, text: "kee" }]);
         gathering.found(false, "keep");
     }
+    function bothTakenApart() {
+        Expect.same("the answer heard a turn after is taken in on its own too", taken,
+            [{ fresh: false, text: "kee" }, { fresh: false, text: "keep" }]);
+    }
 
-    // Which of the two a search is, is the launcher's to say, at the one
-    // place every search begins: a list said again in place is one made
-    // while it steadies (Launcher.qml's reshow), and nothing else is.
+    // Which of the two a search is, is the launcher's to say, and in one
+    // place: a search made while it steadies (Launcher.qml's reshow) says
+    // the list again in place. A second call, dropping whatever the search,
+    // would bring the fault back with the first still as it should be. The
+    // call is search's own where no other function begins between the two.
     function searchSaysWhose() {
         const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
-        const said = "function search(letters) { const searchBegan = Date.now(); "
-            + "lateAnswers.searched(!steadying);";
+        Expect.same("the launcher tells the gathering of a search in one place alone",
+            view.split("lateAnswers.searched(").length - 1, 1);
+        const begins = view.indexOf("function search(letters) {");
+        const says = view.indexOf("lateAnswers.searched(!steadying);");
         Expect.same("the launcher's search drops what's gathered only as a key's own",
-            view.includes(said), true);
+            begins >= 0 && says > begins, true);
+        Expect.same("it's the launcher's search that says whose a search is",
+            view.slice(begins + 1, says).includes("function "), false);
     }
 }
