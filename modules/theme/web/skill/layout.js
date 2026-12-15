@@ -250,12 +250,35 @@
   // <main> measured before and after, and closed again. Above it nothing
   // moves; beside it nothing resizes or moves; below it things only move
   // down; what holds it may grow taller but never wider. It waits for the
-  // opening's motion to settle, a second at most.
-  const settled = () =>
-    Promise.race([
+  // motion of an opening or a closing to settle, a second at most: for the
+  // animations the page lists, and then until the page's own part and every
+  // fold in it lie the same three frames running. A fold's own growing is
+  // in no list a page can read, and a fold read while a tall one before it
+  // was still closing was said to move, on 15 December 2026.
+  const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+  const lie = () =>
+    [main, ...main.querySelectorAll("details")]
+      .map((element) => laid(element))
+      .map((box) => `${box.top} ${box.height}`)
+      .join(" ");
+  const settled = async () => {
+    const ends = performance.now() + 1000;
+    await Promise.race([
       Promise.all(page.getAnimations().map((motion) => motion.finished.catch(() => null))),
       new Promise((done) => setTimeout(done, 1000)),
-    ]).then(() => new Promise((done) => requestAnimationFrame(() => done())));
+    ]);
+    const seen = [lie()];
+    const still = async () => {
+      await frame();
+      seen.push(lie());
+      const alike = seen.slice(-4);
+      const rests = alike.length === 4 && alike.every((one) => one === alike[0]);
+      if (!rests && performance.now() < ends) {
+        await still();
+      }
+    };
+    await still();
+  };
   const boxes = [...main.querySelectorAll("*")]
     .filter(
       (element) => shown(element) && element.closest("svg, dialog") === null && !inline(element),

@@ -157,7 +157,9 @@ onLinux {
   # The layout probe's squeeze (layout-test.py): cells side by side under
   # 256 px are named only when what they show takes more than one line or
   # is cut or spills from its box, with a guide's wrapping row of one-line
-  # links of 1 December 2026 as its first case.
+  # links of 1 December 2026 as its first case. Its last cases hold its
+  # folds: one under a tall fold slow to close is read once the page
+  # lies still and answers nothing, and one that widens is still named.
   layout-probe-names-a-squeeze-that-wraps =
     probed "layout-probe-names-a-squeeze-that-wraps" ./layout-test.py
       {

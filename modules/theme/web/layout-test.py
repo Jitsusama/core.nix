@@ -1,4 +1,4 @@
-"""The web-design skill's layout probe (skill/layout.js), held to its squeeze in Chromium.
+"""The web-design skill's layout probe (skill/layout.js), held to its squeeze and folds.
 
 Each case sets a small page at a desk's width and runs the probe on it as a
 live page's test does (live_page.py's PAGE_CHECKS), reading the lines it
@@ -11,7 +11,11 @@ squeezed. A cell is squeezed when what it shows sits on more than one
 line, stacked parts and a picture over its caption included, or when what
 it holds is cut or spills wider than its box; text kept for a screen
 reader alone is no part of it. That rule is pinned from both sides, and
-at its edge. The
+at its edge. The last cases hold what it says of a fold: on 15 December
+2026 it said a fold moved as it opened when the tall fold before it was
+still closing, since a fold's own growing is in no list of motion a page
+can read. So it reads a fold only once the page lies still, and a fold
+that does widen is still named. The
 probe's path comes from WEB_SKILL, as the check running this sets it, and
 its browser and tab from probe_browser.py, loaded as a plugin.
 """
@@ -41,6 +45,15 @@ SQUEEZED = f"squeezed under {SQUEEZE_BELOW} px"
 # Which of its rules the line says fired.
 CUT = "its words cut short"
 WRAPS = "its words on more than one line"
+# What the probe says of a fold whose opening moves or widens it.
+MOVES = "widens or moves it"
+# A fold that opens at once and takes six tenths of a second to close, at
+# an even pace, so the fold after it is still on its way up many frames on.
+SLOW_TO_CLOSE = (
+    "<style>details::details-content { block-size: 0; overflow: clip;"
+    " transition: block-size 600ms linear, content-visibility 600ms allow-discrete; }"
+    " details[open]::details-content { block-size: 1200px; transition: none; }</style>"
+)
 
 
 def grid(columns: str, cells: str) -> str:
@@ -474,3 +487,29 @@ def test_wide_cells_whose_words_wrap_are_not_squeezed(tab: Page) -> None:
     cells = "".join(f"<p>{WORDS} {WORDS}</p>" for _ in range(3))
     row = grid("repeat(3, 300px)", cells)
     assert probed(tab, row) == []
+
+
+def fold(name: str) -> str:
+    """Give a closed fold called `name`, holding words."""
+    return f"<details><summary>{name}</summary><p>{WORDS}</p></details>"
+
+
+def test_a_fold_after_one_still_closing_is_not_said_to_move(tab: Page) -> None:
+    """A fold under a tall fold that closes slowly answers nothing.
+
+    The probe opens and closes the first, then reads where the second
+    stands. Read before the first has shut, the second is still rising
+    and would be taken to move as it opens.
+    """
+    body = f"{SLOW_TO_CLOSE}{fold('A tall fold')}{fold('The fold after it')}<p>{WORDS}</p>"
+    found = probed(tab, body)
+    assert found == [], found
+
+
+def test_a_fold_that_widens_as_it_opens_is_named(tab: Page) -> None:
+    """A fold that opens wider than it stood closed is named, however long the probe waits."""
+    wider = "<style>details { inline-size: 40%; } details[open] { inline-size: 80%; }</style>"
+    found = probed(tab, f"{wider}{fold('A fold that widens')}<p>{WORDS}</p>")
+    assert len(found) == 1, found
+    assert MOVES in found[0], found
+    assert "A fold that widens" in found[0], found
