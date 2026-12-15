@@ -23,7 +23,9 @@
 # Voice 2 and on; who each voice is, the transcript says, isn't known.
 #
 # Once a call is written down whole, it's summed up in its own words:
-# Gemma 4 26B-A4B (summarizer.nix) on the GPU picks the lines worth
+# Gemma 4 E4B (summarizer-smaller.nix), or the model the machine names
+# (nixos.nix says why it isn't the 26B the summaries were first made
+# with), on the GPU picks the lines worth
 # reading and the words in each worth keeping, and the daemon copies
 # those words from the line, keeping none it doesn't find there, so the
 # summary holds only quotes, each with who said it to whom and when.
@@ -36,10 +38,11 @@
 # at a time: only on the charger, never during a call, with a delay on
 # sleep held, and only once the memory it needs is free
 # (src/bin/call-transcripts/summarizer.rs says how). Its compiled model
-# is kept in a cache of its own. Where it has no memory to load into,
-# a smaller one, Gemma 4 E4B (summarizer-smaller.nix), sums the call
-# up the same hour in its place, its summary saying so, with a cache
-# of its own as well. Only a machine whose hardware names a
+# is kept in a cache of its own. Where the machine names a smaller
+# model beside it, that one sums up the same hour, in its place, a
+# call the first has no memory to load into or fails, its summary
+# saying so, with a cache of its own as well. Only a machine whose
+# hardware names a
 # device for it sums calls up (nixos.nix); elsewhere they're only written
 # down, and the model isn't fetched.
 #
@@ -91,19 +94,21 @@ let
   # The summarizer's model: the one the machine makes room for where it
   # names one (nixos.nix), so the room root makes is this model's.
   summarizerModel =
-    osConfig.jitsusama.call-transcripts.summarizerModel or (pkgs.callPackage ./summarizer.nix { });
+    osConfig.jitsusama.call-transcripts.summarizerModel
+      or (pkgs.callPackage ./summarizer-smaller.nix { });
+  smallerModel = osConfig.jitsusama.call-transcripts.summarizerSmallerModel or null;
   # The program the daemon asks a summary's questions of, which runs in
   # a group of its own held to a soft bar (barred.nix says why).
   summarizer =
     pkgs.callPackage ./barred.nix { }
       "${dictation}/bin/call-transcripts ask ${summarizerModel}";
   # The program turned to where that one's model has no memory to load
-  # into, around a smaller model (summarizer-smaller.nix), barred the
-  # same way and compiling into a cache folder of its own
-  # (barred-smaller.nix says why).
+  # into or fails, around the smaller model a machine may name beside
+  # it, barred the same way and compiling into a cache folder of its
+  # own (barred-smaller.nix says why).
   smaller =
     pkgs.callPackage ./barred-smaller.nix { }
-      "${dictation}/bin/call-transcripts ask ${pkgs.callPackage ./summarizer-smaller.nix { }}";
+      "${dictation}/bin/call-transcripts ask ${smallerModel}";
 in
 {
   imports = [
@@ -169,10 +174,9 @@ in
           "${dictation}/bin/call-transcripts serve"
           "%t/daemons/calls.sock ${model}"
         ]
-        ++ lib.optionals (device != null) [
-          "${summarizer}"
-          "${smaller}"
-        ]
+        ++ lib.optionals (device != null) (
+          [ "${summarizer}" ] ++ lib.optional (smallerModel != null) "${smaller}"
+        )
         ++ [ "%h/Documents/Calls" ]
       );
       ExecStopPost = "${pkgs.coreutils}/bin/rm -f %t/daemons/calls.sock";
