@@ -482,32 +482,67 @@ fn a_tvs_apps_open_by_return_and_the_one_on_screen_closes_too() {
     );
 }
 
-/// The act refuses an app id that isn't plain, so a record written by
-/// hand with one gets no row offering to open it; the plain ones beside
-/// it keep theirs.
+/// A TV showing no app net knows, on an input or after a look that failed,
+/// keeps its apps' rows to open, says nothing beside its Apps row rather
+/// than that its apps aren't known, and offers no app as chosen or to
+/// close.
 #[test]
-fn an_app_the_act_would_refuse_gets_no_row() {
+fn a_tv_showing_no_known_app_offers_each_to_open_alone() {
     let mut network = with_apps(true);
     for device in &mut network.devices {
         if let Some(television) = device.television.as_mut() {
-            for id in ["../api/v2", "a:b"] {
-                television.apps.push(ScreenApp {
-                    id: id.to_owned(),
-                    name: "Odd".to_owned(),
-                });
-            }
+            television.app = None;
         }
     }
-    let rows = rows_of(&network);
-    let named: Vec<&str> = rows
-        .iter()
-        .filter(|one| one["kind"] == "app")
-        .filter_map(|one| one["name"].as_str())
-        .collect();
+    let listed = rows_of(&network);
+    let apps = format!("{TELEVISION}:apps");
+    let each = |id: &str| {
+        let one = row(&listed, &format!("{apps}:{id}"));
+        let acts: Vec<Value> = (one["acts"].as_array().into_iter().flatten())
+            .map(|act| act["key"].clone())
+            .collect();
+        (side(&one).len(), acts)
+    };
+    let open = vec![json!("verb:home-open")];
     assert_eq!(
-        named,
-        ["Netflix", "YouTube"],
-        "an app the act refuses was offered"
+        (
+            side(&row(&listed, &apps)).len(),
+            each("3201907018807"),
+            each("111299001912")
+        ),
+        (0, (0, open.clone()), (0, open)),
+        "a TV showing no known app said its apps weren't known, lost a row, or offered one \
+         as chosen or to close"
+    );
+}
+
+/// A TV owning only to apps the act refuses offers none of them, so its
+/// Apps row says they aren't known, as for a TV owning to none, and
+/// still names the one on screen, by its name, with nothing to close.
+#[test]
+fn a_tv_owning_only_to_apps_the_act_refuses_says_so_and_names_the_one_on_screen() {
+    let odd = ScreenApp {
+        id: "a:b".to_owned(),
+        name: "Odd".to_owned(),
+    };
+    let apps = format!("{TELEVISION}:apps");
+    let mut said = Vec::new();
+    for on_screen in [None, Some(odd.clone())] {
+        let mut network = with_apps(true);
+        for device in &mut network.devices {
+            if let Some(television) = device.television.as_mut() {
+                television.apps = vec![odd.clone()];
+                television.app.clone_from(&on_screen);
+            }
+        }
+        let rows = rows_of(&network);
+        let offered = rows.iter().filter(|one| one["parent"] == apps.as_str());
+        said.push((side(&row(&rows, &apps)).join(" "), offered.count()));
+    }
+    assert_eq!(
+        said,
+        [("not known yet".to_owned(), 0), ("Odd".to_owned(), 0)],
+        "an app the act refuses was offered, or the Apps row left it unsaid"
     );
 }
 

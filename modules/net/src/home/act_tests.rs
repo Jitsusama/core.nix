@@ -348,8 +348,8 @@ fn what_the_step_came_to_decides_what_is_served() {
     // one in standby that doesn't answer in it is read.
     for (to, sent, heard, now) in [
         ("on", true, true, (Some("on"), true)),
-        // A wake sent with no address to hear it at claims no answer.
-        ("on", true, false, (Some("on"), false)),
+        // A wake nobody heard leaves the TV as the round read it.
+        ("on", true, false, (None, false)),
         // Nothing pressed, as the TV's own page said it's in standby.
         ("standby", false, true, (Some("standby"), true)),
         // Nothing pressed or heard: it may be out of reach, not standing.
@@ -450,16 +450,24 @@ fn set_power(to: &str) -> Value {
 
 #[test]
 fn each_value_a_row_offers_is_an_ask_the_daemon_reads() {
-    // The TV holds apps.txt's browser, the id with dots in it that an app
-    // row's ask must carry, and has it on screen, so it closes too.
+    // The TV holds every id the page's case reads too, those the act takes
+    // and those it refuses, and has apps.txt's browser on screen, the id
+    // with dots in it, so it closes too. Exactly the taken ones are offered.
+    let ids: std::collections::HashMap<String, Vec<String>> =
+        serde_json::from_str(include_str!("../../home-site/tests/app-ids.json")).expect("ids");
     let mut house = golden();
     for device in &mut house.devices {
         if let Some(television) = device.television.as_mut() {
-            television.apps = vec![ScreenApp {
+            let every = ids["taken"].iter().chain(&ids["refused"]);
+            let apps = every.map(|id| ScreenApp {
+                id: id.clone(),
+                name: "Some App".to_owned(),
+            });
+            television.apps = apps.collect();
+            television.app = Some(ScreenApp {
                 id: "org.tizen.browser".to_owned(),
                 name: "Internet".to_owned(),
-            }];
-            television.app = television.apps.first().cloned();
+            });
         }
     }
     let rows = crate::home::rows::rows(&house, &Words::launchers());
@@ -473,12 +481,16 @@ fn each_value_a_row_offers_is_an_ask_the_daemon_reads() {
         asks.len() > 20,
         "too few of Home's asks were found to hold: {asks:#?}"
     );
-    for act in ["open", "close"] {
-        assert!(
-            asks.iter().any(|ask| ask["do"] == act),
-            "no row offers an app's {act}: {asks:#?}"
-        );
-    }
+    let offered = |act: &str| -> Vec<&str> {
+        let asked = asks.iter().filter(|ask| ask["do"] == act);
+        asked.filter_map(|ask| ask["app"].as_str()).collect()
+    };
+    let taken: Vec<&str> = ids["taken"].iter().map(String::as_str).collect();
+    assert_eq!(
+        (offered("open"), offered("close")),
+        (taken, vec!["org.tizen.browser"]),
+        "the apps offered aren't exactly those the act takes"
+    );
     for ask in asks {
         assert!(
             parsed(ask).is_some(),
@@ -639,8 +651,9 @@ fn a_waiting_act_starts_from_the_house_the_act_before_it_left() {
     );
 }
 
-#[test]
-fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() {
+/// The golden record with its TV in a standby it doesn't answer in, as a
+/// round finds Joel's: no power, not answering and no app.
+fn asleep() -> Network {
     let mut asleep = golden();
     for device in &mut asleep.devices {
         if let Some(said) = device.television.as_mut() {
@@ -649,6 +662,12 @@ fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() 
             said.app = None;
         }
     }
+    asleep
+}
+
+#[test]
+fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() {
+    let asleep = asleep();
     let served = serving(Some(&asleep));
     let words = Words::launchers();
     let keyed = |among: &[Value], wanted: &str| {
@@ -674,14 +693,21 @@ fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() 
             .contains(&silent),
         "the woken TV was still said not to answer"
     );
-    // Sent a wake nobody heard, it stays as silent as the round found it.
-    let served = serving(Some(&asleep));
-    mended(&served, TELEVISION, |said| set_to(said, "on", false));
-    let unheard = rows(&served.house().expect("a round was served"), &words);
-    assert!(
-        keyed(&unheard, &format!("row:home:{TELEVISION}"))["side"]
-            .to_string()
-            .contains(&silent),
-        "a TV sent a wake nobody heard was said to answer"
-    );
+}
+
+// A wake nobody heard changes nothing the round said: not the TV's power,
+// which its own row would draw beside its silent mark, nor whether it
+// answers, whether the round found it silent or answering.
+#[test]
+fn a_tv_sent_a_wake_nobody_heard_is_served_as_the_round_found_it() {
+    let words = Words::launchers();
+    for round in [asleep(), golden()] {
+        let served = serving(Some(&round));
+        mended(&served, TELEVISION, |said| set_to(said, "on", false));
+        assert_eq!(
+            rows(&served.house().expect("a round was served"), &words),
+            rows(&round, &words),
+            "a wake nobody heard changed what Home serves of the TV"
+        );
+    }
 }

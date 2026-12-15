@@ -4289,9 +4289,12 @@ mend, and a start that names no machine goes wherever one takes it: a
 session that meets this tells its orchestrator, as a finding`. No flag
 is told either for a battery so low its machine is let sleep, or a
 disk critically full, since a session told one would land where its
-work is put to sleep or fails to write; a toleration does lift
-those, so where they alone refuse the refusal says nothing of flags
-and ends `; work that names no machine goes wherever one takes it`.
+work is put to sleep or fails to write, nor for a machine being
+emptied, one that says `cordoned` as `never`, since a session told
+one would begin where every session is being moved off; a toleration
+does lift those, so where they alone refuse the refusal says nothing
+of flags and ends
+`; work that names no machine goes wherever one takes it`.
 Nor is one told for a taint whose key is more than letters, digits
 and hyphens or opens with a hyphen, which after the flag would read
 as more of the call than a key: its refusal ends

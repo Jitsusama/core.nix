@@ -296,7 +296,10 @@ opens itself, which never took a proxy.
   its home screen, while it's silent or in standby, in a round met as
   away (below), or in a minute its look failed,
   which keeps the last look for the next and is said once a cause; its
-  `apps` stay those the last look found through such a minute. A TV
+  `apps` stay those the last look answered as apps through five failed
+  looks in a row, and are none after. Such a minute reads as an input
+  does: the Apps row says nothing beside it, and each app is offered
+  to open alone. A TV
   heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
   across restarts, written when a TV says something new or the file
   holds an entry that isn't a TV's answer, which is said once by the
@@ -495,7 +498,7 @@ itself, since the kit's ending holds no answer a command writes, and
 journals its line, so a standby that pressed nothing is told as one. A
 TV that a power set was heard by, or whose page said it's in standby,
 is served as set and said to answer; one sent a wake with no address to
-hear it at keeps what the round said, and one that answered nothing is
+hear it at keeps all the round said, its power too, and one that answered nothing is
 served as the round had it. What a done act
 changed is served
 before it's answered (`Served::mended`): a thermostat as it read just

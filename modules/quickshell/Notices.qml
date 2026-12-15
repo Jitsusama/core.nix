@@ -149,6 +149,7 @@ Singleton {
             read: notice.read, readHow: notice.readHow, readAt: notice.readAt,
             withdrawn: notice.withdrawn, waits: notice.waits, transient: notice.transient,
             chimes: notice.chimes ?? false, alarms: notice.alarms ?? false,
+            followed: notice.followed ?? false,
             left: notice.left ?? undefined, leftAt: notice.leftAt ?? undefined,
             raisedAt: notice.raisedAt,
             // The session that raised it, so it stands under that session in

@@ -502,6 +502,21 @@ fn a_session_that_ended_and_is_shown_still_is_asked_for_again_by_its_number() {
     assert_eq!(opened.asked(), [""; 0], "a wait that was over asked");
 }
 
+// A join made for one he asked for that shows nothing has joined
+// nothing yet: it is asked for still, however long that join
+// hangs, and ends with it.
+#[test]
+fn a_session_asked_for_again_whose_join_shows_nothing_is_asked_for_still() {
+    let mut opened = left_on_the_rooms();
+    runs(&mut opened, "b 2");
+    assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
+    opened.hears_joined("ROOMS1", "sleep 30");
+    let long = Instant::now() + Duration::from_secs(61);
+    assert_eq!(woken_at(&mut opened, long), None, "a wake ended it");
+    notes(&opened, &ASKING);
+    assert!(opened.window.rests_on_an_end(), "a blank join began it");
+}
+
 // What the node says of a session that isn't there is said at
 // once, and the window stays where it is: he asked, and nothing
 // moves for the answer.

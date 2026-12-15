@@ -1,8 +1,9 @@
-//! What a notice of a seat nothing said again says where the
+//! What a notice of a session nothing said again says where the
 //! orchestrator it named is the only cell the book names for its
 //! hold: who is told where no session answers to that orchestrator,
-//! and what the book's word of a cell rests on, whoever asked for
-//! the start or a carry of its session.
+//! and which of two grounds the book's word of a cell rests on: the
+//! word of whoever asked for its session's start, a session or the
+//! person, or what a carry of that session kept.
 
 use serde_json::json;
 
@@ -12,12 +13,10 @@ use crate::node::Shared;
 use crate::node::worker::Holdings;
 use crate::store::memory::Memory;
 
-// Our council on the notice that says the book names the
-// orchestrator too (000085, F8, F10 and F16): the protocol says
-// that on a whole reading where no session answers to it the
-// finding says that instead, and that the book's cells are told,
-// and no test read such a notice. The book's one cell is told,
-// once, as the book's.
+// The protocol says that where no session answers to the
+// orchestrator a session named, the finding says so in place of
+// naming it beside the book, and that the book's cells are told.
+// The book's one cell is told, once, as the book's.
 #[tokio::test(start_paused = true)]
 async fn a_lead_nobody_answers_to_that_is_the_books_only_cell_is_told_as_the_books() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -55,13 +54,11 @@ fn kept(shared: &Shared<Memory>, mut line: serde_json::Value) {
     shared.starts.keep(admitted, Ok(landed), 0);
 }
 
-// Our council on the notice that says what the book's word of a
-// cell rests on (000085, F2, F6, F14 and F22): it said an address
-// of the session that asked for the start, or one it named. An owner
-// is the word of whoever asked, the person with `--owner` as much
-// as a session, and the starter of a session a carry moved is what
-// that carry kept, so of either line the notice said what was not
-// so. It says each ground.
+// An owner is the word of whoever asked for the start, the person
+// with `--owner` as much as a session, and the starter of a session
+// a carry moved is what that carry kept. A notice that names either
+// as an address of the session that asked says what is not so of
+// both lines, so it says each ground.
 #[tokio::test(start_paused = true)]
 async fn a_notice_says_the_books_word_is_an_askers_or_a_carrys_of_each_line_that_names_it() {
     let lines = [

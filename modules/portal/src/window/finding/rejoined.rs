@@ -32,6 +32,14 @@
 //! ended. No wait ends the window or asks the node while a cell he
 //! asked for is yet to open.
 //!
+//! A join made again that shows nothing has joined nothing yet: a
+//! way to another machine hangs so while nothing there answers,
+//! and a node that still held the cell of a session that had quit
+//! gave words for one, which read as that session begun again
+//! (2026-12-15). It is neither that nor a join made again: a
+//! session's wait ends at its while as with no join made, and a
+//! join lost is waited on.
+//!
 //! A cell he said to close from this window is waited for at no
 //! time, and neither is a join that ends as it starts, which joined
 //! nothing and ends the window with its failure said. A session
@@ -497,7 +505,8 @@ impl<Out: Write> Window<Out> {
             LASTS
         };
         let lasted = at.saturating_duration_since(self.rejoins.made) >= lasts;
-        if joined {
+        // A join that shows nothing has joined nothing yet.
+        if joined && self.joined.shows() {
             if lasted {
                 self.rejoins.waited = None;
                 if asked {
@@ -516,6 +525,11 @@ impl<Out: Write> Window<Out> {
                 let took = self.rejoins.made.saturating_duration_since(since);
                 self.journal.rejoined(&self.cell, &after(how, took));
             }
+            return None;
+        }
+        // Such a join for one lost is waited on, and one he asked
+        // for ends with its join.
+        if joined && (lost || asked) {
             return None;
         }
         // A cell he asked for that is yet to open is his to wait
@@ -551,7 +565,7 @@ impl<Out: Write> Window<Out> {
         }
         // A cell the node holds no more has nothing to be joined by
         // now, and may have once it's held again.
-        if let Some(cell) = held {
+        if let Some(cell) = held.filter(|_| !joined) {
             // A thread that has gone answers nothing, and the while
             // then passes as with a node that is silent.
             let _ = self.asks.send(Asked::Join(cell));

@@ -387,6 +387,65 @@ fn a_tv_change_done_after_a_round_lost_its_tv_puts_no_tv_back() {
     );
 }
 
+// A round asks its TVs as it begins and is served once every read is in,
+// so an act can end between: the act's change stands over that round, a
+// tie counting as before, and gives way to the first round asked after.
+#[test]
+fn a_tv_change_stands_over_a_round_that_asked_its_tvs_before_the_act_ended() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden());
+    let asked = crate::time::now();
+    let id = with_television(&mut golden(), |_| {});
+    served.mended(&id, Mend::Television(Box::new(to_standby)));
+    let power = |served: &Served| television_now(served, &id).and_then(|said| said.power);
+    let mut said = Vec::new();
+    served.round(&golden(), asked);
+    said.push(power(&served));
+    served.round(&golden(), crate::time::now() + 1);
+    said.push(power(&served));
+    served.round(&golden(), asked);
+    said.push(power(&served));
+    let [standby, on] = ["standby", "on"].map(|word| Some(word.to_owned()));
+    assert_eq!(
+        said,
+        [standby, on.clone(), on],
+        "a round asked before the act put its TV back, or one asked after didn't end the act's \
+         hold"
+    );
+}
+
+// A round that couldn't read eero's record lists no TV: the act's change
+// is kept through it, putting no TV back, and served on the TV's return.
+// An act that changed nothing keeps nothing over a round.
+#[test]
+fn a_tv_change_is_kept_through_a_round_without_its_tv_and_one_changing_nothing_isnt() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden());
+    let asked = crate::time::now();
+    let mut lost = golden();
+    let id = with_television(&mut lost, |_| {});
+    lost.devices.retain(|device| device.id != id);
+    served.mended(&id, Mend::Television(Box::new(to_standby)));
+    served.round(&lost, asked);
+    let gone = television_now(&served, &id).is_none();
+    served.round(&golden(), asked);
+    let back = television_now(&served, &id).and_then(|said| said.power);
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden());
+    served.mended(&id, Mend::Television(Box::new(|_: &mut Television| {})));
+    let mut round = golden();
+    with_television(&mut round, |said| said.power = Some("standby".to_owned()));
+    served.round(&round, asked);
+    let unchanged = television_now(&served, &id).and_then(|said| said.power);
+    let standby = Some("standby".to_owned());
+    assert_eq!(
+        (gone, back, unchanged),
+        (true, standby.clone(), standby),
+        "a round without the TV had it put back, its return lost the act's change, or an act \
+         that changed nothing held the TV over a round"
+    );
+}
+
 /// A TV's figures once its power was set to standby.
 fn to_standby(said: &mut Television) {
     said.power = Some("standby".to_owned());
