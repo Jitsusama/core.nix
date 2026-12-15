@@ -751,11 +751,15 @@ through, and a laptop that sleeps between sittings goes on with it. A
 round is at home where the narrowest of the kernel's routes holding the
 address (`/proc/self/net/route`) reaches it directly over a wired or
 Wi-Fi card (the link's `type` in `/sys/class/net`, and a `device` beside
-it) or a link standing on one (a bridge, bond, VLAN or macvlan whose
-`lower_` entries lead down to a card), read before and after the round,
-not through a gateway, a tunnel, a modem, a link on no card (a
-container's bridge, a veth or a tap), a default, a refusal or a route
-on no link, as a blackhole's; one away, where pages go unanswered
+it) or a link standing on one (a bridge, bond, VLAN or macvlan, as its
+`uevent` names it, whose `lower_` entries lead down to a card; a lower
+gone since the listing is none), read before and after the round, not
+through a gateway, a tunnel (a VXLAN or MACsec link over a card
+included), a modem, a link on no card (a container's bridge, a veth or
+a tap), a default, a refusal or a route on no link, as a blackhole's.
+A link whose card the kernel doesn't list beneath it, as a macvlan whose
+card is in another namespace or an Open vSwitch bridge's own port, reads
+as one on no card. One away, where pages go unanswered
 as surely, pauses the count too, and its report gives none, so net says
 nothing of a round made before the network is up. Only the main table
 is read, so a throw, which hands the address to a later rule's table,
