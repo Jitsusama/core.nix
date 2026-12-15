@@ -439,7 +439,7 @@ fn took(
                 .and_then(|last| Some((parse(&last.at)?, last)));
             if let Some(why) = unmarked.filter(|_| before.is_none()) {
                 let lies = place::Lies::of(held, begins);
-                say(place::recount(&renting.samples, (begins, lies), why));
+                say(place::first_taken(&renting.samples, (begins, lies), why));
             }
             match before {
                 Some((then, _)) if at <= then => continue,
