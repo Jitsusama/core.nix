@@ -15,8 +15,9 @@ use crate::door::{Came, Code, Refusal};
 const SOON: Duration = Duration::from_secs(20);
 
 /// A window standing in, served under `state` in a terminal of
-/// process 4100: it says of a cell what the cell's address names,
-/// and gives what it was told of each ask.
+/// process 4100 and asked as by his own press: it says of a cell
+/// what the cell's address names, and gives what it was told of
+/// each ask.
 fn window(state: &State) -> (Served, Receiver<(String, Option<u32>)>) {
     let (heard, asks) = mpsc::channel();
     let tell = move |asked: Asked| {
@@ -35,7 +36,7 @@ fn window(state: &State) -> (Served, Receiver<(String, Option<u32>)>) {
         let _ = heard.send((asked.address, asked.by));
         let _ = asked.answer.send(came);
     };
-    let served = Served::open(Some(&state.0), Some(4100)).taking(tell);
+    let served = Served::open(Some(&state.0), Some(4100)).taking_by(tell, whose::his);
     (served, asks)
 }
 
@@ -143,7 +144,7 @@ fn a_show_the_window_is_slow_to_answer_holds_up_no_other_ask_of_its_caller_s() {
     let state = State::of("sh-d");
     let (keep, kept) = mpsc::channel();
     let tell = move |asked: Asked| drop(keep.send(asked));
-    let _served = Served::open(Some(&state.0), None).taking(tell);
+    let _served = Served::open(Some(&state.0), None).taking_by(tell, whose::his);
     let mut caller = caller(&state);
     caller.send(&json!({"id": 1, "ask": "show", "address": "MIRROR"}));
     let asked = kept.recv_timeout(SOON).expect("the window is told");

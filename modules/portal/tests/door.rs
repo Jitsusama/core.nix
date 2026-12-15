@@ -1,7 +1,9 @@
 //! The portal's door as his launcher uses it: the command itself,
 //! asked by `--to` to have a portal that runs show a cell, against a
 //! door the test stands in for, and then against a portal run on a
-//! pseudo-terminal with a node standing in.
+//! pseudo-terminal with a node standing in. That portal's own
+//! socket is asked too, by processes standing in for his press and
+//! for a pi session's command (../daemon-client's asker.rs).
 
 mod support;
 
@@ -11,18 +13,25 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+use daemon_client::asker::{self, A_SESSION_S, Asker, Whose};
 use portal::cell::{Joined, Size};
 use portal::frame::Frame;
-use serde_json::json;
+use serde_json::{Value, json};
 use support::{Folder, cell, start};
 use test_pace::Timed;
 
 const PORTAL: &str = env!("CARGO_BIN_EXE_portal");
 /// How long an idle host may take over the whole of one case.
 const PATIENCE: Duration = Duration::from_secs(20);
-/// What a command a pi session ran carries in its environment, and
-/// so these cases too where a session runs them.
-const A_SESSION_S: [&str; 3] = ["PI_BASH_CALL", "SUBAGENT_SUPERVISOR", "SUBAGENT_RUN_ID"];
+
+/// An asker standing in, a process of its own, since the window
+/// reads who asks a show and a session runs these cases too: as a
+/// case of its own it does nothing.
+#[test]
+#[ignore = "an asker standing in, run only as a case starts it"]
+fn an_asker_standing_in() {
+    asker::stands_in();
+}
 
 /// Runs the portal's line `words` as his launcher does, with no
 /// terminal and `runtime` the login's runtime folder, a session's
@@ -324,24 +333,33 @@ fn a_portal_that_runs_serves_how_its_window_stands_at_a_socket_of_its_own() {
 /// he can feel between his Return in the launcher and the window.
 const A_MOMENT: Duration = Duration::from_millis(50);
 
+/// What the terminal of `portal` shows: the window's line says of
+/// a cell that it was asked for from outside, opening it and once
+/// shown.
+fn drawn(portal: &Joined) -> String {
+    let mut frame = Frame::new(80, 25);
+    portal.draw(&mut frame);
+    let rows: Vec<_> = (0..25).map(|row| frame.row_text(row)).collect();
+    rows.join("\n")
+}
+
+/// A show of the mirror, as a row of his launcher asks it.
+fn show_the_mirror() -> Value {
+    json!({"id": 9, "ask": "show", "address": "MIRROR"})
+}
+
 #[test]
 fn a_portal_that_runs_shows_the_cell_its_socket_is_asked_for_and_draws_so_within_a_moment() {
     let mirror = cell("MIRROR", "\u{3c0} - The Mirror Builds - world", "quiet");
     let (portal, _node, _home, runtime) = on_the_gate(&[mirror]);
     let (socket, record) = serving_the_gate(&runtime);
-    let mut caller = daemon_client::Client::connect(&socket);
-    // What its terminal shows: the window's line says of a cell
-    // that it was asked for from outside, opening it and once shown.
-    let drawn = || {
-        let mut frame = Frame::new(80, 25);
-        portal.draw(&mut frame);
-        let rows: Vec<_> = (0..25).map(|row| frame.row_text(row)).collect();
-        rows.join("\n")
-    };
+    // His own press: a process that runs for no session.
+    let mut caller = Asker::started(&socket, &runtime, &Whose::His);
+    let drawn = || drawn(&portal);
     let said_so = || drawn().contains("from outside");
     assert!(!said_so(), "its line spoke of outside before any show");
     let asked = Timed::start();
-    let shown = caller.ask(&json!({"id": 9, "ask": "show", "address": "MIRROR"}));
+    let shown = caller.asks(&show_the_mirror());
     while !said_so() {
         assert!(
             asked.within(A_MOMENT),
@@ -358,12 +376,46 @@ fn a_portal_that_runs_shows_the_cell_its_socket_is_asked_for_and_draws_so_within
     );
     let came = &shown["shown"];
     assert_eq!(came["window"], record["key"], "which window: {shown}");
-    let state = came["state"].as_str().unwrap_or_default();
-    let either = ["shown", "opening"].contains(&state);
-    assert!(either, "what came of it: {shown}");
+    // The window answers as it takes the ask, before the join it
+    // then begins has come: no cell it doesn't hold is shown yet.
+    assert_eq!(came["state"], "opening", "what came of it: {shown}");
     // And the record says the mirror, opening or shown.
-    let listed = caller.ask(&json!({"id": 10, "ask": "list", "kind": "window"}));
+    let listed = caller.asks(&json!({"id": 10, "ask": "list", "kind": "window"}));
     let stands = &listed["records"][0];
     let on = [&stands["opening"], &stands["shows"]["address"]];
     assert!(on.contains(&&json!("MIRROR")), "its record: {stands}");
+}
+
+#[test]
+fn a_portal_that_runs_refuses_a_show_a_pi_session_s_command_asks_and_stays_on_its_cell() {
+    let mirror = cell("MIRROR", "\u{3c0} - The Mirror Builds - world", "quiet");
+    let (portal, _node, _home, runtime) = on_the_gate(&[mirror]);
+    let (socket, record) = serving_the_gate(&runtime);
+    let list = json!({"id": 10, "ask": "list", "kind": "window"});
+    for mark in A_SESSION_S {
+        let mut session = Asker::started(&socket, &runtime, &Whose::ASessionS(mark));
+        let said = session.asks(&show_the_mirror());
+        let code = &said["error"]["code"];
+        assert_eq!(*code, "not-the-persons", "one that carries {mark}: {said}");
+        let words = said["error"]["message"].as_str().unwrap_or_default();
+        let why = format!("{mark} is set where this was asked from");
+        assert!(words.contains(&why), "one that carries {mark}: {said}");
+        // What is open is its to read all the same, and the window
+        // is where it was: on the gate, opening nothing.
+        let listed = session.asks(&list);
+        let stands = &listed["records"][0];
+        assert_eq!(stands["key"], record["key"], "its record: {listed}");
+        let on = &stands["shows"]["address"];
+        assert_eq!(*on, "GATE01", "{mark} moved the window: {stands}");
+        let opening = &stands["opening"];
+        assert_eq!(*opening, Value::Null, "{mark} opened a cell: {stands}");
+    }
+    let drew = drawn(&portal);
+    let spoke = drew.contains("from outside");
+    assert!(!spoke, "its line spoke of a show it refused:\n{drew}");
+    // His own press, asked of the same window after, is taken.
+    let mut his = Asker::started(&socket, &runtime, &Whose::His);
+    let shown = his.asks(&show_the_mirror());
+    let state = &shown["shown"]["state"];
+    assert_eq!(*state, "opening", "his own press after: {shown}");
 }
