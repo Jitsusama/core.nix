@@ -60,19 +60,20 @@ pub(super) fn serialize<S: serde::Serializer>(
 /// What another node said of stopping and starting machines, or none
 /// where it names no instant it looked at: so a newer node's word
 /// costs its record only this, never the whole machine, and the log
-/// is told ([`super::known_here::unknown`]). The instant is kept as
+/// is told ([`super::known_here::misshapen`]). The instant is kept as
 /// the instant it is, never as the text that said it, so a record
 /// passes on no words a machine chose. A word that can't be read at
 /// all is none said too, where [`crate::heard::word`] reads it apart.
 pub(super) fn deserialize<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<StopsAndStarts>, D::Error> {
-    let said = crate::heard::word(said)?;
+    let said = crate::heard::misread::word("stops_and_starts", said)?;
     let looked = (said.get("looked"))
         .and_then(serde_json::Value::as_str)
         .and_then(|at| at.parse().ok());
     if looked.is_none() {
-        super::known_here::unknown(WHAT, &said, "reads as none said");
+        crate::heard::misread::lost("stops_and_starts", &said);
+        super::known_here::misshapen(WHAT, &said, "reads as none said");
     }
     Ok(looked.map(|looked| StopsAndStarts { looked }))
 }

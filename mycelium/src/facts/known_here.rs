@@ -5,7 +5,8 @@
 
 use serde::Deserialize as _;
 
-use super::{Accelerator, AcceleratorKind, HeldFor, Readiness};
+use super::{Accelerator, AcceleratorKind, HeldFor, HereMark, Readiness};
+use crate::heard::misread;
 
 /// The state a machine says, where this build knows it. One it
 /// doesn't, a word or any other shape a later build may say, reads as
@@ -30,8 +31,9 @@ pub(super) fn state<'de, D>(from: D) -> Result<Readiness, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    let state = crate::heard::word(from)?;
+    let state = misread::word("state", from)?;
     Ok(Readiness::deserialize(&state).unwrap_or_else(|_| {
+        misread::lost("state", &state);
         unknown("a machine's state", &state, "reads as out of reach");
         Readiness::Unreachable
     }))
@@ -46,8 +48,9 @@ pub(super) fn held_for<'de, D>(from: D) -> Result<HeldFor, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    let held = crate::heard::word(from)?;
+    let held = misread::word("held_for", from)?;
     Ok(HeldFor::deserialize(&held).unwrap_or_else(|_| {
+        misread::lost("held_for", &held);
         let reads = "reads as held as it is booked";
         unknown("whom a machine is held for", &held, reads);
         HeldFor::AsBooked
@@ -66,38 +69,82 @@ pub(super) fn accelerators<'de, D>(from: D) -> Result<Option<Vec<Accelerator>>, 
 where
     D: serde::Deserializer<'de>,
 {
-    let serde_json::Value::Array(said) = crate::heard::word(from)? else {
+    const KEY: &str = "accelerators";
+    let said = match misread::word(KEY, from)? {
+        serde_json::Value::Array(said) => said,
+        other => {
+            misread::lost(KEY, &other);
+            return Ok(None);
+        }
+    };
+    // Each is judged for its shape before the log is told of any,
+    // so a list read as none said tells of no kind left out of it.
+    let Some(said) = said.iter().map(shaped).collect::<Option<Vec<_>>>() else {
+        misread::note(KEY);
         return Ok(None);
     };
     let mut known = Vec::new();
-    for one in said {
-        let (Some(kind), Some(driver)) = (
-            one.get("kind"),
-            one.get("driver").and_then(serde_json::Value::as_str),
-        ) else {
-            return Ok(None);
-        };
-        match AcceleratorKind::deserialize(kind) {
-            Ok(kind) => known.push(Accelerator {
-                kind,
-                driver: driver.to_owned(),
-            }),
-            Err(_) => super::passed_over("an accelerator's kind", kind, "is left out"),
+    for (kind, driver) in said {
+        if let Ok(kind) = AcceleratorKind::deserialize(kind) {
+            let driver = driver.to_owned();
+            known.push(Accelerator { kind, driver });
+        } else {
+            misread::note(KEY);
+            super::passed_over("an accelerator's kind", kind, "is left out");
         }
     }
     Ok(Some(known))
 }
 
-/// Tells the log that `what` was said in the shape `word` has, as
-/// [`unknown`] does, where no word of that shape is one a later
-/// build would mean: text is told as text and never by its words,
-/// so what a machine says there spends no more of the log's lines
-/// than there are shapes.
+/// The kind and the driver `one` names, where it is in the shape of
+/// an accelerator: a kind in any word, and a driver in text.
+fn shaped(one: &serde_json::Value) -> Option<(&serde_json::Value, &str)> {
+    Some((one.get("kind")?, one.get("driver")?.as_str()?))
+}
+
+/// Whether the person is at a machine, as another machine's node
+/// said it ([`super::Machine::here_mark`]), or none where the word
+/// isn't one, a map with a mark this build knows: so a newer node's
+/// word costs its record only this, never the whole machine, and
+/// what can't be read is never taken as either.
+pub(super) fn here_mark<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<HereMark>, D::Error> {
+    const KEY: &str = "here_mark";
+    Ok(misread::mapped(KEY, misread::word(KEY, said)?))
+}
+
+/// Tells the log that `what` was said in the shape `word` has, where
+/// no word of that shape is one a later build would mean: text is
+/// told as text and never by its words, and a word that came as
+/// null as null or past reading ([`unknown`]), so what a machine
+/// says there writes no more lines than there are shapes
+/// ([`said_shape`]).
 pub(super) fn misshapen(what: &str, word: &serde_json::Value, reads: &str) {
-    if word.is_string() {
-        super::said_unknown(what, "text", reads);
-    } else {
-        unknown(what, word, reads);
+    let shown = match word {
+        serde_json::Value::String(_) => "text".to_owned(),
+        serde_json::Value::Null => "null or past reading".to_owned(),
+        other => shown(other),
+    };
+    said_shape(what, &shown, reads);
+}
+
+/// How many lines an hour tell of a word by its shape alone, or by
+/// what was left out of it: more than there are such lines, each in
+/// this build's own words, so none waits on another, and none
+/// spends a line a state unknown here is told by
+/// ([`super::passed_over`]).
+const SHAPES_SAID: usize = 64;
+
+/// Tells the log that `what` was said as `shown`, this build's own
+/// word for a shape or for what it left out, and so `reads` as it
+/// says: once an hour each, on a list of their own
+/// ([`SHAPES_SAID`]). The line names no machine, since what reads
+/// one field can't see whose it is.
+pub(super) fn said_shape(what: &str, shown: &str, reads: &str) {
+    super::said_of_late!(SHAPES, SHAPES_SAID);
+    if super::says_by(&SHAPES, &format!("{what} {shown}")) {
+        said!("{what} was said as {shown}, which this build doesn't know and {reads}");
     }
 }
 

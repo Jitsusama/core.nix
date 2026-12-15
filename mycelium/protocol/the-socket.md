@@ -1929,7 +1929,8 @@ with no link between them both act. One that names no instant is
 read as none said, and the reader's log is told,
 `accelerators` (each a `kind`, `gpu` or
 `npu`, and its `driver`; one of a kind a reader doesn't know is left
-out of what it reads, and a list in any other shape is read as
+out of what it reads, and a word that is no list, or a list holding
+one that names no `kind` or no `driver` in text, is read as
 `null`), and `power`: `on_battery`, true only with a
 battery of its own and nothing plugged in, and `charge`, its own
 batteries' mean in percent, `null` for a machine with none. A fact that
@@ -3134,13 +3135,18 @@ A record says what its machine declares again, each name and each
 probe of a kind the node doesn't know as it was said, so such a word
 said again fails a reader that takes an answer with the library's own
 reader of a value, or lies too deep for any reader of the answer,
-and costs that reader every machine the answer holds. What it loses
-a machine that says such a word: it reads as a silence does, so what
-it last declared stands for 10 minutes; past them no carry lands on
-it, since its `carry_takes` is gone, what it refuses or would rather
-not take lapses, so work may be placed on one that said never, and
-it reads as no worker. Nothing tells any log of it yet: such a
-machine is seen only as one that declares nothing. A `declared` in
+and costs that reader every machine the answer holds. What it costs
+a machine that says such a word, where a node hears it over a link:
+it reads as a silence does, so what it last declared stands for 10
+minutes; past them no carry lands on it, since its `carry_takes` is
+gone, what it refuses or would rather not take lapses, so work may
+be placed on one that said never, one that said it is kept may be
+named to go, what it said it costs and how many sessions it takes
+at the most are unknown, and it reads as no worker. Where the end of
+the machine's own link reads the word off its node's answer, that
+end says `declares_nothing: true`, so nothing stands for 10 minutes
+and all of that holds at once. The log of the node that hears it
+over a link is told, as of any key read so (below). A `declared` in
 any other shape the node doesn't read costs its record where it is
 first heard, so no node says it again.
 
@@ -3159,7 +3165,29 @@ library's own reader of a value fails on an object that opens with
 that name. A network left out is unknown, never one that didn't
 answer. A word that is no object, or that holds a word past reading,
 is none said. Neither costs the record anything else, and the node's
-log is told, of a word that is no object by its shape alone.
+log is told, of a word that is no object by its shape alone and of
+what is left out by which of these it was: a network under that
+name, one named in more than 64 bytes, one with no `true` or
+`false`, or more than 64.
+
+Where a node hears a machine's record over a link and reads a key of
+it as none said, or without a part of it, the end of that link tells
+its log: one line of a machine in 10 minutes, naming the machine as
+the link proved it and each such key since its last line, and never
+a word the machine said. The keys are `accelerators`, `attended`,
+`beside`, `booted`, `built_from`, `declared`, `disk_band`, `health`,
+`held_for`, `here_mark`, `keeps_unattended`, `made_by`, `reached`,
+`starts_under`, `state`, `stops_and_starts`, `taken`, `talked`,
+`updated` and `work_disk`: each where its word says something and
+is in a shape the node doesn't read or is past reading, and
+`accelerators` and `reached` where a part is left out too. A key
+said as `null` says nothing and is told of nowhere. The line ends on
+which build to look at: this machine's where the other's is the
+newer, and the other's where it is not. 64 machines are told of at
+once, and one more is told nothing of until one of those has had no
+line for 10 minutes. The keys ride a record in memory alone: no
+record says them, and a record read anywhere else, as by a program
+that asks its node, tells no log.
 
 Its `links` names the machines that tell it their sessions themselves
 and are in reach of it now: each whose own word of a living session

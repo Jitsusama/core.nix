@@ -16,8 +16,12 @@ pub const MOST_TALKED: usize = 256;
 pub(super) fn heard<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<BTreeMap<String, f64>>, D::Error> {
-    let serde_json::Value::Object(said) = crate::heard::word(said)? else {
-        return Ok(None);
+    let said = match crate::heard::misread::word("talked", said)? {
+        serde_json::Value::Object(said) => said,
+        other => {
+            crate::heard::misread::lost("talked", &other);
+            return Ok(None);
+        }
     };
     let named = |name: &str| {
         crate::forage::is_address(name) && !name.bytes().any(|byte| byte.is_ascii_lowercase())

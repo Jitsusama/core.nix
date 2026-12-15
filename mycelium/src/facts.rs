@@ -24,6 +24,7 @@ mod built_from;
 mod declares;
 mod hardware;
 mod keeps_unattended;
+mod kept_as_said;
 mod kit;
 mod known_here;
 mod made_by;
@@ -277,19 +278,9 @@ impl HereMark {
     }
 }
 
-/// Whether the person is at a machine, as another machine's node
-/// said it ([`Machine::here_mark`]), or none where the word isn't
-/// one: so a newer node's word costs its record only this, never the
-/// whole machine, and what can't be read is never taken as either.
-fn here_mark_heard<'de, D: serde::Deserializer<'de>>(
-    said: D,
-) -> Result<Option<HereMark>, D::Error> {
-    let said = crate::heard::word(said)?;
-    Ok(serde_json::from_value(said).ok().flatten())
-}
-
 /// This machine, as measured when asked.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
 pub struct Machine {
     /// Its name, up to its first dot.
     pub name: String,
@@ -406,7 +397,7 @@ pub struct Machine {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::heard::kept"
+        deserialize_with = "kept_as_said::updated"
     )]
     pub updated: Option<serde_json::Value>,
     /// How the last take of a signed build it was asked ended, as its
@@ -417,7 +408,7 @@ pub struct Machine {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::heard::kept"
+        deserialize_with = "kept_as_said::taken"
     )]
     pub taken: Option<serde_json::Value>,
     /// The revision of the build of mycelium its node runs, as that
@@ -612,7 +603,7 @@ pub struct Machine {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "here_mark_heard"
+        deserialize_with = "known_here::here_mark"
     )]
     pub here_mark: Option<HereMark>,
     /// When it booted and what its network carried since, as its
@@ -642,7 +633,7 @@ pub struct Machine {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "built_from::heard"
+        deserialize_with = "built_from::starts_under"
     )]
     pub starts_under: Option<BuiltFrom>,
     /// The keys its node said that this build read as none said or
@@ -687,8 +678,8 @@ impl RunsBeside {
     /// Fails only where the reader that hands the word does, as on
     /// text that is no JSON.
     pub fn heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
-        let said = crate::heard::word(said)?;
-        let Ok(Some(mut heard)) = serde_json::from_value::<Option<Self>>(said) else {
+        let said = crate::heard::misread::word("beside", said)?;
+        let Some(mut heard) = crate::heard::misread::mapped::<Self>("beside", said) else {
             return Ok(None);
         };
         let named = |machine: &str| {
@@ -976,14 +967,16 @@ fn says_by(list: &'static SaidOfLate, shown: &str) -> bool {
 macro_rules! said_of_late {
     ($name:ident, $most:expr) => {
         #[cfg(not(test))]
-        static $name: SaidOfLate = std::sync::Mutex::new(UnknownStates::new($most));
+        static $name: $crate::facts::SaidOfLate =
+            std::sync::Mutex::new($crate::facts::UnknownStates::new($most));
         #[cfg(test)]
         thread_local! {
-            static $name: std::cell::RefCell<UnknownStates> =
-                const { std::cell::RefCell::new(UnknownStates::new($most)) };
+            static $name: std::cell::RefCell<$crate::facts::UnknownStates> =
+                const { std::cell::RefCell::new($crate::facts::UnknownStates::new($most)) };
         }
     };
 }
+use said_of_late;
 
 /// Whether the log is to be told now of a state `shown` so, or of
 /// another word a machine says that this build doesn't know.
