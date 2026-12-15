@@ -158,8 +158,9 @@ impl Carrier {
 }
 
 /// The way out of the folder's line where the folder lists, and
-/// what it costs: no longer than a line cut for its length keeps
-/// of its end.
+/// what it costs: past its `; `, as long to the character as what
+/// a line cut for its length keeps of its end, so a word more
+/// takes its start off a cut line.
 const TAKEN_AWAY: &str = "; taking the notes away ends this line, and a machine in them \
                           gets nothing until given the stop afresh";
 
@@ -186,8 +187,10 @@ fn of_note(note: &Path, why: &str, follows: &str) -> String {
 
 /// What follows where the stop kept under `name` stands and its
 /// note reads as none, with what ends its line, which is no longer
-/// than a line cut for its length keeps of its end. The stop is
-/// named by the note's path alone.
+/// than a line cut for its length keeps of its end, and for a
+/// pressed stop as long to the character, so a word more takes
+/// its start off a cut line. The stop is named by the note's path
+/// alone.
 fn afresh(name: &str) -> String {
     format!(
         "its stop is owed afresh to each machine it goes to now, and one it goes \
@@ -218,8 +221,10 @@ const SHAPE: &str = r#"{"machines": [{"machine": "NAME", "realm": "REALM" or nul
 /// end, where the note reads as none, with both ways a person has
 /// out of it: the note isn't written again here, so its line
 /// comes back hourly until one is taken. The shape comes last, so
-/// a line cut for its length keeps it whole. The stop is named by
-/// the note's path alone.
+/// a line cut for its length keeps it whole, with the words that
+/// lead to it: the two are a character short of what such a line
+/// keeps of its end, so two more take their start off it. The
+/// stop is named by the note's path alone.
 fn unowed(what: &str) -> String {
     format!(
         "no machine noted in it is given {what} of its stop: \
