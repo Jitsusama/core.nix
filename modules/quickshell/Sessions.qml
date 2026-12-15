@@ -4696,7 +4696,10 @@ Singleton {
     // one: drawn by the sessions' kitty it would be one more window of a
     // process that draws them all, which no Go To could then tell from
     // the rest to turn (Ostioles.within). An answer that never came opens
-    // none, being late by then, and is said.
+    // none, being late by then, and is said. The one raised is chosen for
+    // no cell at all, never the empty address a Go To would give: by that
+    // an ostiole on no cell counted as showing it already, and was raised
+    // ahead of the one he used last.
     function ostioleForAll() {
         if (portalsDue.length > 0 && portalsBack(root.reopening?.placed ?? []) > 0)
             return;
@@ -4710,7 +4713,8 @@ Singleton {
             return;
         }
         asksOstiole(ostiolesListed, (listed, text) => {
-            const one = listed < 0 ? null : Ostioles.chosen(Ostioles.open(text), windows, "");
+            const one = listed < 0 ? null
+                : Ostioles.chosen(Ostioles.open(text), windows, null);
             if (listed < 0) {
                 console.info("sessions: no ostiole is opened for those his press reopens, "
                     + "since those open were never listed");
