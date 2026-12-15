@@ -13,6 +13,13 @@
 //! this reads no log of. A session merges for others by its own word:
 //! one that never said a change it merged was another's is taken to
 //! have written what the mesh says it merged.
+//!
+//! That is so of how long a change waited to merge, which its writer
+//! and its gate can shorten. How wide the middle change is, is no one
+//! writer's to move: asked of each writer at 19:10 UTC on 15 December,
+//! seventeen sessions answered within two minutes, a whole turn each,
+//! of one figure. Its changes are asked of the measure's keeper alone,
+//! whole, the widest behind it ([`of_its_keeper`]).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -20,8 +27,19 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::to_see;
-use crate::hour::owing::OF_CHANGES;
 use crate::mesh::Mesh;
+
+/// Code-health's median whose changes are each its writer's: the
+/// minutes from a change's last commit to its merge.
+const OF_WRITERS: &str = "edit-to-merge";
+
+/// Code-health's median whose changes are its keeper's, whole: the
+/// files of behaviour the middle change touched.
+const OF_ITS_KEEPER: &str = "files-per-change";
+
+/// What parts a line behind a measure from the owner it is said with,
+/// as `owing::by_owner` reads it.
+const PARTS: &str = " · ";
 
 /// How far back a landing is read for whose its change was, in seconds:
 /// two days. Code-health's read names a day of merges and stands up to
@@ -45,7 +63,9 @@ const SHORT: usize = 12;
 /// each commit. An hour that names no such change is `health` as it
 /// was, with the mesh unopened. With the mesh unread it is `health` as
 /// it was, said in the journal: each change is then asked of its
-/// folders' owner, as before.
+/// folders' owner, as before. The changes behind the median of files
+/// are first made their measure's keeper's ([`of_its_keeper`]), which
+/// reads no mesh, so they are no writer's and open none.
 #[must_use]
 pub fn read(health: &str, core_log: &str, state_home: &Path, now: i64) -> String {
     let mesh = Mesh {
@@ -62,30 +82,85 @@ fn read_by(
     core_log: &str,
     writers: impl FnOnce() -> Result<BTreeMap<String, String>, String>,
 ) -> String {
-    if !names_a_change(health) {
-        return health.to_owned();
+    let health = of_its_keeper(health);
+    if !names_a_change(&health) {
+        return health;
     }
     match writers() {
-        Ok(writers) => by_writer(health, core_log, &writers),
+        Ok(writers) => by_writer(&health, core_log, &writers),
         Err(why) => {
             eprintln!(
                 "cadence: the mesh's landing notes weren't read, so each change behind a \
                  median is asked of its folders' owner and not its writer: {why}"
             );
-            health.to_owned()
+            health
         }
     }
 }
 
-/// Whether `measure`, one of code-health's, is a median of changes,
-/// whose entries are changes and not files.
-fn of_changes(measure: &Value) -> bool {
-    let named = |name| OF_CHANGES.contains(&name);
-    measure["measure"].as_str().is_some_and(named)
+/// `health` with the changes behind the median of files a change
+/// touched made their measure's alone. Code-health gives each to the
+/// owner of the folders that hold most of it, at most a few an owner,
+/// that owner's widest first; here every owner's become the measure's
+/// own `files`, widest first, and its `by_owner` is left empty. With
+/// no entry under an owner the hour says a measure's own files, the
+/// first three, with no owner beside them (`measures::clean`), and
+/// asks its one owner of the whole under the measure's own key, an ask
+/// that waits for the figure. What parts a line from its owner is taken
+/// out of each entry, a change's title being its author's words: left
+/// in, what followed it read as an owner to ask. A measure that names
+/// no change, and a `health` that doesn't read as an hour, are as they
+/// were.
+fn of_its_keeper(health: &str) -> String {
+    let Ok(mut read) = serde_json::from_str::<Value>(health) else {
+        return health.to_owned();
+    };
+    let mut kept = false;
+    let measures = read.get_mut("measures").and_then(Value::as_array_mut);
+    for measure in measures.into_iter().flatten() {
+        if measure["measure"].as_str() != Some(OF_ITS_KEEPER) {
+            continue;
+        }
+        let entries = |owner: &Value| owner.as_array().cloned().unwrap_or_default();
+        let owners = measure["by_owner"].as_object();
+        let mut widest: Vec<String> = owners
+            .into_iter()
+            .flat_map(|owners| owners.values().flat_map(entries))
+            .filter_map(|entry| Some(entry.as_str()?.replace(PARTS, " ")))
+            .collect();
+        if widest.is_empty() {
+            continue;
+        }
+        widest.sort_by(|one, other| width(other).total_cmp(&width(one)));
+        measure["files"] = json!(widest);
+        measure["by_owner"] = json!({});
+        kept = true;
+    }
+    if kept {
+        read.to_string()
+    } else {
+        health.to_owned()
+    }
 }
 
-/// Whether `health` names a change behind a median, under any owner:
-/// only such an hour has an entry a writer could be asked of.
+/// How many files of behaviour `entry`, a change behind the median of
+/// files, says it touched: the figure that opens what follows its
+/// title. One that says none is placed after those that do.
+fn width(entry: &str) -> f64 {
+    let said = entry.rsplit_once(": ").map_or("", |(_, said)| said);
+    let figure = said.split(' ').next().unwrap_or_default();
+    figure.parse().unwrap_or(0.0)
+}
+
+/// Whether `measure`, one of code-health's, is the median whose
+/// entries are changes each asked of its writer.
+fn of_writers(measure: &Value) -> bool {
+    measure["measure"].as_str() == Some(OF_WRITERS)
+}
+
+/// Whether `health` names a change behind the median its writers are
+/// asked of, under any owner: only such an hour has an entry a writer
+/// could be asked of.
 fn names_a_change(health: &str) -> bool {
     let Ok(read) = serde_json::from_str::<Value>(health) else {
         return false;
@@ -93,14 +168,14 @@ fn names_a_change(health: &str) -> bool {
     let names = |measure: &Value| {
         let entries = |owner: &Value| owner.as_array().is_some_and(|all| !all.is_empty());
         let owners = measure["by_owner"].as_object();
-        of_changes(measure) && owners.is_some_and(|owners| owners.values().any(entries))
+        of_writers(measure) && owners.is_some_and(|owners| owners.values().any(entries))
     };
     let measures = read.get("measures").and_then(Value::as_array);
     measures.is_some_and(|measures| measures.iter().any(names))
 }
 
-/// `health` with each entry of a median of changes moved, in its
-/// `by_owner`, to the session that wrote it: an entry opens with its
+/// `health` with each entry of the median its writers are asked of
+/// moved, in its `by_owner`, to the session that wrote it: an entry opens with its
 /// merge, `core_log` says which pull request that merged, and `writers`
 /// says whose that change was, by the change. An entry stays where it is
 /// when any of the three is missing. With nothing to move, or a `health`
@@ -118,7 +193,7 @@ pub fn by_writer(health: &str, core_log: &str, writers: &BTreeMap<String, String
     let mut moved = false;
     let measures = read.get_mut("measures").and_then(Value::as_array_mut);
     for measure in measures.into_iter().flatten() {
-        if !of_changes(measure) {
+        if !of_writers(measure) {
             continue;
         }
         let Some(owners) = measure["by_owner"].as_object() else {
@@ -161,6 +236,7 @@ mod tests {
     use super::super::clean;
     use super::super::to_see::tests::{HOUR, MINUTE, TEN, mesh, note, put};
     use super::*;
+    use crate::hour::owing::by_owner;
 
     /// Who the notes say wrote each of `changes`.
     fn wrote(changes: &[(&str, &str)]) -> BTreeMap<String, String> {
@@ -187,39 +263,37 @@ mod tests {
     #[test]
     fn a_change_behind_a_median_is_asked_of_the_session_that_landed_it() {
         let landed = wrote(&[("core.nix#11", "WRITER1"), ("core.nix#13", "WRITER1")]);
-        for measure in OF_CHANGES {
-            let written = by_writer(&health(measure), LOG, &landed);
-            assert_eq!(
-                clean(&written)[0].behind,
-                [
-                    "bbbbbbbbbbbb Slow: 9 files · KEEPER1",
-                    "aaaaaaaaaaaa Wide: 24 files · WRITER1",
-                    "cccccccccccc Third: 15 files · WRITER1",
-                ],
-                "a change of {measure} a landing names the writer of wasn't asked of that \
-                 writer, one no landing names left its folders' owner, or an owner left \
-                 with none was still named"
-            );
-        }
+        let written = by_writer(&health(OF_WRITERS), LOG, &landed);
+        assert_eq!(
+            clean(&written)[0].behind,
+            [
+                "bbbbbbbbbbbb Slow: 9 files · KEEPER1",
+                "aaaaaaaaaaaa Wide: 24 files · WRITER1",
+                "cccccccccccc Third: 15 files · WRITER1",
+            ],
+            "a slow change a landing names the writer of wasn't asked of that writer, \
+             one no landing names left its folders' owner, or an owner left with none \
+             was still named"
+        );
     }
 
     #[test]
     fn only_a_median_of_changes_is_given_to_writers() {
         let landed = wrote(&[("core.nix#11", "WRITER1")]);
-        for measure in ["shared-files", "suppressions"] {
+        for measure in ["shared-files", "suppressions", OF_ITS_KEEPER] {
             let health = health(measure);
             assert_eq!(
                 by_writer(&health, LOG, &landed),
                 health,
-                "an entry of {measure}, which names a file, was moved to a change's writer \
-                 because it opens as a merge does"
+                "an entry of {measure}, which no writer is asked of, was moved to a \
+                 change's writer because it opens as a merge does"
             );
         }
     }
 
     #[test]
     fn a_change_no_writer_is_said_of_stays_its_folders_owners() {
-        let health = health("files-per-change");
+        let health = health(OF_WRITERS);
         let stays = [
             ("of another repository", "world#11", LOG),
             ("of a merge the log lacks", "core.nix#14", LOG),
@@ -477,6 +551,123 @@ mod tests {
         );
     }
 
+    /// Code-health's hour with files-per-change past its target in core:
+    /// four changes, laid to two folders' owners, each owner's widest
+    /// first, one with a title that holds what parts a line from its
+    /// owner.
+    const WIDE: &str = r#"{"measures":[{"repo":"core.nix","measure":"files-per-change",
+        "now":9,"target":4,"owner":"KEEPER1","files":["dddddddddddd Fourth: 7 of 9 files"],
+        "by_owner":{
+        "KEEPER1":["aaaaaaaaaaaa Wide: 24 of 30 files","bbbbbbbbbbbb Slow: 9 of 9 files",
+            "dddddddddddd Fourth: 7 of 9 files"],
+        "PORTAL1":["cccccccccccc Third · and more: 15 of 40 files"]}}]}"#;
+
+    // The middle change's width is no one writer's to move: asked of
+    // each writer at 19:10 UTC on 15 December, seventeen sessions
+    // answered within two minutes, a whole turn each, of one figure.
+    // It is its keeper's, whole, the widest changes behind it.
+    #[test]
+    fn the_changes_behind_files_per_change_are_asked_of_its_keeper_alone() {
+        let asked = std::cell::Cell::new(0);
+        let landed = || {
+            asked.set(asked.get() + 1);
+            Ok(wrote(&[
+                ("core.nix#11", "WRITER1"),
+                ("core.nix#13", "WRITER1"),
+            ]))
+        };
+        let read = read_by(WIDE, LOG, landed);
+        let wide = &clean(&read)[0];
+        assert_eq!(
+            wide.behind,
+            [
+                "aaaaaaaaaaaa Wide: 24 of 30 files",
+                "cccccccccccc Third and more: 15 of 40 files",
+                "bbbbbbbbbbbb Slow: 9 of 9 files",
+            ],
+            "the three widest changes behind files-per-change weren't said widest first, \
+             whoever's folders hold them, or one was said with an owner"
+        );
+        assert!(
+            by_owner(wide).is_empty() && wide.owner == "KEEPER1",
+            "a change behind files-per-change was asked of a session other than the \
+             measure's keeper: {:?}",
+            by_owner(wide)
+        );
+        assert_eq!(
+            asked.get(),
+            0,
+            "the mesh was opened for an hour whose only changes are their keeper's"
+        );
+    }
+
+    #[test]
+    fn every_wide_change_is_kept_widest_first_and_one_that_says_no_width_last() {
+        let hour = r#"{"measures":[{"measure":"files-per-change","by_owner":{
+            "FIRST01":["aaaaaaaaaaaa A title alone","bbbbbbbbbbbb Narrow: 5 of 6 files"],
+            "SECOND1":["cccccccccccc Wide: 12 of 17 files","dddddddddddd Old: 9 files"]}}]}"#;
+        let kept: Value = serde_json::from_str(&of_its_keeper(hour)).expect("no hour was kept");
+        assert_eq!(
+            (
+                &kept["measures"][0]["files"],
+                &kept["measures"][0]["by_owner"]
+            ),
+            (
+                &json!([
+                    "cccccccccccc Wide: 12 of 17 files",
+                    "dddddddddddd Old: 9 files",
+                    "bbbbbbbbbbbb Narrow: 5 of 6 files",
+                    "aaaaaaaaaaaa A title alone",
+                ]),
+                &json!({}),
+            ),
+            "each owner's wide changes weren't all made the measure's own, widest first \
+             by the figure each opens with, or an owner was left with one"
+        );
+        let none = [
+            health("shared-files"),
+            health(OF_WRITERS),
+            r#"{"measures":[{"measure":"files-per-change","by_owner":{"KEEPER1":[]}}]}"#.to_owned(),
+            r#"{"measures":[{"measure":"files-per-change","files":["a.rs"]}]}"#.to_owned(),
+            "not an hour".to_owned(),
+        ];
+        for hour in none {
+            assert_eq!(
+                of_its_keeper(&hour),
+                hour,
+                "an hour that names no wide change wasn't handed back as it was"
+            );
+        }
+    }
+
+    #[test]
+    fn a_slow_change_is_still_its_writers_beside_a_wide_ones_keeper() {
+        let measure = |hour: &str| {
+            let read: Value = serde_json::from_str(hour).expect("the hour didn't read");
+            read["measures"][0].clone()
+        };
+        let slow = measure(&health("edit-to-merge"));
+        let both = json!({ "measures": [slow, measure(WIDE)] }).to_string();
+        let landed = || Ok(wrote(&[("core.nix#11", "WRITER1")]));
+        let read = clean(&read_by(&both, LOG, landed));
+        assert_eq!(
+            read[0].behind,
+            [
+                "bbbbbbbbbbbb Slow: 9 files · KEEPER1",
+                "cccccccccccc Third: 15 files · PORTAL1",
+                "aaaaaaaaaaaa Wide: 24 files · WRITER1",
+            ],
+            "a slow change a landing names the writer of wasn't asked of that writer \
+             in an hour that also names wide ones"
+        );
+        assert!(
+            by_owner(&read[1]).is_empty() && read[1].behind.len() == 3,
+            "the wide changes of an hour that also names slow ones weren't their \
+             keeper's alone: {:?}",
+            read[1].behind
+        );
+    }
+
     #[test]
     fn an_hour_with_nothing_to_move_is_handed_back_as_it_was() {
         let landed = wrote(&[("core.nix#11", "WRITER1")]);
@@ -487,7 +678,7 @@ mod tests {
                 "an hour that doesn't read wasn't handed back as it was"
             );
         }
-        let health = health("files-per-change");
+        let health = health(OF_WRITERS);
         assert_eq!(
             by_writer(&health, LOG, &BTreeMap::new()),
             health,
@@ -508,7 +699,7 @@ mod tests {
         let recap = "WRITER2 landed core.nix#13 yesterday. For the person: none.";
         put(root, "2026-12-06", TEN + HOUR, "WRITER2", recap);
         let now = (TEN + 40 * HOUR) / 1000;
-        let health = health("files-per-change");
+        let health = health(OF_WRITERS);
         assert_eq!(
             clean(&read(&health, LOG, dir.path(), now))[0].behind,
             [
@@ -531,7 +722,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
         let root = &dir.path().join("pi/agentic-harness.pi");
         let now = (TEN + 2 * HOUR) / 1000;
-        let health = health("files-per-change");
+        let health = health(OF_WRITERS);
         // A gate merges two changes and says whose the second was: it
         // merges for others, by its own word. A writer merges its own.
         for (minutes, by, change) in [

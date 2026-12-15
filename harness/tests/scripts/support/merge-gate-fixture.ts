@@ -27,11 +27,14 @@ export const BIOME = realpathSync(
 const VITEST = realpathSync(join(ROOT, "node_modules", "vitest", "vitest.mjs"));
 /** Where the package rules on code live, here and in the fixture. */
 export const CODE_RULES = "tests/package/code";
-/** The package rules whose counts only fall, which the gate runs, and what they import. */
+/** The rules of them that hold settings, and so have no list. */
+export const LISTLESS_RULES = ["the-type-check-stays-strict.test.ts"];
+/** The package rules the gate runs, and what they import. */
 export const COUNT_RULES = [
 	"every-long-file-says-why.test.ts",
 	"linters-stay-on.test.ts",
 	"tests-stay-on.test.ts",
+	"the-type-check-stays-strict.test.ts",
 	"package-files.ts",
 ];
 /** The long-file rule's list on main: nothing waits. */
@@ -61,6 +64,13 @@ export const PINNED = biomePin(
 /** A config judging as the harness does: tabs, and the recommended rules. */
 export const CONFIG = `{ "formatter": { "indentStyle": "tab" } }\n`;
 
+/** The type check's settings as this harness holds them, whole. */
+export const TSCONFIG = readFileSync(join(ROOT, "tsconfig.json"), "utf8");
+/** The flag of them a case turns, as the settings write it. */
+export const STRICT = '"strict": true';
+/** What this harness's type check runs. */
+const TYPECHECK = typecheckOf(readFileSync(join(ROOT, "package.json"), "utf8"));
+
 /** The Biome version a package.json pins. */
 function biomePin(text: string): string {
 	const parsed: unknown = JSON.parse(text);
@@ -69,10 +79,25 @@ function biomePin(text: string): string {
 	return typeof pin === "string" ? pin : "";
 }
 
-/** A package.json pinning Biome at `version`. */
-export function packageJson(version: string): string {
+/** What a package.json has its type check run. */
+function typecheckOf(text: string): string {
+	const parsed: unknown = JSON.parse(text);
+	if (!isRecord(parsed) || !isRecord(parsed.scripts)) return "";
+	const script = parsed.scripts.typecheck;
+	return typeof script === "string" ? script : "";
+}
+
+/**
+ * A package.json pinning Biome at `version`, whose type check runs
+ * `typecheck`: this harness's own, where a case names none.
+ */
+export function packageJson(version: string, typecheck = TYPECHECK): string {
 	return `${JSON.stringify(
-		{ name: "h", devDependencies: { "@biomejs/biome": version } },
+		{
+			name: "h",
+			scripts: { typecheck },
+			devDependencies: { "@biomejs/biome": version },
+		},
 		null,
 		"\t",
 	)}\n`;
@@ -80,13 +105,14 @@ export function packageJson(version: string): string {
 
 /**
  * The files of a package's top on main, each with its text: a Biome
- * config and pin, and the count rules with nothing waiting but OLD's
- * suppression.
+ * config and pin, the type check's settings and script, and the count
+ * rules with nothing waiting but OLD's suppression.
  */
 export function judgedOnMain(): Record<string, string> {
 	const files: Record<string, string> = {
 		"biome.jsonc": CONFIG,
 		"package.json": packageJson(PINNED),
+		"tsconfig.json": TSCONFIG,
 		".gitignore": "node_modules\n",
 		[LONG_LIST]: "# Nothing waits.\n",
 		[SKIP_LIST]: "# Nothing waits.\n",

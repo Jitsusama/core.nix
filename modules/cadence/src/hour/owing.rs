@@ -981,9 +981,13 @@ fn routed(m: &Measure) -> bool {
 
 /// Code-health's two medians of the merges, by the last part of a clean
 /// measure's key: those of its `merges::MEASURES` whose lines are
-/// changes. Each of those is its writer's where a landing names one
-/// (`measures::written`).
-pub(super) const OF_CHANGES: [&str; 2] = ["edit-to-merge", "files-per-change"];
+/// changes. A slow change is its writer's where a landing names one,
+/// and the wide ones are their measure's keeper's, whole, said with no
+/// owner of their own (`measures::written`). The second stays named
+/// here for the hour's lines that say an owner beside a wide change,
+/// as an ask filed with a writer before that was so does: it closes
+/// once the measure names none of theirs.
+const OF_CHANGES: [&str; 2] = ["edit-to-merge", "files-per-change"];
 
 /// How the ask about an owner's changes behind a median closes.
 const CHANGES_CLOSE: &str =

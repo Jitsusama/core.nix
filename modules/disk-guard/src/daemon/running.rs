@@ -24,13 +24,15 @@ impl Running {
     /// each: asked of each disk in turn, a writer was walked whole
     /// once for every disk it has nothing open on, and walked whole
     /// whatever it found, a file past the last it needed, on a disk
-    /// that wouldn't answer, held a thaw off.
+    /// that wouldn't answer, held a thaw off. With no disk watched
+    /// there is none to find, and no file is looked up.
     pub(super) fn open_on(&self, pid: u32, watched: &BTreeMap<u64, Watched>) -> BTreeSet<u64> {
         self.open_until(pid, |open| watched.keys().all(|disk| open.contains(disk)))
     }
 
     /// The filesystems process `pid` has a file open on, its files
-    /// walked no further than where those found are `enough`: a
+    /// walked no further than where those found are `enough`, and
+    /// not at all where none found is: a
     /// freeze is what a full disk waits for, and walked whole first,
     /// a file past the one it is frozen for, on a disk that wouldn't
     /// answer, held the freeze off for as long. A file before that
@@ -46,12 +48,10 @@ impl Running {
             return open;
         };
         for file in files.filter_map(Result::ok) {
-            if let Some(device) = self.lies(&file.path()) {
-                open.insert(device);
-                if enough(&open) {
-                    break;
-                }
+            if enough(&open) {
+                break;
             }
+            open.extend(self.lies(&file.path()));
         }
         open
     }
@@ -98,24 +98,24 @@ impl Guard {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::Running;
     use crate::band::Band;
     use crate::daemon::status::{Asking, Beaten};
     use crate::daemon::tests::{looks_of, watched_at, watching};
-    use std::collections::BTreeSet;
+    use std::collections::{BTreeMap, BTreeSet};
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex};
     use std::{fs, io};
 
     /// Each look a walk made, in order: the link asked, and what
     /// the step was held as out on as it was.
-    type Looked = Arc<Mutex<Vec<(PathBuf, Vec<(PathBuf, Asking)>)>>>;
+    pub(in crate::daemon) type Looked = Arc<Mutex<Vec<(PathBuf, Vec<(PathBuf, Asking)>)>>>;
 
     /// Process 700 listed under `home`, each of `open` a link among
     /// its files to what it names, and each look of one answered
     /// as `answers` says of the link's own name.
-    fn writer(
+    pub(in crate::daemon) fn writer(
         home: &Path,
         open: &[(&str, &Path)],
         answers: fn(&str) -> io::Result<u64>,
@@ -212,7 +212,9 @@ mod tests {
 
     // A take and a thaw need only which watched disks a writer is
     // on. Walked whole whatever it found, a file past the last it
-    // needed, on a disk that wouldn't answer, held the thaw off.
+    // needed, on a disk that wouldn't answer, held the thaw off;
+    // and walked with no disk watched, a writer's first file, on a
+    // disk that wouldn't answer, held a step with nothing to find.
     #[test]
     fn a_walk_for_the_watched_disks_ends_once_a_file_is_found_on_each() {
         let home = tempfile::tempdir().unwrap();
@@ -223,32 +225,22 @@ mod tests {
         let on = running.open_on(700, &[(7, disk())].into());
         let looks = std::mem::take(&mut *looked.lock().unwrap()).len();
         let both = running.open_on(700, &[(7, disk()), (8, disk())].into());
+        let whole = std::mem::take(&mut *looked.lock().unwrap()).len();
+        let none = running.open_on(700, &BTreeMap::new());
         assert_eq!(
-            (on, looks, both, looked.lock().unwrap().len()),
-            (BTreeSet::from([7]), 1, BTreeSet::from([7]), 3),
+            (on, looks, both, whole, none, looked.lock().unwrap().len()),
+            (
+                BTreeSet::from([7]),
+                1,
+                BTreeSet::from([7]),
+                3,
+                BTreeSet::new(),
+                0
+            ),
             "a walk for the one watched disk, which the writer's every file lies on, \
              looked up more than the first; or one for two, of which it has nothing \
-             open on the second, didn't look up all three"
-        );
-    }
-
-    // A freeze is what a full disk waits for. Walked whole first, a
-    // file past the first on that disk, on a disk that wouldn't
-    // answer, held the freeze off for as long as it didn't.
-    #[test]
-    fn a_walk_ends_at_the_first_file_on_a_disk_that_is_enough() {
-        let home = tempfile::tempdir().unwrap();
-        let file = home.path().join("file");
-        let open = ["3", "4", "5"].map(|link| (link, file.as_path()));
-        let (running, looked) = writer(home.path(), &open, |_| Ok(7));
-        let until = running.open_until(700, |open| open.contains(&7));
-        let looks = std::mem::take(&mut *looked.lock().unwrap()).len();
-        let whole = running.open_until(700, |open| open.contains(&8));
-        assert_eq!(
-            (until, looks, whole, looked.lock().unwrap().len()),
-            (BTreeSet::from([7]), 1, BTreeSet::from([7]), 3),
-            "a walk for a disk the writer's every file lies on looked up more than \
-             the first; or one for a disk none lies on didn't look up all three"
+             open on the second, didn't look up all three; or one for no disk \
+             looked a file up"
         );
     }
 

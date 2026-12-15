@@ -1370,4 +1370,48 @@ view in the overview, which moves the view as his touchpad does.
   niri's that it still says nothing of while held; she holds her ground through it as
   before.
 
+### What He Saw on His Laptop: Her Corners, Her Drop and the Puppy
+
+Joel, 2026-12-15 19:39Z, with the finer cat on his laptop: "she is looking pretty good. i do
+fine her wrapping around window corners looking stupid, and when she climbs down the side of
+something and drops to a window below, it looks very sloppy. also, i want more attention on
+the dog. i hate how he just appears when the kitty picks a spot, and he just starees at me.
+i also think he should have like a mailbag and follow after the kitty when I move windows
+and shit like that."
+
+Round a corner she was one rigid drawing snapped a quarter turn about its own middle, so
+for a moment she stood out from the window like a board. She's now drawn bent over the
+corner itself, in three drawings (`roundingA`, `roundingB` and `roundingC` in
+`modules/theme/animals.nix`), a part more of her round it in each: her head tipped over the
+edge, then her fore half down the side, then all of her on the side but a hind paw. Each is
+set against the window's own corner (`Posed.rounding`), so the corner stays where it's drawn
+under her and she's never slid along in a drawing. Going down she crouches at the edge
+first. Coming up she climbs till her head is past the corner and comes over in the same
+three, turned over the corner's diagonal: head first onto the top, a hind paw last off the
+side. Walked or climbed up to, the corner takes her as long as her own length of ground at
+her pace, and the walk or climb either side of it doesn't ease to a stop.
+
+A drawing set against a corner has her square over the window's, so a case that keeps her
+out of a window's face judges those frames by her ink (`tests/Seated.js`'s `faced`).
+
+- Held by `margin-cat-journeys.qml`: "over each end of a top, down it and up it, she's bent
+  over its corner and planted"
+- Held by `margin-cat-journeys.qml`: "off a top's end and down its side, or up one and over
+  its top, she keeps her pace"
+- Held by `margin-cat-journeys.qml`: "round each corner her nose leads, no drawing 60 degrees
+  on, no leap past a run"
+- Owed since 2026-12-15: a floating window's sides, a corner she's set off again from
+  midway round, a corner grabbed as she falls and a top's end with less than her length of
+  side under it are still gone round in the old turned drawings.
+- Owed since 2026-12-15: "when she climbs down the side of something and drops to a window
+  below, it looks very sloppy": she lets go of the side stiff, slides level through the air
+  and walks on with no landing. She's to gather on the side, reach across to the window
+  below and land on it, in drawings of their own.
+- Owed since 2026-12-15: "i hate how he just appears when the kitty picks a spot, and he
+  just starees at me" and "he should have like a mailbag and follow after the kitty": the
+  puppy is to trot in wearing his mailbag, set it down, and pack it and follow her when she
+  goes, with things of his own to do while he waits. The letters' half of it is under
+  Letters Beside the Kitty, the Puppy for What Waits.
+- Owed since 2026-12-15: whether her corners look right to him he says on his laptop.
+
 [design]: ../../docs/design.md
