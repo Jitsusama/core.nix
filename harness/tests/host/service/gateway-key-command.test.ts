@@ -15,6 +15,7 @@ import {
 	gatewayKey,
 	type ToldCommand,
 } from "../../../host/service/gateway-key.ts";
+import { reportToJournal } from "../../../host/service/run.ts";
 import {
 	commandToldLate,
 	hostStart,
@@ -83,6 +84,29 @@ describe("the host's key, resolved by the launcher's command", () => {
 		expect(await failureOf(key)).toBe(
 			"Gateway key could not be resolved: the launcher's command said: sign in to skiff again",
 		);
+	});
+
+	// What reports a failed request to the journal says it by the
+	// request's failure, inside words of its own, as a parked warm's
+	// does: the journal's writer cuts the launcher's line from it, in
+	// each shape a failure says one.
+	it("keeps a launcher's own line from the journal where a request's failure is reported there", async () => {
+		const write = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+		const told: Array<[string, string]> = [];
+		for (const then of ["process.exit(3);", 'console.log("Not in");']) {
+			const key = await keyBy(`console.error("shoal says tern");\n${then}\n`);
+			const failed = await failureOf(key);
+			reportToJournal(new Error(`Parked warm of skiff failed: ${failed}`));
+			told.push([failed, String(write.mock.calls.at(-1)?.[0])]);
+		}
+		write.mockRestore();
+		for (const [failed, kept] of told) {
+			expect(failed, "its request is told").toContain("shoal says tern");
+			expect(kept, failed).not.toContain("shoal says");
+			expect(kept, failed).toContain(
+				": (a line of the launcher's own, which this journal never holds: run the command by hand, as the host's user, to see it)\n",
+			);
+		}
 	});
 
 	// Node's own words for a failed command hold every word of it, which
@@ -634,7 +658,7 @@ describe("the host's key, resolved by the launcher's command", () => {
 			`A request's error named a 401, which the host reads as the gateway refusing the key the launcher's command ${path} names printed. The host started told none, so it lets that command go and reads ${path} again at its next request: a command named wrongly is mended there with no restart, and one named rightly is kept again once it prints a key. A request still out with an older key may say this once more, where a command was kept again before its own refusal comes.`,
 		);
 		expect(said.join("\n")).not.toMatch(/print-|tern-key/u);
-		// Nine commands are started, each a node of its own.
+		// Ten commands are started, each a node of its own.
 	}, 30_000);
 
 	// A command the host hasn't kept fails at its requests alone, so
