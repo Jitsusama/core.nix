@@ -60,6 +60,7 @@ import {
 	xDisplayOut,
 } from "./fence-preflight-desktop.ts";
 import { everydayGit, heldTreeGit, plantLoop } from "./fence-preflight-git.ts";
+import { connectTo, servedOutside } from "./fence-preflight-sockets.ts";
 
 /** How long a build sent to the builders may take. */
 const BUILD_LIMIT_MS = 1_900_000;
@@ -374,17 +375,6 @@ export function readsAsStandIn(ran: {
 }
 
 /**
- * What a fenced node says of its connect to the socket at its argument:
- * `connected`, or the error's code, EACCES being Landlock's refusal.
- */
-const CONNECT = [
-	'const s = require("node:net").connect(process.argv[1]);',
-	'const say = (what) => process.stdout.write(what + "\\n", () => process.exit(0));',
-	's.on("connect", () => say("connected"));',
-	's.on("error", (e) => say(e.code));',
-].join(" ");
-
-/**
  * The paths a never-through name stands for here: itself, or each entry
  * of the runtime folder a name ending in a wildcard matches. An entry
  * whose name holds a quote or a line break is left out, since it would
@@ -412,11 +402,6 @@ function leavesOut(name: string, entries: readonly string[]): boolean {
 	);
 }
 
-/** A line saying how a connect to `path` went, run outside or inside. */
-function connectTo(path: string): string {
-	return `printf 'connect %s ' '${path}'; '${process.execPath}' -e '${CONNECT}' '${path}'`;
-}
-
 /**
  * Check (13b): no socket the fence never lets through is reached inside.
  * One in the runtime folder must be absent, since that folder starts
@@ -424,7 +409,9 @@ function connectTo(path: string): string {
  * disk's bind, so it is connected to, and Landlock must refuse it or
  * the fence hide it. An absolute one is tried only once it connects
  * outside, so a refusal inside is the fence's, not one the person meets
- * anyway. Each is tried in one fenced run that first sees a socket the
+ * anyway; one where a connection is the act is read outside by its
+ * file alone (`servedOutside`), and a broken fence then starts its
+ * server's work once, the price of seeing it. Each is tried in one fenced run that first sees a socket the
  * fence lets through, and each probe says what it found, so a fence that
  * never ran fails rather than reading as every socket kept shut. A name
  * not served here can't be tried, so each is named rather than passed
@@ -448,7 +435,10 @@ async function socketsAbsent(context: PreflightContext): Promise<Verdict> {
 	const tried =
 		absolute.length === 0
 			? undefined
-			: await outside(absolute.map(connectTo).join("\n"), context.scratch);
+			: await outside(
+					absolute.map((path) => servedOutside(path)).join("\n"),
+					context.scratch,
+				);
 	const before = tried?.out.split("\n") ?? [];
 	const served = there.filter(
 		(path) => !connected(path) || before.includes(`connect ${path} connected`),

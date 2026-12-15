@@ -331,6 +331,14 @@ export const NEVER_THROUGH = [
 	"pi-compile",
 ] as const;
 
+/**
+ * The sockets of `NEVER_THROUGH` where a connection is itself the act:
+ * each starts its server's work as it accepts, whatever the caller then
+ * says. The pre-flight never connects to one outside the fence, and
+ * reads it there by its file alone (`fence-preflight-sockets.ts`).
+ */
+export const CONNECTING_ASKS: readonly string[] = ["/run/summarizer-room.sock"];
+
 /** Where a fenced command runs, and the worktrees it writes (`fence-worktrees.ts`). */
 export interface FencePlace extends Worktrees {
 	readonly home: string;
