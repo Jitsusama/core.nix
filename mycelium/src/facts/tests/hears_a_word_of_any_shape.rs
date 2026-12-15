@@ -137,6 +137,105 @@ fn a_map_of_the_private_name_in_pieces_that_is_no_words_text_is_the_object_it_is
     );
 }
 
+// A word handed in pieces is the value it is, whole: text, a count,
+// a count below nothing, a yes, a number, a number that is none
+// read as nothing, a list, nothing, and a map with each of its keys.
+#[test]
+fn a_word_handed_in_pieces_is_the_value_it_is_whole() {
+    use std::collections::BTreeMap;
+
+    use serde::de::IntoDeserializer;
+    use serde::de::value::Error;
+
+    fn pieces<'de, T: IntoDeserializer<'de, Error>>(of: T) -> T::Deserializer {
+        of.into_deserializer()
+    }
+    assert_eq!(taken(pieces("x")), json!("x"), "text");
+    assert_eq!(taken(pieces(7_u64)), json!(7), "a count");
+    assert_eq!(taken(pieces(-7_i64)), json!(-7), "a count below nothing");
+    assert_eq!(taken(pieces(true)), json!(true), "a yes");
+    assert_eq!(taken(pieces(1.5_f64)), json!(1.5), "a number");
+    assert_eq!(taken(pieces(f64::NAN)), Value::Null, "no number");
+    assert_eq!(taken(pieces(vec![1_u64, 2])), json!([1, 2]), "a list");
+    assert_eq!(taken(pieces(())), Value::Null, "nothing");
+    assert_eq!(
+        taken(Probe::Count(7)),
+        json!(7),
+        "a count that may be there"
+    );
+    assert_eq!(taken(Probe::None), Value::Null, "none there");
+    let map = BTreeMap::from([("commit", "c"), ("since", "s")]);
+    assert_eq!(
+        taken(pieces(map)),
+        json!({"commit": "c", "since": "s"}),
+        "a map with each of its keys"
+    );
+}
+
+// A reader that hands a map of the private name alone over text, in
+// pieces, can't be told from `serde_json` handing a word's text, and
+// is read as that: the word the text is, and null where it is none.
+#[test]
+fn a_map_of_the_private_name_alone_over_text_in_pieces_is_read_as_that_text() {
+    use serde::de::value::MapDeserializer;
+
+    for (text, word) in [("7", json!(7)), ("7 x", Value::Null)] {
+        let pieces = MapDeserializer::new([(NAME, text)].into_iter());
+        assert_eq!(taken(pieces), word, "over {text:?}");
+    }
+}
+
+/// A reader of no record: one that hands a count as one that may be
+/// there, one that says none is there, and one that fails, saying
+/// the name it was asked a word under.
+enum Probe {
+    Count(u64),
+    None,
+    Name,
+}
+
+impl<'de> serde::Deserializer<'de> for Probe {
+    type Error = serde::de::value::Error;
+
+    fn deserialize_any<V: serde::de::Visitor<'de>>(
+        self,
+        visitor: V,
+    ) -> Result<V::Value, Self::Error> {
+        use serde::de::IntoDeserializer;
+
+        match self {
+            Self::Count(count) => visitor.visit_some(count.into_deserializer()),
+            Self::None | Self::Name => visitor.visit_none(),
+        }
+    }
+
+    fn deserialize_newtype_struct<V: serde::de::Visitor<'de>>(
+        self,
+        name: &'static str,
+        visitor: V,
+    ) -> Result<V::Value, Self::Error> {
+        match self {
+            Self::Name => Err(serde::de::Error::custom(name)),
+            handing => handing.deserialize_any(visitor),
+        }
+    }
+
+    serde::forward_to_deserialize_any! {
+        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str
+        string bytes byte_buf option unit unit_struct seq tuple
+        tuple_struct map struct enum identifier ignored_any
+    }
+}
+
+// The one reader asks its word under the name `serde_json` hands a
+// word's text under: under any other its reader of text hands the
+// word itself, and a word past reading costs its record.
+#[test]
+fn a_word_is_asked_under_the_name_a_words_text_is_handed_under() {
+    let asked = crate::heard::word(Probe::Name).expect_err("the probe hands no word");
+    assert_eq!(asked.to_string(), NAME);
+}
+
 /// What a record read from text keeps under `key` where it says
 /// `word` there and no other word under that key, as the record says
 /// it again. The rest of the record is read with it.

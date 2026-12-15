@@ -38,7 +38,8 @@ The tests of what a machine says of itself past those in
   and the record kept, from text and under each reader that holds
   the record whole first; the text under that name is never read as
   the word; such a map within a word costs the word nothing. A word
-  past reading under each key this
+  handed in pieces is the value it is, whole, and the reader asks
+  its word under that name. A word past reading under each key this
   reader reads costs a record read from text only itself, and a
   state or a holding that came so is told to the log as null or past
   reading.
