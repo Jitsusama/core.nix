@@ -19,16 +19,21 @@ pub(in crate::daemon) enum By {
 
 /// What a disk is asked: its room; which disk a folder lies on,
 /// which a step looks up of each folder before it measures any
-/// and of others as it goes; or
+/// and of others as it goes; which disk a file a writer has open
+/// lies on; or
 /// to take a write into the guard's state, a keeper's of the
 /// heartbeat's thread or a resting pass's probe. A line names
 /// which, so that a folder that won't be looked up, or a state
 /// that takes no write, isn't said to wait on a measure nobody
-/// made.
+/// made. A writer's file is a kind of its own: its name is the
+/// writer's to give, of a file that may be gone or another
+/// namespace's, so a line says whose it is and reads no disk
+/// from it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::daemon) enum Asking {
     Room,
     Place,
+    Open,
     Write,
 }
 
@@ -39,6 +44,11 @@ impl Asking {
         match self {
             Asking::Room => ("measure", "measures", "measure of"),
             Asking::Place => ("lookup", "looks up", "lookup of"),
+            Asking::Open => (
+                "lookup",
+                "looks up a writer's open file",
+                "lookup of a writer's open file",
+            ),
             Asking::Write => ("write", "writes into", "write into"),
         }
     }
@@ -82,6 +92,18 @@ impl Out {
         Out { asking, ..self }
     }
 
+    /// Its path as a line that opens with it names it. A writer's
+    /// file is said as one before its name: the name is the
+    /// writer's to give, and first on the line, its words read as
+    /// the guard's own.
+    fn named(&self) -> String {
+        let path = crate::said(&self.path);
+        match self.asking {
+            Asking::Open => format!("a writer's open file {path}"),
+            Asking::Room | Asking::Place | Asking::Write => path,
+        }
+    }
+
     /// What a beat that finds it out at `now` says of it: the second
     /// to, and no other. Said by none, a guard whose beats don't
     /// measure a disk for as long as it doesn't answer had no line
@@ -93,13 +115,15 @@ impl Out {
     /// more until its measure answers.
     pub(super) fn unanswered(&mut self, now: f64) -> Option<String> {
         self.found = self.found.saturating_add(1);
-        let (path, lasted) = (self.path.display(), span(now - self.since));
         let asked = self.asking.words().0;
         let waits = match self.by {
             By::Step => "the guard's steps wait on it, and its status goes unstamped",
             By::Heartbeat => "no beat measures it",
         };
+        // Its path is worked out for a line alone, here and where it
+        // returns: nearly every asking is said nothing of.
         (self.found == 2).then(|| {
+            let (path, lasted) = (self.named(), span(now - self.since));
             format!(
                 "{WARNING_LEVEL}disk-guard: {path} hasn't answered a {asked} for \
                  {lasted}; until it does {waits}"
@@ -128,7 +152,7 @@ impl Out {
             return None;
         }
         let (out, beats, since) = run;
-        let (path, lasted) = (self.path.display(), span(now - self.since));
+        let (path, lasted) = (crate::said(&self.path), span(now - self.since));
         let asked = self.asking.words().2;
         let level = ["", WARNING_LEVEL][usize::from(Run::warns(run))];
         Some(format!(
@@ -146,13 +170,16 @@ impl Out {
     /// often than on a read, and said to have answered, its outage
     /// read as over.
     pub(super) fn answered(self, now: f64, failed: Option<&io::Error>) -> Option<String> {
-        let (path, lasted) = (self.path.display(), span(now - self.since));
         let asked = self.asking.words().0;
-        (self.found >= 2).then(|| match failed {
-            None => format!("disk-guard: {path} answered its {asked} after {lasted}"),
-            Some(why) => format!(
-                "{WARNING_LEVEL}disk-guard: {path} failed its {asked} after {lasted}: {why}"
-            ),
+        (self.found >= 2).then(|| {
+            let (path, lasted) = (self.named(), span(now - self.since));
+            match failed {
+                None => format!("disk-guard: {path} answered its {asked} after {lasted}"),
+                Some(why) => format!(
+                    "{WARNING_LEVEL}disk-guard: {path} failed its {asked} after {lasted}: \
+                     {why}"
+                ),
+            }
         })
     }
 
@@ -161,9 +188,9 @@ impl Out {
     /// it, and not that the write answered, since a keeper says
     /// its own failure and hands none back.
     pub(super) fn back(self, now: f64) -> Option<String> {
-        let (path, lasted) = (self.path.display(), span(now - self.since));
         let asked = self.asking.words().2;
         (self.found >= 2).then(|| {
+            let (path, lasted) = (crate::said(&self.path), span(now - self.since));
             format!(
                 "disk-guard: the heartbeat's thread is back from its {asked} {path} after \
                  {lasted}"
@@ -196,28 +223,33 @@ impl Out {
     /// kind, beside the silent disk or of it. Said of a measure a
     /// pacer's second beat has named
     /// too: that line says no beat measures the disk, and nothing
-    /// of a step held beside it.
+    /// of a step held beside it. A writer's open file is under no
+    /// disk by its name, so all the files of a walk share a plain
+    /// line and a warning, each naming the first asked then: the
+    /// last word may name a file that answered.
     pub(super) fn followed(&mut self, (path, asking): (&Path, Asking), now: f64) -> Option<String> {
         let warns = now - self.since >= MET;
         let onto = match asking {
             Asking::Room => self.path == path,
             Asking::Place | Asking::Write => path.starts_with(&self.path),
+            // Its name says nothing of where it lies.
+            Asking::Open => false,
         };
-        let said = |&(asked, of_it, warned): &(Asking, bool, bool)| {
+        let told = |&(asked, of_it, warned): &(Asking, bool, bool)| {
             (warned && !warns) || (asked == asking && warned == warns && (of_it || !onto))
         };
-        if self.followed.iter().any(said) {
+        if self.followed.iter().any(told) {
             return None;
         }
         self.followed.push((asking, onto, warns));
-        let (silent, asked) = (self.path.display(), path.display());
+        let (silent, asked) = (crate::said(&self.path), crate::said(path));
         let (asks, (its, _, its_of)) = (asking.words().1, self.asking.words());
         let idle = "the guard does nothing, and its status goes unstamped";
         // A folder or a state is named whichever it is: only what
         // the heartbeat's thread asks of its path, the disk's room
         // or a write into the state, is asked of it "too".
         let whom = match (onto, self.path == path) {
-            (false, _) => asked.to_string(),
+            (false, _) => asked,
             (true, true) if self.asking == asking => "it too".to_owned(),
             (true, true) => format!("{asked} itself"),
             (true, false) => format!("{asked} under it"),
@@ -570,6 +602,69 @@ mod tests {
         );
     }
 
+    // A file a writer has open is named by the writer: gone, or
+    // another namespace's, its name may lie under a watched disk
+    // it isn't on. Said as a folder of the guard's own, a line
+    // sent its reader to a disk that answers, and read one under
+    // the heartbeat's silent disk as that disk's.
+    #[test]
+    fn a_writers_open_file_is_said_as_one_and_as_under_no_disk() {
+        let file = Path::new("/data/log (deleted)");
+        let mut out = Out::asked(file, 100.0, By::Step).of(Asking::Open);
+        let first = out.unanswered(110.0);
+        let run = out.found_in_run(110.0, (2, 3, 49.0));
+        let unanswered = [first, out.unanswered(140.0)];
+        let failed = out.answered(150.0, Some(&io::Error::other("stale")));
+        let mut heartbeats = Out::asked(Path::new("/data"), 100.0, By::Heartbeat);
+        let open = (file, Asking::Open);
+        let other = (Path::new("/data/other"), Asking::Open);
+        let asks = [(open, 100.5), (open, 100.6), (open, 103.0), (other, 104.0)];
+        let follows = asks.map(|(asked, now)| heartbeats.followed(asked, now));
+        let warns = crate::WARNING_LEVEL;
+        let idle = "the guard does nothing, and its status goes unstamped";
+        assert_eq!(
+            (unanswered, failed, follows),
+            (
+                [
+                    None,
+                    Some(format!(
+                        "{warns}disk-guard: a writer's open file /data/log (deleted) \
+                         hasn't answered a lookup for 40 s; until it does the guard's \
+                         steps wait on it, and its status goes unstamped"
+                    ))
+                ],
+                Some(format!(
+                    "{warns}disk-guard: a writer's open file /data/log (deleted) failed \
+                     its lookup after 50 s: stale"
+                )),
+                [
+                    Some(format!(
+                        "disk-guard: the heartbeat's measure of /data is out as the step \
+                         looks up a writer's open file /data/log (deleted): should \
+                         neither answer, {idle}"
+                    )),
+                    None,
+                    Some(format!(
+                        "{warns}disk-guard: /data hasn't answered the heartbeat's measure \
+                         for 3 s, and the step now looks up a writer's open file \
+                         /data/log (deleted): while neither answers {idle}"
+                    )),
+                    None
+                ]
+            ),
+            "a writer's open file the step is out looking up wasn't named as one \
+             before its name; or one whose name lies under the heartbeat's silent \
+             disk was said as under it, or said twice before the disk was warned \
+             of; or a second file of the walk was said after the warning"
+        );
+        assert!(
+            run.is_some_and(|run| run.ends_with(
+                "it is out now on a lookup of a writer's open file /data/log (deleted), for 10 s"
+            )),
+            "a run's line didn't name a writer's open file as what the step is out on"
+        );
+    }
+
     // A step looks up which disk each folder lies on before it
     // measures any, and waits there as at a measure. Said as a
     // measure, a folder that won't be looked up read as a disk whose
@@ -644,6 +739,48 @@ mod tests {
              alone, or one beside after it; or says nothing of the first disk it \
              measures after, or as it then measures that path; or that it looks up \
              \"it too\" where the folder is that very path"
+        );
+    }
+
+    // The guard asks the disk of folders another process named: one
+    // an account asks cleared, a tree a session left, the folder a
+    // collect is asked for. Named as it is in a line of the guard's
+    // own, one holding a line break wrote a second line, which read
+    // as the guard's.
+    #[test]
+    fn a_folder_a_line_cant_say_as_it_is_is_said_quoted_in_every_line_that_names_it() {
+        let odd = Path::new("/data/one\ntwo");
+        let asked = || Out::asked(odd, 100.0, By::Step).of(Asking::Place);
+        let twice = |out: &mut Out| [out.unanswered(110.0), out.unanswered(140.0)];
+        let (mut out, mut failed, mut run) = (asked(), asked(), asked());
+        let unanswered = twice(&mut out)[1].take();
+        let _ = twice(&mut failed);
+        let _ = run.unanswered(110.0);
+        let mut kept = Out::asked(odd, 100.0, By::Heartbeat).of(Asking::Write);
+        let _ = twice(&mut kept);
+        let mut silent = Out::asked(odd, 100.0, By::Heartbeat);
+        let mut beside = Out::asked(Path::new("/data"), 100.0, By::Heartbeat);
+        let lines = [
+            unanswered,
+            run.found_in_run(120.0, (3, 4, 60.0)),
+            out.answered(150.0, None),
+            failed.answered(150.0, Some(&io::Error::other("stale"))),
+            kept.back(150.0),
+            silent.followed((Path::new("/home"), Asking::Room), 103.0),
+            beside.followed((odd, Asking::Place), 103.0),
+        ];
+        let whole = |line: &Option<String>| {
+            let line = line.as_deref().unwrap_or_default();
+            line.contains(r#""/data/one\ntwo""#) && !line.contains('\n')
+        };
+        assert_eq!(
+            lines.each_ref().map(whole),
+            [true; 7],
+            "a folder whose name holds a line break was named as it is, or not at \
+             all: by the second beat to find it out, by a beat that names a run, as \
+             it answered, as it failed, as the heartbeat's thread came back from a \
+             write there, or by a step that went out behind a measure of it or \
+             looking it up: {lines:?}"
         );
     }
 }

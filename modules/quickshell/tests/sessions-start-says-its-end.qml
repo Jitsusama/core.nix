@@ -256,7 +256,8 @@ ShellRoot {
         // The shell's own asking, run for once: what a program printed,
         // how it ended and what it wrote of its failing are told together,
         // whichever Quickshell says first. Heard as an end is, waited on.
-        { path: "the shell's own asking tells what a program printed with how it ended",
+        { path: "the shell's own asking tells what a program printed, how it ended and what "
+            + "it wrote of its failing",
             does: () => root.realAsks(["sh", "-c", "printf held; printf why >&2; exit 77"],
                 (text, ended, said) => {
                     root.ends = root.ends.concat([`${text} ${ended} ${said}`]);

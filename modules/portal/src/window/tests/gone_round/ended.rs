@@ -586,3 +586,67 @@ fn a_look_at_an_ended_buffer_is_kept_for_the_realms_next_window() {
     says_ended(&mut next, &["NEARBY", "ROOMS1"]);
     assert_eq!(counted(&mut next), "# 1", "a look its first answer lost");
 }
+
+// A session ends and begins again as its harness is loaded anew,
+// and the row said its end and of its coming back nothing: the
+// word of an end stood there over a session that ran, and the
+// journal read as a buffer lost for good.
+#[test]
+fn a_buffer_whose_session_begins_again_is_said_so_and_journalled() {
+    let (mut opened, heard) = on_the_gate_of_three("buffer-began-again");
+    let (lanes, rooms) = (("NEARBY", "lanes Are Woven"), ("ROOMS1", "Rooms Link"));
+    let held = |(address, name): (&str, &str)| says(address, name, "quiet");
+    let began = "its session began again";
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    notes(&opened, &["Rooms Link ended", ":b 3 says what it was"]);
+    told(&heard);
+    // The node holds the rooms again: the word of their end goes.
+    node_says(&mut opened, &[held(rooms)]);
+    notes(&opened, &["Rooms Link began again"]);
+    assert_eq!(told(&heard), [entry(3, rooms, began)], "the rooms, back");
+    // Held still, it is said no more.
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    node_says(&mut opened, &[held(rooms)]);
+    assert_eq!(opened.window.modes.note, None, "one back said twice");
+    assert_eq!(told(&heard), [""; 0], "one back journalled twice");
+    // More than one are said by how many, where their ends were.
+    lets_go(&mut opened, &["NEARBY", "ROOMS1"]);
+    says_ended(&mut opened, &["NEARBY", "ROOMS1"]);
+    notes(&opened, &["2 buffers ended", ":ls lists them"]);
+    told(&heard);
+    node_says(&mut opened, &[held(lanes), held(rooms)]);
+    notes(&opened, &["2 buffers began again"]);
+    let each = [entry(2, lanes, began), entry(3, rooms, began)];
+    assert_eq!(told(&heard), each, "each one back, by its number");
+    // A note of his stays, and the journal alone is told.
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    told(&heard);
+    let his = vec!["a note of his".to_owned()];
+    opened.window.modes.note = Some(his.clone());
+    node_says(&mut opened, &[held(rooms)]);
+    assert_eq!(opened.window.modes.note, Some(his), "his note went");
+    assert_eq!(told(&heard), [entry(3, rooms, began)], "the rooms, back");
+    // With no note on the row it is said there all the same.
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    node_says(&mut opened, &[held(rooms)]);
+    notes(&opened, &["Rooms Link began again"]);
+}
+
+// The session shown that ended and is held again is waited for,
+// and the line of that wait says once its join is made again: as
+// a buffer the row says nothing of it, though no note stands.
+#[test]
+fn the_session_shown_held_again_is_said_by_its_wait_and_not_as_a_buffer() {
+    let mut opened = on_rooms_that_end_with(0);
+    naming::its_join_ends(&mut opened);
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    opened.window.modes.note = None;
+    let rooms = says("ROOMS1", "Rooms Link to Rooms", "quiet");
+    node_says(&mut opened, &[rooms]);
+    assert_eq!(opened.window.modes.note, None, "said as a buffer");
+}

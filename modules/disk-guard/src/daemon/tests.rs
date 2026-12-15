@@ -16,7 +16,7 @@ use crate::decide::Fill;
 use crate::pass::End;
 use crate::units::Size;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 #[test]
@@ -310,6 +310,16 @@ pub(super) fn watching(home: &std::path::Path) -> super::Guard {
     super::Guard::new(crate::config::Config::parse(&config).unwrap(), &places).unwrap()
 }
 
+/// Who runs under `processes`, their files looked up as the
+/// machine has them and held as out in a guard of their own.
+pub(super) fn running(processes: &Path) -> super::running::Running {
+    super::running::Running {
+        processes: processes.to_owned(),
+        lookup: Arc::new(crate::pool::pool),
+        beaten: Arc::default(),
+    }
+}
+
 /// What a guard looks up, in order: each folder it asks the disk
 /// of, and whether the step was held as out as it asked.
 pub(super) type Looks = Arc<Mutex<Vec<(PathBuf, bool)>>>;
@@ -317,12 +327,21 @@ pub(super) type Looks = Arc<Mutex<Vec<(PathBuf, bool)>>>;
 /// Has `guard` note each look it makes from here on, and answers
 /// where they are noted. Each is answered as the machine does.
 pub(super) fn looks_of(guard: &mut super::Guard) -> Looks {
+    looks_answered(guard, crate::pool::pool)
+}
+
+/// Has `guard` note each look it makes from here on, as `looks_of`
+/// does, each answered by `answer` and not by the machine.
+pub(super) fn looks_answered(
+    guard: &mut super::Guard,
+    answer: impl Fn(&std::path::Path) -> std::io::Result<u64> + Send + Sync + 'static,
+) -> Looks {
     let looks = Looks::default();
     let (looked, beaten) = (Arc::clone(&looks), Arc::clone(&guard.beaten));
     guard.lookup_with(Arc::new(move |path| {
         let held = beaten.lock().unwrap().waits();
         looked.lock().unwrap().push((path.to_owned(), held));
-        crate::pool::pool(path)
+        answer(path)
     }));
     looks
 }

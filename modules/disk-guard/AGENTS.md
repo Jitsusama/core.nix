@@ -2858,18 +2858,40 @@ or launchd, and [`home.nix`][2] the account's.
   on before its survey until one lies on a watched disk, on
   Linux the disk of the guard's state and then of a resting
   pass's folder as its probe is made, and the disk of each
-  path the machine's guard says it collects on. Each is named
-  in the guard's lines as it is, so the machine's guard
-  refuses a collect for a path a line can't say so, one that
-  isn't UTF-8 or holds a control character. That path is first
-  looked up on the thread that answers the socket, held as out
-  by nothing: one that never answers there holds every asker's
-  answer and no step. Held
-  by nothing still, among them: the disk of each file a
-  writer has open, the disk of each root the hourly marks
-  walk, the disks a survey looks up as it walks, and those a
-  walk of builds asks of a gone checkout's surviving folder
-  and of the home.
+  path the machine's guard says it collects on. Some are named
+  by another process: the folder a collect is asked for, one an
+  account asks cleared, a tree a session left, a file a writer
+  has open. So a line names
+  the folder it asks of as it is only where a line can say it
+  so, and quoted otherwise (`said`): one that isn't UTF-8, or
+  of which more than a quote or a backslash would be escaped.
+  A collect's path, and each path a heartbeat asks of, is
+  first looked up on the thread that answers the socket, held
+  as out by nothing: one that never answers there holds every
+  asker's answer and no step. Each
+  file a writer has open is looked up where it lies, held as
+  out as a lookup of the file its link names
+  (`Running::open_until`), so a line names the file the step
+  waits on, and one that fails is said as failed. It is said
+  as a writer's open file, before its name, and as under no
+  disk: the name is the writer's to give, of a file that may
+  be gone or another namespace's. So behind a heartbeat's
+  silent measure the files of a walk share a plain line and a
+  warning, and the last names the first file asked then, not
+  the one the step is held at. Its files are walked as a
+  writer is frozen, no
+  further than the first on the full disk, though one before
+  it on a disk that won't answer holds the freeze off still;
+  and where it was taken with no record, as it is taken,
+  thawed, or waited on by a pass, no further than a file on
+  each watched disk, and not at all with none watched. A link
+  whose name is no absolute path, a
+  socket's or a pipe's, is looked up held by nothing, and one
+  whose name won't read is held as the link.
+  Held by nothing still, among them: the disk of each root
+  the hourly marks walk, the disks a survey looks up as it
+  walks, and those a walk of builds asks of a gone checkout's
+  surviving folder and of the home.
   The lines that name a disk out and its answer are said with
   the status held, so that neither is said after the other's
   news; on a Mac the guard's standard error is a file on a disk
@@ -3715,11 +3737,13 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/passes/last_pass.rs` | what the status keeps of a pass, and which ends a failure |
 | `src/daemon/quest_trees.rs` | the trees the workspaces sources say are spent, held or pinned |
 | `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
+| `src/daemon/running.rs`   | who runs as a step reads them, and the disks their open files lie on, each look held as out |
 | `src/daemon/short.rs`     | which disks a survey walks as for one short of room, and which are calm |
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/status/beaten.rs` | the status the beats keep between a step's writes, and what is told to it |
 | `src/daemon/status/beaten/kept.rs` | what the heartbeat's thread keeps beside the status, held as out on the guard's state |
+| `src/daemon/status/beaten/seen.rs` | what a case reads of who is out, compiled for tests alone |
 | `src/daemon/status/out.rs` | a disk a measure is out on, and what is said of it as it is found so, followed out and answered |
 | `src/daemon/status/run.rs` | the heartbeat's beats that find the step out with no status reached between them, counted as a run |
 | `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |

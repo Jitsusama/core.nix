@@ -239,9 +239,14 @@
   cell's jobs and its place in line leading to the queue only where it says any, a
   machine's traffic said a day since its boot, of none that says no boot, is out of
   reach or has been up under a day, and summed on Footprint over those that say any,
-  a network's and a machine's cells' spend summed by the hour, the week and the month
-  and said as its today is, the month unread over a cell the watch's book doesn't
-  name unless that book says it names the month's spenders, a heartbeat vouches
+  a machine's boot said as a moment where its node says one and reaches it,
+  a network's and a machine's cells' spend summed today, by the hour, the week and
+  the month, a sum over cells the watch has read only some of said as a floor, one
+  over none read or with no floor to say unread and never none, each such span's
+  drawer saying how many it read and why its book is trusted of none where that
+  leaves a cell on its own machine unread, a cell the watch's book doesn't
+  name read as having spent nothing only where that book says it names the month's
+  spenders, a heartbeat vouches
   for the watch, and the cell runs on the watch's own machine and began, by its
   host's opening of it where a host holds it, before the watch's last read that
   passed over no log, a read begun within the last fifteen minutes, such

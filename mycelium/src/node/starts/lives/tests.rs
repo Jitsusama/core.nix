@@ -7,6 +7,7 @@ use crate::wire::{By, Maker};
 
 mod began;
 mod bounded;
+mod ended;
 mod names;
 mod slept;
 

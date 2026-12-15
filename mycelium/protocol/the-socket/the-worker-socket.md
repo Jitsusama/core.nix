@@ -171,8 +171,8 @@ where it is left none and is named a worker socket in
 fence passes it no hold, as the id of the record `mycelium holds` prints
 first, which its node answers, such a reader being one that can't
 tell its own hold where that command says the hold it runs in
-wasn't read of its node, which it says on standard error and still
-ends well, since any record it then prints may be another hold's; and
+wasn't read of its node, which it says on standard error, since any
+record it then prints may be another hold's; and
 that a reader left neither was told of no hold and can't tell its
 own either. The hold a finding names is
 the node's own reading, which no session shapes, and each session
@@ -868,7 +868,8 @@ says nothing of it. `mycelium holds` asked of a worker socket asks
 it and prints that record, then each hold the session's own account
 holds, and `mycelium holds <id>` prints the one of them held as
 `<id>`; a node that answers no record, as one from before the ask,
-is said on standard error and the rest is listed as before. Asked
+is said on standard error, and the rest is listed or refused as A
+Held Session says. Asked
 by a process that is named a worker socket and told no hold in
 `MYCELIUM_HELD` where it asks no worker socket, since a socket was
 named with `--socket`, one stands where the realm's node serves or

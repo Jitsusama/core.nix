@@ -222,9 +222,11 @@ impl Guard {
 
     /// Looks up the pool a folder lies on with `lookup` at every
     /// look the step holds as out, its watch's and each through
-    /// `Guard::lies` beside it: what a case hands a guard to see
-    /// each such look it makes, and what it holds as out
-    /// meanwhile. A look held by nothing asks the machine itself.
+    /// `Guard::lies` beside it, and the pool of each file a writer
+    /// it walks has open (`Running::open_until`): what a case
+    /// hands a guard to see each such look it makes, and what it
+    /// holds as out meanwhile. A look held by nothing else asks
+    /// the machine itself.
     pub fn lookup_with(&mut self, lookup: crate::pool::Lookup) {
         self.lookup = lookup;
     }
@@ -530,13 +532,21 @@ impl Guard {
             return;
         }
         let watching = Request::Watching { paths };
-        let heard = crate::socket::ask(socket, &watching, HEARTBEAT_TIMEOUT);
+        self.heard(crate::socket::ask(socket, &watching, HEARTBEAT_TIMEOUT));
+    }
+
+    /// Takes what the machine's guard answered a heartbeat: whether
+    /// it answered, and the disks of the paths it collects on, each
+    /// looked up through the step's one door. A path whose lookup
+    /// fails is on no disk the guard knows, and is left out with
+    /// nothing said.
+    pub(super) fn heard(&mut self, heard: io::Result<Reply>) {
         self.system_heard = heard.is_ok();
         self.collected_on = match heard {
-            Ok(Reply::Collects(held)) => held
-                .iter()
-                .filter_map(|path| self.lies(path).ok())
-                .collect(),
+            Ok(Reply::Collects(held)) => {
+                let on = |path: &PathBuf| self.lies(path).ok();
+                held.iter().filter_map(on).collect()
+            }
             _ => BTreeSet::new(),
         };
     }

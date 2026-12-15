@@ -143,8 +143,10 @@ area, each a module of `tests.rs` that shares its helpers:
   in `reads/refused.rs`, how a worker machine's places are shared
   among the holds that ask in `reads/shares.rs`, the pin of a place
   given up in `reads/given_up.rs`, the words its node holds, read by
-  the same holds, in `reads/words.rs`, and what a need reads of it,
-  by the same holds, in `reads/needs.rs`
+  the same holds, in `reads/words.rs`, what a need reads of it,
+  by the same holds, in `reads/needs.rs`, whether the person is at
+  the machine that made it in `reads/here_mark.rs`, and the
+  networks its node guards in `reads/guarded.rs`
   ([their README](reads/README.md)).
 - `said.rs`: what bounds the log's word of the groups a session lists
   that don't count. No more than 64 sessions are said of in a minute,

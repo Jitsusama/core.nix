@@ -130,9 +130,9 @@ fn a_cell_its_machines_month_counts_as_nothing_says_none_on_its_own_page() {
     let (none, unread) = (every(&json!(["none"])), every(&json!(["\u{2026}"])));
     assert_eq!(
         (month(&inputs, "harbour"), spend(&inputs, "SKIF01")),
-        (json!("\u{2026}"), unread.clone()),
-        "with no heartbeat to vouch for the watch the machine's month is unread, and \
-         so is each span of a cell its book leaves out"
+        (json!("$95+"), unread.clone()),
+        "with no heartbeat to vouch for the watch the machine's month is a floor, \
+         LAMP01's alone, and each span of a cell its book leaves out is unread"
     );
     contract::vouching(&mut inputs);
     assert_eq!(
@@ -175,9 +175,17 @@ fn a_cell_its_machines_month_counts_as_nothing_says_none_on_its_own_page() {
     let mut today = contract::inputs_but(|realm| {
         realm["spend"]["sessionsOverNames"] = json!("month");
         realm["spend"]["sessions"]["s-skif01"] = json!("$3.00");
-        realm["session"]["s-skif01"]["presence"]["owner"]["startedAt"] = json!(now - 3_600_000);
+        for id in ["s-void01", "s-chan01", "s-skif01", "s-hlog01"] {
+            realm["session"][id]["presence"]["owner"]["startedAt"] = json!(now - 3_600_000);
+        }
     });
     contract::vouching(&mut today);
+    assert_eq!(
+        month(&today, "harbour"),
+        json!("$95+"),
+        "and its machine's month is short of it, a floor, though every other cell there \
+         is read"
+    );
     let day = [json!(["$3.00 today"]), json!(["$3.00"])];
     assert_eq!(
         spend(&today, "SKIF01"),

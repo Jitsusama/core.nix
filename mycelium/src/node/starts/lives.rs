@@ -43,10 +43,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::{Book, HOUR, KEPT_MOST, Kept, NODE_AN_HOUR, RESUMED_AN_HOUR, Starts};
 
 mod began;
+mod ended;
 mod first;
 mod names;
 
 pub use began::Began;
+pub use ended::Ended;
 
 /// How long the newest start of a hold is held past the bound after
 /// the hold was last started or named by a session.
@@ -101,6 +103,9 @@ pub(super) struct Past {
     /// The sessions the log was told named a hold later than the
     /// one they are kept on, each while the node holds its presence.
     later: BTreeSet<String>,
+    /// What it holds of how holds ended beside its starts
+    /// ([`ended`]).
+    ends: ended::Ends,
 }
 
 impl Past {

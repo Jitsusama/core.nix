@@ -480,12 +480,17 @@ NAME heat 21` does, and a TV's act run as that very line, `home devices
 ID press KEY` or `power on`, through Home's own commands with no
 terminal, so the row does what the command does. One device's acts are
 made one at a time, each on the house as the act before it left it, and
-another device's don't wait on them. A TV's power set runs `home devices
-ID power`, which asks the TV now and presses its power key only while it
-says it's on, since the key turns it either way; a standby the act before
-left runs nothing, since a TV going dark can still say it's on for a
-moment. A TV that a power set was heard by is said to answer; one sent a
-wake with no address to hear it at keeps what the round said. What a done act
+another device's don't wait on them. A TV's power set takes the step
+`home devices ID power` takes, which asks the TV now and presses its
+power key only while it says it's on, since the key turns it either way,
+then reads it until it stops saying so, under a turn per TV; what the
+record says decides nothing. The daemon keeps what the step came to
+itself, since the kit's ending holds no answer a command writes, and
+journals its line, so a standby that pressed nothing is told as one. A
+TV that a power set was heard by, or whose page said it's in standby,
+is served as set and said to answer; one sent a wake with no address to
+hear it at keeps what the round said, and one that answered nothing is
+served as the round had it. What a done act
 changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
 after the write, kept over any round's reading taken before it or in its
@@ -556,7 +561,7 @@ by a person's Return runs that very line, never on a round of its own,
 since only a person or an agent asked to presses a key. The first key
 it sends waits for Allow on the TV's screen as the command's does, said
 in the daemon's journal rather than at a terminal, as is a failed act's
-whole text, its try line with it. A key goes to the TV's first IPv4
+whole text, its try line with it, each line opening `net: home:`. A key goes to the TV's first IPv4
 address in the record. They answer `net.pressed/1` (`device`, `key`,
 `allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
 `running` and `on_screen`, and `unsaid`, how many of the ids in
@@ -565,12 +570,20 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
 stood as asked so nothing was sent, and `settled`, always true, since an
 act that doesn't stand as asked fails instead), `net.woken/1` (`device`, `heard`) and
 `net.powered/1` (`device`, `power`, `sent`, `heard`, whether the TV
-was heard taking it, which a wake to a TV with no address can't be)
-under `--json`. Power sets
-where the power key only toggles: on is a wake, and standby presses the
-key only while the TV's page says now that it's on, never by what the
-record last said, which is up to a minute old; a TV not saying it's on
-is left in standby with nothing sent.
+was heard taking it or saying standby, which a wake to a TV with no
+address, or a TV in standby answering nothing, can't be) under
+`--json`. Power sets where the power key only toggles: on is a wake,
+and standby presses the key only while the TV's own page, asked now
+and again once where unanswered, gives its hardware address and says
+it's on, never by what the record last said, which is up to a minute
+old. A page saying standby, or none, leaves it with nothing sent;
+another box's page, one giving no power, or being away fails with
+nothing sent. After the key the page is read for up to 10 s until it
+stops saying on, under a lock per TV in `$XDG_RUNTIME_DIR/net/`, so a
+second standby typed at once waits and then finds it gone. A failed
+press offers `power standby` again, never the bare key or a wake. The
+launcher's Standby row still decides from the record and doesn't take
+that lock yet.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
   a TV saying `TokenAuthSupport` takes them. Only the fourteen words in

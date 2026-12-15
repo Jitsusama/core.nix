@@ -2068,6 +2068,35 @@ QtObject {
                 SessionLines.shellSays(true, false), SessionLines.shellSays(true, true),
                 SessionLines.shellSays(false, true), SessionLines.shellSays(false, false)],
             ["locked", "held", "hushed", "", "locked", "locked", "still", ""]);
+        // A call holds one free to ring (Joel, 2026-12-15: "silence the
+        // bell in calls for sure"), by the calls program's end: 0 says one
+        // is on and nothing else does, so a program that couldn't tell, ran
+        // into a signal, couldn't be run or never answered rings, each
+        // behind a line of its own. What holds a bell already keeps its own
+        // word whatever the program says, and no sound stays none.
+        expect("the want bell free to ring is held by a call, and by nothing short of one",
+            [0, 1, 69, -1, null, undefined].map(ended =>
+                WantRaisings.wantBellInCall("rung", ended)).concat(
+                ["held", "hushed", "locked", "stilled", ""].map(bell =>
+                    WantRaisings.wantBellInCall(bell, 0))),
+            ["called", "rung", "rung", "rung", "rung", "rung", "held", "hushed", "locked",
+                "stilled", ""]);
+        const untold = "sessions: the calls program didn't say whether a call is on, since ";
+        const asNone = ", so a sound is made as with none on";
+        expect("a calls program that didn't say is said, with why, and one that said is not",
+            [0, 1, 69, 2, -1, null, undefined].map(ended => WantRaisings.callUntold(ended)),
+            ["", "", `${untold}it ended with status 69${asNone}`,
+                `${untold}it ended with status 2${asNone}`,
+                `${untold}a signal ended it${asNone}`, `${untold}it couldn't be run${asNone}`,
+                `${untold}it gave no answer in time${asNone}`]);
+        expect("a sound held by a call says so, the bell's and an answer's",
+            [SessionLines.heldSince("called"),
+                SessionLines.wantSounded("called", "a/b", { kind: "ask" }, 80),
+                SessionLines.wantSounded("called", "a/b", { kind: "question", answer: true },
+                    80)],
+            ["since a call is on",
+                "sessions: held the want bell for \"a/b\" (ask), since a call is on",
+                "sessions: held the answer's sound for \"a/b\", since a call is on"]);
         // An answer he didn't wait for makes its own sound, only where the
         // harness marks it exactly so, and the journal says it apart, so
         // the two sounds can be counted.
@@ -3005,7 +3034,10 @@ QtObject {
             ["mycelium", "--realm", "harbour", "holds", "h-1"]);
         // The node's word of a hold its listing passed over is the
         // same as of one never held, so only its word of how one ended
-        // says it ended, and of that hold alone.
+        // says it ended, and of that hold alone. That how it ended
+        // can't be read is said wherever the kept end won't open, one
+        // being there or not, so it says no end; one whose last words
+        // hold those very words ended all the same.
         expect("the node says a hold ended only by its word of how that hold ended",
             ["mycelium: nothing is held as h-1: it exited 1 at 2026-12-01T19:00:01Z, showing "
                 + "nothing\n",
@@ -3014,13 +3046,18 @@ QtObject {
                     + "2026-12-01T19:00:01Z, showing nothing\n",
                 "mycelium: nothing is held as h-1; `mycelium holds` lists what is\n",
                 "mycelium: nothing is held as h-12: it exited 0 at 2026-12-01T19:00:01Z\n",
-                "", null, undefined].map(said => HeldListing.endedSaid(said, "h-1")),
-            [true, true, true, false, false, false, false, false]);
-        expect("one begun with no window is looked for only while the mark it was begun "
-            + "under stands",
+                "", null, undefined,
+                "mycelium: nothing is held as h-1: it exited 1 at 2026-12-01T19:00:01Z, its "
+                    + "last words: \"nothing is held as h-1: it ended, but how can't be "
+                    + "read\"\n"].map(said => HeldListing.endedSaid(said, "h-1")),
+            [true, false, true, false, false, false, false, false, true]);
+        // One whose mark only went is looked for still: a pi that
+        // says it ended as it started takes its mark with it.
+        expect("one begun with no window is looked for until a later begin lays a mark of "
+            + "its own",
             HeldListing.unmarked({ kept: { mark: 5 }, gone: { mark: 5 }, anew: { mark: 5 },
                 never: {}, since: {} }, { kept: 5, anew: 6, since: 7 }),
-            ["gone", "anew", "since"]);
+            ["anew", "since"]);
         expect("the node's answer to a start says what it began, that it stands, or why not",
             [{ Ok: { Started: { machine: "skiff", held: "h-9", attach: [] } } },
                 { Err: "s-1 is held on skiff already, so it isn't reopened" },

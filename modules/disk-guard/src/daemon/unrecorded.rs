@@ -3,7 +3,7 @@
 //! is thawed.
 
 use super::Watched;
-use super::runaways::{open_on, writes_on};
+use super::running::Running;
 use crate::band::Band;
 use crate::writers::{self, Frozen};
 use std::collections::BTreeMap;
@@ -21,12 +21,12 @@ pub(super) fn has_room(known: Option<Band>) -> bool {
 /// rest. One nothing has measured ranks over a roomy one: taken for
 /// the healthy one it starts as, it lost to that one.
 fn fullest<'a>(
-    processes: &Path,
+    running: &Running,
     watched: &'a BTreeMap<u64, Watched>,
     pid: u32,
 ) -> Option<&'a Watched> {
-    let open = |(disk, _): &(&u64, &Watched)| writes_on(processes, pid, **disk);
-    let disks = watched.iter().filter(open);
+    let open = running.open_on(pid, watched);
+    let disks = watched.iter().filter(|(disk, _)| open.contains(disk));
     let (_, fullest) = disks.max_by_key(|(_, disk)| match disk.known_band() {
         Some(short) if short >= Band::NearlyFull => (2, Some(short)),
         None => (1, None),
@@ -39,13 +39,13 @@ fn fullest<'a>(
 /// remembering it: its disk the fullest it has a file open on, or
 /// none where it has none open, and marked as a guess.
 pub(super) fn taken_as_frozen(
-    processes: &Path,
+    running: &Running,
     watched: &BTreeMap<u64, Watched>,
     unit: String,
     sample: &writers::Sample,
     wall: f64,
 ) -> Frozen {
-    let path = fullest(processes, watched, sample.pid).map(|disk| disk.path.clone());
+    let path = fullest(running, watched, sample.pid).map(|disk| disk.path.clone());
     Frozen {
         unit,
         pid: sample.pid,
@@ -78,14 +78,14 @@ pub(super) fn taken_as_frozen(
 /// for another's, one failed read thawed the writer for good.
 pub(super) fn holds_on(
     frozen: &mut Frozen,
-    processes: &Path,
+    running: &Running,
     watched: &BTreeMap<u64, Watched>,
 ) -> bool {
-    if !may_hold(frozen, processes) {
+    if !may_hold(frozen, &running.processes) {
         return false;
     }
     let short = |disk: &&Watched| !has_room(disk.known_band());
-    let Some(short) = fullest(processes, watched, frozen.pid).filter(short) else {
+    let Some(short) = fullest(running, watched, frozen.pid).filter(short) else {
         return false;
     };
     // Said before the guard asks whether it is frozen still, so of
@@ -110,14 +110,14 @@ fn may_hold(frozen: &Frozen, processes: &Path) -> bool {
 /// thaw at all. Its files are walked once for all the disks.
 pub(super) fn also_on(
     frozen: &Frozen,
-    processes: &Path,
+    running: &Running,
     watched: &BTreeMap<u64, Watched>,
     but: u64,
 ) -> Vec<PathBuf> {
-    if !may_hold(frozen, processes) {
+    if !may_hold(frozen, &running.processes) {
         return Vec::new();
     }
-    let open = open_on(processes, frozen.pid);
+    let open = running.open_on(frozen.pid, watched);
     let held = |(disk, other): (&u64, &Watched)| {
         let held = *disk != but && other.path != frozen.path && open.contains(disk);
         held.then(|| other.path.clone())
@@ -148,8 +148,8 @@ mod tests {
     use super::super::Watched;
     use super::super::put_off::tests::{HalfAway, UNIT, at, writer};
     use super::super::runaways::thaw;
-    use super::super::tests::{watched_at, watching};
-    use super::{also_on, held_on, taken_as_frozen};
+    use super::super::tests::{running, watched_at, watching};
+    use super::{also_on, held_on, holds_on, taken_as_frozen};
     use crate::band::Band::{self, CriticallyFull, Filling, Healthy, NearlyFull};
     use crate::band::Space;
     use crate::journal::Journal;
@@ -228,7 +228,7 @@ mod tests {
                 cgroup: None,
             };
             taken_as_frozen(
-                Path::new("/proc"),
+                &running(Path::new("/proc")),
                 &self.watched,
                 UNIT.to_owned(),
                 &sample,
@@ -286,6 +286,46 @@ mod tests {
         );
     }
 
+    // A take, a thaw's hold and a pass's wait need only which
+    // watched disks a writer is on, so each ends its walk once a
+    // file is found on each. Walked whole at any of the three, a
+    // file past the last it needed, on a disk that wouldn't
+    // answer, held that one off.
+    #[test]
+    fn a_take_a_hold_and_a_wait_each_end_the_walk_once_each_watched_disk_is_found() {
+        let home = tempfile::tempdir().unwrap();
+        let file = home.path().join("file");
+        let open = ["3", "4", "5"].map(|link| (link, file.as_path()));
+        let walked = super::super::running::tests::writer;
+        let (running, looked) = walked(home.path(), &open, |_| Ok(7));
+        // Its stat, which says it started at the tick the sample did.
+        let stat = format!("700 (dd) S{} 1", " 0".repeat(18));
+        std::fs::write(home.path().join("proc/700/stat"), stat).unwrap();
+        let watched = BTreeMap::from([(7, watched_at("/seven", NearlyFull, Some(ROOM)))]);
+        let looks = || std::mem::take(&mut *looked.lock().unwrap()).len();
+        let sample = Sample {
+            pid: 700,
+            start: 1,
+            parent: 0,
+            uid: 0,
+            name: "dd".to_owned(),
+            written: 0,
+            cgroup: None,
+        };
+        let mut taken = taken_as_frozen(&running, &watched, UNIT.to_owned(), &sample, 0.0);
+        let take = looks();
+        let stays = holds_on(&mut taken, &running, &watched);
+        let thaw = looks();
+        let also = also_on(&taken, &running, &watched, 8);
+        assert_eq!(
+            (taken.path, take, stays, thaw, also, looks()),
+            (PathBuf::from("/seven"), 1, true, 1, Vec::new(), 1),
+            "a writer with three files on the one watched disk, nearly full, wasn't \
+             taken for it, or held on it; or a take, a hold or a pass's wait looked \
+             up more of its files than the first"
+        );
+    }
+
     /// Where the writer of this process's pid, taken with no record
     /// and held for `/first`, now healthy, is held after a thaw with
     /// `/second` as given, who runs read under `processes` and the
@@ -315,7 +355,7 @@ mod tests {
         };
         change(&mut memory);
         let mut journal = Journal::new(Path::new("/nonexistent/disk-guard/journal"), 0);
-        let by = (processes, &disks.watched);
+        let by = (&running(processes), &disks.watched);
         thaw(&mut HalfAway, by, &mut memory, &mut journal, &at(3600.0));
         let its = |held: &&Frozen| held.unit == UNIT;
         memory.frozen.iter().find(its).map(|held| held.path.clone())
@@ -397,15 +437,9 @@ mod tests {
     #[test]
     fn a_writer_taken_with_no_record_waits_on_each_other_disk_it_has_a_file_open_on() {
         let disks = Disks::in_bands(Some(NearlyFull), Some(Healthy));
-        let taken = disks.taken();
-        let also = |frozen: &Frozen, but: &str| {
-            also_on(
-                frozen,
-                Path::new("/proc"),
-                &disks.watched,
-                disks.device(but),
-            )
-        };
+        let (taken, proc) = (disks.taken(), running(Path::new("/proc")));
+        let also =
+            |frozen: &Frozen, but: &str| also_on(frozen, &proc, &disks.watched, disks.device(but));
         let recorded = Frozen {
             unrecorded: false,
             ..taken.clone()
@@ -433,7 +467,7 @@ mod tests {
         let unmeasured = Disks::in_bands(Some(NearlyFull), None);
         let third = unmeasured.device("/third");
         assert_eq!(
-            also_on(&taken, Path::new("/proc"), &unmeasured.watched, third),
+            also_on(&taken, &proc, &unmeasured.watched, third),
             vec![PathBuf::from("/second")],
             "a disk nothing has measured, which the writer has a file open on, isn't \
              among those it waits on, though its step holds the writer for it"

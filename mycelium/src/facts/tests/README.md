@@ -59,7 +59,10 @@ The tests of what a machine says of itself past those in
   a network under the private name or with no yes or no is left out
   alone, no more than 64 networks of 64 bytes are kept, and one
   past reading costs all of it; what is no map is told to the log
-  by its shape alone. What a machine declares is none declared
+  by its shape alone, and what is left out by which it was. A word
+  told by its shape spends no line a state unknown here is told
+  by, and accelerators read as none said tell of no kind left out
+  of them. What a machine declares is none declared
   where it holds the private name or lies more than 64 deep, so the
   record said again is read. A word this build knows is
   kept under each key, and a key kept as said that says null is not
@@ -68,6 +71,16 @@ The tests of what a machine says of itself past those in
   word as the value it is and such a map as the object itself; a
   state past reading is told to the log by itself; and a shape JSON
   has none of is refused.
+- `notes_what_it_reads_as_none.rs`: which keys of a record are
+  noted as said and read as none said. Each key the one reader
+  reads is noted where its word is one no reader of it takes or is
+  past reading, and under no word this build knows nor under null;
+  a word of named parts said in another map or as a list is noted,
+  and so is a key read without a part of it. What was noted before
+  a record is none of its keys, and a record says them to no
+  reader. The end of a machine's link takes them out and tells one
+  line of the machine: one in ten minutes, naming each key since
+  its last, and of no more than 64 machines at once.
 - `says_what_it_starts_under.rs`: what a machine says the harness
   its sessions start under was built from. A measure says the commit
   the build its profile names says and the second the profile was
