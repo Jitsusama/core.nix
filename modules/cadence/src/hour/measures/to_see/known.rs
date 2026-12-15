@@ -372,15 +372,17 @@ fn given(passed: &[Passed]) -> Vec<Given<'_>> {
 /// give a name ahead of what is none and then by their words
 /// ([`Given::order`]), the first few of them ([`OPENERS_NAMED`]) and
 /// then how many more there are and how many looks give those. The
-/// line is one form whether an opener leads or several tie, so among
-/// the few it names none is dropped for another's count, and one odd
-/// file among many neither hides what the rest give nor is taken for
-/// them: it is said after them, with its one. A later harness that
-/// writes two openers is seen by both, with a file of each to start
-/// from: the journal is what is left of the hour once the looks have
-/// gone. Past the few it names, which opener is named and which only
-/// counted can still move as a count moves by one; the one that
-/// gives way is counted, with the looks that give it.
+/// line is one form whether an opener leads or several tie. Where
+/// the looks give no more openers than it names, each is said with
+/// its count, so none is said one hour and gone the next as a count
+/// moves, and one odd file neither hides what the rest give nor is
+/// taken for them: it is said after them, with its one. A later
+/// harness that writes two openers is seen by both, with a file of
+/// each to start from: the journal is what is left of the hour once
+/// the looks have gone. Where they give more openers than it names,
+/// which are named and which only counted moves as a count moves by
+/// one, the last of those named among them; one that gives way is
+/// counted, with the looks that give it.
 ///
 /// That is as far as it holds, and no order of saying them holds
 /// further. A look's id, its opener and the session it is said to be
@@ -389,10 +391,11 @@ fn given(passed: &[Passed]) -> Vec<Given<'_>> {
 /// give an opener a harness gives with an id that sorts first, and
 /// be the look said beside it, so one file is enough to have a
 /// session of its choosing named as one to ask. And among openers as
-/// many give it can give names that sort ahead, so a harness's is
-/// among those only counted. The line is a warning nothing is counted
-/// by, a look it names a place to start, and a script is given each
-/// look whole.
+/// many give, any name it gives is said ahead of a harness's opener
+/// that is no name, and a name that sorts ahead is said ahead of a
+/// harness's name, so a harness's is among those only counted. The
+/// line is a warning nothing is counted by, a look it names a place
+/// to start, and a script is given each look whole.
 #[must_use]
 pub fn passed_over(list: &Path, passed: &[Passed]) -> Option<String> {
     let given = given(passed);

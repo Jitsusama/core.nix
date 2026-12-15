@@ -71,6 +71,22 @@ fn the_looks_passed_over_are_said_by_each_opener_they_give_the_most_given_first(
         None,
         "with no look passed over something was said of them"
     );
+    // Two looks of one id that give one opener: the first is the one
+    // whose session comes first, whatever the folder's order.
+    let same = |by: &str| passed("b", by, json!("press"));
+    for looks in [
+        [same("WRITER1"), same("GATE01")],
+        [same("GATE01"), same("WRITER1")],
+    ] {
+        assert_eq!(
+            said(&looks),
+            format!(
+                "2, all of them giving the name press as the opener, the first of them the \
+                 look b of GATE01{ENDS}"
+            ),
+            "of two looks of one id, the first wasn't the one whose session comes first"
+        );
+    }
 }
 
 #[test]
@@ -178,10 +194,29 @@ fn more_openers_than_the_line_names_are_counted_with_their_looks_and_each_kept_a
         "one opener more than the line names wasn't counted as the one, or as many \
          as it names counted some as left out"
     );
+    // A name that is empty is said as none, and so after a name.
+    assert_eq!(
+        said(&[
+            passed("a", "GATE01", json!("")),
+            passed("b", "GATE01", json!("z"))
+        ]),
+        format!(
+            "2, their files giving 2 openers: the name z, given by 1 of the looks, the \
+             look b of GATE01; an empty name, given by 1 of the looks, the look a of \
+             GATE01{ENDS}"
+        ),
+        "an empty name was said ahead of a name as many looks give"
+    );
+}
+
+/// The openers `passed` give, in the order their line says them,
+/// those only counted among them.
+fn order(passed: &[Passed]) -> Vec<String> {
+    given(passed).into_iter().map(|one| one.said).collect()
 }
 
 #[test]
-fn an_opener_past_those_named_gives_way_as_a_count_moves_and_is_still_counted() {
+fn past_three_openers_which_are_named_moves_with_a_count_and_the_one_left_out_is_counted() {
     // Four openers, the last three given by two looks each: the one
     // left out is counted as one opener, with its two looks.
     let looks = ["i", "h", "g", "f", "e", "d", "c", "b", "a"];
@@ -204,11 +239,21 @@ fn an_opener_past_those_named_gives_way_as_a_count_moves_and_is_still_counted() 
          its two looks"
     );
     // The limit, held so the line isn't taken for more: one look more
-    // of the opener left out names it and leaves another out. Which
-    // opener is named past the few can move as a count moves by one;
-    // the one that gives way is counted, with its looks.
+    // of the opener left out names it, and the third that was named
+    // is left out. With more openers than the line names, which are
+    // named moves as a count moves by one; the one that gives way is
+    // counted, with its looks, and the line doesn't say which it is.
     let mut moved = pairs.clone();
     moved.push(passed("0", "GATE01", json!("s")));
+    assert_eq!(
+        [order(&pairs), order(&moved)],
+        [
+            ["the name p", "the name q", "the name r", "the name s"],
+            ["the name p", "the name s", "the name q", "the name r"],
+        ],
+        "one look more of the opener left out didn't put it among those named and \
+         the third named last, where it is only counted"
+    );
     assert_eq!(
         said(&moved),
         format!(
@@ -216,9 +261,9 @@ fn an_opener_past_those_named_gives_way_as_a_count_moves_and_is_still_counted() 
              looks, the first of those the look 0 of GATE01; {next}; and 1 more opener, \
              given by 2 of the looks{ENDS}"
         ),
-        "one look more of an opener past those named didn't name it among the most \
-         given, or the opener that gave way wasn't counted with its looks: the limit \
-         the line's notes own up to moved, and they and good.md are to follow"
+        "one look more of the opener left out didn't name it among the most given, \
+         or the opener that gave way wasn't counted with its looks: the limit the \
+         line's notes own up to moved, and they and good.md are to follow"
     );
     // The openers left out and the looks that give them are two
     // counts: two openers here, three looks.
@@ -296,6 +341,27 @@ fn what_a_written_file_can_still_make_the_line_say_is_counted_and_no_more() {
         ),
         "an opener a written file put out of those named wasn't counted with the look \
          that gives it, or the limit the line's notes own up to moved"
+    );
+    // And where a harness's opener is no name, as a record is, any
+    // names as many looks give are said ahead of it, whatever they
+    // spell.
+    let written = |look: &str, name: &str| passed(look, "FORGER1", json!(name));
+    assert_eq!(
+        order(&[
+            passed("a", "GATE01", json!({"kind": "press"})),
+            written("b", "zz"),
+            written("c", "zy"),
+            written("d", "zx"),
+        ]),
+        [
+            "the name zx",
+            "the name zy",
+            "the name zz",
+            "a record and no name"
+        ],
+        "names a written file gives weren't said ahead of a harness's opener that is \
+         no name, as many looks giving each: the limit the line's notes own up to \
+         moved, and they and good.md are to follow"
     );
 }
 
