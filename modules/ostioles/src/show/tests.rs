@@ -301,6 +301,48 @@ fn a_window_that_took_the_show_and_hung_up_may_yet_show_it_so_no_other_is_tried(
     );
 }
 
+/// What a window answers a show it let go unheard, as one that is
+/// ending does: nothing of its moved.
+fn let_go() -> Value {
+    let words = "this window let the show of K7QF2M go unanswered";
+    json!({"error": {"code": "no-answer", "message": words}})
+}
+
+#[test]
+fn a_window_that_let_the_show_go_is_passed_over() {
+    let sockets = sockets("lets-go");
+    let _first = window(&sockets, 11, Does::Says(let_go()));
+    let _second = window(&sockets, 12, took(12));
+    let windows = [on(11, "B3QV1X"), on(12, "R8ZT4C")];
+
+    let said = shown(
+        &sockets,
+        &windows,
+        &json!({"ask": "show", "address": "K7QF2M"}),
+        WAITS,
+    );
+
+    assert_eq!(
+        window_of(&said),
+        "window:12",
+        "a window that moved nothing ended the show, and another would have taken it: {said}"
+    );
+}
+
+#[test]
+fn a_show_let_go_that_no_other_window_takes_is_refused_in_its_windows_words() {
+    let sockets = sockets("all-let-go");
+    let _first = window(&sockets, 11, Does::Says(let_go()));
+    let _second = window(&sockets, 12, Does::Ends);
+    let windows = [on(11, "B3QV1X"), on(12, "R8ZT4C")];
+    let asked = json!({"ask": "show", "address": "K7QF2M"});
+
+    let (said, of) = passing(&sockets, &windows, &asked, WAITS, &|_, _| true);
+
+    assert_eq!(said, let_go(), "what the window said is said back whole");
+    assert_eq!(of, Some(11), "the window asked is the one that said so");
+}
+
 #[test]
 fn with_every_window_gone_a_show_is_refused() {
     let sockets = sockets("every-gone");
