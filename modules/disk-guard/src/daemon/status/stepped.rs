@@ -101,10 +101,12 @@ fn heartbeat_of(written: &Path) -> Option<f64> {
 // nothing, the heartbeat's thread went out on that disk after it
 // or stamped the status all the while: a guard a silent disk kept
 // from every step read as at work for good. The step's own measure
-// is out as a pacer's beat is, so the heartbeat's beat asks the
-// other disk alone and writes nothing: at the measure a step makes
-// of a disk, at the one a pass's pacer asks whether its disk is
-// pressed by, and at a pass's look at the disks beside its own.
+// is out as a pacer's beat is, so the heartbeat's beat asks no
+// disk and writes nothing: at the measure a step makes of a disk,
+// at the one a pass's pacer asks whether its disk is pressed by,
+// and at a pass's look at the disks beside its own. Not the other
+// disk either: one disk answers to more than one path, so a beat
+// that asked the others went out on the disk that held the step.
 #[test]
 fn the_heartbeats_thread_writes_nothing_while_the_step_is_out_on_its_own_measure() {
     let pressed = |guard: &Guard| {
@@ -122,26 +124,38 @@ fn the_heartbeats_thread_writes_nothing_while_the_step_is_out_on_its_own_measure
         let giving = guard.gives_way(0.0, 1, Band::Healthy, Why::Upkeep);
         assert_eq!(giving.looks(), None, "a disk with room was given way to");
     };
-    let makes: [(&str, Makes); 3] = [
-        ("a step's measure of a disk", &measures_one),
-        ("a pacer's, of whether its disk is pressed", &pressed),
-        ("a pass's look at the disk beside its own", &looks),
+    let makes: [(&str, Makes, &str); 3] = [
+        ("a step's measure of a disk", &measures_one, "/one"),
+        (
+            "a pacer's, of whether its disk is pressed",
+            &pressed,
+            "/one",
+        ),
+        ("a pass's look at the disk beside its own", &looks, "/two"),
     ];
-    let (one, two) = (PathBuf::from("/one"), PathBuf::from("/two"));
-    for (which, makes) in makes {
+    for (which, makes, own) in makes {
         let (home, mut guard) = of_two_disks();
         guard.config.pacing.rest = Span(Duration::from_secs(20));
-        let ((mut asked, stamped), held) = stepped_through_a_beat(home.path(), &mut guard, makes);
-        asked.sort();
+        let ((asked, stamped), held) = stepped_through_a_beat(home.path(), &mut guard, makes);
+        let asked_after = Arc::new(Mutex::new(Vec::new()));
+        let asks = Arc::clone(&asked_after);
+        guard.measure_with(Arc::new(move |path| {
+            asks.lock().unwrap().push(path.to_owned());
+            Ok(room(60))
+        }));
         guard.beats()();
-        let after = heartbeat_of(&home.path().join("status.json")).is_some();
+        let after = (
+            std::mem::take(&mut *asked_after.lock().unwrap()),
+            heartbeat_of(&home.path().join("status.json")).is_some(),
+        );
+        let both = vec![PathBuf::from("/one"), PathBuf::from("/two")];
         assert_eq!(
             (asked, stamped, held, after),
-            (vec![one.clone(), two.clone()], Some(None), false, true),
+            (vec![PathBuf::from(own)], Some(None), false, (both, true)),
             "at {which}: the heartbeat's thread wrote a status while the step was out \
-             on its own measure, or asked the disk the step was out on, or left the \
-             other unasked; or the step was held as out once its measure answered, or \
-             a beat made then wrote no status"
+             on its own measure, or asked a disk then; or the step was held as out \
+             once its measure answered, or a beat made then left a disk unasked or \
+             wrote no status"
         );
     }
 }
@@ -173,15 +187,20 @@ fn a_guard_held_at_its_first_measure_stamps_no_status_the_last_guard_left() {
 // step goes out on one it doesn't say yet, at a guard's first step
 // and of a disk first watched: uncounted there, no line named the
 // disk that kept the guard from saying it at all. Its own
-// thread's measure is none it finds out.
+// thread's measure is none it finds out, and it goes out on none
+// while the step is.
 #[test]
 fn a_disk_the_step_is_out_on_is_named_whether_the_status_says_it_or_not() {
     let (_home, guard) = of_two_disks();
     let mut beaten = guard.beaten.lock().unwrap();
     let (unsaid, other) = (Path::new("/three"), Path::new("/four"));
+    let before = beaten.begins(other, 100.0, By::Heartbeat);
     beaten.begins(unsaid, 100.0, By::Step);
-    beaten.begins(other, 100.0, By::Heartbeat);
     beaten.begins(Path::new("/one"), 100.0, By::Step);
+    let went = (
+        before,
+        beaten.begins(Path::new("/two"), 100.0, By::Heartbeat),
+    );
     let found = [110.0, 140.0, 170.0].map(|now| beaten.asks(now, By::Heartbeat));
     let warns = crate::WARNING_LEVEL;
     let line = |path: &str| {
@@ -190,17 +209,58 @@ fn a_disk_the_step_is_out_on_is_named_whether_the_status_says_it_or_not() {
              does the guard's steps wait on it, and its status goes unstamped"
         )
     };
-    let asked = vec![PathBuf::from("/two")];
     assert_eq!(
-        found,
-        [
-            (asked.clone(), vec![]),
-            (asked.clone(), vec![line("/one"), line("/three")]),
-            (asked, vec![]),
-        ],
+        (went, found),
+        (
+            (true, false),
+            [
+                (vec![], vec![]),
+                (vec![], vec![line("/three"), line("/one")]),
+                (vec![], vec![]),
+            ]
+        ),
         "a disk the step is out on isn't named once, at the second beat to find it \
          so, where the status says it and where it doesn't; or a disk the \
-         heartbeat's own thread is out on is named, or one out is asked"
+         heartbeat's own thread is out on is named; or the heartbeat's thread asks \
+         a disk, or goes out on one, while the step is out"
+    );
+}
+
+// The step gives up no measure, so it goes out whoever else is:
+// behind the heartbeat's thread, first to a disk that won't
+// answer, it left no beat to count that disk out, and the guard
+// went silent with no line of which disk. The step says the
+// heartbeat's measure as it goes: once of that measure, and not of
+// one a pacer's beats have named.
+#[test]
+fn a_step_that_follows_the_heartbeat_out_says_its_measure_once() {
+    let (_home, guard) = of_two_disks();
+    let mut beaten = guard.beaten.lock().unwrap();
+    let (one, two) = (Path::new("/one"), Path::new("/two"));
+    let alone = beaten.steps(one, 90.0);
+    beaten.returned(one, By::Step);
+    beaten.begins(two, 100.0, By::Heartbeat);
+    let follows = beaten.steps(one, 103.0);
+    beaten.returned(one, By::Step);
+    let again = beaten.steps(two, 104.0);
+    beaten.returned(two, By::Step);
+    beaten.returned(two, By::Heartbeat);
+    beaten.begins(two, 200.0, By::Heartbeat);
+    let named = [210.0, 220.0].map(|now| beaten.asks(now, By::Step).1.len());
+    let after = beaten.steps(one, 230.0);
+    let warns = crate::WARNING_LEVEL;
+    let line = format!(
+        "{warns}disk-guard: /two hasn't answered the heartbeat's measure for 3 s, and \
+         the step now measures /one: while neither answers the guard does nothing, \
+         and its status goes unstamped"
+    );
+    assert_eq!(
+        (alone, follows, again, named, after),
+        (None, Some(line), None, [0, 1], None),
+        "a step that went out with nobody else out said a line; or one that went out \
+         behind the heartbeat's thread didn't say which disk that thread waits on and \
+         which it asks, or said it twice of one measure, or of one a pacer's second \
+         beat had named"
     );
 }
 

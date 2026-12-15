@@ -2236,8 +2236,9 @@ or launchd, and [`home.nix`][2] the account's.
   least each disk it watches had in use each day, thirty days of them
   by the day in UTC, in its state folder's `least.json`
   (`src/least.rs`): each place its status names is measured at each
-  heartbeat, but one another's measure is out on, which has no
-  reading at that beat, with its disk asked before the measure and
+  heartbeat, but one another's measure is out on, and each while
+  the step is out on a measure of its own, which have no reading
+  at that beat, with its disk asked before the measure and
   after, so
   the bytes of one disk are never kept as a day of another where a
   mount lands between them: no reading is kept at such a beat.
@@ -2660,12 +2661,12 @@ or launchd, and [`home.nix`][2] the account's.
   at work goes on, its pacer's beats stamping the status, and is
   journalled as it ends. Where the step's own thread is, in a
   pacer's beat, the guard clears nothing until the disk answers:
-  the heartbeat's thread measures the other disks and writes
+  the heartbeat's thread measures no disk and writes
   nothing, so the status goes unstamped and the desktop calls
   the guard silent, as it did while that measure held the
   status. A pass's own measures are told all the same. A measure
-  that unwinds is held as out no longer, for the beats of the
-  thread that is left, its own having ended with it. A beat
+  that unwinds is held as out no longer, for the beats made
+  after it. A beat
   stamps the status as it writes it, once its measures have
   answered, and each measure is taken with the forecasts counted
   down to it. The heartbeat's
@@ -2678,13 +2679,22 @@ or launchd, and [`home.nix`][2] the account's.
   disk as it works and each other at each look of a rest. Each
   of those measures is held as out too, as the step's: it waits
   there for a disk that won't answer, and while it does the
-  heartbeat's thread asks that disk of nothing, writes no
-  status, the one the last guard left at a first step among
-  them, and names the disk at its second beat to find it so,
-  whether the status says that disk yet or not. A thread heeds
-  only the other's measures, since it makes its own one after
-  another. It gives up no
+  heartbeat's thread asks no disk, since one disk answers to
+  more than one path and a measure is held by the path asked,
+  writes no status, the one the last guard left at a first step
+  among them, and names the disk at its second beat to find it
+  so, whether the status says that disk yet or not. A thread
+  heeds only the other's measures, since it makes its own one
+  after another. It gives up no
   measure: the guard does nothing more until the disk answers.
+  So where the heartbeat's thread is out first the step goes out
+  after it all the same, and says as it does, once of that
+  measure, which disk hasn't answered the heartbeat's thread and
+  which the step now asks: held there too, it leaves no beat to
+  say so. A step looks for the disk each folder lies on before
+  it measures any, held as out by nothing: a disk that answers
+  neither holds the step there, the heartbeat's thread goes out
+  on it after, and nothing names it.
   The lines that name a disk out and its answer are said with
   the status held, so that neither is said after the other's
   news; on a Mac the guard's standard error is a file on a disk

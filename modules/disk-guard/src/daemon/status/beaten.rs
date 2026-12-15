@@ -119,46 +119,76 @@ impl Beaten {
     /// is to be said of those it leaves: one the other thread's
     /// measure is out on still isn't asked again, since a second
     /// asked of a disk that won't answer holds its thread as well,
-    /// a pass's own among them. The others are measured all the
-    /// same, or one disk that won't answer left every disk's room
-    /// as old as its going out. Only the other's is heeded: a
-    /// thread makes its measures one after another, so none of its
-    /// own is out as its beat asks. A disk the step is out on that
-    /// the status doesn't say, as at a guard's first step and of a
-    /// disk first watched, is found out by the heartbeat's thread
-    /// all the same: left uncounted, nothing named the disk that
-    /// kept a guard from its first status.
+    /// a pass's own among them. A pacer's beat measures the others
+    /// all the same, or one disk that won't answer left every
+    /// disk's room as old as its going out. The heartbeat's thread
+    /// asks none while the step is out on any: a measure is held
+    /// by the path it asks, and one disk answers to more than one,
+    /// its row's and the store's on it, so asking the others it
+    /// went out on the disk that held the step, and no beat was
+    /// left to name it. It finds each of the step's out, whether
+    /// the status says its path or not, as at a guard's first step
+    /// and of a disk first watched: left uncounted, nothing named
+    /// the disk that kept a guard from its first status. Only the
+    /// other's is heeded: a thread makes its measures one after
+    /// another, so none of its own is out as its beat asks.
     pub(super) fn asks(&mut self, now: f64, by: By) -> (Vec<PathBuf>, Vec<String>) {
         let Beaten { status, out, .. } = self;
         let (mut asked, mut said) = (Vec::new(), Vec::new());
-        let rows = || status.iter().flat_map(|status| &status.filesystems);
-        for disk in rows() {
+        if by == By::Heartbeat && out.iter().any(|out| out.by == By::Step) {
+            let steps = out.iter_mut().filter(|out| out.by == By::Step);
+            said.extend(steps.filter_map(|out| out.unanswered(now)));
+            return (asked, said);
+        }
+        for disk in status.iter().flat_map(|status| &status.filesystems) {
             let others = |out: &&mut Out| out.by != by && out.path == disk.path;
             match out.iter_mut().find(others) {
                 Some(out) => said.extend(out.unanswered(now)),
                 None => asked.push(disk.path.clone()),
             }
         }
-        // The heartbeat's own on a disk watched no longer is out
-        // on no disk a beat leaves, and is said by none.
-        let steps = |out: &&mut Out| out.by == By::Step && by == By::Heartbeat;
-        let unsaid = |out: &&mut Out| rows().all(|row| row.path != out.path);
-        for out in out.iter_mut().filter(steps).filter(unsaid) {
-            said.extend(out.unanswered(now));
-        }
         (asked, said)
     }
 
     /// Holds the disk at `path` as out from `now`, and answers
     /// whether the beat is to measure it: not where the other
-    /// thread's measure of it went out since this one asked. A beat
-    /// of a pass's pacer is made `by` the step, on its own thread.
+    /// thread's measure of it went out since this one asked, nor,
+    /// for the heartbeat's thread, where the step went out on any.
+    /// A beat of a pass's pacer is made `by` the step, on its own
+    /// thread.
     pub(super) fn begins(&mut self, path: &Path, now: f64, by: By) -> bool {
-        let out = self.out.iter().any(|out| out.by != by && out.path == path);
+        let others = |out: &Out| out.by != by && (by == By::Heartbeat || out.path == path);
+        let out = self.out.iter().any(others);
         if !out {
             self.out.push(Out::asked(path, now, by));
         }
         !out
+    }
+
+    /// Holds the step's own measure of the disk at `path` as out
+    /// from `now`, and answers what is said where the heartbeat's
+    /// thread is out on a measure no line has named. The step goes
+    /// out whoever else is, as it gives up no measure, and where
+    /// its disk won't answer either no beat is left to name one:
+    /// the heartbeat's thread, first to a silent disk, was
+    /// followed out by the step, and the guard went silent with no
+    /// line of which disk. Said by the step as it goes, once of
+    /// that measure, which then says its answer; two that met for
+    /// an instant say it of a disk that answers.
+    pub(super) fn steps(&mut self, path: &Path, now: f64) -> Option<String> {
+        let unnamed = |out: &&mut Out| out.by == By::Heartbeat && out.found < 2;
+        let said = self.out.iter_mut().find(unnamed).map(|other| {
+            other.found = 2;
+            let (silent, lasted) = (other.path.display(), span(now - other.since));
+            format!(
+                "{WARNING_LEVEL}disk-guard: {silent} hasn't answered the heartbeat's \
+                 measure for {lasted}, and the step now measures {}: while neither \
+                 answers the guard does nothing, and its status goes unstamped",
+                path.display()
+            )
+        });
+        self.out.push(Out::asked(path, now, By::Step));
+        said
     }
 
     /// Says nothing more of the disk at `path`, watched no longer, so
@@ -263,8 +293,8 @@ impl Drop for Asked<'_> {
 /// beginning, through its pass and for whoever it answers: held as
 /// out for as long as the disk is asked, as a pacer's beat is. A
 /// step waits on its measure with nothing else to do, so while one
-/// is out the heartbeat's thread writes no status, leaves that disk
-/// unasked and names it at its second beat to find it so. Held as
+/// is out the heartbeat's thread writes no status, asks no disk
+/// and names that one at its second beat to find it so. Held as
 /// out by nothing, a guard a silent disk kept at its own measure
 /// was stamped as at work for good, and no line said which disk:
 /// the commonest way to be held, since a guard with no pass at
@@ -274,7 +304,9 @@ pub(in crate::daemon) fn stepping(beaten: &Arc<Mutex<Beaten>>, measure: &Measure
     let (beaten, measure) = (Arc::clone(beaten), Arc::clone(measure));
     Arc::new(move |path| {
         let held = || beaten.lock().unwrap_or_else(PoisonError::into_inner);
-        held().out.push(Out::asked(path, wall_now(), By::Step));
+        if let Some(follows) = held().steps(path, wall_now()) {
+            say!("{follows}");
+        }
         let _unwound = Asked(&beaten, path, By::Step);
         let found = measure(path);
         let (mut beaten, now) = (held(), wall_now());
@@ -427,30 +459,49 @@ mod tests {
     // A beat lists its disks at once and goes out on each in turn,
     // so another's measure may go out on one in between: asked all
     // the same, one silent disk held both threads, and the first to
-    // answer took the other's place among those out.
+    // answer took the other's place among those out. Each thread's
+    // beat, with the other's gone out on the second disk since. The
+    // heartbeat's is held as out by hand: its thread goes out on
+    // none while the step is out, and a case's one way into a beat
+    // is its measure, which the step is out at.
     #[test]
     fn a_beat_leaves_a_disk_anothers_measure_went_out_on_since_it_asked() {
-        let (_home, mut guard) = of_two_disks();
-        let beaten = Arc::clone(&guard.beaten);
-        let asked = Arc::new(Mutex::new(Vec::new()));
-        let (held, asks) = (Arc::clone(&beaten), Arc::clone(&asked));
-        guard.measure_with(Arc::new(move |path| {
-            asks.lock().unwrap().push(path.to_owned());
-            let mut held = held.lock().unwrap();
-            held.begins(Path::new("/two"), 0.0, By::Heartbeat);
-            Ok(room(60))
-        }));
-        guard.beating()();
-        let mut beaten = beaten.lock().unwrap();
-        let status = beaten.status.clone().unwrap();
-        let rooms: Vec<_> = status.filesystems.iter().map(|row| row.free).collect();
-        let out = !beaten.begins(Path::new("/two"), 1.0, By::Step);
-        assert_eq!(
-            (std::mem::take(&mut *asked.lock().unwrap()), rooms, out),
-            (vec![PathBuf::from("/one")], vec![60, 50], true),
-            "a beat measured a disk another went out on once it had asked, or didn't \
-             measure the one before it, or held the other's disk as out no longer"
-        );
+        type GoesOut = fn(&mut Beaten);
+        let goes_out: [(By, GoesOut); 2] = [
+            (By::Step, |held| {
+                let two = Out::asked(Path::new("/two"), 0.0, By::Heartbeat);
+                held.out.push(two);
+            }),
+            (By::Heartbeat, |held| {
+                held.begins(Path::new("/two"), 0.0, By::Step);
+            }),
+        ];
+        for (by, others) in goes_out {
+            let (_home, mut guard) = of_two_disks();
+            let beaten = Arc::clone(&guard.beaten);
+            let asked = Arc::new(Mutex::new(Vec::new()));
+            let (held, asks) = (Arc::clone(&beaten), Arc::clone(&asked));
+            guard.measure_with(Arc::new(move |path| {
+                asks.lock().unwrap().push(path.to_owned());
+                others(&mut held.lock().unwrap());
+                Ok(room(60))
+            }));
+            match by {
+                By::Step => guard.beating()(),
+                By::Heartbeat => guard.beats()(),
+            }
+            let mut beaten = beaten.lock().unwrap();
+            let status = beaten.status.clone().unwrap();
+            let rooms: Vec<_> = status.filesystems.iter().map(|row| row.free).collect();
+            let out = !beaten.begins(Path::new("/two"), 1.0, by);
+            assert_eq!(
+                (std::mem::take(&mut *asked.lock().unwrap()), rooms, out),
+                (vec![PathBuf::from("/one")], vec![60, 50], true),
+                "a beat made by {by:?} measured a disk the other went out on once it \
+                 had asked, or didn't measure the one before it, or held the other's \
+                 disk as out no longer"
+            );
+        }
     }
 
     // The heartbeat's thread stamps the status so that a guard at
@@ -458,9 +509,11 @@ mod tests {
     // the guard clears nothing: stamped all the while, a guard one
     // silent disk held for a day read as at work, where the desktop
     // called it silent while that measure held the status. It
-    // measures the disks no measure is out on all the same, once
-    // each, where a place won't say which disk it is on as well:
-    // the case's places are on no disk, which it holds itself to.
+    // measures no disk then, where a pacer's beat measures the
+    // disks the heartbeat's thread isn't out on all the same; and
+    // each once with nothing out, where a place won't say which
+    // disk it is on as well: the case's places are on no disk,
+    // which it holds itself to.
     #[test]
     fn the_heartbeats_thread_writes_nothing_while_the_steps_own_is_out_on_a_measure() {
         let (home, mut guard) = of_two_disks();
@@ -492,15 +545,16 @@ mod tests {
         assert_eq!(
             (within, std::mem::take(&mut *asked.lock().unwrap()), unsaid),
             (
-                vec![(vec![two.clone()], false), (vec![two.clone()], true)],
+                vec![(vec![], false), (vec![two.clone()], true)],
                 vec![one, two],
                 true
             ),
-            "the heartbeat's thread wrote a status while the step's own was out on a \
-             measure, or a pacer's beat wrote none while the heartbeat's was; or one \
-             measured the disk that was out, or another more than once or not at all; or the \
-             case's place says which disk it is on, and so proves nothing of one \
-             that won't"
+            "the heartbeat's thread wrote a status, or measured a disk, while the \
+             step's own was out on a measure; or a pacer's beat wrote none while the \
+             heartbeat's was, or measured the disk that was out or not the other; or \
+             a beat with nothing out measured a disk more than once or not at all; \
+             or the case's place says which disk it is on, and so proves nothing of \
+             one that won't"
         );
     }
 

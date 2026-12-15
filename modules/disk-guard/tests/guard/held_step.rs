@@ -10,7 +10,7 @@ use disk_guard::daemon::Guard;
 use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 
 /// Set in the process whose lines a case reads, to the case's name.
 const SAYING: &str = "DISK_GUARD_TEST_HELD_STEP_SAYS";
@@ -95,16 +95,19 @@ fn held_at_a_step(case: &str, stepped: bool) {
         .filter(|line| line.contains(" answered a measure ") || line.contains(" its measure "))
         .collect();
     let warns = disk_guard::WARNING_LEVEL;
+    let disk = status["filesystems"][0]["path"]
+        .as_str()
+        .unwrap_or_default();
     let waits = "; until it does the guard's steps wait on it, and its status goes unstamped";
     assert!(
         said.len() == 2
-            && said[0].starts_with(&format!("{warns}disk-guard: "))
-            && said[0].contains(" hasn't answered a measure for ")
+            && said[0].starts_with(&format!(
+                "{warns}disk-guard: {disk} hasn't answered a measure for "
+            ))
             && said[0].ends_with(waits)
-            && said[1].starts_with("disk-guard: ")
-            && said[1].contains(" answered its measure after "),
+            && said[1].starts_with(&format!("disk-guard: {disk} answered its measure after ")),
         "two heartbeats made while the step was out on its own measure didn't say \
-         once, as a warning, which disk hadn't answered and what waits on it, with \
+         once, as a warning, that {disk} hadn't answered and what waits on it, with \
          one line after as it did: {said:?}"
     );
 }
@@ -182,4 +185,79 @@ fn a_pass_held_at_a_measure_of_its_disk_goes_unstamped() {
 fn a_first_step_held_at_its_measure_stamps_nothing_and_names_the_disk() {
     let name = "held_step::a_first_step_held_at_its_measure_stamps_nothing_and_names_the_disk";
     held_at_a_step(name, false);
+}
+
+/// The thread a case makes the heartbeat's beat on, by its name.
+const BEATS: &str = "held-step-heartbeat";
+
+// The step gives up no measure, so where the heartbeat's thread is
+// first to a disk that won't answer the step goes out on it after,
+// and no beat is left to count the disk out: the guard went silent
+// with no line of which disk. The step says so as it goes. The
+// heartbeat's beat is made on a thread of its own and held at its
+// measure until the step has made its own, by words passed between
+// the two: no clock orders them.
+#[test]
+fn a_step_that_follows_the_heartbeat_out_names_the_disk_as_it_goes() {
+    let name = "held_step::a_step_that_follows_the_heartbeat_out_names_the_disk_as_it_goes";
+    let (home, start) = (Home::new(), wall());
+    let (mut guard, _) = watching(&home);
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let (goes, went) = mpsc::channel();
+    let (answers, answered) = mpsc::channel::<()>();
+    let (out, until) = (Mutex::new(goes.clone()), Mutex::new(answered));
+    guard.measure_with(Arc::new(move |_| {
+        if std::thread::current().name() == Some(BEATS) {
+            // Held until the step is over, and at no measure after.
+            out.lock().unwrap().send(true).unwrap();
+            until.lock().unwrap().recv().ok();
+        }
+        Ok(room(12))
+    }));
+    let mut beat = guard.beats();
+    let beating = std::thread::Builder::new()
+        .name(BEATS.to_owned())
+        .spawn(move || {
+            beat();
+            // For a beat that made no measure, so the case ends.
+            goes.send(false).unwrap();
+        })
+        .unwrap();
+    let out_first = went.recv().unwrap();
+    guard.step(&after(start, 5.0), &CALM).unwrap();
+    answers.send(()).unwrap();
+    drop(answers);
+    beating.join().unwrap();
+    let status = home.status();
+    assert_eq!(
+        (out_first, held(&status).0),
+        (true, Some(room(12).free)),
+        "the heartbeat's beat measured no disk; or the step that followed it out, \
+         or the beat once it was answered, wrote no status with what was read: {status}"
+    );
+    if std::env::var(SAYING).is_ok_and(|asked| asked == name) {
+        return;
+    }
+    let said = crate::said_in(name, SAYING, name);
+    let said: Vec<_> = (said.lines())
+        .filter(|line| line.contains(" hasn't answered ") || line.contains(" its measure "))
+        .collect();
+    let warns = disk_guard::WARNING_LEVEL;
+    let disk = status["filesystems"][0]["path"]
+        .as_str()
+        .unwrap_or_default();
+    let follows = format!("{warns}disk-guard: {disk} hasn't answered the heartbeat's measure for ");
+    let goes_on = format!(
+        ", and the step now measures {disk}: while neither answers the guard does \
+         nothing, and its status goes unstamped"
+    );
+    assert!(
+        said.len() == 2
+            && said[0].starts_with(&follows)
+            && said[0].ends_with(&goes_on)
+            && said[1].starts_with(&format!("disk-guard: {disk} answered its measure after ")),
+        "a step that went out on {disk} behind the heartbeat's thread didn't say once, \
+         as a warning, that the disk hadn't answered that thread and that the step \
+         asks it too, with one line after as the heartbeat's measure answered: {said:?}"
+    );
 }

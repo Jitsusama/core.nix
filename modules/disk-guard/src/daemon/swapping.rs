@@ -85,6 +85,10 @@ impl Guard {
             crate::written::Keeper::new(self.state().to_owned(), self.processes.clone(), block)
         });
         Box::new(move || {
+            // What a beat that unwound read is no reading of this
+            // one's: left, the place's older reading was found
+            // first and kept as this beat's day.
+            (read.lock().unwrap_or_else(PoisonError::into_inner)).clear();
             beat();
             // A place is asked which disk it is on with the status let
             // go, about the beat's own measure of it. One that won't
