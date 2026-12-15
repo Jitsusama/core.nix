@@ -12,6 +12,8 @@
   rested on names the place its step leads to, to be watched ahead of the step, by Return or
   by l where its Return is an act of its own, and that place is watched beside the steps', once; of
   the places held lately the one let go is never one watched now, and one only watched ahead
-  before one stepped into; and
+  before one stepped into; the collections that hold a place of the launcher's are named
+  once each, and of the rows made lines for want of one those it now holds are named by
+  place; and
   every step the seam's own rows serve is one of the three
 ''
