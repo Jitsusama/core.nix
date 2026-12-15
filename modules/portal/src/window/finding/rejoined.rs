@@ -151,8 +151,8 @@ pub(in crate::window) struct Rejoins {
     made: Instant,
     /// The buffer a turn from a session that ended was opening as
     /// its node didn't answer, and when it is asked for again; none
-    /// while such an ask is out.
-    held: Option<(Cell, Instant)>,
+    /// while an ask for a buffer is out, whoever sent it.
+    stalled: Option<(Cell, Instant)>,
 }
 
 impl Default for Rejoins {
@@ -165,7 +165,7 @@ impl Default for Rejoins {
             closed: None,
             begun: Vec::new(),
             made: Instant::now(),
-            held: None,
+            stalled: None,
         }
     }
 }
@@ -233,9 +233,16 @@ impl Rejoins {
     /// When the window is to be woken to look at its wait, or to
     /// ask again for the buffer of a turn held, while it has one.
     pub(in crate::window) fn wakes(&self) -> Option<Instant> {
-        let held = self.held.as_ref().map(|(_, next)| *next);
+        let stalled = self.stalled.as_ref().map(|(_, next)| *next);
         let waits = self.waited.as_ref().map(|waited| waited.next);
-        waits.into_iter().chain(held).min()
+        waits.into_iter().chain(stalled).min()
+    }
+
+    /// Lets go of a turn held, as a buffer is asked for or the one
+    /// it opens is answered for: it asks for its own no more until
+    /// it is held again, so one ask is out at a time.
+    pub(in crate::window) fn lets_go(&mut self) {
+        self.stalled = None;
     }
 }
 
@@ -412,41 +419,50 @@ impl<Out: Write> Window<Out> {
     /// Holds a turn from a session that ended at the buffer `cell`,
     /// which it was opening as the node didn't answer: the line
     /// says so, that it is opening still and what Escape does, then
-    /// `why` as the failure had it, and the buffer is asked for
-    /// again a second on. Whether it was held: with no turn under
-    /// way nothing rides on the open, and he asks again himself. A
-    /// node that stopped answering as a window turned had each
-    /// buffer struck as refused, and the window closed with them
-    /// all (read in the source, 2026-12-15).
-    pub(super) fn holds_the_turn(&mut self, cell: &Cell, why: &[&str]) -> bool {
+    /// what `silent`, the node's failure to answer, says beyond
+    /// that and why, and the buffer is asked for again a second on.
+    /// Whether it was held: with no turn under way nothing rides on
+    /// the open, and he asks again himself. A node that stopped
+    /// answering as a window turned had each buffer struck as
+    /// refused, and the window closed with them all (read in the
+    /// source, 2026-12-15).
+    pub(super) fn holds_the_turn(&mut self, cell: &Cell, silent: &Failure) -> bool {
         if self.gone.is_none() {
             return false;
         }
+        let said = silent.json(false);
+        let what = said["what"].as_str().unwrap_or_default();
+        // The line says once that the node isn't answering.
+        let rest = what.strip_prefix(SILENT).map_or(what, str::trim_start);
         let opening = format!("opening {}", cut(&cell.name, NAMED));
-        let held = [SILENT, opening.as_str(), self.esc()];
-        self.modes.stand(&[&held[..], why].concat());
+        let parts = [
+            Some(SILENT),
+            Some(opening.as_str()),
+            Some(self.esc()),
+            Some(rest).filter(|rest| !rest.is_empty()),
+            said["why"].as_str(),
+        ];
+        let parts: Vec<&str> = parts.into_iter().flatten().collect();
+        self.modes.stand(&parts);
         self.opening = Some(cell.address.clone());
-        self.rejoins.held = Some((cell.clone(), Instant::now() + APART));
+        self.rejoins.stalled = Some((cell.clone(), Instant::now() + APART));
         true
     }
 
     /// Asks again, woken at `at`, for the buffer a held turn was
     /// opening, once its second has passed, and no more until that
-    /// ask is answered. A turn he left by Escape, or one an ask
-    /// from outside took for another cell, is held no longer.
+    /// ask is answered. A turn whose buffer was asked or answered
+    /// for since is held no longer ([`Rejoins::lets_go`]), and one
+    /// he left by Escape has closed its window.
     fn asks_a_held_turn_again(&mut self, at: Instant) {
-        let Some((cell, next)) = self.rejoins.held.take() else {
+        let Some((cell, next)) = self.rejoins.stalled.take() else {
             return;
         };
-        let opens = self.opening.as_deref() == Some(cell.address.as_str());
-        if self.gone.is_none() || !opens {
-            return;
-        }
         if at < next {
-            self.rejoins.held = Some((cell, next));
+            self.rejoins.stalled = Some((cell, next));
         } else {
-            // A thread that has gone answers nothing, and the turn
-            // then stands as under a node that is silent.
+            // A thread that has gone answers nothing: the turn then
+            // stands, asked for no more, until he leaves by Escape.
             let _ = self.asks.send(Asked::Join(cell));
         }
     }

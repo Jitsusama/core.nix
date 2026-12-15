@@ -14,7 +14,7 @@ use std::io::{self, Write};
 use std::time::Instant;
 
 use serde_json::Value;
-use terminal_kit::Exit;
+use terminal_kit::Failure;
 use terminal_kit::layout::{cut, width};
 
 use super::super::Window;
@@ -71,52 +71,60 @@ impl<Out: Write> Window<Out> {
             Answered::Held(started, holder) => self.held_by(&started, holder.as_deref()),
             Answered::Places(typed, back, found) => self.modes.places_found(&typed, back, found),
             Answered::Fit(typed, found) => self.modes.places_fit(&typed, found),
-            Answered::Silent(cell, silent) => self.answered(Answered::Words(cell, Err(silent)))?,
-            Answered::Words(cell, words) => {
-                if self.opening.as_deref() != Some(&cell.address) {
-                    // No cell he asked for: the one shown, where
-                    // its session is waited for (rejoined.rs).
-                    return self.joins_again(&cell, words);
-                }
-                self.opening = None;
-                self.modes.answered(Instant::now());
-                match words {
-                    Ok(words) => self.swap(*cell, &words)?,
-                    Err(failure) => {
-                        // What stopped it and why are the failure's
-                        // own, and a narrow line says the first part
-                        // alone: so where the failure's runs long, as
-                        // one that names a socket does, a short part
-                        // goes before it.
-                        let said = failure.json(false);
-                        let what = said["what"].as_str().unwrap_or_default();
-                        let short = format!("can't open {}", cut(&cell.name, NAMED));
-                        let fits = !what.is_empty() && width(what) <= SHORT;
-                        let parts: Vec<&str> = [
-                            (!fits).then_some(short.as_str()),
-                            Some(what).filter(|what| !what.is_empty()),
-                            said["why"].as_str(),
-                        ]
-                        .into_iter()
-                        .flatten()
-                        .collect();
-                        // No word from the node is no refusal: a
-                        // turn is held on this buffer for it.
-                        let silent = failure.exit == Exit::Unavailable;
-                        let why = &parts[usize::from(!fits)..];
-                        if silent && self.holds_the_turn(&cell, why) {
-                            return Ok(());
-                        }
-                        self.modes.stand(&parts);
-                        self.sees_gone(&cell.address, &failure);
-                        self.pass(&cell.address);
-                        // A window that was turning from a session
-                        // that ended has its other buffers still.
-                        self.turns_on(&cell.address, &parts);
-                    }
-                }
-            }
+            Answered::Silent(cell, silent) => self.joined_by(*cell, Err(silent), true)?,
+            Answered::Words(cell, words) => self.joined_by(*cell, words, false)?,
         }
+        Ok(())
+    }
+
+    /// Takes how the node says `cell` is joined: its `words`, or why
+    /// nothing joins it, or why no word came of it where the node
+    /// was `silent`, which is no answer about the cell.
+    fn joined_by(
+        &mut self,
+        cell: Cell,
+        words: Result<Vec<String>, Failure>,
+        silent: bool,
+    ) -> io::Result<()> {
+        if self.opening.as_deref() != Some(&cell.address) {
+            // No cell he asked for: the one shown, where its
+            // session is waited for (rejoined.rs).
+            return self.joins_again(&cell, words);
+        }
+        self.opening = None;
+        self.rejoins.lets_go();
+        self.modes.answered(Instant::now());
+        let failure = match words {
+            Ok(words) => return self.swap(cell, &words),
+            Err(failure) => failure,
+        };
+        // No word from the node is no refusal: a turn is held on
+        // this buffer for it.
+        if silent && self.holds_the_turn(&cell, &failure) {
+            return Ok(());
+        }
+        // What stopped it and why are the failure's own, and a
+        // narrow line says the first part alone: so where the
+        // failure's runs long, as one that names a socket does, a
+        // short part goes before it.
+        let said = failure.json(false);
+        let what = said["what"].as_str().unwrap_or_default();
+        let short = format!("can't open {}", cut(&cell.name, NAMED));
+        let fits = !what.is_empty() && width(what) <= SHORT;
+        let parts: Vec<&str> = [
+            (!fits).then_some(short.as_str()),
+            Some(what).filter(|what| !what.is_empty()),
+            said["why"].as_str(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        self.modes.stand(&parts);
+        self.sees_gone(&cell.address, &failure);
+        self.pass(&cell.address);
+        // A window that was turning from a session that ended has
+        // its other buffers still.
+        self.turns_on(&cell.address, &parts);
         Ok(())
     }
 
