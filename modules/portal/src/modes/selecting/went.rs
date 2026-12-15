@@ -181,10 +181,10 @@ mod tests {
     fn a_key_pressed_for_a_selection_he_has_not_seen_go_types_nothing() {
         let (quiet, gave) = (TermMode::empty(), [Does::Scroll(Move::Bottom)]);
         for (typed, said) in [
-            (letter('o'), "o not here"),
-            (letter('O'), "O not here"),
-            (key(KeyCode::Enter, NONE), "Return not here"),
-            (key(KeyCode::Insert, NONE), "Insert not here"),
+            (letter('o'), "o once more"),
+            (letter('O'), "O once more"),
+            (key(KeyCode::Enter, NONE), "Return once more"),
+            (key(KeyCode::Insert, NONE), "Insert once more"),
         ] {
             let (mut modes, went) = gone();
             // No frame has been drawn since it went.
@@ -218,9 +218,9 @@ mod tests {
     fn a_put_pressed_for_a_selection_he_has_not_seen_go_puts_nothing() {
         let quiet = TermMode::empty();
         for (put, said) in [
-            (letter('p'), "p not here"),
-            (letter('P'), "P not here"),
-            (key(KeyCode::Char('v'), CONTROL), "Ctrl+v not here"),
+            (letter('p'), "p once more"),
+            (letter('P'), "P once more"),
+            (key(KeyCode::Char('v'), CONTROL), "Ctrl+v once more"),
         ] {
             let (mut modes, took) = shown();
             let soon = took + Duration::from_millis(400);
@@ -255,7 +255,7 @@ mod tests {
         let typed = [letter('g'), letter('i')].map(|key| modes.take(&key, quiet, soon));
         assert_eq!(typed, [vec![], vec![]], "g i typed");
         assert_eq!(modes.mode, Mode::Normal, "g i got the keys");
-        assert_eq!(noted(&modes), ["g i not here", WHY], "what g i says");
+        assert_eq!(noted(&modes), ["g i once more", WHY], "what g i says");
     }
 
     /// No key of his ends it: one that moves the cursor moves it,
@@ -394,10 +394,10 @@ mod tests {
             assert_eq!(did, [], "{typed} of g I o");
         }
         assert_eq!(modes.mode, Mode::Normal, "g I got the keys");
-        assert_eq!(noted(&modes), ["o not here", WHY], "g outlived its I");
+        assert_eq!(noted(&modes), ["o once more", WHY], "g outlived its I");
         modes.stand_on_the_counts(&["2 need you"]);
         modes.take(&letter('o'), quiet, went);
         modes.counted();
-        assert_eq!(noted(&modes), ["o not here", WHY], "it went as a count");
+        assert_eq!(noted(&modes), ["o once more", WHY], "it went as a count");
     }
 }

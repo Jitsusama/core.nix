@@ -365,7 +365,7 @@ fn a_key_for_a_selection_the_screen_ended_types_once_his_terminal_took_a_frame_o
     let long = Instant::now() + Duration::from_secs(9);
     opened.pressed_at(KeyCode::Char('o'), long);
     assert!(in_normal(&opened), "o typed for a frame not yet taken");
-    let spent = "o not here \u{b7} the screen changed under what was selected";
+    let spent = "o once more \u{b7} the screen changed under what was selected";
     assert_eq!(under(&opened), spent, "o wasn't named beside why");
     // It takes the frame, and he has read it well before the next.
     opened.window.hear(Told::Took(Ok(()))).expect("it hears");
