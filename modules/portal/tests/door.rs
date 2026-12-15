@@ -383,14 +383,42 @@ fn a_portal_still_waiting_for_its_cell_says_in_its_record_which_it_is_opening() 
     let (_portal, _node, _home, runtime) = waiting_for_the_gate();
     // Its record says so before its door is there.
     let _door = door_of_one_that_waits(&runtime);
-    let sockets = std::fs::read_dir(runtime.join("portal/windows")).ok();
-    let socket = sockets.and_then(|mut sockets| sockets.next()?.ok());
-    let socket = socket.expect("a socket of the portal's own").path();
-    let mut caller = daemon_client::Client::connect(&socket);
+    let mut caller = daemon_client::Client::connect(&socket_of_the_one(&runtime));
     let listed = caller.ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
     let said = &listed["records"][0];
     assert_eq!(said["opening"], "GATE01", "the cell it waits for: {said}");
     assert_eq!(said["shows"], Value::Null, "it shows no cell yet: {said}");
+}
+
+// What a waiting portal's door answers its socket answers too, by
+// a thread of its own: no case asked it there, so one handed the
+// wait's thread again would have held a launcher's row and passed.
+#[test]
+fn a_portal_still_waiting_for_its_cell_answers_a_show_at_its_socket_as_at_its_door() {
+    // A Mac's window refuses every show at its socket.
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    let (_portal, _node, _home, runtime) = waiting_for_the_gate();
+    let _door = door_of_one_that_waits(&runtime);
+    let socket = socket_of_the_one(&runtime);
+    let mut caller = Asker::started(&socket, &runtime, &Whose::His);
+    let asked = Timed::start().short_of(portal::door::PATIENCE);
+    let gate = caller.asks(&json!({"id": 2, "ask": "show", "address": "GATE01"}));
+    let state = &gate["shown"]["state"];
+    assert_eq!(*state, "opening", "the cell it waits for: {gate}");
+    let mirror = caller.asks(&show_the_mirror());
+    let code = &mirror["error"]["code"];
+    assert_eq!(*code, "no-answer", "a cell it doesn't wait for: {mirror}");
+    let held = asked.said(TWO_ASKS);
+    assert!(asked.within(TWO_ASKS), "a caller was held: the two {held}");
+}
+
+/// The socket the one portal under `runtime` serves at.
+fn socket_of_the_one(runtime: &Path) -> PathBuf {
+    let sockets = std::fs::read_dir(runtime.join("portal/windows")).ok();
+    let socket = sockets.and_then(|mut sockets| sockets.next()?.ok());
+    socket.expect("a socket of the portal's own").path()
 }
 
 /// A portal begun to wait for the gate, against a node standing in
