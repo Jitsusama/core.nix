@@ -4,7 +4,7 @@
  * say what was laid.
  */
 
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { packScratch } from "../../lib/internal/carry/scratch-packed.ts";
@@ -99,12 +99,11 @@ describe("pi-carry arriving with an archive of its quest's scratch", () => {
 		expect(arrived.stderr).not.toContain("scratch");
 	}, 60_000);
 
-	it("arrives whole and says the scratch wasn't laid where the archive named never came", async () => {
+	it("arrives whole and says the scratch wasn't laid where the archive that came doesn't hold up", async () => {
 		const cache = folder(made, "cache");
 		const scratch = await carriedWithScratch(cache);
 		const handover = join(scratch, "handover", thisMachine());
-		// A node from before archives crossed sends none.
-		rmSync(join(handover, ARCHIVE));
+		writeFileSync(join(handover, ARCHIVE), "no archive\n");
 
 		const arrived = await arriving(cache);
 
@@ -113,14 +112,12 @@ describe("pi-carry arriving with an archive of its quest's scratch", () => {
 			readFileSync(join(scratch, "arrivals", `${SESSION}.json`), "utf8"),
 		);
 		expect(record.whole, "the arrival ended whole").toBe(true);
-		expect(record.scratch).toEqual({
-			laid: false,
-			files: 0,
-			bytes: 0,
-			stayed: [{ path: ARCHIVE, why: "the archive isn't here" }],
-		});
-		expect(arrived.stderr).toContain(
-			`pi-carry: its quest's scratch wasn't laid whole: ${ARCHIVE} (the archive isn't here)\n`,
+		expect(record.scratch).toMatchObject({ laid: false, files: 0, bytes: 0 });
+		expect(arrived.stderr).toMatch(
+			new RegExp(
+				`^pi-carry: its quest's scratch wasn't laid whole: ${ARCHIVE} \\(entry 1 of the archive can't be laid .*\\); what wasn't laid is on ${thisMachine()} while that machine stands$`,
+				"m",
+			),
 		);
 		expect(existsSync(join(scratch, "labs")), "laid").toBe(false);
 	}, 60_000);

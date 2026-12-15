@@ -4,6 +4,7 @@
  * write themselves: what the harness packs, and what it never would.
  */
 
+import { execFileSync } from "node:child_process";
 import {
 	existsSync,
 	lstatSync,
@@ -161,6 +162,13 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 		["is build output", "labs/node_modules/x/index.js", /build output/],
 		["is the harness's own", "handover/skiff/x.done.json", /the harness keeps/],
 		["is the harness's own outbox", "outbox.from-skiff/x", /the harness keeps/],
+		[
+			"is the harness's own in another case",
+			"Handover/skiff/x.done.json",
+			/the harness keeps/,
+		],
+		["is the temporary folder in another case", "TMP/x", /temporary folder/],
+		["is named for a secret", "labs/server.pem", /named for a secret/],
 	])("ends at a path that %s", (_, path, why) => {
 		const outside = folder(made, "outside");
 		const { scratch, said } = laidOf([{ path, holds: "x\n" }]);
@@ -200,6 +208,9 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 		expect(
 			laidOf([{ path: "short.txt", holds: "x", says: 4096 }]).said,
 		).toMatchObject({ files: 0, ...notLaid(/it ends inside a file/) });
+		expect(
+			laidOf([{ path: "labs", type: "5", holds: "x" }]).said,
+		).toMatchObject({ files: 0, ...notLaid(/a folder says it holds bytes/) });
 
 		const at = landing();
 		const [header, ...rest] = blocksOf({ path: "a.txt", holds: "x\n" });
@@ -244,6 +255,24 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 		expect(readFileSync(join(scratch, "plain.txt"), "utf8")).toBe("mine\n");
 	});
 
+	it("says a pipe standing at a file's name is neither a plain file nor a folder", () => {
+		const { said } = laidOf([{ path: "run.log", holds: "x\n" }], (stood) => {
+			execFileSync("mkfifo", [join(stood, "run.log")]);
+		});
+
+		expect(said).toEqual({
+			laid: true,
+			files: 0,
+			bytes: 0,
+			stayed: [
+				{
+					path: "run.log",
+					why: "what stands at its name here is neither a plain file nor a folder",
+				},
+			],
+		});
+	});
+
 	it("keeps a plain file standing there that was written later, as newer here", () => {
 		const { scratch, said } = laidOf(
 			[
@@ -277,6 +306,21 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 
 		expect(lstatSync(join(scratch, "then.txt")).mtimeMs).toBe(EARLIER * 1000);
 		expect(lstatSync(join(scratch, "ahead.txt")).mtimeMs).toBe(NOW * 1000);
+	});
+
+	it("keeps what stands where the file that comes is dated ahead of this clock", () => {
+		const { scratch, said } = laidOf(
+			[{ path: "Makefile", holds: "came\n", modified: NOW + 86_400 }],
+			(stood) => writtenAt(wrote(stood, "Makefile", "stood\n"), EARLIER),
+		);
+
+		expect(said).toEqual({
+			laid: true,
+			files: 0,
+			bytes: 0,
+			stayed: [{ path: "Makefile", why: "dated ahead of this clock" }],
+		});
+		expect(readFileSync(join(scratch, "Makefile"), "utf8")).toBe("stood\n");
 	});
 
 	it("gives each file this account's mode, whatever the archive says", () => {

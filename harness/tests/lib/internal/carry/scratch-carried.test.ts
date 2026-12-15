@@ -1,10 +1,17 @@
 /**
  * A quest's scratch going with a carried session, through real git:
  * the carry packs it beside its done file and says so there, and the
- * arrival lays it for the session it was asked for.
+ * arrival waits for it as for any file its done file names, and lays
+ * it for the session it was asked for.
  */
 
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
@@ -39,19 +46,16 @@ const doneIn = (from: string) =>
 	JSON.parse(readFileSync(doneFileOf(from, SESSION), "utf8"));
 
 /** Arrives from `from`, keeping what it was told of the scratch. */
-async function arriving(from: string, session?: string) {
+async function arriving(from: string, clock = fakeClock()) {
 	const told: ScratchLaid[] = [];
-	const { whole } = await arriveAt(
+	const { whole, said } = await arriveAt(
 		folder(made, "arriving"),
 		from,
-		fakeClock(),
+		clock,
 		[],
-		{
-			scratchLaid: (laid) => told.push(laid),
-			...(session === undefined ? {} : { session }),
-		},
+		{ scratchLaid: (laid) => told.push(laid) },
 	);
-	return { whole, told };
+	return { whole, told, said };
 }
 
 describe("a quest's scratch, going with a carried session", () => {
@@ -96,13 +100,36 @@ describe("a quest's scratch, going with a carried session", () => {
 		expect(existsSync(join(scratchOf(from), ".env")), "laid").toBe(false);
 	});
 
-	it("is told as not laid at once, and the arrival still whole, where the archive named isn't beside its done file", async () => {
+	it("is laid where its archive comes after the files its done file names", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		const away = join(from, "..", ARCHIVE);
+		renameSync(join(from, ARCHIVE), away);
+		const clock = fakeClock((now) => {
+			if (now === 3 * 60_000) renameSync(away, join(from, ARCHIVE));
+		});
+
+		const { whole, told } = await arriving(from, clock);
+
+		expect(whole, "the arrival ended whole").toBe(true);
+		expect(told).toEqual([{ laid: true, files: 1, bytes: 4, stayed: [] }]);
+	});
+
+	it("is waited for as its done file sizes it, then told as not laid, the arrival still whole, where the archive never comes", async () => {
 		const { from } = await carried(undefined, { scratch: left() });
 		rmSync(join(from, ARCHIVE));
 
-		const { whole, told } = await arriving(from);
+		const { whole, told, said } = await arriving(from);
 
 		expect(whole, "the arrival ended whole").toBe(true);
+		expect(said[0]).toMatchObject({
+			kind: "waiting",
+			lacking: [join(from, ARCHIVE)],
+			owed: 2560,
+		});
+		expect(
+			said.filter((line) => line.kind === "failed"),
+			"no failure is said of an arrival that came whole",
+		).toEqual([]);
 		expect(told).toEqual([
 			{
 				laid: false,

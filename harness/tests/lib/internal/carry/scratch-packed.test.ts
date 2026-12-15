@@ -120,6 +120,19 @@ describe("the archive a carry packs of its quest's scratch", () => {
 		expect(heldIn(join(at.into, NAME))).toEqual({ "notes.md": "x\n" });
 	});
 
+	it("names a path longer than an archive can name as staying, and takes the rest", async () => {
+		const at = places();
+		const long = `${"n".repeat(120)}.txt`;
+		wrote(at.scratch, long);
+		wrote(at.scratch, "notes.md");
+
+		expect(await packed(at)).toMatchObject({
+			files: 1,
+			stayed: [{ path: long, why: "a path longer than an archive can name" }],
+		});
+		expect(heldIn(join(at.into, NAME))).toEqual({ "notes.md": "x\n" });
+	});
+
 	it("neither takes nor names what the harness keeps there, or a tree the carry takes, and takes what lies beside that tree", async () => {
 		const at = places();
 		wrote(at.scratch, "handover/skiff/one.done.json");
@@ -154,6 +167,53 @@ describe("the archive a carry packs of its quest's scratch", () => {
 				{ path: "outside-writes.jsonl/", why: "a name the harness keeps" },
 			],
 		});
+	});
+
+	it("holds a name to what stays in whatever case, as a disk that folds case lays it", async () => {
+		const at = places();
+		wrote(at.scratch, "Handover/skiff/x.done.json");
+		wrote(at.scratch, "Tmp/scratchpad.txt");
+		wrote(at.scratch, "labs/Node_Modules/x/index.js");
+		wrote(at.scratch, "notes.md");
+
+		expect(await packed(at)).toMatchObject({
+			files: 1,
+			stayed: [
+				{ path: "Handover/", why: "a name the harness keeps" },
+				{ path: "Tmp/", why: "the quest's temporary folder" },
+				{ path: "labs/Node_Modules/", why: "build output" },
+			],
+		});
+	});
+
+	it("names what is named for a secret as staying, and takes a public key", async () => {
+		const at = places();
+		wrote(at.scratch, "auth.json");
+		wrote(at.scratch, "id_ed25519");
+		wrote(at.scratch, "id_ed25519.pub");
+		wrote(at.scratch, "labs/github-token.txt");
+		wrote(at.scratch, "server.PEM");
+		wrote(at.scratch, "tokens-counted.md");
+
+		expect(await packed(at)).toMatchObject({
+			files: 1,
+			stayed: [
+				{ path: "auth.json", why: "named for a secret" },
+				{ path: "id_ed25519", why: "named for a secret" },
+				{ path: "labs/github-token.txt", why: "named for a secret" },
+				{ path: "server.PEM", why: "named for a secret" },
+				{ path: "tokens-counted.md", why: "named for a secret" },
+			],
+		});
+	});
+
+	it("says a path that stays on one line, whatever its name holds", async () => {
+		const at = places();
+		wrote(at.scratch, ".a\npi-carry: b");
+
+		expect((await packed(at))?.stayed).toEqual([
+			{ path: ".a\\x0api-carry: b", why: "a hidden name" },
+		]);
 	});
 
 	it("names no temporary folder that holds only the cache the harness compiles into", async () => {
@@ -215,6 +275,7 @@ describe("the archive a carry packs of its quest's scratch", () => {
 		wrote(at.scratch, "many/1.txt");
 		wrote(at.scratch, "many/2.txt");
 		wrote(at.scratch, "many/3.txt");
+		wrote(at.scratch, "many/.env");
 		wrote(at.scratch, "z-last.txt");
 
 		expect(await packed(at, { bounds: { ...WIDE, entries: 4 } })).toMatchObject(
