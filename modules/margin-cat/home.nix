@@ -90,7 +90,7 @@
     # the option's own.
     jitsusama.quickshell.notices.reach = lib.mkOverride 1100 "count";
     # Each screen's cat, beside it rather than a surface of its own, and
-    # the ledge beside each: its letters and the puppy on duty.
+    # the ledge beside each: its letters and the puppy that brings them.
     xdg.configFile."quickshell/surfaces/MarginCatScreen.qml".source = ./MarginCatScreen.qml;
     xdg.configFile."quickshell/surfaces/MarginCatLedge.qml".source = ./MarginCatLedge.qml;
     # Quickshell makes a folder's types known only for folders it found

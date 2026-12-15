@@ -427,11 +427,14 @@ screens themselves are the machine's, in Machine.
 | margin | what the top of the screen says of the state Joel is in: the things standing in its corner, and the count of letters the cat lays beside her with whether somebody waits on one | | `Margin.qml`, `MarginSays.qml`, `margin.pieces`, `Pieces.qml` |
 | corner | the top right of the gap above the windows, a step inside their edge, where the margin's things stand | | `Marks.js`'s `laid` |
 | corner's thing | a small picture of the thing itself, standing in the corner while it's so: a camera, a microphone, a screen, a moon or a battery | | `things.nix`, `Theme.made` |
-| letter | a letter lying on the cat's ledge, one for each thing that's for Joel, four at most; where the cat is on no screen, one standing in the corner for what needs him now | | `MarginSays.letters`, `things.nix`'s `letter` |
+| letter | a letter lying in the pile on the cat's ledge, one for each thing that's for Joel, four at most; where the cat is on no screen, one standing in the corner for what needs him now | | `MarginSays.letters`, `things.nix`'s `letter` |
 | margin's cat | the small cat sitting in the gap above the column Joel is in, which says nothing | | `modules/margin-cat`, `MarginCat.qml`, `MarginCatScreen.qml` |
-| margin's puppy | a second small animal in the gap beside the cat, which visits her at play and sits on duty | | `MarginCatPuppy.js`, `MarginCatLetters.js`, `animals.nix`'s `puppySitting`, `puppyBowing` and `puppyWaiting` |
-| puppy on duty | the margin's puppy sitting beside the first letter by the cat while somebody waits on Joel's answer, until he answers or sends it off, or on him in a meeting begun that he's in with others, where no card says so | | `MarginSays.waited`, `MarginCatLedge.qml` |
-| cat's ledge | the stretch of her window's top edge beside the cat's seat where her letters lie and the puppy on duty stands | | `MarginCatLedge.qml`, `MarginCatLetters.js`'s `laid` |
+| margin's puppy | a second small animal in the gap beside the cat, which visits her at play, brings her letters in its mailbag and sits by them | | `MarginCatPuppy.js`, `MarginCatPosts.js`, `animals.nix`'s `puppySitting`, `puppyTrottingA` and `puppyWaiting` |
+| puppy on duty | the margin's puppy for as long as a letter lies by the cat: come with its mailbag, sat beside the pile, and gone after her when she leaves, its visit at play waiting | | `MarginSays.letters`, `MarginCatLedge.qml` |
+| letter held out | the letter the puppy on duty sits up holding in its jaws while somebody waits on Joel's answer to it, until he answers or sends it off, or on him in a meeting begun that he's in with others, where no card says so | | `MarginSays.waited`, the ledge's report's `offers` |
+| mailbag | the puppy's bag, worn as it comes and goes and lying past the pile while it stays, which every letter comes out of and goes back into | | `MarginCatMail.js`, `MarginCatLetters.js`'s `BAG` |
+| pile | the letters on the cat's ledge, fanned: the top one whole and nearest her, a sliver of each under it showing away from her | | `MarginCatLetters.js`'s `places` |
+| cat's ledge | the stretch of her window's top edge beside the cat's seat where her pile lies, the mailbag past it and the puppy on duty past that | | `MarginCatLedge.qml`, `MarginCatLetters.js`'s `laid` |
 | meter | a level shown while it changes, such as the volume | overlay | `Meter.qml` |
 | card | the one frame the launcher and the arrival line's notice are drawn in, all it holds the inset from its edge | | `Card.qml` |
 | drawer | the card's continuation out of its right side, a plate about the selected row: what it has beyond its one line | | `Drawer.qml`, a row's `drawer` |
