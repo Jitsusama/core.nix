@@ -90,10 +90,17 @@
   // heights set on their middles or their feet still share a row, and so
   // do cells each wrapped in a box with no box of its own.
   const laysOut = ["grid", "inline-grid", "flex", "inline-flex"];
-  const cellsOf = (parent) =>
-    [...parent.children]
-      .filter(flows)
-      .flatMap((child) => (look(child).display === "contents" ? cellsOf(child) : [child]));
+  const cellsOf = (parent) => {
+    const cells = [];
+    for (const child of [...parent.children].filter(flows)) {
+      if (look(child).display === "contents") {
+        cells.push(...cellsOf(child));
+      } else {
+        cells.push(child);
+      }
+    }
+    return cells;
+  };
   const linesOf = (parent) => {
     const lines = [];
     for (const child of cellsOf(parent)) {
@@ -131,7 +138,7 @@
   const bleeds = (box) => box.left <= slack && box.left + box.width >= across - slack;
   // The letters an element shows: what a script, a sheet of styles or a
   // hidden part holds is none of the page's words.
-  const counted = new WeakMap();
+  const counted = new Map();
   const letters = (element) => {
     if (!counted.has(element)) {
       let count = 0;
