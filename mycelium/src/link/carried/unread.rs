@@ -6,7 +6,8 @@
 //! whoever asked waited its time out with nothing to say why. An
 //! answer crosses as the other machine gave it, so the line is that
 //! machine's to shape, and the log says its length and its keys and
-//! never a value: [`KEYS_NAMED`] keys at most, each by its first
+//! never a value but the number of an ask of this node's own that
+//! waits: [`KEYS_NAMED`] keys at most, each by its first
 //! [`KEY_SHOWN`] characters, and after each the one key it holds
 //! alone, [`UNDER`] deep, so an answer shows what kind it was. A
 //! key is that machine's to write too, and one holding a backtick
@@ -42,8 +43,11 @@ impl Unread {
     /// this build reads as none, and tells the log of it where it is
     /// the link's first, its tenth or ten times as many again: its
     /// length, what it is by its keys ([`shape`]), the ask it would
-    /// answer where one of `unanswered` waits under its number, and
-    /// how many there were. A line not told is not read again.
+    /// answer where it holds a `reply` and one of `unanswered` waits
+    /// under its number, and how many there were. A piece said of an
+    /// ask crosses while the ask waits, so a line with no `reply` is
+    /// no answer lost and names none. A line not told is not read
+    /// again.
     pub(super) fn heard<A>(&mut self, line: &str, unanswered: &HashMap<u64, A>, machine: &str) {
         self.0 = self.0.saturating_add(1);
         let many = self.0;
@@ -51,7 +55,8 @@ impl Unread {
             return;
         }
         let read = serde_json::from_str::<Value>(line).ok();
-        let ask = read.as_ref().and_then(|read| read.get("ask")?.as_u64());
+        let answer = read.as_ref().filter(|read| read.get("reply").is_some());
+        let ask = answer.and_then(|read| read.get("ask")?.as_u64());
         let waits = match ask.filter(|ask| unanswered.contains_key(ask)) {
             Some(ask) => format!(", and the ask {ask} it would answer hears no answer by it"),
             None => String::new(),
@@ -73,12 +78,13 @@ impl Unread {
     }
 }
 
-/// What `read` is, a line as JSON or none where it is no JSON: that
-/// it is none, or no object, or its keys, the first [`KEYS_NAMED`]
-/// named ([`named`]) and the rest counted.
+/// What `read` is, a line as JSON or none where this build reads it
+/// as no JSON, which one nested deeper than its reader follows is
+/// too: that it is none, or no object, or its keys, the first
+/// [`KEYS_NAMED`] named ([`named`]) and the rest counted.
 fn shape(read: Option<&Value>) -> String {
     let Some(read) = read else {
-        return "no JSON".to_owned();
+        return "no JSON this build reads".to_owned();
     };
     let Value::Object(keys) = read else {
         return "JSON that is no object".to_owned();
@@ -110,7 +116,9 @@ fn plain(key: &str) -> bool {
 /// plain name is told by its length alone.
 fn named(key: &str, mut under: &Value) -> String {
     if !plain(key) {
-        return format!("a key of {} characters", key.chars().count());
+        let long = key.chars().count();
+        let characters = if long == 1 { "character" } else { "characters" };
+        return format!("a key of {long} {characters}");
     }
     let mut whole = vec![key];
     for _ in 0..UNDER {
