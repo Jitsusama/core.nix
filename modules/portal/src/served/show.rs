@@ -83,10 +83,12 @@ pub(super) fn words(code: Code, address: &str) -> String {
 
 /// What `said`, a show refused for who asked it, is answered,
 /// without its id: `by` asked it and `why` says what it is refused
-/// for. The journal is told the cell it named, where it named one,
-/// with the process that asked and why it was refused.
+/// for. The journal is told the cell it named, where it named one
+/// as a cell is named, with the process that asked and why it was
+/// refused: anything else it said is a refused session's to choose
+/// and would read as the window's own words.
 pub(super) fn refused(journal: &Journal, said: &Value, by: &Asker, why: &Refused) -> Value {
-    let named = said["address"].as_str().filter(|named| !named.is_empty());
+    let named = said["address"].as_str().filter(|named| node::plain(named));
     let process = by.caller.as_ref().map(|caller| caller.process);
     journal.outside(named.unwrap_or("no cell"), process, Some(&carried(why)));
     who_asked::refusal(why)
