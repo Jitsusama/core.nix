@@ -26,6 +26,7 @@ import {
 	realpathSync,
 	renameSync,
 	rmdirSync,
+	statSync,
 	symlinkSync,
 	unlinkSync,
 } from "node:fs";
@@ -178,8 +179,9 @@ function linkTo(link: string, target: string): string | undefined {
  * in the scratch, which a carry takes. An empty folder there is taken
  * away first. A folder that holds anything is left, since a carry
  * takes what it holds as the scratch's own
- * (lib/internal/carry/scratch-packed.ts), and so is a link or a file
- * there, wherever it leads.
+ * (lib/internal/carry/scratch-packed.ts), and so is a file there,
+ * and a link that leads somewhere. A link that leads nowhere is taken
+ * away first too.
  */
 function nameUnderCache(dir: string, questId: string, cacheRoot: string): void {
 	const named = path.join(cacheRoot, questId);
@@ -190,12 +192,25 @@ function nameUnderCache(dir: string, questId: string, cacheRoot: string): void {
 		if (stat && leadsTo(named) === leadsTo(dir)) return;
 		// A folder that holds anything throws here, and is left.
 		if (stat?.isDirectory()) rmdirSync(named);
-		// A link or a file there throws here, and is left wherever it
-		// leads: a carry names it.
+		// A link that leads nowhere holds nothing, no carry names it, and
+		// nothing could be written by this name while it stood.
+		else if (stat?.isSymbolicLink() && leadsNowhere(named)) unlinkSync(named);
+		// A link that leads somewhere, or a file, throws here and is
+		// left: a carry names it.
 		symlinkSync(dir, named);
 	} catch {
 		// A folder that holds something, or a cache that can't be
 		// written: the name stays as it is.
+	}
+}
+
+/** Whether what the link `at` leads to isn't there. */
+function leadsNowhere(at: string): boolean {
+	try {
+		statSync(at);
+		return false;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "ENOENT";
 	}
 }
 
