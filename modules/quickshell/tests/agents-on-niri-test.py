@@ -8256,7 +8256,10 @@ def test_a_cell_found_that_cells_lists_too_says_what_changed_with_no_key(shell: 
     drawn again only where the answer asked for it differs, so a row the watch told anew
     once an answer had found the cell as it now stood was never drawn: a cell found a moment
     after its record was laid read without its fullness until the next key, in 9 of 40 turns
-    of two cases run one after the other (2026-12-15).
+    of two cases run one after the other (2026-12-15). This walk fills the cell once what's
+    found has settled: it holds that a listed cell found is said anew at all, and passed
+    twelve turns with that mend taken out, so the order itself is held by
+    tests/documents.qml, which is red without it.
     """
     wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
     found_cell_fills_with_no_key(shell, {"state": "listening", "busy": False, "wants": wants})
