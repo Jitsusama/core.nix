@@ -11,7 +11,9 @@
 //! (`door`), which stays as it is. The folder is the account's
 //! alone and so is the socket; what lay at the name, left by a
 //! process of that number that was killed, is taken away before it
-//! is made, and the socket goes as the portal ends.
+//! is made, and the socket goes as the portal ends. No caller is
+//! heard until the window takes shows, and as it ends it holds no
+//! record, which each watch of it is told.
 //!
 //! It answers as the domain `ostiole-window` and holds one record,
 //! of kind `window` under the key `window:PID`: its process, its
@@ -156,34 +158,61 @@ impl fmt::Debug for Served {
     }
 }
 
+/// A window's record at its socket before any caller is heard.
+/// The socket is made, so a caller can come, and each that does
+/// waits in the socket's own queue until the window takes shows:
+/// none is answered by a window that doesn't yet know the one ask
+/// of its own. Taking shows is the one way on from here, so no
+/// window is served that hears a caller and takes none.
+#[derive(Debug, Default)]
+pub struct Bound {
+    /// The record, and where it will be served.
+    served: Served,
+    /// What callers come to, or none where no socket could be made.
+    listener: Option<UnixListener>,
+}
+
 impl Served {
-    /// Serves this window's record under the login's runtime
-    /// `folder`, as one on no cell yet in the `terminal` of that
-    /// process. Nothing is served where the login names no runtime
-    /// folder, or the sockets' folder isn't the account's own.
+    /// Makes this window's socket under the login's runtime
+    /// `folder` and its record, as one on no cell yet in the
+    /// `terminal` of that process. No caller is heard until what
+    /// is given takes shows. Nothing is made where the login names
+    /// no runtime folder, or the sockets' folder isn't the
+    /// account's own.
     ///
-    /// Where it is served and this process carries a name of a pi
-    /// session's, the journal is told so once, here: a login whose
-    /// environment took those names has every show refused, and
-    /// this is the one sign of it a window can read.
+    /// Where a socket is made and this process carries a name of a
+    /// pi session's, the journal is told so once, here: a login
+    /// whose environment took those names has every show refused,
+    /// and this is the one sign of it a window can read.
     #[must_use]
-    pub fn open(folder: Option<&Path>, terminal: Option<u32>) -> Self {
+    pub fn open(folder: Option<&Path>, terminal: Option<u32>) -> Bound {
         let journal = Journal::login(std::env::var_os(journal::ELSEWHERE));
-        let served = Self::journalled(folder, terminal, journal);
+        let bound = Self::journalled(folder, terminal, journal);
         let carried = |mark: &&str| std::env::var_os(mark).is_some();
         let mark = who_asked::A_SESSION_S.into_iter().find(carried);
-        if let (Some(_), Some(mark)) = (&served.shared, mark) {
-            served.journal.carries(mark);
+        if let (Some(_), Some(mark)) = (&bound.served.shared, mark) {
+            bound.served.journal.carries(mark);
         }
-        served
+        bound
     }
 
-    /// Serves it as [`Served::open`] does, a caller it hangs up on
-    /// said to `journal`.
-    fn journalled(folder: Option<&Path>, terminal: Option<u32>, journal: Journal) -> Self {
+    /// Makes it as [`Served::open`] does and journals nowhere, for
+    /// a case elsewhere in the crate: a session runs these cases
+    /// as often as a builder does, and its process carries what
+    /// a session's command does, so a case that opened one as a
+    /// window does would write a window's warning into the
+    /// person's own journal.
+    #[cfg(test)]
+    pub(crate) fn silent(folder: Option<&Path>, terminal: Option<u32>) -> Bound {
+        Self::journalled(folder, terminal, Journal::default())
+    }
+
+    /// Makes it as [`Served::open`] does, what the socket says of
+    /// itself said to `journal`.
+    fn journalled(folder: Option<&Path>, terminal: Option<u32>, journal: Journal) -> Bound {
         let bound = folder.and_then(|folder| bound(&folder.join(FOLDER)).ok());
         let Some((listener, socket)) = bound else {
-            return Self::default();
+            return Bound::default();
         };
         // No ask is a window's own yet: each is the interface's.
         let shared = Shared::new(DOMAIN, Box::new(|_| None));
@@ -205,21 +234,26 @@ impl Served {
         // Its record stands before any caller is heard, so none
         // lists a window and is answered no record.
         served.tell(&Stood::default());
-        serve::accept(shared, listener);
-        served
+        Bound {
+            served,
+            listener: Some(listener),
+        }
     }
+}
 
-    /// Takes a show at the socket too, from here on: each cell asked
-    /// for there by his own press is said to `tell`, which is the
-    /// window's to answer as it answers its door's. One asked by a
-    /// pi session's command, or by a process that can't be read, is
-    /// refused, and the window is told nothing of it.
+impl Bound {
+    /// Hears callers from here on, and takes a show among what
+    /// they ask: each cell asked for there by his own press is
+    /// said to `tell`, which is the window's to answer as it
+    /// answers its door's. One asked by a pi session's command, or
+    /// by a process that can't be read, is refused, and the window
+    /// is told nothing of it.
     #[must_use]
-    pub fn taking(self, tell: impl Fn(Asked) + Send + Sync + 'static) -> Self {
+    pub fn taking(self, tell: impl Fn(Asked) + Send + Sync + 'static) -> Served {
         self.taking_by(tell, who_asked::asker, door::PATIENCE)
     }
 
-    /// Takes a show as [`Served::taking`] does, who asked each read
+    /// Takes a show as [`Bound::taking`] does, who asked each read
     /// by `whose` and the window given `patience` to say what came
     /// of it. Both are handed in here and set by nothing a program
     /// that runs can reach, no name in its environment, file or
@@ -234,16 +268,17 @@ impl Served {
         tell: impl Fn(Asked) + Send + Sync + 'static,
         whose: fn(&UnixStream) -> Asker,
         patience: Duration,
-    ) -> Self {
-        if let Some(shared) = &self.shared {
+    ) -> Served {
+        let Self { served, listener } = self;
+        if let (Some(shared), Some(listener)) = (&served.shared, listener) {
             let window = show::Window {
-                terminal: self.terminal,
+                terminal: served.terminal,
                 patience,
             };
             // Each on a thread of its own: a show waits on the window.
             shared.slow(show::ASKS);
-            let journal = Arc::clone(&self.journal);
-            let pace = Arc::clone(&self.pace);
+            let journal = Arc::clone(&served.journal);
+            let pace = Arc::clone(&served.pace);
             // Those it holds unanswered, whichever caller asked each.
             let held = show::Held::default();
             let answer = move |said: &Value, caller: &UnixStream| {
@@ -255,13 +290,22 @@ impl Served {
                     return Some(show::refused(&journal, &pace, said, &by, why, now));
                 }
                 let by = by.caller.map(|caller| caller.process);
-                Some(show::answer(said, by, window, &held, &tell))
+                // A window with no room says so in its journal too.
+                let full = |cell: &str| {
+                    show::turned_away(&journal, &pace, cell, by, Instant::now());
+                };
+                Some(show::answer(said, by, window, &held, &tell, &full))
             };
             shared.peered(show::ASKS, Box::new(answer));
+            // Only now: a caller heard sooner would be answered by
+            // a window that knew no show.
+            serve::accept(Arc::clone(shared), listener);
         }
-        self
+        served
     }
+}
 
+impl Served {
     /// Takes that a key, a press or a paste of his reached the
     /// window at `at`, which the record says once it is next told.
     pub fn touched(&mut self, at: SystemTime) {
@@ -306,6 +350,12 @@ impl Served {
 
 impl Drop for Served {
     fn drop(&mut self) {
+        // What answers a caller it already heard outlives the
+        // window by as long as the process takes to end: it holds
+        // no record from here, and each watch is told so.
+        if let Some(shared) = &self.shared {
+            shared.change(Vec::new(), json!({}));
+        }
         if let Some(socket) = self.socket.take() {
             // One that can't be removed names a process that whoever
             // follows the folder finds gone.

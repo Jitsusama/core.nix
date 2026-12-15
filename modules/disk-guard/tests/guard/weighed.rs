@@ -6,6 +6,7 @@ use crate::daemon::{CALM, Home, tick, wall};
 use crate::giving_way_steps::{resting, room};
 use crate::surveying::after;
 use crate::unmeasured::{held, measures_said, watching};
+use disk_guard::clock::Tick;
 use disk_guard::daemon::Guard;
 use std::fs;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -35,7 +36,7 @@ impl Within {
 
     /// Makes the beat, which can't measure the disk, and answers
     /// whether it asked a measure: one made within another beat's
-    /// measure gives way, and asks none.
+    /// measure finds that measure out, and asks none.
     fn beats(&self) -> bool {
         let Some(mut beat) = self.beat.lock().unwrap().take() else {
             return true;
@@ -61,8 +62,8 @@ impl Within {
 /// status said the disk unmeasured before the other. A beat of
 /// the pass's own pacer that comes first once the entry went, as
 /// one is due ten seconds into a pass, can't measure the disk
-/// either: a beat made within it gives way, and is made again
-/// within the pass's measure.
+/// either: a beat made within it finds its measure out and asks
+/// none, and is made again within the pass's measure.
 fn beaten_as_its_pass_closes(early: bool, closing: Option<u64>) -> (serde_json::Value, Since) {
     let (home, _, since) = stepped_as_its_pass_closes(early, closing);
     (home.status(), since)
@@ -306,7 +307,14 @@ fn a_pass_whose_measure_fails_with_no_beat_since_says_the_disk_unmeasured() {
         let nth = made.fetch_add(1, Ordering::Relaxed);
         Ok(room(if nth == 0 { 10 } else { 12 }))
     }));
-    guard.step(&tick(), &CALM).unwrap();
+    // The step's clock is two hours behind the wall's, as it is
+    // once the machine has slept through that much of a step: a
+    // pass tells the status by the wall, as a beat does.
+    let behind = Tick {
+        wall: before - 7200.0,
+        ..tick()
+    };
+    guard.step(&behind, &CALM).unwrap();
     let status = home.status();
     let (free, since, why) = held(&status);
     let within = since.is_some_and(|since| before <= since && since <= wall());
@@ -314,8 +322,8 @@ fn a_pass_whose_measure_fails_with_no_beat_since_says_the_disk_unmeasured() {
         (free, within, why.as_deref()),
         (Some(room(12).free), true, Some("no room read")),
         "a pass whose last measure failed, with no beat since its last read, left the \
-         disk said measured, or not since within its step, or not with the room the \
-         pass read last: {status}"
+         disk said measured, or not since within its step by the wall's clock, or not \
+         with the room the pass read last: {status}"
     );
     if std::env::var_os(SAYING).is_some() {
         return;
@@ -331,11 +339,16 @@ fn a_pass_whose_measure_fails_with_no_beat_since_says_the_disk_unmeasured() {
 // A beat asks a disk with the status let go: the heartbeat's thread
 // is held by a disk that won't answer, and the pass's own pacer
 // beats on the step's, writes the status as it stands and measures
-// nothing, the first saying which disk is out. Only the first
+// nothing, the second saying which disk is out. Only the first
 // measure is held, so one a beat made beside it is counted and
-// waited for by none. A beat that held the status through its
-// measure is the one thing no assert here says: behind it the
-// pacer's never returns.
+// waited for by none. The heartbeat's beat stamps the status as it
+// writes, once its measure has answered: stamped as it began, its
+// write put the status's heartbeat back behind the pacer's. A beat
+// that held the status through its measure is the one thing no
+// assert here says, since behind it the pacer's never returns: the
+// case in the crate that tries the status within each measure
+// fails for it. The lines' order is this case's own, which makes
+// each beat in turn, and proves nothing of two that race.
 #[test]
 fn a_beat_made_while_anothers_measure_is_out_writes_and_measures_nothing() {
     let name = "weighed::a_beat_made_while_anothers_measure_is_out_writes_and_measures_nothing";
@@ -353,7 +366,7 @@ fn a_beat_made_while_anothers_measure_is_out_writes_and_measures_nothing() {
         }
         Ok(room(12))
     }));
-    let (heartbeat, mut pacers) = (guard.beating(), guard.beating());
+    let (heartbeat, mut pacers) = (guard.beats(), guard.beating());
     let heartbeat = thread::spawn(heartbeat);
     asks.recv().unwrap();
     let (written, stamped) = (
@@ -363,25 +376,33 @@ fn a_beat_made_while_anothers_measure_is_out_writes_and_measures_nothing() {
     fs::remove_file(&written).unwrap();
     pacers();
     pacers();
-    let wrote = written.exists().then(|| {
-        let status = home.status();
-        (held(&status).0, status["heartbeat"].as_f64() != stamped)
+    let paced = written.exists().then(|| home.status());
+    let wrote = paced.as_ref().map(|status| {
+        let heartbeat = status["heartbeat"].as_f64();
+        (held(status).0, heartbeat != stamped)
     });
     let within = (measures.load(Ordering::Relaxed), wrote);
     answer.send(()).unwrap();
     heartbeat.join().unwrap();
-    let answered = (measures.load(Ordering::Relaxed), held(&home.status()).0);
+    let status = home.status();
+    let paced = paced.and_then(|status| status["heartbeat"].as_f64());
+    let answered = (
+        measures.load(Ordering::Relaxed),
+        held(&status).0,
+        status["heartbeat"].as_f64() >= paced,
+    );
     pacers();
     assert_eq!(
         (within, answered, measures.load(Ordering::Relaxed)),
         (
             (1, Some((Some(room(10).free), true))),
-            (1, Some(room(12).free)),
+            (1, Some(room(12).free), true),
             2
         ),
         "a beat made while another's measure was out measured the disk too, or wrote no \
          status with the room last read and a heartbeat of its own; or the answer \
-         wasn't taken once it came, or the beat after it measured nothing"
+         wasn't taken once it came, or was written with a heartbeat from before the \
+         pacer's, or the beat after it measured nothing"
     );
     if std::env::var_os(SAYING).is_some() {
         return;

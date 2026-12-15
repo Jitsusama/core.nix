@@ -15,6 +15,7 @@ use crate::last::State;
 mod bounds;
 mod contract;
 mod hung_up;
+mod life;
 mod paced;
 mod show;
 mod whose;
@@ -32,11 +33,18 @@ fn socket(state: &State) -> PathBuf {
 /// a builder however slow.
 const HELD: Duration = Duration::from_secs(600);
 
-/// A window served as [`Served::open`] serves one, that journals
-/// nowhere: a case run on a machine with a journal writes nothing
-/// a reader of it would take for a window's.
+/// A window's socket made as [`Served::open`] makes one, that
+/// journals nowhere and hears no caller yet: a case run on a
+/// machine with a journal writes nothing a reader of it would
+/// take for a window's.
+fn silent(folder: Option<&Path>, terminal: Option<u32>) -> Bound {
+    Served::silent(folder, terminal)
+}
+
+/// A window served that journals nowhere, for a case that asks
+/// it no show: one asked is his own press, and is let go.
 fn quiet(folder: Option<&Path>, terminal: Option<u32>) -> Served {
-    Served::journalled(folder, terminal, Journal::default())
+    silent(folder, terminal).taking_by(drop, whose::his, HELD)
 }
 
 /// One who asks the window served under `state`, which must have

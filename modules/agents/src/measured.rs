@@ -192,6 +192,11 @@ pub struct Measured {
     /// now, and none otherwise.
     pub spec: Option<heads::Headline>,
     pub asked: Option<heads::Headline>,
+    /// The second Spec's reading and Asked For's each last stood until,
+    /// where the follower found it run out and told it again with no
+    /// span (heads.rs): kept until the place has a reading that stands,
+    /// for the drawer that says since when it has had none.
+    pub lapsed: [Option<u64>; 2],
     /// Open work's count, as its file holds it, none while it has none.
     pub open_work: Option<Value>,
     shown: Arc<Wanted>,
@@ -251,11 +256,21 @@ impl Measured {
             }
             Told::Cadence(heads::Said::Head(place, head)) => {
                 self.cadence_seen |= head.is_some();
-                let kept = if place == "spec" {
-                    &mut self.spec
+                let (kept, lapsed) = if place == "spec" {
+                    (&mut self.spec, &mut self.lapsed[0])
                 } else {
-                    &mut self.asked
+                    (&mut self.asked, &mut self.lapsed[1])
                 };
+                let stood = kept.as_ref().map(|held| held.stands);
+                match (stood, head.as_ref().map(|told| told.stands)) {
+                    (Some(heads::Stands::Span { until, .. }), Some(heads::Stands::Never)) => {
+                        *lapsed = Some(until);
+                    }
+                    // No watch, or one more with no span, says nothing
+                    // of when a reading last stood.
+                    (_, Some(heads::Stands::Never) | None) => {}
+                    (_, Some(_)) => *lapsed = None,
+                }
                 *kept = head;
             }
             // A watch that answers again holds nothing until its answer
@@ -597,6 +612,41 @@ mod tests {
         assert_eq!(
             measured.busy_shares[19], 0.25,
             "a machine out of reach is in no share"
+        );
+    }
+
+    #[test]
+    fn the_second_a_headlines_reading_ran_out_is_kept_until_one_stands_again() {
+        let mut measured = Measured::default();
+        let mut hear = |place: &'static str, stands: Option<heads::Stands>| {
+            let head = json!({"unread": false});
+            let head = stands.map(|stands| heads::Headline { head, stands });
+            let told = Told::Cadence(heads::Said::Head(place, head));
+            measured.hear(told, Instant::now());
+            measured.lapsed
+        };
+        let span = heads::Stands::Span { made: 5, until: 9 };
+        let never = heads::Stands::Never;
+        assert_eq!(
+            [
+                hear("spec", Some(span)),
+                hear("spec", Some(never)),
+                hear("spec", Some(never)),
+                hear("spec", None),
+                hear("asked", Some(never)),
+                hear("spec", Some(heads::Stands::Watched)),
+            ],
+            [
+                [None, None],
+                [Some(9), None],
+                [Some(9), None],
+                [Some(9), None],
+                [Some(9), None],
+                [None, None]
+            ],
+            "told again with no span, a reading's last second is kept, through one more \
+             with none and the watch going, each place its own; a headline that came \
+             with no span from the first says no second; and one that stands ends it"
         );
     }
 

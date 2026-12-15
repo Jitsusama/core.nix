@@ -275,8 +275,16 @@ pub struct Carried {
     /// that took Joel's stop on everything by
     /// the press's road, which couldn't note how it took it for want
     /// of a lock or a write (`UNNOTED` in `later.rs`), is no such
-    /// one: it is said as a machine that failed, and asked again.
+    /// one: it is said as a machine given the stop, and asked again
+    /// (`landed`).
     pub of_note: Option<Noted>,
+    /// Whether the machine took what it was given though `failed`
+    /// says why it is asked again: it took Joel's stop on everything
+    /// by the press's road, and only how it took it couldn't be
+    /// noted in the press's record, for want of a lock or a write
+    /// (`UNNOTED` in `later.rs`). Its line says it was given the
+    /// stop, and not that it couldn't be.
+    pub landed: bool,
 }
 
 /// What became, at a look, of the carrier's note of what each machine
@@ -629,6 +637,7 @@ impl Carrier {
                 failed,
                 by_hand,
                 of_note: None,
+                landed: false,
             });
         }
         if waiting || !carried.is_empty() || self.unwritten.contains_key(name) {
@@ -721,6 +730,7 @@ impl Carrier {
                 failed,
                 by_hand,
                 of_note: None,
+                landed: false,
             });
         }
         if carried.is_empty() && !unsaid && !self.unwritten.contains_key(name) {

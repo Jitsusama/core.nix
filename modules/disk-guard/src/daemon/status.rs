@@ -602,15 +602,17 @@ impl Guard {
     /// own it stamps the one the last guard left, so a restart, whose
     /// first step can take minutes, never reads as a guard that stopped.
     pub fn beating(&self) -> Box<dyn FnMut() + Send> {
-        self.beating_by(Arc::clone(&self.measure))
+        self.beating_by(Arc::clone(&self.measure), true)
     }
 
     /// The beat of `beating`, whose measures are made by `measure`:
     /// the heartbeat's thread keeps each disk's day from the same
-    /// measure its beat makes, and asks none a second time.
+    /// measure its beat makes, and asks none a second time. A pass's
+    /// pacer's beat `steps`: it is made on the step's own thread.
     pub(super) fn beating_by(
         &self,
         measure: crate::filesystem::Measure,
+        steps: bool,
     ) -> Box<dyn FnMut() + Send> {
         let Some(path) = self.status_path.clone() else {
             return Box::new(|| {});
@@ -636,7 +638,7 @@ impl Guard {
                 asked
             };
             for disk in &asked {
-                if !held().begins(disk, wall_now()) {
+                if !held().begins(disk, wall_now(), steps) {
                     continue;
                 }
                 let _unwound = Asked(&beaten, disk);
@@ -649,6 +651,14 @@ impl Guard {
                 }
             }
             let (mut beaten, now) = (held(), wall_now());
+            // The step's own thread out on a measure clears nothing
+            // until it answers. Stamped by the heartbeat's thread
+            // all the while, a guard one silent disk held for a day
+            // read as at work; unstamped, the desktop calls it
+            // silent, as it did while that measure held the status.
+            if beaten.waits() {
+                return;
+            }
             let saved = match beaten.status.as_mut() {
                 None => restamp(&path, now),
                 Some(status) => {

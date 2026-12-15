@@ -48,6 +48,12 @@ rustPlatform.buildRustPackage rec {
   };
   sourceRoot = "${src.name}/net";
   cargoLock.lockFile = ./Cargo.lock;
+  # Home's commands, `net home`, answer by the name `home` too, so a
+  # device in the house is reached by what it is rather than through the
+  # network (src/home/).
+  postInstall = ''
+    ln -s net $out/bin/home
+  '';
   meta = {
     description = "Reads the whole home network, every device and how they link";
     license = lib.licenses.mit;

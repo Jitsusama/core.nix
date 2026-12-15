@@ -184,9 +184,9 @@ pub fn counted(head: Option<&Value>, count: &str) -> Option<usize> {
 /// a source (`read` of `of`), where it says how many it did: one whose
 /// source failed has no figure and drops out of `out` unsaid. Where
 /// each was read and none is out, and cadence says some readings are
-/// counted by nothing yet (`uncounted`, which it writes as 0 too), the
-/// check says how many those are and no more: well, since none is out,
-/// and short of the whole, with cadence's own phrase for its drawer.
+/// counted by nothing yet (`uncounted`, written as 0 too; one that is
+/// no count says nothing), the check says how many and no more: well,
+/// since none is out, and short of the whole, with cadence's phrase.
 #[must_use]
 pub fn spec(spoken: &Spoken, head: Option<&Value>) -> Option<Reading> {
     let out = counted(head, "out")?;
@@ -201,7 +201,7 @@ pub fn spec(spoken: &Spoken, head: Option<&Value>) -> Option<Reading> {
         (Some(read), Some(of)) => read == of,
         _ => !said_how_many,
     };
-    if !each_read {
+    if !each_read || head.get("uncounted").is_some_and(|count| !count.is_u64()) {
         return None;
     }
     let uncounted = head["uncounted"].as_u64().filter(|count| *count > 0);
@@ -211,9 +211,9 @@ pub fn spec(spoken: &Spoken, head: Option<&Value>) -> Option<Reading> {
     };
     let count = spoken.whole(uncounted);
     let said = spoken.say("agents:health:spec/uncounted", &[("count", &count)]);
-    let whole = head["said"].as_str().unwrap_or_default();
+    let whole = crate::drawer::one_line(head["said"].as_str().unwrap_or_default());
     Some(Reading {
-        short: Some(whole.to_owned()),
+        short: Some(whole),
         ..Reading::new(Health::Good, said)
     })
 }

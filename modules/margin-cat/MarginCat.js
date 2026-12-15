@@ -115,21 +115,26 @@ const SETTLES = 180;
 const LANDS = 120;
 // How far, in its own cells, it draws back.
 const DRAWS_BACK = 1;
-// Its pace, in cells a second: an amble over a short way, a length and a half of its own a
-// second, as a cat walks; each walk taking about `CRUISES` ms where it can; and never over
-// `HURRIES`, three and three quarter lengths a second, a trot, so a long way is a gentle long walk,
-// several seconds across a column, rather than a dash (VKCF3Z, 2026-11-12: fast motion at
-// the edge of his eye pulls focus, and a walk blocks nothing of his; Joel, 2026-12-14: "i
-// don't want her running at an insane pace unless she is chasing somethiyng"). Each stride
+// Its pace, in cells a second, one of two gaits and nothing between: an amble, `AMBLES`, under
+// two lengths of its own a second, as a cat walks, over a way of up to `STROLLS` cells, five of
+// its lengths; and past that a trot, `HURRIES`, three and three quarter lengths a second, so a
+// long way is a gentle long walk, several seconds across a column, rather than a dash (VKCF3Z,
+// 2026-11-12: fast motion at the edge of his eye pulls focus, and a walk blocks nothing of his;
+// Joel, 2026-12-14: "i don't want her running at an insane pace unless she is chasing
+// somethiyng"). Each gait steps it one of its drawing's pixels, half a cell, on whole frames of
+// a screen at 60 Hz or 120: every other frame of 120 at an amble and every frame at a trot,
+// where a pace between the two steps it unevenly, two frames and then three, which is seen as a
+// shudder (Joel, 2026-12-15: "i want to make sure we have a good amount of frames and
+// consistent animation speeds, particularly when traveling over distances"). Each stride
 // covers `STRIDE_SECONDS` at its pace and is STEPS drawings, the stride's and the one between
 // it and the next (Posed.stepsOn): never under four cells, so its walk's eight drawings cover its
 // own length, nor over six at a trot, three a drawing, so its paws are always seen moving
 // (Joel, 2026-11-14 17:19: "i always want to see its paws moving when it is walking or
 // running"; VKCF3Z d1d1ead2). Three cells a drawing at a trot shows each over 50 ms, three
 // frames at 60 Hz, so none flashes.
-const AMBLES = 24;
+const AMBLES = 30;
 const HURRIES = 60;
-const CRUISES = 2000;
+const STROLLS = 80;
 const STRIDE_SECONDS = 0.1;
 const SHORTEST_STRIDE = 4;
 const LONGEST_STRIDE = 6;
@@ -137,6 +142,11 @@ const LONGEST_STRIDE = 6;
 // puppy is, strides as far a drawing as she does: a stride of its own is one of her steps.
 const STEPS = 2;
 const MS = 1000;
+
+// Its pace over a way that walks `cells` in all, in cells a second: its amble or its trot.
+function pace(cells) {
+    return cells > STROLLS ? HURRIES : AMBLES;
+}
 
 // The theme's one ease-out curve (docs/design.md's Motion), for the crouch
 // and the steps back, as a cubic Bézier from (0, 0) to (1, 1) through

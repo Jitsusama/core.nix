@@ -10,6 +10,7 @@ use super::*;
 use crate::pause::SAID_MOST;
 
 mod ended;
+mod landed;
 
 #[test]
 fn a_wait_is_said_in_whole_minutes_rounded_up() {
@@ -34,13 +35,8 @@ fn a_wait_is_said_in_whole_minutes_rounded_up() {
 #[test]
 fn a_far_machines_words_and_name_are_journalled_on_one_short_line() {
     let failed = |machine: &str, why: &str| Carried {
-        name: "joel-1".to_owned(),
         machine: machine.to_owned(),
-        realm: None,
-        gift: Gift::Stop,
-        failed: Some(why.to_owned()),
-        by_hand: None,
-        of_note: None,
+        ..one(Gift::Stop, Some(why))
     };
     let why = "mycelium: nowhere\n<3>forged\r\n\u{1b}[2Kwiped\0\u{85}\u{202e}\u{2028}\
                \u{200b}(exit status: 255)";
@@ -143,6 +139,7 @@ fn a_refused_resume_marks_a_name_that_isnt_whole_ahead_of_its_drop() {
         failed: Some("no (exit status: 65)".to_owned()),
         by_hand: Some(drop.clone()),
         of_note: None,
+        landed: false,
     };
     assert_eq!(
         carried_line(&refused, AGAIN_MS),
@@ -224,6 +221,7 @@ fn the_words_a_refused_resume_is_ended_by_are_told_whole_ahead_of_what_its_node_
         )),
         by_hand: Some(drop.clone()),
         of_note: None,
+        landed: false,
     };
 
     let line = carried_line(&refused, AGAIN_MS);
@@ -312,6 +310,7 @@ fn one(gift: Gift, why: Option<&str>) -> Carried {
         failed: why.map(str::to_owned),
         by_hand: None,
         of_note: None,
+        landed: false,
     }
 }
 
@@ -729,6 +728,7 @@ fn a_give_says_a_machine_and_its_realm_one_way_whether_or_not_it_names_words_to_
         failed: None,
         by_hand: None,
         of_note: None,
+        landed: false,
     };
     assert_eq!(
         carried_line(&given, 0),

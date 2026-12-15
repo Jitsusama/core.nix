@@ -89,9 +89,6 @@ let
   # (modules/quickshell/tests/stand-ins/ostioles-at.qml). `laid` is
   # what the case needs under the runtime folder or in its environment
   # before it runs.
-  goToCase =
-    name: case: laid:
-    goToCaseHeard name case laid [ ];
   # The lines a case's check wants the shell itself to have written, one
   # to a line of `file` as the case's own steps read them, its why with it.
   wroteIn = file: lib.filter (line: line != "") (lib.splitString "\n" (builtins.readFile file));
@@ -623,7 +620,7 @@ in
   # (modules/quickshell/tests/sessions-go-to-focuses.qml), with the node and
   # niri stood in.
   go-to-brings-a-windowless-session-forward =
-    goToCase "go-to-brings-a-windowless-session-forward" ../tests/sessions-go-to-focuses.qml
+    goToCaseHeard "go-to-brings-a-windowless-session-forward" ../tests/sessions-go-to-focuses.qml
       ''
         # The talk line, read as text for where it tells the sessions it
         # took the keys and gave them back; the pacing case reads the
@@ -631,7 +628,8 @@ in
         cp ${../TalkLine.qml} talk-line-view.txt
         cp ${../../../tests/lib/Beside.js} Beside.js
         export QML_XHR_ALLOW_FILE_READ=1
-      '';
+      ''
+      (import ./go-to-ends.nix).window;
 
   # Go To ends in the cell's own window, else in the ostiole Joel used last,
   # else in a new ostiole on the cell, one parked here as its wake is taken
@@ -643,7 +641,7 @@ in
       # ends as the cell's name says a window answered.
       ostiole = pkgs.writeShellScript "ostiole" (builtins.readFile ../tests/stand-ins/ostiole-asked.sh);
     in
-    goToCase "go-to-ends-in-the-ostiole-used-last" ../tests/sessions-go-to-ostiole.qml ''
+    goToCaseHeard "go-to-ends-in-the-ostiole-used-last" ../tests/sessions-go-to-ostiole.qml ''
       # Two ostioles that run, each saying its terminal and its cell, the
       # second on none yet and the one used last, and the file of a third
       # killed outright, which answers nothing; and what is no ostiole's
@@ -662,7 +660,7 @@ in
       echo "700 LATELYSHOWN" > $open/notes
       export OSTIOLE_STANDS_IN=${ostiole} OSTIOLE_USED_LAST=9002
       export OSTIOLES_ON="9001 LATELYSHOWN,9008 STALENONE"
-    '';
+    '' (import ./go-to-ends.nix).ostiole;
 
   # The ostiole his Reopen Them All ends in is one the one address lists,
   # asked as he presses (modules/quickshell/tests/sessions-reopen-asks-ostioles.qml),

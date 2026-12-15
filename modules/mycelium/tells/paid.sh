@@ -2,7 +2,7 @@
 # Tells groups of a realm's mesh what its machines that cost money carried
 # over the last hour, in the line `mycelium balance --hours 1` says.
 #
-# Usage: tells-paid.sh MYCELIUM REALM FROM GROUP...
+# Usage: paid.sh MYCELIUM REALM FROM GROUP...
 #
 # MYCELIUM is the program, REALM the realm read and sent in, FROM the name
 # it is sent from, and each GROUP one it goes to, as `mycelium send` names
