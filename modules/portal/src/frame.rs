@@ -222,6 +222,17 @@ impl Frame {
         }
     }
 
+    /// How many squares `words` take as [`Frame::write`] lays them:
+    /// each letter by its own width, one that draws nothing sharing
+    /// the square before it. Letters a terminal may draw as one, as
+    /// people joined into a family are, are counted one by one here,
+    /// as they are written; counted as the one a terminal may draw,
+    /// a row that fit by the count was written past its room.
+    pub fn wide(words: &str) -> usize {
+        let squares = |character: char| character.width().map_or(0, |wide| wide.min(2));
+        words.chars().map(squares).sum()
+    }
+
     /// Writes words from a square on, in one style, within `room` squares,
     /// and says how many it took. A character that would pass the room is
     /// left out with everything after it, so the caller cuts at a word
