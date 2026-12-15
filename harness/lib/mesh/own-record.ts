@@ -24,14 +24,9 @@
  * counts as one thing open, never as none.
  */
 
-import { readdirSync } from "node:fs";
-import {
-	discoverQuests,
-	type QuestIndex,
-} from "../internal/quest/discovery/discovery.ts";
+import type { QuestIndex } from "../internal/quest/discovery/discovery.ts";
 import { askerSaid } from "../internal/quest/fields/asker.ts";
 import { missionFrom } from "../internal/quest/fields/mission.ts";
-import { isRecord } from "../internal/record.ts";
 import type { QuestFrontMatter } from "../quest/index.ts";
 import { FROM_PERSON, isAddress } from "./address.ts";
 import { isCurrent, type Lease } from "./lease.ts";
@@ -41,7 +36,7 @@ import {
 	ownChanges,
 } from "./looks/own-landed.ts";
 import type { Message } from "./message.ts";
-import { openCount, openOnQuest } from "./open-on-quest.ts";
+import { openCount, openOnQuest, questsListed } from "./open-on-quest.ts";
 import type { Asker, OwnReading } from "./own-reading.ts";
 import { unanswered } from "./unanswered.ts";
 
@@ -77,23 +72,6 @@ function askerOf(said: string | undefined): Asker {
 }
 
 /**
- * Whether the folder of quests is there and can't be listed: a walk
- * of it finds no quest either way, and only this tells quests that
- * can't be read from none at all.
- */
-function unlistable(questsRoot: string): boolean {
-	try {
-		readdirSync(questsRoot);
-		return false;
-	} catch (error) {
-		return !(
-			isRecord(error) &&
-			(error.code === "ENOENT" || error.code === "ENOTDIR")
-		);
-	}
-}
-
-/**
  * The quest `id` as the machine holds it under `questsRoot`, who its
  * record names as asker and every quest read beside it: nobody, and
  * nothing held, where the quests can't be read or hold no such quest.
@@ -106,9 +84,9 @@ function questHeld(
 	readonly held?: Held;
 	readonly index?: QuestIndex;
 } {
-	if (unlistable(questsRoot)) return { asker: { by: "nobody" } };
 	try {
-		const { index } = discoverQuests(questsRoot);
+		const index = questsListed(questsRoot);
+		if (!index) return { asker: { by: "nobody" } };
 		const entry = index.quests.get(id);
 		return {
 			index,
