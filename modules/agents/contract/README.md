@@ -887,9 +887,10 @@ A cell the watch leaves out is so trusted only where the watch's log of it was s
 read: the collection says `"sessionsOverNames": "month"` (the value,
 not the key; a watch from before 15 December named only the last seven
 days' spenders and says none), a heartbeat vouches for the watch now,
-the collection says when the watch's last read that passed over no log
-began (`logsReadAt`, as text) and that is within the last fifteen
-minutes, the cell runs on the watch's own machine, and it began before
+the watch says when its last read that passed over no log began
+(`logsReadAt`, as text: its status's where that says one, else its
+collection's, as a watch of 15 December says it) and that is within
+the last fifteen minutes, the cell runs on the watch's own machine, and it began before
 that read did. A watch that says no such moment is trusted of nothing.
 The stamp says a cell had spent nothing by then, and a later pass names
 what it has spent since only if it reads that cell's log, so "none" can
