@@ -2446,7 +2446,13 @@ the quest was offered:
   result, one it named and one it holds already, and the wait leaves
   those out with the rest. A reader marked `attachments` in `given`
   is counted its attachments whole, as the link sends them, and
-  still nothing of its scratch;
+  still nothing of its scratch. A file of a quest's record that a
+  worker cut to nothing from the very copy this machine holds is
+  counted as held and named in `cut_there`, up to 20 of them with
+  how many there are as `cut_there_in_all`: the worker's own writer
+  emptied it, and what it writes there next is taken. One it cut
+  from a copy this machine has changed since is lacked as any file
+  behind is;
 - not held, exiting 1: the same with `"held": false`, up to 20 of the
   files it lacks as `lacking`, and a `reason`, with `why` in words, also
   said on stderr: `refused` when the quest couldn't be shared, the
