@@ -476,7 +476,10 @@ changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
 after the write, kept over any round's reading taken before it or in its
 second, answering as each such round found it, and given up once a round
-holds no thermostat there; and a TV's power as set. Without that the
+holds no thermostat there; and a TV's power as set or an app opened or
+closed, made to the TV as served when the act ends rather than as the
+act found it, so a round served while the act ran keeps what it read,
+and a TV a round no longer holds isn't put back. Without that the
 launcher, which holds the row drawn as it will stand for five seconds,
 would put a change that worked back until the next minute's round. Each
 answers `done` or an error whose `said` the row shows, with why where

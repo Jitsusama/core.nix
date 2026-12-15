@@ -218,12 +218,11 @@ fn set_to(said: &mut Television, to: &str) {
     said.answering = true;
 }
 
-/// Serves `television` as `change` leaves its figures, where it has them.
-fn mended(served: &Served, television: &Device, change: impl FnOnce(&mut Television)) {
-    if let Some(mut said) = television.television.clone() {
-        change(&mut said);
-        served.mended(&television.id, Mend::Television(said));
-    }
+/// Serves `television` as `change` leaves its figures as served when the
+/// act ends, not as the act found them: a round served while it ran
+/// keeps what it read.
+fn mended(served: &Served, television: &Device, change: impl FnOnce(&mut Television) + '_) {
+    served.mended(&television.id, Mend::Television(Box::new(change)));
 }
 
 /// A TV's figures once `app` was opened, on its screen now, or closed,
