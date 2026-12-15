@@ -13,7 +13,7 @@
 //! piece of its own, seen by its landing's words alone.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
 use serde_json::Value;
@@ -126,19 +126,23 @@ fn main_read(core: &Path, now: i64) -> Result<Main, String> {
 /// session can write the folder, and a look cleared, expired or taken
 /// back with a time on it never showed him anything.
 ///
-/// The launcher marks a look he opens there opened, with the time of
-/// his press as its `resolvedAt` and no `openedAt` (`settle_look` in
-/// modules/to-do). The harness's each-minute clock then stamps an
-/// `openedAt` on a look that waits on his answer, keeping the press
-/// beside it, so a look that stands opened is read by the earlier of
-/// the two: his press where the launcher opened it, the stamp where a
-/// session did. A look that only shows the clock resolves as seen
-/// first, writing its own time over the press, so it never gets an
-/// `openedAt` (`leaveSeenLooks`, then `stampOpenedLooks`) and is read
-/// by when it was resolved; until the clock does, it stands opened
-/// with the press alone and is read by that, so its time moves later
-/// between two hours. That time, and an answered look's
-/// `openedAt`, are the clock's and not his press's: a minute late at
+/// The launcher marks a look opened there opened, with the time it
+/// did as its `resolvedAt` and no `openedAt` (`settle_look` in
+/// modules/to-do): the time of his press, or of an Open walked to
+/// from outside the launcher, which it settles alike
+/// (`Opened::in_launcher`). The harness's each-minute clock then
+/// stamps an `openedAt` on a look that waits on his answer, keeping
+/// the launcher's time beside it (`stampOpenedLooks`, held to that by
+/// the harness's own case of it), so a look that stands opened is
+/// read by the earlier of the two: the launcher's where it opened the
+/// look, the stamp where a session did. A look that only shows the
+/// clock resolves as seen first, writing its own time over the
+/// launcher's, so it never gets an `openedAt` (`leaveSeenLooks`, then
+/// `stampOpenedLooks`) and is read by when it was resolved; until the
+/// clock does, it stands opened with the launcher's time alone and is
+/// read by that, so its time moves later between two hours. That
+/// time, and an answered look's
+/// `openedAt`, are the clock's and not the launcher's: a minute late at
 /// most while a session of his runs to tick it, and as late as the
 /// next session's first tick where none does, as across a restart. A
 /// look of those two kinds he pressed before a change reached him can
@@ -147,7 +151,7 @@ fn main_read(core: &Path, now: i64) -> Result<Main, String> {
 /// another machine of his is a third kind: what carries it keeps its
 /// `openedAt` and not its `resolvedAt` (`ownRecord` in the harness's
 /// `carry/looks-along.ts`), so it arrives with the clock's stamp or,
-/// pressed and not yet stamped, with no time, and is stamped here.
+/// opened and not yet stamped, with no time, and is stamped here.
 ///
 /// A look he answered is one only where it says when he opened it. A
 /// pick sent from away, by a reader of his list on another machine,
@@ -215,18 +219,56 @@ fn kept(look: &Value, when: Option<(&'static str, i64)>, now: i64) -> Option<Ope
     })
 }
 
+/// A look passed over for naming an opener this cadence doesn't know
+/// ([`opener_unknown`]), which would else have been one he opened.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Passed {
+    /// Which look it is: its id, whole, as its file says it.
+    pub look: String,
+    /// The address of the session that laid it.
+    pub by: String,
+    /// The opener it names, as its file says it; none where the field
+    /// holds no word, as a null does.
+    pub opener: Option<String>,
+}
+
+/// What is said of the looks `passed` over in the folder at `list`, to
+/// a person and in the hour's journal; nothing where there are none.
+/// The count alone wouldn't say what to do about it: every look
+/// naming one opener means a harness that names openers another way,
+/// which is cadence's to learn, and one odd file is a session's to be
+/// asked of. So the first is named, by its id and session and the
+/// opener it names, each as one short word ([`pieces::short`]) since
+/// the file is any session's to write; a script is given each whole.
+#[must_use]
+pub fn passed_over(list: &Path, passed: &[Passed]) -> Option<String> {
+    let first = passed.iter().min()?;
+    let opener = first
+        .opener
+        .as_deref()
+        .map_or_else(|| "no name".to_owned(), pieces::short);
+    Some(format!(
+        "looks at {} that name an opener this cadence doesn't know, and so see no \
+         landing: {}, the first {} of {}, opened by {opener}",
+        list.display(),
+        passed.len(),
+        pieces::short(&first.look),
+        pieces::short(&first.by),
+    ))
+}
+
 /// The looks he opened himself ([`opened_at`]) among `texts`, each a
 /// look's file as it reads, that one of `sessions` laid, with when he
 /// opened each, those opened in the days read to `now`, in seconds
 /// ([`kept`]). Each is kept with its id, its state and the field its
 /// time came from, so the look behind a landing read as seen can be
-/// named. With them, how many looks of those sessions would have been
-/// among them but were passed over for naming an opener this cadence
+/// named. With them, each look of those sessions that would have been
+/// among them but was passed over for naming an opener this cadence
 /// doesn't know ([`opener_unknown`]): one cleared, never opened or
 /// from before the days read saw no landing whoever it names, so it
-/// isn't counted, or the count would stay up on a file that changes
+/// is none of them, or one would stay said on a file that changes
 /// nothing.
-fn opened(texts: &[String], sessions: &BTreeSet<&str>, now: i64) -> (Vec<Opened>, usize) {
+fn opened(texts: &[String], sessions: &BTreeSet<&str>, now: i64) -> (Vec<Opened>, Vec<Passed>) {
     let looks: Vec<Value> = texts
         .iter()
         .filter_map(|text| serde_json::from_str(text).ok())
@@ -235,15 +277,30 @@ fn opened(texts: &[String], sessions: &BTreeSet<&str>, now: i64) -> (Vec<Opened>
             by.is_some_and(|by| sessions.contains(by))
         })
         .collect();
-    let unknown = looks
+    let passed = looks
         .iter()
-        .filter(|look| opener_unknown(look) && kept(look, shown_at(look), now).is_some())
-        .count();
+        .filter(|look| opener_unknown(look))
+        .filter_map(|look| {
+            let would = kept(look, shown_at(look), now)?;
+            let opener = look.get("openedBy").and_then(Value::as_str);
+            Some(Passed {
+                look: would.look,
+                by: would.by,
+                opener: opener.map(str::to_owned),
+            })
+        })
+        .collect();
     let opened = looks
         .iter()
         .filter_map(|look| kept(look, opened_at(look), now))
         .collect();
-    (opened, unknown)
+    (opened, passed)
+}
+
+/// The folder of looks under `state_home`, as the harness keeps it.
+#[must_use]
+pub fn looks_at(state_home: &Path) -> PathBuf {
+    state_home.join("pi/agentic-harness.pi/looks")
 }
 
 /// When each change of `landings` that gave him nothing reached his
@@ -284,20 +341,34 @@ fn reached(
 pub struct Read {
     pub known: Known,
     /// Why each source that didn't read didn't, with what that leaves
-    /// unknown; and, where the looks read but some were passed over for
-    /// naming an opener unknown, how many, which leaves as much unknown.
+    /// unknown.
     pub unread: Vec<String>,
+    /// The folder of looks that was read, or would have been.
+    pub looks: PathBuf,
+    /// Each look that read but was passed over for naming an opener
+    /// unknown, which leaves landings unseen as a source unread does.
+    pub passed: Vec<Passed>,
     /// Each landing that ended a session's run by his having seen it
     /// ([`pieces::ended_seen`]).
     pub seen: Vec<Seen>,
 }
 
 impl Read {
+    /// What the rows are to be read by, each a line: why each source
+    /// that didn't read didn't, then the looks passed over
+    /// ([`passed_over`]). With either, the rows may count more than
+    /// they would with everything read.
+    #[must_use]
+    pub fn short_of(&self) -> Vec<String> {
+        let passed = passed_over(&self.looks, &self.passed);
+        self.unread.iter().cloned().chain(passed).collect()
+    }
+
     /// What was known, each of the rest said in the hour's journal.
     #[must_use]
     pub fn said(self) -> Known {
         let seen = self.seen.iter().map(Seen::journal);
-        for line in self.unread.into_iter().chain(seen) {
+        for line in self.short_of().into_iter().chain(seen) {
             eprintln!("cadence: {line}");
         }
         self.known
@@ -331,23 +402,15 @@ pub fn read(
         unread.push(why);
         Main::default()
     });
-    let list = state_home.join("pi/agentic-harness.pi/looks");
-    let opened = if let Some(texts) = looks::texts(&list) {
-        let (opened, unknown) = opened(&texts, &quiet, now);
-        if unknown > 0 {
-            unread.push(format!(
-                "looks at {} that name an opener this cadence doesn't know, and so see no \
-                 landing: {unknown}",
-                list.display()
-            ));
-        }
-        opened
+    let list = looks_at(state_home);
+    let (opened, passed) = if let Some(texts) = looks::texts(&list) {
+        opened(&texts, &quiet, now)
     } else {
         unread.push(format!(
             "the looks at {} weren't listed, so no landing is seen by one",
             list.display()
         ));
-        Vec::new()
+        (Vec::new(), Vec::new())
     };
     let reached = reached(landings, &main, &opened, |since| {
         let (reach, why) = Reach::read(main.commits.clone(), since, journalctl);
@@ -367,6 +430,8 @@ pub fn read(
     Read {
         known,
         unread,
+        looks: list,
+        passed,
         seen,
     }
 }

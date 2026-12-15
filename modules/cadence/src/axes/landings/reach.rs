@@ -78,7 +78,11 @@ pub struct Reach {
 /// Its own word of a failure isn't read here: where `run` lets it
 /// through, it stands in the hour's journal beside this one. One that
 /// isn't there, or may not be run, is said as not run, as on a machine
-/// that keeps no journal; any other failure came once it was running.
+/// that keeps no journal. Any other failure is said as no answer, be
+/// it one that came once it was running or one that kept it from
+/// starting, as a machine out of processes or memory does: the run
+/// hands back one error for both, whose own words, said after, tell
+/// which.
 fn journal(asked: &[&str], run: impl FnOnce(&[&str]) -> Ended) -> Result<String, String> {
     let (code, said) = run(asked).map_err(|error| match error.kind() {
         io::ErrorKind::TimedOut => error.to_string(),

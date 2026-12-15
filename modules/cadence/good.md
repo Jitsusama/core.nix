@@ -221,16 +221,22 @@ holding a space, as one broken across two lines does, is counted too.
   answered with no time of his opening it, as a pick sent from away is and a pick made on
   his screen before his opening it was stamped can be. A look that names who opened it in
   any other way is none either, and the hour's journal says how many it passed over that
-  would else have been one he opened. A
-  look that waits on his answer, opened in the launcher, says when he pressed it, and is read
-  by that on the machine he pressed it on. A look that only shows is read by his press
-  too, until a session's clock resolves it and writes its own time over the press, so its
+  would else have been one he opened, and the first by its id, its session and the opener
+  it names. A
+  look that waits on his answer, opened in the launcher, says when the launcher opened it,
+  and is read by that on the machine it was opened on. That is the launcher's time and no
+  proof of a key of his: the launcher writes it at his press and at an Open a program
+  walked it to alike, so a landing read as seen by it is said as opened in the launcher,
+  never as opened by him, until the launcher's record of his presses is read. A look that
+  only shows is read by the launcher's time
+  too, until a session's clock resolves it and writes its own time over it, so its
   time can move later between two hours. Any other look's time is a session's clock's and
-  not his press's: a minute late
+  not the launcher's: a minute late
   at most while a session of his runs, and as late as the next one's start where none does,
-  so such a look pressed just before a change reached him can read as opened after it and
-  see it. So can a look carried from another machine, which comes without the press and
-  with a clock's stamp, or is stamped where it arrives. A machine rolled back by hand
+  so such a look opened just before a change reached him can read as opened after it and
+  see it. So can a look carried from another machine, which comes without the launcher's
+  time and with a clock's stamp, or is stamped where it arrives. Where two looks show one
+  landing, the one the launcher dated is the one said. A machine rolled back by hand
   behind a merge still reads as holding it, since no journal says a rollback. A page he
   opens by a press that is no look leaves no record
   yet, so a landing he saw only there still counts. A landing seen one hour can count again

@@ -204,14 +204,20 @@ fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when()
     ];
     let sessions = BTreeSet::from(["WRITER1"]);
     let one = vec![stood("WRITER1", ten(0), "openedAt")];
+    let passed = |opener: Option<&str>| Passed {
+        look: "a".to_owned(),
+        by: "WRITER1".to_owned(),
+        opener: opener.map(str::to_owned),
+    };
     assert_eq!(
         opened(&texts, &sessions, ten(1)),
-        (one, 2),
+        (one, vec![passed(Some("him")), passed(None)]),
         "only the look he opened himself, of a session asked of, that stands opened \
          with a time that reads, an id and no word of who opened it, is one; or the \
          looks of that session passed over for an opener other than the word from \
-         away, a null among them, weren't counted, or another session's was, or one \
-         that was cleared, never opened or opened before the days read"
+         away, a null among them, weren't each given with the opener it names, or \
+         another session's was, or one that was cleared, never opened or opened \
+         before the days read"
     );
     // A look's file is any session's to write, and its id is said in
     // the hour's journal.
@@ -242,8 +248,8 @@ fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when()
     );
     // His own and those naming an opener unknown, as each hour reads.
     let within = |now: i64| {
-        let (opened, unknown) = opened(&texts, &sessions, now);
-        (opened.len(), unknown)
+        let (opened, passed) = opened(&texts, &sessions, now);
+        (opened.len(), passed.len())
     };
     assert_eq!(
         [
@@ -281,7 +287,8 @@ fn a_look_that_stands_opened_is_read_by_his_press_where_the_launcher_wrote_one()
     let sessions = BTreeSet::from(["WRITER1"]);
     let read = |more: String| {
         let (opened, _) = opened(&[stands(&more)], &sessions, ten(3));
-        opened.into_iter().next().map(|look| (look.field, look.at))
+        let look = opened.into_iter().next()?;
+        Some((look.field, look.at, look.in_launcher()))
     };
     assert_eq!(
         [
@@ -296,16 +303,17 @@ fn a_look_that_stands_opened_is_read_by_his_press_where_the_launcher_wrote_one()
             read(pressed("ten") + &stamped("11:00")),
         ],
         [
-            Some(("resolvedAt", ten(0))),
-            Some(("resolvedAt", ten(0))),
-            Some(("openedAt", ten(1))),
-            Some(("openedAt", ten(0))),
-            Some(("resolvedAt", ten(0))),
-            Some(("openedAt", ten(1))),
+            Some(("resolvedAt", ten(0), true)),
+            Some(("resolvedAt", ten(0), true)),
+            Some(("openedAt", ten(1), false)),
+            Some(("openedAt", ten(0), false)),
+            Some(("resolvedAt", ten(0), true)),
+            Some(("openedAt", ten(1), false)),
         ],
-        "a look that stands opened wasn't read by the earlier of his press in the \
-         launcher and a session's stamp, by the press where the two are one, or by \
-         the one that reads where the other doesn't"
+        "a look that stands opened wasn't read by the earlier of the launcher's time \
+         and a session's stamp, by the launcher's where the two are one, or by the \
+         one that reads where the other doesn't, or a look's file as the launcher \
+         writes it wasn't said as dated by the launcher, or one a session stamped was"
     );
 }
 
@@ -332,6 +340,9 @@ fn a_look_that_left_his_list_is_one_he_opened_only_where_his_opening_it_took_it_
         left("seen", ""),
         // One resolved as seen that does say when it was opened.
         left("seen", at_ten),
+        // One whose word of when it was opened doesn't read as a time
+        // is read as one that says none.
+        left("seen", r#","openedAt":"ten""#),
         left("answered: Keep It", at_ten),
         // One answered from away, by a reader of his list elsewhere,
         // says no time he opened it; nor does one he answers before
@@ -352,22 +363,29 @@ fn a_look_that_left_his_list_is_one_he_opened_only_where_his_opening_it_took_it_
         a_look("WRITER1", &format!(r#","state":"waiting"{at_ten}"#)),
     ];
     let sessions = BTreeSet::from(["WRITER1"]);
-    let (opened, unknown) = opened(&texts, &sessions, ten(2));
+    let (opened, passed) = opened(&texts, &sessions, ten(2));
     let at: Vec<(&str, &str, i64)> = opened
         .iter()
         .map(|look| (look.state.as_str(), look.field, look.at))
         .collect();
+    assert!(
+        !opened.iter().any(Opened::in_launcher),
+        "a look that left his list, whose time a session's clock wrote, was said as \
+         dated by the launcher"
+    );
     assert_eq!(
-        (at.as_slice(), unknown),
+        (at.as_slice(), passed.len()),
         (
             &[
                 ("resolved", "resolvedAt", ten(1)),
                 ("resolved", "openedAt", ten(0)),
+                ("resolved", "resolvedAt", ten(1)),
                 ("resolved", "openedAt", ten(0)),
             ][..],
             0
         ),
-        "a look resolved as seen wasn't read by when it was resolved, or one he answered \
+        "a look resolved as seen wasn't read by when it was resolved, where it says no \
+         time it was opened that reads, or one he answered \
          by when he opened it, or one that left his list another way, by word from away \
          or by an answer that says no time he opened it, was read as opened by him, or \
          one didn't say its state and the field its time is from, or a look opened by \
@@ -468,21 +486,7 @@ fn a_change_on_his_machine_with_a_look_opened_after_is_read_through_as_seen() {
         landing(0, "WRITER1", "core.nix#1", None),
         landing(1, "WRITER1", "core.nix#2", None),
     ];
-    // An update built the first change's merge as it merged, and none a
-    // later one; his install hasn't moved. Each journal answers as
-    // journalctl writes it, so each is read by its own reader.
-    let journalctl = |asked: &[&str]| -> Ended {
-        assert!(
-            asked.contains(&format!("--since=@{merged}").as_str()),
-            "a journal wasn't read from when the oldest change asked of merged: {asked:?}"
-        );
-        if asked.contains(&"update-to-main.service") {
-            let said = format!(r#"{{"step":"done","followed":{{"core":"{built}"}}}}"#);
-            Ok((Some(0), format!("{merged}.0 host update[1]: {said}\n")))
-        } else {
-            Ok((Some(1), "-- No entries --\n".to_owned()))
-        }
-    };
+    let journalctl = updated(&built, merged);
     let read = read(root.path(), root.path(), now, &landed, journalctl);
     assert_eq!(
         (read.unread.as_slice(), read.seen.as_slice()),
@@ -532,6 +536,71 @@ fn a_change_on_his_machine_with_a_look_opened_after_is_read_through_as_seen() {
     );
 }
 
+/// A journalctl of a machine where an update built the commit `built`
+/// of core as it merged, at `merged`, and none a later one, and his
+/// install hasn't moved. Each journal answers as journalctl writes it,
+/// so each is read by its own reader, and each is to be asked from
+/// when that change merged.
+fn updated(built: &str, merged: i64) -> impl Fn(&[&str]) -> Ended + Copy + '_ {
+    move |asked: &[&str]| -> Ended {
+        assert!(
+            asked.contains(&format!("--since=@{merged}").as_str()),
+            "a journal wasn't read from when the oldest change asked of merged: {asked:?}"
+        );
+        if asked.contains(&"update-to-main.service") {
+            let said = format!(r#"{{"step":"done","followed":{{"core":"{built}"}}}}"#);
+            Ok((Some(0), format!("{merged}.0 host update[1]: {said}\n")))
+        } else {
+            Ok((Some(1), "-- No entries --\n".to_owned()))
+        }
+    }
+}
+
+#[test]
+fn a_look_the_launcher_opened_before_a_change_reached_him_sees_nothing_of_it() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    let dir = mirror(root.path());
+    let built = git(&dir, &["rev-parse", "main~2"]);
+    let merged: i64 = git(&dir, &["log", "-1", "--format=%ct", "main~2"])
+        .parse()
+        .expect("when the first change merged");
+    let now = crate::now_ms() / 1000 + 1;
+    let looks = root.path().join("pi/agentic-harness.pi/looks");
+    fs::create_dir_all(&looks).expect("a folder of looks");
+    let landed = [landing(0, "WRITER1", "core.nix#1", None)];
+    // Whether the change, on his machine since it merged, reads as
+    // seen by a look that stands opened with `more` of its fields.
+    let seen = |more: String| {
+        let more = format!(r#","state":"opened","how":"opened"{more}"#);
+        fs::write(looks.join("a.json"), a_look("WRITER1", &more)).expect("a look written");
+        let read = read(
+            root.path(),
+            root.path(),
+            now,
+            &landed,
+            updated(&built, merged),
+        );
+        (read.seen.len(), read.known.seen("WRITER1", "core.nix#1"))
+    };
+    let time = |name: &str, at: i64| {
+        let at = Timestamp::from_second(at).expect("a time");
+        format!(r#","{name}":"{at}""#)
+    };
+    assert_eq!(
+        [
+            // Opened in the launcher a second before the change
+            // reached him, and stamped by a session's clock long after.
+            seen(time("resolvedAt", merged - 1) + &time("openedAt", now - 1)),
+            seen(time("resolvedAt", merged) + &time("openedAt", now - 1)),
+            seen(time("openedAt", now - 1)),
+        ],
+        [(0, false), (1, true), (1, true)],
+        "a look opened in the launcher before a change reached him read as opened \
+         after it by a session's later stamp, and ended its session's run, or one \
+         opened as it reached him, or stamped after, didn't"
+    );
+}
+
 #[test]
 fn a_machine_that_reads_nothing_knows_nothing_and_says_no_piece_seen() {
     let root = tempfile::tempdir().expect("a scratch folder");
@@ -572,23 +641,25 @@ fn a_machine_that_reads_nothing_knows_nothing_and_says_no_piece_seen() {
     )
     .expect("a look written");
     let named = read(root.path(), root.path(), ten(0), &landed, never);
-    let of_looks: Vec<&String> = named
-        .unread
+    let said = named.short_of();
+    let of_looks: Vec<&String> = said
         .iter()
         .filter(|line| line.starts_with("looks at "))
         .collect();
     assert_eq!(
-        (named.known.opened.len(), of_looks),
+        (named.known.opened.len(), of_looks, named.unread.len()),
         (
             1,
             vec![&format!(
                 "looks at {} that name an opener this cadence doesn't know, and so see \
-                 no landing: 1",
+                 no landing: 1, the first b of WRITER1, opened by press",
                 looks.display()
-            )]
+            )],
+            said.len() - 1
         ),
         "a look naming an opener this cadence doesn't know saw a landing, or wasn't \
-         counted, once, where the hour says what it didn't read"
+         said, once, with what the hour says it didn't read and apart from it, by its \
+         id, its session and the opener it names"
     );
 }
 
