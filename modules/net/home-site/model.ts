@@ -65,7 +65,11 @@ interface Console {
   readonly on: boolean;
   /** When one away was last on the network; none for one on, or one never seen on. */
   readonly lastOn: number | undefined;
-  /** What model it is, as eero names it, for one on; one away's record tells none. */
+  /**
+   * What model it is, as eero names it, for one on. Of one away the sites' feed passes only
+   * its id, name and since (modules/local-sites/home.nix), so none is read, whatever the
+   * record holds.
+   */
   readonly model: string | undefined;
 }
 
@@ -169,12 +173,14 @@ function isOf(record: Record): Thermostat | Television | Console | undefined {
 }
 
 /**
- * Each game console off the network, from net's records of them, after the devices on it; one
- * with no id or name is left out, as it names nothing a reader could find. Only consoles are
- * listed off the network, so each is one.
+ * Each game console off the network, from net's records of them, after the devices on it, the
+ * one last on first and any never seen on last, as net and the network page list them, since
+ * a watch holds its records in the order it first heard each; one with no id or name is left
+ * out, as it names nothing a reader could find. Only consoles are listed off the network, so
+ * each is one. Only its id, name and since are read, the fields the sites' feed passes.
  */
 function awayOf(records: readonly Record[]): readonly Place[] {
-  return records.flatMap((record) => {
+  const places = records.flatMap((record) => {
     const id = text(record, "id");
     const name = text(record, "name");
     if (id === undefined || name === undefined) {
@@ -188,6 +194,8 @@ function awayOf(records: readonly Record[]): readonly Place[] {
     };
     return [{ id, name, addresses: [], is }];
   });
+  // One never seen on counts as before any time, so it sorts last.
+  return places.sort((one, other) => (other.is.lastOn ?? -1) - (one.is.lastOn ?? -1));
 }
 
 /**
