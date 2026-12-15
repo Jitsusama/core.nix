@@ -335,8 +335,11 @@ holding a space, as one broken across two lines does, is counted too.
   or one over ten minutes ahead of the hour, stands over every such link where its own row is
   over its room while another has room; elsewhere it stands over a link with no time known
   alone, and a machine counted past it says in its line that the stop's time isn't known,
-  whatever other stop it passed. One ahead of the hour by ten minutes or less stands as one said
-  at the hour. A row over its room where its realm has no room for it still says what its
+  or that it is stamped over ten minutes ahead, whatever other stop it passed. One ahead of
+  the hour by ten minutes or less stands as one said at the hour. A known wrong: a machine
+  just stopped, noted by a node whose clock is over ten minutes fast, is counted on what a
+  link carried before the stop until the hour passes that stamp. A row over its room where
+  its realm has no room for it still says what its
   node holds on the machine, and never words the line nor unsays a stop. A machine that is
   off is no room for another, whatever its stop says of when. Each
   node counts its own realm's
