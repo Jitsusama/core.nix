@@ -1,0 +1,193 @@
+//! The tests of Home as the daemon serves it: its rows as records of their
+//! own kind, kept in their order across rounds and heard only by a watch
+//! that names them, none without the launcher's words, and what a done
+//! act changed served at once, over a round's reading taken before it.
+
+use super::*;
+
+use daemon_serve::asks::Ask;
+
+use crate::homekit::thermostat::{Mode, Running, Sensor, Thermostat, Writes};
+
+const THERMOSTAT: &str = "mac:02:00:00:00:00:0d";
+
+/// When the golden record read its thermostat.
+const READ_AT: u64 = 1_794_702_033;
+
+/// The golden record, its thermostat heating to 22°C and its TV on.
+fn golden() -> Network {
+    serde_json::from_str(include_str!("../tests/network.json")).expect("the record reads")
+}
+
+/// The daemon's serving, in the launcher's words or none.
+fn serving(words: Option<Words>) -> Arc<Served> {
+    Served::new(Shared::new(DOMAIN, Box::new(|_: &Value| None)), words)
+}
+
+/// Every record served now.
+fn served_now(served: &Served) -> Vec<Value> {
+    let held = served.held.lock().unwrap_or_else(PoisonError::into_inner);
+    held.whole()
+}
+
+/// The served row of `key`.
+fn row_of(records: &[Value], key: &str) -> Value {
+    records
+        .iter()
+        .find(|record| record["key"] == key)
+        .unwrap_or_else(|| panic!("no record is keyed {key}"))["row"]
+        .clone()
+}
+
+/// The thermostat as `HomeKit` would say it just after its heat was set
+/// to `heat` at `read_at`.
+fn heat_set(heat: f64, read_at: u64) -> Reading {
+    let thermostat = Thermostat {
+        name: Some("thermostat 1".to_owned()),
+        temperature_c: Some(21.9),
+        humidity: Some(47.0),
+        running: Some(Running::Heating),
+        mode: Some(Mode::Heat),
+        target_c: Some(heat),
+        heat_below_c: Some(20.0),
+        cool_above_c: Some(25.0),
+        fahrenheit: Some(false),
+        sensors: vec![Sensor {
+            name: "Bedroom".to_owned(),
+            temperature_c: Some(20.5),
+            occupied: Some(false),
+        }],
+        writes: Writes::default(),
+    };
+    Reading {
+        thermostat,
+        read_at,
+    }
+}
+
+#[test]
+fn homes_rows_are_records_of_their_own_kind_kept_in_order_across_rounds() {
+    let served = serving(Some(Words::launchers()));
+    served
+        .held
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .uplink = Some(json!({"key": "uplink", "kind": "uplink"}));
+    served.network(&golden());
+    let first = served_now(&served);
+    let rows: Vec<&Value> = first
+        .iter()
+        .filter(|record| record["kind"] == "row")
+        .collect();
+    assert!(
+        rows.len() > 20,
+        "too few of Home's rows were served: {rows:#?}"
+    );
+    for record in &rows {
+        let key = record["key"].as_str().unwrap_or_default();
+        assert!(
+            key.starts_with("row:home:") && record["row"]["place"] == "home",
+            "a row wasn't keyed and placed in Home: {record}"
+        );
+    }
+    assert_eq!(
+        first.last().map(|record| &record["key"]),
+        Some(&json!("uplink")),
+        "the uplink's record didn't come last, after Home's rows"
+    );
+    served.network(&golden());
+    let order = |records: &[Value]| -> Vec<(Value, Value)> {
+        records
+            .iter()
+            .filter(|record| record["kind"] == "row")
+            .map(|record| (record["key"].clone(), record["row"]["order"].clone()))
+            .collect()
+    };
+    assert_eq!(
+        order(&served_now(&served)),
+        order(&first),
+        "a second round moved Home's rows"
+    );
+}
+
+#[test]
+fn a_watch_naming_no_kind_hears_no_row_and_no_words_serves_none() {
+    let Ask::Watch { kinds, .. } = DOMAIN.ask(r#"{"id":1,"ask":"watch"}"#) else {
+        panic!("a watch of every kind wasn't read as a watch");
+    };
+    assert!(
+        !kinds.iter().any(|kind| kind == "row"),
+        "a watch naming no kind would hear Home's rows: {kinds:?}"
+    );
+    let served = serving(None);
+    served.network(&golden());
+    assert!(
+        served_now(&served)
+            .iter()
+            .all(|record| record["kind"] != "row"),
+        "rows were served without the launcher's words"
+    );
+}
+
+#[test]
+fn a_done_change_is_served_as_its_row_drew_it_until_a_later_round_reads_it() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden());
+    let heat = format!("row:home:{THERMOSTAT}:heat");
+    let drawn = row_of(&served_now(&served), &format!("{heat}:21.5"))["acts"][0]["becomes"].clone();
+    served.mended(THERMOSTAT, Mend::Thermostat(heat_set(21.5, READ_AT + 10)));
+    let mended = row_of(&served_now(&served), &heat);
+    assert_eq!(
+        (&mended["key"], &mended["side"]),
+        (&drawn["key"], &drawn["side"]),
+        "the heat row wasn't served as the level's act drew it"
+    );
+    served.network(&golden());
+    assert_eq!(
+        row_of(&served_now(&served), &heat)["side"],
+        drawn["side"],
+        "a round that read before the change served the old heat again"
+    );
+    let mut later = golden();
+    for device in &mut later.devices {
+        if let Some(thermostat) = device.thermostat.as_mut() {
+            thermostat.read_at = Some(READ_AT + 20);
+            thermostat.target_c = Some(23.0);
+        }
+    }
+    served.network(&later);
+    assert_eq!(
+        row_of(&served_now(&served), &heat)["side"],
+        json!([{"said": "23.0 °C"}]),
+        "a round that read after the change wasn't served"
+    );
+    let held = served.held.lock().unwrap_or_else(PoisonError::into_inner);
+    assert!(held.set.is_empty(), "the change was kept past a later read");
+}
+
+#[test]
+fn a_done_power_change_is_served_at_once() {
+    let served = serving(Some(Words::launchers()));
+    let house = golden();
+    served.network(&house);
+    let television = house
+        .devices
+        .iter()
+        .find(|device| device.television.is_some())
+        .expect("the golden record holds a TV");
+    served.mended(&television.id, Mend::Power("standby"));
+    let power = served
+        .house()
+        .and_then(|now| {
+            now.devices
+                .into_iter()
+                .find(|device| device.id == television.id)
+        })
+        .and_then(|device| device.television)
+        .and_then(|said| said.power);
+    assert_eq!(
+        power.as_deref(),
+        Some("standby"),
+        "the TV wasn't served in standby"
+    );
+}

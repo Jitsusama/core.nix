@@ -2,15 +2,15 @@
 //! daemon's file, the modem's status pages and what each receiver and
 //! printer eero lists says, and writes the home network's record whole to
 //! `$XDG_RUNTIME_DIR/net/network.json`, so a view never reads half of one.
-//! It listens only on its own socket and sends nothing but reads, each
+//! It listens only on its own socket and, but for Home's acts, sends only reads, each
 //! given two seconds and each source's in turn: the modem's pages, a
 //! receiver's description and the SOAP actions that only ask
 //! (src/sources/sony.rs), each only at the receiver's own address and
 //! never following a redirect, a printer's four status pages
 //! (src/sources/hp.rs), an Apple TV's and a TV's own page, the app on a
 //! TV's screen, asked four at a time, a second each and none started past
-//! five seconds (src/television/apps.rs), and each `HomeKit` accessory paired with
-//! this machine, over the session its pairing verifies
+//! five seconds (src/television/apps.rs), and each `HomeKit` accessory paired
+//! with this machine, over the session its pairing verifies
 //! (src/homekit/heard.rs). The switch
 //! it reads from its reader's report, never from the switch itself, since
 //! signing in to the switch takes a password this account never holds.
@@ -32,7 +32,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use daemon_serve::serve;
+use daemon_serve::serve::{self, Shared};
 use serde_json::Value;
 use ureq::Agent;
 
@@ -137,7 +137,7 @@ pub fn run(words: Option<crate::home::words::Words>) -> Result<(), String> {
     let state = state_folder()?;
     let day = state.join("day.jsonl");
     let socket = runtime.join("daemons/net.sock");
-    let shared = crate::home::act::shared(record.clone());
+    let shared = Shared::new(served::DOMAIN, Box::new(|_| None));
     let held = served::Served::new(Arc::clone(&shared), words);
     // The uplink is read on a thread of its own, only while it's watched,
     // and only on Linux, whose sock_diag says who owns each socket.

@@ -1,27 +1,31 @@
 //! The asks Home's rows send back to net's daemon (src/home/rows.rs): a
 //! change, `{ "ask": "home", "do": "set", "device", "control", "to" }`,
 //! or a key pressed, `{ "ask": "home", "do": "press", "device", "key" }`.
-//! The device is found in the record the daemon last wrote, and the act
+//! The device is found in the house the daemon serves now, and the act
 //! made as `home devices NAME ...` makes it: a thermostat's change through
 //! its `HomeKit` pairing, and a TV's by running that very line, so a row
 //! does what the command does, word for word. The daemon answers each on
 //! a thread of its own, since a `HomeKit` write can wait seconds a step and
-//! a TV's wake fifteen. Each is told to the daemon's journal with the
-//! process that asked it and how it ended (told.rs).
+//! a TV's wake fifteen, and takes one act of a device at a time, in the
+//! order they came, so two quick presses land as pressed. What a done act
+//! changed is served before it's answered (`Served::mended`), so the row
+//! the launcher holds as it will stand is served so at once, not at the
+//! next round. Each is told to the daemon's journal with the process that
+//! asked it and how it ended (told.rs).
 
-use std::fs;
+use std::collections::BTreeMap;
 use std::os::unix::net::UnixStream;
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
-use daemon_serve::serve::{Peered, Shared};
+use daemon_serve::serve::Peered;
 use serde_json::{Value, json};
-use terminal_kit::{Environment, Exit};
+use terminal_kit::{Environment, Exit, Failure};
 
 use super::{POWER, told};
 use crate::homekit;
+use crate::homekit::heard::Reading;
 use crate::model::{Device, Network};
-use crate::serve::DOMAIN;
+use crate::serve::{Mend, Served};
 
 /// What a row's act asks by, the daemon's own ask.
 pub const ASK: &str = "home";
@@ -49,36 +53,54 @@ enum Asked<'a> {
     },
 }
 
-/// What the daemon serves by: Home's asks are its only asks of its own,
-/// made on the record at `record`; any other it refuses as unknown.
-pub fn shared(record: PathBuf) -> Arc<Shared> {
-    let shared = Shared::new(DOMAIN, Box::new(|_: &Value| None));
-    shared.peered(&[ASK], peered(record));
-    shared
-}
+/// Why an act wasn't made: a code a client can tell apart, and the words
+/// the row shows in its place.
+type Refusal = (&'static str, String);
 
-/// Home's asks, each answered and told to the daemon's journal with the
-/// process that asked it on its connection.
-fn peered(record: PathBuf) -> Peered {
+/// Home's asks, each made on the house `served` serves, answered, and told
+/// to the daemon's journal with the process that asked it on its
+/// connection. Held weakly, as `served` holds what holds this.
+pub fn peered(served: Weak<Served>) -> Peered {
+    let acting = Acting::default();
     Box::new(move |asked: &Value, stream: &UnixStream| {
         (asked["ask"] == ASK).then(|| {
             // Read before the act, which can take seconds, so the asker
             // is read while it still waits on its answer.
             let asker = who_asked::asker(stream);
-            let answer = answered(&record, asked);
+            let answer = match served.upgrade() {
+                Some(served) => answered(&served, &acting, asked),
+                None => refused(("stopping", "net is stopping".to_owned())),
+            };
             eprintln!("{}", told::asked(asked, &asker, &answer));
             answer
         })
     })
 }
 
+/// One lock a device, so its acts are made one at a time.
+#[derive(Default)]
+struct Acting(Mutex<BTreeMap<String, Arc<Mutex<()>>>>);
+
+impl Acting {
+    /// The lock acts of `device` are made under.
+    fn of(&self, device: &str) -> Arc<Mutex<()>> {
+        let mut locks = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(locks.entry(device.to_owned()).or_default())
+    }
+}
+
 /// What an act comes to: done, or refused with the words the row shows in
 /// its place.
-fn answered(record: &Path, asked: &Value) -> Value {
-    match acted(record, asked) {
+fn answered(served: &Served, acting: &Acting, asked: &Value) -> Value {
+    match acted(served, acting, asked) {
         Ok(()) => json!({"done": true}),
-        Err((code, said)) => json!({"error": {"code": code, "message": said, "said": said}}),
+        Err(refusal) => refused(refusal),
     }
+}
+
+/// A refusal as the daemon answers it.
+fn refused((code, said): Refusal) -> Value {
+    json!({"error": {"code": code, "message": said, "said": said}})
 }
 
 /// The act an ask names, or none where it isn't one a row offers.
@@ -104,11 +126,16 @@ fn parsed(asked: &Value) -> Option<Asked<'_>> {
 }
 
 /// Makes the act asked, or says why not, by a code and in words.
-fn acted(record: &Path, asked: &Value) -> Result<(), (&'static str, String)> {
+fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal> {
     let act =
         parsed(asked).ok_or_else(|| ("bad-ask", "net doesn't know that change".to_owned()))?;
-    let network = read(record)
-        .ok_or_else(|| ("no-record", "net has no record of the house yet".to_owned()))?;
+    let network = served
+        .house()
+        .ok_or_else(|| ("no-record", "net hasn't read the house yet".to_owned()))?;
+    let (Asked::Set { device, .. } | Asked::Press { device, .. }) = act;
+    let lock = acting.of(device);
+    // A lock a panicking act left is still the device's turn to give.
+    let _turn = lock.lock().unwrap_or_else(PoisonError::into_inner);
     match act {
         Asked::Set {
             device,
@@ -116,7 +143,10 @@ fn acted(record: &Path, asked: &Value) -> Result<(), (&'static str, String)> {
             to,
         } => {
             let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
-            powered(television, to)
+            powered(television, to)?;
+            let power = if to == "on" { "on" } else { "standby" };
+            served.mended(&television.id, Mend::Power(power));
+            Ok(())
         }
         Asked::Set {
             device,
@@ -126,9 +156,13 @@ fn acted(record: &Path, asked: &Value) -> Result<(), (&'static str, String)> {
             let thermostat = found(&network, device, "thermostat", |listed| {
                 listed.thermostat.is_some()
             })?;
-            homekit::set(thermostat, &[control, to])
-                .map(|_| ())
-                .map_err(|failure| ("refused", failure.what))
+            let said = homekit::set(thermostat, &[control, to]).map_err(|failure| why(&failure))?;
+            let reading = Reading {
+                thermostat: said,
+                read_at: crate::time::now(),
+            };
+            served.mended(&thermostat.id, Mend::Thermostat(reading));
+            Ok(())
         }
         Asked::Press { device, key } => {
             let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
@@ -143,7 +177,7 @@ fn found<'a>(
     id: &str,
     kind: &str,
     is: impl Fn(&Device) -> bool,
-) -> Result<&'a Device, (&'static str, String)> {
+) -> Result<&'a Device, Refusal> {
     network
         .devices
         .iter()
@@ -154,7 +188,7 @@ fn found<'a>(
 /// Turns the TV on with its wake, or to standby with its power key, which
 /// turns it either way, so it's pressed only while the TV says it's on: one
 /// in standby already is left as it is.
-fn powered(television: &Device, to: &str) -> Result<(), (&'static str, String)> {
+fn powered(television: &Device, to: &str) -> Result<(), Refusal> {
     let on = television
         .television
         .as_ref()
@@ -172,7 +206,7 @@ fn powered(television: &Device, to: &str) -> Result<(), (&'static str, String)> 
 
 /// Runs `home` with `words`, as typed at a terminal but with no terminal,
 /// answering what it said of its failure where it failed.
-fn ran(words: &[&str]) -> Result<(), (&'static str, String)> {
+fn ran(words: &[&str]) -> Result<(), Refusal> {
     let mut refused = None;
     let ending = terminal_kit::run(
         &super::help(),
@@ -181,7 +215,7 @@ fn ran(words: &[&str]) -> Result<(), (&'static str, String)> {
         words.iter().map(|word| (*word).to_owned()).collect(),
         |context| {
             crate::run_home_untold(context, words)
-                .inspect_err(|failure| refused = Some(failure.what.clone()))
+                .inspect_err(|failure| refused = Some(why(failure)))
         },
     );
     if ending.exit == Exit::Done {
@@ -189,24 +223,35 @@ fn ran(words: &[&str]) -> Result<(), (&'static str, String)> {
     }
     // A refusal the kit made itself, before the body ran, is said by its
     // own first line.
-    let said = refused.unwrap_or_else(|| {
-        ending
+    Err(refused.unwrap_or_else(|| {
+        let said = ending
             .stderr
             .lines()
             .find(|line| !line.trim().is_empty())
             .unwrap_or("net couldn't do it")
             .trim()
-            .to_owned()
-    });
-    Err(("refused", said))
+            .to_owned();
+        ("failed", said)
+    }))
 }
 
-/// The record the daemon last wrote, or none.
-fn read(record: &Path) -> Option<Network> {
-    // A record missing or spoilt holds no device to change, which the
-    // answer says as no record.
-    let text = fs::read_to_string(record).ok()?;
-    serde_json::from_str(&text).ok()
+/// A failure as a row says it: a code by how it failed, so a client tells
+/// a device that refused from one that couldn't be reached or broke off,
+/// and its words with why, as the command line says both.
+fn why(failure: &Failure) -> Refusal {
+    let code = match failure.exit {
+        Exit::Refused => "refused",
+        Exit::Usage | Exit::BadInput => "bad-ask",
+        Exit::NotFound => "no-device",
+        Exit::Unavailable => "unavailable",
+        Exit::TryAgain => "try-again",
+        _ => "failed",
+    };
+    let said = match &failure.why {
+        Some(why) => format!("{}: {why}", failure.what),
+        None => failure.what.clone(),
+    };
+    (code, said)
 }
 
 #[cfg(test)]

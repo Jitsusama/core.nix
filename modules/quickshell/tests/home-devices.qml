@@ -82,7 +82,7 @@ ShellRoot {
             side: [{ said: "21.9 \u00b0C" }, { said: "heating" },
                 { said: standing === "cool" ? "set to 25.0 \u00b0C" : "set to 22.0 \u00b0C" }],
             drawer: { title: "thermostat 1",
-                facts: [{ label: "Humidity", value: "47% humidity" }] },
+                facts: [{ name: "Humidity", said: "47% humidity" }] },
             held: { device: device },
             acts: [{ key: "verb:more", step: "rows" }, { key: "verb:details", step: "drawer" }]
         });
@@ -274,6 +274,12 @@ ShellRoot {
             devices[0].side);
         Expect.expect("a television not answering says so first",
             devices[1].side === "not answering \u00b7 on", devices[1].side);
+        // Served as a ready row's fact is, a name and what it said, so the
+        // launcher's reader draws it rather than a blank label and value.
+        const facts = devices[0].drawer()?.facts ?? [];
+        Expect.expect("the thermostat's drawer draws the figure net serves, named",
+            facts.map(fact => `${fact.label}: ${fact.value}`).join(", ")
+                === "Humidity: 47% humidity", JSON.stringify(facts));
         const controls = devices[0].verbs();
         Expect.expect("the thermostat holds its controls a step in, saying where each stands",
             sides(controls) === "Mode Heat, Heat To 22.0 \u00b0C", sides(controls));

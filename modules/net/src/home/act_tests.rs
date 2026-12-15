@@ -1,13 +1,20 @@
 //! The tests of the asks Home's rows send back: which are changes or
-//! presses, and what one is answered where nothing can be changed. None
-//! reaches a device: what's asked of a TV that would is refused first.
+//! presses, and what one is answered where nothing can be changed, over
+//! the golden house as the daemon serves it. None reaches a device: what's
+//! asked of a TV that would is refused first, and a thermostat's change
+//! out of its bounds is refused before its pairing is opened.
 
 use super::*;
+
+use daemon_serve::serve::Shared;
+
+use crate::home::words::Words;
+use crate::serve::DOMAIN;
 
 /// A change of `control` to `to` on the thermostat in the golden record.
 fn set(control: &str, to: &str) -> Value {
     json!({
-        "ask": "home", "do": "set", "device": "mac:02:00:00:00:00:0d",
+        "ask": "home", "do": "set", "device": THERMOSTAT,
         "control": control, "to": to,
     })
 }
@@ -17,14 +24,35 @@ fn press(key: &str) -> Value {
     json!({"ask": "home", "do": "press", "device": TELEVISION, "key": key})
 }
 
+const THERMOSTAT: &str = "mac:02:00:00:00:00:0d";
 const TELEVISION: &str = "mac:02:00:00:00:00:90";
+
+/// The golden record, its thermostat heating to 22°C and its TV on.
+fn golden() -> Network {
+    serde_json::from_str(include_str!("../../tests/network.json")).expect("the record reads")
+}
+
+/// The daemon's serving in the launcher's words, having read `house`
+/// where there is one.
+fn serving(house: Option<&Network>) -> Arc<Served> {
+    let shared = Shared::new(DOMAIN, Box::new(|_: &Value| None));
+    let served = Served::new(shared, Some(Words::launchers()));
+    if let Some(house) = house {
+        served.network(house);
+    }
+    served
+}
+
+/// A refusal as the daemon answers it.
+fn refusal(code: &str, said: &str) -> Value {
+    json!({"error": {"code": code, "message": said, "said": said}})
+}
 
 #[test]
 fn a_change_a_row_offers_is_read_and_any_other_is_not() {
-    let device = "mac:02:00:00:00:00:0d";
     let changed = |control, to| {
         Some(Asked::Set {
-            device,
+            device: THERMOSTAT,
             control,
             to,
         })
@@ -49,7 +77,10 @@ fn a_change_a_row_offers_is_read_and_any_other_is_not() {
         (press(""), None),
         (set("fan", "on"), None),
         (set("heat", ""), None),
-        (json!({"ask": "home", "do": "wake", "device": device}), None),
+        (
+            json!({"ask": "home", "do": "wake", "device": THERMOSTAT}),
+            None,
+        ),
         (
             json!({"ask": "home", "do": "set", "control": "mode", "to": "off"}),
             None,
@@ -65,8 +96,8 @@ fn a_change_a_row_offers_is_read_and_any_other_is_not() {
 
 #[test]
 fn only_homes_asks_are_answered_and_each_says_why_it_was_refused() {
-    let gone = std::env::temp_dir().join(format!("net-home-act-{}", std::process::id()));
-    let answer = peered(gone.join("network.json"));
+    let served = serving(None);
+    let answer = peered(Arc::downgrade(&served));
     // Asked on a connection of the case's own, so the asker read is it.
     let (stream, _other) = UnixStream::pair().expect("a connection to ask on");
     let asks = |asked: &Value| answer(asked, &stream);
@@ -75,62 +106,54 @@ fn only_homes_asks_are_answered_and_each_says_why_it_was_refused() {
         None,
         "another daemon's ask was taken as Home's"
     );
-    let refused = |code: &str, said: &str| {
-        Some(json!({"error": {"code": code, "message": said, "said": said}}))
-    };
     assert_eq!(
         asks(&set("fan", "on")),
-        refused("bad-ask", "net doesn't know that change"),
+        Some(refusal("bad-ask", "net doesn't know that change")),
         "a change no row offers wasn't refused as such"
     );
     assert_eq!(
         asks(&set("mode", "off")),
-        refused("no-record", "net has no record of the house yet"),
-        "a change with no record to find its device in wasn't refused as such"
+        Some(refusal("no-record", "net hasn't read the house yet")),
+        "a change before the first round wasn't refused as such"
+    );
+    drop(served);
+    assert_eq!(
+        asks(&set("mode", "off")),
+        Some(refusal("stopping", "net is stopping")),
+        "a change once the serving had gone wasn't refused as such"
     );
 }
 
 #[test]
 fn a_device_of_another_kind_or_a_power_word_unknown_is_refused_before_anything_is_sent() {
-    let folder = std::env::temp_dir().join(format!("net-home-act-tv-{}", std::process::id()));
-    fs::create_dir_all(&folder).expect("a folder for the record");
-    let record = folder.join("network.json");
-    fs::write(&record, include_str!("../../tests/network.json")).expect("the record");
-    let television = json!({
-        "ask": "home", "do": "set", "device": "mac:02:00:00:00:00:90",
-        "control": "mode", "to": "off",
-    });
-    assert_eq!(
-        answered(&record, &television),
-        json!({"error": {
-            "code": "no-device",
-            "message": "net knows no thermostat mac:02:00:00:00:00:90",
-            "said": "net knows no thermostat mac:02:00:00:00:00:90",
-        }}),
-        "a change asked of the TV wasn't refused as no thermostat"
-    );
+    let served = serving(Some(&golden()));
+    let acting = Acting::default();
     let refused = |asked: &Value, code: &str, said: &str| {
         assert_eq!(
-            answered(&record, asked),
-            json!({"error": {"code": code, "message": said, "said": said}}),
+            answered(&served, &acting, asked),
+            refusal(code, said),
             "{asked} wasn't refused before anything was sent"
         );
     };
-    let thermostat = "mac:02:00:00:00:00:0d";
     refused(
         &json!({
-            "ask": "home", "do": "press", "device": thermostat, "key": "volume-up",
+            "ask": "home", "do": "set", "device": TELEVISION,
+            "control": "mode", "to": "off",
         }),
         "no-device",
-        &format!("net knows no TV {thermostat}"),
+        &format!("net knows no thermostat {TELEVISION}"),
     );
     refused(
         &json!({
-            "ask": "home", "do": "set", "device": thermostat, "control": "power",
-            "to": "on",
+            "ask": "home", "do": "press", "device": THERMOSTAT, "key": "volume-up",
         }),
         "no-device",
-        &format!("net knows no TV {thermostat}"),
+        &format!("net knows no TV {THERMOSTAT}"),
+    );
+    refused(
+        &set("power", "on"),
+        "no-device",
+        &format!("net knows no TV {THERMOSTAT}"),
     );
     refused(
         &json!({
@@ -140,37 +163,93 @@ fn a_device_of_another_kind_or_a_power_word_unknown_is_refused_before_anything_i
         "bad-ask",
         "a TV's power is on or standby, not off",
     );
-    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_set_point_out_of_its_bounds_or_a_mode_unknown_is_refused_with_why() {
+    let served = serving(Some(&golden()));
+    let acting = Acting::default();
+    let bounds = "a set point is degrees Celsius from 5 to 35";
+    for (control, to) in [
+        ("heat", "99"),
+        ("heat", "40"),
+        ("heat", "4.9"),
+        ("cool", "35.1"),
+        ("heat", "NaN"),
+        ("cool", "inf"),
+    ] {
+        assert_eq!(
+            answered(&served, &acting, &set(control, to)),
+            refusal("bad-ask", bounds),
+            "{control} {to} wasn't refused as out of bounds"
+        );
+    }
+    assert_eq!(
+        answered(&served, &acting, &set("mode", "eco")),
+        refusal(
+            "bad-ask",
+            "a thermostat has no mode eco: its modes are off, heat, cool and auto"
+        ),
+        "a mode the thermostat hasn't wasn't refused with its modes"
+    );
 }
 
 #[test]
 fn a_tv_in_standby_already_is_left_as_it_is() {
-    let folder = std::env::temp_dir().join(format!("net-home-act-off-{}", std::process::id()));
-    fs::create_dir_all(&folder).expect("a folder for the record");
-    let record = folder.join("network.json");
-    let mut network: Network =
-        serde_json::from_str(include_str!("../../tests/network.json")).expect("the record");
-    for device in &mut network.devices {
+    let mut house = golden();
+    for device in &mut house.devices {
         if let Some(television) = device.television.as_mut() {
             television.power = Some("standby".into());
         }
     }
-    fs::write(
-        &record,
-        serde_json::to_string(&network).expect("the record written"),
-    )
-    .expect("the record");
+    let served = serving(Some(&house));
     // Pressed, its power key would turn it on, which no case may do.
     assert_eq!(
-        answered(
-            &record,
-            &json!({
-                "ask": "home", "do": "set", "device": TELEVISION, "control": "power",
-                "to": "standby",
-            }),
-        ),
+        answered(&served, &Acting::default(), &set_power("standby")),
         json!({"done": true}),
         "a TV already in standby wasn't left as it is"
     );
-    let _ = fs::remove_dir_all(&folder);
+}
+
+/// The TV's power set to `to`.
+fn set_power(to: &str) -> Value {
+    json!({
+        "ask": "home", "do": "set", "device": TELEVISION, "control": "power", "to": to,
+    })
+}
+
+#[test]
+fn each_value_a_row_offers_is_an_ask_the_daemon_reads() {
+    let rows = crate::home::rows::rows(&golden(), &Words::launchers());
+    let asks: Vec<&Value> = rows
+        .iter()
+        .flat_map(|row| row["acts"].as_array().into_iter().flatten())
+        .map(|offered| &offered["ask"])
+        .filter(|ask| ask["ask"] == ASK)
+        .collect();
+    assert!(
+        asks.len() > 20,
+        "too few of Home's asks were found to hold: {asks:#?}"
+    );
+    for ask in asks {
+        assert!(
+            parsed(ask).is_some(),
+            "a row offers {ask}, which isn't read"
+        );
+    }
+}
+
+#[test]
+fn a_devices_acts_take_turns_and_another_devices_dont_wait() {
+    let acting = Acting::default();
+    let thermostat = acting.of(THERMOSTAT);
+    let _turn = thermostat.lock().expect("the thermostat's turn");
+    assert!(
+        acting.of(THERMOSTAT).try_lock().is_err(),
+        "a second act of the thermostat didn't wait its turn"
+    );
+    assert!(
+        acting.of(TELEVISION).try_lock().is_ok(),
+        "the TV's act waited on the thermostat's"
+    );
 }
