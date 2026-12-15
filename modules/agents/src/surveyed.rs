@@ -182,8 +182,9 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     let (spec, asked, unsure) = asked_and_spec(realm);
     let signs = Signs {
         node_away: measured.away.is_some(),
-        starts_stopped: inputs.stood.as_ref().map(|stood| stood.stopped),
-        carries: Some(&carries),
+        starts_stopped: crate::starts_stopped::said(inputs).map(|stood| stood.stopped),
+        cells_read: inputs.answered.sessions,
+        carries: inputs.answered.carries.then_some(&carries),
         receptors,
         budgets,
         spec,
@@ -468,6 +469,17 @@ mod tests {
         assert!(
             moved.changed.len() >= names.len(),
             "each of {names:?} is made"
+        );
+        // Held where rows are made, over every realm a case here makes
+        // them of: the contract's file holds the rows of its one.
+        let rows = moved.changed.iter().filter(|one| one["kind"] == "row");
+        let bare: Vec<&Value> = rows
+            .filter(|one| !one["row"]["acts"].is_array())
+            .map(|one| &one["key"])
+            .collect();
+        assert!(
+            bare.is_empty(),
+            "a row with no act serves an empty list, never no `acts` at all: {bare:?}"
         );
         moved.changed
     }
@@ -1171,6 +1183,70 @@ mod tests {
         assert!(
             listed.iter().any(|record| empty(&record)),
             "and the contract writes a row whose list is empty"
+        );
+    }
+
+    /// What a check of Health's says, and the hue it wears.
+    fn check_says(inputs: &crate::inputs::Inputs, id: &str) -> [Value; 2] {
+        let records = made(inputs, &["health"]);
+        let row = &keyed(&records, &format!("row:health:{id}"))["row"];
+        [row["side"][0]["said"].clone(), row["hue"].clone()]
+    }
+
+    #[test]
+    fn cells_and_carried_say_none_only_of_a_list_their_own_watch_has_answered() {
+        // Made as the daemon makes Health, from what each watch has
+        // said: the machines' answers throughout.
+        let unread = [json!("\u{2026}"), json!("muted")];
+        let stuck = [json!("1 stuck"), json!("warning")];
+        let carried = [json!("3 today"), json!("program")];
+        let mut inputs = contract::inputs();
+        assert_eq!(
+            [check_says(&inputs, "cells"), check_says(&inputs, "carries")],
+            [stuck.clone(), carried.clone()],
+            "each watch answered, its list is read"
+        );
+        inputs.answered.sessions = false;
+        assert_eq!(
+            [check_says(&inputs, "cells"), check_says(&inputs, "carries")],
+            [unread.clone(), carried],
+            "the sessions' watch yet to answer, or away, Cells judges no list though the \
+             machines' watch answers; Carried is its own watch's"
+        );
+        let mut inputs = contract::inputs();
+        inputs.answered.carries = false;
+        assert_eq!(
+            [check_says(&inputs, "cells"), check_says(&inputs, "carries")],
+            [stuck, unread],
+            "and the carries' watch yet to answer, Carried judges none of what it held"
+        );
+    }
+
+    #[test]
+    fn a_stop_last_heard_is_not_said_of_a_node_away_nor_stepped_in_to() {
+        let mut inputs = contract::inputs();
+        inputs.stood = Some(crate::starts_stopped::Stood {
+            stopped: true,
+            newest: Vec::new(),
+        });
+        let mut starts = |away: Option<i64>| {
+            inputs.measured.away = away;
+            let records = made(&inputs, &["health"]);
+            let under = |record: &Value| record["row"]["parent"] == "row:health:starts";
+            let row = &keyed(&records, "row:health:starts")["row"];
+            let said = row["side"][0]["said"].clone();
+            (said, row["acts"].clone(), records.iter().any(under))
+        };
+        let step = json!([{"key": "verb:more", "step": "rows"}]);
+        assert_eq!(
+            [starts(None), starts(Some(1)), starts(None)],
+            [
+                (json!("stopped"), step.clone(), true),
+                (json!("\u{2026}"), json!([]), false),
+                (json!("stopped"), step, true)
+            ],
+            "a stop last heard is not a stop known: the node away, Starts is unread with \
+             no step and no row under it, and says the stop again once the node answers"
         );
     }
 

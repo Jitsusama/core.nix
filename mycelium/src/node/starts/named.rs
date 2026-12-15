@@ -191,6 +191,19 @@ impl Kept {
         };
         (self.declared).map_or(asked, |declared| asked.max(declared.kind.into()))
     }
+
+    /// Whether its line says it began new work: it brought no
+    /// session back ([`Kept::resumes`], [`Kept::reopens`]), has no
+    /// arrival's shape ([`Kept::arrives`], and on an older line
+    /// [`Kept::carried`] or [`Kept::left_started_by`]), and says
+    /// nothing that has the book name no starter of it
+    /// ([`Kept::says_no_starter`]). It reads the line's marks and
+    /// no more.
+    pub(in crate::node::starts) fn began_anew(&self) -> bool {
+        let back = self.resumes.is_some() || self.reopens.is_some();
+        let moved = self.arrives || self.carried.is_some() || self.left_started_by.is_some();
+        !(back || moved || self.says_no_starter())
+    }
 }
 
 impl Starts {

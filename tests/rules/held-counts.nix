@@ -398,6 +398,13 @@
 # his apps held to using what they hold to the burst's end, and the cache
 # test held to the ranking its answers are of and to an ask giving more
 # than is idle: by 14 more, to the 49013 counted with it.
+# A node given its kit by a link brought a VM test for what only a booted
+# machine's switch shows: a session a running node holds finding the tool
+# a switch laid since, the node the same process (what the module gives
+# and links is proven with no machine, in modules/mycelium/checks.nix).
+# What it shares with the test of a switch pacing a running node is kept
+# once, in tests/vm/admin/switched_node.py, which only those two are
+# given: VM tests' lines rose by 97, to the 49110 counted with it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -414,7 +421,7 @@
   held = {
     duplicated-lines = 37748;
     suppressions = 671;
-    vm-test-lines = 49013;
+    vm-test-lines = 49110;
   };
   setOn = {
     duplicated-lines = "2026-12-14";

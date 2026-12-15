@@ -831,8 +831,8 @@ fn hold(config: &Config) -> Result<(), String> {
 /// that it's on hold and, where the config rents, rent unread with
 /// why, so the machines aren't taken for ones that cost nothing while
 /// it waits. It says whether the config rents as a key too (`rents`),
-/// so rent left out reads as none rented and not as a build that
-/// never said it; the collection's own maker sets both.
+/// so rent left out reads as a config that names none and not as a
+/// build that never said it; the collection's own maker sets both.
 fn turn_on_hold(config: &Config, writer: &mut Writer, shape: i64, now: f64) -> Result<(), String> {
     let collection = crate::collection::held(shape, config.rent.as_ref());
     writer.write(&config.runtime()?, &status::held(now), &collection, None)

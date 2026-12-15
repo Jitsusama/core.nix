@@ -48,6 +48,12 @@ import {
 import type { LookCopy } from "../../lib/mesh/looks/copy.ts";
 import type { Look } from "../../lib/mesh/looks/looks.ts";
 import {
+	lookLeft,
+	looksStoodAgain,
+	type Raised,
+	raisedOn,
+} from "../../lib/mesh/looks/raised.ts";
+import {
 	CALL_AGAIN,
 	outsideTargetRefusal,
 	ownTerminal,
@@ -133,29 +139,6 @@ export const LOOK_SAID = "Look: ";
 /** The parts of a look said in the want's whole ask, before what opens. */
 const LOOK_LINES = ["happened", "matters"] as const;
 
-/** A look raised as a want: what it opens, its thread, and its lowering. */
-interface Raised {
-	readonly kind: string;
-	readonly target: string;
-	readonly thread?: string;
-	/** Its title, where the load that raised it kept one. */
-	readonly title?: string;
-	/** The showing of the look the want was raised for, where it has one. */
-	readonly showing?: number;
-	/**
-	 * What it offers the person to answer with ({@link offerOf}), and
-	 * the look its answer is told of, the newest said on this raising. A
-	 * list kept through a reload from a copy of before 14 December says
-	 * neither.
-	 */
-	readonly offer?: string;
-	readonly asking?: { look: Look };
-	readonly lower: () => void;
-}
-
-/** The session cell keeping the looks each session's wants hold. */
-const RAISED = "agentic-harness.mesh-look-wants";
-
 /** The session cell keeping how the live load tells the session a pick. */
 const TELLER = "agentic-harness.mesh-look-teller";
 
@@ -209,28 +192,19 @@ export function forgetLookEnder(): void {
 }
 
 /**
- * The looks raised on `wants`, kept in the session's cell rather than
- * the module, so a reload still lowers what an earlier load raised, and
- * by the wants they stand on, so no session lowers another's (council
- * 000035, D).
+ * Lower and forget every look on `wants` that `which` picks, telling
+ * of each, and whether his answer is what lowers it.
  */
-export function raisedOn(wants: Wants): Raised[] {
-	const cell = sessionCell<WeakMap<Wants, Raised[]>>(RAISED);
-	const byWants = cell.get() ?? new WeakMap<Wants, Raised[]>();
-	cell.set(byWants);
-	const there = byWants.get(wants);
-	if (there) return there;
-	const made: Raised[] = [];
-	byWants.set(wants, made);
-	return made;
-}
-
-/** Lower and forget every look on `wants` that `which` picks. */
-function lowerWhere(wants: Wants, which: (one: Raised) => boolean): void {
+function lowerWhere(
+	wants: Wants,
+	which: (one: Raised) => boolean,
+	answered = false,
+): void {
 	const all = raisedOn(wants);
 	for (const one of all.filter(which)) {
 		all.splice(all.indexOf(one), 1);
 		one.lower();
+		lookLeft(wants, one, answered);
 	}
 }
 
@@ -433,7 +407,11 @@ function shownOf(said: WantLook): string {
 }
 
 /** What is kept of `look` as it stands on the raising `lower` lowers. */
-function keptOf(look: Look, asking: { look: Look }, lower: () => void): Raised {
+function keptOf(
+	look: Look,
+	asking: NonNullable<Raised["asking"]>,
+	lower: () => void,
+): Raised {
 	const thread = threadOf(look);
 	return {
 		kind: look.kind,
@@ -483,6 +461,7 @@ function saidInPlace(
 	if (stood !== true || !shown) return false;
 	wants.resay(was.lower, `${LOOK_SAID}${look.title}`, askedOf(look));
 	// Its answer is told of the look as it reads now, and ends that one.
+	// It rang nothing, so it is the look of the run that first raised it.
 	asking.look = look;
 	const all = raisedOn(wants);
 	all[all.indexOf(was)] = keptOf(look, asking, was.lower);
@@ -492,16 +471,17 @@ function saidInPlace(
 /**
  * Raise `look` with what it carries of its file, answering whether it
  * is said now and which looks raised before it wait beneath it. Its
- * want dates from `since`: now, unless it is raised again for a look
- * laid earlier. A look laid again over the one raising it replaces,
- * offering the same, is said there in place ({@link saidInPlace}).
+ * want dates from `since`: now, where a run raises it; a start that
+ * raises it again for a look laid earlier gives when that was. A look
+ * laid again over the one raising it replaces, offering the same, is
+ * said there in place ({@link saidInPlace}).
  */
 function raised(
 	look: Look,
 	tell: (text: string) => void,
 	wants: Wants,
 	carried: Carried | undefined,
-	since: Date = new Date(),
+	since?: Date,
 ): { listed: boolean; covers: Raised[] } {
 	const thread = threadOf(look);
 	const replaced = (one: Raised) =>
@@ -515,9 +495,15 @@ function raised(
 		saidInPlace(look, wants, was, carried);
 	const lower = again
 		? was.lower
-		: raisedAnew(look, tell, wants, carried, since);
-	// Raised anew before the old is lowered, so the want never ends between.
-	if (!again) lowerWhere(wants, (one) => before.includes(one));
+		: raisedAnew(look, tell, wants, carried, since ?? new Date());
+	if (!again) {
+		// Kept before the old is lowered, so what hears that one leave
+		// finds this one asking; and raised anew before it, so the want
+		// never ends between.
+		const at = since === undefined ? { at: Date.now() } : {};
+		raisedOn(wants).push(keptOf(look, { look, ...at }, lower));
+		lowerWhere(wants, (one) => before.includes(one));
+	}
 	// Only those whose wants still stand: one ended whole, as his answer
 	// to a gate ends its kind, is beneath nothing.
 	const others = raisedOn(wants).filter(
@@ -525,7 +511,6 @@ function raised(
 			one.lower !== lower &&
 			(wants.relook?.(one.lower, (same) => same) ?? true),
 	);
-	if (!again) raisedOn(wants).push(keptOf(look, { look }, lower));
 	// Wants kept by a copy from before they could say are taken as saying it.
 	const listed = wants.saidNow?.(lower) ?? true;
 	return { listed, covers: listed ? others : [] };
@@ -560,7 +545,9 @@ function raisedAnew(
 				// the want standing to be answered again.
 				const live = sessionCell<(text: string) => void>(TELLER).get() ?? tell;
 				live(pickedText(now, given));
-				lowerWhere(wants, (one) => one.lower === lower);
+				// Word that he only saw it answers nothing a look asked.
+				const saw = "value" in given && given.value === SEEN;
+				lowerWhere(wants, (one) => one.lower === lower, !saw);
 				lower();
 				// The want was his row for the look, so the look's own record
 				// ends with it, or a reader of presences lists it as waiting.
@@ -634,6 +621,7 @@ export function raiseStanding(
 			// A record no pi can raise: the rest are raised all the same.
 		}
 	}
+	looksStoodAgain(wants);
 }
 
 /**
@@ -684,12 +672,14 @@ export function lookCopiedAgain(
  * a record pointed at again by a road that raises no want (a parked
  * question folds into a terminal look's place) is another showing, and
  * its ending is not the ending of the look the want asks about.
+ * `answered` says his answer ended the look, given away from its want.
  */
 export function lowerLook(
 	kind: string,
 	target: string,
 	wants: Wants = sessionWants(),
 	showing?: number,
+	answered = false,
 ): void {
 	lowerWhere(
 		wants,
@@ -699,5 +689,6 @@ export function lowerLook(
 			(showing === undefined ||
 				one.showing === undefined ||
 				one.showing === showing),
+		answered,
 	);
 }

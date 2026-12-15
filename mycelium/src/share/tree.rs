@@ -578,9 +578,9 @@ mod tests {
         );
     }
 
-    // 6 Dec, a room's node met one file a session had made for itself alone
-    // and shared nothing of any quest for as long as it stood: a folder
-    // the walk may not list failed the whole walk, and the look with it.
+    // 6 Dec, a worker's node met one file a session had made for itself
+    // alone and shared nothing of any quest while it stood: a folder the
+    // walk may not list failed the whole walk, and the look with it.
     #[test]
     fn a_folder_that_may_not_be_listed_is_passed_over_and_the_rest_walked() {
         let dir = tempfile::tempdir().expect("a temporary folder");

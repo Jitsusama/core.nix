@@ -105,7 +105,11 @@ describe("the reply after the person wrote", () => {
 	/** What a session asked of them, with nothing standing. */
 	const here = () =>
 		hereWants(
-			{ raised: () => undefined, settle: () => undefined } as never,
+			{
+				raised: () => undefined,
+				settle: () => undefined,
+				standing: () => undefined,
+			} as never,
 			() => false,
 		);
 	const at = Date.parse(AT);

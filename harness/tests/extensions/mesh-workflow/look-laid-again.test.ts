@@ -13,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	forgetLookEnder,
 	forgetLookTeller,
-	raisedOn,
 	raiseLook,
 } from "../../../extensions/mesh-workflow/look-want.ts";
 import {
@@ -22,6 +21,7 @@ import {
 	wantId,
 } from "../../../lib/internal/session/wants.ts";
 import type { Look } from "../../../lib/mesh/looks/looks.ts";
+import { raisedOn } from "../../../lib/mesh/looks/raised.ts";
 import { bound, lookAt as pageLook } from "./support/looks.ts";
 
 const go = { value: "go", label: "Go Ahead", follows: "It merges." };

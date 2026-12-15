@@ -142,7 +142,11 @@ fn unshaped(mut held: Value) -> Value {
 // a day nobody read, with nothing red on either side; and rent left
 // out didn't tell a hold that rents nothing from a build that never
 // said rent on hold (VQWU3R, 1b41ed71). The strings that name the
-// history's shape are set aside from both ([`unshaped`]).
+// history's shape are set aside from both ([`unshaped`]). The row's
+// key `held` is named here too, being what a reader of an older
+// build's hold tells it by: held by the examples alone, the key and
+// the examples could move together with nothing red (round 000454,
+// F8).
 #[test]
 fn a_turn_on_hold_writes_what_the_contract_s_two_examples_hold() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -156,16 +160,18 @@ fn a_turn_on_hold_writes_what_the_contract_s_two_examples_hold() {
     let renting_nothing = written(Value::Null);
     let keys = |held: &Value| {
         let rent = held.get("rent").map(|rent| rent["unread"].clone());
-        (held["hold"].clone(), held["rents"].clone(), rent)
+        let row = held["findings"][0]["key"].clone();
+        (held["hold"].clone(), row, held["rents"].clone(), rent)
     };
     assert_eq!(
         (keys(&renting), keys(&renting_nothing)),
         (
-            (json!(true), json!(true), Some(json!(true))),
-            (json!(true), json!(false), None)
+            (json!(true), json!("held"), json!(true), Some(json!(true))),
+            (json!(true), json!("held"), json!(false), None)
         ),
-        "a turn on hold didn't say the hold by its key, or whether its config rents, or \
-         said rent other than unread where it rents and left out where it doesn't"
+        "a turn on hold didn't say the hold by its key and by its row's, or whether its \
+         config rents, or said rent other than unread where it rents and left out where \
+         it doesn't"
     );
     assert_eq!(
         (renting, renting_nothing),

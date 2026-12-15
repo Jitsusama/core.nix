@@ -16,6 +16,8 @@ use super::carry::{heard, keep, runs_on_mac};
 use super::realms::NO_LINKS;
 use super::{Machine, asked_with, json, machine, plan, resumed, scratch};
 
+mod unseen;
+
 /// What a look from this machine at `at` journals.
 fn look(looking: &mut Looking, state: &Path, at: u64, here: &mut Machine) -> Vec<String> {
     look_under(&plan(), looking, state, at, here)

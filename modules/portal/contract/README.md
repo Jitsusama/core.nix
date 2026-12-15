@@ -24,13 +24,12 @@ Not all of this is served yet. Each head that serves a part takes its
 line off this list.
 
 - Served today: the line door (below), and the two files beside it.
-- Served today: the one address, `ostioles`, for what is open: its
-  records, its watch and its health.
+- Served today: the one address, `ostioles`: its records, its watch and
+  its health, and `show`, which it passes on to a window.
 - Served: a window's own socket and its record.
 - Served: `show` there, for any program of the account that asks.
 - Not served yet: a window reading who asked. No `show` at a window's
   socket is refused `not-the-persons` today, as none is at its line door.
-- Not served yet: `show` at the one address.
 
 ## A Window's Socket
 
@@ -159,10 +158,13 @@ shows the address or is opening it, else the one of greatest `touched`;
 where two tie, the one `focused`, then the one that began later. It asks
 the window `show` and the address on a connection of its own and says
 back what the window answered, whole, under the asker's `id`. A window
-it can't connect to, or that hangs up with no answer, is passed over for
-the next. One that takes the ask
-and says nothing for six seconds is `too-slow`, and no other is tried,
-since the cell may yet come up in that one.
+it can't connect to, one whose socket another process listens on, and
+one that hangs up with no answer are each passed over for the next. One
+that takes the ask and says nothing is `too-slow`, and no other is
+tried, since the cell may yet come up in that one. One that takes no
+connection, or not the ask, in time is `too-slow` as well, with nothing
+shown. The daemon waits six seconds in all, however many windows it
+tries.
 
 What a window answers ends the ask, a refusal as much as a show:
 `no-cell` from the one asked is said back though a window on another

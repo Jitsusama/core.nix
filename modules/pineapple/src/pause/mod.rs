@@ -55,7 +55,7 @@ pub use stopping::{stop, stop_told};
 pub use system::{AT_ONCE, Runs, System, unstarted};
 pub use tending::Tending;
 pub use told::{recorded, refused_again, said};
-pub use words::{LINE_MOST, SAID_MOST, THIS_MACHINE, named, one_line, typed};
+pub use words::{LINE_MOST, SAID_MOST, THIS_MACHINE, named, one_line};
 
 pub use reach::Reached;
 use words::couldnt;
