@@ -598,18 +598,21 @@ pub fn catch_up(history: &History, config: &Config) -> Result<(), String> {
 
 /// Reads what pi's logs added, as `catch_up`, going into no folder
 /// `walks` has settled, then settling what's gone quiet. Answers the
-/// logs the last walk found.
+/// logs the last walk found, and whether the read was whole: no log's
+/// read failed and was passed over.
 fn catch_up_kept(
     history: &History,
     config: &Config,
     walks: &mut Walks,
-) -> Result<Vec<crate::ingest::Found>, String> {
+) -> Result<(Vec<crate::ingest::Found>, bool), String> {
+    let mut whole = true;
     loop {
         let logs = crate::ingest::found_kept(config, walks);
         let pass = crate::ingest::scan(history, &logs, crate::ingest::Reading::of(config))?;
+        whole &= pass.unread == 0;
         if !pass.behind {
             walks.settle(history, std::time::SystemTime::now());
-            return Ok(logs);
+            return Ok((logs, whole));
         }
     }
 }
@@ -620,15 +623,17 @@ fn catch_up_kept(
 /// again in this pass has its turns back before old ones go. A
 /// folder the watch can't follow leaves its run unsettled, walked each
 /// pass as before, since nothing would say a log was made there.
+/// Answers whether the read was whole, as `catch_up_kept` says, for
+/// the collection to say when one last was.
 fn read_logs(
     history: &History,
     config: &Config,
     walks: &mut Walks,
     watches: Option<&Watches>,
     now: f64,
-) {
+) -> bool {
     match catch_up_kept(history, config, walks) {
-        Ok(logs) => {
+        Ok((logs, whole)) => {
             if let Some(watches) = watches {
                 for folder in watches.follow(crate::ingest::followed_directories(config, &logs)) {
                     walks.touched(&folder);
@@ -637,8 +642,22 @@ fn read_logs(
             if let Some(line) = crate::aged::told(history, now) {
                 eprintln!("{line}");
             }
+            whole
         }
-        Err(error) => eprintln!("reading pi's logs: {error}"),
+        Err(error) => {
+            eprintln!("reading pi's logs: {error}");
+            false
+        }
+    }
+}
+
+/// Keeps in `kept` that a read of the logs begun at `now` was `whole`,
+/// for the collection to say. `now` is read before the walk, so every
+/// log made before it was there to find; a read that passed over a log
+/// leaves the last whole one's time standing.
+fn read_whole(kept: &mut crate::picture::Kept, whole: bool, now: f64) {
+    if whole {
+        kept.logs_read = Some(now);
     }
 }
 
@@ -714,6 +733,7 @@ pub fn pass(
     shown.tokens = tokens;
     let mut collection = crate::collection::collection(&picture, &findings, config);
     collection.rent = crate::rent_kept::pass(history, config.rent.as_ref(), &picture.zone, now);
+    collection.logs_read_at = kept.logs_read.map(time::rfc3339);
     steps.ended("status");
     // Stamped by the wall's clock as it is written, as each beat is: a
     // reader weighs the stamp against its own clock, and `now` is as old
@@ -1153,7 +1173,8 @@ pub fn run(config: &Config) -> Result<(), String> {
             || (!refresh.waiting.is_empty() && answered);
         if due {
             let mut steps = Steps::begun_beating(config, last_status.as_ref(), Mark::now(), lapse);
-            read_logs(&history, config, &mut walks, watches.as_deref(), now);
+            let whole = read_logs(&history, config, &mut walks, watches.as_deref(), now);
+            read_whole(&mut kept, whole, now);
             steps.ended("logs");
             let told = Told {
                 writer: &mut writer,
@@ -1375,7 +1396,8 @@ fn walked(
     journal: impl FnOnce(&str),
 ) -> (Walks, Steps) {
     let mut walks = Walks::default();
-    read_logs(history, config, &mut walks, watches, time::now());
+    // The first pass reads the logs again and says whether it was whole.
+    let _ = read_logs(history, config, &mut walks, watches, time::now());
     start.ended("walk");
     journal(&start_line(&start));
     (walks, start)
@@ -2685,3 +2707,7 @@ mod beats_tests;
 #[cfg(test)]
 #[path = "daemon_lapse_tests.rs"]
 mod lapse_tests;
+
+#[cfg(test)]
+#[path = "daemon_logs_read_tests.rs"]
+mod logs_read_tests;
