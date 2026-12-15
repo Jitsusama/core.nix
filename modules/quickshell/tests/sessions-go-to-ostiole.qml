@@ -120,12 +120,6 @@ ShellRoot {
         workspace: 41, column: 1, down: 1, order: 2 })
     // How long a Go To's window is waited for, as the shell began with.
     property int patience: 0
-    // Where niri's stand-in says his keys are: the window focused, none
-    // while a layer has them, and the window they were in.
-    function keys(focused, current) {
-        Niri.focused = focused;
-        Niri.current = current;
-    }
     // A window niri lists, opened under `named`.
     function lists(id, named) {
         const window = { id, pid: 800, workspace_id: 41, opened: named,
@@ -212,16 +206,16 @@ ShellRoot {
                 && root.asked.some(one => one.slice(1).join(" ") === "--to 9001 LATELYSHOWN") },
         { address: "LATELYSHOWN",
             path: "that cell again, the focus moved before its ostiole answered",
-            then: () => root.keys(52, 52),
-            clears: () => root.keys(null, null),
+            then: () => GoToCases.keys(Niri, 52, 52),
+            clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
                 && root.journal("LATELYSHOWN").endsWith("|left the ostiole already on LATELYSHOWN "
                 + "where it is, window 50: the focus moved since the press") },
         { address: "LATELYSHOWN",
             path: "that cell once more, pressed again from the window he went to",
             twice: true,
-            then: () => root.keys(52, 52),
-            clears: () => root.keys(null, null),
+            then: () => GoToCases.keys(Niri, 52, 52),
+            clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned) => raised.join() === "50" && spawned.length === 0 },
         { address: "NAPSHOWN", path: "a cell parked here, woken by the press", wakes: true,
             sets: () => {
@@ -277,8 +271,8 @@ ShellRoot {
             sets: () => {
                 node.after = { NAPMOVED: root.again("s-moved", "NAPMOVED") };
             },
-            then: () => root.keys(52, 52),
-            clears: () => root.keys(null, null),
+            then: () => GoToCases.keys(Niri, 52, 52),
+            clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned, named) => root.opened("NAPMOVED", raised, spawned, named)
                 && root.behind(spawned, named)
                 && Sessions.parkedAs("NAPMOVED")?.presence?.title === "again"
@@ -318,8 +312,8 @@ ShellRoot {
             ends: (raised, spawned, named) => root.opened("HELDNONE", raised, spawned, named) },
         { address: "MOVEDNONE",
             path: "a cell held here that no ostiole answered for, the focus moved before that",
-            then: () => root.keys(52, 52),
-            clears: () => root.keys(null, null),
+            then: () => GoToCases.keys(Niri, 52, 52),
+            clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned, named) => root.opened("MOVEDNONE", raised, spawned, named)
                 && root.behind(spawned, named)
                 && root.journal("MOVEDNONE") === "opened an ostiole on MOVEDNONE, held here, "
@@ -327,8 +321,8 @@ ShellRoot {
         { address: "MOVEDREFUSED",
             path: "a cell pi's host runs here that the ostiole refused, the focus moved "
                 + "before that",
-            then: () => root.keys(52, 52),
-            clears: () => root.keys(null, null),
+            then: () => GoToCases.keys(Niri, 52, 52),
+            clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned, named) => root.opened("MOVEDREFUSED", raised, spawned, named)
                 && root.behind(spawned, named)
                 && root.journal("MOVEDREFUSED") === "opened an ostiole on MOVEDREFUSED, held "
@@ -337,10 +331,10 @@ ShellRoot {
             path: "a cell pi's host runs here that the ostiole refused, its own viewer "
                 + "listed and the focus moved before that",
             then: () => {
-                root.keys(52, 52);
+                GoToCases.keys(Niri, 52, 52);
                 root.lists(62, Sessions.viewerOf(root.find("SEENREFUSED").presence));
             },
-            clears: () => root.keys(null, null),
+            clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
                 && Report.said.includes("left the viewer of SEENREFUSED where it is, "
                 + "window 62: the focus moved since the press") },
@@ -415,11 +409,11 @@ ShellRoot {
             path: "a cell parked here, pressed while a layer had the keys it then gave back",
             wakes: true,
             sets: () => {
-                root.keys(null, 90);
+                GoToCases.keys(Niri, null, 90);
                 node.after = { NAPLAYER: root.again("s-layer", "NAPLAYER") };
             },
-            then: () => root.keys(90, 90),
-            clears: () => root.keys(null, null),
+            then: () => GoToCases.keys(Niri, 90, 90),
+            clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned, named) => root.opened("NAPLAYER", raised, spawned, named)
                 && !root.behind(spawned, named)
                 && Sessions.parkedAs("NAPLAYER")?.presence?.title === "again"
@@ -431,8 +425,8 @@ ShellRoot {
                 root.lists(62, Sessions.portalNamed("NAPLISTED"));
                 node.after = { NAPLISTED: root.again("s-listed", "NAPLISTED") };
             },
-            then: () => root.keys(52, 52),
-            clears: () => root.keys(null, null),
+            then: () => GoToCases.keys(Niri, 52, 52),
+            clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
                 && Sessions.parkedAs("NAPLISTED")?.presence?.title === "again"
                 && root.journal("NAPLISTED") === "left the ostiole opened on NAPLISTED where "
@@ -457,11 +451,11 @@ ShellRoot {
             path: "a cell parked here, a layer taking the keys before its wake was answered",
             wakes: true,
             sets: () => {
-                root.keys(90, 90);
+                GoToCases.keys(Niri, 90, 90);
                 node.after = { NAPTYPING: root.again("s-typing", "NAPTYPING") };
             },
-            then: () => root.keys(null, 90),
-            clears: () => root.keys(null, null),
+            then: () => GoToCases.keys(Niri, null, 90),
+            clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned, named) => root.opened("NAPTYPING", raised, spawned, named)
                 && root.behind(spawned, named)
                 && Sessions.parkedAs("NAPTYPING")?.presence?.title === "again"
@@ -472,10 +466,10 @@ ShellRoot {
             path: "a cell parked here, pressed from a layer that has the keys still at the answer",
             wakes: true,
             sets: () => {
-                root.keys(null, 90);
+                GoToCases.keys(Niri, null, 90);
                 node.after = { NAPBOTH: root.again("s-both", "NAPBOTH") };
             },
-            clears: () => root.keys(null, null),
+            clears: () => GoToCases.keys(Niri, null, null),
             ends: (raised, spawned, named) => root.opened("NAPBOTH", raised, spawned, named)
                 && !root.behind(spawned, named)
                 && Sessions.parkedAs("NAPBOTH")?.presence?.title === "again"
@@ -485,7 +479,7 @@ ShellRoot {
                 + "taking the keys before the answer",
             wakes: true,
             sets: () => {
-                root.keys(null, null);
+                GoToCases.keys(Niri, null, null);
                 node.after = { NAPEMPTY: root.again("s-empty", "NAPEMPTY") };
             },
             then: () => Sessions.layerTook("the launcher"),
@@ -501,7 +495,7 @@ ShellRoot {
                 + "the keys before the answer",
             wakes: true,
             sets: () => {
-                root.keys(null, 90);
+                GoToCases.keys(Niri, null, 90);
                 Sessions.layerTook("the talk line");
                 node.after = { NAPNEXT: root.again("s-next", "NAPNEXT") };
             },
@@ -511,7 +505,7 @@ ShellRoot {
             },
             clears: () => {
                 Sessions.layerLeft("the launcher");
-                root.keys(null, null);
+                GoToCases.keys(Niri, null, null);
             },
             ends: (raised, spawned, named) => root.opened("NAPNEXT", raised, spawned, named)
                 && root.behind(spawned, named)

@@ -42,25 +42,25 @@ ShellRoot {
         { address: "MOVED", window: 64, forward: false, path: "a window after Joel moved",
             before: () => {
                 Sessions.goToPatience = 30000;
-                root.keys(99, 99);
+                GoToCases.keys(Niri, 99, 99);
             } },
         { address: "FIRST", window: 65, forward: false, path: "a window a later Go To replaced",
             before: () => {
-                root.keys(null, null);
+                GoToCases.keys(Niri, null, null);
                 root.goingTo("SECOND");
             } },
         { address: "LAYER", window: 66, forward: true,
             path: "a window asked from a layer that then gave the keys back",
-            sets: () => root.keys(null, 90),
-            before: () => root.keys(90, 90) },
+            sets: () => GoToCases.keys(Niri, null, 90),
+            before: () => GoToCases.keys(Niri, 90, 90) },
         { address: "TYPED", window: 67, forward: false,
             path: "a window after a layer the shell doesn't count took the keys",
             said: "Go To's window 67 left where it opened: the focus moved",
-            sets: () => root.keys(90, 90),
-            before: () => root.keys(null, 90) },
+            sets: () => GoToCases.keys(Niri, 90, 90),
+            before: () => GoToCases.keys(Niri, null, 90) },
         { address: "SHUT", window: 69, forward: true,
             path: "a window after a layer of the shell's came and went",
-            sets: () => root.keys(90, 90),
+            sets: () => GoToCases.keys(Niri, 90, 90),
             before: () => {
                 Sessions.layerTook("the launcher");
                 Sessions.layerLeft("the launcher");
@@ -69,7 +69,7 @@ ShellRoot {
             path: "a window asked from a layer, another of the shell's taken since",
             said: "Go To's window 70 left where it opened: the focus moved",
             sets: () => {
-                root.keys(null, 90);
+                GoToCases.keys(Niri, null, 90);
                 Sessions.layerTook("the talk line");
             },
             before: () => {
@@ -89,24 +89,24 @@ ShellRoot {
         { address: "KEPT", window: 71, forward: true,
             path: "a window asked from a layer of the shell's that has the keys still",
             sets: () => {
-                root.keys(null, 90);
+                GoToCases.keys(Niri, null, 90);
                 Sessions.layerTook("the talk line");
             },
             clears: () => Sessions.layerLeft("the talk line") },
         { address: "LINE", window: 72, forward: true,
             path: "a window asked from the talk line, put away as its Go To went",
             sets: () => {
-                root.keys(null, 90);
+                GoToCases.keys(Niri, null, 90);
                 Sessions.layerTook("the talk line");
             },
             before: () => {
                 Sessions.layerLeft("the talk line");
-                root.keys(90, 90);
+                GoToCases.keys(Niri, 90, 90);
             } },
         { address: "STAYED", window: 73, forward: true,
             path: "a window asked with the talk line up, the launcher come and gone since",
             sets: () => {
-                root.keys(null, 90);
+                GoToCases.keys(Niri, null, 90);
                 Sessions.layerTook("the talk line");
             },
             before: () => {
@@ -118,7 +118,7 @@ ShellRoot {
             path: "a window after the launcher took the keys, the talk line come and gone "
                 + "over it",
             said: "Go To's window 74 left where it opened: the focus moved",
-            sets: () => root.keys(90, 90),
+            sets: () => GoToCases.keys(Niri, 90, 90),
             before: () => {
                 Sessions.layerTook("the launcher");
                 Sessions.layerTook("the talk line");
@@ -131,13 +131,6 @@ ShellRoot {
     // When the window being waited on was listed, for its focus to follow.
     property real listedAt: 0
 
-    // Where niri's stand-in says his keys are: the window focused, none
-    // while a layer has them, and the window they were in.
-    function keys(focused, current) {
-        Niri.focused = focused;
-        Niri.current = current;
-    }
-
     // Niri's stand-in with him on workspace `on`: 40 holds his window, 41
     // is empty, as one whose last window he closed, and 42 is the empty
     // one niri keeps last. On 41 no window has his keys and none had.
@@ -146,7 +139,7 @@ ShellRoot {
             is_focused: id === on, active_window_id: window });
         Niri.workspaces = { "40": space(40, 90), "41": space(41, null), "42": space(42, null) };
         Niri.revision += 1;
-        root.keys(on === 40 ? 90 : null, on === 40 ? 90 : null);
+        GoToCases.keys(Niri, on === 40 ? 90 : null, on === 40 ? 90 : null);
     }
 
     function find(address) {
