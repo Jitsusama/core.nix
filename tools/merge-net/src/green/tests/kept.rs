@@ -1,0 +1,77 @@
+//! What stays broken past the end of a round and past a head let
+//! go, case by case.
+
+use super::*;
+
+/// The line a head's pass gives where `test` is still broken.
+fn unmoved(head: &str, test: &str) -> String {
+    format!(
+        "{head} isn't green: its round passed without running what is broken and hasn't \
+         passed since: {test}"
+    )
+}
+
+#[test]
+fn a_test_that_broke_behind_its_round_before_the_round_ended_stays_broken() {
+    // A run behind a round may stall twice while the round still
+    // runs: it has a result at the head then, and that result is no
+    // pass for the round's end to mend by.
+    let passed = Scratch::named("green-broke-before-pass");
+    begins(&passed, "h", "vm-long");
+    broke(&passed, "h", "vm-long", Broke::Stalled);
+    passes(&passed, "h", "vm-long", "vm-a");
+    round(&passed, "j", "", "vm-b");
+    let failed = Scratch::named("green-broke-before-fail");
+    begins(&failed, "h", "vm-long");
+    broke(&failed, "h", "vm-long", Broke::Stalled);
+    failed_round(&failed, "h", (&[], &[]));
+    round(&failed, "j", "", "vm-b");
+    let line = unmoved("j", "vm-long (stalled twice at h)");
+    for state in [&passed, &failed] {
+        let log = said(state);
+        assert_eq!(
+            (newest(state).as_deref(), log.contains(&line)),
+            (None, true),
+            "a break behind a round was forgotten as the round ended: {log}"
+        );
+    }
+}
+
+#[test]
+fn a_test_unheard_at_two_heads_let_go_is_kept_at_the_later() {
+    // h0 and h3 each handed vm-0 and neither heard of it. What h0's
+    // run comes to, heard after both are let go, says nothing of
+    // h3's, which is the later word.
+    let state = Scratch::named("green-unheard-twice");
+    for at in 0..12 {
+        let behind = if at == 0 || at == 3 { "vm-0" } else { "" };
+        round(&state, &format!("h{at}"), behind, "vm-a");
+    }
+    heard(&state, "h0", "vm-0", Came::Passed);
+    round(&state, "h12", "", "vm-b");
+    let log = said(&state);
+    let line = unmoved("h12", "vm-0 (nothing was heard of it at h3)");
+    assert_eq!(
+        (newest(&state).as_deref(), log.contains(&line)),
+        (None, true),
+        "a pass at the older of two heads let go freed a head of the later's run: {log}"
+    );
+}
+
+#[test]
+fn a_hold_that_names_no_head_it_failed_at_is_kept_at_the_merge_it_blames() {
+    let state = Scratch::named("green-begun-held-bare");
+    state
+        .set_hold(&json!({ "test": "vm-t", "bad": "g" }))
+        .unwrap();
+    begins(&state, "j", "");
+    state.clear_hold().unwrap();
+    passes(&state, "j", "", "vm-b");
+    let log = said(&state);
+    let line = unmoved("j", "vm-t (failed twice at g)");
+    assert_eq!(
+        (newest(&state).as_deref(), log.contains(&line)),
+        (None, true),
+        "a net begun from nothing forgot a held test whose hold named no failing head: {log}"
+    );
+}

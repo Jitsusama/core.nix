@@ -8,6 +8,7 @@ use super::*;
 use crate::state::Scratch;
 
 mod aside;
+mod kept;
 
 fn names(text: &str) -> Vec<String> {
     text.split_whitespace().map(str::to_owned).collect()
@@ -651,6 +652,13 @@ fn a_break_that_cant_be_written_is_kept_until_a_write_lands() {
     shut(0o555).unwrap();
     broke(&state, "g", "vm-x", Broke::Stalled);
     shut(0o755).unwrap();
+    // Where nothing stops the write, as for root, the case holds
+    // nothing: it says so and fails.
+    assert!(
+        said(&state).contains("green.json can't be written"),
+        "the write this case shuts out landed, so it holds nothing: {}",
+        said(&state)
+    );
     failed_round(&state, "g", (&[], &[]));
     round(&state, "j", "", "vm-b");
     let log = said(&state);
