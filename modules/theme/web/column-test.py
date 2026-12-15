@@ -415,7 +415,8 @@ def test_a_page_with_no_main_is_told_so(desk: Page) -> None:
 
 def test_a_main_holding_nothing_to_measure_is_told_so(desk: Page) -> None:
     """A main in which the probe finds no block hasn't passed."""
-    found = read(desk, f"<div>{drawing('20px', 20)}</div><span></span>")
+    unseen = '<span style="visibility: hidden">Words nobody sees.</span>'
+    found = read(desk, f"<div>{drawing('20px', 20)}</div>{unseen}")
     assert found == ["a <main> holding words, a table or a drawing, for its column to be measured"]
 
 
@@ -727,9 +728,9 @@ BUTTON = "gap: 8px; padding: 8px 16px; border: 1px solid"
 
 def test_a_button_whose_label_sits_in_a_box_of_its_own_is_a_line(desk: Page) -> None:
     """A button that lays out a mark and a label holds no block: on the column's edge it passes."""
-    button = f'<a href="/next" style="display: flex; {BUTTON}"><span>Read on</span></a>'
-    row = f'<div style="display: flex">{button}</div>'
-    assert read(desk, f"<p>{WORDS}</p>{row}") == []
+    for mark in ("", drawing("16px", 16)):
+        button = f'<a href="/next" style="display: flex; {BUTTON}">{mark}<span>Read on</span></a>'
+        assert read(desk, f'<p>{WORDS}</p><div style="display: flex">{button}</div>') == [], mark
 
 
 def test_a_control_is_one_line_at_whatever_width_it_is_set(desk: Page) -> None:
@@ -738,15 +739,16 @@ def test_a_control_is_one_line_at_whatever_width_it_is_set(desk: Page) -> None:
     assert read(desk, f'<p>{WORDS}</p><div><a href="/next" style="{wide}">Read on.</a></div>') == []
 
 
-def test_a_chip_is_measured_with_its_mark_and_its_least_width(desk: Page) -> None:
-    """A chip whose mark is drawn before its word, or that keeps a least width, still hugs."""
+def test_a_chip_is_measured_with_its_mark_and_no_least_width(desk: Page) -> None:
+    """A chip's drawn mark is part of its width; a note kept at a least width is a frame."""
     drawn = 'content: ""; display: inline-block; inline-size: 12px; margin-inline-end: 8px;'
     mark = f" .chip::before {{ {drawn} }}"
     chip = "background: #eee; inline-size: fit-content; padding: 4px 12px"
     marked = f'<div><div class="chip" style="{chip}">Draft</div></div>'
     assert read(desk, f"<p>{WORDS}</p>{marked}", mark) == []
     least = f'<div><div style="{chip}; min-inline-size: 160px">Draft</div></div>'
-    assert read(desk, f"<p>{WORDS}</p>{least}") == []
+    found = read(desk, f"<p>{WORDS}</p>{least}")
+    assert [line[:17] for line in found] == ['a frame ("Draft")'], found
 
 
 def test_a_line_is_read_where_its_box_is_laid_out(desk: Page) -> None:
@@ -769,6 +771,26 @@ def test_like_blocks_are_counted_with_the_line_they_share(desk: Page) -> None:
     card = f"<div><p>{CARD}</p>{drawing('120px')}</div>"
     found = read(desk, f'<p>{WORDS}</p><div class="cards">{card * 6}</div>')
     assert [line[-21:] for line in found] == [" (and 2 more like it)"] * 2, found
-    held = [f"<div><p>{CARD}</p>{drawing(f'{100 + 10 * at}px')}</div>" for at in range(5)]
+    wide = (100, 110, 120, 130, 140, 150, 140, 150)
+    held = [f"<div><p>{CARD}</p>{drawing(f'{one}px')}</div>" for one in wide]
     found = read(desk, f'<p>{WORDS}</p><div class="cards">{"".join(held)}</div>')
-    assert found[4] == "and 1 more leaves its column: mend these first", found
+    assert found[4:] == ["and 4 more leave their column: mend these first"], found
+
+
+def test_buttons_that_wrap_one_to_a_line_stagger_no_column(desk: Page) -> None:
+    """A lone button in a row's line is a line of the row, whatever the widths of the others."""
+    link = f'<a href="/" style="flex: none; inline-size: {{}}px; {BUTTON}">Go</a>'
+    links = "".join(link.format(wide) for wide in (300, 300, 400, 500))
+    row = f'<div style="display: flex; flex-wrap: wrap; gap: 8px">{links}</div>'
+    assert read(desk, f"<p>{WORDS}</p>{row}") == []
+
+
+def test_the_probe_leaves_the_page_as_it_found_it(desk: Page) -> None:
+    """Asking how wide a box would be left to itself writes on its style, and puts it back."""
+    styled = '<div style="background-color: #eee; inline-size: 300px">Draft</div>'
+    note = " .note { background-color: #eee; inline-size: 300px; }"
+    found = read(desk, f'<p>{WORDS}</p><div>{styled}<div class="note">Draft</div></div>', note)
+    assert [line[-21:] for line in found] == [" (and 1 more like it)"], found
+    kept = "[one.hasAttribute('style'), one.style.length, one.style.inlineSize]"
+    seen = desk.evaluate(f"[...document.querySelectorAll('main div')].map((one) => {kept})")
+    assert seen == [[False, 0, ""], [True, 2, "300px"], [False, 0, ""]], seen

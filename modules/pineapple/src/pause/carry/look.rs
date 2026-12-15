@@ -476,6 +476,10 @@ impl Told {
 /// is kept in mind no longer, a line says so, and which: written as
 /// it stands, or forgotten with no note of the stop kept, no
 /// machine being left to name, whether one stood until then or not.
+/// A machine that took the stop, where only how it took it
+/// couldn't be noted (`landed` in `carry.rs`), is said as given
+/// it, with why it is asked again, and never as one that couldn't
+/// be given it.
 fn carried_line(one: &Carried, wait: u64) -> String {
     let what = one.gift.said();
     let asked = one.realm.as_deref();
@@ -500,6 +504,11 @@ fn carried_line(one: &Carried, wait: u64) -> String {
         (why, Some(_)) => format!(
             "<4>couldn't note what was given or tried of {what} {name}: {}",
             why.unwrap_or_else(|| "for a reason left unsaid".to_owned())
+        ),
+        (Some(why), None) if one.landed => format!(
+            "<4>gave {machine} {what} {name}, yet it is asked again in {}, told again \
+             hourly while it fails the same way: {why}",
+            waited(wait),
         ),
         (Some(why), None) => format!(
             "<4>couldn't give {machine} {what} {name}, tried again in {}, told again \

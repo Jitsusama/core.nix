@@ -773,9 +773,10 @@ it says nothing, whatever was read, the row keeping its
 place with an empty side and its drawer leaving the fact out, since
 none is an amount and a false one there. Under it stand rent's figures first, each
 only where rent says it: Rent (`spend:rent`, the rate an hour), a Note
-(`spend:rent-note`) under it only where that rate is a floor, saying
-some of it has no rate, Rent
-Today (`spend:rent-today`), Rent This Month (`spend:rent-month`),
+(`spend:rent-note`) under it only where that rate is said as a floor,
+saying some of it has no rate, Rent Today (`spend:rent-today`), Rent
+This Month (`spend:rent-month`), each as rent sums it and bare, so
+short by what the rate leaves out where the Note stands,
 Rented Since (`spend:rented-since`, the cloud's making time as a
 moment) and Made For (`spend:made-for`); then its costliest cells.
 Made For is a door: its side is the cell's name, its `thing` is
@@ -947,8 +948,13 @@ of what the cloud lists, which a lent machine rent doesn't list is no
 part of, and no sum over Machines' rows. A
 machine's row says its own rate last, where rent lists a machine of its
 name, one out of reach or stopped too, whose disks are paid for either
-way. Where spend-watch marks a rate as leaving out something its table
-has no rate for (`rent.unpriced` true for the whole, a machine's own
+way. A rate is said only of a machine the node and rent agree on: one
+rent last saw stopped that the node reaches has started since, its
+listed rate its disks' alone, so its row and its page's Rent say "…"
+for the rate until spend-watch's next sample, as Idle's sum does over
+it; what it cost today and this month stay as rent says them. Where
+spend-watch marks a rate as leaving out something its table has no
+rate for (`rent.unpriced` true for the whole, a machine's own
 `unpriced` for its row), the figure is a floor and wears a plus,
 "about $153+ an hour", never the bare figure: the headline's, built
 then from `rent.rate`, a machine's on its row, its page and its Rent,
@@ -1083,7 +1089,9 @@ said as one out of reach wherever a machine is said, so it is judged as
 one. Well, Machines says "all in reach" only where none is out of
 reach: with some that hold no cell it keeps its tick and says how many,
 "2 out of reach hold no cell", so the check and Machines' own row never
-say two things of them.
+say two things of them. That well is the cells' list's to say: before
+its watch has answered, none in it is not none held, and Machines
+reads "…" over machines out of reach; an ill is said all the same.
 
 Links is no check. The node says a link's state by its machine's
 readiness and nothing else, so a link down is a machine out of reach,
@@ -1230,7 +1238,8 @@ each of his readings that has a source (`read` equal to `of`, where it
 says them): one whose source failed has no figure and would drop out
 of `out` unsaid. Where each was read, none is out and cadence says
 some readings are counted by nothing yet (`uncounted` above 0; it
-writes 0 too), Spec says "3 not counted yet" and no more: uncoloured,
+writes 0 too, and one that is no count leaves Spec unread), Spec
+says "3 not counted yet" and no more: uncoloured,
 under cadence's own mark `pending` in `muted` and never the tick,
 which would vouch for what nothing counted, and still `good` in
 `held.health`, so it is no worry on the top. It is then the one check
@@ -1248,7 +1257,12 @@ where no headline of that place is in hand, and "not read yet" where
 cadence answers and says the place unread or its reading ran out,
 with cadence's own `why` after a dot where it gives one ("not read
 yet · failed") and, once a reading's last second has passed, a fact
-Since with that second as `{"as": "moment", "at": ms}`. Open Work,
+Since with that second as `{"as": "moment", "at": ms}`, kept for as
+long as the place has no reading that stands. Where cadence read the
+place, that reading stands and it is still no count to say, one of
+his readings' sources having failed, the fact says cadence's own
+phrase of it ("4 of 5 read, none out") and no time. Cadence's words
+are held to one line, as any from outside are. Open Work,
 where its count was once heard on this machine and is no reading
 now, says "record stopped coming" where its pass says so, "count
 stopped coming" where its file went or its pass last ran over forty
