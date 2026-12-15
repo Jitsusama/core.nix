@@ -62,21 +62,22 @@ module:
 - `have_living.rs`: the sessions a Have names as living, held to
   its most. Which it names where their ids are long, which it leaves
   and says so of, and that those left are told of first.
-- `held_a_minute.rs`: how long a machine's sessions are held for
-  their return. A session a worker's Have left unnamed is held a
-  minute at the machine that made the worker, stands where it says
-  its presence again inside that, having never ended there, and is
-  let go at the look after; a return past the hold is said against
-  that minute, with how far past it. A stub told of a session out of
-  reach stands two minutes and two looks from its mark. A word that
-  a session held so ended, said inside its minute, moves nothing of
-  it. Another worker's word of a session held so, as one carried to
-  it says, waits that minute out and is kept, and waits out an end
-  said 24 seconds after it and held again by a link made anew. And
-  word that the other end's node is away or back, which this end's
-  hello says it reads none of, is let go and said once a link; and
-  a presence that says what its node holds its session stuck on is
-  kept as one that says none, with no word of it in the store.
+- `held_a_minute/`: how long a machine's sessions are held for
+  their return. In `unnamed.rs`, a session a worker's Have left
+  unnamed is held a minute at the machine that made the worker,
+  stands where it says its presence again inside that, having never
+  ended there, and is let go at the look after; a return past the
+  hold is said against that minute, with how far past it. A stub
+  told of a session out of reach stands two minutes and two looks
+  from its mark. A word that a session held so ended, said inside
+  its minute, moves nothing of it. Another worker's word of a
+  session held so, as one carried to it says, waits that minute out
+  and is kept, and waits out an end said 24 seconds after it and
+  held again by a link made anew. And word that the other end's
+  node is away or back, which this end's hello says it reads none
+  of, is let go and said once a link; and a presence that says what
+  its node holds its session stuck on is kept as one that says
+  none, with no word of it in the store.
 - `held_returns/`: what a machine's node says of a held session's
   return after a boot, and of the holds it stood in before, as its
   end of a link asks it and says it on. In `asked.rs`, when an end
