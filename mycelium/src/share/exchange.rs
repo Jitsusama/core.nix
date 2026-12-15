@@ -273,7 +273,7 @@ impl Places {
         // Given so already, its mark is left as it stands: when it
         // was last written says when the giving last changed
         // ([`Self::marked_at`]), and the same gift said again, as a
-        // hand says it at each carry to a room, changes none of it.
+        // hand says it at each carry to a worker, changes none of it.
         if fs::metadata(&mark).is_ok_and(|kept| kept.is_file() && kept.len() == 0) {
             return Ok(());
         }
@@ -369,7 +369,7 @@ impl Places {
     /// machine's gifts: written aside and put in place whole, so no
     /// look finds it half written and saying it again writes it anew
     /// over one that doesn't read. Every machine keeps it, one no
-    /// other made too, though it starts no room's arrival: a time
+    /// other made too, though it starts no worker's arrival: a time
     /// kept only where a maker reads would be missing on a machine
     /// that first keeps which end made it after, and its absence
     /// would then let a carry told before the quest was taken back.
@@ -773,7 +773,7 @@ impl Places {
     /// As [`Self::take_for_a_carry`]; when another holds this
     /// machine's gifts for as long as that wait, or that time can't
     /// be read; or when the quest was taken back since it was judged.
-    /// A room asks an arrival once, so each refusal says the quest is
+    /// A worker asks an arrival once, so each refusal says the quest is
     /// to be carried again.
     pub fn take_for_a_carry_as_judged(
         &self,
@@ -1196,7 +1196,7 @@ impl Places {
     /// that writes a quest writes its README, so a walk upward from
     /// the README once the gift stood would let it name any quest
     /// as the one above. So where another worker writes the quest
-    /// now, as the room a session is moved from does, what was kept as
+    /// now, as the worker a session is moved from does, what was kept as
     /// one of them was given it is kept for this one
     /// ([`Self::kept_for`]), and nothing where none kept any; where
     /// none does, the READMEs here are
@@ -1313,7 +1313,7 @@ impl Places {
     /// serves nothing above it, whatever mark stands. They are
     /// found from the folders of what stands between this machine
     /// and the worker ([`Self::carry_from`]), a few, and never by
-    /// asking of each of its marks: a room given many quests only to
+    /// asking of each of its marks: a worker given many quests only to
     /// read would cost each look of its link a read of every one.
     ///
     /// # Errors
@@ -1559,7 +1559,7 @@ impl Places {
     /// quest only to read is, so nothing of its scratch unasked, its
     /// handover among it, and no attachment past [`READER_LARGEST`]
     /// ([`home_from_a_reader`]). A session that works a quest on a
-    /// room writes its record and needs no carry's handover, which
+    /// worker writes its record and needs no carry's handover, which
     /// held 133 MB on 5 December. One given the quest to write whole
     /// stays given so, since a session is less: only [`Self::give`]
     /// takes that writing back. Giving it again with [`Self::give`]
@@ -2082,7 +2082,7 @@ impl Places {
 
     /// The other machines given each of `quests`, `worker` aside, by
     /// the quest's id: every name with marks under `given` that a
-    /// room would keep ([`sibling_name`]). A mark that can't be
+    /// worker would keep ([`sibling_name`]). A mark that can't be
     /// looked at names none, as the share reads it.
     fn given_beside(
         &self,
@@ -2106,7 +2106,7 @@ impl Places {
 
     /// The quests given to each machine but `worker`, by the
     /// machine's name: every name with marks under `given` that a
-    /// room would keep ([`sibling_name`]), and each mark there that
+    /// worker would keep ([`sibling_name`]), and each mark there that
     /// names a quest. Marks that can't be looked at name none, as
     /// the share reads them, and a machine with none isn't named: a
     /// quest taken back leaves the machine's folder standing.
@@ -2439,7 +2439,7 @@ impl Places {
     /// Whether the record of which machine made this one was kept on
     /// the first word of an end that said it did ([`Self::made_by`]),
     /// which leaves its mark beside the record, and not laid as the
-    /// machine was made, which leaves none. A room beside this one may
+    /// machine was made, which leaves none. A worker beside this one may
     /// say that word before its maker does, so where the word buys
     /// more than what a maker tells, a record so kept is as good as
     /// no record until a hand that knows the maker has checked the
@@ -2773,13 +2773,13 @@ impl Places {
         Ok((with, some))
     }
 
-    /// Shares quest `id` for a session of this room that asked its own
+    /// Shares quest `id` for a session of this worker that asked its own
     /// node to (the worker socket's `ShareOwn`): a quest a session
     /// made here is a folder nobody shared, of which the machine
-    /// `maker` that made this room never hears. It is shared as
+    /// `maker` that made this worker never hears. It is shared as
     /// [`Self::offer`] shares one that names none of its scratch,
     /// its handover alone going with it, and given to no machine.
-    /// The room is trusted as one: any session of it may ask this of
+    /// The worker is trusted as one: any session of it may ask this of
     /// any quest whose record is a folder of this machine's own
     /// quests, read here by its id and never by a path a session
     /// words. One shared already, whole or as a quest above
@@ -2821,7 +2821,7 @@ impl Places {
             )));
         }
         // Not followed: a link laid among the quests is no quest of
-        // this room's for a session's ask to share.
+        // this worker's for a session's ask to share.
         let folder = fs::symlink_metadata(self.record(id)).is_ok_and(|held| held.is_dir());
         if !folder {
             return Ok(Err(format!(
@@ -2981,8 +2981,8 @@ impl Places {
     /// write or as a session ([`Self::above_given`]). One
     /// given it to write already ([`Self::give_to_write`]) stays given
     /// so: a share that says nothing of writing takes none back, as a
-    /// room's start shares the quests above its lanes' with no word of
-    /// it, to a room where a session may write one. So does one given its
+    /// worker's start shares the quests above its lanes' with no word of
+    /// it, to a worker where a session may write one. So does one given its
     /// attachments whole ([`Self::give_attachments`]), which a share
     /// that says nothing of them takes back no more than it does
     /// writing, and one given a session on it ([`Self::give_a_session`]).
@@ -4448,7 +4448,7 @@ const JOURNEY: &str = "record/JOURNEY.md";
 /// of its node reaches now or did lately, then the first by name
 /// ([`linked_first`]). And how many a machine keeps of one: the
 /// first by name of those it is told, which the sayer cut already.
-/// A quest's lanes sit on a few rooms, so a set past this is no
+/// A quest's lanes sit on a few workers, so a set past this is no
 /// orchestration's, and each name kept is a folder on the hearer's
 /// disk and a machine it may come to answer.
 const MOST_SIBLINGS: usize = 32;
@@ -4583,7 +4583,7 @@ impl Cuts {
 
 /// How many quests a machine reaches and isn't served that an end
 /// names the holders of, and that a machine keeps: the first by id.
-/// A room reaches what hangs under the quests it was given, which is
+/// A worker reaches what hangs under the quests it was given, which is
 /// an orchestration's lanes and theirs; past this the rest are asked
 /// of the machine that made it alone, as all were before.
 const MOST_REACHED: usize = 256;
@@ -5661,8 +5661,8 @@ impl Exchange {
             return self.cut_anew(shares, linked);
         }
         // None is named of a quest served for its README alone, as
-        // one above a quest the other end writes: a room holds such
-        // a quest by no gift, so what it does for a room beside that
+        // one above a quest the other end writes: a worker holds such
+        // a quest by no gift, so what it does for a worker beside that
         // was given a quest goes by none of it.
         let named = shares.keys().filter(|id| !self.above_alone(id));
         let quests = named.cloned().collect();
@@ -6593,7 +6593,7 @@ impl Exchange {
     /// Takes up each quest the other end, a worker, names in `say` as
     /// shared that it began: one shaped as a quest's id that this
     /// machine doesn't know ([`Places::begin_for`]), saying once which
-    /// worker began which. A lane on a room makes quests, and one refused
+    /// worker began which. A lane on a worker makes quests, and one refused
     /// here was a quest no other machine could see. Only one named for
     /// the first time on this link is begun, and only as it is named
     /// shared: a worker says a quest whole only then, so one taken up
@@ -6658,7 +6658,7 @@ impl Exchange {
     /// taken once a link for each reason and each way it was spoken of
     /// (`spoke`), so a file pushed at a quest only read is said though
     /// its naming was: a worker names every quest it shares whenever
-    /// what it shares of any one changes, and a room given some 180 to
+    /// what it shares of any one changes, and a worker given some 180 to
     /// read had this say 1,200 lines a minute on 7 December. A quest
     /// this machine gave the worker, or knows without having given it
     /// ([`Places::knows`]), is always said: this machine's own marks,
@@ -8521,7 +8521,7 @@ impl Exchange {
     /// version hasn't seen. A copy it only took from here carries no
     /// change of its own, and one it wrote while it was given the
     /// quest to write, taken here since, carries none this end
-    /// lacks, so a room that reads a quest and writes nothing has
+    /// lacks, so a worker that reads a quest and writes nothing has
     /// none kept. The copy of this end's that the worker last said
     /// it held is only behind ([`only_behind`]), whatever count of
     /// its own it comes under, unless its version follows this
@@ -8635,9 +8635,9 @@ impl Exchange {
     /// before its next look begins, so a worker's words cost a link
     /// the wait for the gifts once a look. It asks nothing again.
     ///
-    /// On 7 December 2026 the mark that gave a room its session's quest
+    /// On 7 December 2026 the mark that gave a worker its session's quest
     /// to write was written again empty, and three days of the session's
-    /// journal stayed on the room under the one line this machine's
+    /// journal stayed on the worker under the one line this machine's
     /// log says of every reader ([`Self::takes`]). Heard only of a
     /// quest this end serves a worker that declared itself one and
     /// hasn't given it to write ([`Self::heard_of_gate`]).
@@ -9216,7 +9216,7 @@ impl Exchange {
     /// this link's last look and that the other end hasn't said it holds
     /// so. A change one link's look finds is entered in the ledger every
     /// link shares, so each other link's look finds the file as it was:
-    /// a quest shared with a laptop and a room reached only the first to
+    /// a quest shared with a laptop and a worker reached only the first to
     /// look (QEST-20261118-722ILC's scratch, 3 Dec).
     fn moved_since_looked(&mut self, id: &str, ledger: &Arc<Ledger>) -> Vec<String> {
         let Some(before) = self.looked_at.insert(id.to_owned(), Arc::clone(ledger)) else {
@@ -9979,7 +9979,7 @@ impl Exchange {
     /// of a carry in the handover that neither goes to it nor
     /// started on it: a worker is sent none
     /// [`spent_for_worker`], whatever its size, but one it asked
-    /// for by name or said it holds as this end does, as a room that
+    /// for by name or said it holds as this end does, as a worker that
     /// took a quest's handover before this was kept back holds each.
     /// One deleted here is said so, as any is: a worker that holds
     /// it lets it go.
@@ -13229,7 +13229,7 @@ impl Exchange {
     /// that would be taken whole, holds nothing where this end's
     /// holds something. A file cut to nothing loses what a deleted
     /// one does, and a worker's deletion is never taken
-    /// ([`Self::may_write`]): on 10 December 2026, 58 of a room's
+    /// ([`Self::may_write`]): on 10 December 2026, 58 of a worker's
     /// copies, cut to nothing there after it had said it held this
     /// end's, came home as its writing once it was given the quest
     /// to write. It goes beside, so this end's stands and is said
@@ -13389,7 +13389,7 @@ impl Exchange {
     /// so both ends hold the mark and what the worker wrote is kept.
     /// A worker wrote the README of nearly every live quest, and the
     /// mark is a line of it, so a README taken as any is would let a
-    /// worker open to every room a quest the person kept home.
+    /// worker open to every other worker a quest the person kept home.
     ///
     /// The mark is read where an answer reads it and by its reading:
     /// in this end's README as it stands on the disk, read first
@@ -14419,13 +14419,13 @@ fn told_kept(kept: &Path) -> usize {
 /// file beside it names and that is no carry's done file, cell or
 /// mark ([`Handed`]). A scratch holds whatever a session left
 /// there, and on 4 December one tar of 218 MB, left twice in a
-/// handover, took a room's whole uplink for forty minutes; what a
+/// handover, took a worker's whole uplink for forty minutes; what a
 /// session started there needs is what the carry that starts it
 /// names. The handover is the one folder of a scratch shared
 /// unnamed, so on 10 December 2026 ten tars of 8 MB, in folders a
-/// session made there, were owed each room given their quest. A
+/// session made there, were owed each worker given their quest. A
 /// smaller file no done file names goes as any, since cells pass
-/// notes to their rooms so, and a folder past what a link keeps
+/// notes to their workers so, and a folder past what a link keeps
 /// judged ([`FOLDERS_JUDGED`], [`NAMES_JUDGED`]) is held to the
 /// first size alone. `carries` keeps what each folder's done files
 /// say, as [`spent_for_worker`] reads it.
@@ -14467,10 +14467,10 @@ pub(super) fn too_large_for_worker(
 /// `worker` nor started on it name, or the done file, mark or cell
 /// of such a carry, or any carry's mark of where it goes
 /// ([`Handed::spent`]). A handover keeps every carry made through
-/// it, so a room given a quest was sent the files of each carry
+/// it, so a worker given a quest was sent the files of each carry
 /// before its own, and the machine that keeps the handover served
-/// them to every room it gave the quest: on 10 December 2026 a
-/// share of one quest to a room waited on the 57 MB log of a carry
+/// them to every worker it gave the quest: on 10 December 2026 a
+/// share of one quest to a worker waited on the 57 MB log of a carry
 /// two weeks old that no mark placed. Nothing is taken away: what
 /// stays is here for a carry made again, or for the machine that
 /// asks for it by name. A file no done file names goes as it did,
@@ -14724,8 +14724,8 @@ fn carries_folder(path: &str) -> Option<&str> {
 /// Such a worker reads the quest by its README, its journey, its
 /// documents and what they cite in words; on 5 December
 /// QEST-20261023-Y2YBTS, shared so a session on a quest under it could
-/// read its README, had a room's start wait on 115 MB of a gallery's
-/// images, and each of five rooms that only read QEST-20261120-M6HZ8T
+/// read its README, had a worker's start wait on 115 MB of a gallery's
+/// images, and each of five workers that only read QEST-20261120-M6HZ8T
 /// was sent 52 MB of two scratch folders named for the sessions that
 /// write it.
 pub(super) fn home_from_a_reader(quest: &Quest, ledger: &Ledger, key: &str) -> bool {
@@ -15841,7 +15841,7 @@ fn is_journey(shared: &Shared) -> bool {
 /// only begins the other, `body` the other end's: the longer holds all
 /// the shorter says, so the other's is taken where it is the longer, and
 /// this end's stands where it is. The shorter is behind the longer, not
-/// apart from it, as a room's copy of a day's journal is that home has
+/// apart from it, as a worker's copy of a day's journal is that home has
 /// added to since. A copy cut short is read so too, and comes back
 /// whole. One that holds nothing begins every file and says nothing of
 /// any, so it goes beside, as anything else does, and so does the

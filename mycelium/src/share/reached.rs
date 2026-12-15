@@ -41,7 +41,7 @@ pub const SAYS_WITHIN: Duration = Duration::from_secs(5);
 /// its own time, and a Mac at a load of 56 was past five seconds when it
 /// had only been slow, so a busy node is given half a minute. A wait
 /// told longer than [`WITHIN`] gives it the whole of that instead: a
-/// room's node beside twenty others took minutes to say, and
+/// worker's node beside twenty others took minutes to say, and
 /// whoever told the wait said how long one may take.
 pub const HOLDS_SAID_WITHIN: Duration = Duration::from_secs(30);
 

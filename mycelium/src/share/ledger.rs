@@ -1078,7 +1078,7 @@ impl Held {
     /// reads it from then on, and its file is written soon and not
     /// now. On 7 December a node wrote one quest's ledger of 4.9 MB
     /// whole for each such change, 80 MB a second to a person's disk,
-    /// forty rooms each asking for 900 files. It is written by the
+    /// forty workers each asking for 900 files. It is written by the
     /// next keep of any kind, by whoever holds it once it has stood
     /// unwritten [`UNWRITTEN_FOR`] ([`write_held_back`]), by each
     /// link's look from then on ([`Ledgers::write_due`]), as a link
@@ -1236,7 +1236,7 @@ fn unwritten_for() -> Duration {
 /// its holder goes on with nothing lost. On 7 December 2026 such
 /// changes were dropped, 54 times in a node's first six minutes on
 /// the build that held them back, where share commands wrote
-/// ledgers its rooms were taking from: what a room said it held
+/// ledgers its workers were taking from: what a worker said it held
 /// was lost until its link was made again. One taken away meanwhile
 /// is let be, since writing it would share its quest again: what
 /// was held back of it is let go, and said. One of a quest a person
