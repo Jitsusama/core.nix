@@ -212,10 +212,20 @@ it("names an app by its id where its name doesn't draw as written, and none by a
   );
 });
 
-// The same ids net's own case takes and refuses (src/television/apps_tests.rs), and more
-// that open well and go wrong later, so the page's copy of the rule can't drift from net's.
-const TAKEN = ["3201907018807", "org.tizen.browser", "a_b", "a."];
+// The ids net's own case takes and refuses (src/television/apps_tests.rs), copied by hand
+// until one list both read; then capitals, which net takes, and words a shell takes plain but
+// net doesn't, so the page's rule narrowing or widening fails here; and more that open well
+// and go wrong later.
+const TAKEN = ["3201907018807", "org.tizen.browser", "a_b", "a.", "A1.b", "Z"];
 const REFUSED = [
+  "a-b",
+  "-a",
+  "a:b",
+  "a=b",
+  "a+b",
+  "a@b",
+  "a,b",
+  "a%b",
   "",
   "../etc",
   "a b",
@@ -261,25 +271,23 @@ it("gives no line for an app whose id net wouldn't take, however well it's named
   const apps = controlOf(LIVING, "Apps", read);
   assert.equal(apps.standing, "Odd", "the app on screen went unsaid");
   assert.deepEqual(
-    apps.values.map((each) => [each.name, each.chosen, each.line]),
+    apps.values.map((each) => [each.name, each.chosen, each.line, each.unnamed]),
     [
-      ["YouTube", false, "home devices 'Living Room' apps open YouTube"],
-      ["Odd", false, undefined],
+      ["YouTube", false, "home devices 'Living Room' apps open YouTube", undefined],
+      ["Odd", true, undefined, true],
     ],
   );
 });
 
-it("says a game console on or away in one word, with no age and no control", () => {
+// One on is never asked, so how old eero's word of it is goes with it; one away has none.
+it("says a game console on or away in one word, eero's reading's age if on, no control", () => {
   const read = played();
-  for (const [id, doing] of [
-    [SWITCH, "on"],
-    [DECK, "away"],
+  for (const [id, doing, readAt] of [
+    [SWITCH, "on", 1_699_999_700],
+    [DECK, "away", undefined],
   ] as const) {
     const said = placeSaid(place(id, read));
-    assert.deepEqual(
-      [said.doing, said.says, said.readAt, said.points],
-      [doing, doing, undefined, []],
-    );
+    assert.deepEqual([said.doing, said.says, said.readAt, said.points], [doing, doing, readAt, []]);
     assert.deepEqual(controlsOf(read, place(id, read)), []);
   }
 });

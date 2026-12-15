@@ -388,8 +388,11 @@ fn open(
     let runtime = folders::named(std::env::var_os("XDG_RUNTIME_DIR"));
     let runtime = runtime.filter(|folder| folder.is_absolute());
     // A show asked in the wait is answered by the thread that
-    // hears it, and none kept; from the wait's end each is the
-    // window's, and a window that has closed shows nothing more.
+    // hears it, and none kept; the wait lasts until the window
+    // runs, since the node is asked how the cell is joined first
+    // and a show kept through that had its caller give up. From
+    // there each is the window's, and a window that has closed
+    // shows nothing more.
     let wait = coming::Wait::begun(asked.waits, asked.cell.as_deref());
     let waiting_on = wait.clone();
     let knock = move |asked| {
@@ -419,7 +422,6 @@ fn open(
     let waits = (asked.waits, asked.cell.as_deref());
     let pause = || std::thread::sleep(coming::AGAIN);
     let held = coming::held(waits, watched, told, waiting, pause, gone)?;
-    wait.over();
     let says = tell.clone();
     node::talks(&node, move |heard| {
         let _ = says.send(Told::Node(heard));
@@ -463,6 +465,7 @@ fn open(
         seen,
         logs: asked.logs,
     };
+    wait.over();
     // The cell the window showed last is the one its end is said of.
     let (address, ended) = window::run(opens, tell, told);
     let ended = ended.map_err(|why| {

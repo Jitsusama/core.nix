@@ -182,7 +182,8 @@ variables the service is passed and no other (`--passed`), but for a
 stand-in, which is refused wherever the shell holds one. A refusal
 ends the command other than 0, as a unit that didn't start does, so
 what runs it and reads only how it ended starts nothing after it. A
-refusal so asked says it was asked of those names alone. A machine
+refusal so asked says it was asked of those names alone, where the
+whole shell would have passed. A machine
 that names no base is refused here, and so is a key the shell holds
 only as a bearer or under another name, or holds blank or as a
 command under `PI_PROXY_API_KEY`. The path and the home are passed as

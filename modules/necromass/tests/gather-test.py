@@ -228,6 +228,19 @@ class Far:
         closing = {"quest": QUEST, "closedAt": stamp(at), "endReason": reason}
         self.keep(f"{under}quest-workflow/sessions", number, closing)
 
+    def told(self, number: int, at: float, left: int) -> dict[str, object]:
+        """Have the harness's record of readings here hold what a session was told, and give it.
+
+        As its line carries it: when it was said, and what was undelivered and left open.
+        """
+        kept: dict[str, object] = {"at": stamp(at), "undelivered": 1, "open": left}
+        said = {"kind": "reading", "session": session(number), "cell": "A-CELL", "when": "idle"}
+        day = self.home / ".local/state/pi/agentic-harness.pi/readings" / f"{stamp(at)[:10]}.jsonl"
+        day.parent.mkdir(parents=True, exist_ok=True)
+        with day.open("a") as record:
+            record.write(json.dumps(said | kept) + "\n")
+        return kept
+
     def says(self, what: str, *lines: str, once: bool = False) -> None:
         """Have this machine answer `what` with these lines, whatever it is asked.
 
@@ -1371,9 +1384,15 @@ def a_line_is_written_where_its_cell_ended_by_that_machines_own_necromass(realm:
     far = realm.machine("far-one")
     far.log(1, turns=2)
     far.closed(1)
+    told = far.told(1, ENDED - 120, 4)
     other = realm.machine("far-two")
     other.log(2, written=LONG_QUIET)
     assert set(realm.became().values()) == {"wrote"}
+    # What a session was last told of its own record is read where its log lies, and
+    # comes with its line; a session told nothing says none.
+    machines = ("far-one", "far-two")
+    said = {name: [line["last_reading"] for line in realm.humus(name)] for name in machines}
+    assert said == {"far-one": [told], "far-two": [None]}, said
     # Each machine holds its own cell's line as this one's humus has it, and no other's.
     kept = days_of(realm.root / "humus")
     assert sorted(day.split("/")[0] for day in kept) == ["far-one", "far-two"], kept

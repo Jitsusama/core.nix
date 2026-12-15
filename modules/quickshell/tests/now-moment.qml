@@ -6124,6 +6124,19 @@ ShellRoot {
             JSON.stringify(formActs) === JSON.stringify(
                 [["Deal With It", ""], ["talk", "ACTED"], ["Go To", ""]]),
             JSON.stringify(formActs));
+        // In a launcher that holds the doors into Agents, its cell's page
+        // is offered ahead of Talk. The doors are stood in.
+        const formSources = theLauncher.sources;
+        theLauncher.sources = formSources.concat([{ settings: { name: "doors" },
+            withCell: (acts, address, name) =>
+                acts.concat([{ name: `Its Cell ${address} ${name}` }]) }]);
+        const formCelled = forYou().find(row => row.key === formKey).verbs()
+            .slice(0, 4).map(act => act.name);
+        theLauncher.sources = formSources;
+        expect("a session's to-do leads to its cell's page, after Deal With It",
+            JSON.stringify(formCelled) === JSON.stringify(
+                ["Deal With It", "Its Cell ACTED Session E", "talk", "Go To"]),
+            JSON.stringify(formCelled));
         // Its quest's act stands for the quest, so it says it's a thing and
         // shows the quest's drawer; with no quest listed, none. A quest's
         // row is as Quests makes it: a name, its summary as its whole
@@ -7125,6 +7138,27 @@ ShellRoot {
                 && JSON.stringify(asked.map(one => one.name))
                     === '["Yes","No","Deal With It","Go To","Put It Off"]',
             JSON.stringify([approval?.side, asked.map(one => one.name)]));
+        // In a launcher that holds the doors into Agents, what a session
+        // asks leads to its cell's page too: Its Cell after Deal With It,
+        // never among the answers Return rests on, with its answers and
+        // without. The doors are stood in, naming what they were told.
+        const undoored = theLauncher.sources;
+        theLauncher.sources = undoored.concat([{ settings: { name: "doors" },
+            withCell: (acts, address, name) =>
+                acts.concat([{ name: `Its Cell ${address} ${name}` }]) }]);
+        const wantNames = () => (forYou().find(one => one.key === "on:waiting:want:WANTF")
+            ?.verbs() ?? []).map(one => one.name);
+        const answering = wantNames();
+        const answersHeld = agents.wants;
+        agents.wants = {};
+        const unanswering = wantNames();
+        agents.wants = answersHeld;
+        theLauncher.sources = undoored;
+        expect("what a session asks leads to its cell's page, after Deal With It",
+            JSON.stringify([answering, unanswering]) === JSON.stringify([
+                ["Yes", "No", "Deal With It", "Its Cell WANTF Session F", "Go To", "Put It Off"],
+                ["Deal With It", "Its Cell WANTF Session F", "Go To", "Put It Off"]]),
+            JSON.stringify([answering, unanswering]));
         asked[0]?.run();
         expect("its Yes asks the daemon to answer it",
             agents.answered[3]?.address === "WANTF"

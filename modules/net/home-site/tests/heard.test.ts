@@ -99,6 +99,23 @@ it("draws what the watch told whole before it said it was live, once it does", (
   assert.equal(away.stands(LIVE), true, "told whole again after a break, live didn't draw it");
 });
 
+// A console away open while its watch blinks stale comes back open, where it used to shut.
+it("keeps a device open while the consoles away aren't drawn, and no longer", () => {
+  const away = new Away();
+  const ids = ["thermostat", "tv"];
+  assert.equal(away.holds(DECK, ids), true, "shut before the watch drew");
+  away.stands(LIVE);
+  away.moved(true);
+  assert.equal(away.holds(DECK, ids), false, "kept open once the watch drew without it");
+  away.stands({ state: "stale", since: SINCE, reason: UNREACHED });
+  assert.equal(away.holds(DECK, ids), true, "shut while the watch was stale");
+  assert.equal(away.holds("tv", ids), false, "held a device that is drawn");
+  assert.equal(away.holds(undefined, ids), false, "held with nothing open");
+  away.moved(true);
+  away.stands(LIVE);
+  assert.equal(away.holds(DECK, [...ids, DECK]), false, "held one drawn again");
+});
+
 // An address naming a console away waits for its watch to have drawn once, and no longer.
 it("says it has told once only when what it holds is drawn, and keeps saying so", () => {
   const away = new Away();

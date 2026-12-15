@@ -363,6 +363,11 @@
       cp ${singleton "Niri.qml" ''
         function spawn(command) { }
       ''} Niri.qml
+      cp ${singleton "Sessions.qml" ''
+        readonly property string home: Quickshell.env("HOME")
+        property var running: []
+        property var parked: []
+      ''} Sessions.qml
       cp ${../tests/doors.qml} shell.qml
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}

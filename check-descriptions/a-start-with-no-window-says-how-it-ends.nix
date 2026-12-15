@@ -13,9 +13,10 @@
   stretch of use the press was made in only once it has outlasted the press by a second and a
   half; nothing ever heard of his keys is read as keys in use from before the press, so one
   shown at its press is raised and one that comes later opens without the focus, said; a
-  raise's line says the word of his keys it went by; one that says a start's id and was
-  running before the press is not shown as the session it began, said once, and stays due for
-  its own, which is shown though its start reads as a moment before the press; nor is one
+  raise's line says the word of his keys it went by, and how long before its press where
+  both are laid; one that says a start's id and began a millisecond past two seconds before
+  the press is not shown as the session it began, said, and the start stays due for its
+  own, which is shown though its start reads as two seconds before the press; nor is one
   begun since the press that is held elsewhere than its start answered, though one a host
   runs, or one listed in no hold at all, is taken by when it began alone, said; the same
   start, or the same words in the same folder, pressed while the first is due begins nothing
