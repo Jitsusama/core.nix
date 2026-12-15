@@ -70,6 +70,12 @@ pub enum Frame {
         /// The id a holder on this end's machine keeps it by, if one does.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         held: Option<String>,
+        /// What this end's node says it is stuck on, whole as that
+        /// node said it, where it says so; never a word of the
+        /// session's own, which is why it is no part of `body`. An
+        /// end older than this names none and passes over one said.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stuck: Option<Value>,
         /// The cell this end's node's book says started it, if the book
         /// names one; an end older than this names none.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -139,6 +145,26 @@ pub enum Frame {
     Ended {
         /// Its id.
         session: String,
+    },
+    /// This end's node answers it no more, and this end, which runs
+    /// apart from it, stands: the sessions named are those whose
+    /// presence that node's own process kept, which this end can
+    /// say neither living nor ended until the node answers. It is
+    /// owed only an end whose hello says `away` ([`Hello::away`]),
+    /// and no end says it or reads it yet.
+    Away {
+        /// When this end first found its node gone, by its own
+        /// clock, in milliseconds since 1970.
+        since: i64,
+        /// The ids of the sessions its node's process kept present.
+        sessions: Vec<String>,
+    },
+    /// This end's node answers it again, after a [`Frame::Away`],
+    /// and is owed the ends that one is.
+    Back {
+        /// When the node answered, by this end's own clock, in
+        /// milliseconds since 1970.
+        at: i64,
     },
     /// Something said about shared quests.
     Share(Say),
@@ -564,13 +590,15 @@ pub enum Frame {
 impl Frame {
     /// A presence that says its body alone: `session`'s `body`, with
     /// no lease, no hold, no starter, no hold stood in before and no
-    /// return beside it, as [`says_its_body_alone`] weighs one.
+    /// return beside it, as [`says_its_body_alone`] weighs one, and
+    /// no word of its node's that it is stuck, which that lets by.
     pub(crate) fn presence(session: impl Into<String>, body: Value) -> Self {
         let alone = Self::Presence {
             session: session.into(),
             body,
             leases: None,
             held: None,
+            stuck: None,
             started_by: None,
             held_before: Vec::new(),
             returning: None,
@@ -592,8 +620,12 @@ fn unleased(leases: Option<&[Value]>) -> bool {
 /// Whether `frame`, a presence, says its body alone: no lease, no
 /// hold, no starter, no hold stood in before and no return beside
 /// it. A word that is no presence says none of them, and is none.
+/// What its node says it is stuck on is not weighed: an end keeps
+/// nothing of one, so a word that bears it says no more that is
+/// taken than one that doesn't, and a worker's word of a session
+/// elsewhere stands with it as it does at an end older than the key.
 /// Every word of a presence is named, so one added later is weighed
-/// here rather than read as said alone.
+/// here or let by here by a line that says so.
 pub(in crate::link) fn says_its_body_alone(frame: &Frame) -> bool {
     matches!(
         frame,
@@ -602,6 +634,7 @@ pub(in crate::link) fn says_its_body_alone(frame: &Frame) -> bool {
             body: _,
             leases,
             held: None,
+            stuck: _,
             started_by: None,
             held_before,
             returning: None,

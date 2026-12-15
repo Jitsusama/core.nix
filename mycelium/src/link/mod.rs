@@ -175,6 +175,7 @@ use messages::sent::held_back::{HELD_FOR, HeldBack};
 use messages::sent::paths::PATH_MOST;
 use messages::sent::read_back::{DayRead, READ_BACK};
 use messages::sent::whole::Whole;
+use presence::heard::away;
 use presence::heard::elsewhere::keeps_shown;
 use presence::heard::ended::{ENDS_AFTER, HeldEnd, PRESENTS_WITHIN, Unnamed};
 use presence::heard::few::{Earlier, Keeps};
@@ -1505,6 +1506,7 @@ async fn run_paced<S: Store>(
         pacing: paced::Pacing::default(),
         cuts: interest::Cuts::default(),
         watched_past_most: watched::PastMost::default(),
+        unowed: away::Unowed::default(),
         told_home: ToldHome::default(),
         places,
         carried: HashSet::new(),
@@ -3269,6 +3271,9 @@ struct End<S: Store> {
     /// more sessions as shown than a worker says
     /// ([`Self::hear_watched`]).
     watched_past_most: watched::PastMost,
+    /// Whether this link's log was told that the other end sent
+    /// word of its node away or back ([`Self::hear_unowed`]).
+    unowed: away::Unowed,
     /// How the other end, where it is no worker by its way in, was
     /// last told a session on a quest kept home.
     told_home: ToldHome,
@@ -4172,6 +4177,8 @@ impl<S: Store> End<S> {
                 (self.ending.entry(session)).or_insert_with(|| HeldEnd::now(false));
             }
             Frame::Ended { session } => self.hear_ended(&session)?,
+            // This end's hello says no `away`, so neither is owed it.
+            unowed @ (Frame::Away { .. } | Frame::Back { .. }) => self.hear_unowed(&unowed),
             // What is said of a quest is let go while none is carried
             // with the other end, an ask among it, so this arm stands
             // ahead of the paced one.
@@ -4435,6 +4442,8 @@ impl<S: Store> End<S> {
             // one is weighed as a presence.
             | Frame::Patch { .. }
             | Frame::Ended { .. }
+            | Frame::Away { .. }
+            | Frame::Back { .. }
             | Frame::Share(_)
             | Frame::Machine(_)
             // Kept or let go by what the two machines are to each
@@ -6400,6 +6409,7 @@ impl<S: Store> End<S> {
             body,
             leases,
             held,
+            stuck: _,
             started_by,
             held_before,
             returning,
@@ -16379,6 +16389,7 @@ mod tests {
             body,
             leases: Some(Vec::new()),
             held: None,
+            stuck: None,
             started_by: None,
             held_before: Vec::new(),
             returning: None,
@@ -18199,6 +18210,7 @@ mod tests {
             }),
             leases: Some(Vec::new()),
             held: None,
+            stuck: None,
             started_by: None,
             held_before: Vec::new(),
             returning: None,
@@ -19243,6 +19255,7 @@ mod tests {
             body: json!({"session": "tern01", "addresses": [], "groups": []}),
             leases: Some(vec![json!({"name": "tests"})]),
             held: None,
+            stuck: None,
             started_by: None,
             held_before: Vec::new(),
             returning: None,
@@ -20273,6 +20286,7 @@ mod tests {
             body: json!({"session": session, mesh::STARTED_BY_AS: "FORGED"}),
             leases: None,
             held: held.then(|| format!("held-{session}")),
+            stuck: None,
             started_by: started_by.map(str::to_owned),
             held_before: Vec::new(),
             returning: None,
@@ -20371,6 +20385,7 @@ mod tests {
             body: claims(session),
             leases: None,
             held: held.then(|| format!("held-{session}")),
+            stuck: None,
             started_by: None,
             held_before: Vec::new(),
             returning: None,
@@ -20762,6 +20777,7 @@ mod tests {
             body: json!({"session": session, "joinedAs": counted}),
             leases: None,
             held: held.then(|| format!("held-{session}")),
+            stuck: None,
             started_by: None,
             held_before: Vec::new(),
             returning: None,
@@ -30567,6 +30583,7 @@ mod tests {
                                  "addresses": ["QUEST1", "OTHER1", "LANE01"]}),
                     leases: None,
                     held: Some("hold01".to_owned()),
+                    stuck: None,
                     started_by: None,
                     held_before: Vec::new(),
                     returning: None,

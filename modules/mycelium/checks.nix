@@ -17321,6 +17321,30 @@ onLinux {
         # Not read: what a harness puts in a `footer`, and the tests but
         # that one case.
         "frame Watched"
+        # A linked end saying that its node answers it no more, with the
+        # ids of the sessions that node's own process kept present, and
+        # that the node answers again. Read in mycelium/ as the change
+        # that brings the two kinds: no end says either, and none is
+        # owed one, since an end says `away` in its hello where it reads
+        # them and every end says it does not (`Realm::hello` of
+        # src/link/membership.rs). One sent all the same is counted as a
+        # frame heard and let go, a worker's as any, and the log says so
+        # once a link, naming the kind and the two machines and no
+        # session (`take_as_weighed` and `refused_of_worker` of
+        # src/link/mod.rs, src/link/presence/heard/away.rs whole), and
+        # neither crosses a link with the machine that keeps copies
+        # (`crosses` of src/link/frames/copies.rs): over that link one is
+        # let go ahead of the line above, as each kind that doesn't
+        # cross there is, by that link's own line (`lets_go_of_copies`
+        # of src/link/frames/with_copies.rs). A body that can't be read
+        # ends the link, as any known kind's does. Read:
+        # src/link/frames/kinds.rs where the two are laid out, the arms
+        # named here, the three of src/link/frames/turns.rs, which say
+        # nothing waits on either and lay them with what an end says of
+        # its sessions, and `kind` of src/link/frames/tally.rs, the name
+        # each is counted and said under. Not read: the tests.
+        "frame Away"
+        "frame Back"
         "share Shares"
         "share Holds"
         "share Want"

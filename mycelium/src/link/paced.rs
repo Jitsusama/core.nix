@@ -288,6 +288,7 @@ impl Said {
             body,
             leases: Some(self.leases.clone()),
             held: self.held.clone(),
+            stuck: None,
             started_by: self.started_by.clone(),
             held_before,
             returning,
