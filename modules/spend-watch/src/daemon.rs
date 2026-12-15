@@ -4,10 +4,12 @@
 //! the history and restarts it when it stops; and after anything new, at
 //! most every thirty seconds and at least every five minutes, it works
 //! out how things stand, settles its findings, writes the shell's files
-//! and gives notices. Between, a heartbeat every thirty seconds says it
-//! still runs. A socket in the runtime directory answers `refresh`, and
-//! tells the shell the collection as it changes (`interface`), taking its
-//! acts on it (`acts`).
+//! and gives notices. A heartbeat thirty seconds after the status was
+//! last written says it still runs, between passes and inside one, as
+//! it begins and as a step of it ends (`beats`). A socket in the
+//! runtime directory answers `refresh`, and tells the shell the
+//! collection as it changes (`interface`), taking its acts on it
+//! (`acts`).
 
 use crate::acts::{self, Act, Doer};
 use crate::config::{Config, FeedConfig};
@@ -28,6 +30,10 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
+
+#[path = "daemon_beats.rs"]
+mod beats;
+use beats::{Beat, said_again, until_beat};
 
 /// What wakes the loop.
 enum Wake {
@@ -709,7 +715,12 @@ pub fn pass(
     let mut collection = crate::collection::collection(&picture, &findings, config);
     collection.rent = crate::rent_kept::pass(history, config.rent.as_ref(), &picture.zone, now);
     steps.ended("status");
+    // Stamped as it is written, not as the pass began: a reader weighs
+    // the stamp against its own clock, and the beats said inside a long
+    // pass are stamped later than its beginning.
+    shown.heartbeat = now + steps.running().as_secs_f64();
     writer.write(&config.runtime()?, &shown, &collection, Some(&standing))?;
+    steps.wrote(config, &shown);
     hub.publish(&collection, Some(&standing));
     hub.offer(&shown.actions);
     steps.ended("written");
@@ -1106,7 +1117,7 @@ pub fn run(config: &Config) -> Result<(), String> {
         let due = until_pass(dirty, took, last_pass.elapsed()).is_zero()
             || (!refresh.waiting.is_empty() && answered);
         if due {
-            let mut steps = Steps::begun();
+            let mut steps = Steps::begun_beating(config, last_status.as_ref());
             read_logs(&history, config, &mut walks, watches.as_deref(), now);
             steps.ended("logs");
             let told = Told {
@@ -1124,13 +1135,15 @@ pub fn run(config: &Config) -> Result<(), String> {
                 let _ = reply.send("done".into());
             }
         } else if let Some((status, at, worked)) = &mut last_status
-            && at.elapsed() >= HEARTBEAT
-            && worked.elapsed() < FAILING
+            && until_beat(at.elapsed(), worked.elapsed()).is_zero()
         {
             beat(config, status, now);
             *at = Instant::now();
         }
-        let timeout = wait_for(&feeds, &refresh, dirty, last_pass, took);
+        let owed = last_status.as_ref().map_or(HEARTBEAT, |(_, at, worked)| {
+            until_beat(at.elapsed(), worked.elapsed())
+        });
+        let timeout = wait_for(&feeds, &refresh, dirty, last_pass, took, owed);
         let first = match inbox.recv_timeout(timeout) {
             Ok(first) => Some(first),
             Err(mpsc::RecvTimeoutError::Timeout) => None,
@@ -1202,12 +1215,8 @@ fn feeds(config: &Config) -> Vec<Feed> {
 /// Writes the status last written again with a new heartbeat, so the shell
 /// sees the watch still runs between passes.
 fn beat(config: &Config, status: &mut status::Status, now: f64) {
-    status.heartbeat = now;
-    let text = serde_json::to_string(&*status).unwrap_or_default();
     let path = config.runtime().unwrap_or_default().join("status.json");
-    if let Err(error) = status::write_atomic(&path, &text) {
-        eprintln!("{error}");
-    }
+    said_again(&path, status, now);
 }
 
 /// Who a refresh owes an answer: those waiting on it, and the feeds it
@@ -1409,6 +1418,9 @@ pub struct Steps {
     began: Mark,
     last: Mark,
     spent: Vec<Spent>,
+    /// The status last written, said again as a step ends a heartbeat
+    /// or more after it: none for a start, or a pass with none to say.
+    beat: Option<Beat>,
 }
 
 /// What had been used up at one moment.
@@ -1451,6 +1463,34 @@ impl Steps {
             began: mark,
             last: mark,
             spent: Vec::new(),
+            beat: None,
+        }
+    }
+
+    /// A pass beginning now, which says the watch still runs as it
+    /// begins and as its steps end ([`Beat::begun`]).
+    fn begun_beating(config: &Config, last: Option<&(status::Status, Instant, Instant)>) -> Self {
+        let mut steps = Self::begun();
+        steps.beat = Beat::begun(config, last, steps.began.at);
+        steps
+    }
+
+    /// How long since the pass, or the start, began.
+    fn running(&self) -> Duration {
+        self.began.at.elapsed()
+    }
+
+    /// Holds `status` as the one a pass wrote to `path` at `at`.
+    fn beats(&mut self, path: PathBuf, status: &status::Status, at: Instant) {
+        self.beat = Some(Beat::written(path, status, at));
+    }
+
+    /// The pass wrote `shown` as its status just now, so that is what a
+    /// later step says again: the one from before it, said then, took
+    /// the shell's figures back to the pass before.
+    fn wrote(&mut self, config: &Config, shown: &status::Status) {
+        if let Ok(runtime) = config.runtime() {
+            self.beats(runtime.join("status.json"), shown, Instant::now());
         }
     }
 
@@ -1458,11 +1498,15 @@ impl Steps {
     /// under swap, freeing its picture faults it back in. The status the
     /// pass before it said, `kept`, is let go of inside the step as well,
     /// before it ends, and only then does `shown`, what this pass said,
-    /// take its place, said and worked now.
+    /// take its place, worked now and said when the pass last wrote or
+    /// said it, so the next beat comes a heartbeat after that; now, where
+    /// the pass holds none.
     fn cleared<T>(&mut self, kept: &mut Option<(T, Instant, Instant)>, shown: T) {
         drop(kept.take());
         self.ended("cleared");
-        *kept = Some((shown, Instant::now(), Instant::now()));
+        let now = Instant::now();
+        let said = self.beat.as_ref().map_or(now, |beat| beat.at);
+        *kept = Some((shown, said, now));
     }
 
     /// The step `name` ended now.
@@ -1479,6 +1523,11 @@ impl Steps {
             used: mark.used.since(self.last.used),
         });
         self.last = mark;
+        if let Some(beat) = &mut self.beat
+            && beat.owed(mark.at)
+        {
+            beat.say(mark.at);
+        }
     }
 
     /// Each step and what it cost, for the journal, then the time from the
@@ -1620,14 +1669,15 @@ fn until_pass(dirty: bool, took: Duration, since: Duration) -> Duration {
     between.saturating_sub(since)
 }
 
-/// How long to wait for something, but never past when a pass or a feed
-/// is due, or a refresh has waited long enough.
+/// How long to wait for something, but never past when a pass, a feed
+/// or a beat is due (`until_beat`), or a refresh has waited long enough.
 fn wait_for(
     feeds: &[Feed],
     refresh: &Refresh,
     dirty: bool,
     last_pass: Instant,
     took: Duration,
+    until_beat: Duration,
 ) -> Duration {
     let until_pass = until_pass(dirty, took, last_pass.elapsed());
     let until_feed = feeds
@@ -1644,7 +1694,7 @@ fn wait_for(
     until_pass
         .min(until_feed)
         .min(until_answered)
-        .min(HEARTBEAT)
+        .min(until_beat)
         .max(Duration::from_millis(100))
 }
 
@@ -2534,3 +2584,7 @@ mod waits_tests;
 #[cfg(test)]
 #[path = "daemon_rent_tests.rs"]
 mod rent_tests;
+
+#[cfg(test)]
+#[path = "daemon_beats_tests.rs"]
+mod beats_tests;
