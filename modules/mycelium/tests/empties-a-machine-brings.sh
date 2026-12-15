@@ -48,13 +48,6 @@ keeps() {
 	want=""
 }
 
-# No line it said holds these words.
-never_says() {
-	if grep -qF -- "$1" "$WORK/out"; then
-		fail "$2: it said «$1»"
-	fi
-}
-
 # Two sessions on kestrel, the first's arrival saying SCRATCH of its
 # quest's scratch, moved one after the other.
 brings() {

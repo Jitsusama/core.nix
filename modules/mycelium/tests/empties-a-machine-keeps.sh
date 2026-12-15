@@ -43,12 +43,6 @@ keeps() {
 	want=""
 }
 
-never_says() {
-	if grep -qF -- "$1" "$WORK/out"; then
-		fail "$2: it said «$1»"
-	fi
-}
-
 # Skiff alone on kestrel, its arrival saying SCRATCH of its quest's
 # scratch, moved.
 brings() {
