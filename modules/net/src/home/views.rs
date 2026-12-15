@@ -166,8 +166,8 @@ fn known(facts: &[(&str, Option<&str>)], pen: &Pen, room: Room) -> Vec<String> {
 
 /// Each control: where it stands, then what it takes; keys, which stand
 /// nowhere, by what each presses; and a TV's apps by their names, or,
-/// before it owned to any, by the line that asks it which it has, naming
-/// it by `called`, the word that finds it again.
+/// while it has answered as none, by the line that asks it which it has,
+/// naming it by `called`, the word that finds it again.
 fn controls(place: &Place, called: &str, pen: &Pen, room: Room) -> Vec<String> {
     let said: Vec<(&str, String)> = place
         .controls

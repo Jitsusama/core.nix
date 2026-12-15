@@ -2156,11 +2156,11 @@ fn began_nothing_here(why: &str, machine: &str, folder: Option<&Path>) -> bool {
         format!("{machine}{DECLINED_NOW}"),
         format!("{machine}{LAUNCHER_REFUSED}"),
         format!("{machine}{}", enters::CANT_BEGIN_IN),
+        format!("{machine}{}", start::AT_HOME_STRICTLY),
     ];
     let whole = [
         format!("{machine}{STARTS_NO_SESSIONS}"),
         format!("{machine}{NO_HOME_TO_START}"),
-        format!("{machine}{}", start::AT_HOME_STRICTLY),
     ];
     let unended = format!(" ended on {machine}{NOTHING_REOPENED}");
     opens.iter().any(|said| why.starts_with(said.as_str()))
@@ -7398,98 +7398,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             .served
             .kinds()
             .map(|kind| (kind.to_owned(), Vec::new()));
-        let [
-            sessions,
-            machines,
-            messages,
-            teams,
-            networks,
-            cells,
-            open,
-            words,
-            events,
-            receptors,
-            builders,
-            carries,
-            forages,
-            murmurs,
-            ties,
-            formed,
-            biddings,
-            arrangements,
-            ended,
-            fed,
-            hubs,
-            woven,
-            wanted,
-            hyphae,
-            ends,
-            gone,
-        ] = HOLDS.map(str::to_owned);
-        BTreeMap::from([
-            (
-                sessions,
-                // A session's busy, worksOn and paused are its presence's.
-                SESSION_LIVE.to_vec(),
-            ),
-            (
-                machines,
-                vec![
-                    "state",
-                    "measured_at",
-                    "power",
-                    "room",
-                    "reached",
-                    "disk_band",
-                ],
-            ),
-            // A message is said once and never changes, nor does an event.
-            (messages, Vec::new()),
-            (events, Vec::new()),
-            (teams, vec!["title", "worst", "counts", "members", "landed"]),
-            (networks, crate::networks::LIVE.to_vec()),
-            (cells, cell::LIVE.to_vec()),
-            // A hold says nothing more until it ends, when it is gone.
-            (open, vec!["waiting_on"]),
-            (words, vec!["taken_up", "answered", "failed"]),
-            (receptors, vec!["state", "read_at", "counts", "wanted"]),
-            (builders, vec!["state", "said", "heard_at"]),
-            // What was kept of a carry never changes; how it stands does.
-            (carries, vec!["state", "refused", "stuck", "failed"]),
-            (
-                forages,
-                vec![
-                    "purpose",
-                    "status",
-                    "documents",
-                    "waits",
-                    "lineage",
-                    "serves",
-                    "relies",
-                    "doubles",
-                    "borrows",
-                ],
-            ),
-            (murmurs, vec!["text", "tied_to", "purpose", "settled"]),
-            (ties, tie::LIVE.to_vec()),
-            (formed, vec!["left"]),
-            (biddings, vec!["mode", "by", "surface", "at"]),
-            (arrangements, arrangements::LIVE.to_vec()),
-            (ended, ended::LIVE.to_vec()),
-            // A cell fed again is fed later, and of another kind maybe.
-            (fed, vec!["at", "kind"]),
-            (hubs, hub::LIVE.to_vec()),
-            (woven, woven::LIVE.to_vec()),
-            // A unit wanted says nothing more until it isn't, when it is
-            // gone.
-            (wanted, Vec::new()),
-            (hyphae, hyphae::LIVE.to_vec()),
-            (ends, ended::every::LIVE.to_vec()),
-            (gone, ended::gone::LIVE.to_vec()),
-        ])
-        .into_iter()
-        .chain(served)
-        .collect()
+        kinds::live().into_iter().chain(served).collect()
     }
 
     // A session's presence is most of its record, and its time moves at
@@ -7582,6 +7491,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             woven::KIND => return Some(self.woven_records()),
             hyphae::KIND => return Some(self.hyphae.records()),
             sensing::KIND => Some(self.sensing.records()),
+            starts::KIND => Some(self.starts.records()),
             // Shown but any whose act is done; the node's own judgements
             // read every record.
             _ => self.served.shown(kind),
@@ -7660,6 +7570,9 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // A quest comes, goes or changes in the store, as a look at it
             // finds.
             hyphae::KIND => Some(self.hyphae.told()),
+            // A start that began a hold is kept, says how its hold ended
+            // or is let go, as the book is told.
+            starts::KIND => Some(self.starts.told()),
             _ => self.served.told(kind),
         }
     }

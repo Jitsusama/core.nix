@@ -1776,6 +1776,97 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppySettling;
   };
+  # The puppy's mailbag (Joel, 2026-12-15 19:39Z: "i also think he should have like a
+  # mailbag and follow after the kitty when I move windows"): a satchel in the letters'
+  # paper, its flap across its top with a dark clasp, set down on the ledge facing as
+  # he does, its strap slack over its far end. Its body is 12 pixels by 7, its lip at
+  # column 10 of its square and its strap out to column 23, so a letter slid under the
+  # lip is covered by it. The icon font's glyph for it is the bag.
+  mailbag = {
+    glyph = nerd "f0e10";
+    console = "b";
+    means = "the margin's puppy's mailbag, set down on the ledge";
+    pixels = animals.mailbag;
+  };
+  # His trot with the bag on: the trot's eight drawings, each with the bag on his
+  # flank, its strap over his back, riding his trunk's dip as a letter in his mouth
+  # does and nothing else. He comes and goes in these, so the bag is never seen to
+  # appear (Joel, 2026-12-14: "things don't ever just pop into view, I want them to be
+  # brought in").
+  puppyPostingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingA;
+  };
+  puppyPostingAOn = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingAOn;
+  };
+  puppyPostingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingB;
+  };
+  puppyPostingBOn = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingBOn;
+  };
+  puppyPostingC = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingC;
+  };
+  puppyPostingCOn = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingCOn;
+  };
+  puppyPostingD = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingD;
+  };
+  puppyPostingDOn = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingDOn;
+  };
+  # Turning about with the bag on: his seat down as he settles, the bag at his side,
+  # three quarters round, shown as drawn and then mirrored between a stride one way
+  # and a stride the other.
+  puppyPostingAbout = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingAbout;
+  };
+  # Taking the bag up and setting it down, between the bag stood on the ledge under
+  # his chin and the stride he stands in with it on (puppyPostingB). In A his head is
+  # up with the strap in his mouth and the bag lifted four rows straight off the
+  # ledge, at columns 2 to 13 of his square; in B it's swung half way to his flank.
+  # Setting it down is B, then A.
+  puppyShoulderingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyShoulderingA;
+  };
+  puppyShoulderingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyShoulderingB;
+  };
   # A letter lying on the window's top edge beside the cat, one for each
   # thing that's for Joel (Joel, 2026-12-14, of the letters, the puppy
   # and the corner's things: "i actually like that quite a bit more than

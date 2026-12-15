@@ -46,6 +46,9 @@ JOEL_CAKE = "2:"
 POLICER = 1300
 # The switch that lets them go uncapped, as src/main.rs's UNCAPPED names it.
 UNCAPPED = "/run/shaper-held/agents-download-uncapped"
+# The flag calls-heard's stand-in says a call is on by (calls-heard-stand-in.sh): the cap holds
+# only while a call may be on, so the tests raise it for every case but the one without.
+CALL_FLAG = "/run/call-is-on"
 # Over this share of the cap, a download wasn't held to it: TCP through a policer and an
 # HTB at the same rate carries a little under it, and the burst each lets past a little over.
 CAP_MOST = 1.15
@@ -182,6 +185,11 @@ class Rig:
         self.client.succeed(f"rm -f {UNCAPPED}")
         self.switched(capped=True)
 
+    def calling(self, *, on: bool) -> None:
+        """Raise or lower the call's flag, and wait until the cap follows it."""
+        self.client.succeed(f"touch {CALL_FLAG}" if on else f"rm -f {CALL_FLAG}")
+        self.switched(capped=on)
+
     def timed(self, slice_name: str, unit: str, script: str, *, wait: bool = True) -> None:
         """Run a script in one of alice's slices as a named unit, noting its nanoseconds.
 
@@ -286,7 +294,7 @@ def rig(machines: dict[str, BaseMachine]) -> Rig:
     client.wait_for_unit("user@1000.service")
     client.wait_until_succeeds("tc -j qdisc show dev eth1 | grep -q cake", timeout=COMING_UP)
     held = Rig(client=client, router=router, server=server)
-    held.switched(capped=True)
+    held.calling(on=True)
     return held
 
 
@@ -396,6 +404,34 @@ def test_the_switch_lets_agents_past_the_cap(rig: Rig) -> None:
     said_then = rig.client.succeed(f"{journal} -o cat --no-pager")
     for line in [
         f"agents' downloads go uncapped while {UNCAPPED} is there",
+        f"agents' downloads are held to {CAP_KBIT} kbit/s together",
+    ]:
+        assert line in said_then, f"the journal never said {line!r}:\n{said_then}"
+
+
+def test_with_no_call_on_agents_download_unpaced(rig: Rig) -> None:
+    """With no call on the jobs download past the cap, and once one starts, to it.
+
+    On 15 December a model an update waited on came down at 0.9 MiB/s held and 15 to 19
+    MiB/s without; outside a call nothing of Joel's needs the cap, so the download passes
+    CAKE by and is shared flow by flow at the router, as it was before the cap.
+    """
+    since = journal_cursor(rig.client.succeed("journalctl --sync; journalctl -n 0 --show-cursor"))
+    rig.calling(on=False)
+    try:
+        why = rig.link().get("uncapped")
+        unpaced = rig.jobs_download()
+    finally:
+        rig.calling(on=True)
+    print(f"with no call on the jobs carried {unpaced} kbit/s, uncapped for {why}")
+    assert why == "no-call", f"status said the cap was off for {why}:\n{rig.trace()}"
+    assert unpaced >= CAP_KBIT * UNCAPPED_LEAST, (
+        f"with no call on, the jobs carried {unpaced} kbit/s:\n{rig.trace()}"
+    )
+    journal = f"journalctl --sync; journalctl -u shaper --after-cursor={shlex.quote(since)}"
+    said_then = rig.client.succeed(f"{journal} -o cat --no-pager")
+    for line in [
+        "agents' downloads go uncapped while no call is on",
         f"agents' downloads are held to {CAP_KBIT} kbit/s together",
     ]:
         assert line in said_then, f"the journal never said {line!r}:\n{said_then}"

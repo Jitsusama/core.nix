@@ -3725,14 +3725,16 @@ The lines are:
     lays one out, and the end that hears it reads none of it. It is
     owed only an end whose hello says `biddings`; each end's does.
     An end its node keeps in its own process sends them: its node
-    hands it every bidding that stands, as the node starts and each
-    time it keeps one, and the end sends each one it hasn't sent as
-    it stands now, all of them as the link opens, at once and ahead
-    of the shares that wait. It sends them only to an end that
+    hands it every bidding bid at it that stands, as the node starts
+    and each time those change, and the end sends each one it hasn't
+    sent as it stands now, all of them as the link opens, at once and
+    ahead of the shares that wait. It sends them only to an end that
     would take one of it: one it tells its carries with, or a
     machine it made (its way in says `releases` and the other
     end's hello doesn't). One that stands no more is sent to
-    nobody, and an end the other machine dialled sends none. The
+    nobody, and so is one another machine told its node: a bidding
+    goes one link from the node it was bid at. An end the other
+    machine dialled sends none. The
     end that hears one gives it to its
     own node as `Bidden` (The Socket), saying the machine that told
     it as `from`, only where a key proved that machine and either

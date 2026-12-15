@@ -875,7 +875,7 @@ fn install(
     let (reached, failed) = retry.steer(&mut sh, (link, ifb), (installed, way), Instant::now());
     say_the_cap(link, (installed, way, reached), failed);
     if !way.capped {
-        eprintln!("{link}: {}", said_of_the_cap(false, false));
+        eprintln!("{link}: {}", said_of_the_cap(Some(why_off())));
     }
     Some((reached, retry))
 }
@@ -891,9 +891,33 @@ fn install(
 /// with nobody told.
 const UNCAPPED: &str = "/run/shaper-held/agents-download-uncapped";
 
-/// Whether agents' download cap holds: unless `UNCAPPED` is there.
+/// Whether a call may be on, as the last step heard it, for `capped` to
+/// read in the places a step's call isn't handed: one calls-heard says is
+/// on, one gone silent, or calls-heard not answering at all
+/// (`Call::may_be_on_for_typed`), so a machine that can't hear calls
+/// holds agents' downloads as it did before calls were heard. It starts
+/// on, so the links a start shapes before calls-heard is first read hold
+/// the cap until it says no call is on.
+static CALL_MAY_BE_ON: AtomicBool = AtomicBool::new(true);
+
+/// Whether agents' download cap holds: while a call may be on, unless
+/// `UNCAPPED` is there. Outside a call agents' downloads go unpaced, as
+/// the steward ruled on 15 December: Joel's CAKE holds the download under
+/// the line with bulk in its lowest tin, so his own traffic goes first
+/// either way, and on 15 December a 6.5 GB fetch an update waited on
+/// came down at 0.9 MiB/s held and 15 to 19 MiB/s without. In a call the
+/// cap keeps agents' downloads off the line the call shares.
 fn capped() -> bool {
-    !Path::new(UNCAPPED).exists()
+    CALL_MAY_BE_ON.load(Ordering::Relaxed) && !Path::new(UNCAPPED).exists()
+}
+
+/// Why agents' download cap was asked off, where `capped` says it was.
+fn why_off() -> Uncapped {
+    if Path::new(UNCAPPED).exists() {
+        Uncapped::SwitchedOff
+    } else {
+        Uncapped::NoCall
+    }
 }
 
 /// Gives each link the round trips its probes heard since the last step.
@@ -1701,6 +1725,7 @@ fn run(options: &Options) -> Result<(), Failure> {
         let relayed = (&mut relay, &mut direct);
         read_vpns(&vpns.0, (&mut heard, &mut up_tins, relayed), rides, t);
         let on_a_call = call.may_be_on();
+        CALL_MAY_BE_ON.store(call.may_be_on_for_typed(), Ordering::Relaxed);
         let text = [
             classes::transaction(TABLE, &sets, &reach),
             pinner.step(primary.as_ref().and_then(|p| shaped.get(p)), on_a_call, now),
@@ -2974,40 +2999,47 @@ fn go_straight(s: &mut Shaped, straight: bool) {
 /// another: what tc said as the first of a run of failures, and the cap
 /// going on or off, or failing to go on as that run begins.
 fn say_the_cap(dev: &str, ways: (qdisc::Way, qdisc::Way, qdisc::Way), failed: Option<String>) {
-    for line in cap_lines(dev, ways, failed) {
+    for line in cap_lines(dev, ways, failed, why_off()) {
         eprintln!("{line}");
     }
 }
 
-/// The lines `say_the_cap` tells the journal.
+/// The lines `say_the_cap` tells the journal, saying a cap asked off was
+/// for the reason `off`.
 fn cap_lines(
     dev: &str,
     (was, now, reached): (qdisc::Way, qdisc::Way, qdisc::Way),
     failed: Option<String>,
+    off: Uncapped,
 ) -> Vec<String> {
     let cap_refused = failed.is_some() && now.holds_cap() && !reached.holds_cap();
     let mut lines: Vec<String> = failed.into_iter().collect();
     if reached.holds_cap() != was.holds_cap() || cap_refused {
-        let said = said_of_the_cap(reached.holds_cap(), now.capped);
-        lines.push(format!("{dev}: {said}"));
+        let why = match (reached.holds_cap(), now.capped) {
+            (true, _) => None,
+            (false, true) => Some(Uncapped::Failed),
+            (false, false) => Some(off),
+        };
+        lines.push(format!("{dev}: {}", said_of_the_cap(why)));
     }
     lines
 }
 
-/// What the journal says as agents' download cap goes on or off, as it
-/// was `asked`.
-fn said_of_the_cap(capped: bool, asked: bool) -> String {
-    if capped {
-        format!(
+/// What the journal says as agents' download cap goes on, or off for the
+/// reason `why`.
+fn said_of_the_cap(why: Option<Uncapped>) -> String {
+    match why {
+        None => format!(
             "agents' downloads are held to {} kbit/s together",
             qdisc::AGENTS_DOWN
-        )
-    } else if asked {
-        "agents' downloads go uncapped: the cap couldn't be put on, and is tried again each \
-         second"
-            .to_owned()
-    } else {
-        format!("agents' downloads go uncapped while {UNCAPPED} is there")
+        ),
+        Some(Uncapped::Failed) => "agents' downloads go uncapped: the cap couldn't be put on, \
+                                   and is tried again each second"
+            .to_owned(),
+        Some(Uncapped::SwitchedOff) => {
+            format!("agents' downloads go uncapped while {UNCAPPED} is there")
+        }
+        Some(Uncapped::NoCall) => "agents' downloads go uncapped while no call is on".to_owned(),
     }
 }
 
@@ -3052,6 +3084,8 @@ fn apply(s: &mut Shaped, most: u64) {
 enum Uncapped {
     /// `UNCAPPED` is there.
     SwitchedOff,
+    /// No call may be on, so nothing asks for the cap.
+    NoCall,
     /// The cap's filter wouldn't go on, and is tried again each second.
     Failed,
 }
@@ -3119,16 +3153,16 @@ type Links<'a> = (
 /// Whether status says agents' downloads on a link are held to their
 /// cap, and why not: its `way` must hold the cap, as must the VPNs when
 /// it's the link they ride (`ridden`, `vpns_hold`), and a cap that doesn't
-/// was switched off unless `switched_on`.
+/// was asked off for the reason `off`, or failed where none.
 fn cap_of(
     way: qdisc::Way,
     (ridden, vpns_hold): (bool, bool),
-    switched_on: bool,
+    off: Option<Uncapped>,
 ) -> (bool, Option<Uncapped>) {
-    match (way.holds_cap() && (vpns_hold || !ridden), switched_on) {
-        (true, _) => (true, None),
-        (false, false) => (false, Some(Uncapped::SwitchedOff)),
-        (false, true) => (false, Some(Uncapped::Failed)),
+    if way.holds_cap() && (vpns_hold || !ridden) {
+        (true, None)
+    } else {
+        (false, Some(off.unwrap_or(Uncapped::Failed)))
     }
 }
 
@@ -3143,7 +3177,8 @@ fn write_status(
         .values()
         .map(|s| {
             let ridden = primary == Some(s.uplink.name.as_str());
-            (s, cap_of(s.way, (ridden, vpns_hold), capped()))
+            let off = (!capped()).then(why_off);
+            (s, cap_of(s.way, (ridden, vpns_hold), off))
         })
         .map(|(s, (capped, uncapped))| LinkStatus {
             name: s.uplink.name.clone(),
@@ -5186,29 +5221,57 @@ mod tests {
             ..held
         };
         assert_eq!(
-            cap_of(held, (true, true), true),
+            cap_of(held, (true, true), None),
             (true, None),
             "a cap that holds"
         );
         assert_eq!(
-            cap_of(held, (false, false), true),
+            cap_of(held, (false, false), None),
             (true, None),
             "a cap was taken as failed for VPNs that ride another link"
         );
         assert_eq!(
-            cap_of(unturned, (false, true), true),
+            cap_of(unturned, (false, true), None),
             (false, Some(Uncapped::Failed)),
             "a cap whose turn failed was said to hold"
         );
         assert_eq!(
-            cap_of(held, (true, false), true),
+            cap_of(held, (true, false), None),
             (false, Some(Uncapped::Failed)),
             "a cap a VPN riding the link lacks was said to hold"
         );
         assert_eq!(
-            cap_of(held.uncapped(), (false, true), false),
+            cap_of(held.uncapped(), (false, true), Some(Uncapped::SwitchedOff)),
             (false, Some(Uncapped::SwitchedOff)),
             "a cap switched off"
+        );
+        assert_eq!(
+            cap_of(held.uncapped(), (false, true), Some(Uncapped::NoCall)),
+            (false, Some(Uncapped::NoCall)),
+            "a cap off with no call on"
+        );
+    }
+
+    // calls-heard that can't answer leaves the cap on, as before calls were
+    // heard, so a call nothing hears still keeps agents' downloads off it.
+    #[test]
+    fn the_cap_is_asked_while_a_call_may_be_on_and_off_without_one() {
+        let start = Instant::now();
+        let mut call = Call::default();
+        placed(&mut call, Some(false), start);
+        assert!(
+            !call.may_be_on_for_typed(),
+            "with no call heard, the cap was still asked"
+        );
+        placed(&mut call, Some(true), start + CALL_EVERY);
+        assert!(
+            call.may_be_on_for_typed(),
+            "a call heard didn't ask the cap"
+        );
+        placed(&mut call, None, start + CALL_EVERY * 2);
+        assert!(
+            call.may_be_on_for_typed(),
+            "a call gone silent let the cap go"
         );
     }
 
@@ -5216,7 +5279,13 @@ mod tests {
     fn the_journal_says_a_refused_cap_once_and_each_turn_of_it() {
         let (off, capped) = (qdisc::Way::installed(false), qdisc::Way::of(true, true));
         let fallback = capped.uncapped();
-        let refused = cap_lines("eth1", (off, capped, fallback), Some("tc: no".to_owned()));
+        let off_for = Uncapped::SwitchedOff;
+        let refused = cap_lines(
+            "eth1",
+            (off, capped, fallback),
+            Some("tc: no".to_owned()),
+            off_for,
+        );
         assert_eq!(refused.len(), 2, "a refused cap said {refused:?}");
         assert_eq!(refused[0], "tc: no", "tc's words weren't said first");
         assert!(
@@ -5224,18 +5293,24 @@ mod tests {
             "a refused cap said {:?}",
             refused[1]
         );
-        let again = cap_lines("eth1", (fallback, capped, fallback), None);
+        let again = cap_lines("eth1", (fallback, capped, fallback), None, off_for);
         assert!(again.is_empty(), "a refusal in a row said {again:?}");
-        let on = cap_lines("eth1", (off, capped, capped), None);
+        let on = cap_lines("eth1", (off, capped, capped), None, off_for);
         assert!(
             on.len() == 1 && on[0].contains("held to"),
             "a cap put on said {on:?}"
         );
         let switched = qdisc::Way::of(true, false);
-        let lapsed = cap_lines("eth1", (capped, switched, switched), None);
+        let lapsed = cap_lines("eth1", (capped, switched, switched), None, off_for);
         assert!(
             lapsed.len() == 1 && lapsed[0].contains(UNCAPPED),
             "a cap switched off said {lapsed:?}"
+        );
+        let ended = cap_lines("eth1", (capped, switched, switched), None, Uncapped::NoCall);
+        assert_eq!(
+            ended,
+            ["eth1: agents' downloads go uncapped while no call is on"],
+            "a call's end said {ended:?}"
         );
     }
 }

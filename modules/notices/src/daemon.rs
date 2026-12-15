@@ -175,7 +175,7 @@ impl State {
                 })
             })
             .flatten()
-            .map(|open| (open.id, open.folds));
+            .map(|open| (open.id, open.folds, open.followed && !open.read));
         let (actions, reply) = split(&sent.actions);
         let hint = |name: &str| sent.hints.get(name).and_then(Value::as_str).unwrap_or("");
         let yes = |name: &str| {
@@ -216,10 +216,10 @@ impl State {
             hints: sent.hints,
             expire: sent.expire,
             picture,
-            folds: folding.map_or(0, |(_, folds)| folds + 1),
+            folds: folding.map_or(0, |(_, folds, _)| folds + 1),
             ..Notice::default()
         };
-        if let Some((open, _)) = folding {
+        if let Some((open, _, _)) = folding {
             self.close(open, Closed::Folded, now);
         }
         if replacing {
@@ -230,6 +230,14 @@ impl State {
         } else {
             let quiet = self.sharing || kept_quiet(&self.quiet, now);
             self.judge.judge(&mut notice, quiet);
+            // A reply in a thread he follows is told by nothing but its
+            // notice lying for him, and one this takes the place of
+            // unread is read as it's folded. So this stands for it too:
+            // else a busy channel's next post took the reply's letter
+            // with it.
+            if folding.is_some_and(|(_, _, unread_reply)| unread_reply) {
+                notice.followed = true;
+            }
             if let Some(asked) = self.judge.asks(&notice) {
                 self.asking.push((id, asked, now));
             }
@@ -246,13 +254,14 @@ impl State {
     }
 
     /// Its sender's daemon said one batched wasn't a post, or couldn't say:
-    /// it's to Joel, judged so again and raised, while it's still open and
-    /// unread. Answers whether it changed.
+    /// it's a reply in a thread Joel follows, judged so again and raised,
+    /// with no sound, while it's still open and unread. Answers whether it
+    /// changed.
     pub fn replied(&mut self, id: u32, now: i64) -> bool {
         let quiet = self.sharing || kept_quiet(&self.quiet, now);
         let judge = &self.judge;
         self.holding
-            .judged_again(id, now, |notice| judge.to_him(notice, quiet))
+            .judged_again(id, now, |notice| judge.replied(notice, quiet))
     }
 
     /// Its sender withdrew one, `CloseNotification`.
@@ -477,30 +486,61 @@ mod tests {
         sent
     }
 
-    #[test]
-    fn a_busy_channels_notice_is_asked_of_and_one_said_a_reply_chimes() {
-        let mut state = state("asked");
-        let addressed = r#"{"slack": {"everyMessage": ["busy"], "posted": "chat.sock"}}"#;
+    /// A state whose judge knows Ada in Slack, with one channel she set
+    /// to every message and a daemon to ask of its notices.
+    fn asked_of(name: &str) -> State {
+        let mut state = state(name);
+        let addressed =
+            r#"{"slack": {"names": ["ada"], "everyMessage": ["busy"], "posted": "chat.sock"}}"#;
         state.judge = Judge::default().addressing(addressed).expect("it reads");
-        let busy = |body: &str| Sent {
+        state
+    }
+
+    /// A notice from that channel, said as Slack says one.
+    fn busy(body: &str) -> Sent {
+        Sent {
             app: "Slack".into(),
             body: body.into(),
             ..sent("[work] in #busy", &[])
-        };
+        }
+    }
+
+    #[test]
+    fn a_busy_channels_notice_is_asked_of_and_one_said_a_reply_is_raised_with_no_sound() {
+        let mut state = asked_of("asked");
         let id = state.notify(busy("Grace: on it"), 10);
         let (whose, asked, at) = &state.asking[0];
         let asking = (*whose, asked.words.as_str(), *at);
         assert_eq!(asking, (id, "on it", 10), "not asked of");
         let held = state.holding.get(id).expect("held");
-        let early = held.chimes || held.raised_at.is_some();
-        assert!(!early, "chimed before it was heard");
+        let early = held.followed || held.raised_at.is_some();
+        assert!(!early, "a reply before it was heard");
         assert!(state.replied(id, 20), "a reply changed nothing");
         let heard = state.holding.get(id).expect("held");
-        let judged = (heard.level.as_str(), heard.chimes, heard.raised_at);
-        assert_eq!(judged, ("card", true, Some(20)), "a reply wasn't to him");
+        let judged = (heard.level.as_str(), heard.followed, heard.raised_at);
+        assert_eq!(judged, ("card", true, Some(20)), "no reply's");
+        assert!(!heard.chimes, "a reply in a thread he follows chimed");
         // One gone or read by then is left as it is.
         state.holding.mark(&[id], true, None, 21);
         assert!(!state.replied(id, 22), "one read was raised");
+    }
+
+    #[test]
+    fn a_post_taking_an_unread_replys_place_goes_on_standing_for_it() {
+        let mut state = asked_of("folded");
+        let reply = state.notify(busy("Grace: on it"), 10);
+        assert!(state.replied(reply, 20), "a reply changed nothing");
+        let post = state.notify(busy("Grace: lunch?"), 30);
+        let folded = state.holding.get(reply).expect("held");
+        assert_eq!(folded.left.as_deref(), Some("folded"), "not folded");
+        let stands = state.holding.get(post).expect("held");
+        let judged = (stands.level.as_str(), stands.followed, stands.chimes);
+        assert_eq!(judged, ("count", true, false), "the reply's letter went");
+        // Once he's read it, the channel's next post stands for no reply.
+        state.holding.mark(&[post], true, None, 31);
+        let next = state.notify(busy("Grace: noon?"), 40);
+        let after = state.holding.get(next).expect("held");
+        assert!(!after.followed, "a post stood for a reply he'd read");
     }
 
     #[test]

@@ -53,8 +53,8 @@ no caller reads by.
   they change.
 - **`firings/`**: how often a mechanism fired beside how often its
   condition held: the machine's one file of them, a mechanism gone
-  silent and the mark that has it said once, and the cache warmer's
-  rest, for `firings-workflow`.
+  silent and the mark that has it said once, the cache warmer's rest
+  and the classifier's compaction, for `firings-workflow`.
 - **`github/`**: splice-based attribution for `gh pr` and
   `gh issue` commands, re-exported from core.
 - **`guardian/`**: what the public `guardian/` contract leaves out:

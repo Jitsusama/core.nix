@@ -32,7 +32,7 @@ impl Running {
 
     /// The filesystems process `pid` has a file open on, its files
     /// walked no further than where those found are `enough`, and
-    /// not at all where none found is: a
+    /// not at all where the empty set already is: a
     /// freeze is what a full disk waits for, and walked whole first,
     /// a file past the one it is frozen for, on a disk that wouldn't
     /// answer, held the freeze off for as long. A file before that

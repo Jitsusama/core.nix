@@ -8,6 +8,8 @@ What `../placement.rs` keeps apart from itself for its length:
   else those it shows, and those counted as taken there where a run
   that names cores is ranked: the cores of runs placed and not yet
   shown, and those it keeps for its sessions.
+- `newest.rs`: how new each machine's kit is as work weighs it, which
+  orders machines after what the work prefers and before headroom.
 - `said.rs`: why work went to no machine, in the words whoever asked
   reads.
 - `saturation.rs`: whether a machine's processors are saturated, as

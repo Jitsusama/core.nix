@@ -236,7 +236,7 @@ const LATER: [u16; 3] = [408, 425, 429];
 
 /// Whether `why`, a sweep's reason for an id unsaid, may be an answer
 /// the TV gives at each ask: a page no app's, or a 4xx not meaning later.
-fn said_for_good(why: &str) -> bool {
+pub(super) fn said_for_good(why: &str) -> bool {
     let status = why
         .strip_prefix(REFUSED)
         .and_then(|rest| rest.strip_prefix(": "))

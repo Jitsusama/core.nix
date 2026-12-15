@@ -288,9 +288,11 @@ mod tests {
 
     // A take, a thaw's hold and a pass's wait need only which
     // watched disks a writer is on, so each ends its walk once a
-    // file is found on each. Walked whole at any of the three, a
-    // file past the last it needed, on a disk that wouldn't
-    // answer, held that one off.
+    // file is found on each, and walks once for them all. Walked
+    // whole at any of the three, a file past the last it needed,
+    // on a disk that wouldn't answer, held that one off; and
+    // walked for each disk in turn, a writer was walked whole
+    // once more for every disk it has nothing open on.
     #[test]
     fn a_take_a_hold_and_a_wait_each_end_the_walk_once_each_watched_disk_is_found() {
         let home = tempfile::tempdir().unwrap();
@@ -301,7 +303,8 @@ mod tests {
         // Its stat, which says it started at the tick the sample did.
         let stat = format!("700 (dd) S{} 1", " 0".repeat(18));
         std::fs::write(home.path().join("proc/700/stat"), stat).unwrap();
-        let watched = BTreeMap::from([(7, watched_at("/seven", NearlyFull, Some(ROOM)))]);
+        let seven = || (7, watched_at("/seven", NearlyFull, Some(ROOM)));
+        let eight = (8, watched_at("/eight", Healthy, Some(ROOM)));
         let looks = || std::mem::take(&mut *looked.lock().unwrap()).len();
         let sample = Sample {
             pid: 700,
@@ -312,17 +315,27 @@ mod tests {
             written: 0,
             cgroup: None,
         };
-        let mut taken = taken_as_frozen(&running, &watched, UNIT.to_owned(), &sample, 0.0);
-        let take = looks();
-        let stays = holds_on(&mut taken, &running, &watched);
-        let thaw = looks();
-        let also = also_on(&taken, &running, &watched, 8);
+        let read = |watched: &BTreeMap<u64, Watched>| {
+            let mut taken = taken_as_frozen(&running, watched, UNIT.to_owned(), &sample, 0.0);
+            let take = looks();
+            let stays = holds_on(&mut taken, &running, watched);
+            let thaw = looks();
+            let also = also_on(&taken, &running, watched, 9);
+            (taken.path, take, stays, thaw, also, looks())
+        };
+        let alone = read(&BTreeMap::from([seven()]));
+        let lay = PathBuf::from("/seven");
         assert_eq!(
-            (taken.path, take, stays, thaw, also, looks()),
-            (PathBuf::from("/seven"), 1, true, 1, Vec::new(), 1),
-            "a writer with three files on the one watched disk, nearly full, wasn't \
-             taken for it, or held on it; or a take, a hold or a pass's wait looked \
-             up more of its files than the first"
+            [alone, read(&BTreeMap::from([seven(), eight]))],
+            [
+                (lay.clone(), 1, true, 1, Vec::new(), 1),
+                (lay, 3, true, 3, Vec::new(), 3)
+            ],
+            "a writer with three files on a watched disk, nearly full, wasn't taken \
+             for it, or held on it; or with that the one disk watched, a take, a \
+             hold or a pass's wait looked up more of its files than the first; or \
+             with a second watched that it has nothing open on, one of them didn't \
+             look up each of its files once"
         );
     }
 

@@ -21,7 +21,8 @@
 //! holds the CAKE, and agents' (`AGENTS_DOWN_CLASS`) is held to
 //! `AGENTS_DOWN`, lent only what his leaves. While nothing limits the
 //! download, what isn't agents' passes the CAKE by (`PASSING`), as `unturn`
-//! says why. With the cap switched off, what arrives goes straight in
+//! says why. With the cap off, as it is while no call may be on or while
+//! its switch is there (main.rs's `capped`), what arrives goes straight in
 //! instead while nothing limits it, as it did before the cap (`Way`).
 
 use serde_json::Value;
@@ -46,8 +47,10 @@ const TURNED_MASK: u32 = OWN_MASK | NODE_BIT;
 /// A rate no link reaches, so HTB never holds either class back.
 const UNLIMITED: &str = "100gbit";
 
-/// What agents may bring in, in kbit/s, together on every connection and
-/// inside every VPN: 100 MB a minute. Joel's own words are "we need to
+/// What agents may bring in while a call may be on, in kbit/s, together on
+/// every connection and inside every VPN: 100 MB a minute. Outside a call
+/// it holds nothing, by the steward's ruling of 15 December (main.rs's
+/// `capped`). Joel's own words are "we need to
 /// protect my home uplink" (20:47 EST, 2 December 2026). The figure is the
 /// bar his steward set from them, and holding it on what agents receive,
 /// not only on what they send, is the steward's ruling. Agents' is what

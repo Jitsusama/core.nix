@@ -20,3 +20,7 @@ says why, which mechanisms are counted and the file's format.
   cache fell due, whether the timer set for that moment ran on time,
   which a machine that slept past it did not, and the warms the
   session's log holds since its last request.
+- **`selection.ts`**: the compaction classifier's condition and
+  firing, read from the record the selection leaves on a compaction's
+  entry: whether it was asked what to quote, and whether it had a
+  classifier to choose with.

@@ -12,3 +12,11 @@ that book and says from it.
   program's end, read where the node's holds keep it, and how the
   holder itself ended where that doesn't read. The holder is a
   stand-in; no case has a real holder keep an outcome and end.
+- `listed.rs`: the starts that began a hold, as the daemon
+  interface's `start` kind holds them. `hello` names the kind with
+  `ended` as its one field that moves, and the kind is the node's
+  own; a start the book keeps is a record keyed by its machine and
+  its hold's id, which says how the hold ended once the book is
+  told; and a watch of the kind is told as the book keeps a start.
+  No case asks the kind over a socket, and none has a holder end:
+  the book is told of the end by hand.

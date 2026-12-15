@@ -6,7 +6,8 @@
  * silently stops running shows as a zero: no firing against a
  * condition that held three times in a day raises one notice.
  *
- * The mechanisms counted: the cache warmer (`warmer.ts`).
+ * The mechanisms counted: the cache warmer (`warmer.ts`) and the
+ * compaction classifier (`classifier.ts`).
  *
  * It registers no tool and no command, adds nothing to any prompt,
  * writes no session entry, sends no message and calls no model. It
@@ -15,8 +16,10 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { registerClassifierCount } from "./classifier.ts";
 import { registerWarmerCount } from "./warmer.ts";
 
 export default function firingsWorkflow(pi: ExtensionAPI) {
 	registerWarmerCount(pi);
+	registerClassifierCount(pi);
 }

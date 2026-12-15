@@ -43,7 +43,7 @@ mod lives;
 mod named;
 mod new_pi;
 
-pub use lives::{Began, Ended};
+pub use lives::{Began, Ended, KIND, LIVE};
 pub(super) use named::found_asking;
 pub use named::{Named, Naming, Starters};
 pub use new_pi::opens_a_new_pi;

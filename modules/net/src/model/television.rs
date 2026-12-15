@@ -18,8 +18,10 @@ pub struct Television {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app: Option<ScreenApp>,
     /// The apps it says it has, in its own order, by the names `apps.txt`
-    /// gives them, as its screen's last look found them; none until a look
-    /// finds it owning to one, and ids `apps.txt` doesn't name left out.
+    /// gives them: those it answered as an app at its screen's last look
+    /// or one before and hasn't said it hasn't since. None until one
+    /// answers, so none while its asks are only held to make again, and
+    /// ids `apps.txt` doesn't name left out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub apps: Vec<ScreenApp>,
 }

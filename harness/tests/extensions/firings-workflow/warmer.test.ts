@@ -275,8 +275,8 @@ describe("the seeded cases", () => {
 					"3 times in the last day an idle session passed the moment a warm " +
 					"was due and none was sent, so its cache was left to run out, and a " +
 					"wake after that pays to write the whole conversation to the cache " +
-					"again. Why, as idle warming gives it: not warming: the request did " +
-					"not ask for an hour's cache. There is nothing to press: ask a " +
+					"again. Why, as idle warming gives it: «not warming: the request " +
+					"did not ask for an hour's cache». There is nothing to press: ask a " +
 					"session to mend it.",
 				urgency: "normal",
 			},

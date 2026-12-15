@@ -241,11 +241,16 @@ in
   # refuses, the last two in its journal,
   # as it refuses to say how a source's search stands, its head saying none,
   # and it names no row its sources made and gives no trace of his steps
-  # (modules/quickshell/tests/lagging-keys-on-niri-test.py).
+  # (modules/quickshell/tests/lagging-keys-on-niri-test.py). The bar a key
+  # is said past is set below zero, so each key's line is written however
+  # soon its frame came: left at a frame's 8 ms, a program's drawer drew
+  # sooner six times over on a machine of 88 cores and the check went red
+  # once of three runs at one commit.
   the-launcher-says-a-lagging-keys-kind-on-niri = launcherOnNiri {
     name = "the-launcher-says-a-lagging-keys-kind-on-niri";
     tests = ../tests/lagging-keys-on-niri-test.py;
     shell.reports = lib.mkForce false;
+    shell.feltPast = -1;
   };
 
   # Each of Super+E's groups has its emoji centred on its name as niri shows
@@ -1167,9 +1172,13 @@ in
   # (modules/quickshell/tests/trials-kept.qml, through Quickshell). With
   # reports off, a slow key's line says how many letters were typed and a
   # slow step's keeps its arrow, so neither names the row, and an arrow's
-  # says what its move spent (modules/quickshell/tests/trials-kept-heard.sh).
+  # says what its move spent, and a key or a drawer is said past the bar the
+  # account names and never under it
+  # (modules/quickshell/tests/trials-kept-heard.sh).
   the-launcher-keeps-its-trials-one-by-one =
-    # procps gives the case pkill, to end the pipe as a full disk would.
+    # procps gives the case pkill, to end the pipe as a full disk would. The
+    # account's stand-in is copied over the one every check takes, forced,
+    # so this check alone names the bar a key is said past.
     pkgs.runCommandLocal "the-launcher-keeps-its-trials-one-by-one"
       {
         nativeBuildInputs = [ pkgs.procps ];
@@ -1177,6 +1186,8 @@ in
         QT_QPA_PLATFORM = "offscreen";
         FONTCONFIG_FILE = noFonts;
       }
+      # Kept in Nix because each line copies a file Nix gives it beside the
+      # cases, or sets what Quickshell runs them with.
       ''
         export HOME=$TMPDIR XDG_STATE_HOME=$PWD/state XDG_RUNTIME_DIR=$TMPDIR/runtime
         mkdir -m 700 launcher $XDG_RUNTIME_DIR
@@ -1184,6 +1195,7 @@ in
           "Options.qml"
           "Trials.qml"
         ]}
+        cp -f ${../tests/stand-ins/trials-options.qml} Options.qml
         cp ${../tests/trials-kept.qml} shell.qml
         cp ${../../../tests/lib/Expect.js} Expect.js
         ${shellFolderLint}

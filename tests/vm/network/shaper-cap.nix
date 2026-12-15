@@ -1,11 +1,12 @@
 # Runs the shaper on a client whose router shares a 90 Mbit/s download
-# flow by flow under fq_codel, as the eero does, and holds agents'
-# downloads to their cap together, from its start and after a restart: a
-# call coming down an empty line passes the CAKE by, loses nothing and
-# waits no longer than with the cap switched off, a fetch of a
+# flow by flow under fq_codel, as the eero does, and while a call is on
+# holds agents' downloads to their cap together, from its start and after
+# a restart: a call coming down an empty line passes the CAKE by, loses
+# nothing and waits no longer than with the cap switched off, a fetch of a
 # git repository from the account's background slice, as World's prefetch
 # makes, is held near the cap while the call comes down beside it, and
-# with the cap's switch file there the account's jobs download past it.
+# with the cap's switch file there, or with no call on, the account's
+# jobs download past it.
 # The tests are shaper-cap-vm-test.py, run through pytest.
 { self, pkgs }:
 let
@@ -27,7 +28,9 @@ let
     inherit script;
   };
   # Stands in for an account's calls-heard, as shaper-call.nix's does
-  # (calls-heard-stand-in.sh); no subtest here starts a call's flag.
+  # (calls-heard-stand-in.sh); the tests raise its call's flag, since the
+  # cap holds only while a call may be on, and lower it for the case
+  # without one.
   callsHeard = {
     wantedBy = [ "multi-user.target" ];
     before = [ "shaper.service" ];
