@@ -1000,12 +1000,15 @@ no word of rent is said either, and that row's side says nothing. A
 spend-watch on hold says so by `hold` at its collection's top, or, in a
 build from before that key, by its one finding keyed `held`; the
 daemon reads either. One whose config rents nothing writes no rent and
-says `rents` false, and reads as renting nothing. A hold that writes no
-rent and says no `rents` is a build's from before unread rent was
-written at all, which wrote none on hold whatever it rented: whether
-there is rent to read isn't known there, so Machines gives the fact
-Rent saying "…" with no note under it, rather than nothing as of an
-account that rents none. That older build wrote none either on a pass
+says `rents` false, and reads as renting nothing. Any other hold that
+writes no rent doesn't say whether there is rent to read: a build from
+before unread rent was written wrote none on hold whatever it rented,
+one from before the keys wrote none where it rented nothing, the two
+alike to a reader, and one that says `rents` true owes rent it left
+out. So Machines gives the fact Rent saying "…" with no note under it,
+the side chosen over nothing as of an account that rents none: a
+machine that rents nothing and comes up beside such a file reads so
+until the new watch writes. The oldest build wrote none either on a pass
 whose hours it couldn't sum, which nothing in its collection tells, so
 that one still reads as renting nothing. The two daemons are built and
 switched as one, yet the file that older build left stands until the

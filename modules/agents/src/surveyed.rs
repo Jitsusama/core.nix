@@ -1863,10 +1863,11 @@ mod tests {
         }
         // Shared, rent that is no reading of now is no word either: its
         // unread fact and spend-watch's notes would say what is rented.
-        // Unshared with no rent, AI Spend's own amounts still stand.
+        // Unshared with no rent, AI Spend's own amounts still stand;
+        // a hold read no day, so it has none to say.
         let cases = [
             ("absent", &absent, 1),
-            ("on hold and renting nothing", &held_bare, 1),
+            ("on hold and renting nothing", &held_bare, 0),
             ("shared", &shared, 0),
             ("shared and stale", &shared_stale, 0),
             ("shared and on hold", &shared_on_hold, 0),
