@@ -1445,7 +1445,7 @@ Provider {
     // where they never went while their ask stands, the foot saying why. Words naming none of
     // the choices it takes only are let go, the foot saying what it takes, so they're never
     // given back to answer a later ask.
-    function answerIn(session, text, answers) {
+    function answerIn(session, text, answers, his) {
         const to = String(session.address).toUpperCase();
         const said = Words.of("verb:agent:talk").said ?? {};
         const answer = TalkAnswers.answerOf(text, answers);
@@ -1485,7 +1485,7 @@ Provider {
                 told = TalkAnswers.filled(said.unheardWhy ?? "", { name: session.title });
             else if (!put && (why ?? "") !== "")
                 told = why;
-        });
+        }, his);
     }
 
     // Who hears a line said from anywhere (TalkLine.qml), `{ to, name }`: the one standing at
@@ -2009,7 +2009,7 @@ Provider {
                         return;
                     }
                     if (ret.act === "answer") {
-                        provider.answerIn(current(), text, ret.answers);
+                        provider.answerIn(current(), text, ret.answers, his);
                         return;
                     }
                     provider.actOn(session, "talk", { text }, null, his);
@@ -3563,7 +3563,11 @@ Provider {
     // nothing of it, with why: a sentence for the foot, naming the session, since the
     // Talk's short why said there alone names nobody. Refused, `put` is true only of one
     // the node put and its session then refused, so its giver knows it went.
-    function answerKept(address, fields, chose, then) {
+    // `his` says whether a key of his made it, read by its giver as its act
+    // starts (Pressed.his) and true for nothing else: one sent in a later
+    // turn, as Now sends a look's kept answer once its machine is back,
+    // goes as his answer still and says no key made it.
+    function answerKept(address, fields, chose, then, his) {
         const to = String(address).toUpperCase();
         // An answer goes as Joel's, so it goes only from his own Return, whichever row gives it
         // (Sprouting.fromJoel), and only his first to an ask, For You's choices too. Refused,
@@ -3611,7 +3615,7 @@ Provider {
             { talk: AnswerIds.minted(Date.now(), answersNamed) });
         keep(sent);
         const named = Object.assign({}, fields, { talk: sent.talk });
-        answerWant(address, named, fromJoel, (put, why, unheard) => {
+        answerWant(address, named, fromJoel && his === true, (put, why, unheard) => {
             // Its session may have said of it before the node did: what it said stands,
             // the node's word laid in its place or not, and where it said it took it,
             // `then` hears it answered, and refused where it said it took nothing of it
