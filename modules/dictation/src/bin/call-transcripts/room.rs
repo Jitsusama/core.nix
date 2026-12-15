@@ -231,9 +231,10 @@ impl<W: Write> Memory for Machine<W> {
 
     fn ask(&mut self, _: &str, bytes: u64) -> io::Result<()> {
         // Said first: where nobody hears it, nobody waits for the room.
+        // Of no kind of the write's own, as the stamp's below.
         writeln!(self.waits, "asks for {} MiB", bytes >> 20)
             .and_then(|()| self.waits.flush())
-            .map_err(|why| io::Error::new(why.kind(), "nobody waits for its room any more"))?;
+            .map_err(|_| io::Error::other("nobody waits for its room any more"))?;
         // The round's time is kept before its first ask, not at its
         // end: one ended at its work has cost the machine cache too. A
         // round that can't be marked asks for nothing: the next would
@@ -248,6 +249,7 @@ impl<W: Write> Memory for Machine<W> {
                 return Err(io::Error::other(why));
             }
             self.stamp = None;
+            self.unmarked = None;
         }
         freed::asked_in(&self.groups, bytes)
     }
@@ -282,16 +284,15 @@ pub fn serve(dir: &Path, stamp: &Path) {
 
 impl<W: Write> Machine<W> {
     /// Makes a model of `size` bytes its room out of this machine and
-    /// gives how that ended: as [`made`] does, but that a round turned
-    /// back because its time wasn't kept is said as one the machine
-    /// doesn't make, so the summarizer asks its own groups.
+    /// gives how that ended: as [`made`] does, but that a round whose
+    /// time wasn't kept, which so asked for nothing however it ended,
+    /// is said as one the machine doesn't make, so the summarizer asks
+    /// its own groups and the machine's cache isn't counted as asked.
     fn round(&mut self, size: u64) -> Rooted {
         let ended = made(size, self);
-        match (&self.unmarked, ended) {
-            (Some(why), Rooted::Short(_) | Rooted::Spent(_)) => {
-                Rooted::Rested(format!("{why}, so the machine asks for nothing"))
-            }
-            (_, ended) => ended,
+        match self.unmarked.take() {
+            Some(why) => Rooted::Rested(format!("{why}, so the machine asks for nothing")),
+            None => ended,
         }
     }
 }
@@ -489,6 +490,10 @@ mod tests {
                     .to_owned()
             ))
         );
+        // Marked once: a later ask of the round writes no stamp.
+        fs::remove_file(&stamp).unwrap();
+        machine.ask(MACHINE, GIB).unwrap();
+        assert!(!stamp.exists(), "a round was marked at a second ask");
     }
 
     #[test]
@@ -545,7 +550,9 @@ mod tests {
             "",
             "a round reached the kernel unmarked"
         );
-        // The folder back, the same round is marked and its ask made.
+        // Turned back once more, then the folder back: the same round
+        // is marked and its ask made.
+        machine.ask(MACHINE, GIB).unwrap_err();
         fs::create_dir(dir.path().join("gone")).unwrap();
         machine.ask(MACHINE, GIB).unwrap();
         assert!(stamp.exists(), "the ask was made and the round not marked");
@@ -553,10 +560,11 @@ mod tests {
             fs::read_to_string(dir.path().join("memory.reclaim")).unwrap(),
             format!("{GIB} swappiness=0")
         );
-        // Marked once: a later ask of the round writes no stamp.
-        fs::remove_file(&stamp).unwrap();
-        machine.ask(MACHINE, GIB).unwrap();
-        assert!(!stamp.exists(), "a round was marked at a second ask");
+        // Marked since, the round is no more said as one that wasn't.
+        assert_eq!(
+            machine.unmarked, None,
+            "a round marked at a later ask would still end as unmarked"
+        );
     }
 
     #[test]
@@ -580,9 +588,10 @@ mod tests {
             marked + Duration::from_secs(60) > before,
             "writing nothing to a stamp already empty left its time an hour old"
         );
+        // An hour-old stamp rested nothing at `before`; this one does.
         assert!(
             matches!(
-                rested(&stamp, marked + Duration::from_secs(1)),
+                rested(&stamp, before + Duration::from_secs(1)),
                 Some(Rooted::Rested(_))
             ),
             "the round that just asked rests none"
@@ -610,14 +619,20 @@ mod tests {
         stat(dir.path(), 8 * GIB);
         let mut machine = machine_in(dir.path(), Gone);
         let refused = machine.ask(MACHINE, GIB).unwrap_err();
-        assert_eq!(refused.kind(), io::ErrorKind::BrokenPipe);
+        assert_eq!(
+            refused.kind(),
+            io::ErrorKind::Other,
+            "the ask failed as the line's write did, which freed.rs may read as the kernel's answer"
+        );
+        assert_eq!(refused.to_string(), "nobody waits for its room any more");
         assert_eq!(
             fs::read_to_string(dir.path().join("memory.reclaim")).unwrap(),
             "",
             "the machine's cache was asked for with nobody waiting for the room"
         );
-        // And the making ends there, short, its round unmarked.
-        let ended = made(4 * GIB, &mut machine);
+        // And the round ends there, short as a marked round's is said,
+        // and not as one the machine doesn't make: no stamp was tried.
+        let ended = machine.round(4 * GIB);
         assert!(
             matches!(ended, Rooted::Short(_)),
             "ended otherwise: {ended:?}"

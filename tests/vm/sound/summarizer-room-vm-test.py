@@ -258,20 +258,20 @@ def test_a_round_that_asked_is_followed_by_none_for_ten_minutes(room: Room) -> N
 def test_the_asking_ends_when_whoever_asked_hangs_up(room: Room) -> None:
     """A summarizer ended mid-round is asked no more for: the round ends at the step under way.
 
-    And the round it left is one that asked: the next is turned back for its rest.
+    The round it left asked, and marked anew a stamp an hour old: the next rests for it.
     """
     room.emptied()
+    room.machine.succeed(f"touch -d '1 hour ago' {STAMP}")
     room.fills(*FILLS)
     said = room.asks(hangs_up_after=1)
-    assert len(said) == 1, said
-    assert said[0].startswith(ASKS), said
+    assert [step.startswith(ASKS) for step in said] == [True], said
     room.ended()
     journal = room.said()
     assert "nobody waits for its room any more" in journal, journal
     assert room.free() < room.model, f"a room nobody waited for was made: {room.free()}"
     after = room.asks()
     assert len(after) == 1, f"a round was begun after one cut short: {after}"
-    assert after[0].startswith("rested "), after
+    assert after[0].startswith("rested a round asked for its room "), after
 
 
 def test_a_second_asker_is_hung_up_on_while_a_round_is_made(room: Room) -> None:
