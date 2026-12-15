@@ -124,6 +124,13 @@ impl Arrangement {
         self.order() > held.order()
     }
 
+    /// Whether whatever answers for the person posts under this one:
+    /// only where it stands and they bid a post.
+    #[must_use]
+    pub fn posts(&self) -> bool {
+        todo!()
+    }
+
     /// What two arrangements by one key are told apart by, the
     /// weightiest first.
     fn order(&self) -> impl PartialOrd + '_ {
