@@ -54,15 +54,18 @@ fn what_a_wait_keeps_is_sent_once_its_session_shows_again() {
         "ROOMS1",
         "echo rooms begun; read -r word; echo heard $word; sleep 30",
     );
-    // A key typed once the join is made goes behind those kept,
-    // or after them once it shows: in his order either way.
-    opened.press(KeyCode::Enter, KeyModifiers::NONE);
     opened.until("rooms begun");
+    // A key typed once the join shows goes after those kept, in
+    // his order, before the window is next woken for its wait.
+    opened.press(KeyCode::Enter, KeyModifiers::NONE);
+    opened.until("heard on");
+    // Nothing is kept now: the line says the wait alone, and a
+    // key goes to the join as any does.
+    notes(&opened, &["Rooms Link to Rooms ended", WAITING]);
+    opened.type_in("z");
+    notes(&opened, &["Rooms Link to Rooms ended", WAITING]);
     let soon = ended + Duration::from_secs(2);
     assert_eq!(woken_at(&mut opened, soon), None, "it ended at a join");
-    opened.until("heard on");
-    // Nothing is kept now, and the line says the wait alone.
-    notes(&opened, &["Rooms Link to Rooms ended", WAITING]);
     let said: Vec<String> = (0..2).map(|_| journalled(&heard)).collect();
     assert!(
         said[1].contains(" its join was sent ") && said[1].contains(" bytes typed in its wait\n"),
