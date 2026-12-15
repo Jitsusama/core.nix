@@ -64,6 +64,21 @@ function listed(records) {
             cell: typeof one.shows?.address === "string" ? one.shows.address : "" }));
 }
 
+// Whether any ostiole the one address lists was typed in or begun since
+// `at`, a press of his in milliseconds: each `window` record says when a
+// key, press or paste of his last came there, floored to the second, and
+// when it began until one does (modules/portal/contract). His keys can
+// stay in the one window while he types on, so the focus alone says
+// nothing of it (a council, 2026-12-15). Only a touch in a second past
+// the press's own counts: one in that second may be the keys he typed
+// on his way to the launcher, and read as since, a start pressed fast
+// came up behind him. One who types on is caught at his next second.
+function usedSince(records, at) {
+    const second = Math.floor(at / 1000) * 1000;
+    return (Array.isArray(records) ? records : []).some(one => one?.kind === "window"
+        && Number.isFinite(one.touched) && one.touched > second);
+}
+
 // What an answer of the one address holds in a list's place: "" for one
 // that lists, and for no answer at all, else its error's code, as a daemon
 // answers an ask it doesn't take (docs/daemons.md), or "no list". An error
