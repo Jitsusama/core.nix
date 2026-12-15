@@ -12,8 +12,10 @@
 //! What its caller is told is what the window did. A cell it
 //! can't ask its node for is refused, not said to be opening. One
 //! asked for that it shows already is the cell asked for last, so
-//! an open asked for before it is called off and the answer that
-//! comes to that one opens nothing. And its record says how it
+//! an open another ask from outside began is called off and the
+//! answer that comes to that one opens nothing; an open his own
+//! key began, or the window's turn from a session that ended, is
+//! no program's to call off and goes on. And its record says how it
 //! stands by then before the caller is answered, so a caller that
 //! reads the record next reads what it was just told.
 
@@ -79,17 +81,21 @@ impl<Out: Write> Window<Out> {
     /// Opens `cell` in place of the one shown with the keys the
     /// window's, as a command that names it does; the cell shown
     /// already is left as it is, a list over it put away and a cell
-    /// being opened in its place called off. It says which of the
-    /// two came of it, or that its node can be asked for nothing.
+    /// that an ask from outside began to open in its place called
+    /// off. It says which of the two came of it, or that its node
+    /// can be asked for nothing.
     fn shows_as_asked(&mut self, cell: Cell) -> Result<door::Came, door::Refusal> {
         if cell.address == self.cell.address {
-            let opened = self.opening.take().is_some();
-            if opened {
-                // As Escape leaves one unopened: what he typed as
-                // it opened was typed ahead of no cell.
+            // One his key began is his, and the turn from a session
+            // that ended is all that keeps the window: both go on.
+            let left = self.by == By::Outside && self.opening.take().is_some();
+            if left {
+                // No key of his left it unopened, so what he typed
+                // as the two asks came is nobody's to its end.
                 self.modes.called_off();
+                self.modes.opened_unnamed(Instant::now());
             }
-            if opened || self.sought().is_some() {
+            if left || self.sought().is_some() {
                 self.modes.stand(&[SHOWN]);
             }
             return Ok(door::Came::Shown);
