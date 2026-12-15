@@ -93,8 +93,11 @@ journal says which process asked.
 
 `state` is `shown` where the window shows the cell as it answers, which it
 may have done already, and `opening` where it has begun to and the join
-isn't made. An ask is answered within five seconds or refused as
-`too-slow`. A `show` may be the first line on its connection: no `hello`
+isn't made. Its record says so before the ask is answered, so a caller
+that lists it next reads what it was just told. A window asked for the
+cell it shows while it opens another leaves that one unopened: the cell
+asked for last is the one shown. An ask is answered within five seconds
+or refused as `too-slow`. A `show` may be the first line on its connection: no `hello`
 is owed before it.
 
 A refusal is the interface's error, a `code` and a `message`. Nothing is
@@ -110,7 +113,7 @@ nothing.
 | ----------------- | ----------------------------------------------------- |
 | `bad-address`     | the ask names no one address of letters, figures, `-` and `_` |
 | `no-cell`         | the window's node holds no cell at the address         |
-| `node-silent`     | its node isn't answering, and the window holds no cell at the address |
+| `node-silent`     | its node isn't answering, and the window holds no cell at the address; or it holds one and can no longer ask its node |
 | `too-slow`        | the window said nothing in five seconds: no word on the cell, which may yet come up there |
 | `not-the-persons` | the ask isn't a press of his own (below)               |
 | `no-window`       | from the one address alone: no window is open, or the one named isn't |
@@ -204,7 +207,8 @@ account's alone as theirs is. A caller says one line, `show ADDRESS`, and
 is answered one:
 
 - `shown`
-- `refused:`, a space and why, where the window wouldn't show the cell
+- `refused:`, a space and why, where the window wouldn't show the cell:
+  its node holds none there, isn't answering, or can no longer be asked
 - `unanswered:`, a space and why, where the window said nothing in five
   seconds, or let the ask go unheard as one that is ending does, which
   the door says at once
