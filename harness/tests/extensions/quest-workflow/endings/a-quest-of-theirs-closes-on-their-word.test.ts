@@ -15,6 +15,7 @@
  */
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmod } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
@@ -353,6 +354,29 @@ describe("a quest the person asked for, closed by its own session", () => {
 		expect(await concludes()).toMatchObject({ ok: true });
 		expect(state.questStatus).toBe("concluded");
 	});
+
+	// One who may read anything lists it all the same.
+	it.skipIf(process.getuid?.() === 0)(
+		"is held where the folder of quests can't be listed, since the quests under it are not known, and concludes once it lists",
+		async () => {
+			const { state, concludes, row } = await quest();
+			await chmod(state.questsRoot, 0o300);
+			try {
+				const held = refusal(await concludes());
+
+				expect(held).toContain("it has a folder of quests that can't be read");
+				expect(state.questStatus).toBe("active");
+				expect(row()).toMatchObject({
+					said: "Held for your word: concluding the quest Calm Water, with a folder of quests that can't be read",
+				});
+			} finally {
+				await chmod(state.questsRoot, 0o700);
+			}
+
+			expect(await concludes()).toMatchObject({ ok: true });
+			expect(state.questStatus).toBe("concluded");
+		},
+	);
 
 	it("is held where the primary plan it names is not there to read, said as that and not as a count", async () => {
 		const { state, plans, concludes } = await quest();

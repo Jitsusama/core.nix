@@ -20,9 +20,14 @@
  * record of changes and no file of what waits.
  */
 
-import type { QuestIndex } from "../internal/quest/discovery/discovery.ts";
+import { readdirSync } from "node:fs";
+import {
+	discoverQuests,
+	type QuestIndex,
+} from "../internal/quest/discovery/discovery.ts";
 import { primaryPlanLeftIn } from "../internal/quest/documents/plan-drift.ts";
 import { isSealedStatus } from "../internal/quest/status.ts";
+import { isRecord } from "../internal/record.ts";
 import { openLeftCount } from "./looks/own-open.ts";
 import { waitingKnown } from "./waiting.ts";
 
@@ -56,6 +61,25 @@ export interface OpenOnQuest {
 	readonly changes: number | undefined;
 	/** Things it has waiting on the person. */
 	readonly waiting: number | undefined;
+}
+
+/**
+ * Every quest the machine holds under `questsRoot`, or nothing where
+ * that folder is there and can't be listed: a walk of it finds no
+ * quest either way, and only the listing tells quests that can't be
+ * read from none at all. A folder that is not there holds none, as a
+ * thing known. A walk that gives up on the disk throws, as it does
+ * for any caller.
+ */
+export function questsListed(questsRoot: string): QuestIndex | undefined {
+	try {
+		readdirSync(questsRoot);
+	} catch (error) {
+		const gone =
+			isRecord(error) && (error.code === "ENOENT" || error.code === "ENOTDIR");
+		if (!gone) return undefined;
+	}
+	return discoverQuests(questsRoot).index;
 }
 
 /** How many quests right under `quest` in `index` are still live. */
