@@ -270,6 +270,7 @@ mod tests {
                 status: Some(status),
                 answered_at: Some(NOW - 3),
                 since: None,
+                silent_for: None,
                 hardware: Some("02:00:00:00:00:30".into()),
                 address: Some("10.0.0.30".into()),
             }),

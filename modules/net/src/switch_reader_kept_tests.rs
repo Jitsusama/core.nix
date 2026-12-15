@@ -47,6 +47,7 @@ fn signed_out() -> Report {
         status: None,
         answered_at: None,
         since: None,
+        silent_for: None,
         hardware: None,
         address: None,
     }

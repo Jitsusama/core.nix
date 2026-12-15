@@ -310,6 +310,7 @@ mod tests {
             status: None,
             answered_at: None,
             since: Some(since),
+            silent_for: Some(now - since),
             hardware: hardware.map(str::to_owned),
             address: Some("192.168.4.2".into()),
         };
