@@ -351,6 +351,87 @@ fn a_file_that_names_no_commit_whole_is_no_fact_and_the_log_is_told_why() {
     );
 }
 
+// A link that stands where a file is wanted and leads to no file is
+// a fault, where no file at all is none: something laid it to name a
+// commit. In the commit's place the machine says nothing, in the
+// moment's its commit alone, and its log is told which.
+#[test]
+fn a_link_that_leads_to_no_file_is_told_to_the_log_where_no_file_is_not() {
+    let home = tempfile::tempdir().expect("a folder");
+    let gone = home.path().join("gone");
+    std::os::unix::fs::symlink(&gone, names(home.path())).expect("a link to no file");
+    std::fs::write(moment(home.path()), SINCE).expect("the file that says since when");
+    let (says, told) = measured(home.path(), 1);
+    assert_eq!(says, Value::Null, "a link to no file names no commit");
+    let line = format!(
+        "{} is a link that leads to no file, so this machine says nothing of the commit \
+         its system was built from",
+        names(home.path()).display()
+    );
+    assert_eq!(told, [line], "of the file that names the commit");
+
+    let home = tempfile::tempdir().expect("a folder");
+    let gone = home.path().join("gone");
+    std::fs::write(names(home.path()), NAMED).expect("the file that names its commit");
+    std::os::unix::fs::symlink(&gone, moment(home.path())).expect("a link to no file");
+    let (says, told) = measured(home.path(), 1);
+    assert_eq!(
+        says,
+        json!({"commit": COMMIT}),
+        "the commit is said without its moment"
+    );
+    let line = format!(
+        "{} is a link that leads to no file, so this machine says the commit its system \
+         was built from and not since when",
+        moment(home.path()).display()
+    );
+    assert_eq!(told, [line], "of the file that says since when");
+}
+
+// A moment later than the last a calendar holds is no moment, so no
+// reader is handed a second it can show as no day. Laid in the file
+// it is left out and the log is told; said by another node it is
+// left out alone. The last second a calendar holds is a moment.
+#[test]
+fn a_moment_past_any_a_calendar_holds_is_left_out_alone() {
+    let last = u64::try_from(jiff::Timestamp::MAX.as_second()).expect("a count of seconds");
+    let past = last + 1;
+
+    let (says, told, _home) = laying(Some(NAMED), Some(&format!("{COMMIT} {last}\n")));
+    assert_eq!(
+        says,
+        json!({"commit": COMMIT, "since": last}),
+        "the last second a calendar holds is a moment"
+    );
+    assert_eq!(told, [""; 0], "and its log is told nothing");
+
+    let (says, told, home) = laying(Some(NAMED), Some(&format!("{COMMIT} {past}\n")));
+    assert_eq!(
+        says,
+        json!({"commit": COMMIT}),
+        "a second past it is no moment"
+    );
+    let line = format!(
+        "{} is no one line of a commit and a count of seconds, so this machine says the \
+         commit its system was built from and not since when",
+        moment(home.path()).display()
+    );
+    assert_eq!(told, [line], "of a second past the last");
+
+    for (said, kept) in [(last, Some(last)), (past, None), (u64::MAX, None)] {
+        let word = json!({"commit": COMMIT, "since": said}).to_string();
+        let whole = kept.map_or_else(
+            || json!({"commit": COMMIT}),
+            |since| json!({"commit": COMMIT, "since": since}),
+        );
+        assert_eq!(
+            heard_from_text("built_from", &word),
+            whole,
+            "a peer that says since {said}"
+        );
+    }
+}
+
 // A fault of either file is told to the log once, however often the
 // machine is measured within the hour: a node measures its machine
 // each time one is asked of it.
