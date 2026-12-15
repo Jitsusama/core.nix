@@ -81,6 +81,9 @@ pub fn names_a_cell(address: &str) -> bool {
 /// what came of it, and a caller waits on a door.
 pub const PATIENCE: Duration = Duration::from_secs(5);
 
+/// Why an ask heard only once `PATIENCE` had passed is refused.
+pub const TOO_LATE: &str = "its window heard too late to answer";
+
 /// What a caller asked of the window: that it show a cell.
 #[derive(Debug)]
 pub struct Asked {

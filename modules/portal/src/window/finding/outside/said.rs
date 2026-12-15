@@ -28,7 +28,7 @@ impl<Out: Write> Window<Out> {
         let late = line.at.elapsed() > door::PATIENCE;
         let came = if late {
             let code = door::Code::TooLate;
-            let words = "its window heard too late to answer".to_owned();
+            let words = door::TOO_LATE.to_owned();
             self.journal.say_unanswered(line.by, &words);
             Err(door::Refusal { code, words })
         } else {

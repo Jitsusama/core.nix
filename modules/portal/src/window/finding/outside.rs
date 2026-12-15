@@ -65,10 +65,7 @@ impl<Out: Write> Window<Out> {
         let late = asked.at.elapsed() > door::PATIENCE;
         let wont = |code, words| Err(door::Refusal { code, words });
         let came = match cell {
-            _ if late => wont(
-                door::Code::TooLate,
-                "its window heard too late to answer".to_owned(),
-            ),
+            _ if late => wont(door::Code::TooLate, door::TOO_LATE.to_owned()),
             Some(cell) => self.shows_as_asked(cell),
             None if self.answering => wont(
                 door::Code::NoCell,
