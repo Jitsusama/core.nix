@@ -15,4 +15,12 @@ web-design skill that calls for one:
   his screen, with the page turned down an hour before it. It keeps its
   own name, its subject being this repository's.
 - `what-went-wrong.md`: the pages turned down on 15 November, 11
-  December and 13 December, and why.
+  December, 13 December and 15 December, and why.
+
+Read each example's widths through the rule of 15 December 2026
+(`../rulings.md`, Measure, Grid and Space). The Ledger set its words at
+36rem inside a 50rem column, and others give a part a width of its own:
+that is how those sites stood, and he has since turned staggered widths
+down. A site modelled on one sets its words, its tables, its drawings and
+its rows on one column, the kit's measure; a head's centred lines are
+composed on its axis and stay.

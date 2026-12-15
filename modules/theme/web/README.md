@@ -22,7 +22,7 @@ What the theme module gives a website, on every machine:
   with an index of the files beside it, each loaded when a step needs it:
   `situations.md` (each situation's form, with his words that made it),
   `examples/` (each loved site taken apart, and what went wrong on the
-  three days he sent pages back), `language.md` (the design language), `rulings.md` (his
+  four days he sent pages back), `language.md` (the design language), `rulings.md` (his
   verdicts), `interface.md`, `sites.md` (the local home and the kit) and
   `gates.md` (what must pass, at verification);
   `writing.md`, `craft.md` and `checks.md` are what it refers to, and
