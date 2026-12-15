@@ -7112,6 +7112,24 @@ def test_super_s_line_starts_a_line_that_begins_a_start_and_tells_the_void_how_i
 ASKS_VOID_ALONE = "asks the void, and starts nothing"
 
 
+def typed_on_the_line(shell: Shell, text: str, wanted: Callable[[Json], object]) -> None:
+    """Type words on the talk line and wait for what they come to, counting the keys it took.
+
+    The first letter typed here was lost twice in a day (2026-12-15: «start a cell to» read
+    «tart a cell to», the line up with the keys and in insert), and nothing said whether the
+    key reached the line. A wait that runs out now says how many keys the line took of those
+    typed: one short, the key never came to it; all of them, the line took it and lost it.
+    """
+    before = shell.showing()["line"]["taken"]
+    shell.send_chars(text)
+    try:
+        shell.launcher_until(wanted)
+    except AssertionError as failed:
+        took = shell.showing()["line"]["taken"] - before
+        message = f"{failed}\nthe line took {took} keys for the {len(text)} letters typed"
+        raise AssertionError(message) from failed
+
+
 def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
     shell: Shell,
 ) -> None:
@@ -7135,11 +7153,12 @@ def test_super_s_line_says_a_start_that_asks_is_the_voids_and_what_starts_it(
     )
     try:
         asks = f"start a cell to {task}"
-        shell.send_chars(asks)
-        shell.launcher_until(
+        typed_on_the_line(
+            shell,
+            asks,
             lambda shown: (
                 shown["line"]["typed"] == asks and shown["line"]["about"] == ASKS_VOID_ALONE
-            )
+            ),
         )
         asked = shell.showing()["line"]
         # Said whole, the keys giving way to it, as a start's own words are: with no line
