@@ -2668,7 +2668,8 @@ works the same way everywhere.
   mention, which are to him, and a reply in a thread he follows; its
   every other post, and a bot's message, is counted without a card. A
   channel's notice is a mention where its words hold one of his names,
-  in any case, @here, @channel or @everyone, and otherwise a reply in a thread he
+  in any case, @here, @channel or @everyone, a direct message where it
+  names a group by its people, and otherwise a reply in a thread he
   follows, unless he set the channel to tell him every message. A notice
   from such a channel says a post and a reply in his thread alike, so the
   program's daemon is asked which it was
@@ -3799,9 +3800,14 @@ What each studio round settled, newest first, with the reason.
   in Slack's window. A reply in a channel he set to every message, told
   from a post by asking Slack's daemon, knocked too, as did one the
   daemon didn't answer for in 3 seconds; each is now such a reply, a
-  letter and no sound. What still knocks: a person's direct message; a
-  channel's notice whose words hold one of his names, @here, @channel
-  or @everyone, the last of which wasn't read as a mention before; and
+  letter and no sound, the journal saying once when the daemon stops
+  answering. The channel's next post takes the reply's place as one
+  notice for the conversation, so while the reply is unread that post
+  goes on lying for it. What still knocks: a person's direct message,
+  and a group's where its notice names the group by its people; a
+  channel's notice whose words hold one of his names in any case,
+  @here, @channel or @everyone, the last of which wasn't read as a
+  mention before, a name that ends a sentence being his too; and
   a notice in a shape the daemon doesn't know, since staying silent on
   one he'd want costs more than hearing one he wouldn't. What stays
   silent and only counted: a post in a channel he set to every message,
@@ -3811,12 +3817,19 @@ What each studio round settled, newest first, with the reason.
   2026-11-12: "my computer constantly dinging instead of being brought
   to what i need to interact with"), and the reply he feared missing
   ("I get major FOMO if I don't know") still lies beside the cat until
-  he reads it. Known wrong: a mention by a group's handle that isn't
-  among the names the machine gives for him reads as a thread's reply
-  and goes quiet, until the machine names that handle too; and a
-  machine that gives no names can't tell a mention from a reply, so
-  there every channel's notice outside the every-message channels
-  knocks, as before. Not changed: the calendar's sounds, mail's and any
+  he reads it. Known wrong, each reading as a thread's reply and going
+  quiet: a mention by a group's handle that isn't among the names the
+  machine gives for him, until the machine names that handle too; a
+  mention past where Slack cut a long notice's words short, which only
+  Slack's daemon could tell; and a direct message in a group that has
+  a title, which its notice words as a private channel's. A reply that
+  comes while notices are held lays no letter, then or after, as a
+  message to him then makes no knock. A machine that gives no names
+  can't tell a mention from a reply, so there every channel's notice
+  that isn't an every-message channel's post knocks, as before. For
+  the minutes between a switch and the shell taking its new files, a
+  reply makes no knock and lays no letter; it lies once the shell has
+  them. Not changed: the calendar's sounds, mail's and any
   other program's, the want bell and his safe word's knock. Those are
   the page's other rows, and the next changes.
 
