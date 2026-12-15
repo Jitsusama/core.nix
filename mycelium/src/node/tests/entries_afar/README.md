@@ -27,13 +27,15 @@ it:
   no hold; and an ask in no ask's shape is refused first, in that
   shape's own words.
 - `carried.rs`: a session this node carried to the machine that
-  asks, asking for what it started here. Carried to another machine
-  than asks, by a carry kept as failed, while a session of its id
-  runs here, carried elsewhere since, by a carry that left another
-  machine, by another session's carry, or where the record of
-  carries can't be read, it is refused as another's; and so is one
-  carried so that asks for what another session started. What it
-  started over its maker's link it is read still.
+  asks, asking for what it started here. It is read them, whatever
+  case names the machine, and over its maker's proven link alone.
+  Carried to another machine than asks, by a carry kept as failed,
+  while a session of its id runs here, carried elsewhere since, by a
+  carry that left another machine, by another session's carry, or
+  where the record of carries can't be read, it is refused as
+  another's; and so is one carried so that asks for what another
+  session started. What it started over its maker's link it is read
+  still.
 - `given_back.rs`: a turn an ask made as a session took, given
   back. With the four reads taken a fifth is refused, and once one
   of the four is let go the next ask is answered.

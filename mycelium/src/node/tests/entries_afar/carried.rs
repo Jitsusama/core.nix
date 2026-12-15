@@ -7,7 +7,7 @@
 //! at no step, while no session of that id runs here. Every other
 //! such ask is refused as another's, with no reader hearing of it.
 
-use super::as_session::{ANOTHER, asked_as, began, refused};
+use super::as_session::{ANOTHER, asked_as, asked_by, began, refused};
 use super::*;
 use crate::carry::{kept, ordered};
 
@@ -61,6 +61,73 @@ async fn asked_from_tern(node: &Shared<Memory>) -> Value {
 /// another's.
 fn anothers() -> Value {
     refused(CARRIED, BEGUN, "skiff", ANOTHER)
+}
+
+// A cell that started a session here is carried to the machine that
+// made this one, and asks from there for what that session wrote.
+// The book keeps that it asked at this node's own sockets; this
+// node's own carry says it went to tern, so it is read the entries,
+// the record showing it on tern and another session running here.
+#[tokio::test]
+async fn a_session_carried_to_its_maker_is_read_what_it_started_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let node = started_here_by(dir.path(), CARRIED);
+    carried(&node, CARRIED, ("skiff", MAKER), 5);
+    let there = on_quest(CARRIED, "OSPREY", MAKER, "busy", QUEST);
+    let beside = on_quest("s-kite-07", "KITE07", "skiff", "busy", QUEST);
+    node.lock().state.set_sessions(vec![there, beside]);
+
+    assert_eq!(
+        asked_from_tern(&node).await,
+        entering(),
+        "wanted the session this node carried to tern read what it started here"
+    );
+}
+
+// A machine's name is one in any case, as a carry's line and a
+// link's end may each write it; and the session the record shows
+// here as ended, as a carry leaves it, runs here no more.
+#[tokio::test]
+async fn a_session_carried_to_its_maker_is_read_whatever_case_names_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let node = started_here_by(dir.path(), CARRIED);
+    carried(&node, CARRIED, ("skiff", "TERN"), 5);
+    let left = on_quest(CARRIED, "OSPREY", "skiff", "ended", QUEST);
+    node.lock().state.set_sessions(vec![left]);
+
+    assert_eq!(
+        asked_from_tern(&node).await,
+        entering(),
+        "wanted TERN in the carry's line read as tern, the machine that asks"
+    );
+}
+
+// The carry makes the two one session and no more: the ask is still
+// its maker's to be answered, so one over a link no key proved is
+// refused in the one fixed line, as any pair the book keeps is.
+#[tokio::test]
+async fn a_carried_session_is_read_over_its_makers_proven_link_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let node = started_here_by(dir.path(), CARRIED);
+    carried(&node, CARRIED, ("skiff", MAKER), 5);
+
+    let mut said = asked_by(
+        &node,
+        (MAKER, false, true),
+        CARRIED,
+        json!({"session": BEGUN}),
+    )
+    .await;
+
+    assert_eq!(
+        next(&mut said).await,
+        json!({"Err": ONLY_ITS_MAKER}),
+        "wanted an ask no key proved refused in the one fixed line"
+    );
+    assert!(
+        !dir.path().join("asked").exists(),
+        "wanted no reader to hear of it"
+    );
 }
 
 // A carry to one machine speaks for an ask from that machine alone:

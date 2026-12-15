@@ -32,7 +32,7 @@ async fn handed(node: &Shared<Memory>, line: &str) -> Said {
 /// Asks `node` for what `entries` names as the session `asker`, as
 /// its link's end says `from` asked, proven and made as given, and
 /// answers what the node says there.
-async fn asked_by(
+pub(super) async fn asked_by(
     node: &Shared<Memory>,
     (from, proven, made): (&str, bool, bool),
     asker: &str,
