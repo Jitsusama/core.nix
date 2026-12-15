@@ -387,6 +387,8 @@ fn hold(asked: Asked) -> Result<(), Failure> {
     let show = {
         let (sockets, listed) = (windows.clone(), Arc::clone(&listed));
         let journal = Arc::clone(&journal);
+        // The shows passed on now, over every asker's.
+        let waiting = show::Waiting::default();
         Box::new(move |asked: &Value, stream: &UnixStream| {
             let by = caller::asker(stream);
             let (said, of) = if let Some(why) = &by.refused {
@@ -396,7 +398,7 @@ fn hold(asked: Asked) -> Result<(), Failure> {
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .clone();
-                show::shown(&sockets, &windows, asked, show::WAITS)
+                show::shown(&sockets, &windows, asked, show::WAITS, &waiting)
             };
             told::tell(&journal, &by, asked, &said, of);
             Some(said)

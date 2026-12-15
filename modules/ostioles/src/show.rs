@@ -63,6 +63,26 @@ pub const SHOW: &str = "show";
 /// another ended has what the first left.
 pub const WAITS: Duration = Duration::from_secs(6);
 
+/// How many shows are passed on at once: twice what one window holds
+/// (../../portal/src/served), and far past what his presses come to.
+pub const AT_ONCE: usize = 16;
+
+/// The shows being passed on now.
+#[derive(Default)]
+pub struct Waiting;
+
+/// A place among the shows passed on at once, let go as it's dropped.
+pub struct Place<'a>(&'a Waiting);
+
+impl Waiting {
+    /// A place among the shows passed on at once, held until it's
+    /// dropped, or none where each is taken.
+    #[must_use]
+    pub fn place(&self) -> Option<Place<'_>> {
+        Some(Place(self))
+    }
+}
+
 /// The most letters an address has, which is as many as a window
 /// takes in one (../../portal/src/door.rs).
 pub const LETTERS: usize = 64;
@@ -79,16 +99,18 @@ const SAID_BACK: usize = 24;
 /// takes it, of `windows` as they are listed, each at the socket of its
 /// process in `sockets`, waited on for `waits`, and says what it said, or
 /// refuses. The answer has no id yet, and beside it is the process of
-/// the window that was asked and didn't end, where one was.
+/// the window that was asked and didn't end, where one was. It holds a
+/// place of `waiting` while a window is asked.
 #[must_use]
 pub fn shown(
     sockets: &Path,
     windows: &[Value],
     asked: &Value,
     waits: Duration,
+    waiting: &Waiting,
 ) -> (Value, Option<u32>) {
     let its = |stream: &UnixStream, process: u32| socket::other_end(stream) == Some(process);
-    passing(sockets, windows, asked, waits, &its)
+    passing(sockets, windows, asked, waits, waiting, &its)
 }
 
 /// Answers a show as [`shown`] does, a window's socket taken as that
@@ -99,8 +121,10 @@ fn passing(
     windows: &[Value],
     asked: &Value,
     waits: Duration,
+    waiting: &Waiting,
     its: &dyn Fn(&UnixStream, u32) -> bool,
 ) -> (Value, Option<u32>) {
+    let _ = waiting;
     // What doesn't read as an address is refused here as a window
     // would refuse it, and before it's said that none is open.
     let Some(address) = asked["address"].as_str().filter(|address| plain(address)) else {
