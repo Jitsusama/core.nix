@@ -565,12 +565,20 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
 stood as asked so nothing was sent, and `settled`, always true, since an
 act that doesn't stand as asked fails instead), `net.woken/1` (`device`, `heard`) and
 `net.powered/1` (`device`, `power`, `sent`, `heard`, whether the TV
-was heard taking it, which a wake to a TV with no address can't be)
-under `--json`. Power sets
-where the power key only toggles: on is a wake, and standby presses the
-key only while the TV's page says now that it's on, never by what the
-record last said, which is up to a minute old; a TV not saying it's on
-is left in standby with nothing sent.
+was heard taking it or saying standby, which a wake to a TV with no
+address, or a TV in standby answering nothing, can't be) under
+`--json`. Power sets where the power key only toggles: on is a wake,
+and standby presses the key only while the TV's own page, asked now
+and again once where unanswered, gives its hardware address and says
+it's on, never by what the record last said, which is up to a minute
+old. A page saying standby, or none, leaves it with nothing sent;
+another box's page, one giving no power, or being away fails with
+nothing sent. After the key the page is read for up to 10 s until it
+stops saying on, under a lock per TV in `$XDG_RUNTIME_DIR/net/`, so a
+second standby typed at once waits and then finds it gone. A failed
+press offers `power standby` again, never the bare key or a wake. The
+launcher's Standby row still decides from the record and doesn't take
+that lock yet.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
   a TV saying `TokenAuthSupport` takes them. Only the fourteen words in

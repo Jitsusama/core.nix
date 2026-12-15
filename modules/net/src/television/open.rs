@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use terminal_kit::layout::spaced;
 use terminal_kit::{Context, Exit, Failure};
 
+use super::super::power::{Stands, standing};
 use super::super::{
     allowed_before, away, off_home_now, reached, said, television, unanswered, word_for,
 };
@@ -105,7 +106,7 @@ enum Ended {
 
 /// What the box at the TV's address said when asked its page.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Paged {
+pub(crate) enum Paged {
     /// Its page, as its text.
     Page(String),
     /// It didn't answer: why.
@@ -275,26 +276,16 @@ fn alike_unsaid(sweep: &Sweep, id: &str) -> usize {
     })
 }
 
-/// Whether the box at the TV's address is the TV, on: its page, asked
-/// again once where it went unanswered, gives the hardware address `mac`
-/// and says it's on.
+/// Whether the box at the TV's address is the TV, on, as `standing`
+/// reads its page: asked again once where it went unanswered, and giving
+/// the hardware address `mac`.
 fn proven(mac: &str, ask: &mut impl FnMut() -> Paged) -> Result<(), Unacted> {
-    let paged = match ask() {
-        Paged::Silent(_) => ask(),
-        paged => paged,
-    };
-    let text = match paged {
-        Paged::Page(text) => text,
-        Paged::Silent(why) => return Err(Unacted::Silent(why)),
-        Paged::Otherwise(what) => return Err(Unacted::Stranger(Some(what))),
-    };
-    if !samsung::answered_by(&text, mac) {
-        return Err(Unacted::Stranger(None));
-    }
-    match samsung::power(&text).as_deref() {
-        Some("on") => Ok(()),
-        Some("standby") => Err(Unacted::Standby),
-        _ => Err(Unacted::Unpowered),
+    match standing(mac, ask) {
+        Stands::On => Ok(()),
+        Stands::Standby => Err(Unacted::Standby),
+        Stands::Silent(why) => Err(Unacted::Silent(why)),
+        Stands::Stranger(what) => Err(Unacted::Stranger(what)),
+        Stands::Unpowered => Err(Unacted::Unpowered),
     }
 }
 
@@ -362,7 +353,7 @@ fn acted(
 /// the daemon asks it, following no redirect, and keeping no connection,
 /// as the TV closes each once it has answered, so each ask, the second
 /// proof's too, is a fresh one to whatever holds the address then.
-fn paging(within: Duration) -> ureq::Agent {
+pub(crate) fn paging(within: Duration) -> ureq::Agent {
     crate::sources::unproxied()
         .timeout_global(Some(within))
         .max_redirects(0)
@@ -373,7 +364,7 @@ fn paging(within: Duration) -> ureq::Agent {
 }
 
 /// What the box at `url` says when asked the TV's own page.
-fn page(agent: &ureq::Agent, url: &str) -> Paged {
+pub(crate) fn page(agent: &ureq::Agent, url: &str) -> Paged {
     paged(agent.get(url).call().and_then(|mut answer| {
         let status = answer.status().as_u16();
         let text = answer
