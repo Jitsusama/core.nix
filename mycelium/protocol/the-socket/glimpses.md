@@ -75,14 +75,16 @@ in a few seconds`. One it was given no daemon of that name for is
 refused `MACHINE's node was given no daemon named NAME to glimpse; it
 was given: A, B`, the names it was given in their order, or, where it
 was given none, `MACHINE's node was given no daemon to glimpse: ask
-of a machine whose node was`. A socket that can't be connected to
-within a second is refused `MACHINE's daemon NAME didn't answer at
-its socket: ask again once it runs there`. Neither node keeps
-anything of a glimpse: not what was asked, not a line read. Its log
-says a refusal once for each kind of reason, and for each daemon it
-was given, and again an hour on, with the daemon's name and the
-reason, and never a place asked of or a line read; a name no node
-was given makes no line of its own.
+of a machine whose node was`. A refusal of a daemon or of a kind
+lists the first four names, fewer where four would take it past 240
+letters, then `and N more` for those past them. A socket that can't be
+connected to within a second is refused `MACHINE's daemon NAME didn't
+answer at its socket: ask again once it runs there`. Neither node keeps
+anything of a glimpse: not what was asked, not a line read. Its log says
+a refusal once for each kind of reason, and for each daemon it was
+given, and again an hour on, with the daemon's name and the reason, and
+never a place asked of or a line read; a name no node was given makes no
+line of its own.
 
 #### Who Is Answered
 

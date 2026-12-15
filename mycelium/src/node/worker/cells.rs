@@ -105,7 +105,12 @@ pub(super) fn here<S: Store>(
         .into_iter()
         .map(|record| as_read_by(record, wake))
         .collect();
-    let machines = records("machine", "name");
+    // This machine's record as the node holds it, not as the kind
+    // is served, which reads how each other machine's link fared
+    // from files, for records this read keeps none of.
+    let machines: Vec<Value> = (shared.machine_records().into_values())
+        .filter(|record| here(record, "name"))
+        .collect();
     reads::told(format!(
         "the worker's session in {held} read this machine's cells: {} sessions",
         sessions.len()

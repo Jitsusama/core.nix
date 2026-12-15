@@ -8,7 +8,7 @@ fn summarize(
     them: Option<&str>,
     transcript: &str,
 ) -> Result<String, String> {
-    summarize_as(ask, title, None, them, transcript)
+    summarize_as(ask, HOW_MADE, title, None, them, transcript)
 }
 
 const CALL: &str = "# Transcript\n\n**Joel**, 0:13: Hi there.\n\n\
@@ -80,6 +80,34 @@ fn a_quote_is_the_lines_own_words_with_who_said_it_to_whom_and_when() {
              - Others, to Joel: \"we should move the review to Thursday\" [0:19]\n\
              - Joel, to the others: \"tell the team\" [1:02]"
         )
+    );
+}
+
+#[test]
+fn a_summary_says_how_it_was_made_in_the_words_it_is_given_whatever_its_title_says() {
+    let mut model = Model {
+        picks: "L1",
+        quotes: vec!["we should move the review to Thursday"],
+        verdict: "YES",
+        asked: Vec::new(),
+    };
+    // A title is whoever sent the invite's to write, the larger model's line too.
+    let summary = summarize_as(
+        &mut |p, _| Ok(model.ask(p)),
+        HOW_MADE_BY_THE_SMALLER,
+        HOW_MADE,
+        None,
+        None,
+        CALL,
+    )
+    .unwrap();
+    assert_eq!(
+        summary,
+        format!(
+            "# {HOW_MADE}\n\n{HOW_MADE_BY_THE_SMALLER}\n\n\
+             - Others, to Joel: \"we should move the review to Thursday\" [0:19]"
+        ),
+        "a summary the smaller model made reads as the larger one's"
     );
 }
 
@@ -159,6 +187,7 @@ fn a_call_opening_on_a_named_voice_is_summed_up_with_joel_as_joel() {
     };
     let summary = summarize_as(
         &mut |p, _| Ok(model.ask(p)),
+        HOW_MADE,
         "Review",
         Some("Joel"),
         None,

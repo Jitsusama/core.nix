@@ -23,7 +23,7 @@ use super::super::{
     allowed_before, away, off_home_now, reached, said, television, unanswered, word_for,
 };
 use super::{
-    ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, agent, asked, found, known, plain_id, url,
+    ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, agent, asked, known, listed, url,
 };
 use crate::model::{Device, Network};
 use crate::sources::samsung;
@@ -524,13 +524,7 @@ pub fn act(
     let acted = acted(
         &asking,
         || page(&paging, &at),
-        || {
-            let ids: Vec<&str> = known().filter(|id| plain_id(id)).collect();
-            // About a second on the home network, so no wait is shown for it.
-            found(&ids, Instant::now() + LISTED, |id| {
-                asked(&agent, address, id)
-            })
-        },
+        || listed(context, device, &agent, address),
         |app, sending_act| {
             let doing = match sending_act {
                 Act::Open => "opening",

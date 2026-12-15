@@ -628,6 +628,8 @@
       cp ${../../../tests/lib/Beside.js} Beside.js
       cp ${words} words.json
       cp ${../launcher/Agents.qml} agents-view.txt
+      cp ${../launcher/Code.qml} code-view.txt
+      cp ${../launcher/Quests.qml} quests-view.txt
       cp ${../launcher/Holders.js} Holders.js
       cp ${../launcher/SessionRow.js} SessionRow.js
       cp ${../launcher/Shows.js} Shows.js

@@ -52,23 +52,35 @@ onLinux {
   # model's command inside it: the VM test of a call shows what that
   # program does around a stand-in, and this that the service runs the
   # model through it. Read as the program's name in the store, which is
-  # made of its every word, so nothing of the model is fetched.
+  # made of its every word, so nothing of the model is fetched. The
+  # smaller model's program follows it, as the daemon takes the two,
+  # and is barred-smaller.nix's around that model's command, which the
+  # VM test of calls summed up runs around a stand-in; it ends where
+  # it's named no cache folder, and a load lets go of whatever else
+  # its folder holds, so the service must name each model its own.
   the-model-is-run-held-to-its-bar =
     let
       xps = bareNixos [
         self.nixosModules.graphical
         self.nixosModules.dell-xps-14-da14260
       ];
-      given = toString (account xps).systemd.user.services.call-transcripts.Service.ExecStart;
-      barred =
-        pkgs.callPackage ./barred.nix { }
-          "${pkgs.callPackage ../dictation/package.nix { }}/bin/call-transcripts ask ${
-            pkgs.callPackage ./summarizer.nix { }
-          }";
+      service = (account xps).systemd.user.services.call-transcripts.Service;
+      given = toString service.ExecStart;
+      asks =
+        model:
+        "${
+          pkgs.callPackage ../dictation/package.nix { }
+        }/bin/call-transcripts ask ${pkgs.callPackage model { }}";
+      barred = pkgs.callPackage ./barred.nix { } (asks ./summarizer.nix);
+      smaller = pkgs.callPackage ./barred-smaller.nix { } (asks ./summarizer-smaller.nix);
     in
     holds "the-model-is-run-held-to-its-bar"
-      "The XPS 14's call-transcripts isn't given barred.nix's program around the model's command."
-      (lib.hasInfix (builtins.unsafeDiscardStringContext "${barred}") given);
+      "The XPS 14's call-transcripts isn't given barred.nix's program around the larger model's command and then barred-smaller.nix's around the smaller's, or doesn't name each a cache folder of its own."
+      (
+        lib.hasInfix (builtins.unsafeDiscardStringContext "${barred} ${smaller} ") given
+        && lib.elem "SUMMARIZER_CACHE=%C/call-transcripts/gemma" service.Environment
+        && lib.elem "SUMMARIZER_SMALLER_CACHE=%C/call-transcripts/gemma-smaller" service.Environment
+      );
 
   # How the shell says each call written down, when it was and for how
   # long, its drawer's words set from the markdown they're written in, and

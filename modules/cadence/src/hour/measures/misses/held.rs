@@ -465,6 +465,26 @@ mod tests {
         }
     }
 
+    // On 15 December nobody was told the machines' sampler had stopped.
+    // An hour that couldn't read spend-watch's collection made no
+    // measure of the machines' list, so its key was in neither list of
+    // those that hold a miss, and a miss whose check names it was told
+    // fixed for good. The hour makes the measure, unjudged, and the key
+    // holds (round 000541, F1, F14, F20).
+    #[test]
+    fn an_hour_that_cannot_read_the_collection_holds_a_miss_on_the_machines_list() {
+        let listed = crate::hour::measures::listed::listed(None, None, 0, "WCJQSG");
+        let hour: Vec<Measure> = listed.into_iter().collect();
+        let mut holds = judging(&hour);
+        holds.retain(|(key, _)| key == crate::hour::measures::listed::KEY);
+        assert_eq!(
+            holds,
+            [("machines-list-stale".to_owned(), "can't judge it yet")],
+            "an hour that couldn't read spend-watch's collection doesn't hold a miss whose \
+             check names the machines' list"
+        );
+    }
+
     #[test]
     fn only_a_key_with_a_hyphen_named_whole_holds_a_miss_and_an_open_one_once() {
         let words = miss(

@@ -621,6 +621,67 @@ fn a_key_typed_to_a_session_that_ended_and_is_shown_still_is_said_to_go_nowhere(
     notes(&opened, &["nothing sent", ended, "asking for it again"]);
 }
 
+/// What the line says of anything sent to the rooms once ended.
+const UNSENT: [&str; 3] = [
+    "nothing sent",
+    "Rooms Link to Rooms ended",
+    ":b 2 asks for it again",
+];
+
+// A put or a paste over a session that ended went to a join that
+// was gone, a picture to its machine for nothing to read it: no
+// clipboard is read for it, and what one held for it goes nowhere.
+#[test]
+fn a_put_or_a_paste_over_a_session_that_ended_goes_nowhere_and_is_said() {
+    let mut opened = left_on_the_rooms();
+    // Its session ran on another machine, and this window runs at
+    // a desk whose clipboard it reads.
+    let mut rooms = turned("ROOMS1", "Rooms Link to Rooms", "moving", 20);
+    rooms["machine"] = json!("kestrel");
+    node_says(&mut opened, &[rooms]);
+    opened.window.clipboard.here = crossing::here::Here::named("wren");
+    opened.window.clipboard.with = Some("reads-it");
+    opened.type_in("p");
+    notes(&opened, &UNSENT);
+    opened.window.modes.note = None;
+    opened.type_in("i");
+    opened.press(KeyCode::Char('v'), KeyModifiers::CONTROL);
+    notes(&opened, &UNSENT);
+    let read = opened.copied.try_iter().count();
+    assert_eq!(read, 0, "a clipboard was read for it");
+    // What one held for it, asked before its end, is put nowhere.
+    let picture = clipboard::Held::Picture {
+        ends: "png",
+        bytes: b"\x89PNG".to_vec(),
+    };
+    for held in [clipboard::Held::Words("stray\n".to_owned()), picture] {
+        opened.window.modes.note = None;
+        let address = "ROOMS1".to_owned();
+        let held = Ok(held);
+        let read = Told::Pasted(clipboard::Read { address, held });
+        opened.window.hear(read).expect("it hears");
+        notes(&opened, &UNSENT);
+    }
+    let sent = opened.sent.try_iter().count();
+    assert_eq!(sent, 0, "a picture was sent to its machine");
+}
+
+// And what he types over that session's own record went to the
+// same join: it is said as over the session's screen.
+#[test]
+fn a_key_typed_over_the_record_of_a_session_that_ended_is_said_to_go_nowhere() {
+    let mut opened = left_on_the_rooms();
+    let record = "echo all said in $1; sleep 30";
+    opened.window.recorded.program = ["sh", "-c", record, "sh"].map(str::to_owned).to_vec();
+    runs(&mut opened, "Record");
+    let (_, ended) = opened.until("all said in");
+    assert_eq!(ended, None, "the record ended the window");
+    let sent = vec![Does::Send(b"this\n".to_vec())];
+    let rest = opened.window.recording(sent);
+    assert_eq!(rest, [], "what was sent went on");
+    notes(&opened, &UNSENT);
+}
+
 // Return on its row in a list asks for it as its number does, and
 // so does an ask from outside, which is told that it is opening:
 // told that it was shown, its caller took a session that ended

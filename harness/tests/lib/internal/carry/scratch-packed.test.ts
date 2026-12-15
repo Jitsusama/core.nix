@@ -60,6 +60,7 @@ describe("the archive a carry packs of its quest's scratch", () => {
 			files: 2,
 			bytes: 18,
 			stayed: [],
+			stayedNeeded: 0,
 		});
 		expect(heldIn(join(at.into, NAME))).toEqual({
 			labs: "/",
@@ -146,7 +147,13 @@ describe("the archive a carry packs of its quest's scratch", () => {
 
 		expect(
 			await packed(at, { taken: [join(at.scratch, "trees", "mine")] }),
-		).toEqual({ file: NAME, files: 2, bytes: 4, stayed: [] });
+		).toEqual({
+			file: NAME,
+			files: 2,
+			bytes: 4,
+			stayed: [],
+			stayedNeeded: 0,
+		});
 		expect(heldIn(join(at.into, NAME))).toEqual({
 			"notes.md": "x\n",
 			trees: "/",
@@ -166,6 +173,28 @@ describe("the archive a carry packs of its quest's scratch", () => {
 				{ path: "arrivals", why: "a name the harness keeps" },
 				{ path: "outside-writes.jsonl/", why: "a name the harness keeps" },
 			],
+		});
+	});
+
+	it("counts as needed a plain file named as build output or the temporary folder is, and what has one of the harness's names", async () => {
+		const at = places();
+		wrote(at.scratch, "arrivals", "mine\n");
+		wrote(at.scratch, "labs/result-1.json", "{}\n");
+		wrote(at.scratch, "labs/target", "hosts\n");
+		wrote(at.scratch, "tmp", "a file\n");
+		wrote(at.scratch, "labs/node_modules/a/index.js");
+		symlinkSync("/nowhere/built", join(at.scratch, "labs/result"));
+
+		expect(await packed(at)).toMatchObject({
+			stayed: [
+				{ path: "arrivals", why: "a name the harness keeps", needed: true },
+				{ path: "labs/result-1.json", why: "build output", needed: true },
+				{ path: "labs/target", why: "build output", needed: true },
+				{ path: "tmp", why: "the quest's temporary folder", needed: true },
+				{ path: "labs/node_modules/", why: "build output", needed: false },
+				{ path: "labs/result", why: "build output", needed: false },
+			],
+			stayedNeeded: 4,
 		});
 	});
 
@@ -212,7 +241,7 @@ describe("the archive a carry packs of its quest's scratch", () => {
 		wrote(at.scratch, ".a\npi-carry: b");
 
 		expect((await packed(at))?.stayed).toEqual([
-			{ path: ".a\\x0api-carry: b", why: "a hidden name" },
+			{ path: ".a\\x0api-carry: b", why: "a hidden name", needed: true },
 		]);
 	});
 
@@ -259,9 +288,10 @@ describe("the archive a carry packs of its quest's scratch", () => {
 			files: 2,
 			bytes: 2010,
 			stayed: [
-				{ path: "huge.bin", why: "larger than 4096 bytes" },
-				{ path: "large.bin", why: "past 5120 bytes in all" },
+				{ path: "huge.bin", why: "larger than 4096 bytes", needed: true },
+				{ path: "large.bin", why: "past 5120 bytes in all", needed: true },
 			],
+			stayedNeeded: 2,
 		});
 		expect(Object.keys(heldIn(join(at.into, NAME)))).toEqual([
 			"mid.bin",
@@ -303,8 +333,14 @@ describe("the archive a carry packs of its quest's scratch", () => {
 		expect(said?.stayed[0]).toEqual({
 			path: ".hidden-00",
 			why: "a hidden name",
+			needed: true,
 		});
-		expect(said).toMatchObject({ files: 0, bytes: 0, more: 6 });
+		expect(said).toMatchObject({
+			files: 0,
+			bytes: 0,
+			more: 6,
+			stayedNeeded: 70,
+		});
 		expect(heldIn(join(at.into, NAME))).toEqual({});
 	});
 

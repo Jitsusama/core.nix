@@ -16,6 +16,7 @@ use super::act::{ASK, PRESSED};
 use super::words::Words;
 use super::{Control, Kind, POWER, Place, away, places};
 use crate::model::{Device, Network, Offline, ScreenApp};
+use crate::television::apps::plain_id;
 
 /// The place Home's rows are in, as the launcher watches it.
 pub const PLACE: &str = "home";
@@ -410,12 +411,16 @@ fn apps_side(
 /// by Return. It's a kind of its own, `app`, since it's a thing opened
 /// or closed, not a control's value, and the launcher makes its acts its
 /// verbs. Its note is its device alone, as a key's is, and it's found by
-/// its device's name too.
+/// its device's name too. An app whose id the act refuses (`plain_id`)
+/// gets no row, since every act on it would come back refused; net's
+/// own looks ask only plain ids, so only a record written by hand holds
+/// one.
 fn app_rows(place: &Place, apps: &[ScreenApp], now: Option<&str>, words: &Words) -> Vec<Value> {
     if !place.answering {
         return Vec::new();
     }
     apps.iter()
+        .filter(|app| plain_id(&app.id))
         .map(|app| {
             let on_screen = now == Some(app.id.as_str());
             let asked = |verb: &str, act: &str| {

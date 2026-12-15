@@ -250,7 +250,7 @@ onLinux {
         FONTCONFIG_FILE = noFonts;
       };
   # The cold probe (cold-test.py), from the proposal he couldn't read on
-  # 15 December 2026: what the cold read's three readers are each given
+  # 15 December 2026: what the cold read's readers are each given
   # comes from the page as drawn, never from its builder, so the test
   # holds the first screen's words at a desk's window and a phone's, to
   # the line its foot cuts through, the headings alone, the whole page

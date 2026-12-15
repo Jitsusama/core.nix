@@ -85,9 +85,10 @@ pub(super) enum Unasked {
     /// The pause folder's lock couldn't be opened or asked for, and
     /// why: nothing was sent.
     Shut(String),
-    /// The machine couldn't be noted as asked, so nothing was sent,
-    /// and why.
-    Unsent(String),
+    /// The machine couldn't be noted as asked, so nothing was sent:
+    /// why, and whether the record named it as asked before this,
+    /// read under the lock.
+    Unsent(String, bool),
 }
 
 /// How a machine that was asked the stop took it.
@@ -104,6 +105,11 @@ pub(super) struct Asked {
     /// names a step that failed: it answered that it holds it, and
     /// only noting that failed ([`UNNOTED`]).
     pub landed: bool,
+    /// Whether the press's record named the machine as asked before
+    /// this ask, read under the lock ahead of it. The note after
+    /// goes by the same read, so the machine's line and the record
+    /// agree on it.
+    pub before: bool,
 }
 
 /// Why how a machine took the stop wasn't noted once it answered.
@@ -171,6 +177,7 @@ pub(super) fn asked(
         fell,
         unsure,
         landed,
+        before: begun.was_asked,
     })
 }
 
@@ -216,9 +223,10 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
             sent,
             was_asked,
         }),
-        Err(why) => Err(Unasked::Unsent(format!(
-            "couldn't note that it is asked, so it wasn't asked to stop: {why}"
-        ))),
+        Err(why) => {
+            let why = format!("couldn't note that it is asked, so it wasn't asked to stop: {why}");
+            Err(Unasked::Unsent(why, was_asked))
+        }
     }
 }
 
@@ -328,9 +336,12 @@ fn named_asked(paused: &Value, machine: &Reached) -> bool {
 /// Whether the press's record of the stop on everything kept under
 /// `name` beneath `state` names `machine` as asked already, so that
 /// it may hold the stop from an ask before, whatever the next comes
-/// to. Read with no lock, for a line's words alone. The record errs
-/// toward naming a machine: it names one as asked ahead of each ask,
-/// and keeps it so where the note after took no write.
+/// to. Read with no lock, for the words of a line whose ask never
+/// had it, the lock not to be opened: an ask that had the lock says
+/// this itself, from its read under it ([`Asked::before`],
+/// [`Unasked::Unsent`]). The record errs toward naming a machine: it
+/// names one as asked ahead of each ask, and keeps it so where the
+/// note after couldn't be made.
 pub(super) fn asked_before(state: &Path, name: &str, machine: &Reached) -> bool {
     both::standing(state, name).is_some_and(|stop| named_asked(&stop.paused, machine))
 }

@@ -41,6 +41,21 @@ function left(): string {
 	return scratch;
 }
 
+/** What a done file says stayed where {@link left}'s scratch was packed. */
+const HIDDEN = {
+	stayed: [{ path: ".env", why: "a hidden name", needed: true }],
+};
+
+/** What an arrival is told of {@link left}'s scratch, laid whole. */
+const LAID = {
+	laid: true,
+	files: 1,
+	bytes: 4,
+	stayed: [],
+	stayedNeeded: 1,
+	packed: HIDDEN,
+};
+
 /** What the done file in `from` says, as it was written. */
 const doneIn = (from: string) =>
 	JSON.parse(readFileSync(doneFileOf(from, SESSION), "utf8"));
@@ -66,7 +81,8 @@ describe("a quest's scratch, going with a carried session", () => {
 			file: ARCHIVE,
 			files: 1,
 			bytes: 4,
-			stayed: [{ path: ".env", why: "a hidden name" }],
+			stayed: [{ path: ".env", why: "a hidden name", needed: true }],
+			stayedNeeded: 1,
 		});
 		expect(heldIn(join(from, ARCHIVE))).toEqual({
 			labs: "/",
@@ -93,7 +109,7 @@ describe("a quest's scratch, going with a carried session", () => {
 		const { whole, told } = await arriving(from);
 
 		expect(whole, "the arrival ended whole").toBe(true);
-		expect(told).toEqual([{ laid: true, files: 1, bytes: 4, stayed: [] }]);
+		expect(told).toEqual([LAID]);
 		expect(readFileSync(join(scratchOf(from), "labs", "out.txt"), "utf8")).toBe(
 			"ran\n",
 		);
@@ -111,7 +127,7 @@ describe("a quest's scratch, going with a carried session", () => {
 		const { whole, told } = await arriving(from, clock);
 
 		expect(whole, "the arrival ended whole").toBe(true);
-		expect(told).toEqual([{ laid: true, files: 1, bytes: 4, stayed: [] }]);
+		expect(told).toEqual([LAID]);
 	});
 
 	it("is waited for as its done file sizes it, then told as not laid, the arrival still whole, where the archive never comes", async () => {
@@ -135,7 +151,11 @@ describe("a quest's scratch, going with a carried session", () => {
 				laid: false,
 				files: 0,
 				bytes: 0,
-				stayed: [{ path: ARCHIVE, why: "the archive isn't here" }],
+				stayed: [
+					{ path: ARCHIVE, why: "the archive isn't here", needed: true },
+				],
+				stayedNeeded: 2,
+				packed: HIDDEN,
 			},
 		]);
 	});
@@ -153,5 +173,179 @@ describe("a quest's scratch, going with a carried session", () => {
 		);
 		expect((await arriving(from)).told).toEqual([]);
 		expect(existsSync(join(scratchOf(from), "labs")), "laid").toBe(false);
+	});
+});
+
+/** Writes `scratch` over what the done file in `from` says of its own. */
+function saysOfScratch(from: string, scratch: Record<string, unknown>): void {
+	const done = doneIn(from);
+	writeFileSync(
+		doneFileOf(from, SESSION),
+		JSON.stringify({ ...done, scratch: { ...done.scratch, ...scratch } }),
+	);
+}
+
+/** What `laid` says stayed where its scratch was packed. */
+const packedIn = (laid: unknown) =>
+	(laid as { packed?: { stayed: unknown[]; more?: number } } | undefined)
+		?.packed;
+
+describe("what stayed where a scratch was packed, in its arrival's word", () => {
+	it("is said on as its done file names it, and its needed are counted with those that stayed here", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+
+		const { told } = await arriving(from);
+
+		expect(told).toEqual([LAID]);
+	});
+
+	it("counts the archive that never came with what its packing left", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		rmSync(join(from, ARCHIVE));
+
+		const { told } = await arriving(from);
+
+		expect(told).toHaveLength(1);
+		expect(told[0]).toMatchObject({
+			laid: false,
+			stayed: [{ path: ARCHIVE, why: "the archive isn't here", needed: true }],
+			stayedNeeded: 2,
+		});
+	});
+
+	// A harness from before this wrote a done file that says of none
+	// whether it is needed: none is taken as lost for nothing.
+	it("counts as needed each a done file names without saying, and those it only counts", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		saysOfScratch(from, {
+			stayed: [{ path: "tmp/", why: "the quest's temporary folder" }],
+			more: 3,
+			stayedNeeded: undefined,
+		});
+
+		const { told } = await arriving(from);
+
+		expect(told[0]).toMatchObject({
+			stayedNeeded: 4,
+			packed: {
+				stayed: [
+					{ path: "tmp/", why: "the quest's temporary folder", needed: true },
+				],
+				more: 3,
+			},
+		});
+	});
+
+	it("counts no fewer needed than a done file names as needed, whatever count it says", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		saysOfScratch(from, { stayedNeeded: 0 });
+
+		const { told } = await arriving(from);
+
+		expect(told[0]).toMatchObject({ stayedNeeded: 1 });
+	});
+
+	it("counts needed each a done file names as needed or out of shape, past the sixty-four and beside a count of its own", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		saysOfScratch(from, {
+			stayed: [
+				"no record",
+				{ path: "a why that is no text", why: 5 },
+				...Array.from({ length: 70 }, (_, at) => ({
+					path: `m-${String(at).padStart(2, "0")}`,
+					why: "a link",
+					needed: true,
+				})),
+			],
+			stayedNeeded: 1,
+		});
+
+		const { told } = await arriving(from);
+
+		expect(told[0]).toMatchObject({ stayedNeeded: 72 });
+	});
+
+	it("says on a name its packing wrote as codes as it is written there", async () => {
+		const scratch = left();
+		wrote(scratch, ".a\nb\\c", "odd\n");
+		const { from } = await carried(undefined, { scratch });
+		const packed = doneIn(from).scratch.stayed;
+
+		const { told } = await arriving(from);
+
+		expect(packed).toContainEqual({
+			path: ".a\\x0ab\\\\c",
+			why: "a hidden name",
+			needed: true,
+		});
+		expect(packedIn(told[0])?.stayed).toEqual(packed);
+	});
+
+	// A done file lies where a fenced command can write one.
+	it("takes a done file's word only as far as it is in shape: sixty-four names, each cut and on one line, the rest counted needed", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		const odd = [
+			"no record",
+			{ path: 5, why: "a path that is no text" },
+			{
+				path: `odd\n${"p".repeat(2000)}`,
+				why: `why\nforged ${"y".repeat(300)}`,
+			},
+			{ path: "built/", why: "build output", needed: false },
+		];
+		const many = Array.from({ length: 70 }, (_, at) => ({
+			path: `m-${String(at).padStart(2, "0")}`,
+			why: "a link",
+			needed: true,
+		}));
+		saysOfScratch(from, {
+			stayed: [...odd, ...many],
+			more: "many",
+			stayedNeeded: -4,
+		});
+
+		const { told } = await arriving(from);
+		const packed = packedIn(told[0]);
+
+		expect(packed?.stayed).toHaveLength(64);
+		expect(packed?.stayed.slice(0, 3)).toEqual([
+			{
+				path: `odd\\x0a${"p".repeat(1599)}...`,
+				why: `why forged ${"y".repeat(109)}...`,
+				needed: true,
+			},
+			{ path: "built/", why: "build output", needed: false },
+			{ path: "m-00", why: "a link", needed: true },
+		]);
+		// Two out of shape and eight past the sixty-four are counted, and
+		// all but the one named as not needed are needed.
+		expect(packed).toHaveProperty("more", 10);
+		expect(told[0]).toMatchObject({ stayedNeeded: 73 });
+	});
+
+	it("holds the names it says on to 24 KiB as they are written", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		saysOfScratch(from, {
+			stayed: Array.from({ length: 64 }, (_, at) => ({
+				path: `${"\u0001".repeat(198)}${String(at).padStart(2, "0")}`,
+				why: "a hidden name",
+				needed: true,
+			})),
+			stayedNeeded: 64,
+		});
+
+		const { told } = await arriving(from);
+		const packed = packedIn(told[0]);
+
+		expect(
+			Buffer.byteLength(JSON.stringify(packed?.stayed ?? null)),
+			"the bytes its names take",
+		).toBeLessThanOrEqual(24 * 1024);
+		expect(packed?.stayed.length ?? 0, "names said on").toBeGreaterThan(8);
+		expect(
+			(packed?.stayed.length ?? 0) + (packed?.more ?? 0),
+			"named and counted",
+		).toBe(64);
+		expect(told[0]).toMatchObject({ stayedNeeded: 64 });
 	});
 });

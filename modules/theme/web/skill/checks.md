@@ -280,10 +280,11 @@ through axe-core and its own console.
    judge). [Keys and Access](#keys-and-access) has the rest of the walk.
 3. **The cold read**, for a page to read; an interface has none. Run
    `cold.js` after `seen.js` at 1440 by 900 and 390 by 844, lay out the
-   three folders, and start the three readers and then the judge on the
-   words in `cold-read.md`, unchanged. The judge answers PASS and every
-   list a reader made is answered in the page's `cold-record.md`, or the
-   page isn't shown; a fail goes back to `message.md`, never to the word
+   five folders, and start the five readers and then the judge on the
+   words in `cold-read.md`, unchanged. The judge answers PASS, the
+   lists its readers made are answered in the page's `cold-record.md`,
+   and a first screen or heading an answer changed passes its re-read,
+   or the page isn't shown; a fail goes back to `message.md`, never to the word
    a reader tripped on, and the same words aren't read twice. A page
    whose stamp the record doesn't hold as passed is read again by new
    readers (`cold-read.md`, What Passes, says which changes keep a

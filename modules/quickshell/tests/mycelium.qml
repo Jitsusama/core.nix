@@ -69,21 +69,11 @@ QtObject {
         Expect.same("every collection a place of the launcher's is held by, each once",
             Mycelium.lenders().slice().sort(),
             ["asked", "code", "jobs", "quests", "receptors", "spend"]);
-        // Rows made lines for want of the launcher's own, by place and key: those it now
-        // holds a row for are named by place, and a place with none is left out.
-        const wanting = {
-            health: { budgets: { ours: "plan" }, spec: { ours: "spec" } },
-            "cell/TIDE01": { quest: { ours: "quest" } },
-            mycelium: {}
-        };
-        Expect.same("the rows whose own has come since, by place, and no place with none",
-            [Mycelium.came(wanting, one => one.ours === "spec" ? null : one.ours),
-                Mycelium.came(wanting, () => null), Mycelium.came({}, () => true)],
-            [[["health", ["budgets"]], ["cell/TIDE01", ["quest"]]], [], []]);
-        // Rows served no act that hold only what Agents lists under them, each kept with
-        // whether it was made a line: those whose making no longer says what is under
-        // them are named by place, one still said rightly left as it is, and one its
-        // place serves no more named with them, to be forgotten.
+        // Rows whose step holds only what the launcher has for them, each kept with
+        // whether it was made a line, as one served no act that holds what Agents lists
+        // under it and one that stands on the launcher's own row: those whose making no
+        // longer says what they hold are named by place, one still said rightly left as it
+        // is, and one its place serves no more named with them, to be forgotten.
         const bare = {
             "networks/rest": { moorings: { line: true, under: 0 }, pilings: { line: true,
                     under: 2 }, slipway: { line: false, under: 0 }, jetty: { line: false,

@@ -91,6 +91,7 @@ mod held_before;
 mod held_here;
 mod kept_told;
 mod line_kept;
+mod link_fared;
 pub use kept_told::AfterBoot;
 mod made_again;
 mod made_said;
@@ -205,6 +206,7 @@ use start_refused::{
 mod starts;
 mod starts_of;
 mod stops;
+mod stops_starts;
 mod stuck;
 mod team;
 pub(crate) mod tie;
@@ -620,18 +622,6 @@ fn ticking(period: Duration) -> tokio::time::Interval {
     every
 }
 
-/// Says how the read of the messages the store held at start `ended`
-/// where it failed, and that each ask from then on reads the part of
-/// them the node held by then, as the asks that waited for it do.
-fn read_ended(ended: &Result<(), tokio::task::JoinError>) {
-    if let Err(error) = ended {
-        said!(
-            "the messages the store holds couldn't all be read, so what asks of them from \
-             here on reads the part that was: {error}"
-        );
-    }
-}
-
 /// Takes each client of the node's socket, and each worker of its worker
 /// socket where it serves one, serving each in a task of its own, apart
 /// from the node's loop, so a step of the loop that waits keeps none in
@@ -659,7 +649,7 @@ async fn take_clients<S: Store>(
     let read = shared.at_start.begin();
     let node = shared.clone();
     tokio::spawn(async move {
-        read_ended(&reading.await);
+        before_read::read_ended(&reading.await);
         // Let go here, however the read ended, so no ask waits on.
         drop(read);
         node.builds.taking.notify_one();
@@ -2993,6 +2983,7 @@ where
     let sent = redial_standing(&given.book, &given.providers, &store, &to_dial);
     let eases = given.eases.clone();
     let eases_onto = given.eases_onto.clone();
+    let looking = given.state.join("stops-and-starts");
     let rests = given.rests;
     // Asked before any task is spawned, so a store that can't tell its
     // changes leaves nothing running.
@@ -3014,6 +3005,7 @@ where
     let saying_unread = tokio::spawn(shared.clone().say_unread());
     let indexing = tokio::spawn(shared.clone().index_hyphae());
     let judging_twice = tokio::spawn(shared.clone().judge_on_twice());
+    let looking = tokio::spawn(shared.clone().looks_to_stop_and_start(looking));
     // Before a link takes a room's asks, so one that links while the
     // person's stop of agents' starts stands is stopped as it links.
     shared.machines_watched();
@@ -3188,6 +3180,7 @@ where
     saying_unread.abort();
     indexing.abort();
     judging_twice.abort();
+    looking.abort();
     shared.machines_stopped.unwatched();
     // Neither the easing, the resting of links, the keeping of
     // receptors nor the tidying of messages outlives the node.
@@ -7049,6 +7042,9 @@ struct Shared<S> {
     /// This machine's own health, as its health daemon last said it, which
     /// each measure and each link it keeps carries (`own_health`).
     health: own_health::Slot,
+    /// When it last looked at what it would stop or start, where it
+    /// looks, which each measure says (`stops_starts`).
+    stops_starts: stops_starts::Slot,
     /// The records its watches read, built once for each change and shared
     /// by every connection's.
     built: Arc<daemon::Built>,
@@ -7566,7 +7562,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             arrangements::KIND => return Some(self.arrangements.records()),
             cell::KIND => return Some(self.cell_records()),
             "session" => return Some(self.session_records()),
-            "machine" => Some(self.machine_records()),
+            "machine" => Some(self.machines_served()),
             "message" => return Some(self.message_records()),
             team::KIND => Some(self.teams_told(&self.telling()).as_ref().clone()),
             unanswered::KIND => Some(self.unanswered_records()),
@@ -10418,7 +10414,7 @@ impl<S: Store> Shared<S> {
             holders: Arc::new(fences::Holds::beside(&carries, &hello.realm)),
             // Beside the carries too, its realm's own in the machine's state.
             formed: Arc::new(Formed::beside(&carries, &hello.realm)),
-            biddings: Arc::new(bidding::Biddings::beside(&carries, &hello.realm)),
+            biddings: bidding::kept_beside(&carries, &hello.realm, &asks),
             arrangements: Arc::new(arrangements::Arrangements::beside(&carries, &hello.realm)),
             let_gone: Arc::default(),
             // Beside the carries too, as `mycelium timings` reads them.
@@ -10529,6 +10525,7 @@ impl<S: Store> Shared<S> {
             measured: Arc::default(),
             saturation: Arc::default(),
             health: keep_own_health(health),
+            stops_starts: stops_starts::Slot::default(),
             built: Arc::default(),
             receptors: held,
             stimuli,
@@ -13099,27 +13096,22 @@ impl<S: Store> Shared<S> {
             .records(jiff::Timestamp::now().as_second(), &purposes)
     }
 
-    /// Every machine of the realm as the daemon interface holds it, each
-    /// saying whether it is this one, and this one whether its boot's
-    /// first look is over ([`Self::first_look_over`]).
+    /// Every machine of the realm as the node holds it, each saying
+    /// whether it is this one, and this one whether its boot's first
+    /// look is over ([`Self::lays_own_word`]). The `machine` kind is
+    /// served with more laid on each ([`Self::machines_served`]).
     fn machine_records(&self) -> BTreeMap<String, serde_json::Value> {
         let kind = "machine";
         self.known_machines()
             .into_iter()
             .map(|machine| {
                 let heard = millis_at(&machine.measured_at);
-                let name = machine.name.clone();
                 let mut fields = json_of(&machine);
                 if let Some(fields) = fields.as_object_mut() {
-                    let here = name == self.machine;
-                    fields.insert("here".to_owned(), here.into());
-                    if here {
-                        let over = self.first_look_over();
-                        fields.insert("first_look_over".to_owned(), over.into());
-                    }
+                    self.lays_own_word(&machine.name, fields);
                 }
-                let record = daemon::record(kind, &name, heard, fields);
-                (daemon::key(kind, &name), record)
+                let record = daemon::record(kind, &machine.name, heard, fields);
+                (daemon::key(kind, &machine.name), record)
             })
             .collect()
     }
@@ -13868,6 +13860,7 @@ impl<S: Store> Shared<S> {
         // Whether the person is at it, where the node is told the
         // file that says: a room reads none of this machine's files.
         here.here_mark = (self.here_mark.as_deref()).and_then(facts::HereMark::read);
+        here.stops_and_starts = self.stops_starts.said();
         here
     }
 
@@ -27403,6 +27396,8 @@ mod tests {
     mod kept_twice;
     // And when a boot's first look at them is over.
     mod first_look;
+    // And how its link with each other machine fared, by its record.
+    mod link_fared;
     // And the holds it stood in before, said there once it is back.
     mod held_before;
     // And its row where no presence of it outlasted the boot.

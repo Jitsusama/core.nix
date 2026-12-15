@@ -44,6 +44,7 @@ import {
 	type Bounds,
 	isHarnessOwn,
 	isKeptAs,
+	isMadeAgain,
 	type Stayed,
 	type StayedSaid,
 	saidOf,
@@ -273,7 +274,11 @@ async function walked(
 		staysByName(entry.name, under === "") ??
 		(await staysAs(entry, at, path, bounds));
 	if (typeof why === "string") {
-		walk.stayed.push({ path: named(path, entry), why });
+		const made = isMadeAgain(
+			why,
+			entry.isDirectory() || entry.isSymbolicLink(),
+		);
+		walk.stayed.push({ path: named(path, entry), why, needed: !made });
 		return true;
 	}
 	if (walk.own.length >= walk.room) return false;
