@@ -98,11 +98,11 @@ helpers:
   no word of leaving, is ended by its hold's end as before, a session
   is taken to have spoken no later than its hold ended, and a
   claimed session is read one way in one look.
-- `rouse.rs`: a worker machine's parked session woken by its node for a line
-  that lands. Only a line that gives it a turn as its sender would
-  judge at home, only through the wake of the hold the node's own mark
-  names, six a minute with the rest owed, the one owed longest
-  first, and a line that landed before it parked as one after,
+- `rouse.rs`: a worker machine's parked session woken by its node for
+  a line that lands. Only a line that gives it a turn as its sender
+  would judge at home, only through the wake of the hold the node's
+  own mark names, six a minute with the rest owed, the one owed
+  longest first, and a line that landed before it parked as one after,
   unless it ran on long enough since to have taken it.
 - `rouse_home.rs`: that session woken for what one at home is. A
   pivot that reaches it wakes it, and so does a question to a
