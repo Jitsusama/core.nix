@@ -150,6 +150,14 @@ fn the_answer_declares_each_control_and_gives_the_figures_in_the_records_shape()
         answer["devices"][1]["figures"]["power"], "on",
         "the TV's power isn't among its figures"
     );
+    assert_eq!(
+        (&thermostat["network"], &answer["devices"][1]["network"]),
+        (
+            &json!("net devices 'thermostat 1'"),
+            &json!("net devices 'Living Room'")
+        ),
+        "a place's answer didn't name the line to its entry on the network"
+    );
     let house = places(&network);
     let (place, device) = &house[1];
     assert_eq!(
