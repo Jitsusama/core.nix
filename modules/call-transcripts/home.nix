@@ -97,13 +97,18 @@ let
   summarizer =
     pkgs.callPackage ./barred.nix { }
       "${dictation}/bin/call-transcripts ask ${summarizerModel}";
+  # The smaller model, likewise the one the machine makes room for at
+  # its own socket where it names one.
+  smallerModel =
+    osConfig.jitsusama.call-transcripts.summarizerSmallerModel
+      or (pkgs.callPackage ./summarizer-smaller.nix { });
   # The program turned to where that one's model has no memory to load
   # into, around a smaller model (summarizer-smaller.nix), barred the
   # same way and compiling into a cache folder of its own
   # (barred-smaller.nix says why).
   smaller =
     pkgs.callPackage ./barred-smaller.nix { }
-      "${dictation}/bin/call-transcripts ask ${pkgs.callPackage ./summarizer-smaller.nix { }}";
+      "${dictation}/bin/call-transcripts ask ${smallerModel}";
 in
 {
   imports = [
@@ -194,6 +199,10 @@ in
         # (nixos.nix); on an account whose machine has no such socket the
         # summarizer finds none and asks its own groups.
         "SUMMARIZER_ROOM=/run/summarizer-room.sock"
+        # Where it makes the smaller model's, sized by that model. The
+        # smaller's program is told of a room only by barred-smaller.nix,
+        # which reads this.
+        "SUMMARIZER_SMALLER_ROOM=/run/summarizer-room-smaller.sock"
         "LD_LIBRARY_PATH=${lib.makeLibraryPath [ pkgs.level-zero ]}"
         "OPENVINO_TOKENIZERS_PATH_GENAI=${dictation.openvino-tokenizers}/lib/libopenvino_tokenizers.so"
         "OV_NPU_LOG_LEVEL=LOG_ERROR"

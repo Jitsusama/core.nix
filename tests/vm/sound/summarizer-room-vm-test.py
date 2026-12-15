@@ -27,6 +27,9 @@ SOCKET = "/run/summarizer-room.sock"
 STAMP = "/run/summarizer-room/asked"
 # The stand-in for the model, which summarizer-room.nix names to the machine.
 MODEL = "/var/lib/stand-in-model"
+# Where the machine is asked for the smaller model's room, and that model's stand-in.
+SMALLER_SOCKET = "/run/summarizer-room-smaller.sock"
+SMALLER_MODEL = "/var/lib/stand-in-smaller"
 # The files whose cache fills the machine's memory: on its disk, so reading one fills file cache.
 FILES = "/var/lib/summarizer-room"
 FILLS = ("one", "two", "three", "four", "five")
@@ -39,8 +42,9 @@ GROUPS = "/sys/fs/cgroup"
 FLOORED = f"{GROUPS}/kept.slice"
 # What the making says before each ask, its journal, and whether one runs.
 ASKS = "asks for "
-JOURNAL = "journalctl -b -q -u 'summarizer-room@*' -o cat --no-pager"
-RUNNING = "systemctl list-units --no-legend --state=active,activating 'summarizer-room@*'"
+MAKINGS = ("'summarizer-room@*'", "'summarizer-room-smaller@*'")
+JOURNAL = f"journalctl -b -q -u {' -u '.join(MAKINGS)} -o cat --no-pager"
+RUNNING = f"systemctl list-units --no-legend --state=active,activating {' '.join(MAKINGS)}"
 # How many connections the machine's socket has taken.
 TAKEN = "systemctl show summarizer-room.socket --property=NAccepted --value"
 # More connections than systemd lets a socket take in two seconds before it holds it to a limit.
@@ -78,7 +82,7 @@ class Room:
         """Act on that machine, running the values' programs."""
         self.machine = machine
         self.bash, self.bin, self.python = values["bash"], values["bin"], values["python"]
-        self.model = int(values["model"])
+        self.model, self.smaller = int(values["model"]), int(values["smaller"])
         self.cursor = ""
 
     def free(self) -> int:
@@ -91,13 +95,15 @@ class Room:
         find = f'$1 == "{name}" {{ print $2 }}'
         return int(self.machine.succeed(f"awk {shlex.quote(find)} {group}/{file}"))
 
-    def asking(self, hangs_up_after: int = 0) -> str:
+    def asking(self, hangs_up_after: int = 0, at: str = SOCKET) -> str:
         """Give the command that asks the machine for the room and prints each line it said."""
-        return f"{self.python} -c {shlex.quote(CLIENT)} {SOCKET} {hangs_up_after}"
+        return f"{self.python} -c {shlex.quote(CLIENT)} {at} {hangs_up_after}"
 
-    def asks(self, account: str = "alice", *, hangs_up_after: int = 0) -> list[str]:
+    def asks(
+        self, account: str = "alice", *, hangs_up_after: int = 0, at: str = SOCKET
+    ) -> list[str]:
         """Ask the machine for the room as that account, and give each line it said."""
-        ask = shlex.quote(self.asking(hangs_up_after))
+        ask = shlex.quote(self.asking(hangs_up_after, at))
         return self.machine.succeed(f"su - {account} -c {ask}").splitlines()
 
     def taken(self) -> int:
@@ -169,6 +175,10 @@ def room(machine: BaseMachine, values: dict[str, Any]) -> Room:
     made = Room(machine, values)
     machine.succeed(
         f"mkdir -p {MODEL} {FILES} && {made.bin}/truncate -s {made.model} {MODEL}/model.bin"
+    )
+    machine.succeed(
+        f"mkdir -p {SMALLER_MODEL}"
+        f" && {made.bin}/truncate -s {made.smaller} {SMALLER_MODEL}/model.bin"
     )
     for name, size in [*((name, FILL) for name in FILLS), ("kept", KEPT)]:
         machine.succeed(f"{made.bin}/head -c {size} /dev/zero > {FILES}/{name}")
@@ -253,6 +263,31 @@ def test_a_round_that_asked_is_followed_by_none_for_ten_minutes(room: Room) -> N
     assert len(said) == 1, f"a round was begun within ten minutes of one: {said}"
     assert said[0].startswith("rested a round asked for its room "), said
     assert room.free() < room.model, "cache was given to a round turned back"
+
+
+def test_the_smaller_models_room_is_made_at_its_own_socket_and_rests_the_larger(
+    room: Room,
+) -> None:
+    """The smaller model's socket makes a room of that model's size, and the larger's rests.
+
+    The two sockets keep one round's time: the machine gives its idle cache once in ten
+    minutes, whichever model the round was for.
+    """
+    room.emptied()
+    room.fills(*FILLS)
+    free = room.free()
+    assert free < room.smaller, f"the machine is free enough with its memory filled: {free}"
+    said = room.asks(at=SMALLER_SOCKET)
+    assert said[-1] == "made", said
+    assert room.free() >= room.smaller, f"the room said made isn't free: {room.free()}"
+    sized = re.search(r"the summarizer makes its room of (\d+) MiB", room.said())
+    assert sized, f"the making didn't say the room it makes: {room.said()}"
+    assert int(sized[1]) * MIB == room.smaller + GIB, (
+        f"the smaller's socket made a room of {sized[1]} MiB, not its own model's"
+    )
+    after = room.asks()
+    assert len(after) == 1, f"the larger's round was begun within ten minutes of one: {after}"
+    assert after[0].startswith("rested a round asked for its room "), after
 
 
 def test_the_asking_ends_when_whoever_asked_hangs_up(room: Room) -> None:

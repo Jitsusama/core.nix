@@ -6,8 +6,9 @@
 # ask the tree's root for cache at all; that the cache of a group under
 # a floor stays while the rest is given; that nothing is asked where no
 # floor leaves enough; that a round is followed by none for ten
-# minutes; that the asking ends when whoever asked hangs up; and that an
-# account outside the administrators can't ask. A VM can't run the
+# minutes, at the smaller model's socket or the larger's; that the
+# asking ends when whoever asked hangs up; and that an account outside
+# the administrators can't ask. A VM can't run the
 # model, so a folder of one file as large stands in for it, which the
 # tests make on the machine's own disk, with no block written: the
 # making reads only its size. The tests are summarizer-room-vm-test.py,
@@ -21,6 +22,9 @@ let
   # half of the machine's memory, so a machine full of cache is short of
   # the room by more than two asks and of the model by more than one.
   model = 1536 * 1024 * 1024;
+  # The smaller model's: its room is short of the larger's by a step's
+  # half, so the journal's figure tells whose room a socket made.
+  smaller = 1024 * 1024 * 1024;
 in
 import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "summarizer-room";
@@ -36,6 +40,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     jitsusama.call-transcripts.summarizerDevice = "CPU";
     # Where the tests make the stand-in (summarizer-room-vm-test.py's MODEL).
     jitsusama.call-transcripts.summarizerModel = "/var/lib/stand-in-model";
+    jitsusama.call-transcripts.summarizerSmallerModel = "/var/lib/stand-in-smaller";
     virtualisation.memorySize = 4096;
     # Room for the files whose cache fills the machine's memory.
     virtualisation.diskSize = 8192;
@@ -50,7 +55,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   values = pkgs.writeText "summarizer-room-values.json" (
     builtins.toJSON {
       inherit (kernel) series;
-      inherit model;
+      inherit model smaller;
       bin = "${pkgs.coreutils}/bin";
       bash = "${pkgs.bash}/bin/bash";
       python = "${pkgs.python3}/bin/python3";

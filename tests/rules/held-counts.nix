@@ -448,6 +448,11 @@
 # a case with no call on, and the network suite's four checks of where
 # agents' downloads land raise the call's flag around themselves: VM
 # tests' lines rose by 49, and what is held by as many, to 49700.
+# The smaller model's room is made at a socket of its own, and that its
+# unit makes that model's room and keeps one round's time with the
+# larger's is a second socket's unit and a shared file under /run: the
+# room's test gains a case, and reads both units' journals: VM tests'
+# lines rose by 31, and what is held by as many, to 49731.
 # On 15 December a node keeping a rolled session's senses gave each cell
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
@@ -468,7 +473,7 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49700;
+    vm-test-lines = 49731;
   };
   setOn = {
     duplicated-lines = "2026-12-15";
