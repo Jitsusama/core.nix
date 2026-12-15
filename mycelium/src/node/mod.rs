@@ -147,6 +147,8 @@ mod hung_up;
 mod hyphae;
 pub(crate) mod idle;
 mod joins;
+mod kinds;
+pub use kinds::HOLDS;
 mod laying;
 mod looks;
 pub use hub::{
@@ -3003,36 +3005,6 @@ impl<S: Store> Shared<S> {
             .is_ok_and(|standing| standing.made.iter().any(|made| made.machine == machine))
     }
 }
-
-/// The kinds the node holds itself in the daemon interface, which no
-/// served file may take.
-pub const HOLDS: [&str; 25] = [
-    "session",
-    "machine",
-    "message",
-    team::KIND,
-    network::KIND,
-    cell::KIND,
-    unanswered::KIND,
-    words::KIND,
-    EVENT,
-    receptor::KIND,
-    BUILDER,
-    kept::KIND,
-    forage::KIND,
-    murmur::KIND,
-    tie::KIND,
-    formed::KIND,
-    bidding::KIND,
-    arrangements::KIND,
-    ended::KIND,
-    feed::KIND,
-    hub::KIND,
-    woven::KIND,
-    sensing::KIND,
-    hyphae::KIND,
-    ended::every::KIND,
-];
 
 /// The kind of record that is one thing a session did, as its presence's
 /// `events` says it.
