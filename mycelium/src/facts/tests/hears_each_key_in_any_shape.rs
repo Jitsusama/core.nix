@@ -226,20 +226,25 @@ fn a_network_under_the_private_name_or_with_no_yes_or_no_is_left_out_alone() {
         Ok(again),
         "the record said again of {word}, by the library's own reader"
     );
-    let left_out = "what a machine reaches was said as more than 64 networks, each named in 64 \
-                    bytes at most with a yes or a no, which this build doesn't know and reads \
-                    without the rest";
+    let named = "what a machine reaches was said as a network under the name one library \
+                 keeps for a word's own text, which this build doesn't know and reads without it";
+    let left_out = "what a machine reaches was said as a network with no yes or no, which this \
+                    build doesn't know and reads without it";
     assert_eq!(
         told(),
-        [left_out],
-        "the log is told once of what was left out"
+        [named, left_out],
+        "the log is told once of each thing left out, by what it was"
     );
     for (reader, kept) in kept_by_each("reached", "7") {
         assert_eq!(kept, Value::Null, "a count read from {reader}");
     }
     let no_map = "what a machine reaches was said as a number, which this build doesn't know \
                   and reads as none said";
-    assert_eq!(told(), [left_out, no_map], "and once of what is no map");
+    assert_eq!(
+        told(),
+        [named, left_out, no_map],
+        "and once of what is no map"
+    );
     for word in ["\"home\"", "\"lab\""] {
         for (reader, kept) in kept_by_each("reached", word) {
             assert_eq!(kept, Value::Null, "the text {word} read from {reader}");
@@ -249,7 +254,7 @@ fn a_network_under_the_private_name_or_with_no_yes_or_no_is_left_out_alone() {
                 reads as none said";
     assert_eq!(
         told(),
-        [left_out, no_map, text],
+        [named, left_out, no_map, text],
         "text is told once as text, whatever its words"
     );
     let lone = json!({NAME: "{\"home\":true}"}).to_string();
@@ -260,6 +265,54 @@ fn a_network_under_the_private_name_or_with_no_yes_or_no_is_left_out_alone() {
             "the name over a map's text read from {reader}"
         );
     }
+}
+
+// A word told by its shape is told on a list of its own: nine
+// shapes, more than an hour's lines of states unknown here, are
+// each told, and leave eight such states their lines.
+#[test]
+fn a_word_told_by_its_shape_spends_no_line_a_state_unknown_here_is_told_by() {
+    let told = |opens: &str| {
+        let said = crate::lines::said().into_iter();
+        said.filter(|line| line.starts_with(opens)).count()
+    };
+    for word in ["7", "\"cove\"", "[7]", "true"] {
+        kept_alone("reached", word);
+    }
+    for word in ["7", "\"full\"", "[7]", "true", "{}"] {
+        kept_alone("work_disk", word);
+    }
+    assert_eq!(
+        told("what a machine reaches was said as") + told("a machine's work disk was said as"),
+        9,
+        "four shapes of what is reached and five of a work disk are each told"
+    );
+    for at in 0..8 {
+        kept_alone("state", &format!("\"later{at}\""));
+    }
+    assert_eq!(
+        told("a machine's state was said as"),
+        8,
+        "eight states unknown here are each told after nine shapes were"
+    );
+}
+
+// A list of accelerators that holds one in no shape of one is none
+// said whole, and the log is told of no kind left out of it: each
+// is judged for its shape before any is told of.
+#[test]
+fn accelerators_read_as_none_said_tell_of_no_kind_left_out_of_them() {
+    let word = "[{\"kind\":\"later\",\"driver\":\"xe\"},7]";
+    assert_eq!(
+        kept_alone("accelerators", word),
+        Value::Null,
+        "a list that holds a count is read as accelerators"
+    );
+    let told = crate::lines::said_holding("an accelerator's kind was said as");
+    assert!(
+        told.is_empty(),
+        "the log is told of a kind left out of a list read as none said: {told:?}"
+    );
 }
 
 // A record says what its machine reaches again, so it keeps no more
@@ -275,8 +328,12 @@ fn no_more_networks_are_kept_than_a_record_is_to_say_again() {
         let kept = kept.as_object().expect("networks").clone();
         assert_eq!(kept.len(), 64, "65 networks read from {reader}");
         assert!(
-            kept.contains_key(&name(63)) && !kept.contains_key(&name(64)),
-            "the last by name is the one left out, read from {reader}"
+            kept.contains_key(&name(63)),
+            "the 64th by name is left out, read from {reader}"
+        );
+        assert!(
+            !kept.contains_key(&name(64)),
+            "the 65th by name is kept, read from {reader}"
         );
     }
     let (fits, long) = ("n".repeat(64), "n".repeat(65));
@@ -294,9 +351,10 @@ fn no_more_networks_are_kept_than_a_record_is_to_say_again() {
     assert_eq!(
         told,
         [
-            "what a machine reaches was said as more than 64 networks, each named in 64 bytes \
-             at most with a yes or a no, which this build doesn't know and reads without the \
-             rest"
+            "what a machine reaches was said as more than 64 networks, which this build doesn't \
+             know and reads the first 64 by name",
+            "what a machine reaches was said as a network named in more than 64 bytes, which \
+             this build doesn't know and reads without it"
         ],
         "the log is told once of what was left out"
     );
@@ -542,7 +600,7 @@ fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() 
 
 /// Each key a record reads through the one reader of a heard word,
 /// with a word of it that a record keeps.
-const KEYS: [(&str, &str); 17] = [
+pub(super) const KEYS: [(&str, &str); 17] = [
     (
         "declared",
         "{\"reach\":[],\"outlives\":[],\"costs_money\":false,\"taints\":[]}",
