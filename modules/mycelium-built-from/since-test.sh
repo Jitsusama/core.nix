@@ -2,9 +2,11 @@
 # Holds since.sh, built as the command named first, to each case: what
 # it writes when it first meets a commit, that it leaves that line alone
 # afterwards, that it never leaves less than a whole line, and that a
-# clock before the commit's own moment writes nothing. Named a second
-# file, the step a machine's activation runs, it holds that step to
-# ending well where the line can't be kept.
+# clock before the commit's own moment writes nothing and leaves a line
+# kept as it is, that a folder not the line's own is left alone, and
+# that a first word that is no commit is refused. Named a second file,
+# the step a machine's activation runs, it holds that step to ending
+# well where the line can't be kept.
 set -euo pipefail
 since=$1
 step=${2:-}
@@ -123,6 +125,55 @@ fi
 grep -q "before $ahead" "$here/said" || fail "an early clock wasn't said with its floor"
 [ ! -e "$here/early" ] || fail "an early clock made the folder"
 
+# A line kept outlives such a clock, as every later boot of a machine
+# with no clock of its own meets one: the run ends well and the line
+# and its file stay. Another commit's run fails there and leaves the
+# line whole.
+printf '%s %s\n' "$one" "$((ahead + 5))" > "$file"
+kept=$(stat -c %i "$file")
+"$since" "$one" "$file" "$ahead" || fail "a kept line failed a run whose clock reads early"
+holds "$one $((ahead + 5))" "an early clock moved a kept line"
+now=$(stat -c %i "$file")
+[ "$now" = "$kept" ] || fail "an early clock wrote a kept line's file again"
+if "$since" "$other" "$file" "$ahead" 2> /dev/null; then
+  fail "a clock before another commit's moment passed over a kept line"
+fi
+holds "$one $((ahead + 5))" "an early clock wrote over another commit's line"
+
+# A moment or a floor of more digits than the node counts is none: the
+# line is written again, and the floor is refused.
+printf '%s 1000000000000000000\n' "$one" > "$file"
+"$since" "$one" "$file"
+read -r commit seconds < "$file"
+[ "$seconds" -le "$((after + 600))" ] || fail "a moment of nineteen digits was left, $seconds"
+status=0
+"$since" "$one" "$file" 1000000000000000000 2> /dev/null || status=$?
+[ "$status" = 64 ] || fail "a floor of nineteen digits ended $status, not 64"
+
+# The line's folder is its own: one that is a link, another account's
+# or shared by a sticky mark is refused as it stands, its mode and what
+# it holds left alone.
+ln -s "$here/state" "$here/linked"
+printf '%s 1700000000\n' "$one" > "$file"
+if "$since" "$other" "$here/linked/since" 2> "$here/said"; then
+  fail "a folder that is a link passed"
+fi
+grep -q "is a link" "$here/said" || fail "a folder that is a link wasn't said so"
+holds "$one 1700000000" "a folder that is a link had its line written"
+mkdir "$here/shared"
+chmod 1777 "$here/shared"
+: > "$here/shared/.since.theirs"
+if "$since" "$one" "$here/shared/since" 2> "$here/said"; then
+  fail "a folder shared by a sticky mark passed"
+fi
+grep -q "sticky mark" "$here/said" || fail "a shared folder wasn't said so"
+of_mode "$here/shared" 1777
+holding "$here/shared" "a shared folder was cleared or written in" 1
+if "$since" "$one" /nix/store/since 2> "$here/said"; then
+  fail "another account's folder passed"
+fi
+grep -q "another account's" "$here/said" || fail "another account's folder wasn't said so"
+
 # A folder standing where the line should fails the run and takes
 # nothing in.
 mkdir -p "$here/stood/since"
@@ -148,9 +199,22 @@ status=0
 [ "$status" = 64 ] || fail "a floor that is no count ended $status, not 64"
 [ ! -e "$here/worded" ] || fail "a floor that is no count made the folder"
 
-# The step itself, run where the machine's own folder can't be made,
+# A first word that is no commit as git writes one, forty of 0-9 and
+# a-f, ends 64 and writes nothing: the node takes no other.
+for word in "${one%?}" "${one}0" "${one%?}G" "${one%?} " ""; do
+  status=0
+  "$since" "$word" "$here/worded/since" 2> /dev/null || status=$?
+  [ "$status" = 64 ] || fail "the commit «$word» ended $status, not 64"
+  [ ! -e "$here/worded" ] || fail "the commit «$word» made the folder"
+done
+
+# The step itself, its line's place named where no folder can be made,
 # ends well and says the line wasn't kept.
 if [ -n "$step" ]; then
-  bash -eu "$step" 2> "$here/said" || fail "the step failed where the line can't be kept"
+  place=/var/lib/mycelium-system/since
+  named=$(grep -c " $place " "$step") || true
+  [ "$named" = 1 ] || fail "the step names $place on $named lines, not one"
+  sed "s| $place | $here/taken/since |" "$step" > "$here/step"
+  bash -eu "$here/step" 2> "$here/said" || fail "the step failed where the line can't be kept"
   grep -q "couldn't be kept" "$here/said" || fail "the step didn't say the line wasn't kept"
 fi
