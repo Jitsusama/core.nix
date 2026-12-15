@@ -8,8 +8,8 @@ note behind.
 The page is the house as one outline, in the look accepted for Code: a
 storey a row, then the line in, each row opened in place under itself.
 Where the reader is, what they have open and each step they take are the
-kit's walk (`walk.ts` and `outline.ts` there, which hears a press and the
-pointer on a row too), as on Code and the home page, so they behave alike:
+kit's walk (`walk.ts` and `outline.ts` there, and `pressed.ts` for a press
+and the pointer on a row), as on Code and the home page, so they behave alike:
 the page hands it its drawing, whether rows may be hidden and what the
 address follows. What the kit has none of is the page's own, in `site.ts`
 and `page.ts`: the outline written only where a drawing differs by more
