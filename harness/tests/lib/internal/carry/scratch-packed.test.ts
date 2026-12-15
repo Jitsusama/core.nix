@@ -43,6 +43,9 @@ interface Bounds {
 	readonly entries: number;
 }
 
+/** Why a folder of the quest that no carry takes is said to stay. */
+const APART = "outside the scratch a carry takes";
+
 const WIDE: Bounds = { archiveBytes: 1 << 20, fileBytes: 1 << 16, entries: 64 };
 
 describe("the archive a carry packs of its quest's scratch", () => {
@@ -384,6 +387,36 @@ describe("the archive a carry packs of its quest's scratch", () => {
 		expect(ofFile).toMatchObject({
 			files: 0,
 			stayed: [{ path: "./", why: "not a folder", needed: true }],
+			stayedNeeded: 1,
+		});
+	});
+
+	it("names the quest's folder under another root as staying whole, and needed, beside what it packs", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md", "what was read\n");
+		const apart = join(at.into, "cache", "QEST-20261215-SCRTCH");
+		wrote(apart, "clone/README.md", "work a session kept here\n");
+		const both = { ...at, apart };
+
+		expect(await packed(both)).toEqual({
+			file: NAME,
+			files: 1,
+			bytes: 14,
+			stayed: [{ path: `${apart}/`, why: APART, needed: true }],
+			stayedNeeded: 1,
+		});
+	});
+
+	it("names that folder where the scratch itself isn't there", async () => {
+		const at = places();
+		const apart = join(at.into, "cache", "QEST-20261215-GONE");
+		wrote(apart, "clone/README.md", "work a session kept here\n");
+		const gone = join(at.scratch, "../QEST-20261215-GONE");
+		const only = { ...at, scratch: gone, apart };
+
+		expect(await packed(only)).toMatchObject({
+			files: 0,
+			stayed: [{ path: `${apart}/`, why: APART, needed: true }],
 			stayedNeeded: 1,
 		});
 	});
