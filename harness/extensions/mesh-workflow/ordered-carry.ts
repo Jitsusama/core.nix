@@ -747,9 +747,10 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 			if ((underWay || carried) && !host.idle()) stopRun();
 		},
 		neverLeft() {
+			// Its own carrying alone: never a refusal, nor an order in hand.
+			if (carried) standing.none();
 			carried = false;
 			unleave?.();
-			standing.none();
 			closing?.neverLeft();
 			closing = undefined;
 		},

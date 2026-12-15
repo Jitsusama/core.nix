@@ -26,14 +26,18 @@ export interface CarrySaid {
 	readonly to: string;
 	/**
 	 * When it was ordered, as an ISO string: the end of the millisecond
-	 * its steer was put in, as its refusal is stamped, else when the
-	 * session took it.
+	 * its steer was put in, else when the session took it. One process
+	 * says an order under one time; a seat that starts again first takes
+	 * the order anew, under the time it was put back. No two orders
+	 * share a `since`, so a reader tells a refusal from the one before
+	 * it by that, never by its words.
 	 */
 	readonly at: string;
 	/**
 	 * `waiting` from its taking, while a run or a hold is waited on;
 	 * `carrying` from when its work begins to be carried until the
-	 * session closes; `refused` until the next order, a start or the end.
+	 * session closes, or its carry is refused or found never to have
+	 * left; `refused` until the next order taken, a start or the end.
 	 */
 	readonly state: CarryState;
 	/** When it came to stand so, as an ISO string. */
@@ -77,9 +81,11 @@ export function carryToSay(carry: CarrySaid): CarrySaid {
 	};
 }
 
-/** Whether `time` is an ISO string a reader can place. */
+/** Whether `time` is a time as `toISOString` writes one. */
 function readsAsTime(time: unknown): time is string {
-	return typeof time === "string" && Number.isFinite(Date.parse(time));
+	if (typeof time !== "string") return false;
+	const at = new Date(time);
+	return Number.isFinite(at.getTime()) && at.toISOString() === time;
 }
 
 /**
@@ -92,11 +98,14 @@ function readsAsTime(time: unknown): time is string {
 export function carrySaid(value: unknown): { carry?: CarrySaid } {
 	if (!isRecord(value)) return {};
 	const { to, at, state, since, why } = value;
-	if (typeof to !== "string" || to === "" || !STATES.includes(state)) return {};
+	if (typeof to !== "string" || !STATES.includes(state)) return {};
 	if (!readsAsTime(at) || !readsAsTime(since)) return {};
+	// On one line before it is asked whether it names a machine.
+	const machine = short(to);
+	if (machine === "") return {};
 	return {
 		carry: {
-			to: short(to),
+			to: machine,
 			at,
 			state: state as CarryState,
 			since,
@@ -125,8 +134,8 @@ export interface CarrySaying {
 
 /**
  * Says through `say` how each order stands, as it changes. An order
- * keeps the time it was first said with, so its three states name one
- * order: `put`, unless that is later than now, which no node's steer
+ * keeps the time it was first said with while one process holds it,
+ * so its states there name one order: `put`, unless that is later than now, which no node's steer
  * is, else the clock as it was first said. A `say` that throws stops
  * nothing: the carry or the refusal it goes with matters more.
  */

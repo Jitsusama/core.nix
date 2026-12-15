@@ -846,7 +846,7 @@ export function localPeer(at: Surroundings): Peer {
 	// Never carried from its last presence: its job host says them again
 	// at each start, and a start asks it (lib/jobs/waits.ts).
 	let waits: readonly JobWait[] = [];
-	// Never carried either: an order is of the process that took it.
+	// Never carried by a start: an order is of the process that took it.
 	let carry: CarrySaid | undefined;
 	// Never carried either: whoever keeps the strip says it again as the
 	// session starts (lib/internal/session/strip.ts).
