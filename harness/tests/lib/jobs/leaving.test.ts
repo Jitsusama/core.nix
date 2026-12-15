@@ -30,6 +30,20 @@ describe("a carry's ask to leave its jobs' ends", () => {
 		expect(taken).toEqual(["s1"]);
 	});
 
+	it("takes them back once, however often it is asked to", () => {
+		const bus = createEventBus();
+		const taken: string[] = [];
+		answerLeaveEnds(bus, (session) => () => taken.push(session));
+
+		const back = leaveEnds(bus, "s1", [END]);
+		back?.();
+		back?.();
+
+		expect(taken, "a carry that fails and is then found unleft").toEqual([
+			"s1",
+		]);
+	});
+
 	it("returns nothing where nobody answers, or the answerer wrote nothing", () => {
 		const bus = createEventBus();
 		expect(leaveEnds(bus, "s1", [END]), "nobody there").toBeUndefined();

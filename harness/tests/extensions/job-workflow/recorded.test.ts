@@ -566,7 +566,8 @@ describe("saying what a session waits on", () => {
 
 	it("says a wait again as one a carry loses nothing of, once its work can be handed on", () => {
 		let work: CarriedShell | undefined;
-		const waiting = job("j1", () => work, "shell");
+		// Begun when its work says it began, so the note reads the same.
+		const waiting = job("j1", () => work, "shell", 1);
 		const entries = [
 			{ ...waiting, spec: { ...waiting.spec, label: "sleep 600" } },
 		];
