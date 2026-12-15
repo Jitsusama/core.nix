@@ -6073,7 +6073,7 @@ def test_super_s_line_fits_the_screen_and_scrolls_a_line_at_a_time(
     events = []
     said = [f"line {back}" for back in range(20)]
     for back, words in enumerate(said):
-        at = now - timedelta(minutes=40 + back)
+        at = a_minute_of_its_own(now - timedelta(minutes=40 + back))
         clock = at.strftime("%H:%M")
         lines = [
             {"stage": "delivered", "at": at.isoformat(), "session": "s-void", "from": "joel",
@@ -6164,7 +6164,7 @@ def test_super_s_line_sends_what_is_typed_in_an_open_thread_as_its_reply(shell: 
     and 10:27: "I have no clue how to step into a thread", "enter does nothing").
     """
     inbox = STEER / "VOID"
-    at = datetime.now().astimezone()
+    at = a_minute_of_its_own(datetime.now().astimezone())
     clock = at.strftime("%H:%M")
     key = f"{at.strftime('%Y-%m-%d')} {clock}"
     asked = "is the thread fix in?"
@@ -6239,6 +6239,30 @@ def test_super_s_line_sends_what_is_typed_in_an_open_thread_as_its_reply(shell: 
     shell.launcher_until(lambda shown: not shown["line"]["up"])
 
 
+# The minutes the void's lines are kept at, by their clocks: those the cases write as fixed
+# clocks, and each one a case has taken since (a_minute_of_its_own).
+KEPT_AT = {"04:58", "07:42", "07:43", "07:50", "09:05"}
+
+
+def a_minute_of_its_own(near: datetime, step: int = -1) -> datetime:
+    """Give the time nearest `near` whose minute no other line of this run is kept at.
+
+    A line's answers are filed under its day and the minute the void kept it at, so two lines
+    kept at one minute read each other's answers. The cases took their minutes from the wall
+    clock, each a few minutes off the others, beside cases that keep theirs at fixed clocks,
+    so whether two met hung on when the run began and how long each case took: run at 07:50,
+    the case seven minutes back kept its line at 07:43, a fixed one's minute, and failed on
+    that one's answer standing under its own (a gate, 2026-12-15). A minute taken is moved a
+    minute at a time, earlier unless `step` says later, so lines taken newest first keep
+    their order, and it's the same whenever the run is.
+    """
+    at = near
+    while at.strftime("%H:%M") in KEPT_AT:
+        at += timedelta(minutes=step)
+    KEPT_AT.add(at.strftime("%H:%M"))
+    return at
+
+
 def talk_laid(at: datetime, said: str) -> Path:
     """Lay what the void kept of a talk said at `at`, as its inbox's replies hold it."""
     replies = STEER / "VOID" / "replies"
@@ -6277,8 +6301,8 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
     line used to go and the launcher open on Agents to say it. The next key takes the why
     off again.
     """
-    # Minutes before the cases either side of it, so its thread holds its own events alone.
-    at = datetime.now().astimezone() - timedelta(minutes=7)
+    # At a minute of its own, so its thread holds its own events alone.
+    at = a_minute_of_its_own(datetime.now().astimezone() - timedelta(minutes=7))
     clock = at.strftime("%H:%M")
     key = f"{at.strftime('%Y-%m-%d')} {clock}"
     asked = "is tern's fix begun?"
@@ -6394,7 +6418,7 @@ def test_the_voids_drawer_names_its_acts_and_nothing_said_to_it(
     """
     said = "is the drawer's gap there?"
     # At a minute no other case lays a line at, so no other's answers stand under it.
-    laid = talk_laid(datetime.now().astimezone() - timedelta(minutes=5), said)
+    laid = talk_laid(a_minute_of_its_own(datetime.now().astimezone() - timedelta(minutes=5)), said)
 
     try:
         # Something he said is inside first, his line here or an earlier case's, or a
@@ -6497,8 +6521,8 @@ def test_super_s_line_says_a_parked_cell_and_closes_its_line_as_the_cell_goes(
     # After every line any case lays, whatever the minute, so it's the list's newest and its
     # thread holds its own events alone; a minute under it, one of this case's own that
     # stays waiting, for the closed line to fall under whatever other cases left.
-    at = datetime.now().astimezone() + timedelta(minutes=10)
-    under = at - timedelta(minutes=1)
+    at = a_minute_of_its_own(datetime.now().astimezone() + timedelta(minutes=10))
+    under = a_minute_of_its_own(at - timedelta(minutes=1))
     key = f"{at.strftime('%Y-%m-%d')} {at.strftime('%H:%M')}"
     asked = "is the parked one still on it?"
     still = "is anyone else on it?"
@@ -6589,7 +6613,7 @@ def test_super_s_line_waits_on_a_cell_named_by_an_address_its_session_only_goes_
     """
     # After every line any case lays, so it's the list's newest and its thread holds its own
     # events alone.
-    at = datetime.now().astimezone() + timedelta(minutes=20)
+    at = a_minute_of_its_own(datetime.now().astimezone() + timedelta(minutes=20))
     clock = at.strftime("%H:%M")
     key = f"{at.strftime('%Y-%m-%d')} {clock}"
     asked = "is the twice named one on it?"
@@ -6665,9 +6689,11 @@ def test_super_s_line_keeps_its_pick_and_its_thread_as_the_void_keeps_what_was_j
     def kept_by_the_void(sent: str) -> None:
         """Lay the void's copy of what was sent, a second after it was said here.
 
-        It stays, as the void keeps it, and as the lines of the case of two lines do.
+        It stays, as the void keeps it, and as the lines of the case of two lines do. Its
+        minute is its own, a later one where another line is kept at this one, since the
+        void keeps a line no sooner than it was said.
         """
-        talk_laid(datetime.now().astimezone() + timedelta(seconds=1), sent)
+        talk_laid(a_minute_of_its_own(datetime.now().astimezone() + timedelta(seconds=1), 1), sent)
 
     def standing(shown: dict[str, Any], words: str) -> list[str]:
         """Give how each line of these words stands: whom it waits on, or how it ended."""
@@ -6827,8 +6853,8 @@ def test_super_s_line_shows_a_reply_the_void_wrote_once_in_its_thread_and_not_as
     replies = STEER / "VOID" / "replies"
     replies.mkdir(parents=True, exist_ok=True)
     (STATE / "void").mkdir(parents=True, exist_ok=True)
-    # Minutes before the case before it, so the two threads keep keys apart.
-    at = datetime.now().astimezone() - timedelta(minutes=3)
+    # At a minute of its own, so its thread and the case before's keep keys apart.
+    at = a_minute_of_its_own(datetime.now().astimezone() - timedelta(minutes=3))
     clock = at.strftime("%H:%M")
     key = f"{at.strftime('%Y-%m-%d')} {clock}"
     asked = "is the reply fix in?"
