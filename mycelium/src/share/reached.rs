@@ -1303,22 +1303,17 @@ mod tests {
         )
         .expect("waited");
         assert_eq!(
-            reached,
-            Reached {
-                quest: QUEST.to_owned(),
-                machine: "skiff".to_owned(),
-                held: true,
-                files: 2,
-                holding: 2,
-                scratch: vec!["handover".to_owned()],
-                waited: 0.0,
-                lacking: Vec::new(),
-                reason: None,
-                why: None,
-                withheld: Vec::new(),
-                withheld_in_all: None,
-                larger_than: None,
-            }
+            serde_json::to_value(reached).expect("a wait's answer is written as JSON"),
+            serde_json::json!({
+                "quest": QUEST,
+                "machine": "skiff",
+                "held": true,
+                "files": 2,
+                "holding": 2,
+                "scratch": ["handover"],
+                "waited": 0.0,
+            }),
+            "wanted the wait held at once and its answer naming nothing more"
         );
     }
 

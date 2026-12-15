@@ -109,3 +109,60 @@ fn a_file_another_worker_holds_cut_is_lacked_by_a_worker_that_never_held_it() {
         "wanted the wait ended behind, lacking both files and naming none as cut: {reached}"
     );
 }
+
+// The worker's own writer emptied the file, and what it writes there
+// next is taken, so the worker lacks nothing a wait could bring it:
+// the file counts as held, and the answer names it.
+#[test]
+fn a_wait_for_a_worker_holding_a_file_cut_from_this_copy_ends_held_and_names_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kestrel_with_notes_cut(dir.path(), "skiff");
+    let reached = waited_for_skiff(&places);
+    assert_eq!(
+        (
+            &reached["held"],
+            reached.get("lacking"),
+            &reached["files"],
+            &reached["holding"]
+        ),
+        (&json!(true), None, &json!(2), &json!(2)),
+        "wanted the wait ended held, lacking none and holding both files: {reached}"
+    );
+    assert_eq!(
+        (&reached["cut_there"], &reached["cut_there_in_all"]),
+        (&json!([NOTES]), &json!(1)),
+        "wanted the file named as cut there, and counted: {reached}"
+    );
+}
+
+// The answer is one line, so it names twenty at the most and says
+// how many there are.
+#[test]
+fn a_wait_names_twenty_of_the_files_cut_there_and_says_how_many_there_are() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = places(dir.path());
+    put(places.record(QUEST).join("README.md"), "# Shared\n");
+    let keys: Vec<String> = (10..31)
+        .map(|nth| format!("record/attachments/{nth}.md"))
+        .collect();
+    for key in &keys {
+        let path = key.strip_prefix("record/").expect("a key of the record");
+        put(places.record(QUEST).join(path), "the last run's output\n");
+    }
+    places.offer(QUEST, &[]).expect("shared");
+    let emptied: Vec<&str> = keys.iter().map(String::as_str).collect();
+    heard_cutting(&places, "skiff", &emptied);
+    let reached = waited_for_skiff(&places);
+    let [first @ .., _] = keys.as_slice() else {
+        panic!("wanted the twenty-one keys the case made");
+    };
+    assert_eq!(
+        (
+            &reached["held"],
+            &reached["cut_there"],
+            &reached["cut_there_in_all"]
+        ),
+        (&json!(true), &json!(first), &json!(21)),
+        "wanted the wait held, the first twenty named and all twenty-one counted: {reached}"
+    );
+}
