@@ -542,6 +542,7 @@ const PERMISSIONS: u32 = 0o777;
 mod tests {
     use super::*;
 
+    mod laid_for_group;
     mod locked;
 
     fn record(path: &str) -> Shared {
