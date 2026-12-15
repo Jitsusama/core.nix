@@ -171,6 +171,31 @@ describe("the package's tests", () => {
 		expect(skipsIn(" * `it.skip(` passed the gate."), "a block comment").toBe(
 			0,
 		);
+		expect(
+			skipsIn('\t/* soon */ it.skip("holds", () => {'),
+			"a skip past a comment that closed",
+		).toBe(1);
+		expect(
+			skipsIn(' */ it.skip("holds", () => {'),
+			"a skip past the end of a comment begun above",
+		).toBe(1);
+		expect(
+			skipsIn('\tconst said = "don\'t"; it.skip("holds", () => {'),
+			"a skip past a string that holds a quote",
+		).toBe(1);
+		expect(
+			skipsIn('\tit("holds", { skip: true }, () => {'),
+			"a skip among a case's options",
+		).toBe(1);
+		expect(
+			skipsIn('\tit("holds", { todo: true }, () => {'),
+			"a case to come, among its options",
+		).toBe(1);
+		expect(
+			skipsIn('\tconst options = "{ skip: true }";'),
+			"an option in a string",
+		).toBe(0);
+		expect(skipsIn("\t\tskip: false,"), "an option turned off").toBe(0);
 		expect(skipsIn("\tcontext.skip();"), "a case that skips itself").toBe(0);
 		expect(skipsIn("\tedit.skip();"), "another thing's skip").toBe(0);
 	});
