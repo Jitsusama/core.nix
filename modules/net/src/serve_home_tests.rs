@@ -135,7 +135,10 @@ fn a_done_change_is_served_as_its_row_drew_it_until_a_later_round_reads_it() {
     served.network(&golden());
     let heat = format!("row:home:{THERMOSTAT}:heat");
     let drawn = row_of(&served_now(&served), &format!("{heat}:21.5"))["acts"][0]["becomes"].clone();
-    served.mended(THERMOSTAT, Mend::Thermostat(heat_set(21.5, READ_AT + 10)));
+    served.mended(
+        THERMOSTAT,
+        Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
+    );
     let mended = row_of(&served_now(&served), &heat);
     assert_eq!(
         (&mended["key"], &mended["side"]),
