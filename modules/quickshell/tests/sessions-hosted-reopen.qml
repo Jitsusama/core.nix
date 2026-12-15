@@ -2667,6 +2667,8 @@ ShellRoot {
             unkept.presence.fence = "none";
             const hush = napping("s-hush", "HUSH");
             hush.presence.hosted = { host: "harbour-background", conversation: "s-hush" };
+            // The words its viewer would run, so a wake that views it is seen to ask.
+            hush.attach = viewing("s-hush");
             Watch.tell(root.watch, { changed: [
                 Object.assign(unkept, { told: "0000000000000034" }),
                 Object.assign(hush, { told: "0000000000000035" }),
