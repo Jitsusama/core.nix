@@ -8,6 +8,7 @@
 // case holds one form, the ready rows' (attachments' ready-rows.md), which
 // changes as one, a copy asked for at Return with it.
 import QtQuick
+import "launcher/FirstRead.js" as FirstRead
 import "launcher/Found.js" as Found
 import "launcher/ReadyRows.js" as Ready
 import "launcher/Presented.js" as Presented
@@ -56,6 +57,7 @@ QtObject {
             foundHead();
             emojiAsked();
             madeInside();
+            firstRead();
             Qt.exit(0);
         } catch (error) {
             Expect.fail(`${error}`);
@@ -64,6 +66,60 @@ QtObject {
 
     function record(key, order) {
         return { key: key, kind: "row", row: { thing: `quest:${key}`, order: order } };
+    }
+
+    // An unread side waiting for its first figure of a watch (launcher/FirstRead.js), the
+    // clock stepped here: what a row draws at each moment after the watch's first answer.
+    function firstRead() {
+        const unread = [{ said: "\u2026", muted: true }];
+        const side = said => [{ said: said }];
+        // What the row draws at each of `steps`, `[now, served]`, of a watch begun over a
+        // row that last drew `held`, or nothing where `held` is null.
+        const watched = (held, steps) => {
+            const rows = FirstRead.unwatched();
+            if (held !== null) {
+                FirstRead.drawn(rows, "health", side(held), 0);
+            }
+            FirstRead.begun(rows);
+            return steps.map(([now, served]) => {
+                if (served !== null) {
+                    FirstRead.heard(rows, now);
+                }
+                const drew = FirstRead.drawn(rows, "health", served ?? unread, now);
+                return [drew.items.map(one => one.said).join(" "), drew.wait];
+            });
+        };
+        const first = 1000;
+        Expect.same("a figure 20 ms after an unread first answer is drawn as if first, the mark never",
+            watched(null, [[first, unread], [first + 20, side("19+")]]), [["", 120], ["19+", 0]]);
+        Expect.same("no figure by 200 ms, the mark is drawn from 120 ms and stands",
+            watched(null, [[first, unread], [first + 119, null], [first + 120, null],
+                [first + 200, null]]), [["", 120], ["", 1], ["\u2026", 0], ["\u2026", 0]]);
+        Expect.same("a row that drew a figure at the last watch keeps it until this one's comes",
+            watched("257", [[first, unread], [first + 20, side("19+")]]), [["257", 120], ["19+", 0]]);
+        Expect.same("and no longer than the wait: the mark stands from 120 ms, the old figure gone",
+            watched("257", [[first, unread], [first + 119, null], [first + 120, null]]),
+            [["257", 120], ["257", 1], ["\u2026", 0]]);
+        Expect.same("a first answer that says a figure, or nothing, is drawn at once",
+            [watched("257", [[first, side("none")]]), watched("257", [[first, []]])],
+            [[["none", 0]], [["", 0]]]);
+        Expect.same("a figure that goes unread later in the watch says so at once",
+            watched(null, [[first, side("7")], [first + 10, unread]]), [["7", 0], ["\u2026", 0]]);
+        Expect.same("and so does one that came inside the wait and went again inside it",
+            watched(null, [[first, unread], [first + 20, side("7")], [first + 40, unread]]),
+            [["", 120], ["7", 0], ["\u2026", 0]]);
+        const rows = FirstRead.unwatched();
+        Expect.same("before its watch has answered a row is drawn as it's held, the mark too",
+            FirstRead.drawn(rows, "health", unread, first).items, unread);
+        FirstRead.heard(rows, first);
+        Expect.same("and a mark it last drew is what it keeps, never an empty slot after it",
+            FirstRead.drawn(rows, "health", unread, first + 1).items, unread);
+        FirstRead.gone(rows, "health");
+        Expect.same("a row gone from its place keeps nothing it drew",
+            FirstRead.drawn(rows, "health", unread, first + 2).items, []);
+        Expect.same("a side saying the mark beside a figure is no unread side",
+            [FirstRead.unread(unread), FirstRead.unread(unread.concat(side("7"))),
+                FirstRead.unread([])], [true, false, false]);
     }
 
     // The rows made inside others, which a place lets go as the launcher
