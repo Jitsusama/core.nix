@@ -1,10 +1,12 @@
 //! Which session asked a start: the id of the asking session, as its
 //! own machine's node proved it, said as `asker` among who asked the
-//! start, as the socket reads it and writes it back.
+//! start, as the socket reads it and writes it back; and that the
+//! node that counted a start keeps what says it.
 
 use serde_json::json;
 
 use super::behind::{words, written_of};
+use crate::wire::{Asked, Start};
 
 /// Who asked a start, the cell OSPREY, saying `more` after the hash
 /// of its seed, each key as written.
@@ -27,6 +29,14 @@ fn no_ids() -> Vec<(&'static str, String)> {
         ("in 65 characters", long.as_str()),
     ];
     said.map(|(how, more)| (how, more.to_owned())).to_vec()
+}
+
+/// What the socket reads of who asked a start that says `asked` of
+/// it, or none where it reads none.
+fn read_of(asked: &str) -> Option<Asked> {
+    let said = format!(r#"{{"work":{{}},"command":["pi"],"asked":{asked}}}"#);
+    let start: Start = serde_json::from_str(&said).expect("a start reads");
+    start.asked
 }
 
 // A node that judges which session may read another's entries has
@@ -90,6 +100,53 @@ fn an_asking_session_said_as_no_id_or_twice_costs_a_start_that_word_alone() {
             written.get("by"),
             Some(&json!({"cell": "OSPREY"})),
             "said {how}, wanted who asked to stand: {written}"
+        );
+    }
+}
+
+// Which session started another is read from the line the node kept
+// of that start, so the node that counted a start keeps what it said
+// of who asked where that says which session did, though it says
+// nothing of how a hold stood and names no surface.
+#[test]
+fn a_start_that_says_which_session_asked_is_kept_by_the_node_that_counted_it() {
+    let asked = read_of(&asked_by_osprey(r#","asker":"s-osprey-01""#));
+    let asked = asked.expect("who asked the start is read");
+    assert!(
+        asked.kept_by_its_counter(),
+        "wanted what says which session asked kept by its counter: {asked:?}"
+    );
+}
+
+// Who asked alone is what the start's line says without it, so a
+// start that names no asking session, or names one in no id's shape
+// or twice, is kept for nothing it says of who asked.
+#[test]
+fn a_start_that_says_who_asked_alone_is_not_kept_by_the_node_that_counted_it() {
+    let unsaid = ("not at all", String::new());
+    for (how, more) in no_ids().into_iter().chain([unsaid]) {
+        let asked = read_of(&asked_by_osprey(&more));
+        let asked = asked.expect("who asked the start is read");
+        assert!(
+            !asked.kept_by_its_counter(),
+            "an asking session said {how}, wanted nothing kept for it: {asked:?}"
+        );
+    }
+}
+
+// How a cell's hold stood and which surface the person's ask came by
+// are said nowhere else on a start's line, so what says either is
+// kept by the node that counted the start.
+#[test]
+fn a_start_that_says_how_a_hold_stood_or_which_surface_asked_is_kept_by_its_counter() {
+    let words = words();
+    let held = asked_by_osprey(r#","joined":1"#);
+    let surfaced = format!(r#"{{"by":"person","at":1,"words":"{words}","surface":"launcher"}}"#);
+    for (what, said) in [("how a hold stood", held), ("a surface", surfaced)] {
+        let asked = read_of(&said).expect("who asked the start is read");
+        assert!(
+            asked.kept_by_its_counter(),
+            "it says {what}, wanted it kept by its counter: {asked:?}"
         );
     }
 }

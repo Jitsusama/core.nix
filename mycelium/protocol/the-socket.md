@@ -5676,8 +5676,9 @@ costs an `asked` all three keys, as a `joined` said twice or as no
 count does. A worker machine keeps them on its line by the very rule it
 keeps `asked` by, and a node that counts such a sprout, at either
 socket, keeps on its line the `asked` it said where that says how the
-hold stood, which it keeps of no other start it counts itself but
-the person's sprout whose surface it proved, above.
+hold stood or which session asked (`asker`, above), which it keeps
+of no other start it counts itself but the person's sprout whose
+surface it proved, above.
 
 A start a node relays for a carry's arrival may carry `starter`, the
 cell that node's book of starts names the starter of the hold the
