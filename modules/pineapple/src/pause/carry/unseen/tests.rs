@@ -107,13 +107,14 @@ fn lines(home: &str, names: &[&str], whys: &[String]) -> Vec<[String; 3]> {
 }
 
 /// How many of `lines` the journal keeps without their middle, and
-/// those of them, as kept, that don't open with their path and
-/// reason or don't end with the way out that line owes.
+/// those of them all, whole or not, that as kept don't open with
+/// their path and reason or don't end with the way out that line
+/// owes: a whole line is paired with its ending as a cut one is.
 fn cut(lines: &[[String; 3]]) -> (usize, Vec<String>) {
     let kept = lines.iter().map(|[opens, ends, line]| {
         let said = one_line(line, BROKE);
         let whole = said == *line;
-        let kept = whole || (said.starts_with(opens) && said.ends_with(ends));
+        let kept = said.starts_with(opens) && said.ends_with(ends);
         (whole, (!kept).then_some(said))
     });
     let (whole, lost): (Vec<bool>, Vec<Option<String>>) = kept.unzip();
@@ -162,7 +163,10 @@ fn a_github_heard_stops_longer_name_has_a_line_cut_at_a_homes_folder_keep_its_wa
         "a stop heard from GitHub is named at greater length than one pressed or \
          heard from Slack, so under a home's state folder its resume's line and its \
          end's, for a long reason of the machine's, lose their middle, and each \
-         still opens with its path and its reason and ends with the shape whole"
+         still opens with its path and its reason and ends with the shape whole, \
+         as each line left whole opens and ends with what it owes: so at a \
+         repository's name of this length, a longer one leaving less of the \
+         reason, and the shape whole all the same"
     );
 }
 

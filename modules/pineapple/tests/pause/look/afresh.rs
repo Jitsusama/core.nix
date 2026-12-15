@@ -116,13 +116,26 @@ fn a_spent_notes_write_as_the_resumes_goes_untold_and_keeps_the_stops_count() {
     let way = state.join(format!("carried/{C1}.new"));
     let block = || fs::create_dir_all(&way).expect("a folder in the way of the note's write");
     let clear = || fs::remove_dir(&way).expect("the way cleared");
-    for nth in 1..=4 {
-        block();
-        keep(&state, C1, &heard(&format!("slack:C1:{nth}.000000")));
-        look(&mut looking, &state, 10 * nth, &mut here);
-        clear();
-        look(&mut looking, &state, 10 * nth + 5, &mut here);
-    }
+    let fourth = (1..=4)
+        .map(|nth| {
+            block();
+            keep(&state, C1, &heard(&format!("slack:C1:{nth}.000000")));
+            look(&mut looking, &state, 10 * nth, &mut here);
+            clear();
+            look(&mut looking, &state, 10 * nth + 5, &mut here)
+        })
+        .last()
+        .unwrap_or_default();
+    assert!(
+        matches!(
+            &fourth[..],
+            [spent] if spent.starts_with("<4>noted ")
+                && spent.ends_with(" or the note takes no write as the resume's or the end's")
+        ),
+        "the fourth write's line says, as a warning, that the stop's lines are spent \
+         until the note takes no write as the resume's or the end's, which the looks \
+         after are held to: {fourth:?}"
+    );
     // The fifth failure of the hour as the stop's, untold, and then
     // the write that the resume's give lets through.
     block();
