@@ -194,16 +194,19 @@ export function graveWrittenAt(
  * Whether `change` is worded whole as {@link programFindings} words
  * one of the script at `path`: such a file was judged by its text, as
  * {@link graveWrittenAt} reads it again. A call's own words stand
- * among the changes too and can open and end as one does, so between
- * the two there must be the one word of what ran it, `naming` and the
- * one word of the programs named: a call shaped so hands its cloud
- * program `naming` or `in` as its first word.
+ * among the changes too and can open and end as one does, so before
+ * its ending it must be five words: its opening's two, the one of
+ * what ran it, `naming` and the one of the programs named. A call
+ * shaped so hands its cloud program `naming` or `in` as its first
+ * word.
  */
 export function ofProgramScript(change: string, path: string): boolean {
 	const ending = ` in ${path}${CALLS_UNREAD}`;
-	if (!change.startsWith(SCRIPT_BY) || !change.endsWith(ending)) return false;
-	const said = change.slice(SCRIPT_BY.length, -ending.length).split(" ");
-	return said.length === 3 && said[1] === "naming";
+	if (!change.endsWith(ending)) return false;
+	const said = change.slice(0, -ending.length).split(" ");
+	return (
+		said.length === 5 && change.startsWith(SCRIPT_BY) && said[3] === "naming"
+	);
 }
 
 /**

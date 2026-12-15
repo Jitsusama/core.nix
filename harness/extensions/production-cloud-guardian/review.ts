@@ -138,11 +138,11 @@ function trippedIn(
 	findings: ProductionFindings & Partial<ScriptedFindings>,
 	read: ReadScript,
 ): Tripped | undefined {
-	const [path, ...files] = findings.graveIn ?? [];
-	const [change, ...changes] = findings.grave;
+	// A second file a change was found in brings a second change.
+	const [path] = findings.graveIn ?? [];
+	const [change, ...more] = findings.grave;
 	if (path === undefined || change === undefined) return undefined;
-	if (files.length > 0 || changes.length > 0) return undefined;
-	if (!ofProgramScript(change, path)) return undefined;
+	if (more.length > 0 || !ofProgramScript(change, path)) return undefined;
 	const text = read(path);
 	if (text === undefined) return undefined;
 	const at = readWithin(MOST_OWN_READING, (budget) =>

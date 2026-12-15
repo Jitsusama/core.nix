@@ -278,6 +278,14 @@ describe("which change is a program's script's, told by its words", () => {
 			`script by path naming gcloud projects delete acme-prod in gen.py ${UNREAD}`,
 		],
 		[
+			"five words with naming among them that open as a call does",
+			`gcloud projects delete naming x in gen.py ${UNREAD}`,
+		],
+		[
+			"five words that open as one does and say no naming",
+			`script by gcloud delete acme-prod in gen.py ${UNREAD}`,
+		],
+		[
 			"another file's change",
 			`script by python3 naming gcloud in two.py ${UNREAD}`,
 		],
