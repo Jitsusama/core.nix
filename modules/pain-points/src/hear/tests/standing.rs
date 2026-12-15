@@ -4,7 +4,7 @@
 use super::*;
 use std::os::unix::fs::PermissionsExt;
 
-fn pain(entry: &str, words: &str, hits: usize) -> Heard {
+pub(super) fn pain(entry: &str, words: &str, hits: usize) -> Heard {
     serde_json::from_value(json!({
         "key": format!("s/{entry}"), "session": "s", "entry": entry, "at": AT - 60_000,
         "words": words, "kinds": ["corrected"], "hits": hits, "carried": false

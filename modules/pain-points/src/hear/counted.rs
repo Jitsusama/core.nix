@@ -1,7 +1,7 @@
 //! The hour as cadence's card counts it, from every pain kept.
 
 use super::heard::Heard;
-use super::{DAY_MS, HOUR_MS, Hour, stalled};
+use super::{DAY_MS, HOUR_MS, Hour, again, stalled};
 use std::collections::BTreeMap;
 
 /// How many of `pains` went to each cell, by its address in capitals,
@@ -21,7 +21,7 @@ fn by_cell<'a>(pains: impl Iterator<Item = &'a Heard>) -> BTreeMap<String, usize
 /// a cell that changed its address since would be named on the card by
 /// one nobody answers at, and twice once it was sent another.
 pub(super) fn at_addresses_now(mut hour: Hour, renamed: &BTreeMap<String, String>) -> Hour {
-    for count in [&mut hour.sent_to, &mut hour.unanswered] {
+    for count in [&mut hour.sent_to, &mut hour.unanswered, &mut hour.again_of] {
         let mut now = BTreeMap::new();
         for (cell, pains) in std::mem::take(count) {
             let at = renamed.get(&cell).map_or(cell, |at| at.to_uppercase());
@@ -76,6 +76,7 @@ pub(super) fn hour_of(kept: &[Heard], at: i64) -> Hour {
             && h.routed_at.is_some_and(|sent| sent < at - HOUR_MS)
     };
     let worst = standing.iter().filter(open).max_by_key(|h| (h.hits, h.at));
+    let again = again::again(kept, at);
     Hour {
         at,
         heard: said.iter().filter(|h| in_hour(h.at)).count(),
@@ -91,6 +92,10 @@ pub(super) fn hour_of(kept: &[Heard], at: i64) -> Hour {
         lost: standing.iter().filter(lost).count(),
         worst: worst.map(|h| h.words.clone()),
         worst_hits: worst.map_or(0, |h| h.hits),
+        again: again.day,
+        again_week: again.week,
+        again_latest: again.latest,
+        again_of: again.of,
         taken: standing
             .iter()
             .filter(|h| !h.closed() && h.taken_by.is_some())
