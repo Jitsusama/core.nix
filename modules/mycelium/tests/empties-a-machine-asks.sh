@@ -48,7 +48,8 @@ passed_over "a command out" "it has a command out: a long build" \
 	'{"presence":{"waits":[{"label":"a long build"}]}}'
 # A command its harness lays again where the session arrives keeps no
 # session: the one beside it that isn't laid again does, and is the one
-# said. Only `true` says so, and an entry that is no object says nothing.
+# said. Only `true` says so, in a list: an entry that is no object says
+# nothing, and what is no list is read as one command not laid again.
 passed_over "a command out beside one laid again" "it has a command out: a long build" \
 	'{"presence":{"waits":[{"label":"a watch","laidAgain":true},{"label":"a long build"}]}}'
 passed_over "a command out said laid again in a word" "it has a command out: a watch" \
@@ -57,6 +58,10 @@ passed_over "a command out said not laid again" "it has a command out: a watch" 
 	'{"presence":{"waits":[{"label":"a watch","laidAgain":false}]}}'
 passed_over "a command out that is no object" "it has a command out: " \
 	'{"presence":{"waits":["a watch"]}}'
+passed_over "commands out that are no list" "it has a command out: " \
+	'{"presence":{"waits":"a watch"}}'
+passed_over "commands out that are one object" "it has a command out: a watch" \
+	'{"presence":{"waits":{"label":"a watch","laidAgain":true}}}'
 passed_over "no presence listed" \
 	"its presence isn't in the list, so what it is at can't be read" '{"presence":null}'
 passed_over "spoken to at no time that reads" \
