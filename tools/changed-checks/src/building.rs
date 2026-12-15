@@ -126,7 +126,7 @@ pub fn built(
         before,
         commit,
         asked: OnceLock::new(),
-        rested: OnceLock::new(),
+        base: beneath::Base::default(),
     };
     if !blocking.is_empty() {
         sent = build(flake, system, &blocking, &kept)?;
@@ -250,7 +250,7 @@ struct Kept<'a> {
     /// The base's derivations, and what the store says they rest on,
     /// asked once a run by the first build to want it (`beneath`).
     before: &'a Derivations,
-    rested: OnceLock<beneath::Rested>,
+    base: beneath::Base,
     /// The commit the tree was when the run compared it, if it was one.
     commit: Option<&'a str>,
     asked: OnceLock<Asked<'a>>,

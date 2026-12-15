@@ -6,11 +6,13 @@
 //! margin, `Reason: builder failed with exit code N.` of one whose own
 //! builder ended red, or `Reason: N dependency failed.` of one that
 //! only waited on such a one. Where more than one word it was handed
-//! failed, a last line names them all. The words are read to the
-//! letter: any other line that begins `error:`, a reason this doesn't
-//! know, or a file not written as a store's path is kept as the build
-//! having failed some other way, and nothing is then built once more
-//! for what ended red (`beneath`).
+//! failed, a last line names them all and ends ` failed`. The words
+//! are read to the letter: any other line that begins `error:`, a
+//! builder's hook's among them, which opens as that last line does and
+//! goes on to say why, a reason this doesn't know, or a file not
+//! written as a store's path is kept as the build having failed some
+//! other way, and nothing is then built once more for what ended red
+//! (`beneath`).
 
 use std::collections::BTreeSet;
 
@@ -47,6 +49,18 @@ fn waited(why: &str) -> bool {
     })
 }
 
+/// Whether `line` is the one Nix ends on, naming each word that
+/// failed between quotes and nothing after.
+fn closing(line: &str) -> bool {
+    let all = line.strip_prefix("error: build of ");
+    all.and_then(|all| all.strip_suffix(" failed"))
+        .is_some_and(|all| {
+            all.split(", ").all(|one| {
+                one.len() > 2 && one.starts_with('\'') && one.ends_with('\'') && !one.contains(' ')
+            })
+        })
+}
+
 impl Said {
     /// Take `line`, the next the build said.
     pub fn read(&mut self, line: &str) {
@@ -62,7 +76,7 @@ impl Said {
             self.built.insert(built.to_owned());
         } else if let Some(unbuilt) = file(line, "error: Cannot build '") {
             self.unbuilt = Some(unbuilt.to_owned());
-        } else if line.starts_with("error:") && !line.starts_with("error: build of '") {
+        } else if line.starts_with("error:") && !closing(line) {
             self.other(line);
         }
     }
@@ -78,6 +92,17 @@ impl Said {
     pub fn red(&self) -> Option<Vec<&str>> {
         let only = self.beside.is_none() && self.unbuilt.is_none() && !self.red.is_empty();
         only.then(|| self.red.iter().map(String::as_str).collect())
+    }
+
+    /// What else the build said failed, where builders ended red and
+    /// that wasn't all: its first such line, or the derivation it gave
+    /// no reason for.
+    pub fn unread(&self) -> Option<String> {
+        if self.red.is_empty() {
+            return None;
+        }
+        let unbuilt = || Some(format!("no reason given for {}", self.unbuilt.as_ref()?));
+        self.beside.clone().or_else(unbuilt)
     }
 }
 

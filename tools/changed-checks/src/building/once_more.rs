@@ -254,27 +254,36 @@ impl Failed<'_> {
         let Some(red) = beneath::again(said, kept) else {
             return Ok(compared::failed(self.read));
         };
-        let second = match nix::build(self.words, !self.read.is_empty()) {
+        let ended = |how| beneath::ended(&red, self.commit, &how);
+        let second = match nix::build(self.words, true) {
             Ok(second) => second,
-            Err(unbuilt) => {
-                beneath::ended(&red, self.commit, beneath::Ended::Unbegun);
-                return match unbuilt {
-                    Unbuilt::Unbegun { .. } => Ok(compared::failed(self.read)),
-                    broke @ Unbuilt::Broke(_) => Err(broke),
-                };
+            Err(Unbuilt::Unbegun { .. }) => {
+                ended(beneath::Ended::Unbegun);
+                return Ok(compared::failed(self.read));
+            }
+            Err(broke @ Unbuilt::Broke(_)) => {
+                ended(beneath::Ended::Broke);
+                return Err(broke);
             }
         };
         failed.extend(second.failed);
-        if second.passed {
-            beneath::ended(&red, self.commit, beneath::Ended::Green);
-            Ok(compared::passed(
-                self.read,
-                self.compared.clone(),
-                &second.named,
-            ))
+        if !second.passed {
+            ended(beneath::Ended::Red(second.said.red()));
+            return Ok(compared::failed(self.read));
+        }
+        // Held to what the run compared, as the build above is: a pass
+        // by fewer or other derivations than the first build was
+        // handed says nothing of the checks the run compared.
+        let held = Compared {
+            how: ONCE_MORE,
+            checks: self.compared.clone(),
+        };
+        if held.met(&second.named) {
+            ended(beneath::Ended::Green);
+            Ok(Outcome::Passed)
         } else {
-            beneath::ended(&red, self.commit, beneath::Ended::Red);
-            Ok(compared::failed(self.read))
+            ended(beneath::Ended::Unheld);
+            Ok(Outcome::Unknown)
         }
     }
 }
