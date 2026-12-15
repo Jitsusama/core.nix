@@ -21,8 +21,9 @@ pub struct Record {
     what: &'static str,
     meanwhile: &'static str,
     failing: Option<io::ErrorKind>,
-    /// Whether the last write went onto the disk, for a test to tell a
-    /// durable write from a plain one, which leave the same file.
+    /// Which of the two writes the last keep took, for a test to tell them
+    /// apart, since they leave the same file. That the durable one reaches
+    /// the disk rests on its syncs, which no test can watch.
     #[cfg(test)]
     durably: Option<bool>,
 }
@@ -46,7 +47,7 @@ impl Record {
         }
     }
 
-    /// Whether the last write went onto the disk, or none before one.
+    /// Whether the last keep took the durable write, or none before one.
     #[cfg(test)]
     #[must_use]
     pub const fn durably(&self) -> Option<bool> {
@@ -67,12 +68,7 @@ impl Record {
     /// Writes `contents` whole, answering with what to say of it, as
     /// `heard` says.
     pub fn keep(&mut self, contents: &str) -> Option<String> {
-        #[cfg(test)]
-        {
-            self.durably = Some(false);
-        }
-        let written = write(&self.file, contents);
-        self.heard(&written)
+        self.put(contents, false)
     }
 
     /// Writes `contents` whole and onto the disk, as `write_durably` does,
@@ -80,11 +76,22 @@ impl Record {
     /// than each minute, as the switch's spell is, at most each two and a
     /// half minutes of a silence.
     pub fn keep_durably(&mut self, contents: &str) -> Option<String> {
+        self.put(contents, true)
+    }
+
+    /// Writes `contents` the durable way or the plain one, as `durable`
+    /// says, and marks which it took from that same word, so the mark a
+    /// test reads can't name one write while the other is made.
+    fn put(&mut self, contents: &str, durable: bool) -> Option<String> {
+        let written = if durable {
+            write_durably(&self.file, contents)
+        } else {
+            write(&self.file, contents)
+        };
         #[cfg(test)]
         {
-            self.durably = Some(true);
+            self.durably = Some(durable);
         }
-        let written = write_durably(&self.file, contents);
         self.heard(&written)
     }
 
