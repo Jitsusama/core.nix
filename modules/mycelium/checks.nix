@@ -372,6 +372,7 @@ let
     }
   );
   tellingStart = toString telling.systemd.user.services.tells-paid-machines.Service.ExecStart;
+  tellingUnneeded = toString telling.systemd.user.services.tells-unneeded-machines.Service.ExecStart;
   # A machine whose cells may sense the main branch of a repository it
   # names.
   refsReading = linux (
@@ -976,12 +977,25 @@ onLinux {
 
   # The hour's line is read whole before any of it is sent, on standard
   # input, to each group, and an hour with nothing to say sends nothing
-  # and fails (tells-paid.sh). The script the unit runs is held to each
+  # and fails (tells/paid.sh). The script the unit runs is held to each
   # case in tests/tells-paid.sh, with a stand-in mycelium.
   mycelium-tells-paid-reads-then-sends =
     pkgs.runCommandLocal "mycelium-tells-paid-reads-then-sends" { }
       ''
         bash ${./tests/tells-paid.sh} ${lib.head (lib.splitString " " tellingStart)}
+        touch "$out"
+      '';
+
+  # How many machines the work needed is worked out from two hours'
+  # readings, and told, with a notice, only where more than two past it
+  # took work, once and then daily (tells/unneeded.sh). The script the
+  # unit runs is held to each case in tests/tells-unneeded.sh, with a
+  # stand-in mycelium and notify-send.
+  mycelium-tells-unneeded-judges-then-tells =
+    pkgs.runCommandLocal "mycelium-tells-unneeded-judges-then-tells"
+      { nativeBuildInputs = [ pkgs.jq ]; }
+      ''
+        bash ${./tests/tells-unneeded.sh} ${lib.head (lib.splitString " " tellingUnneeded)}
         touch "$out"
       '';
 
@@ -1544,6 +1558,25 @@ onLinux {
         && !(telling.systemd.user.services ? mycelium-tells-paid)
         && !(bothLinux ? tells-paid-machines)
         && !(bothOn.systemd.user.timers ? tells-paid-machines)
+        # The same machine tells the same groups, the same way, when more
+        # of them took work than the work needed.
+        && (
+          let
+            unneeded = lib.splitString " " tellingUnneeded;
+            its = telling.systemd.user.services.tells-unneeded-machines.Service;
+          in
+          lib.hasSuffix "/bin/mycelium-tells-unneeded" (lib.head unneeded)
+          && lib.elemAt unneeded 1 == lib.elemAt words 1
+          && lib.hasSuffix "/bin/notify-send" (lib.elemAt unneeded 2)
+          && lib.drop 3 unneeded == lib.drop 2 words
+          && its.Type == "oneshot"
+          && its.Slice == "agents.slice"
+          && its.TimeoutStartSec == "1min"
+        )
+        && telling.systemd.user.timers.tells-unneeded-machines.Timer.OnCalendar == "hourly"
+        && !(bothLinux ? tells-unneeded-machines)
+        && !(bothOn.systemd.user.timers ? tells-unneeded-machines)
+        && !((linux named).systemd.user.services ? tells-unneeded-machines)
         && !refused telling
         && !refused bothOn
         && !((linux named).systemd.user.services ? tells-paid-machines)

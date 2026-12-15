@@ -531,8 +531,8 @@ let
     inherit config lib;
     mycelium = nodeFrom;
   };
-  # Whom the machine tells each hour what paid machines carried (tells.nix).
-  tells = import ./tells.nix {
+  # Whom the machine tells each hour what paid machines carried (tells/tells.nix).
+  tells = import ./tells/tells.nix {
     inherit
       config
       lib
@@ -1394,7 +1394,7 @@ in
       ) furtherNodes;
     })
     # Each hour, on the hour, the machine tells the groups it names what
-    # the realm's machines that cost money carried over it (tells.nix). A
+    # the realm's machines that cost money carried over it (tells/tells.nix). A
     # run reads a file and sends a line, so one held past a minute by a
     # node that never answers is stopped, and the next hour's tells again.
     (lib.mkIf (isLinux && tells.start != null) {
@@ -1409,6 +1409,24 @@ in
       };
       systemd.user.timers.${tells.unit} = {
         Unit.Description = "Tells what the ${cfg.realm} realm's paid machines carried, each hour";
+        Timer.OnCalendar = "hourly";
+        Install.WantedBy = [ "timers.target" ];
+      };
+      # Each hour too, how many of them the work needed, told to the same
+      # groups and shown as a notice where more than that took work
+      # (tells/unneeded.sh). It reads a file and sends a line as the first
+      # does, so it is stopped at a minute the same way.
+      systemd.user.services.${tells.unneeded.unit} = {
+        Unit.Description = "Tells when the ${cfg.realm} realm's paid machines outnumber its work";
+        Service = {
+          Type = "oneshot";
+          ExecStart = lib.escapeShellArgs tells.unneeded.start;
+          TimeoutStartSec = "1min";
+          Slice = "agents.slice";
+        };
+      };
+      systemd.user.timers.${tells.unneeded.unit} = {
+        Unit.Description = "Tells when the ${cfg.realm} realm's paid machines outnumber its work, each hour";
         Timer.OnCalendar = "hourly";
         Install.WantedBy = [ "timers.target" ];
       };

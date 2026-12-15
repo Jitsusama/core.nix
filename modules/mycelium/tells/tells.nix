@@ -1,6 +1,6 @@
 # Whom a machine tells, each hour, what the home realm's machines that
 # cost money carried over it (home.nix's `tellsPaid` and `tellsPaidAs`),
-# and the unit and timer that tell them. It changes only when what is
+# and the units and timers that tell them. It changes only when what is
 # told, to whom or how often does, apart from how a node is run.
 #
 # The figure is how much of what is paid for was used. A session once
@@ -9,6 +9,12 @@
 # `mycelium-balance` keeps each minute, so it asks no node for them, and
 # sends through the machine's own node as any program of the account
 # does.
+#
+# That figure alone let fifty machines stand where the work filled ten:
+# it said how little was used and never how many would do, so it was read
+# past. A second unit works out each hour how many the work needed and,
+# where more than that took work, tells the same groups and Joel himself,
+# in a notice (unneeded.sh).
 {
   config,
   lib,
@@ -20,8 +26,24 @@ let
   tellsPaid = pkgs.writeShellApplication {
     name = "mycelium-tells-paid";
     runtimeInputs = [ pkgs.jq ];
-    text = builtins.readFile ./tells-paid.sh;
+    text = builtins.readFile ./paid.sh;
   };
+  tellsUnneeded = pkgs.writeShellApplication {
+    name = "mycelium-tells-unneeded";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.jq
+    ];
+    text = builtins.readFile ./unneeded.sh;
+  };
+  # The words each unit's script is given last: the realm, the sender and
+  # each group.
+  asked = [
+    cfg.realm
+    cfg.tellsPaidAs
+  ]
+  ++ cfg.tellsPaid;
+  told = cfg.realm != null && cfg.tellsPaid != [ ];
 in
 {
   options = {
@@ -45,13 +67,21 @@ in
         one machine of a realm, one that runs `mycelium-balance`. Linux
         only, and only in a realm: named elsewhere it is refused, rather
         than taken and never told. Empty, nothing is told.
+
+        The same machine works out each hour, from the last two hours'
+        readings, how many of those machines the work needed: what its
+        busiest minute's cores and its sessions would fill, and two
+        beside. Where more than two past that took work it tells these
+        groups so in a line, and Joel in a notice on this machine, once
+        and again each day it lasts; with spend-watch here, the line says
+        what all that is rented costs.
       '';
     };
     tellsPaidAs = lib.mkOption {
       type = lib.types.strMatching "[A-Z][A-Z0-9-]*";
       default = "BALANCE";
       description = ''
-        The name the hourly line of `tellsPaid` is sent from, as a
+        The name the lines of `tellsPaid` are sent from, as a
         session's address names it: capitals, so no group is taken for
         it.
       '';
@@ -69,14 +99,30 @@ in
   # The words of the unit: the script, then the program, the realm and the
   # sender it is given, then each group. Null where nothing is told.
   start =
-    if cfg.realm == null || cfg.tellsPaid == [ ] then
-      null
-    else
+    if told then
       [
         (lib.getExe tellsPaid)
         (lib.getExe package)
-        cfg.realm
-        cfg.tellsPaidAs
       ]
-      ++ cfg.tellsPaid;
+      ++ asked
+    else
+      null;
+
+  # The unit and timer that tell when more machines took work than the
+  # work needed, named apart from every realm as the first is, and its
+  # words: the script, the program, the one that shows a notice, then the
+  # realm, the sender and each group. Null where nothing is told.
+  unneeded = {
+    unit = "tells-unneeded-machines";
+    start =
+      if told then
+        [
+          (lib.getExe tellsUnneeded)
+          (lib.getExe package)
+          (lib.getExe' pkgs.libnotify "notify-send")
+        ]
+        ++ asked
+      else
+        null;
+  };
 }
