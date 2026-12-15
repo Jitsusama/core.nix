@@ -374,6 +374,25 @@ fn a_portal_still_waiting_for_its_cell_says_at_once_that_it_is_the_one_opening_i
     told_at_once(&runtime, &door);
 }
 
+// A portal that waits said in its record that it opened no cell,
+// so one who asks which window a show of a cell should go to, and
+// tries a window on that cell first, had nothing to tell the
+// window that waits for it from any other.
+#[test]
+fn a_portal_still_waiting_for_its_cell_says_in_its_record_which_it_is_opening() {
+    let (_portal, _node, _home, runtime) = waiting_for_the_gate();
+    // Its record says so before its door is there.
+    let _door = door_of_one_that_waits(&runtime);
+    let sockets = std::fs::read_dir(runtime.join("portal/windows")).ok();
+    let socket = sockets.and_then(|mut sockets| sockets.next()?.ok());
+    let socket = socket.expect("a socket of the portal's own").path();
+    let mut caller = daemon_client::Client::connect(&socket);
+    let listed = caller.ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+    let said = &listed["records"][0];
+    assert_eq!(said["opening"], "GATE01", "the cell it waits for: {said}");
+    assert_eq!(said["shows"], Value::Null, "it shows no cell yet: {said}");
+}
+
 /// A portal begun to wait for the gate, against a node standing in
 /// that holds no cell, in a home of the test's own: the portal,
 /// its node, that home and its runtime folder.
