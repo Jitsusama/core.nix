@@ -190,7 +190,10 @@ fn what_is_typed_past_what_a_wait_keeps_is_said_to_go_nowhere() {
     assert_eq!(asks, None, "the wait ended the window");
     assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
     opened.hears_joined("ROOMS1", "echo rooms begun; read -r go; exit 3");
-    opened.until("rooms begun");
+    // What was kept is sent as the join shows its first words,
+    // and fills its screen as it is typed back, those words gone
+    // off its top: the join is read by what was sent.
+    opened.until("xxxx");
     let soon = ended + Duration::from_secs(2);
     assert_eq!(woken_at(&mut opened, soon), None, "it ended at a join");
     let said: Vec<String> = (0..2).map(|_| journalled(&heard)).collect();
