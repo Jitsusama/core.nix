@@ -126,6 +126,27 @@ impl<S: Sharer> Sharing<S> {
     }
 }
 
+/// Takes `who`'s word into the table and tells `tell` what the screen
+/// is taken as after it, while the table is held, so two connections'
+/// words are told in the order the table took them: told after, a
+/// «not shared» taken first could be told last and unshare what the
+/// shell holds. A table nothing can read holds the screen shared, and
+/// is told so.
+fn said_and_told<S: Sharer>(
+    sharers: &Mutex<Sharing<S>>,
+    who: Option<S>,
+    shared: bool,
+    tell: impl FnOnce(bool),
+) -> bool {
+    let Ok(mut sharers) = sharers.lock() else {
+        tell(true);
+        return true;
+    };
+    let sharing = sharers.said(who, shared);
+    tell(sharing);
+    sharing
+}
+
 impl Sharer for asker::Process {
     fn runs(&self) -> bool {
         self.runs()
@@ -310,19 +331,9 @@ pub fn sprouts_for_the_shell(
             }
             if said["ask"] == SHARING {
                 let who = asker::Process::of(stream).ok();
-                // The loop is told while the table is held, so two
-                // connections' words reach it in the order the table
-                // took them: told after, a «not shared» taken first
-                // could land last and unshare what the shell holds. A
-                // table nothing can read holds the screen shared.
-                let sharing = sharers.lock().map_or(true, |mut sharers| {
-                    let sharing = sharers.said(who, says_shared(said));
+                let sharing = said_and_told(&sharers, who, says_shared(said), |sharing| {
                     let _ = told.send(Heard::Sharing(sharing));
-                    sharing
                 });
-                if sharers.is_poisoned() {
-                    let _ = told.send(Heard::Sharing(true));
-                }
                 return Some(json!({"sharing": sharing}));
             }
             if said["ask"] == places::ASK {
@@ -657,6 +668,40 @@ mod tests {
         assert!(
             !sharing.said(None, false),
             "and is held only until the next word"
+        );
+    }
+
+    #[test]
+    fn the_loop_is_told_of_sharing_while_the_table_is_held() {
+        let sharers = Mutex::new(Sharing::default());
+        let shell = Stood(7, std::rc::Rc::new(std::cell::Cell::new(true)));
+        let mut told = Vec::new();
+        let sharing = said_and_told(&sharers, Some(shell), true, |sharing| {
+            let held = matches!(sharers.try_lock(), Err(std::sync::TryLockError::WouldBlock));
+            told.push((sharing, held));
+        });
+        assert_eq!(
+            (sharing, told),
+            (true, vec![(true, true)]),
+            "told once as shared, the table held as it was told"
+        );
+    }
+
+    #[test]
+    fn a_table_nothing_can_read_holds_the_screen_shared() {
+        let sharers = Mutex::new(Sharing::<Stood>::default());
+        // Unwound past the held table without the panic's line, which
+        // is what leaves it unreadable.
+        let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _held = sharers.lock();
+            std::panic::resume_unwind(Box::new(()));
+        }));
+        let mut told = Vec::new();
+        let sharing = said_and_told(&sharers, None, false, |sharing| told.push(sharing));
+        assert_eq!(
+            (unwound.is_err(), sharers.is_poisoned(), sharing, told),
+            (true, true, true, vec![true]),
+            "«not shared» said to a table nothing can read is answered and told as shared"
         );
     }
 
