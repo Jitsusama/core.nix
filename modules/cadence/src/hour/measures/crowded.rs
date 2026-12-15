@@ -33,18 +33,34 @@
 //! minutes after the stop's, the two being stamped by two clocks.
 //! Every doubt between the two goes to the stop, the node's own word,
 //! or a far machine's stamp alone could count a machine that is off,
-//! each hour (round 000451, F12, F17): a stop that says no time that
-//! reads stands too (round 000453, F2). A machine counted on such a
+//! each hour (round 000451, F12, F17). A machine counted on such a
 //! link says the stop it passed over, so its owner knows why one
-//! another realm calls off is asked of (F22), and says the carry is
-//! stamped after it, not that it came after: the order is one
-//! clock's stamp against another's (round 000461, F14). A stop is
-//! weighed whatever its own row is over, and one no crowded row of
-//! its machine is beside says nothing (F6, F12). What a machine holds is
-//! another matter: each
-//! realm's node counts its own realm's held sessions, so a machine
-//! that is judged holds nothing only where every row of it says so
-//! but one of a machine that is off, however old the row. A row of now
+//! another realm calls off is asked of (round 000453, F22), and says
+//! the carry is stamped after it, not that it came after: the order
+//! is one clock's stamp against another's (round 000461, F14). A
+//! stop is weighed whatever its own row is over, and one no crowded
+//! row of its machine is beside says nothing (F6, F12).
+//!
+//! A stop that says no time known, none that reads or one ahead of
+//! the hour, can't be set beside a carry's time. Where its own row
+//! is over its room while another has room it stands over every
+//! carry, as it always has: a node of this build says a time with
+//! every stop, so such a stop is another build's and may be a moment
+//! old (round 000453, F2). Where its own row doesn't crowd, as one
+//! of a machine idle when it was stopped, it stands over a carry
+//! that says no time known either, the doubt going to the stop, and
+//! under one whose time reads: standing over that too, it read the
+//! machine off for as long as the record stood, though a link
+//! carried it crowded since (round 000475, F22). A machine counted
+//! past it says so, and that the stop says no time (round 000484,
+//! F1, F2, F4).
+//!
+//! What a machine holds is another matter: each realm's node counts
+//! its own realm's held sessions, so a machine that is judged holds
+//! nothing only where every row of it says so but one of a machine
+//! that is off, however old the row and whatever room its realm has:
+//! a row over its room where no machine of its realm has room words
+//! no line, and still says what its node holds (F20). A row of now
 //! holding nothing doesn't unsay what another realm's node last held
 //! (round 000439, F23), within the hour or past it: a link down that
 //! long has had no way to uncount them, and the row of now shows the
@@ -85,6 +101,11 @@ const SAYS: &str = "machines over their room while another has room";
 /// by a stamp after a stop another realm's row of it says still.
 const PAST_A_STOP: &str =
     " as a link last carried it, stamped after a stop another realm's row still says,";
+
+/// What it says where the stop it passed over says no time known:
+/// nothing shows the carry was stamped after it.
+const PAST_AN_UNTIMED_STOP: &str =
+    " as a link last carried it, past a stop another realm's row says with no time known,";
 
 /// Why this machine is kept from empty, where it is: a pi host here
 /// resumes, or its hosts couldn't be listed, which may be the same
@@ -182,9 +203,10 @@ impl Knows {
     /// unless the link is known to have carried the machine after it
     /// ([`AFTER`]): a carry that says no time, or one ahead of the
     /// hour, is under every stop, and at the bound the stop stands. A
-    /// stop that says no time that reads stands over every carry, as
-    /// on main: a node of this build always says one, so such a stop
-    /// is another build's, and may be a moment old (round 000453, F2).
+    /// stop that says no time known, none that reads or one ahead of
+    /// the hour, stands over every carry where its own row crowds,
+    /// and elsewhere over a carry with no time known alone (the
+    /// module's note says why).
     /// Of two rows a link last carried, the later knows more.
     fn beside(self, row: &Crowded, now: i64) -> (u8, i64, bool) {
         match self {
@@ -194,12 +216,37 @@ impl Knows {
                 (1, known.unwrap_or(i64::MIN), false)
             }
             Self::Off => {
-                let bound = row
-                    .stop_said
-                    .map_or(i64::MAX, |said| said.saturating_add(AFTER));
+                let bound = match row.stop_said.filter(|said| *said <= now) {
+                    Some(said) => said.saturating_add(AFTER),
+                    None if row.crowds() => i64::MAX,
+                    None => i64::MIN,
+                };
                 (1, bound, true)
             }
             Self::Now => (2, 0, false),
+        }
+    }
+}
+
+/// What a machine's rows say of a stop of it, the greater saying more.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Stop {
+    /// None of them says its machine is off.
+    Unsaid,
+    /// One says so, with no time known: none that reads, or one
+    /// ahead of the hour.
+    Untimed,
+    /// One says so and when, at a time that reads, not ahead of the
+    /// hour.
+    Timed,
+}
+
+impl Stop {
+    fn of(row: &Crowded, now: i64) -> Self {
+        match row.stop_said.filter(|said| *said <= now) {
+            _ if !row.away => Self::Unsaid,
+            Some(_) => Self::Timed,
+            None => Self::Untimed,
         }
     }
 }
@@ -213,30 +260,38 @@ struct Judged {
     bare: bool,
     /// How much the rows that know most know.
     knows: Knows,
-    /// Whether a row of it says its machine is off: a stop passed
-    /// over, where the rows that know most know other than that.
-    stop: bool,
+    /// What its rows say of a stop of it: one passed over, where the
+    /// rows that know most know other than that its machine is off.
+    stop: Stop,
     /// Whether a row of it is over its room while another of its
-    /// realm has room. A row of a machine that is off may not be
-    /// (`elsewhere::crowded`), and a machine with no row that is isn't
-    /// one over its room at all.
+    /// realm has room. A row of a machine that is off may not be, nor
+    /// one in a realm where none has room (`elsewhere::crowded`), and
+    /// a machine with no row that is isn't one to count at all.
     crowds: bool,
 }
 
+/// Whether `row` may word its machine's line and say how much is
+/// known of it: one that crowds, or one of a machine that is off. A
+/// row over its room where none of its realm has room says only what
+/// its node holds.
+fn weighs(row: &Crowded) -> bool {
+    row.away || row.crowds()
+}
+
 /// Each machine over its room once, whichever realm's row of it comes
-/// first: the first of the rows that know most of it words it, and
-/// every row of it says what it holds but one of a machine that is
-/// off, which holds nothing to move. A row past the hour says it too:
-/// alone it leaves the machine unjudged whatever it held, and beside a
-/// row that judges it is the only word of its realm's sessions. A
-/// machine none of whose rows crowds is left out: only stops of it
-/// were read, with nothing over its room for them to stand over.
+/// first: the first of the rows that know most of it words it, of
+/// those that may ([`weighs`]), and every row of it says what it
+/// holds but one of a machine that is off, which holds nothing to
+/// move. A row past the hour says it too: alone it leaves the machine
+/// unjudged whatever it held, and beside a row that judges it is the
+/// only word of its realm's sessions. A machine none of whose rows
+/// crowds is left out: only stops of it were read, or rows of realms
+/// with no room, with nowhere for its work to go.
 fn once(read: Vec<Vec<Crowded>>, now: i64) -> Vec<Judged> {
     let mut over: Vec<Judged> = Vec::new();
     for row in read.into_iter().flatten() {
-        let knows = Knows::of(&row, now);
-        let stop = knows == Knows::Off;
-        let (bare, crowds) = (row.bare() || stop, row.crowds());
+        let (knows, stop) = (Knows::of(&row, now), Stop::of(&row, now));
+        let (bare, crowds) = (row.bare() || row.away, row.crowds());
         let held = over.iter_mut().find(|held| held.row.machine == row.machine);
         let Some(held) = held else {
             let first = Judged {
@@ -250,9 +305,10 @@ fn once(read: Vec<Vec<Crowded>>, now: i64) -> Vec<Judged> {
             continue;
         };
         held.bare &= bare;
-        held.stop |= stop;
+        held.stop = held.stop.max(stop);
         held.crowds |= crowds;
-        if knows.beside(&row, now) > held.knows.beside(&held.row, now) {
+        let more = knows.beside(&row, now) > held.knows.beside(&held.row, now);
+        if weighs(&row) && (more || !weighs(&held.row)) {
             (held.row, held.knows) = (row, knows);
         }
     }
@@ -372,15 +428,17 @@ pub fn crowded(
 
 /// A counted machine's own line: what it is over, that a link last
 /// carried it where one did, stamped after a stop another realm's row
-/// says still where it passed one over, and that another realm's row of
+/// says still where it passed one over, or past one that says no time
+/// known, and that another realm's row of
 /// it counted it where the row that words it says it holds nothing.
 /// Without that last, its owner was sent to a machine whose own node
 /// holds nothing, with no word why (round 000443, F10). A row of now
 /// over a stop says nothing of it: its own node answers for it.
 fn counted_as(m: &Judged) -> String {
     let last = match (m.knows == Knows::Last, m.stop) {
-        (true, true) => PAST_A_STOP,
-        (true, false) => " as a link last carried it,",
+        (true, Stop::Timed) => PAST_A_STOP,
+        (true, Stop::Untimed) => PAST_AN_UNTIMED_STOP,
+        (true, Stop::Unsaid) => " as a link last carried it,",
         (false, _) => "",
     };
     let others = if m.row.bare() && !m.bare {
