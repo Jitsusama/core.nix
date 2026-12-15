@@ -287,8 +287,7 @@ and its folder's name), the door finds no row of Code's.
   drawer's Spent Today is read by that function too: the amount its
   page's Today says, what went on its councils and fleets beside it,
   and no fact at all where that Today says no amount; an ended cell's
-  drawer says it though its row doesn't. What rebuilding its context
-  cost is said in the drawer only of a day read. In the costliest lens
+  drawer says it though its row doesn't. In the costliest lens
   that figure is the lens's own, said once at `keep` 3, and a cell
   only the day's book names is listed after every cell with an
   amount. In the heaviest lens it follows what
@@ -701,7 +700,13 @@ On a cell's page as the daemon makes it today:
 - Footprint says the processors the cell keeps busy and the memory it
   holds, as Processor and Memory do under it, where its hold was read,
   and "…" where it wasn't; its other figures say "…".
-- Context Rebuilt, Since and A Turn say "…".
+- Context Rebuilt says what spend-watch says rebuilding the cell's
+  context cost today ("$1.20"), read by one function for the page and
+  the cell's drawer: "none" of a cell the watch names that rebuilt
+  under a cent, where the drawer holds no such fact; "…" of a day it
+  didn't read or a cell it names in none of its books; nothing while
+  the screen is shared.
+- Since and A Turn say "…".
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
   today's rows make it, each fact as `name` and `said`. Its eyebrow is
   its address, then its machine ("TIDE01 · heron"), and the address
