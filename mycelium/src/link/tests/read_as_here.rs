@@ -630,3 +630,27 @@ async fn a_machine_beside_this_one_is_read_no_quest_as_here() {
         "and all its node heard is that quest's ask: of a hold, nothing"
     );
 }
+
+// An id shaped as no quest's is refused before the book is asked of
+// the hold its ask names, and the log says it as a quest the end
+// doesn't reach and no more: the line names no id, and says so.
+#[tokio::test]
+async fn an_id_shaped_as_no_quests_is_said_in_the_log_as_plainly_unreached() {
+    let mut home = Home::linked(YES, Some("# Ours\n")).await;
+    let before = crate::lines::said().len();
+    let runs = json!({"held": HELD, "session": SESSION});
+    assert_eq!(
+        home.answers_of(1, "$(no quest's id)", &runs).await,
+        (Err(UNREACHED.to_owned()), Vec::new()),
+        "an id that is no quest's is refused as unreached, skiff's node asked nothing"
+    );
+    let line = format!(
+        "mycelium: tern asked skiff for a quest named as none is's record, for {BY:?}, which \
+         it doesn't reach, and was refused"
+    );
+    assert_eq!(
+        asked_since(before),
+        [line],
+        "wanted the log to say of an id shaped as none only that tern doesn't reach it"
+    );
+}
