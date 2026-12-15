@@ -362,8 +362,12 @@ Singleton {
     // another was begun beside a first that was begun later too (a
     // council, 2026-12-15); it is listed once its begin has landed
     // (beginLanded). And a listing's answer is for the first as it
-    // stood when asked: shown or let go meanwhile, the foot has said
-    // so since the press, and nothing more is begun by it. Where
+    // stood when asked, which it may stand as no more: shown
+    // meanwhile, its window is the press's answer and nothing more is
+    // begun; another begun since by a later press, this press is
+    // judged anew, beside that one; let go, the listing judges it as
+    // it would have, so a press the foot answered with start it again
+    // begins it where nothing holds it. Where
     // the machine's pi can't be run, or the folder is gone, nothing
     // begun with no window would ever show, so it opens its window as
     // it did (`windowed`), the journal saying why.
@@ -399,9 +403,13 @@ Singleton {
         first.looked = true;
         root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
             first.looked = false;
-            if (root.startsDue[press.key] !== first || root.rowsDue[first.id] === undefined) {
+            if (root.startsDue[press.key] !== undefined && root.startsDue[press.key] !== first) {
+                root.begunHeld(one, press, told, windowed);
+                return;
+            }
+            if (root.rowsDue[first.id] === undefined && root.foundRunning(first.id)) {
                 console.info(`sessions: began none for ${press.act}: the one begun before was `
-                    + "shown or let go while what is held here was listed: "
+                    + "shown while what is held here was listed: "
                     + Viewers.idSaid(first.id, wordsShown));
                 return;
             }
@@ -5194,11 +5202,16 @@ Singleton {
     // raised as his press's (a council, 2026-12-15). It is let go as
     // the mark goes, said.
     onBegunAtChanged: root.rowsLetGo()
+    // Whether the session `id` is found running here, a hosted one by
+    // its host's own list.
+    function foundRunning(id) {
+        const listed = owner => Places.hostSays(owner, root.hostList(owner));
+        return Places.foundHere(id, root.running, [], listed).as === "running";
+    }
     function rowsLetGo() {
         const due = root.rowsDue;
-        const listed = owner => Places.hostSays(owner, root.hostList(owner));
         const gone = Object.keys(due).filter(id => root.begunAt[id] === undefined
-            && Places.foundHere(id, root.running, [], listed).as !== "running");
+            && !root.foundRunning(id));
         if (gone.length === 0)
             return;
         root.rowsDue = Reopening.without(due, gone);
