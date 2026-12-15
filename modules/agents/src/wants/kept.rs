@@ -14,8 +14,13 @@
 //! moved or started again counts its raisings anew. From the node
 //! taking it, the ask is shown no more while its session says that
 //! very raising, and is let go as its session says its presence
-//! without it. Only what a record serves is kept, so no line the
-//! daemon holds back and no secret's ask is in the file.
+//! without it. Where its session is heard and asks that no more, the
+//! answer was owed for good and reached nobody: it is handed that
+//! session as words once it has asked him nothing for as long as an
+//! ask stands on for a session back without it, and never while it
+//! asks him anything, since what stands then may be a gate that words
+//! put to it would answer. Only what a record serves is kept, so no
+//! line the daemon holds back and no secret's ask is in the file.
 //!
 //! Long because near half of it is its cases, which reach the fields
 //! no other file may: when an ask stands and when it is let go are one
@@ -29,6 +34,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::address::capitals;
+use crate::clock;
 
 /// The file beside the daemon's others that keeps the asks, so a daemon
 /// started again still holds each one standing.
@@ -47,6 +53,11 @@ pub const BACK_FOR_MS: i64 = 30_000;
 /// no second try meets the first. Nothing wakes for it: the rows are
 /// made as the node next says its sessions.
 pub const GIVEN_AGAIN_MS: i64 = 5_000;
+
+/// How long after his answer was handed to the node as words it may
+/// be handed again where the node never had it: a minute, so a node
+/// that is down is asked once a minute and the loop woken no oftener.
+pub const WORDS_AGAIN_MS: i64 = 60_000;
 
 /// The most asks kept: each is a record and is read at every making,
 /// and an ended session's ask he never answers stands for good, so
@@ -91,6 +102,18 @@ struct Stood {
     tried_at: Option<i64>,
     /// Whether a line said the node missed it, so it is said once.
     missed: bool,
+    /// Which way that answer was last handed the node.
+    road: Road,
+}
+
+/// Which way an answer owed is handed the node: as an answer to the
+/// ask its session says again, or as words to a session that asks it
+/// no more.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Road {
+    #[default]
+    Answer,
+    Words,
 }
 
 /// How handing the node an answer kept went.
@@ -153,6 +176,15 @@ impl Stood {
     /// yet taken for it by the node.
     fn owed(&self) -> bool {
         self.answer.is_some() && !self.taken
+    }
+
+    /// How long after his answer was handed the node it may be handed
+    /// again, by the way it went last.
+    fn again_ms(&self) -> i64 {
+        match self.road {
+            Road::Answer => GIVEN_AGAIN_MS,
+            Road::Words => WORDS_AGAIN_MS,
+        }
     }
 
     /// Whether his answer, a yes to an approval, is past the time one
@@ -254,8 +286,10 @@ impl Kept {
     /// go at once, he having answered in its window or it having taken
     /// the ask back, unless the session was unheard until then, which
     /// keeps it for `BACK_FOR_MS`. One whose answer is owed is never
-    /// let go for being asked no more; one whose answer the node took
-    /// is, its session having read it, and where that session went
+    /// let go for being asked no more: it is handed its session as
+    /// words once that session, heard, has asked him nothing for
+    /// `BACK_FOR_MS` (`settled`). One whose answer the node took is
+    /// let go, its session having read it, and where that session went
     /// unheard instead, the answer is owed again.
     #[must_use = "its lines are the journal's"]
     pub fn heard(
@@ -272,6 +306,7 @@ impl Kept {
         let asking: Vec<String> = made.iter().map(address).collect();
         self.asks.retain_mut(|one| {
             if asking.contains(&one.address) {
+                one.back_at = None;
                 return true;
             }
             match (heard(&one.address), one.unheard, one.answer.is_some()) {
@@ -281,7 +316,11 @@ impl Kept {
                     one.taken = false;
                     true
                 }
-                (Heard::Without, _, true) => !one.taken,
+                (Heard::Without, _, true) if one.taken => false,
+                (Heard::Without, _, true) => {
+                    one.back_at.get_or_insert(now_ms);
+                    true
+                }
                 (Heard::Without, false, false) => false,
                 (Heard::Without, true, false) => {
                     let back = *one.back_at.get_or_insert(now_ms);
@@ -289,8 +328,42 @@ impl Kept {
                 }
             }
         });
+        lines.extend(self.settled(now_ms));
         lines.extend(self.bounded());
         self.unwritten |= self.asks != before;
+        lines
+    }
+
+    /// Marks to hand the node as words (`to_give`) each answer owed a
+    /// session that has been heard, asking him nothing, for
+    /// `BACK_FOR_MS` by `now_ms`, unless they were handed within
+    /// `WORDS_AGAIN_MS`. A yes past `YES_STANDS_MS` is let go instead,
+    /// with the journal's line, as it is where its gate is raised anew.
+    fn settled(&mut self, now_ms: i64) -> Vec<String> {
+        let mut lines = Vec::new();
+        self.asks.retain_mut(|one| {
+            let settled = one.back_at.is_some_and(|back| now_ms - back >= BACK_FOR_MS);
+            if !one.owed() || !settled {
+                return true;
+            }
+            if one.yes_is_old(now_ms) {
+                lines.push(format!(
+                    "agents: his answer kept for {} wasn't given as words and is let go: his \
+                     yes to what it asked at {} is twelve hours old or more",
+                    one.address,
+                    one.record["since"].as_str().unwrap_or("")
+                ));
+                return false;
+            }
+            if one
+                .tried_at
+                .is_none_or(|tried| now_ms - tried >= one.again_ms())
+            {
+                one.tried_at = Some(now_ms);
+                one.road = Road::Words;
+            }
+            true
+        });
         lines
     }
 
@@ -331,6 +404,7 @@ impl Kept {
                 taken: false,
                 tried_at: None,
                 missed: false,
+                road: Road::Answer,
             });
             return None;
         };
@@ -354,11 +428,13 @@ impl Kept {
                  asked of him again"
             )
         } else {
-            let due = one
-                .tried_at
-                .is_none_or(|tried| now_ms - tried >= GIVEN_AGAIN_MS);
+            // Words handed the node are heard of before the answer's own
+            // road is taken, so how they went is never read as how it did.
+            let again = one.again_ms();
+            let due = one.tried_at.is_none_or(|tried| now_ms - tried >= again);
             if due {
                 one.tried_at = Some(now_ms);
+                one.road = Road::Answer;
             }
             return None;
         };
@@ -484,7 +560,9 @@ impl Kept {
     /// to the ask its session says again, named by the want that ask
     /// goes by now, which a session started again may have named
     /// anew. It names no raising, so it goes with the count the
-    /// session's ask says now (wants.rs's `answer_of`).
+    /// session's ask says now (wants.rs's `answer_of`). One marked for
+    /// a session that asks it no more (`settled`) is a talk of the
+    /// words `worded` makes, which is no answer to anything.
     #[must_use]
     pub fn to_give(&self, now_ms: i64) -> Vec<Give> {
         self.asks
@@ -498,6 +576,10 @@ impl Kept {
                     if answer[field].is_string() {
                         ask[field] = answer[field].clone();
                     }
+                }
+                if one.road == Road::Words {
+                    let text = worded(&one.record, answer);
+                    ask = json!({"ask": "talk", "address": one.address, "text": text});
                 }
                 Some(Give {
                     address: one.address.clone(),
@@ -514,14 +596,19 @@ impl Kept {
     /// served while its session says that raising (`standing`).
     /// Refused, it is let go, being no answer to what stands, which is
     /// served again. Missed, it stays owed and is handed again
-    /// (`asked`), which is said once.
+    /// (`asked`), which is said once. Handed as words (`settled`), it
+    /// ends as `worded_to` says.
     #[must_use = "its line is the journal's"]
     pub fn given(&mut self, address: &str, gave: &Gave) -> Option<String> {
         let address = capitals(address);
-        let one = self
+        let at = self
             .asks
-            .iter_mut()
-            .find(|one| one.address == address && one.tried_at.is_some())?;
+            .iter()
+            .position(|one| one.address == address && one.tried_at.is_some())?;
+        if self.asks[at].road == Road::Words {
+            return self.worded_to(at, gave);
+        }
+        let one = &mut self.asks[at];
         match gave {
             Gave::Took | Gave::Refused(_) => {
                 one.taken = matches!(gave, Gave::Took);
@@ -548,18 +635,100 @@ impl Kept {
         }
     }
 
+    /// Takes how handing the node his answer as words went, for the
+    /// ask at `at`, and gives the journal's line. Taken, or refused as
+    /// no talk the node takes, it is owed no more and what was kept of
+    /// its ask is let go, a session that asks nothing having nothing
+    /// to hide. Missed, the node never had it: it stays owed and is
+    /// handed again `WORDS_AGAIN_MS` on, which is said once.
+    fn worded_to(&mut self, at: usize, gave: &Gave) -> Option<String> {
+        let one = &mut self.asks[at];
+        let address = one.address.clone();
+        let why = match gave {
+            Gave::Missed(_) if one.missed => return None,
+            Gave::Missed(why) => {
+                one.missed = true;
+                return Some(format!(
+                    "agents: couldn't hand the node his answer kept for {address} as words, \
+                     so it is handed again in a minute: {why}"
+                ));
+            }
+            Gave::Took => None,
+            Gave::Refused(why) => Some(why),
+        };
+        let gave_at = one.answer.as_ref().and_then(|answer| answer["at"].as_i64());
+        let after = one
+            .tried_at
+            .zip(gave_at)
+            .map_or(0, |(told, gave)| told - gave)
+            / 1_000;
+        self.asks.remove(at);
+        self.unwritten = true;
+        Some(why.map_or_else(
+            || {
+                format!(
+                    "agents: his answer kept for {address} was given it as words, {after} s \
+                     after he gave it: it is heard and asks that no more"
+                )
+            },
+            |why| {
+                format!(
+                    "agents: his answer kept for {address} wasn't given as words and is let \
+                     go: {why}"
+                )
+            },
+        ))
+    }
+
     /// How long from `now_ms` until an ask whose session came back
-    /// without it is let go, so the rows are made again then with
-    /// nothing heard; none while none waits.
+    /// without it is let go, or an answer owed such a session is due it
+    /// as words, so the rows are made again then with nothing heard;
+    /// none while none waits. Words handed and unanswered are due
+    /// again only `WORDS_AGAIN_MS` on, so they never wake every turn.
     #[must_use]
     pub fn wait(&self, now_ms: i64) -> Option<Duration> {
         self.asks
             .iter()
-            .filter_map(|one| one.back_at)
-            .map(|back| back + BACK_FOR_MS)
+            .filter_map(|one| {
+                let back = one.back_at? + BACK_FOR_MS;
+                let again = one
+                    .tried_at
+                    .filter(|_| one.owed() && one.road == Road::Words);
+                Some(again.map_or(back, |tried| back.max(tried + WORDS_AGAIN_MS)))
+            })
             .min()
             .map(|due| Duration::from_millis(u64::try_from(due - now_ms).unwrap_or(0)))
     }
+}
+
+/// His `answer` to what a session asked (its `record`), in words for
+/// that session, which asks it no more: what it asked and when, in
+/// its own line, what he answered, a choice by its label, and when,
+/// and that a program wrote the words round his answer.
+fn worded(record: &Value, answer: &Value) -> String {
+    let line = |field: &str| {
+        record[field]
+            .as_str()
+            .filter(|said| !said.trim().is_empty())
+    };
+    let asked = line("said").or_else(|| line("asked")).unwrap_or("");
+    let choices = record["answers"]["choices"].as_array();
+    let label = choices.into_iter().flatten().find_map(|choice| {
+        (choice["value"] == answer["value"]).then(|| choice["label"].as_str())?
+    });
+    let own = answer["other"].as_str();
+    let said = own
+        .or(label)
+        .or_else(|| answer["value"].as_str())
+        .unwrap_or("");
+    format!(
+        "The person answered what you asked them at {} (\"{asked}\"): \"{said}\". They \
+         answered at {}, while no session of yours was heard on this machine, and you ask it \
+         no more, so the agents daemon hands it on in these words, which it wrote round \
+         their answer.",
+        record["since"].as_str().unwrap_or(""),
+        clock::text_of(answer["at"].as_i64().unwrap_or(0)),
+    )
 }
 
 /// One entry of the file as an ask kept, or none where it says no
@@ -577,6 +746,7 @@ fn entry(said: &Value) -> Option<Stood> {
         taken: said["taken"] == true,
         tried_at: None,
         missed: false,
+        road: Road::Answer,
     })
 }
 
