@@ -44,8 +44,8 @@ let walks = 0;
 const heard = new Heard();
 // How the watch of the consoles away stands, and what it couldn't read.
 const away = new Away();
-// The row the cursor goes back to once a device kept open is drawn again.
-const kept = new Kept();
+// The row the reader's cursor goes back to once a gap that took it away ends.
+const cursorKept = new Kept();
 
 /**
  * Whether what is open is kept though its row isn't drawn. It is while the house holds no
@@ -125,7 +125,10 @@ function follows(): void {
 // The address's device, opened once the house holds it, then spent: the address is the page's
 // to keep after that, and only says what is open.
 const landing = new Landing(location.hash);
-acted(() => landing.walked());
+acted(() => {
+  landing.walked();
+  cursorKept.walked();
+});
 
 /** Opens the device the address names once the house holds it, answering whether it did. */
 function land(): boolean {
@@ -139,16 +142,12 @@ function land(): boolean {
 }
 
 /**
- * Draws the house again, the window moving only to a device the address opened, and the cursor
- * back to a device kept open once its row is drawn again.
+ * Draws the house again, the window moving only to a device the address opened, or with the
+ * cursor back on the row a gap took away (`Kept`).
  */
 function draw(): void {
   const landed = land();
-  const [open] = walk.path;
-  const drawn = house?.places.some((each) => each.id === open) ?? false;
-  kept.keep(walk, open !== undefined && !drawn && hides());
-  walk.redraw({ arriving: false, scroll: landed });
-  kept.settled(walk);
+  cursorKept.draw(walk, away.gap(house?.places.length ?? 0), landed);
 }
 
 // ---- Pressing a row. ----
@@ -254,7 +253,10 @@ listen({
 });
 
 pressed(tree, press);
+// Moved onto a row, the pointer makes it the reader's own, the one the walk left the cursor on
+// in a gap too, as on the network page.
 pointed(tree, (id) => {
+  cursorKept.walked();
   if (!(walk.put && id === walk.cursor)) {
     walk.putOn(id);
     walk.mark({ arriving: true, scroll: false });
