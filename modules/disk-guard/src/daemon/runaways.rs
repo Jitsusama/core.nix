@@ -272,9 +272,14 @@ fn adopt_the_unrecorded(
 /// A disk nothing has measured ranks over a roomy one: taken for the
 /// healthy one it starts as, it lost to that one, and the writer was
 /// thawed at once onto a disk that may be full. It ranks under one
-/// known short of room, the stronger word of the two: held for the
+/// known critically full, the stronger word of the two: held for the
 /// unmeasured one, the writer was thawed as soon as that one read
 /// roomy, onto the disk known to be full, and never frozen again.
+/// It ranks over one known nearly full, which no writer is frozen
+/// for: held for that one, the writer was thawed as it eased, onto
+/// the unmeasured disk it was most likely frozen for. A writer
+/// wrongly held is one its owner can thaw, and a writer wrongly let
+/// go fills a disk nobody sees.
 pub(super) fn taken_as_frozen(
     processes: &Path,
     watched: &BTreeMap<u64, Watched>,
@@ -285,9 +290,9 @@ pub(super) fn taken_as_frozen(
     let open = |(disk, _): &(&u64, &Watched)| writes_on(processes, sample.pid, **disk);
     let disks = watched.iter().filter(open);
     let fullest = disks.max_by_key(|(_, disk)| match disk.known_band() {
-        Some(short) if short >= Band::NearlyFull => (2, Some(short)),
+        Some(Band::CriticallyFull) => (2, None),
         None => (1, None),
-        roomy => (0, roomy),
+        known => (0, known),
     });
     let path = fullest.map(|(_, disk)| disk.path.clone());
     Frozen {

@@ -2562,9 +2562,10 @@ or launchd, and [`home.nix`][2] the account's.
   a survey walking its roots as for a disk short of room, a
   holders' measure being owed) judges by the newest known and not
   by the step before that pass. A disk nothing has measured yet
-  ranks over a roomy one, and under one known nearly or critically
-  full, where a writer found frozen is held for the fullest disk it
-  writes on, and is journalled as critically full where its writer
+  ranks under one known critically full and over every other, a
+  nearly full one too since no writer is frozen for that, where a
+  writer found frozen is held for the fullest disk it writes on,
+  and is journalled as critically full where its writer
   is let go; to everything else it is no
   disk yet, and counts as healthy. A beat whose measure fails
   says the same of it, since through a pass only the beats write the

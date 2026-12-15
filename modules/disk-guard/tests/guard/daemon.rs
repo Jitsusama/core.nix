@@ -6756,9 +6756,50 @@ fn a_writer_the_guard_thawed_for_room_is_never_frozen_again() {
 // one.
 #[test]
 fn a_writer_let_go_on_a_disk_nothing_has_measured_is_journalled_as_on_a_full_one() {
+    let (home, journal) = let_go_unmeasured(|_| {});
+    assert_eq!(
+        (
+            thawed_in(&journal),
+            home.status()["filesystems"].as_array().map(Vec::len)
+        ),
+        (vec![Some("critically-full")], Some(0)),
+        "a writer somebody thawed, on a disk the guard has never measured, isn't let \
+         go once, journalled as on a critically full disk: {journal:?}"
+    );
+}
+
+// A disk the guard watches no longer is nobody's to fill: a writer
+// let go that was held for one is journalled as on a healthy disk,
+// and not as on the full one an unmeasured disk is held as.
+#[test]
+fn a_writer_let_go_on_a_disk_watched_no_longer_is_journalled_as_on_a_healthy_one() {
+    let (_, journal) = let_go_unmeasured(|saved| {
+        saved["frozen"][0]["path"] = serde_json::json!("/watched/no/longer");
+    });
+    assert_eq!(
+        thawed_in(&journal),
+        [Some("healthy")],
+        "a writer somebody thawed, held for a disk the guard watches no longer, isn't \
+         let go once, journalled as on a healthy disk: {journal:?}"
+    );
+}
+
+/// The band each thaw in `journal` was journalled in.
+fn thawed_in(journal: &[serde_json::Value]) -> Vec<Option<&str>> {
+    (journal.iter())
+        .filter(|line| line["kind"] == "thaw")
+        .map(|line| line["band"].as_str())
+        .collect()
+}
+
+/// The home and the journal of a guard that froze a writer, whose
+/// memory `kept` then rewrote, after the next guard, which can
+/// measure nothing, stepped and found the writer thawed already.
+fn let_go_unmeasured(kept: impl FnOnce(&mut serde_json::Value)) -> (Home, Vec<serde_json::Value>) {
     let home = Home::new();
     let manager = Manager::default();
     drop(froze_a_writer(&home, &manager));
+    memory_rewritten(&home, kept);
     let mut guard = home.guard(home.critically_full(true));
     guard.freeze_with(Box::new(manager.clone()));
     guard.measure_with(std::sync::Arc::new(|_| {
@@ -6769,16 +6810,7 @@ fn a_writer_let_go_on_a_disk_nothing_has_measured_is_journalled_as_on_a_full_one
         .store(true, std::sync::atomic::Ordering::Relaxed);
     guard.step(&resting(60.0), &CALM).unwrap();
     let journal = home.journal();
-    let thaws: Vec<_> = (journal.iter())
-        .filter(|line| line["kind"] == "thaw")
-        .map(|line| line["band"].as_str())
-        .collect();
-    assert_eq!(
-        (thaws, home.status()["filesystems"].as_array().map(Vec::len)),
-        (vec![Some("critically-full")], Some(0)),
-        "a writer somebody thawed, on a disk the guard has never measured, isn't let \
-         go once, journalled as on a critically full disk: {journal:?}"
-    );
+    (home, journal)
 }
 
 #[test]
