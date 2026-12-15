@@ -5,13 +5,15 @@
 //! ended and that no holder keeps parked this boot, and of no other:
 //! a row without it is a session the machine holds, or one the node
 //! can't tell that of. The case hands skiff's look what its node
-//! would ([`node_hands`]).
+//! would ([`node_hands`]), twice, ten minutes apart, since no look
+//! says a session ended before then (`settles.rs`).
 
 use serde_json::{Value, json};
 
 use super::super::carriable;
 use super::set_apart::{ended, node_hands, out_of_reach, parked_before};
-use super::{emptying_beside, first_look, marked, stays, worker};
+use super::{emptying_beside, marked, settled_look, stays, worker};
+use crate::carry::easing::Easing;
 use crate::declared::Effect;
 use crate::placement::CORDONED;
 
@@ -31,7 +33,8 @@ fn a_machine_told_to_empty_says_which_of_the_sessions_that_stay_have_ended() {
         ended("s1"),
     ];
     let tern = marked(worker("tern", 4.6), CORDONED, Effect::PreferNot);
-    let line = first_look(&emptying_beside(tern), &node_hands(&sessions));
+    let realm = emptying_beside(tern);
+    let line = settled_look(&mut Easing::default(), &realm, &node_hands(&sessions));
     assert_eq!(
         line["empties"],
         json!([

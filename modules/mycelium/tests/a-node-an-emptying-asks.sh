@@ -6,7 +6,10 @@
 # share and a carry by marks a case lays, a carry that lands moving
 # its quest's sessions in the list and writing their arrival files,
 # each saying of the quest's scratch what `scratch.QUEST` holds. A
-# share refused says why on stderr, after a line it printed, and one
+# carry marked `carry-slow.QUEST` is taken and lands no session: it
+# writes only the file an arrival writes as it starts, saying it is
+# under way, as an arrival said `arriving` does of a session it moves.
+# A share refused says why on stderr, after a line it printed, and one
 # marked `share-noted.QUEST`
 # says on stderr, after its answer, what of the scratch stays home. A
 # case may say what the list of sessions holds once it was first read
@@ -128,6 +131,9 @@ carry)
 	if [[ -e "$WORK/arrival.$quest" ]]; then
 		arrival=$(cat "$WORK/arrival.$quest")
 	fi
+	if [[ -e "$WORK/carry-slow.$quest" ]]; then
+		arrival=arriving
+	fi
 	at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
 	if [[ "$arrival" == stale ]]; then
 		at=$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%S.000Z)
@@ -152,9 +158,16 @@ carry)
 		scrawl)
 			echo "not a record" >"$into/$id.arrival.json"
 			;;
+		arriving)
+			echo "{\"session\":\"$id\",\"at\":\"$at\",\"arriving\":true}" \
+				>"$into/$id.arrival.json"
+			;;
 		*) ;;
 		esac
 	done
+	if [[ -e "$WORK/carry-slow.$quest" ]]; then
+		exit 0
+	fi
 	jq -c --arg quest "$quest" --arg to "$to" \
 		'.Ok.Sessions |= map(if .quest == $quest then .machine = $to else . end)' \
 		"$WORK/sessions" >"$WORK/sessions.next"

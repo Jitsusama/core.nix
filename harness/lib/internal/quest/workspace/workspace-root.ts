@@ -17,7 +17,16 @@ import { cacheDir } from "../../paths.ts";
  * `XDG_CACHE_HOME`.
  */
 export function questWorkspacesRoot(): string {
-	return process.env.PI_QUEST_WORKSPACES || cacheDir("quest-workspace");
+	return process.env.PI_QUEST_WORKSPACES || cacheWorkspacesRoot();
+}
+
+/**
+ * The cache folder's own workspaces, which a session is told its
+ * scratch is under: another folder than {@link questWorkspacesRoot}
+ * where `PI_QUEST_WORKSPACES` names one.
+ */
+export function cacheWorkspacesRoot(): string {
+	return cacheDir("quest-workspace");
 }
 
 /**

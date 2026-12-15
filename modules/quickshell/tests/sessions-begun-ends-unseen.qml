@@ -12,15 +12,19 @@ pragma ComponentBehavior: Bound
 // is said ended, in the journal and at the launcher's foot by its row's
 // name or its press's, and let go, so it may be begun again at once; one
 // a walk nobody pressed began is said in the journal alone. One whose
-// hold the listing passes over, the node saying no end of it, is said by
-// nothing, as is one whose hold no listing ever named. A listing that
+// hold the listing passes over, the node saying no end of it or only
+// that how it ended can't be read, is said by nothing, as is one whose
+// hold no listing ever named. A listing that
 // failed, had no answer or couldn't be run at all says nothing of any,
 // nor does one asked before a session was begun or begun again, nor one
 // that still names its hold, whatever session its command names by then.
-// One look is out at a time, and one wanted meanwhile is made as it
-// ends. One that comes to run, before its start is answered or after,
-// one begun longer ago than a begin is taken as begun, one whose mark
-// went since, and a start let go by another road are looked for no more.
+// One look is out at a time, its asks with it, each hold asked of once
+// the one before is answered, and one wanted meanwhile is made as it
+// ends. An end answered once its session is begun again says nothing of
+// that begin. One that comes to run, before its start is answered or
+// after, one begun longer ago than a begin is taken as begun, one begun
+// again since, and a start let go by another road are looked for no
+// more; one whose mark only went is looked for still.
 // It exits 0 once that holds, and otherwise 1, saying what didn't. The
 // check reads what the shell wrote for the line of each end.
 import qs
@@ -48,12 +52,15 @@ ShellRoot {
     // keeping how it ended (`kept`). `holdOf` is the hold each session
     // was last begun in. The node's listing passes over those in
     // `passed`, held all the same, and while `moved` names each under
-    // another session, as a hold's command moves on with its pi.
+    // another session, as a hold's command moves on with its pi. Those
+    // in `unread` it passes over too, and says of each, asked, only
+    // that how it ended can't be read.
     property var held: []
     property var holdOf: ({})
     property int mints: 0
     property var kept: []
     property var passed: []
+    property var unread: []
     property bool moved: false
     property bool unlistable: false
     // How a listing's program ends, whether it has no answer at all, and
@@ -65,9 +72,12 @@ ShellRoot {
     property bool holdsUnrun: false
     property bool holdsLater: false
     property var holdsOwed: []
-    // While `startsLater`, a start is answered only as a step says.
+    // While `startsLater`, a start is answered only as a step says, and
+    // while `asksLater` an ask of one hold (`asksOwed`).
     property bool startsLater: false
     property var startsOwed: []
+    property bool asksLater: false
+    property var asksOwed: []
     // A hold's record as the node prints it.
     function record(one) {
         return JSON.stringify({ id: one.id, joined: 0,
@@ -75,7 +85,7 @@ ShellRoot {
     }
     // The holds the node's listing reaches.
     function reached() {
-        return root.held.filter(one => !root.passed.includes(one.id));
+        return root.held.filter(one => !root.passed.concat(root.unread).includes(one.id));
     }
     // What a listing prints: a record a line; nothing where it failed,
     // as the node's prints none then.
@@ -95,13 +105,17 @@ ShellRoot {
         return JSON.stringify({ Ok: { Started: { held: id } } });
     }
     // What the node says of the one hold `id`: its record where its
-    // listing reaches it; how it ended where its holder kept that; and
-    // else only that nothing is held as it, which it says of one it
-    // passes over too (mycelium/tests/ended.rs holds both words).
+    // listing reaches it; how it ended where its holder kept that;
+    // that how it ended can't be read where its kept end won't open;
+    // and else only that nothing is held as it, which it says of one
+    // it passes over too (mycelium/tests/ended.rs holds those two).
     function oneSaid(id, then) {
         const one = root.reached().find(hold => hold.id === id);
         if (one !== undefined)
             then(root.record(one), 0, "");
+        else if (root.unread.includes(id))
+            then("", 1, `mycelium: nothing is held as ${id}: it ended, but how can't be `
+                + "read: Permission denied (os error 13)\n");
         else if (root.kept.includes(id))
             then("", 1, `mycelium: nothing is held as ${id}: it exited 1 at `
                 + "2026-12-01T19:00:01Z, showing nothing\n");
@@ -117,6 +131,8 @@ ShellRoot {
             then(root.starts(command), 0, "");
         else if (!command.includes("holds"))
             then("", 0, "");
+        else if (last !== "holds" && root.asksLater)
+            root.asksOwed = root.asksOwed.concat([{ hold: last, then }]);
         else if (last !== "holds")
             root.oneSaid(last, then);
         else if (root.holdsUnrun)
@@ -194,6 +210,15 @@ ShellRoot {
     function startsIn() {
         root.startsOwed.forEach(answer => answer());
         root.startsOwed = [];
+    }
+    // Each ask of one hold owed its answer is answered, as the node
+    // says of its hold by then, or where `mute` with no answer at all,
+    // as the shell's patience tells one. An ask made as one is answered
+    // is owed in its turn.
+    function asksIn(mute) {
+        const owed = root.asksOwed;
+        root.asksOwed = [];
+        owed.forEach(ask => mute ? ask.then(null) : root.oneSaid(ask.hold, ask.then));
     }
     // The node tells that the session `id` runs, held as `hold`, its
     // record the one told as `told`.
@@ -421,7 +446,104 @@ ShellRoot {
                 root.aged();
                 root.looks(["04-first"]);
             },
-            meant: root.meant([], { lists: 1, marked: 2 }) }
+            meant: root.meant([], { lists: 1, marked: 2 }),
+            after: () => {
+                Sessions.begunAt = Object.create(null);
+                root.held = [];
+            } },
+        // An ask of one hold is a program run, out for as long as a
+        // node that hangs keeps it: answered once its session is begun
+        // again, the first hold's end would let go that begin's mark
+        // and say it ended as it began.
+        { path: "a walk begins one whose hold's ask will be left out",
+            does: () => root.walks("09-late", {}), meant: root.begun([], {}) },
+        { path: "its hold ended, a look asks the node of it, that ask left out",
+            does: () => {
+                root.asksLater = true;
+                root.looks(["09-late"]);
+            },
+            meant: root.meant([], { lists: 1, asks: 1, marked: 1, looks: true }) },
+        { path: "begun again with that ask out, its mark gone as its pi said it ended, no "
+            + "look is made beside the one out",
+            does: () => {
+                Sessions.begunAt = Object.create(null);
+                root.walks("09-late", {});
+            },
+            meant: root.begun([], { lists: 1 }) },
+        { path: "that ask answered then, the node saying the first hold ended, lets go "
+            + "nothing of the begin made since, and the look owed is made",
+            does: () => root.asksIn(false),
+            meant: root.meant([], { lists: 1, marked: 1, looks: true }),
+            after: () => {
+                root.asksLater = false;
+            } },
+        { path: "the hold it is begun in now ended, it is said ended at the foot",
+            does: () => root.looks(["09-late"]),
+            meant: root.meant(["09-late: heldEnded"], { lists: 1, asks: 1 }) },
+        // Each hold a look names no more is asked of in turn, the next
+        // once the one before is answered, whatever that answer is.
+        { path: "a walk begins one whose hold a listing will pass over",
+            does: () => root.walks("10-passed", {}), meant: root.begun([], {}) },
+        { path: "a walk begins another beside it",
+            does: () => root.walks("11-ended", {}), meant: root.begun([], { marked: 2 }) },
+        { path: "a look that names neither's hold asks the node of the first alone, that "
+            + "ask left out",
+            does: () => {
+                root.asksLater = true;
+                root.passed = [root.holdOf["10-passed"]];
+                root.looks(["11-ended"]);
+            },
+            meant: root.meant([], { lists: 1, asks: 1, marked: 2, looks: true }) },
+        { path: "the first's ask answered with its record, read after all, says nothing of "
+            + "it, and the second is asked of",
+            does: () => {
+                root.passed = [];
+                root.asksIn(false);
+            },
+            meant: root.meant([], { asks: 1, marked: 2, looks: true }) },
+        { path: "the second's ask given no answer says nothing of it",
+            does: () => root.asksIn(true),
+            meant: root.meant([], { marked: 2, looks: true }),
+            after: () => {
+                root.asksLater = false;
+            } },
+        { path: "that look over, the next asks of the second again, and it is said ended",
+            does: () => root.looks([]),
+            meant: root.meant(["11-ended: heldEnded"],
+                { lists: 1, asks: 1, marked: 1, looks: true }) },
+        { path: "the first's hold ended, it is said ended too",
+            does: () => root.looks(["10-passed"]),
+            meant: root.meant(["10-passed: heldEnded"], { lists: 1, asks: 1 }) },
+        // A pi that says it ended as it started takes its mark with
+        // it: looked for no more as the mark went, its end was said at
+        // no foot.
+        { path: "a walk begins one whose pi will say it ended",
+            does: () => root.walks("12-closed", {}), meant: root.begun([], {}) },
+        { path: "its mark gone, none begun since, and its hold ended, it is said ended at "
+            + "the foot all the same",
+            does: () => {
+                Sessions.begunAt = Object.create(null);
+                root.looks(["12-closed"]);
+            },
+            meant: root.meant(["12-closed: heldEnded"], { lists: 1, asks: 1 }) },
+        // That how a hold ended can't be read is said wherever its kept
+        // end won't open, one being there or not: taken as an end, a
+        // session whose pi was loading was let go.
+        { path: "a walk begins one whose end the node can't read",
+            does: () => root.walks("13-unread", {}), meant: root.begun([], {}) },
+        { path: "its hold named no more, the node saying only that how it ended can't be "
+            + "read, says nothing of it",
+            does: () => {
+                root.unread = [root.holdOf["13-unread"]];
+                root.looks([]);
+            },
+            meant: root.meant([], { lists: 1, asks: 1, marked: 1, looks: true }),
+            after: () => {
+                root.unread = [];
+            } },
+        { path: "its hold ended, the node saying how, it is said ended at the foot",
+            does: () => root.looks(["13-unread"]),
+            meant: root.meant(["13-unread: heldEnded"], { lists: 1, asks: 1 }) }
     ]
     property int step: -1
 

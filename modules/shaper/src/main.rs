@@ -231,7 +231,10 @@ fn asked(context: &Context) -> Result<(), Failure> {
             stop();
             Ok(())
         }
-        "record" => recording(&options("record", rest)?.state),
+        "record" => {
+            let o = options("record", rest)?;
+            recording(&o.state, o.networks.as_deref())
+        }
         "replay" => replay::command(rest, context.shared.format.is_json()),
         "day" => day::command(rest),
         "proof" => proof::command(rest),
@@ -593,7 +596,8 @@ fn sent_kbit(then: Option<(u64, Instant)>, now: Option<(u64, Instant)>) -> Optio
 
 /// Record the signal of the first uplink with an IPv4 gateway, and of the
 /// next when it changes, until stopped.
-fn recording(folder: &Path) -> Result<(), Failure> {
+fn recording(folder: &Path, file: Option<&Path>) -> Result<(), Failure> {
+    let modems = file.map(networks::modems).unwrap_or_default();
     loop {
         let first = uplinks().unwrap_or_default().into_iter().find(|u| {
             u.gateway
@@ -629,7 +633,20 @@ fn recording(folder: &Path) -> Result<(), Failure> {
                 .map(|u| u.name.clone())
                 .collect()
         };
-        record::record(&uplink.name, &network, gateway, folder, (&still, &beside));
+        // Only a modem written as `http://host` is read, and only on its
+        // own network, since its address is anything's on another.
+        let modem = modems
+            .get(&network)
+            .map(String::as_str)
+            .and_then(record::modem::address);
+        record::record(
+            &uplink.name,
+            &network,
+            gateway,
+            modem,
+            folder,
+            (&still, &beside),
+        );
         thread::sleep(Duration::from_secs(2));
     }
 }

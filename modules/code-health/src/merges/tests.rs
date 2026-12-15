@@ -202,6 +202,8 @@ fn a_file_named_beyond_doubt_a_test_a_note_or_a_lock_is_no_behaviour() {
         "docs/SECURITY.md",
         "TODO.md",
         "tests/rules/held-counts.nix",
+        "check-descriptions/cadence-asks-when-a-target-slips.nix",
+        "tools/reader/check-descriptions/reads-a-day.nix",
         "modules/quickshell/tests/notice.qml",
         "panels/__tests__/guard.snap",
         "panels/__snapshots__/guard.test.ts.snap",
@@ -229,6 +231,9 @@ fn a_name_that_leaves_doubt_is_behaviour() {
     let behaviour = [
         "modules/cadence/src/hour.rs",
         "modules/cadence/checks.nix",
+        "modules/cadence/check-descriptions.nix",
+        "modules/cadence/descriptions/asks-when-a-target-slips.nix",
+        "tools/reader/check-descriptions",
         "modules/code-health/src/terraform_tests.rs",
         "modules/code-health/src/attributes_tests.rs",
         "node/src/speed_test.rs",

@@ -54,8 +54,9 @@ export interface ArrivalRecord {
 	readonly unlaid?: string;
 	/**
 	 * What of its quest's scratch was laid from the archive its done
-	 * file named, and what stayed (scratch-laid.ts); absent where the
-	 * done file named none.
+	 * file named, and what stayed (scratch-laid.ts), or that there
+	 * was none to lay; absent where the done file said nothing of a
+	 * scratch.
 	 */
 	readonly scratch?: ScratchLaid;
 	/**

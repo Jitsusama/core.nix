@@ -11360,8 +11360,8 @@ const HOLD_UNREAD: &str = "mycelium: the hold this runs in wasn't read of its no
 /// (`{"HeldOwn": {}}`), since the folder of holds there is the node's
 /// alone, and after it each hold the session's own account holds in
 /// `realm`, as [`hold::listed::told_after`] lists them; or `only` that id's. A node that
-/// doesn't answer the ask, as one from before it, is said, and what
-/// the account holds itself is listed as it was. An id the account
+/// doesn't answer the ask, as one from before it, is said, and what the
+/// account holds itself is listed, or refused where it holds none. An id the account
 /// held that has ended says how it ended, as anywhere ([`not_held`]):
 /// only one of which nothing is kept here is said to be another's to
 /// read.

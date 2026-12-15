@@ -46,6 +46,19 @@ pub fn a_day(machine: &Value) -> Option<u64> {
     u64::try_from(u128::from(carried) * DAY_MS / span).ok()
 }
 
+/// When `machine` booted, in milliseconds since 1970, as its node
+/// says it; none of one the node no longer reaches, which may have
+/// booted since, of one whose node says no boot, and of a boot after
+/// the record's own measure, which Traffic refuses too.
+#[must_use]
+pub fn booted(machine: &Value) -> Option<i64> {
+    let at = machine["booted"]["at"].as_str().map(Value::from)?;
+    let before = |at: &i64| survey::measured(machine).is_none_or(|measured| *at <= measured);
+    clock::ms_of(&at)
+        .filter(|_| survey::reached(machine))
+        .filter(before)
+}
+
 /// The bytes a day `machines` carry together, summed over those that
 /// say any; none where none does.
 #[must_use]
@@ -68,7 +81,7 @@ pub fn said(spoken: &Spoken, a_day: Option<u64>) -> String {
 mod tests {
     use serde_json::{Value, json};
 
-    use super::{a_day, among, said};
+    use super::{a_day, among, booted, said};
     use crate::spoken::spoken;
 
     /// What a case changes of a machine that says all of it.
@@ -107,6 +120,32 @@ mod tests {
             a_day(&written),
             Some(2 * GB),
             "the boot read as the node writes it, a moment in words"
+        );
+    }
+
+    #[test]
+    fn a_boot_is_said_of_a_machine_reached_that_says_it_in_words() {
+        let machine = up(48, 0, 0);
+        assert_eq!(
+            booted(&machine),
+            Some(1_797_076_800_000),
+            "noon on 12 December, two days before it was measured"
+        );
+        let mut lost = machine.clone();
+        lost["state"] = json!("unreachable");
+        let mut counted = machine.clone();
+        counted["booted"]["at"] = json!(1_797_076_800_000_i64);
+        let mut ahead = machine.clone();
+        ahead["booted"]["at"] = json!("2026-12-14T12:00:01Z");
+        let mut silent = machine;
+        silent["booted"] = Value::Null;
+        assert_eq!(
+            [&lost, &counted, &ahead, &silent].map(booted),
+            [None, None, None, None],
+            "none of one the node no longer reaches, which may have booted since, of \
+             a bare count, which would be read as milliseconds whatever it counted, \
+             of a boot a second after the record's own measure, or of one that says \
+             no boot"
         );
     }
 

@@ -165,8 +165,9 @@ export interface Arriving extends Placing {
 	readonly aboveLeft?: (why: string) => void;
 	/**
 	 * Hears what of the quest's scratch was laid from the archive its
-	 * done file names, and what stayed (scratch-laid.ts); not asked
-	 * where the done file names none. The arrival is whole either way.
+	 * done file names, and what stayed (scratch-laid.ts), or that
+	 * there was none to lay; not asked where the done file says
+	 * nothing of a scratch. The arrival is whole either way.
 	 * `from` is the machine that carried it, as its handover folder is
 	 * named.
 	 */

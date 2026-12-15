@@ -841,10 +841,17 @@
         "aTurn": "{usual} · {high} at the 95th",
         "anHour": "{rate} an hour",
         "asUsual": "as usual",
+        "elsewhere": "it vouches only for cells on its own machine",
         "itsCells": "its cells {spent}",
+        "noReading": "the spend watch has no reading now",
         "overUsual": "{share}% over the usual",
+        "readOf": "of the cells here, the spend watch has read {read} of {count}",
+        "stale": "its last read of every log isn't of the last 15 minutes",
         "thisHour": "{spent} this hour",
         "underUsual": "{share}% under the usual",
+        "unnamed": "its book doesn't say it names the month's spenders",
+        "unstamped": "it says no read of every log yet",
+        "unvouched": "nothing says it still runs",
         "week": "week {share}%"
       },
       "term": "Agents/AI spend",
@@ -968,6 +975,11 @@
       "in": "agents:footprint",
       "name": "Traffic",
       "term": "Network/traffic"
+    },
+    {
+      "id": "agents:footprint:up-since",
+      "in": "agents:footprint",
+      "name": "Up Since"
     },
     {
       "id": "agents:footprint:processes",

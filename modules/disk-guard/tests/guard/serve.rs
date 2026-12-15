@@ -8,7 +8,7 @@
 use crate::procs::{link, stat, text};
 use disk_guard::band::Space;
 use disk_guard::config::Config;
-use disk_guard::daemon::{Guard, Places, Senses};
+use disk_guard::daemon::{Guard, Hearing, Places, Senses};
 use disk_guard::moments::{Power, Pressure};
 use disk_guard::notices::Change;
 use disk_guard::serve::{Desk, Unheard, answering, held_up, hold, senses, steps, stopping};
@@ -177,9 +177,36 @@ fn the_system_daemon_answers_of_paths_that_arent_utf8() {
     );
 }
 
+/// Longer than an ask of the case below is let wait, so an ask's own
+/// clock ends none: on a builder with more to run than cores the
+/// thread that answers has waited past ten seconds for its turn.
+const NEVER: Duration = Duration::from_secs(3600);
+
+/// What comes of a collect for `asked`, asked of the machine's guard
+/// answering at `socket`: the reply that guard gives by itself, or
+/// `reached` where it passes the collect to its step. Whichever comes
+/// first is read, so a collect refused where one is passed, or passed
+/// where one is refused, fails as it happens and by no clock.
+fn collect(socket: &Path, hearing: &Hearing, asked: &Path) -> std::io::Result<Reply> {
+    use disk_guard::band::Band;
+    let (asking, path) = (socket.to_owned(), asked.to_owned());
+    let band = Band::NearlyFull;
+    let collected =
+        std::thread::spawn(move || ask(&asking, &Request::Collect { path, band }, NEVER));
+    let mut passed = None;
+    crate::waiting::until("a collect to be passed to the guard, or answered", || {
+        passed = hearing.collects.try_recv().ok();
+        passed.is_some() || collected.is_finished()
+    });
+    if let Some((path, band, responder)) = passed {
+        assert_eq!((path.as_path(), band), (asked, Band::NearlyFull));
+        responder.send(&Reply::Collected("reached".to_owned()));
+    }
+    collected.join().unwrap()
+}
+
 #[test]
 fn the_system_daemon_hears_who_watches_its_store_and_passes_on_collects() {
-    use disk_guard::band::Band;
     let dir = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(dir.path()).unwrap();
     let socket = root.join("socket");
@@ -195,7 +222,7 @@ fn the_system_daemon_hears_who_watches_its_store_and_passes_on_collects() {
         paths: vec![root.clone(), "/proc".into(), broken.clone(), odd.clone()],
     };
     assert_eq!(
-        ask(&socket, &watching, Duration::from_secs(5)).unwrap(),
+        ask(&socket, &watching, NEVER).unwrap(),
         Reply::Collects(vec![root.clone(), broken.clone(), odd.clone()]),
         "/proc holds no store; or a folder whose name holds a line break or isn't \
          UTF-8, on the store's disk, wasn't answered as collected on"
@@ -209,47 +236,29 @@ fn the_system_daemon_hears_who_watches_its_store_and_passes_on_collects() {
             .contains_key(&disk_guard::pool::pool(Path::new("/proc")).unwrap())
     );
     for asked in [root.clone(), broken, odd] {
-        let (asking, path) = (socket.clone(), asked.clone());
-        let collected = std::thread::spawn(move || {
-            let band = Band::NearlyFull;
-            ask(
-                &asking,
-                &Request::Collect { path, band },
-                Duration::from_secs(10),
-            )
-        });
-        // Whichever comes first, so a collect refused fails here as
-        // it is answered, with its refusal, and by no clock.
-        let mut passed = None;
-        crate::waiting::until("a collect to be passed to the guard, or answered", || {
-            passed = hearing.collects.try_recv().ok();
-            passed.is_some() || collected.is_finished()
-        });
-        let Some((path, band, responder)) = passed else {
-            let answered = collected.join();
-            panic!("a collect on {asked:?} wasn't passed to the guard: {answered:?}");
-        };
-        assert_eq!((path, band), (asked, Band::NearlyFull));
-        responder.send(&Reply::Collected("reached".to_owned()));
+        let answered = collect(&socket, &hearing, &asked);
         assert_eq!(
-            collected.join().unwrap().unwrap(),
-            Reply::Collected("reached".to_owned())
+            answered.as_ref().ok(),
+            Some(&Reply::Collected("reached".to_owned())),
+            "a collect on {asked:?} wasn't passed to the guard: {answered:?}"
         );
     }
-    // A folder off the store's disk is refused where it is asked,
-    // and one of those no line can say is named there quoted: its
-    // asker says the refusal on a line of its own journal.
-    let elsewhere = Request::Collect {
-        path: "/proc/one\ntwo".into(),
-        band: Band::NearlyFull,
-    };
-    let refused = ask(&socket, &elsewhere, Duration::from_secs(5)).unwrap_err();
-    let refused = refused.to_string();
-    assert!(
-        refused.contains("no garbage") && refused.contains("\"/proc/one\\ntwo\""),
-        "a collect for a folder off the store's disk wasn't refused, or its refusal \
-         named a folder whose name holds a line break as it is: {refused:?}"
-    );
+    // A folder off the store's disk is refused where it is asked, one
+    // that stands there as one that doesn't, whose lookup fails. One
+    // of those no line can say is named there quoted: its asker says
+    // the refusal on a line of its own journal.
+    for (asked, named) in [
+        ("/proc", "\"/proc\""),
+        ("/proc/one\ntwo", "\"/proc/one\\ntwo\""),
+    ] {
+        let refused = collect(&socket, &hearing, Path::new(asked)).map_err(|why| why.to_string());
+        let said = |why: &String| why.contains("no garbage") && why.contains(named);
+        assert!(
+            refused.as_ref().is_err_and(said),
+            "a collect for {asked:?}, off the store's disk, wasn't refused, or its \
+             refusal named the folder other than quoted: {refused:?}"
+        );
+    }
 }
 
 fn guard(root: &Path) -> Guard {

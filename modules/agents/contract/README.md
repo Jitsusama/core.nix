@@ -790,10 +790,10 @@ figures holds them under it by `parent`. A part with nothing under it has
 no act: Traffic, Landed on a network's and a machine's page, and a
 network's Health.
 
-A network's page: AI Spend says what its cells spent today, summed over
-those spend-watch has a figure for, with its five costliest cells under
-it, each a figure `spend:cell:<ADDRESS>`, none where spend-watch was
-read and says none of them or the network has no cell, "…" where its
+A network's page: AI Spend says what its cells spent today, by the
+rule of a sum below, with its five costliest cells under
+it, each a figure `spend:cell:<ADDRESS>`, none where spend-watch has
+read every one of them and none spent or the network has no cell, "…" where its
 collection wasn't read at all or is the one a spend-watch on hold
 writes, as the top's AI Spend says it, or holds no `sessionsOver` that
 is an object, the cut by session a cell's figure is read from,
@@ -804,8 +804,30 @@ cells, stand This Hour, Week and Month (`spend:hour`, `spend:week`,
 `spend:month`), each the sum of what spend-watch's `sessionsOver` says
 of that span for the cells the page holds now, said by the rule its
 today is: a cell that ended or left since the span began is in no sum.
-A cell the watch doesn't name adds nothing to the hour or the week.
-It adds nothing to Month only where the watch's log of it was surely
+
+A sum never says what is unknown as nothing. A cell is read where the
+watch says a figure of it over the span, one under nothing being no
+figure, or names it in neither of its
+books and is trusted to have left it out for having spent nothing. A
+sum over cells all read says the amount, or none. One over some read
+and some not says what those read spent as a floor, "$95+", and "…"
+where that is under half a cent, since a floor of nothing says
+nothing. One over no cell read says "…": so does every span of a
+machine whose logs the watch isn't brought. A span that is "…" or a
+floor has a drawer of its own (Peek, `verb:details`, beside Copy)
+whose one fact says how many of the cells the watch has read; then,
+where a cell it names in neither book is unread on its own machine
+and its book earns no trust, which cause holds, the first of: nothing
+says it still runs, its book doesn't say it names the month's
+spenders, it says no read of every log yet, that read isn't of the
+last 15 minutes; then, where such a cell is unread on another machine,
+that it vouches only for cells on its own. A cell it names with no
+figure over the span is counted and has no cause to say. With no
+collection read, or one that read no day, each sum says "…" whatever
+figures the file holds, and the fact says the spend watch has no
+reading now; a page of no cells says none over every span all the same.
+
+A cell the watch leaves out is so trusted only where the watch's log of it was surely
 read: the collection says `"sessionsOverNames": "month"` (the value,
 not the key; a watch from before 15 December named only the last seven
 days' spenders and says none), a heartbeat vouches for the watch now,
@@ -822,15 +844,16 @@ A conversation held in pi's host began when
 the host opened it (`hosted.openedAt`), any other when its own process
 did (`owner.startedAt`); one that says neither is trusted of nothing.
 A session carried in brings its file, so the watch reads its month
-from the start. While the page holds any other cell the watch doesn't
-name, Month says "…": the watch names the machines whose logs it looks
+from the start. A cell elsewhere that the watch doesn't name is
+unread: the watch names the machines whose logs it looks
 at (`machinesRead`) but not that a brought log had arrived, and a sum
-short of a cell is never the whole. A cell's own page reads the same rule: a cell a month's sum
-counts as nothing says "none" of each span there. The trust is kept by
+short of a cell is never the whole. A cell's own page reads the same rule: a cell a sum
+counts as nothing says "none" of each span there, and one a sum is
+short of says "…". The trust is kept by
 pi's id, which is what the book names a session by, so an id two cells
-say is trusted only where both earn it. The hour's and the week's sums
-are over the cells the watch has a figure for, as today's is, so they
-say an amount over a cell whose own page says "…".
+say is trusted only where both earn it. A cell the watch names that
+has since been carried to a machine whose logs it isn't brought keeps
+the figures the watch last read of it, in a sum and on its own page.
 Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
 says "…" while one of them is unread; Health says how many of its cells are stuck and how
@@ -842,7 +865,10 @@ away and that list was no reading as its watch went; its names are Name, Shape a
 Last Changed; its one act is Map.
 
 A machine's page: AI Spend says its rent by the hour and today, as
-spend-watch's `rent` says them, then its cells' sum; a machine lent
+spend-watch's `rent` says them, then its cells' sum today by the rule
+of a sum above ("its cells $14", "its cells $14+", and "its cells …"
+beside rent that is said, one mark alone saying the part unread
+beside no rent or rent unread); a machine lent
 that rent doesn't list, or while rent is no reading of now, says "…",
 as does one rent lists, or last listed, with no figure to say, whatever
 the node's record says of it, and any machine while rent says nothing
@@ -873,7 +899,10 @@ copy of its address. Rent knows only a word cut from the machine's
 name, so the row is made only where the realm holds a cell going by
 that word. Footprint holds Processor, Memory, Disk, the three
 pressures (`footprint:pressure:cpu`, `:memory`, `:io`, each a whole
-percent), Agents' Slice, Traffic, Queue and What Holds Disk. Traffic
+percent), Agents' Slice, Traffic, Queue, What Holds Disk and Up Since
+(`footprint:up-since`, when the node's `booted` says it booted, as a
+moment; "…" of a machine that says no boot, is out of reach, or says
+a boot after its own measure). Traffic
 is what its network carried a day since it booted ("42.0 GB a day"):
 the bytes the node's `booted` says it received and sent, over the
 time from that boot to the record's own measure. It is the mean of
