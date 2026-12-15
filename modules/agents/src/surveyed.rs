@@ -1497,7 +1497,7 @@ mod tests {
         // said: the machines' answers throughout.
         let unread = [json!("\u{2026}"), json!("muted")];
         let stuck = [json!("1 stuck"), json!("warning")];
-        let carried = [json!("3 today"), json!("program")];
+        let carried = [json!("3 from here today"), json!("program")];
         let mut inputs = contract::inputs();
         assert_eq!(
             [check_says(&inputs, "cells"), check_says(&inputs, "carries")],

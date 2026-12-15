@@ -1243,7 +1243,9 @@
       "in": "agents:health",
       "name": "Carried",
       "said": {
-        "good": "none today"
+        "good": "none from here today",
+        "here": "{count} from here today",
+        "others": "carries another machine's node kept are not counted yet"
       }
     },
     {

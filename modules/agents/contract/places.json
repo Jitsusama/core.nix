@@ -7521,9 +7521,22 @@
           "key": "verb:more",
           "step": "rows",
           "to": "carried"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
         }
       ],
       "depth": 0,
+      "drawer": {
+        "facts": [
+          {
+            "name": "Carried",
+            "said": "carries another machine's node kept are not counted yet"
+          }
+        ],
+        "title": "Carried"
+      },
       "glyph": "fine",
       "held": {
         "health": "good"
@@ -7536,7 +7549,7 @@
       "place": "health",
       "side": [
         {
-          "said": "3 today"
+          "said": "3 from here today"
         }
       ]
     }

@@ -186,7 +186,9 @@
   that lets starts begin again standing under Starts with its drawer while they are
   stopped and the node answers and at no other time, a look its first act, a
   refusal to let them start saying its cause in words for the foot, Starts
-  stepping in to it then and holding no act otherwise, Cells and Carried each read
+  stepping in to it then and holding no act otherwise, Carried saying its count as
+  from here and in its drawer that carries another machine's node kept are not
+  counted, Cells and Carried each read
   only of a list its own watch has answered and that watch still holds, with open
   work's count of what should be moving summed into Asked For only where both are
   read, one count alone said as a floor with a plus once cadence's wait is over and
