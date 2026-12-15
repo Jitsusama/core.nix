@@ -3806,9 +3806,15 @@ What each studio round settled, newest first, with the reason.
   gives back the knock a group's handle or a cut mention lost. It lies
   as a letter the moment it comes and knocks once the daemon answers,
   within 3 seconds. A reply there stays a letter with no sound, and so
-  does any notice the daemon doesn't answer for, or whose channel it
-  hasn't named yet. It's better by this document's own terms because
-  the one test is whether someone is stuck until he answers, and a
+  does any notice the daemon doesn't answer for. A channel the daemon
+  hasn't named yet is asked of once more, a round of its naming later,
+  so that post's knock comes half a minute late and not never. The
+  answer now decides a sound, so the daemon's reading is tighter: a
+  few words are a post only where they are the whole of it, and a
+  notice with no words, which only its time could match, isn't asked
+  of. An answer that comes once notices are held takes nothing from
+  the letter the notice had. It's better by this document's own terms
+  because the one test is whether someone is stuck until he answers, and a
   post that named him is that. With it, what a conversation's next
   notice does for one it takes the place of is mended: it stands for
   an unread mention as well as an unread reply, from when that one
@@ -3817,15 +3823,22 @@ What each studio round settled, newest first, with the reason.
   through being judged again while notices are held; and a notice
   whose place was taken before the daemon answered for it is stood
   for, or knocked for, by the one that took it. The journal says when
-  the daemon stops answering and when it answers again, each once.
-  Known wrong: a mention by a group's
+  the daemon stops answering or can't say, and when it says again,
+  each once; each such knock is a line by the notice's number, never
+  the channel's name, which the history holds. A group's direct
+  message that he set to every message, asked of a daemon that knows
+  it by other names, came up as a reply each time; it stays counted,
+  as that setting says. Known wrong: a mention by a group's
   handle, or past the cut, inside a thread's reply still goes quiet,
   as does either in a channel he reads every message of; a channel he
   set to every message in Slack that the machine doesn't list knocks
   at each post, as it did before the entry below, until the machine
-  lists it; and a group's direct message under a title is still read
+  lists it; a group's direct message under a title is still read
   as a private channel's, since Slack's daemon knows a group by its
-  people.
+  people; a post whose notice words a mention or an emoji otherwise
+  than the post holds it may read as a reply; and a channel of the
+  same name in another workspace may answer for one, since the ask
+  names the channel alone.
 
 - **Of Slack, only what's to him knocks: a thread's reply lies as a
   letter and makes no sound** (2026-12-15, about 20:33Z, at Joel's word
