@@ -62,13 +62,17 @@
 //! a group whose count rose across one is asked no more, as is one
 //! that gave less than it was asked for or wouldn't be asked.
 //!
-//! The room is made as far as it can be, and the model loads whether
-//! or not it was reached, as it did before there was any: a summary
-//! that waited for a room would wait for good where the cache is
-//! charged elsewhere, to the system's services or to no group, which
-//! takes root to ask for and on that day was about half of what went.
-//! What's left short the load takes as it always did, and the journal
-//! says how short it was and what the load then cost (ask.rs).
+//! The room is made as far as it can be, and whether a model loads
+//! into it is ask.rs's to say: only where the model's own size came
+//! free. At first the model loaded whether or not its room was
+//! reached, since a summary that waits for a room waits long where the
+//! cache is charged elsewhere, to the system's services or to no
+//! group, which takes root to ask for and on that day was about half
+//! of what went. On a full machine that load took what was short from
+//! every program at once and then failed (ask.rs), so a summary does
+//! wait now, and a room these asks can't reach is told beforehand, by
+//! the figure the first ask is weighed by, and asked for nothing
+//! (`within_reach`). The journal says how short a room was left.
 //!
 //! Long because well over half of it is its cases and the kernel they
 //! stand on, each pinning one way a room's making ends or one file the
@@ -156,8 +160,8 @@ pub struct Made {
 /// Makes what it can of `needed` bytes of memory free, `before` of it
 /// free already, asking the groups under the user's for their idle
 /// cache a step at a time, and says what that came to. A room left
-/// short is no failure: what loads into it takes the rest as it would
-/// have taken it all.
+/// short is no failure here: whether a model loads into it is the
+/// caller's to say.
 pub fn make(needed: u64, before: u64, memory: &mut dyn Memory) -> Made {
     // Twice what the room needs when nothing else takes memory, since
     // what else runs takes some of what each ask frees; past that the
@@ -258,6 +262,14 @@ pub fn make(needed: u64, before: u64, memory: &mut dyn Memory) -> Made {
     }
     made.gave = gave.len();
     made
+}
+
+/// The idle cache above the floors that `memory`'s groups could be
+/// asked for now, as a room's first ask would weigh it, in bytes; or
+/// why it wasn't read. With the memory free, it's the most a room's
+/// making could come to, so a room past it is one to ask nothing for.
+pub fn within_reach(memory: &mut dyn Memory) -> Result<u64, String> {
+    weighed(memory, &BTreeSet::new()).map(|weighed| weighed.all)
 }
 
 /// What the groups' idle cache comes to at one weighing: all of it
@@ -907,6 +919,25 @@ mod tests {
     }
 
     #[test]
+    fn what_is_within_reach_is_every_groups_idle_cache_held_to_the_accounts_spare() {
+        let mut memory = Stood::with(3 * GIB, 6 * GIB);
+        memory.others = vec![("jobs.slice", 2 * GIB)];
+        assert_eq!(within_reach(&mut memory), Ok(8 * GIB));
+        memory.spare = 5 * GIB;
+        assert_eq!(
+            within_reach(&mut memory),
+            Ok(5 * GIB),
+            "cache the account's own floors keep was counted as a room's to ask for"
+        );
+        memory.unread_idle = Some("no group".to_owned());
+        assert_eq!(
+            within_reach(&mut memory),
+            Err("its groups' idle cache not to be read: no group".to_owned())
+        );
+        assert!(memory.asked.is_empty(), "weighing a room asked for cache");
+    }
+
+    #[test]
     fn idle_cache_that_cant_cover_the_room_is_given_all_the_same() {
         let mut memory = Stood::with(3 * GIB, 6 * GIB);
         let made = made(16 * GIB, &mut memory);
@@ -918,7 +949,8 @@ mod tests {
                 9 * GIB,
                 Some("no group being left to ask for idle cache")
             ),
-            "the load takes what's short either way, so what's idle is better given gently"
+            "a room's making, once begun, gives what's idle as far as it goes, and leaves \
+             whether a model loads into the rest to its caller"
         );
         assert_eq!(memory.asked, [GIB; 6]);
     }
