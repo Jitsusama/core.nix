@@ -53,8 +53,9 @@ pub(super) enum Told {
     /// It is the first since the thing read.
     Begins,
     /// It lasts a day on from when it was last said: since when, in
-    /// wall seconds, and how many tries have failed.
-    Lasts { since: f64, failed: u32 },
+    /// wall seconds, and how many tries have failed, with how many
+    /// beats besides.
+    Lasts { since: f64, failed: u32, beats: u32 },
 }
 
 /// An outage over: since when it lasted, in wall seconds, and how many
@@ -91,6 +92,7 @@ impl Outage {
         Some(Told::Lasts {
             since: open.since,
             failed: open.failed,
+            beats: open.beats,
         })
     }
 
@@ -103,7 +105,10 @@ impl Outage {
         let Some(open) = self.open.as_mut() else {
             self.open = Some(Open {
                 since,
-                said: now,
+                // A step's time is its beginning's, which a pass
+                // leaves hours behind its beats': said no sooner than
+                // they began, or the line a day on came that early.
+                said: now.max(since),
                 why: why.to_owned(),
                 failed: 0,
                 beats,
@@ -139,6 +144,14 @@ impl Outage {
         })
     }
 
+    /// Whether the last heard of the thing is that it failed, a try
+    /// or the beats: a read since leaves its outage open for a
+    /// minute, and the thing unread no longer.
+    pub(super) fn failing(&self) -> bool {
+        let unread = |open: &Open| open.reads_since.is_none();
+        self.open.as_ref().is_some_and(unread)
+    }
+
     /// Since when the thing is unread, in wall seconds, and why its
     /// try failed as that was last said, for as long as its outage
     /// lasts: a read that ends none leaves it unread, or what says so
@@ -149,25 +162,25 @@ impl Outage {
     }
 }
 
-/// How an outage `over` is said to have lasted: its tries that failed,
-/// counted as `tries`, with the beats that did where any did, and
-/// when the first of them did.
-pub(super) fn lasted(over: &Over, tries: &str) -> String {
-    let Over {
-        since,
-        failed,
-        beats,
-    } = *over;
-    let since = crate::clock::stamp(since);
+/// How many failed in an outage `over`: its tries, counted as
+/// `tries`, and the beats where any did.
+pub(super) fn counted(over: &Over, tries: &str) -> String {
     let counted = |count: u32, of: &str| match count {
         0 => None,
         1 => Some(format!("1 {of}")),
         _ => Some(format!("{count} {of}s")),
     };
     // None of either is an outage with no failure, which there isn't.
-    let each = [counted(failed, tries), counted(beats, "beat")];
-    let went = each.into_iter().flatten().collect::<Vec<_>>().join(" and ");
-    match failed.saturating_add(beats) {
+    let each = [counted(over.failed, tries), counted(over.beats, "beat")];
+    each.into_iter().flatten().collect::<Vec<_>>().join(" and ")
+}
+
+/// How an outage `over` is said to have lasted: its tries that failed,
+/// counted as `tries`, with the beats that did where any did, and
+/// when the first of them did.
+pub(super) fn lasted(over: &Over, tries: &str) -> String {
+    let (went, since) = (counted(over, tries), crate::clock::stamp(over.since));
+    match over.failed.saturating_add(over.beats) {
         1 => format!("{went} went unread, at {since}"),
         _ => format!("{went} went unread, the first at {since}"),
     }
@@ -206,6 +219,7 @@ mod tests {
         let again = Told::Lasts {
             since: BEGAN,
             failed: 4,
+            beats: 0,
         };
         assert_eq!(
             said,
@@ -226,7 +240,8 @@ mod tests {
             again,
             Some(Told::Lasts {
                 since: BEGAN,
-                failed: 2
+                failed: 2,
+                beats: 0
             }),
             "an outage a day old wasn't said again on a machine asleep for two thirds of it"
         );
@@ -400,22 +415,46 @@ mod tests {
         );
         assert_eq!(outage.read(&at(10.0)), None, "one read ended the outage");
         let joined = outage.found((BEGAN - 60.0, 1), "gone", BEGAN + 20.0);
+        // The beats a later write tells of began after it did.
+        let later = outage.found((BEGAN + 15.0, 1), "late", BEGAN + 20.0);
         assert_eq!(
-            (joined, outage.read(&at(71.0))),
-            (false, None),
+            (joined, later, outage.read(&at(71.0))),
+            (false, false, None),
             "beats that failed in an outage began another, or it ended a minute after \
              the read before they did"
         );
         let over = Over {
             since: BEGAN - 60.0,
             failed: 1,
-            beats: 3,
+            beats: 4,
         };
         assert_eq!(
             outage.read(&at(131.0)),
             Some(over),
             "an outage beats joined didn't end a minute on from the first read after \
              them, as old as the first failure of either, with each one's count"
+        );
+    }
+
+    // The line a day on is the one a reader who missed the first
+    // finds, so it counts the beats its date is from. A day from when
+    // the outage was said, which is no sooner than it began: a step
+    // that tells of a pass's beats is hours behind them by its time.
+    #[test]
+    fn an_outage_beats_began_is_said_a_day_on_from_their_first_with_them_counted() {
+        let mut outage = Outage::default();
+        let began = outage.found((BEGAN + 100.0, 2), "short", BEGAN);
+        let said = [86_405.0, 86_500.0].map(|seconds| outage.failed(&at(seconds), "refused"));
+        let again = Told::Lasts {
+            since: BEGAN + 100.0,
+            failed: 2,
+            beats: 2,
+        };
+        assert_eq!(
+            (began, said),
+            (true, [None, Some(again)]),
+            "an outage beats began before the time it was told at was said again under \
+             a day from their first failure, or without the beats counted"
         );
     }
 }
