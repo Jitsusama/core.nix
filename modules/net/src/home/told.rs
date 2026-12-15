@@ -35,7 +35,9 @@ const MOST: usize = 256;
 
 /// The words after a device's name that change it rather than read it;
 /// `apps` changes it only with an app's act after it.
-const ACTS: [&str; 7] = ["mode", "heat", "cool", "press", "wake", "pair", "forget"];
+const ACTS: [&str; 8] = [
+    "mode", "heat", "cool", "press", "wake", "power", "pair", "forget",
+];
 
 /// Who started this `home`: the process above it, its program where it can
 /// be read, and the mark a pi session's command carries, where it does.

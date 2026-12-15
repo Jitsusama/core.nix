@@ -5,7 +5,8 @@
 //! (src/home/act.rs); and a row for each key a TV's rows press, its volume
 //! up and down, play and pause, the rest of its remote waiting for a
 //! surface of the launcher's own. A value or a key found from outside says
-//! whose it is in its note. Every word is the launcher's own, handed to the
+//! whose it is in its note, and every row is a thing of its own, which the
+//! launcher keys it by, so no two devices share one. Every word is the launcher's own, handed to the
 //! daemon (src/home/words.rs), and no row reads the clock: when a device
 //! was read goes as a time the shell words.
 
@@ -13,8 +14,8 @@ use serde_json::{Value, json};
 
 use super::act::{ASK, PRESSED};
 use super::words::Words;
-use super::{Control, Kind, POWER, Place, places};
-use crate::model::{Device, Network, ScreenApp};
+use super::{Control, Kind, POWER, Place, away, places};
+use crate::model::{Device, Network, Offline, ScreenApp};
 
 /// The place Home's rows are in, as the launcher watches it.
 pub const PLACE: &str = "home";
@@ -46,9 +47,16 @@ const LEVELS: i32 = 6;
 const TEMPERATURE: &str = "home:thermostat:temperature";
 const HUMIDITY: &str = "home:thermostat:humidity";
 const ADDRESS: &str = "home:address";
+/// The thing a game console's model is labelled by in its drawer.
+const MODEL: &str = "home:model";
 
-/// Every row of the house, each device's followed by those inside it.
+/// Every row of the house, each device's followed by those inside it,
+/// then each game console away from the network.
 pub fn rows(network: &Network, words: &Words) -> Vec<Value> {
+    let away_rows = away(network)
+        .iter()
+        .map(|(place, off)| away_row(place, off, words))
+        .collect::<Vec<_>>();
     places(network)
         .iter()
         .flat_map(|(place, device)| {
@@ -67,6 +75,7 @@ pub fn rows(network: &Network, words: &Words) -> Vec<Value> {
             }
             rows
         })
+        .chain(away_rows)
         .collect()
 }
 
@@ -78,11 +87,26 @@ fn key(place: &Place, more: &[&str]) -> String {
         .fold("row".to_owned(), |key, part| format!("{key}:{part}"))
 }
 
+/// The thing a row is, its own: `lead`, the device's id, then each of
+/// `more`. The launcher keys a row it makes by its thing, holds a change
+/// drawn on it by that key and learns what is picked by it, so two
+/// thermostats, or two levels of a set point, are never one row; the id
+/// is the device's, which never moves, as a leased address can. A value's,
+/// a key's and an app's lead with their verb, since the launcher draws a
+/// row whose thing opens `verb:` as something to do. What a row is said
+/// as is its kind's thing's words, below, never this.
+fn own(lead: &str, place: &Place, more: &[&str]) -> String {
+    std::iter::once(place.device)
+        .chain(more.iter().copied())
+        .fold(lead.to_owned(), |thing, part| format!("{thing}:{part}"))
+}
+
 /// The words' thing a device of this kind is.
 const fn thing(kind: Kind) -> &'static str {
     match kind {
         Kind::Thermostat => "home:thermostat",
         Kind::Television => "home:television",
+        Kind::GameConsole => "home:game-console",
     }
 }
 
@@ -102,6 +126,7 @@ fn device_row(place: &Place, device: &Device, words: &Words) -> Value {
     let mut side = match place.kind {
         Kind::Thermostat => thermostat_side(place, device, words),
         Kind::Television => television_side(device, words),
+        Kind::GameConsole => vec![json!({"said": words.said(thing, "on", &[])})],
     };
     if !place.answering {
         side.insert(
@@ -109,13 +134,34 @@ fn device_row(place: &Place, device: &Device, words: &Words) -> Value {
             json!({"said": words.said(thing, "silent", &[]), "hue": "warning"}),
         );
     }
+    own_row(
+        place,
+        &side,
+        ("read", place.read_at),
+        &drawer(place, device, words),
+        words,
+    )
+}
+
+/// The row a device stands in, whether on the network or away from it:
+/// its name, `side` beside it, beneath it the time `note` names said in
+/// that phrase of its thing's, a time the shell words, and `drawer`; it
+/// steps in only where it holds controls.
+fn own_row(
+    place: &Place,
+    side: &[Value],
+    (phrase, at): (&str, Option<u64>),
+    drawer: &Value,
+    words: &Words,
+) -> Value {
+    let thing = thing(place.kind);
     let mut acts = vec![json!({"key": "verb:details", "step": "drawer"})];
     if !place.controls.is_empty() {
         acts.insert(0, json!({"key": "verb:more", "step": "rows"}));
     }
     json!({
         "key": key(place, &[]),
-        "thing": thing,
+        "thing": own(PLACE, place, &[]),
         "place": PLACE,
         "kind": place.kind.word(),
         "name": place.name,
@@ -123,12 +169,12 @@ fn device_row(place: &Place, device: &Device, words: &Words) -> Value {
         "hue": "machine",
         "depth": 0,
         "side": side,
-        "note": place.read_at.map(|read| json!({
-            "at": read.saturating_mul(1000),
+        "note": at.map(|then| json!({
+            "at": then.saturating_mul(1000),
             "as": "ago",
-            "said": words.said(thing, "read", &[]),
+            "said": words.said(thing, phrase, &[]),
         })),
-        "drawer": drawer(place, device, words),
+        "drawer": drawer,
         "held": {"device": place.device},
         "acts": acts,
     })
@@ -165,7 +211,9 @@ fn set_to(place: &Place, words: &Words) -> Option<String> {
     let thing = thing(place.kind);
     let point = |name: &str| {
         place.controls.iter().find_map(|control| match control {
-            Control::Number { name: own, now, .. } if *own == name => *now,
+            Control::Number {
+                name: called, now, ..
+            } if *called == name => *now,
             _ => None,
         })
     };
@@ -267,10 +315,33 @@ fn drawer(place: &Place, device: &Device, words: &Words) -> Value {
             facts.push(json!({"name": sensor.name, "said": said.join(", ")}));
         }
     }
+    if place.kind == Kind::GameConsole {
+        facts.extend(device.model.clone().map(|model| fact(MODEL, model)));
+    }
     if let Some(address) = device.addresses.first() {
         facts.push(fact(ADDRESS, address.clone()));
     }
     json!({"title": place.name, "facts": facts})
+}
+
+/// A game console away from the network: its name, "away" beside it,
+/// when it was last on beneath, a time the shell words, and its model in
+/// its drawer, with no address, since one away holds none. It's read from
+/// the network's record, never asked, so it's never said not to answer,
+/// and it holds no control, so nothing steps into it.
+fn away_row(place: &Place, off: &Offline, words: &Words) -> Value {
+    let facts: Vec<Value> = off
+        .model
+        .iter()
+        .map(|model| json!({"name": words.name(MODEL, &[]), "said": model}))
+        .collect();
+    own_row(
+        place,
+        &[json!({"said": words.said(thing(place.kind), "away", &[])})],
+        ("lastOn", place.last_on),
+        &json!({"title": place.name, "facts": facts}),
+        words,
+    )
 }
 
 /// Whose a row inside a device is, its device and its control, said in
@@ -295,7 +366,7 @@ fn key_rows(place: &Place, control: &str, keys: &[&str], words: &Words) -> Vec<V
             let (_, verb) = PRESSES.iter().find(|(pressed, _)| pressed == typed)?;
             Some(json!({
                 "key": key(place, &[typed]),
-                "thing": verb,
+                "thing": own(verb, place, &[]),
                 "place": PLACE,
                 "kind": "press",
                 "name": words.name(verb, &[]),
@@ -361,7 +432,7 @@ fn app_rows(place: &Place, apps: &[ScreenApp], now: Option<&str>, words: &Words)
                 .collect();
             json!({
                 "key": key(place, &["apps", &app.id]),
-                "thing": "home:app",
+                "thing": own(OPEN, place, &[&app.id]),
                 "place": PLACE,
                 "kind": "app",
                 "name": app.name,
@@ -441,13 +512,12 @@ fn control_row(place: &Place, control: &Control, to: Option<&str>, words: &Words
         Control::Keys { name, .. } => (*name, None),
         Control::Apps { name, apps, now } => (*name, apps_side(place, apps, now.as_deref(), words)),
     };
-    let thing = format!("home:{name}");
     json!({
         "key": key(place, &[name]),
-        "thing": thing,
+        "thing": own(PLACE, place, &[name]),
         "place": PLACE,
         "kind": "control",
-        "name": words.name(&thing, &[]),
+        "name": words.name(&format!("home:{name}"), &[]),
         "hue": "machine",
         "parent": key(place, &[]),
         "depth": 1,
@@ -466,16 +536,11 @@ fn value_row(
     chosen: bool,
     words: &Words,
 ) -> Value {
-    let (thing, named) = match control {
+    let named = match control {
         Control::Choice { .. } | Control::Keys { .. } | Control::Apps { .. } => {
-            let thing = format!("home:{name}:{value}");
-            let named = words.name(&thing, &[]);
-            (thing, named)
+            words.name(&format!("home:{name}:{value}"), &[])
         }
-        Control::Number { .. } => (
-            SET.to_owned(),
-            degrees(words, value.parse().unwrap_or_default()),
-        ),
+        Control::Number { .. } => degrees(words, value.parse().unwrap_or_default()),
     };
     let side: Vec<Value> = chosen
         .then(|| json!({"said": words.said("home:mode", "chosen", &[])}))
@@ -483,7 +548,7 @@ fn value_row(
         .collect();
     json!({
         "key": key(place, &[name, value]),
-        "thing": thing,
+        "thing": own(SET, place, &[name, value]),
         "place": PLACE,
         "kind": "choice",
         "name": named,

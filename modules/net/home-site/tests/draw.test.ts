@@ -229,13 +229,20 @@ it("draws a game console as its pad, its name, one light word and how old eero's
   holds(html, '<span class="name"><span translate="no">Switch</span></span>');
   holds(html, '<span class="name"><span translate="no">Steam Deck</span></span>');
   holds(html, '<span class="says">away</span><span class="when"></span>');
+  // The console and the TV, in eero's read of a minute ago, are fresh, as a live page is unless
+  // it says otherwise.
+  const fresh =
+    '<span class="when"><span class="age" data-at="1699999940" data-aged></span></span>';
+  holds(html, `<span class="says">on</span>${fresh}`);
+  holds(html, `<span class="says">on · Netflix</span>${fresh}`);
+  assert.ok(!html.includes("Last on"), "when it was last on is said only once it's opened");
+  // net gives every device of one eero read that read's time, so the console's age grows only
+  // as the whole read does.
+  const stale = [...RECORDS, ...CONSOLES].map((record) => ({ ...record, read_at: 1_699_999_700 }));
   holds(
-    html,
+    drawn([], house(stale)),
     '<span class="says">on</span><span class="when"><span class="age" data-at="1699999700" data-aged>5 minutes ago',
   );
-  // The TV, read a minute ago, is fresh, as a live page is unless it says otherwise.
-  holds(html, '<span class="when"><span class="age" data-at="1699999940" data-aged></span></span>');
-  assert.ok(!html.includes("Last on"), "when it was last on is said only once it's opened");
 });
 
 it("opens a console on to its model, address, who read it and way, one away to its last on", () => {

@@ -164,6 +164,11 @@ fn a_line_that_only_reads_tells_nothing() {
         let words = ["devices", "Hall", act];
         assert!(entry(&words, &Ok(()), &zsh).is_some(), "{act}");
     }
+    let standby = ["devices", "Living Room", "power", "standby"];
+    assert!(
+        entry(&standby, &Ok(()), &zsh).is_some(),
+        "a TV's power set wasn't told"
+    );
 }
 
 #[test]

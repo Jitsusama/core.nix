@@ -93,6 +93,8 @@ fn each_device_comes_first_then_each_control_then_its_values() {
     for pressed in ["volume-down", "volume-up", "play", "pause"] {
         tail.push((format!("{TELEVISION}:{pressed}"), Some(TELEVISION), 1));
     }
+    // Then each console away from the network, which holds no row inside.
+    tail.push((AWAY.to_owned(), None, 0));
     let tail: Vec<(&str, Option<&str>, u64)> = tail
         .iter()
         .map(|(key, parent, depth)| (key.as_str(), *parent, *depth))
@@ -100,7 +102,57 @@ fn each_device_comes_first_then_each_control_then_its_values() {
     assert_eq!(
         laid[laid.len() - tail.len()..],
         tail[..],
-        "the TV's rows weren't laid last: it, its power and its words, its apps, then each key"
+        "the TV's rows weren't laid last but for the console away: it, its power and its \
+         words, its apps, then each key"
+    );
+}
+
+const CONSOLE: &str = "row:home:mac:02:00:00:00:00:0f";
+const AWAY: &str = "row:home:mac:02:00:00:00:00:18";
+
+#[test]
+fn a_console_is_on_or_away_and_says_when_it_was_last_on_with_nothing_to_set() {
+    let rows = made();
+    let (on, away) = (row(&rows, CONSOLE), row(&rows, AWAY));
+    assert_eq!(
+        (side(&on), side(&away)),
+        (vec!["on"], vec!["away"]),
+        "a console isn't said on, or away, by one light word"
+    );
+    assert_eq!(
+        (&on["thing"], &on["glyph"]),
+        (&json!("home:mac:02:00:00:00:00:0f"), &json!("gamepad")),
+        "a console isn't a game console drawn as a gamepad"
+    );
+    assert_eq!(
+        away["note"],
+        json!({"at": 1_794_087_507_000_u64, "as": "ago", "said": "last on {time} ago"}),
+        "the console away doesn't say when it was last on, for the shell to word"
+    );
+    for console in [&on, &away] {
+        assert_eq!(
+            console["acts"],
+            json!([{"key": "verb:details", "step": "drawer"}]),
+            "a console offers more than its details: {console:#}"
+        );
+    }
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row["parent"] == CONSOLE || row["parent"] == AWAY),
+        "a console holds a row inside it"
+    );
+    let facts = |row: &Value| row["drawer"]["facts"].clone();
+    assert_eq!(
+        (facts(&on), facts(&away)),
+        (
+            json!([
+                {"name": "Model", "said": "Switch"},
+                {"name": "Address", "said": "10.0.0.47"},
+            ]),
+            json!([{"name": "Model", "said": "Steam Deck"}]),
+        ),
+        "a console's drawer isn't its model, then its address only while it's on"
     );
 }
 
@@ -427,6 +479,58 @@ fn a_tvs_apps_open_by_return_and_the_one_on_screen_closes_too() {
             Vec::<&str>::new()
         ),
         "Return didn't open each app, or Close was offered off the screen"
+    );
+}
+
+/// The launcher keys each row it makes by its thing, so a house of two
+/// thermostats, its TV's apps and keys among it, holds no thing twice;
+/// what's done leads with its verb and what's read with the place.
+#[test]
+fn every_row_is_its_own_thing_two_thermostats_or_not() {
+    let mut network = with_apps(true);
+    let at = network
+        .devices
+        .iter()
+        .position(|device| device.thermostat.is_some())
+        .expect("the record holds a thermostat");
+    let mut second = network.devices[at].clone();
+    second.id = "mac:02:00:00:00:00:0e".to_owned();
+    second.name = "thermostat 2".to_owned();
+    network.devices.push(second);
+    let rows = rows_of(&network);
+    let things: Vec<&str> = rows
+        .iter()
+        .map(|one| one["thing"].as_str().unwrap_or_default())
+        .collect();
+    let mut once = things.clone();
+    once.sort_unstable();
+    once.dedup();
+    assert_eq!(
+        once.len(),
+        things.len(),
+        "a thing was served twice: {things:#?}"
+    );
+    for one in &rows {
+        let acted = ["choice", "press", "app"].contains(&one["kind"].as_str().unwrap_or_default());
+        let thing = one["thing"].as_str().unwrap_or_default();
+        assert!(
+            thing.starts_with(if acted { "verb:" } else { "home:" }),
+            "{thing} doesn't lead as its row does: {one:#}"
+        );
+    }
+    let second = row(&rows, "row:home:mac:02:00:00:00:00:0e:heat:21.5");
+    assert_eq!(
+        (&second["thing"], &second["acts"][0]["key"]),
+        (
+            &json!("verb:home-set:mac:02:00:00:00:00:0e:heat:21.5"),
+            &json!("verb:home-set")
+        ),
+        "a level isn't its own thing, or its act isn't the verb the words read"
+    );
+    assert_eq!(
+        second["acts"][0]["becomes"]["thing"],
+        json!("home:mac:02:00:00:00:00:0e:heat"),
+        "a level doesn't draw its own device's control"
     );
 }
 

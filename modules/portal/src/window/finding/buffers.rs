@@ -534,11 +534,13 @@ impl<Out: Write> Window<Out> {
     /// Opens a cell he named, where it isn't the one shown already,
     /// as `:b` of the buffer he's in stays in it; over a list that
     /// is to leave the list for it, as his editor leaves one for the
-    /// buffer it was listed over. The keys stay the window's.
+    /// buffer it was listed over. The keys stay the window's. One
+    /// whose session ended under him is asked for again where it
+    /// is (rejoined.rs).
     fn turns_to(&mut self, cell: Cell) {
         if cell.address != self.cell.address {
             self.ask_to_open(cell, By::Back);
-        } else if self.sought().is_some() {
+        } else if !self.asks_for_it_again(&cell) && self.sought().is_some() {
             self.modes.stand(&[]);
             self.modes.note = None;
         }
