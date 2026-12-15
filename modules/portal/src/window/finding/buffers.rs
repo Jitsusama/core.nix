@@ -750,6 +750,14 @@ impl<Out: Write> Window<Out> {
         }
     }
 
+    /// Whether the cell shown is one whose session ended under
+    /// this window, which he left it on by Escape or which it
+    /// turns from still. Such a cell is not where he was, and no
+    /// newer portal is begun on it: either would join nothing.
+    pub(in crate::window) fn rests_on_an_end(&self) -> bool {
+        self.rejoins.fell(&self.cell.address).is_some()
+    }
+
     /// Leaves a turn from a session that ended, as Escape does
     /// while the buffer turned to opens: the open is called off
     /// and a turn held for its node is asked for no more. The
@@ -759,12 +767,13 @@ impl<Out: Write> Window<Out> {
     /// the buffer turned to. Whether a turn was left: with none
     /// under way the key is none of this. Escape there closed the
     /// window with every buffer it held, where it closes nothing
-    /// else of his.
+    /// else of his. The join's cut is told the shell no more, as
+    /// after a turn that completes: the line says the end.
     pub(super) fn leaves_the_turn(&mut self) -> bool {
         let Some((_, says, _)) = self.gone.take() else {
             return false;
         };
-        self.opening = None;
+        (self.opening, self.cut) = (None, None);
         self.rejoins.lets_go();
         self.buffers.unwants();
         let says: Vec<&str> = says.iter().map(String::as_str).collect();

@@ -717,7 +717,7 @@ impl<Out: Write> Window<Out> {
     /// that `:Sprout` opened for work he started, is kept as it's
     /// shown.
     fn keeps_where_he_is(&mut self) {
-        if self.modes.mode == Mode::Cell {
+        if self.modes.mode == Mode::Cell && !self.rests_on_an_end() {
             self.where_he_was.keep(&self.cell.address);
         } else {
             self.where_he_was.taken();
