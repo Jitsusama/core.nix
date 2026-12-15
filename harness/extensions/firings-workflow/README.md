@@ -2,8 +2,8 @@
 
 Counts how often a harness mechanism fired beside how often its
 condition held, in one file for the machine, so a mechanism that
-silently stops running shows as a zero. The cache warmer is the one
-mechanism counted so far.
+silently stops running shows as a zero. The cache warmer and the
+compaction classifier are counted so far.
 
 ## Why It Exists
 
@@ -24,8 +24,8 @@ machine's sessions found three of them:
 
 None of the three said so. So the times a mechanism should have run
 are written down beside the times it did, and none at all in a day is
-said to the person, once. The cache warmer's are; the classifier's and
-the commit gate's are not yet.
+said to the person, once. The cache warmer's and the classifier's
+are; the commit gate's are not yet.
 
 ## What Is Counted
 
@@ -55,6 +55,28 @@ the commit gate's are not yet.
   one, counts as fired all the same: this counts warms sent, not what
   they saved.
 
+- **The compaction classifier** (`classifier.ts`). Held: a compaction
+  was applied whose entry carries the selection's record, so the
+  selection was asked which of the dropped words to quote after the
+  summary. Fired: the record names the classifier the selection had,
+  or the compaction quoted something all the same, which only a
+  classifier's earlier choice allows. So a line that did not fire is
+  a compaction that quoted nothing for want of a classifier, and it
+  keeps the selection's own reason, as "no Jev classifier has
+  credentials".
+
+  What holds nothing: a compaction with no record of the selection,
+  which is pi's own summary where the harness's stood down, or a pi
+  the selection is not loaded in; a compaction that failed or was
+  called off, which pi says with another event; and quoting switched
+  off on purpose, by `PI_COMPACTION_EXCERPT_TOKENS` at 0 or
+  `PI_COMPACTION_CLASSIFIER` at `off`. That last is the one excuse
+  here, where the warmer has none: the selection's own notice to a
+  session names `off` as the way to say none is wanted.
+
+  Known wrong: a classifier that was found and whose every call then
+  failed counts as fired, since the record names it.
+
 ## The File
 
 `~/.local/state/pi/agentic-harness.pi/firings/firings.jsonl`, one for
@@ -67,7 +89,7 @@ a home. A line each time a mechanism's condition held:
 ```
 
 - `at`: when the holding was judged, as an ISO time.
-- `mechanism`: `warmer`.
+- `mechanism`: `warmer` or `classifier`.
 - `fired`: how often the mechanism fired for this holding, 0 when it
   did not. Held is the count of lines, and fired the count of lines
   whose `fired` is above 0.
@@ -91,7 +113,7 @@ are a silence. The session whose line completes it makes
 raises the notice: as a line in its own window, and on the desktop. A
 firing removes the file, so the next silence is raised afresh. However
 many sessions rest, and however long the silence lasts, it is said
-once a machine.
+once a machine for each mechanism.
 
 A session with neither a window nor a desktop can tell nobody. It
 removes the file again, so the next session to find the silence raises
@@ -100,7 +122,7 @@ it.
 One holding is not enough, because one rest can go unwarmed for a
 reason that is no fault: a warm held back for a call, an event loop
 that stalled. Three are reached once three rests have ended, since a
-rest is kept as it ends.
+rest is kept as it ends, or three compactions were applied.
 
 The notice ends by saying there is nothing to press and that a
 session can be asked to mend it: the notice carries no act of its
@@ -119,16 +141,21 @@ on the bus `/compaction-status` asks on. A rest that held costs one
 append of at most 300 bytes, under a millisecond, and one that did
 not fire, until its silence has been raised, a read of the file
 besides, 11 milliseconds with the file near its bound, both off the
-turn's path; only a shutdown waits for them. A file that can't be
-written loses its line and breaks nothing.
+turn's path; only a shutdown waits for them. A compaction that held
+costs the same append and read, begun as pi says the compaction was
+applied and waited on by nothing. A file that can't be written loses
+its line and breaks nothing.
 
 ## Files
 
 - `index.ts`: registration.
 - `warmer.ts`: the cache warmer's rests, heard from pi's events and
   timed by one timer each.
-- `notice.ts`: what a silence says to the person, and the road it
-  takes.
+- `classifier.ts`: the compaction classifier's compactions, heard
+  from pi's event for one applied.
+- `notice.ts`: what a silence says to the person, the road it
+  takes, and the keeping of a line that may complete one.
 
 The file and its bound are `lib/internal/firings/kept.ts`, a silence
-and its mark `silence.ts`, and a rest's judging `rest.ts`, beside it.
+and its mark `silence.ts`, a rest's judging `rest.ts` and a
+compaction's `selection.ts`, beside it.
