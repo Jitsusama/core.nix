@@ -87,6 +87,8 @@ QtObject {
         const sided = { strode: 0, stood: 0, wrong: [] };
         const turnedBack = { seen: 0, wrong: [] };
         const bent = { seen: {}, wrong: [] };
+        const stepped = { seen: {}, wrong: [] };
+        const reached = { seen: 0, wrong: [] };
         // Where her nose points in a frame, in degrees round from level to her right:
         // level in a stride, a stand or a crouch, 20 up stretched, 35 down reaching, a
         // third of a quarter turn more in each drawing bent over a corner, and a quarter
@@ -104,6 +106,7 @@ QtObject {
         const rounding = ["goes", "climbs", "crouches", "leaps", "over", "tips", "mantles",
             "hops", "lands"];
         const leapt = ["leaps", "over", "tips", "mantles", "hops"];
+        const offASide = ["mantles", "hops", "leaps"];
         // No drawing alone (RSCH-20261113-24R2QV, finding 4): outside a
         // ride, each pose it's seen in holds two frames at 60 Hz or more,
         // but its first and its last, which go on from and into what's
@@ -221,8 +224,9 @@ QtObject {
                 // square goes as each drawing is set against the corner.
                 const bends = beat.stages?.[0]?.x !== undefined;
                 const off = beat.name === "over" && was?.kind === "goes"
-                    && (bends || next?.name === "tips");
-                const up = beat.name === "mantles" && was?.kind === "climbs";
+                    && beat.to.y > beat.from.y - 0.01 && (bends || next?.name === "tips");
+                const up = beat.name === "mantles" && was?.kind === "climbs"
+                    && was.to.y < was.from.y;
                 const went = bends ? at.wide / at.cell / ((beat.ends - beat.begins) / 1000)
                     : pace(beat);
                 if (!(off || up) || !seenOn(beat) || !seenOn(was) || Math.abs(was.to.x - was.from.x)
@@ -236,6 +240,53 @@ QtObject {
                     strode.wrong.push(`${said} ${beat.name} at ${Math.round(went)} cells a `
                         + `second from ${Math.round(cruises(was))} at ${Math.round(beat.begins)} `
                         + `ms, eased ${was.ramps[1]} and ${on?.ramps?.[0]}, on to ${on?.name}`);
+            });
+            const drawnIn = beat => (beat.stages ?? []).map(one =>
+                (one.x === undefined ? "slid in " : "") + one.pose).join();
+            // Off a ledge's end up onto the side over it, with her length or more of it to
+            // climb, she reaches up: stretched out past the end, upright with her belly to
+            // the side, reaching for it, then on it in a stride of her climb, each drawing
+            // planted; and walked up to the end her own length or more it's at her pace
+            // (Joel, 2026-12-15, of the same way taken down: "it looks very sloppy").
+            journey.beats.forEach((beat, i) => {
+                const [was, next] = [journey.beats[i - 1], journey.beats[i + 1]];
+                const rose = beat.from.y - beat.to.y > 0.01;
+                const climbs = next?.kind === "climbs" ? next.from.y - next.to.y : 0;
+                if (beat.name !== "over" || !seenOn(beat) || !(rose || climbs >= at.tall))
+                    return;
+                reached.seen += 1;
+                const went = Math.hypot(beat.to.x - beat.from.x, beat.to.y - beat.from.y)
+                    / at.cell / ((beat.ends - beat.begins) / 1000);
+                const long = was?.kind === "goes" && seenOn(was)
+                    && Math.abs(was.to.x - was.from.x) >= at.wide;
+                const paced = !long || (was.ramps[1] === 0
+                    && Math.abs(went - cruises(was)) <= cruises(was) / 5);
+                if (drawnIn(beat) !== "leaping,leaping,falling,walkingD" || !paced)
+                    reached.wrong.push(`${said} over in ${drawnIn(beat)} at ${Math.round(went)} `
+                        + `cells a second after ${long ? Math.round(cruises(was)) : was?.name}`);
+            });
+            // Come down a side head first to a ledge right beside her, level with her or
+            // her height below, she steps down onto it: she dives off the side, reaches for
+            // the ledge and lands on it, each drawing planted; and climbed down to it her own
+            // length or more she does it at her pace and walks on, with no landing between
+            // (Joel, 2026-12-15: "when she climbs down the side of something and drops to a
+            // window below, it looks very sloppy").
+            journey.beats.forEach((beat, i) => {
+                const [was, next] = [journey.beats[i - 1], journey.beats[i + 1]];
+                const [dx, dy] = [beat.to.x - beat.from.x, beat.to.y - beat.from.y];
+                if (was?.kind !== "climbs" || was.to.y < was.from.y || !seenOn(beat)
+                    || !offASide.includes(beat.name) || Math.abs(dx) > at.wide + 0.01
+                    || Math.abs(dy) > at.tall + 0.01)
+                    return;
+                stepped.seen[Math.abs(dy) > 0.01 ? "below" : "level"] = true;
+                const went = Math.hypot(dx, dy) / at.cell / ((beat.ends - beat.begins) / 1000);
+                const halts = next?.kind === "holds" && journey.beats[i + 2]?.kind === "goes";
+                const drawn = drawnIn(beat);
+                if (drawn !== "leaping,falling,pouncing" || (was.to.y - was.from.y >= at.wide
+                    && (was.ramps[1] > 0 || halts
+                        || Math.abs(went - cruises(was)) > cruises(was) / 5)))
+                    stepped.wrong.push(`${said} ${beat.name} in ${drawn} at ${Math.round(went)} `
+                        + `cells a second from ${Math.round(cruises(was))}, on to ${next?.name}`);
             });
             // Across a gap onto the side facing her, to go up it, she's stretched for two
             // thirds of the way and rears to it only as she reaches it, rather than reared
@@ -290,14 +341,18 @@ QtObject {
                     corners.push(`${said} swings her nose ${Math.round(swung(one, before))} `
                         + `degrees at ${Math.round(t)} ms, ${before.beat} to ${one.beat}`);
                 // Bent over a corner she's planted: a drawing of it never slides, and each
-                // end of a top is seen gone down over and come up over.
-                if (shown && Seated.cornered(one) && one.pose.startsWith("rounding")) {
+                // end of a top is seen gone down over and come up over. Stepping down off a
+                // side she's planted the same.
+                const round = shown && (one.pose ?? "").startsWith("rounding");
+                if (shown && Seated.cornered(one) && round) {
                     const down = one.turn === 0;
                     bent.seen[`${down ? "down" : "up"} ${down ? one.facing : one.turn}`] = true;
-                    if (before?.drawing === one.drawing && before.beat === one.beat
-                        && Math.hypot(one.x - before.x, one.y - before.y) > 0.01)
-                        bent.wrong.push(`${said} slides in ${one.drawing} at ${Math.round(t)} ms`);
                 }
+                if (shown && Seated.cornered(one) && before?.drawing === one.drawing
+                    && before.beat === one.beat
+                    && Math.hypot(one.x - before.x, one.y - before.y) > 0.01)
+                    (round ? bent : stepped).wrong.push(`${said} slides in ${one.drawing} at `
+                        + `${Math.round(t)} ms, ${one.beat}`);
                 before = shown ? one : null;
             }
         };
@@ -367,6 +422,65 @@ QtObject {
             const one = Paths.frame(down, ms);
             return [one.drawing, one.facing, one.turn, one.y === partway.y];
         };
+        // Windows her own length apart, as Joel's laptop has them: down the lane between
+        // two columns the ledge across it is level with her and right beside her, and down
+        // the side of a window the one under it is her height below.
+        const close = [{ left: 16, top: 16, width: 600, height: 741, column: 0, id: 0 },
+            { left: 616 + at.wide, top: 16, width: 600, height: 360, column: 1, id: 1 },
+            { left: 616 + at.wide, top: 376 + at.tall + at.air, width: 600, height: 360,
+                column: 1, id: 2 }];
+        for (const tile of close.slice(0, 2))
+            check(Paths.walk(seatOf(tile), seatOf(close[2]),
+                Object.assign({ cols: Paths.columns(close, 0) }, at)), close,
+            `apart her own length, from ${tile.id}`, seatOf(close[2]));
+        expect("down a side to a ledge right beside her she steps onto it, planted, at her pace",
+            [Object.keys(stepped.seen).sort(), stepped.wrong.slice(0, 5)],
+            [["below", "level"], []]);
+        // The gap between the two no taller than she is, as his laptop has it, and by the
+        // screen's edge, where no window stands beside the gap: from a stand at the
+        // ledge's end and from her stride along it.
+        const snug = close.map(tile => (tile.id < 2 ? tile
+            : Object.assign({}, tile, { top: 376 + at.tall })));
+        const flush = Object.assign({ cols: Paths.columns(snug, 0) }, at, { air: 0 });
+        const back = (tile, lengths) => ({ x: tile.left + tile.width - lengths * at.wide,
+            y: tile.top - at.tall });
+        for (const lengths of [1, 20])
+            check(Paths.walk(back(snug[2], lengths), back(snug[1], 1), flush), snug,
+                `a gap her height, up from ${lengths} back`, back(snug[1], 1));
+        expect("off a ledge's end up onto the side over it she reaches up, planted, at her pace",
+            [reached.seen > 0, reached.wrong.slice(0, 5)], [true, []]);
+        // Set off again on a side she keeps to it. In a lane as wide as she is, as his
+        // laptop's are, she hangs by a side of each window along it, and was taken for one
+        // on the other window's: flipped belly for back in the one frame, then climbed it.
+        // And at the foot of a side over a ledge, head up, she was mirrored head for tail
+        // into her step down off it; she turns about there first (Joel, 2026-12-15, as
+        // above).
+        const apart = Object.assign({ cols: Paths.columns(close, 0) }, at);
+        const setOffIn = (there, drawn) => Object.assign({ hurried: true,
+            facedIn: drawn.facing }, there, Paths.setOffFrom(drawn));
+        const lane = Paths.walk(seatOf(close[1]), seatOf(close[2]), apart);
+        const inLane = lane.beats.find(beat => beat.name === "climbs");
+        const hung = Array.from({ length: 400 }, (_one, ms) => Paths.frame(lane,
+            (inLane.begins + inLane.ends) / 2 + ms)).find(one => one.pose === "walkingB");
+        const backUp = Paths.walk({ x: hung.x, y: hung.y }, seatOf(close[1]),
+            setOffIn(apart, hung));
+        const reach = Paths.walk(back(snug[2], 20), back(snug[1], 1), flush);
+        const foot = Paths.frame(reach, reach.beats.find(beat => beat.name === "climbs").begins);
+        const backDown = Paths.walk({ x: foot.x, y: foot.y }, back(snug[2], 20),
+            setOffIn(flush, foot));
+        check(backUp, close, "back up a lane her width", seatOf(close[1]), hung);
+        check(backDown, snug, "back down off a side's foot", back(snug[2], 20), foot);
+        const opens = route => [route.beats.slice(0, 2).map(beat => beat.name)]
+            .concat([0, 33, 99].map(ms => {
+                const one = Paths.frame(route, ms);
+                return [one.drawing, one.facing, one.turn];
+            }));
+        expect("set off again up a lane her width she keeps her side of it, turning about there",
+            [[hung.facing, hung.turn], opens(backUp)], [[-1, -1], [["turns", "climbs"],
+                ["turnedAbout", 1, -1], ["halfTurned", 1, -1], ["standing", 1, -1]]]);
+        expect("and at a side's foot, head up, she turns about before she steps down off it",
+            [[foot.facing, foot.turn], opens(backDown)], [[-1, 1], [["turns", "mantles"],
+                ["turnedAbout", 1, 1], ["halfTurned", 1, 1], ["walkingD", 1, 1]]]);
         expect("turned back partway up a side she turns about there, half round, then climbs down",
             [[partway.facing, partway.turn], down.beats.slice(0, 2).map(beat => beat.name),
                 [0, 33, 99].map(drawnAt), Paths.frame(down, 400).y > partway.y],

@@ -573,12 +573,14 @@ areas sharing one would hide one from a reader:
   program on the machine that made both asks of that machine's node,
   with a reason: one frame to the room the seat runs on, naming the
   unit and never the person's mark; only between rooms made for
-  agents; a reason that holds; one seat at a time for a pair of rooms,
-  a refusal letting the turn go; a room not given the quest to write,
-  refused with whose the gift is and its call; and a word that is no
+  agents; a reason that holds; one session of a quest at a time and
+  four quests' between a pair of machines, a fifth refused by the
+  oldest turn's quest and asked once one goes, a refusal letting the
+  turn go; a machine not given the quest to write, refused with whose
+  the gift is and its call; and a word that is no
   quest's id, or a room no quest is given by, refused with no call
   and with who is told. A session's own word that it refused its
-  carry lets the pair's turn go, where it says so since another time
+  carry lets its quest's turn go, where it says so since another time
   than before the turn; the turn's refusal, with when to ask again,
   and the log saying each ask it refuses once. Held as they stood:
   no turn goes on a session's word of a carry to another machine, of

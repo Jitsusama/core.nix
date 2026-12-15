@@ -27,7 +27,7 @@ fn told_through(name: &str, machines: &[&str], looks: &[(u64, bool)], late: u64)
     let mut told = Vec::new();
     for &(at, lists) in looks {
         here.refusing = (!lists).then_some("sessions");
-        here.clock = (!lists).then_some(at + late);
+        (here.clock, here.tick) = ((!lists).then_some(at), late);
         let _forks = FORKS
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);

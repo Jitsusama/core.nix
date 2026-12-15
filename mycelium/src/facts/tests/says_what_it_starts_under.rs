@@ -1,8 +1,9 @@
 //! The tests of what a machine says the harness its sessions start
 //! under was built from: the commit the build its profile names
-//! says, since when the profile names it, what it says and tells its
-//! log where that build's file is not read, and how such a word is
-//! read when another node says it.
+//! says, by its file or by its own name, since when the profile
+//! names it, what it says and tells its log where that build's file
+//! is not read, and how such a word is read when another node says
+//! it.
 
 use std::path::{Path, PathBuf};
 
@@ -150,6 +151,86 @@ fn a_machine_whose_build_names_no_commit_says_nothing_and_tells_no_log() {
         .map(|(_, what)| (*what, (Value::Null, Vec::<String>::new())))
         .collect();
     assert_eq!(said, nothing, "each says nothing and tells no log");
+}
+
+// A harness laid in a folder named by its commit writes no file of
+// it, so the build's own name is read. A file that stands is the
+// build's word whatever the build is named: read where it names a
+// commit, and where it names none whole the name is never read past
+// it, the log told of the file as of any build's.
+#[test]
+fn a_build_is_read_by_its_file_and_by_the_commit_it_is_named_by_where_it_writes_none() {
+    let other = "fedcba9876543210fedcba9876543210fedcba98";
+    let home = tempfile::tempdir().expect("a folder");
+    pointed_at(home.path(), COMMIT, None);
+    let pointed = second_of(&profile(home.path()));
+    let (says, told) = measured(home.path());
+    assert_eq!(
+        says,
+        json!({"commit": COMMIT, "since": pointed}),
+        "a build that writes no file says the commit it is named by"
+    );
+    assert_eq!(told, Vec::<String>::new(), "and the log is told nothing");
+
+    let home = tempfile::tempdir().expect("a folder");
+    pointed_at(home.path(), COMMIT, Some(other));
+    let (says, _) = measured(home.path());
+    assert_eq!(
+        says["commit"], other,
+        "a file that names a commit is read, not the build's name"
+    );
+
+    let home = tempfile::tempdir().expect("a folder");
+    pointed_at(home.path(), COMMIT, Some("89abcdef\n"));
+    let (says, told) = measured(home.path());
+    assert_eq!(
+        says,
+        Value::Null,
+        "a file that names no commit whole is no fact, whatever the build is named"
+    );
+    assert_eq!(told.len(), 1, "and the log is told of the file: {told:?}");
+}
+
+// Only a folder that stands, reached through a link, and named by
+// forty of 0-9 and a-f alone is read by its name: a build that is
+// gone, one named in capitals, a short name, a name with more after
+// the forty, and a folder that is no link each say nothing and tell
+// the log nothing, where the same build named by a commit says it.
+#[test]
+fn a_build_named_by_no_commit_whole_or_gone_or_reached_by_no_link_says_nothing() {
+    let named = |name: &str| {
+        let home = tempfile::tempdir().expect("a folder");
+        pointed_at(home.path(), name, None);
+        measured(home.path())
+    };
+    assert_eq!(
+        named(COMMIT).0["commit"],
+        COMMIT,
+        "a build named by a commit says it"
+    );
+    let nothing = (Value::Null, Vec::<String>::new());
+    for name in [
+        "89ABCDEF0123456789ABCDEF0123456789ABCDEF",
+        "89abcdef",
+        "89abcdef0123456789abcdef0123456789abcdef-harness",
+        "89abcdef0123456789abcdef0123456789abcdeg",
+    ] {
+        assert_eq!(named(name), nothing, "a build named {name}");
+    }
+    let gone = tempfile::tempdir().expect("a folder");
+    let build = pointed_at(gone.path(), COMMIT, None);
+    std::fs::remove_dir_all(build).expect("the build taken away");
+    assert_eq!(measured(gone.path()), nothing, "a build that is gone");
+    let unlinked = tempfile::tempdir().expect("a folder");
+    let folder = unlinked.path().join(COMMIT);
+    std::fs::create_dir_all(&folder).expect("a folder named by a commit");
+    let sources = a_machine_whose_profile_is(&folder);
+    let says = serde_json::to_value(measure("tern", &sources)).expect("a machine's record");
+    assert_eq!(
+        says["starts_under"],
+        Value::Null,
+        "a folder that is no link is named by nothing"
+    );
 }
 
 // A build whose file names no commit whole is no fact, and the log is

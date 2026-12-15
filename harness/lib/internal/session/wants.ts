@@ -440,9 +440,23 @@ export function wholeAsk(text: string, said: string): string | undefined {
 	return whole.length <= ASKED_CHARS ? whole : middleCut(whole);
 }
 
+/** What stands where a whole ask's middle was cut, saying how much went. */
+const note = (gone: number | string) =>
+	`\n\n\u2026 (${gone} characters cut)\n\n`;
+
+/** A cut's note, wherever in a whole ask it stands. */
+const CUT = new RegExp(note("\\d+").replace(/[()]/g, "\\$&"));
+
+/**
+ * Whether a whole ask shows a cut: its middle went, so what it holds is
+ * not all its reply said.
+ */
+export function cutShows(whole: string): boolean {
+	return CUT.test(whole);
+}
+
 /** `whole` held to {@link ASKED_CHARS}, its middle cut where the cut shows. */
 function middleCut(whole: string): string {
-	const note = (gone: number) => `\n\n\u2026 (${gone} characters cut)\n\n`;
 	// The note's count never has more digits than the whole's length.
 	const room = ASKED_CHARS - note(whole.length).length;
 	const head = whole.slice(0, apart(whole, HEAD_CHARS, -1)).trimEnd();

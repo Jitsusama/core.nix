@@ -87,11 +87,11 @@ pub enum Landed {
     /// the machine as asked already (`later.rs`), and this look sent
     /// it nothing, or asked it by a run read as one that can't have
     /// landed, which says nothing of the one before. The record
-    /// names more machines than were reached in three ways: a press
+    /// names more machines than were reached: a press
     /// cut off part way named each as asked before it asked any
     /// (`beyond.rs`); a press's last note took no write; or the note
-    /// after an ask that never ran couldn't be made, for want of a
-    /// write or of the lock, held by another. Nothing here can mend
+    /// after an ask that never ran was never made, whatever kept it
+    /// from being, a daemon stopped mid-ask among it. Nothing here can mend
     /// those, so this errs toward a machine said as one that may
     /// hold a stop no ask put there, which is asked again all the
     /// same.

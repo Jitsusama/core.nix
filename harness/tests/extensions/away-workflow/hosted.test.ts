@@ -336,10 +336,8 @@ describe("hosted away lifecycle", () => {
 			);
 		}
 		await a.runEnds("More work");
-		await b.runEnds("Which option do you want?");
-		expect(b.wants.map((want) => want.said)).toEqual([
-			"Which option do you want?",
-		]);
+		await b.runEnds("Needs you: say which option.");
+		expect(b.wants.map((want) => want.said)).toEqual(["say which option."]);
 		expect(a.wants).toEqual([]);
 		await vi.advanceTimersByTimeAsync(QUIET_MS);
 		expect(a.jobs).toEqual([]);
@@ -415,7 +413,7 @@ describe("what a hosted reply needs its person for, when they aren't away", () =
 	it("takes both back at their words from the launcher", async () => {
 		const a = activate("a");
 		await a.fire("session_start");
-		await a.runEnds("Deploy tonight?");
+		await a.runEnds("Needs you: say whether to deploy tonight.");
 		await a.runEnds("Blocked: the token has to be yours");
 
 		a.talk();
@@ -510,11 +508,13 @@ describe("what a hosted reply needs its person for, when they aren't away", () =
 	it("leaves a real question standing when a key comes in its window", async () => {
 		const a = activate("a");
 		await a.fire("session_start");
-		await a.runEnds("Deploy tonight?");
+		await a.runEnds("Needs you: say whether to deploy tonight.");
 
 		a.key();
 
-		expect(said(a.wants)).toEqual([["question", "Deploy tonight?"]]);
+		expect(said(a.wants)).toEqual([
+			["question", "say whether to deploy tonight."],
+		]);
 	});
 
 	it("takes an answer as read by a key or focus arriving, not by focus leaving, and by none once it shut", async () => {
@@ -613,14 +613,18 @@ describe("what a hosted reply needs its person for, when they aren't away", () =
 		const a = activate("a");
 		await a.fire("session_start");
 		const before = new Date(Date.now() - 60_000);
-		await a.runEnds("Deploy tonight?");
+		await a.runEnds("Needs you: say whether to deploy tonight.");
 
 		a.talk(before);
 		await a.runEnds("Looked at the logs, nothing new.");
 		a.key();
 
-		expect(said(a.wants)).toEqual([["question", "Deploy tonight?"]]);
-		expect(readKept("a")).toMatchObject([{ said: "Deploy tonight?" }]);
+		expect(said(a.wants)).toEqual([
+			["question", "say whether to deploy tonight."],
+		]);
+		expect(readKept("a")).toMatchObject([
+			{ said: "say whether to deploy tonight." },
+		]);
 		expect(readKept("a")?.[0]?.answered, "no answer in its place").toBe(
 			undefined,
 		);
@@ -692,11 +696,43 @@ describe("what a hosted reply needs its person for, when they aren't away", () =
 		expect(readKept("long-gone")).toBeUndefined();
 	});
 
+	// 15 December: a reply's closing question lists nothing any more,
+	// and one kept from before is said by no start after.
+	it("says nothing, as a session starts, of a question kept from a reply that only ended on one", async () => {
+		writeKept("a", [
+			{
+				kind: "question",
+				said: "Deploy tonight?",
+				asked: "Both build.\n\nDeploy tonight?",
+				since: new Date(Date.now() - 60_000).toISOString(),
+			},
+		]);
+		writeKept("b", [
+			{
+				kind: "question",
+				said: "deploy tonight, or wait?",
+				asked: "Both build.\n\nNeeds you: deploy tonight, or wait?",
+				since: new Date(Date.now() - 60_000).toISOString(),
+			},
+		]);
+		const a = activate("a");
+		const b = activate("b");
+
+		await a.fire("session_start");
+		await b.fire("session_start");
+
+		expect(a.wants, "the closing question").toEqual([]);
+		expect(readKept("a"), "and its file holds none").toEqual([]);
+		expect(said(b.wants), "what a mark asked stands").toEqual([
+			["question", "deploy tonight, or wait?"],
+		]);
+	});
+
 	it("leaves standing what their words were written before", async () => {
 		const a = activate("a");
 		await a.fire("session_start");
 		const before = new Date(Date.now() - 60_000);
-		await a.runEnds("Deploy tonight?");
+		await a.runEnds("Needs you: say whether to deploy tonight.");
 
 		a.talk(before);
 		expect(a.wants, "words from before it asked").toHaveLength(1);
@@ -775,11 +811,11 @@ describe("what a hosted reply needs its person for, when they aren't away", () =
 	it("hands a roll what stands, and says it again in the session that starts on the fresh log", async () => {
 		const a = activate("a");
 		await a.fire("session_start");
-		await a.runEnds("Deploy tonight?");
+		await a.runEnds("Needs you: say whether to deploy tonight.");
 		const carry: Carry = { carried: {} };
 		a.pi.events.emit(ROLLOVER_CARRY, carry);
 		expect(carry.carried[WANTS_CARRY]).toMatchObject([
-			{ kind: "question", said: "Deploy tonight?" },
+			{ kind: "question", said: "say whether to deploy tonight." },
 		]);
 
 		const fresh = activate("fresh", [
@@ -796,7 +832,9 @@ describe("what a hosted reply needs its person for, when they aren't away", () =
 		]);
 		await fresh.fire("session_start");
 
-		expect(said(fresh.wants)).toEqual([["question", "Deploy tonight?"]]);
+		expect(said(fresh.wants)).toEqual([
+			["question", "say whether to deploy tonight."],
+		]);
 		expect(readKept("fresh"), "kept under its new name").toMatchObject([
 			{ kind: "question" },
 		]);
@@ -826,7 +864,7 @@ describe("what a hosted reply needs its person for, when they aren't away", () =
 	it("says again, in the process a wake starts, what it asked before it parked", async () => {
 		const a = activate("a");
 		await a.fire("session_start");
-		await a.runEnds("Or should I save each as a draft for you to send?");
+		await a.runEnds("Needs you: say whether I save each as a draft.");
 		expect(
 			a.pi.recorded.entries,
 			"nothing of it in the log, which a host shows as plain pi would",
@@ -841,7 +879,7 @@ describe("what a hosted reply needs its person for, when they aren't away", () =
 		expect(woken.wants).toEqual([
 			expect.objectContaining({
 				kind: "question",
-				said: "Or should I save each as a draft for you to send?",
+				said: "say whether I save each as a draft.",
 				since: (a.wants[0] as { since: string }).since,
 			}),
 		]);
