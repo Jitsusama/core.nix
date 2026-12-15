@@ -513,6 +513,25 @@ not_given share-refused \
 	"its quest wasn't given to osprey: this machine made no machine of that name"
 not_given share-unheld "osprey doesn't say it holds its quest: {\"held\":false}"
 
+# A giving says its answer and then, apart from it, what of the
+# quest's scratch stays on the machine that gave it. The answer alone
+# is read for whether the quest is held, so the session is carried;
+# the note is said on as the node said it, and nothing the giving was
+# read through is left in the program's folder.
+fresh
+listing "$one"
+touch "$WORK/share-noted.Q-ONE"
+run --all
+ends 0 "a giving that says a note after its answer"
+ordered "share Q-ONE carry Q-ONE" "a giving that says a note after its answer"
+says "moved skiff to osprey" "a giving that says a note after its answer"
+noted="mycelium: osprey, a worker, is given a seat on Q-ONE, so it is sent nothing"
+grep -qxF "$noted of its scratch unasked" "$WORK/err" ||
+	fail "a giving that says a note after its answer: the note isn't said on"
+if compgen -G "$WORK/state/given.*" >/dev/null; then
+	fail "a giving that says a note after its answer: what it was read through is left"
+fi
+
 # A carry the node refuses moves nothing, is said with the node's
 # words, is waited on by no read, and the next is asked.
 fresh
