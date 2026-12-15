@@ -107,3 +107,33 @@ fn a_scratch_archive_is_named_by_its_name_alone_and_never_by_a_path() {
         );
     }
 }
+
+#[test]
+fn a_worker_is_sent_the_scratch_archive_a_carry_going_to_it_names() {
+    // One past what a worker is sent of any scratch file, and one past
+    // what it is sent of a handover's file that no done file names.
+    const GOING: [(&str, u64); 2] = [("large", WORKER_LARGEST + 1), ("small", HANDED_LARGEST + 1)];
+    let skiff = Machine::new("skiff");
+    shared(&skiff, QUEST, "# Given\n");
+    let folder = carries_of(&skiff);
+    for (session, len) in GOING.into_iter().chain([("away", WORKER_LARGEST + 1)]) {
+        let archive = format!("{session}.scratch.tar");
+        sized(&folder.join(&archive), len);
+        let scratch = format!(r#"{{"file":"{archive}","files":3,"bytes":{len},"stayed":[]}}"#);
+        let machine = if session == "away" { "gull" } else { "tern" };
+        carry_going(&folder, session, &scratch, machine);
+    }
+
+    let said = said_to_tern(&skiff);
+    for (session, _) in GOING {
+        let archive = key(&format!("{session}.scratch.tar"));
+        assert!(
+            said.contains(&archive),
+            "the archive of a carry going to the worker is said to it: {said:?}"
+        );
+    }
+    assert!(
+        !said.contains(&key("away.scratch.tar")),
+        "and not that of a carry going to another machine: {said:?}"
+    );
+}
