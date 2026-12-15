@@ -46,6 +46,9 @@ pub fn failed_at(state: &Path, commit: &str, check: &str) -> bool {
 /// The machine the first failure of `check` at `commit` counted on
 /// another machine was made on, by the notes kept under `state`.
 pub(super) fn failed_on(state: &Path, commit: &str, check: &str) -> Option<String> {
+    // A note that doesn't read names no machine, and holds no failure
+    // counted either (`failed_at`), so no second run was sent to come
+    // back and be held against it.
     fs::read_to_string(note(state, commit, check))
         .ok()?
         .lines()
