@@ -42045,9 +42045,9 @@ mod tests {
     const NO_WORKERS: &str = "no ask of a worker's lifts that, and that isn't the person's to do \
                               by hand: a session that meets this tells its orchestrator, as a \
                               finding, that ";
-    const NO_MADE: &str = "no ask of a room's lifts that, and that isn't the person's to do by \
-                            hand: a session that meets this tells its orchestrator, as a \
-                            finding, that ";
+    const NO_MADE: &str = "no ask of a made machine's lifts that, and that isn't the person's \
+                            to do by hand: a session that meets this tells its orchestrator, as \
+                            a finding, that ";
 
     /// A quest kestrel, which made skiff, said tern was given too.
     const GIVEN: &str = "QEST-20261124-GIVEN1";
