@@ -9,6 +9,7 @@ import QtQuick
 import "MarginCat.js" as MarginCat
 import "MarginCatPaths.js" as Paths
 import "MarginCatRoutes.js" as Routes
+import "Seated.js" as Seated
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml running.
@@ -168,14 +169,16 @@ QtObject {
         const climbed = named(climbsOn, "climbs");
         expect("onto one past a leap above, it climbs its side, belly to it, and over",
             [ends(climbed), climbed?.turn, names(climbsOn).includes("over")],
-            [[292, 187, 292, 92], -1, true]);
+            [[292, 187, 292, 97.5], -1, true]);
         expect("never leaping further up than a leap",
             climbsOn.beats.filter(beat => beat.name === "leaps")
                 .every(beat => beat.from.y - beat.to.y <= 32), true);
-        // She rears to its side out of her walk and comes over its top nose first, then walks
-        // on along it; stopped at its edge she lands facing along it, never crouched on its
-        // top a quarter turn round (Joel, 2026-12-15: "we need to make sure that jumping on
-        // to any surface makes sense too").
+        // She rears to its side out of her walk and comes up over its top as she does a tiled
+        // window's, bent over its corner a part more in each of three drawings, each planted
+        // (Joel, 2026-12-15 19:39Z: "i do fine her wrapping around window corners looking
+        // stupid"), then walks on along it; stopped at its edge she lands facing along it,
+        // never crouched on its top a quarter turn round (2026-12-15: "we need to make sure
+        // that jumping on to any surface makes sense too").
         const turned = (way, name) => {
             const beat = named(way, name);
             const runs = [];
@@ -189,11 +192,17 @@ QtObject {
             }
             return runs.map(([drawn, ms]) => [drawn, ms >= 33]);
         };
-        expect("onto one she climbs she rears to its side and comes over its top nose first",
+        const bent = named(climbsOn, "over");
+        const set = [0.2, 0.5, 0.8].map(share => Paths.frame(climbsOn,
+            bent.begins + share * (bent.ends - bent.begins)));
+        expect("onto one she climbs she rears to its side and comes up bent over its corner",
             [turned(climbsOn, "rears"), turned(climbsOn, "over"),
+                set.map(one => [one.drawing, one.planted, one.x, one.y]),
                 names(climbsOn).slice(names(climbsOn).indexOf("over") + 1)],
             [[["leaping 0", true], ["falling -1", true]],
-                [["falling -1", true], ["leaping 0", true]], ["goes", "settles"]]);
+                [["roundingA -1", true], ["roundingB -1", true], ["roundingC -1", true]],
+                [["roundingA", true, 293, 95], ["roundingB", true, 295.75, 94.75],
+                    ["roundingC", true, 298, 94]], ["goes", "settles"]]);
         expect("sprung up beside one's edge she comes over its corner tucked, then reaching",
             [turned(leapsOn, "leaps").map(([drawn]) => drawn), turned(leapsOn, "over")],
             [["leaping 0", "tucked 0"], [["tucked 0", true], ["falling 0", true]]]);
@@ -210,8 +219,10 @@ QtObject {
         const fromFloor = Paths.walk({ x: 100, y: 792 }, { x: 646, y: 411 },
             world({ floats: [bridging] }));
         // A beat's whole span, from end to end, since a climb can start
-        // under its face and end over it.
-        const through = beat => Math.max(beat.from.x, beat.to.x) + 8 > bridging.left
+        // under its face and end over it. Bent over its corner her square is over the
+        // window's by design: those frames are judged by her ink (never over its face).
+        const through = beat => beat.name !== "over"
+            && Math.max(beat.from.x, beat.to.x) + 8 > bridging.left
             && Math.min(beat.from.x, beat.to.x) < bridging.right
             && Math.max(beat.from.y, beat.to.y) + 8 > bridging.top + 1
             && Math.min(beat.from.y, beat.to.y) < bridging.bottom;
@@ -227,15 +238,15 @@ QtObject {
         // across as it rises cut its corner for 230 ms (2026-11-16). Each
         // way's frames every 4 ms, as where its box lies over the face; a
         // closed one has none. The cat is 8 cells square, at its way's
-        // cell.
+        // cell; set against its corner, bent over it, she's judged by her ink (Seated.faced).
         const overFace = (way, it) => {
             const hits = [];
             const wide = 8 * way.cell;
-            const tall = wide;
+            const box = { left: it.left, top: it.top, width: it.right - it.left,
+                height: it.bottom - it.top };
             for (let t = 0; t <= way.ends; t += 4) {
                 const at = Paths.frame(way, t);
-                if (at.x + wide > it.left + 0.5 && at.x < it.right - 0.5
-                    && at.y + tall > it.top + 0.5 && at.y < it.bottom - 0.5)
+                if (Seated.faced(at, box, wide))
                     hits.push(`${Math.round(t)} ms at ${at.x.toFixed(1)},${at.y.toFixed(1)}`);
             }
             return hits.slice(0, 3);
@@ -252,9 +263,11 @@ QtObject {
         const sideOn = Paths.walk({ x: 100, y: 792 }, { x: 646, y: 411 },
             world({ cols: Paths.columns(narrow, 0), floats: [bridging] }));
         expect("with no ledge over it, it climbs its own side from the floor",
-            ends(named(sideOn, "climbs")), [552, 788, 552, 412]);
+            ends(named(sideOn, "climbs")), [552, 788, 552, 417.5]);
         expect("never through its face", sideOn.beats.filter(through).map(beat => beat.name),
             []);
+        expect("nor is her ink, bent over the corner of one she climbs",
+            [overFace(sideOn, bridging), named(sideOn, "over") !== null], [[], true]);
 
         // Its seat on a floating window on a new workspace: it holds
         // through the slide, then drops straight onto it as a walk does.
