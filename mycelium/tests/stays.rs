@@ -1,4 +1,4 @@
-//! A room's brake, as `mycelium stays` asks it of this machine's node:
+//! A worker's brake, as `mycelium stays` asks it of this machine's node:
 //! the word reaches the node as said, and what the node answers is
 //! printed.
 

@@ -68,7 +68,7 @@ fn kept_by_the_node_before(home: &Path) -> std::path::PathBuf {
 /// until it answers, stops it, and says whether the file still stands
 /// and what its log said.
 fn started_over_what_was_kept(words: &[&str]) -> (bool, String) {
-    // In memory, as a room's runtime folder is: only there is one kept.
+    // In memory, as a worker's runtime folder is: only there is one kept.
     let home = tempfile::tempdir_in("/dev/shm").expect("a home kept in memory");
     let home = home.path();
     let file = kept_by_the_node_before(home);

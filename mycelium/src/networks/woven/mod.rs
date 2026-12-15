@@ -109,7 +109,7 @@ pub fn read(record: &Value) -> Option<Woven> {
 }
 
 /// Whether a tie's `end` is no cell's, which no weaving ties a cell
-/// by and a room's door hands no hold: a receptor's, which opens
+/// by and a worker's door hands no hold: a receptor's, which opens
 /// [`RECEPTOR`] in any case, or a name only a node speaks as, a
 /// `NAME@MACHINE`, as a receptor's cell and a node's own name are, or
 /// one outside ASCII, which reads as one. No cell's address is any of

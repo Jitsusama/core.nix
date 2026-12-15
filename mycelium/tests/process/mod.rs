@@ -48,14 +48,14 @@ pub fn mycelium(home: &Path, args: &[&str]) -> Command {
         .env_remove("MYCELIUM_TAKE_KEY")
         .env_remove("MYCELIUM_TAKE_KEY_ALSO")
         // No worker socket of the session running the tests, as one on a
-        // room is told: a cell read before the node here stands would
+        // worker is told: a cell read before the node here stands would
         // be read from the node the tests run under, and a machine too
         // where that session's realm is the one asked.
         .env_remove("MYCELIUM_WORKER_SOCKET")
-        // Nor the queue's record a room's node is told of, which a node
+        // Nor the queue's record a worker's node is told of, which a node
         // started here would say in its log it can't read.
         .env_remove("MYCELIUM_QUEUE_RECORD")
-        // Nor the folder a room's node keeps the person's stops in,
+        // Nor the folder a worker's node keeps the person's stops in,
         // which a node started here would then keep them in too.
         .env_remove("MYCELIUM_STOPS")
         // Nor its word that a key came from a way, which set at all
