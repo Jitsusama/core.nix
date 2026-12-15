@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use super::*;
 use crate::last::State;
 
+mod bounds;
 mod contract;
 mod hung_up;
 mod show;

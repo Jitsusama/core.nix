@@ -44,6 +44,13 @@ const NO_ADDRESS: &str = "show takes one cell's address, of letters, figures, - 
 /// The asks of a window's own.
 pub(super) const ASKS: &[&str] = &["show"];
 
+/// The most shows a window holds at once, each waiting on what
+/// the window says came of it. A launcher's row asks one and the
+/// one address passes one on; each held is a thread of the
+/// window's, so what asks without end is told to ask again and
+/// holds no more of them.
+pub(super) const MOST: usize = 8;
+
 /// What a window answers a show by, beside what came of it: its
 /// terminal's process, and how long it is given to say.
 #[derive(Clone, Copy, Debug)]

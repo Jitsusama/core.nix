@@ -105,7 +105,7 @@ fn a_show_that_names_no_one_address_is_refused_and_the_window_told_nothing() {
         let said = caller.ask(&ask);
         let (code, words) = refusal(&said);
         assert_eq!(code, "bad-address", "{ask} was answered {said}");
-        let how = words.contains("letters, figures, - and _ alone");
+        let how = words.contains("of at most 64 letters, figures, - and _");
         assert!(how, "{ask} wasn't told what an address is: {said}");
     }
     let told = asks.try_iter().count();
