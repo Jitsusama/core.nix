@@ -211,8 +211,8 @@ fn an_act_not_standing_as_asked_in_time_is_worth_trying_again_saying_what_was_he
 #[test]
 fn each_way_an_act_misses_is_said_by_the_apps_own_name_with_its_exit_and_way_on() {
     let tv = device("Living", &["television"], &["10.0.0.90"]);
-    let apps = "net devices mac:02:00:00:00:00:90 apps";
-    let wake = "net devices mac:02:00:00:00:00:90 wake";
+    let apps = "home devices mac:02:00:00:00:00:90 apps";
+    let wake = "home devices mac:02:00:00:00:00:90 wake";
     for (missed, exit, what, why, then) in [
         (
             Missed::Gone,
@@ -263,35 +263,35 @@ fn what_answers_at_the_tvs_address_unlike_it_or_not_on_or_naming_two_apps_is_sai
             "what answers at Living's address isn't it",
             "it doesn't give the hardware address eero lists the TV by, so it may be another box \
              given that address; a TV on a cable gives only its Wi-Fi one",
-            format!("net devices {word}"),
+            format!("home devices {word}"),
         ),
         (
             Unacted::Stranger(Some("it answered 404".to_owned())),
             Exit::Unavailable,
             "what answers at Living's address isn't it",
             "it answered 404 where a TV gives its page, so it may be another box",
-            format!("net devices {word}"),
+            format!("home devices {word}"),
         ),
         (
             Unacted::Standby,
             Exit::Unavailable,
             "Living is in standby",
             "its page says so, and a TV in standby can't close an app",
-            format!("net devices {word} wake"),
+            format!("home devices {word} wake"),
         ),
         (
             Unacted::Unpowered,
             Exit::Unavailable,
             "Living doesn't say it's on",
             "its page gives no power of on, and net acts only on a TV that says it's on",
-            format!("net devices {word}"),
+            format!("home devices {word}"),
         ),
         (
             Unacted::Several(vec![NETFLIX.to_owned(), "3201907018808".to_owned()]),
             Exit::Usage,
             "Living has 2 apps net calls netflix",
             "their ids are 3201907018807, 3201907018808",
-            format!("net devices {word} apps close {NETFLIX}"),
+            format!("home devices {word} apps close {NETFLIX}"),
         ),
         (
             Unacted::Unsure("Netflix".to_owned(), 1),
@@ -299,14 +299,14 @@ fn what_answers_at_the_tvs_address_unlike_it_or_not_on_or_naming_two_apps_is_sai
             "net can't tell yet whether Netflix is running on Living",
             "Living says it isn't by one of its ids, and net didn't learn either way of 1 more \
              of them",
-            format!("net devices {word} apps"),
+            format!("home devices {word} apps"),
         ),
         (
             Unacted::Unsaid,
             Exit::Usage,
             "close which app?",
             "an app is named by its name or its id, as the list says them",
-            format!("net devices {word} apps"),
+            format!("home devices {word} apps"),
         ),
     ] {
         let said = format!("{unacted:?}");
@@ -358,7 +358,7 @@ fn an_act_net_doesnt_know_is_refused_before_the_tv_is_asked() {
         (
             &json!(Exit::Usage.code()),
             &json!("net can't install a TV's app"),
-            &json!("net devices mac:02:00:00:00:00:90 apps")
+            &json!("home devices mac:02:00:00:00:00:90 apps")
         ),
         "an act net doesn't know is said otherwise: {failure}"
     );

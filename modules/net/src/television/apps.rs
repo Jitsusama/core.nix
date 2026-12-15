@@ -697,7 +697,7 @@ pub fn order(apps: &mut [App]) {
     apps.sort_by_cached_key(|app| (!app.on_screen, !app.running, app.name.to_lowercase()));
 }
 
-/// `net devices <name> apps`: the apps the TV has installed, which is on
+/// `home devices <name> apps`: the apps the TV has installed, which is on
 /// screen and which are running. `network` is the record the TV was
 /// found in, which says whether this machine is home: away, whatever
 /// answers at the TV's address is a stranger's, so nothing is asked.

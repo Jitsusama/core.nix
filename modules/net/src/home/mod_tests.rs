@@ -1,0 +1,223 @@
+//! The tests of Home: which devices are in the house, the controls each is
+//! declared with and where they stand, the answers, and the views at every
+//! width, all over the golden record.
+
+use terminal_kit::Pen;
+use terminal_kit::layout::{self, Room};
+
+use super::*;
+use crate::model::Network;
+
+/// The golden record, its thermostat heating to 22°C and its TV on.
+fn network() -> Network {
+    serde_json::from_str(include_str!("../../tests/network.json")).expect("the record reads")
+}
+
+/// Four seconds after the record was put together.
+fn now(network: &Network) -> u64 {
+    network.collected_at + 4
+}
+
+/// The widths every view is set at, as the network's views are.
+const ROOMS: [Room; 4] = [
+    Room::Cells(80),
+    Room::Cells(100),
+    Room::Cells(200),
+    Room::Unbounded,
+];
+
+/// The text set at each width, held to fit it, and its words run together
+/// so a width's wrapping doesn't matter.
+fn set(view: impl Fn(Room) -> String) -> Vec<(String, String)> {
+    ROOMS
+        .into_iter()
+        .map(|room| {
+            let text = view(room);
+            assert_eq!(layout::overrun(&text, room), None, "it runs over: {text}");
+            let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            (text, words)
+        })
+        .collect()
+}
+
+#[test]
+fn the_house_holds_the_thermostats_and_tvs_and_nothing_only_on_the_network() {
+    let network = network();
+    let house = places(&network);
+    let kinds: Vec<(&str, Kind)> = house
+        .iter()
+        .map(|(place, _)| (place.name, place.kind))
+        .collect();
+    assert_eq!(
+        kinds,
+        vec![
+            ("thermostat 1", Kind::Thermostat),
+            ("Living Room", Kind::Television)
+        ],
+        "the house isn't its thermostat and its TV, in the record's order"
+    );
+    let (place, device) = &house[0];
+    assert_eq!(
+        place.device, device.id,
+        "a place doesn't name its device's entry on the network"
+    );
+}
+
+#[test]
+fn a_thermostat_is_declared_with_its_mode_and_set_points_and_their_bounds() {
+    let network = network();
+    let house = places(&network);
+    let (place, _) = &house[0];
+    let number = |name, now| Control::Number {
+        name,
+        least: 5.0,
+        most: 35.0,
+        step: 0.5,
+        unit: "°C",
+        now,
+    };
+    assert_eq!(
+        place.controls,
+        vec![
+            Control::Choice {
+                name: "mode",
+                choices: vec!["off", "heat", "cool", "auto"],
+                now: Some("heat".into()),
+            },
+            number("heat", Some(22.0)),
+            number("cool", Some(25.0)),
+        ],
+        "heating to 22°C, its heat point isn't its one target, or a bound is off"
+    );
+}
+
+#[test]
+fn in_auto_each_set_point_stands_at_its_end_of_the_range() {
+    let mut network = network();
+    let thermostat = network
+        .devices
+        .iter_mut()
+        .find_map(|device| device.thermostat.as_mut())
+        .expect("the record has a thermostat");
+    thermostat.mode = Some("auto".into());
+    let house = places(&network);
+    let (place, _) = &house[0];
+    let stands: Vec<Option<f64>> = place
+        .controls
+        .iter()
+        .filter_map(|control| match control {
+            Control::Number { now, .. } => Some(*now),
+            Control::Choice { .. } => None,
+        })
+        .collect();
+    assert_eq!(
+        stands,
+        vec![Some(20.0), Some(25.0)],
+        "in auto, heat and cool don't stand at the range's two ends"
+    );
+}
+
+#[test]
+fn the_answer_declares_each_control_and_gives_the_figures_in_the_records_shape() {
+    let network = network();
+    let answer = devices_json(&network);
+    assert_eq!(answer["schema"], "net.home/1", "it isn't net.home/1");
+    let thermostat = &answer["devices"][0];
+    assert_eq!(
+        thermostat["controls"][1],
+        json!({
+            "kind": "number", "name": "heat", "least": 5.0, "most": 35.0, "step": 0.5,
+            "unit": "°C", "now": 22.0,
+        }),
+        "the heat point isn't declared whole"
+    );
+    assert_eq!(
+        thermostat["controls"][0]["kind"], "choice",
+        "the mode isn't declared as a choice"
+    );
+    assert_eq!(
+        thermostat["figures"]["temperature_c"], 21.9,
+        "the house's temperature isn't among its figures"
+    );
+    assert!(
+        thermostat["read_at"]
+            .as_str()
+            .is_some_and(|at| at.contains('T')),
+        "when it was read isn't said as a time: {}",
+        thermostat["read_at"]
+    );
+    assert_eq!(
+        answer["devices"][1]["figures"]["power"], "on",
+        "the TV's power isn't among its figures"
+    );
+    let house = places(&network);
+    let (place, device) = &house[1];
+    assert_eq!(
+        device_json(&network, place, device)["schema"],
+        "net.home-device/1",
+        "one device isn't net.home-device/1"
+    );
+}
+
+#[test]
+fn the_house_is_a_line_each_saying_what_it_is_does_and_is_set_to() {
+    let network = network();
+    for (text, words) in set(|room| devices(&network, now(&network), &Pen::plain(), room)) {
+        assert!(
+            words.contains("thermostat 1") && words.contains("Living Room"),
+            "a device in the house is missing: {text}"
+        );
+        assert!(
+            !words.contains("eero"),
+            "a device only on the network is in the house: {text}"
+        );
+    }
+    let wide = devices(&network, now(&network), &Pen::plain(), Room::Unbounded);
+    let words = wide.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        words.contains("21.9°C, heating heat to 22.0°C"),
+        "the thermostat's line doesn't say the house now and what it's set to: {wide}"
+    );
+}
+
+#[test]
+fn a_thermostat_shows_its_controls_then_the_house_then_its_place_on_the_network() {
+    let network = network();
+    let house = places(&network);
+    let (place, device) = &house[0];
+    for (text, words) in
+        set(|room| super::device(place, device, now(&network), &Pen::plain(), room))
+    {
+        let at = |what: &str| {
+            words
+                .find(what)
+                .unwrap_or_else(|| panic!("{what} isn't shown: {text}"))
+        };
+        assert!(
+            at("CONTROLS") < at("NOW") && at("NOW") < at("NETWORK"),
+            "its controls, the house now and its place on the network aren't in that order: \
+             {text}"
+        );
+        at("mode heat · off, heat, cool, auto");
+        at("heat 22.0°C · 5.0°C to 35.0°C, by 0.5");
+        at("temperature 21.9°C, 47% humidity");
+        at("Bedroom 20.5°C, empty");
+        at("its entry net devices 'thermostat 1'");
+    }
+}
+
+#[test]
+fn a_tv_shows_its_acts_and_whats_on() {
+    let network = network();
+    let house = places(&network);
+    let (place, device) = &house[1];
+    for (text, words) in
+        set(|room| super::device(place, device, now(&network), &Pen::plain(), room))
+    {
+        assert!(
+            words.contains("press home devices 'Living Room' press KEY"),
+            "its keys' act isn't shown: {text}"
+        );
+        assert!(words.contains("power on"), "its power isn't shown: {text}");
+    }
+}
