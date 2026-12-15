@@ -291,7 +291,10 @@
       new Promise((done) => setTimeout(done, 1000)),
     ]);
     const seen = [lie()];
-    const rests = () => seen.length > 3 && seen.slice(-4).every((one) => one === seen.at(-1));
+    const rests = () => {
+      const last = seen.slice(-4);
+      return last.length > 3 && last.every((one) => one === last[0]);
+    };
     while (!rests() && (seen.length < 4 || performance.now() < ends)) {
       await frame();
       seen.push(lie());
