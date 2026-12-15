@@ -290,8 +290,19 @@ impl<'s, 'a> Page<'s, 'a> {
             // A node yet to say a machine has ruled none of these out of
             // reach. While it is away the rows keep what it last said and
             // the head says it isn't answering, where Health's own
-            // headline says nothing at all.
-            let unread = !runs_on.is_empty() && self.survey.machines.is_empty();
+            // headline says nothing at all. Its cells are the node's
+            // list by a watch of its own, as Health's Cells reads it
+            // (health.rs): where the network names any and that watch
+            // has yet to answer, or is away beside a node that answers,
+            // none it names is ruled out stuck. Only that list tells a
+            // cell it names from a receptor.
+            let signs = self.survey.signs;
+            let named = self.stood.network["cells"]
+                .as_array()
+                .is_some_and(|cells| !cells.is_empty());
+            let unlisted = named && !signs.cells_read && !signs.node_away;
+            let unsaid = !runs_on.is_empty() && self.survey.machines.is_empty();
+            let unread = unsaid || unlisted;
             side.push(said(if unread {
                 spoken.unread()
             } else {
@@ -460,6 +471,37 @@ mod tests {
         );
     }
 
+    // A network's Health judges the node's list of sessions, as Health's
+    // Cells does: none stuck is said only of a list that watch answered.
+    #[test]
+    fn a_networks_health_says_all_well_only_of_cells_their_watch_has_answered() {
+        let read = Read::new();
+        let health = |cells_read: bool, node_away: bool| {
+            let signs = crate::health::Signs {
+                node_away,
+                cells_read,
+                ..Default::default()
+            };
+            let survey = Survey {
+                signs: &signs,
+                ..read.survey()
+            };
+            let mail = place(&survey, "outside.mail").expect("the mail's network is listed");
+            side(&mail, "health")[0]["said"].clone()
+        };
+        assert_eq!(
+            [
+                health(false, false),
+                health(true, false),
+                health(false, true)
+            ],
+            [json!("\u{2026}"), json!("all well"), json!("all well")],
+            "the sessions' watch yet to answer, what the network names is not ruled out \
+             stuck; answered, it names a receptor and no cell, so none is; the node \
+             away, the row keeps what it last said and the head says so"
+        );
+    }
+
     #[test]
     fn a_network_of_no_cells_says_none_and_one_on_a_lost_machine_says_so() {
         let read = Read::new();
@@ -468,7 +510,7 @@ mod tests {
         for part in ["cells", "networks", "spend", "footprint", "landed"] {
             assert_eq!(side(&mail, part), &json!([{"said": "none"}]), "{part}");
         }
-        assert_eq!(side(&mail, "health"), &json!([{"said": "all well"}]));
+
         let kelp = place(&survey, "repo.kelp").expect("kelp is listed");
         assert_eq!(
             side(&kelp, "health"),
@@ -481,6 +523,14 @@ mod tests {
         let unsaid = Survey {
             machines: Vec::new(),
             ..read.survey()
+        };
+        let listed = crate::health::Signs {
+            cells_read: true,
+            ..Default::default()
+        };
+        let unsaid = Survey {
+            signs: &listed,
+            ..unsaid
         };
         let charts = place(&unsaid, "repo.charts").expect("charts is listed");
         assert_eq!(

@@ -261,6 +261,7 @@ fn rows(outputs: &BTreeMap<String, Value>, focused: Option<&str>, words: &Words)
     let unseen = Seen {
         light: &Light::default(),
         reading: crate::light::Reading::Waiting,
+        early: false,
         now: 0,
         looked: false,
     };
@@ -281,6 +282,7 @@ fn every(
     let unseen = Seen {
         light,
         reading: crate::light::Reading::Read,
+        early: false,
         now: 500,
         looked: false,
     };
