@@ -1,9 +1,11 @@
 .pragma library
 // What the doors into Agents from the launcher's other places read of the
 // rows the agents daemon serves (Doors.qml): which of them a host's row
-// leads to, and how its own rows stand with the door among them. Kept
-// apart from Doors.qml so Qt's own engine runs its cases
-// (tests/doors.qml), with no daemon and no launcher.
+// leads to, and how its own rows stand with the door among them; and
+// two rules the launcher keeps for every door, Agents' own too: how much
+// of a walk he already stands on (along), and whether an act only goes
+// somewhere (goesOnly). Kept apart from Doors.qml so Qt's own engine
+// runs its cases (tests/doors.qml), with no daemon and no launcher.
 
 // The shape the node gives a repository's network (networks_place.rs).
 const REPOSITORY = "repository";

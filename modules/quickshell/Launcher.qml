@@ -1462,14 +1462,21 @@ Scope {
         // Returns before their frame (B3QV1X, 2026-12-15). Said for the
         // test, which has no clock to hold it by.
         const onto = spot.onto ?? null;
+        // What a kept step offers is asked once: a place opened straight
+        // into lists its collection whole each time it's asked.
+        const asked = new Map();
+        const offers = step => asked.get(step) ?? asked.set(step, walkOffers(step)).get(step);
         const kept = onto === null ? 0 : Doors.along(held, spot.trail, (step, id) =>
-            walkOffers(step).some(one => steadyId(one) === id));
+            offers(step).some(one => steadyId(one) === id));
         // He stands in the trail's last step, so what's listed is what it
         // offers, and nothing is let go.
         const stands = onto !== null && kept === spot.trail.length && kept === held.length;
         if (onto !== null)
             Report.say(`walked on from ${kept} of ${spot.trail.length} steps held`);
-        if (!stands)
+        // A walk that goes on from where he stands writes the steps only
+        // where one is let go: every write of them wakes each source's
+        // wanting. One from home empties them as it always did.
+        if (onto === null || kept < held.length)
             held = held.slice(0, kept);
         const last = onto === null ? spot.trail.length - 1 : spot.trail.length;
         if (last < 0)
@@ -1484,7 +1491,7 @@ Scope {
             // inside a collection, its things and then its parts, as it
             // shows them, so Agents leads on to Quests.
             const rows = held.length === 0 ? categories.concat(home())
-                : walkOffers(held[held.length - 1]);
+                : offers(held[held.length - 1]);
             const row = rows.find(one => steadyId(one) === step) ?? null;
             const listedAt = listed ? matches.findIndex(one => steadyId(one) === step) : -1;
             if (listedAt >= 0)
