@@ -10,13 +10,18 @@
 //! bytes and never which.
 //!
 //! A wait keeps so much and no more, and says of what is typed
-//! past it what it said of it all before. One he asked for keeps
+//! past it what it said of it all before; it keeps nothing after
+//! a piece it had no room for, so what is sent is what he typed
+//! up to there and never that with a piece gone from its middle.
+//! A wait he left for another buffer is over, and the journal is
+//! told that none of what it kept was sent. One he asked for keeps
 //! nothing: its line says that it is asked for, and what he types
 //! to it is said to go nowhere as it was.
 
 use std::io::Write;
 
 use super::super::super::Window;
+use crate::cells;
 
 /// How many bytes one wait keeps: more than he types in the minute
 /// a wait lasts. Chosen, not measured.
@@ -40,14 +45,16 @@ impl<Out: Write> Window<Out> {
 
     /// Keeps `bytes`, typed to the cell shown, with its wait, and
     /// says so before what the line says of the wait; past what a
-    /// wait keeps they are said to go nowhere.
+    /// wait keeps they are said to go nowhere, as is all he types
+    /// after them.
     pub(in crate::window) fn keeps(&mut self, bytes: Vec<u8>) {
         let address = &self.cell.address;
         let its = |waited: &&mut super::Waited| waited.address == *address;
         let Some(waited) = self.rejoins.waited.as_mut().filter(its) else {
             return;
         };
-        if waited.typed.len() + bytes.len() > MOST {
+        if waited.past || waited.typed.len() + bytes.len() > MOST {
+            waited.past = true;
             self.says_it_ended();
             return;
         }
@@ -71,6 +78,7 @@ impl<Out: Write> Window<Out> {
             return;
         }
         let typed = std::mem::take(&mut waited.typed);
+        waited.past = false;
         let how = format!("was sent {} bytes typed in its wait", typed.len());
         self.joined.write(typed);
         self.journal.rejoined(&self.cell, &how);
@@ -81,17 +89,27 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Says that none of `typed`, what a wait that is over kept,
-    /// was sent: on the line of the turn it ends in, where it ends
-    /// in one, and in the journal.
-    pub(super) fn says_unsent(&mut self, typed: &[u8]) {
+    /// Says that none of `typed`, what a wait for the cell at
+    /// `address` that is over kept, was sent: in the journal, and
+    /// where the cell is the one shown still on the line of the
+    /// turn its wait ends in. A cell he left is said as the node
+    /// holds it, and one the node holds no more by its address.
+    pub(super) fn says_unsent(&mut self, typed: &[u8], address: &str) {
         if typed.is_empty() {
+            return;
+        }
+        let how = format!("was sent none of {} bytes typed in its wait", typed.len());
+        if address != self.cell.address {
+            let mut left = self.cell.clone();
+            left.address = address.to_owned();
+            left.name = String::new();
+            let cell = cells::at(&self.held, address).unwrap_or(left);
+            self.journal.rejoined(&cell, &how);
             return;
         }
         if let Some((_, says, _)) = &mut self.gone {
             says.insert(1, UNSENT.to_owned());
         }
-        let how = format!("was sent none of {} bytes typed in its wait", typed.len());
         self.journal.rejoined(&self.cell, &how);
     }
 }

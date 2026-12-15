@@ -162,8 +162,10 @@ struct Waited {
     /// Whether he asked for it, over a session that ended and is
     /// shown still: asked of the node once, and never turned from.
     asked: bool,
-    /// What he typed to it since, kept to send (`kept`).
+    /// What he typed to it since, kept to send (`kept`), and
+    /// whether a piece of it was past what a wait keeps.
     typed: Vec<u8>,
+    past: bool,
 }
 
 /// The wait for the session shown to begin again, while there is one,
@@ -347,6 +349,10 @@ impl<Out: Write> Window<Out> {
         self.notes(&said.iter().map(String::as_str).collect::<Vec<_>>());
         let how = format!("{end}: {}", said[1]);
         self.journal.rejoined(&self.cell, &how);
+        // A wait for a cell he left a moment ago gives way to it.
+        if let Some(left) = self.rejoins.waited.take() {
+            self.says_unsent(&left.typed, &left.address);
+        }
         self.rejoins.waited = Some(Waited {
             address,
             went,
@@ -358,6 +364,7 @@ impl<Out: Write> Window<Out> {
             lost,
             asked: false,
             typed: Vec::new(),
+            past: false,
         });
         None
     }
@@ -442,6 +449,7 @@ impl<Out: Write> Window<Out> {
             lost: false,
             asked: true,
             typed: Vec::new(),
+            past: false,
         });
         true
     }
@@ -491,7 +499,8 @@ impl<Out: Write> Window<Out> {
         self.asks_a_held_turn_again(at);
         let waited = self.rejoins.waited.as_mut()?;
         if waited.address != self.cell.address {
-            self.rejoins.waited = None;
+            let left = self.rejoins.waited.take()?;
+            self.says_unsent(&left.typed, &left.address);
             return None;
         }
         if at < waited.next {
@@ -569,7 +578,7 @@ impl<Out: Write> Window<Out> {
             };
             self.journal.rejoined(&self.cell, &after(how, took));
             let ended = self.outlives(waited.went, waited.fell);
-            self.says_unsent(&waited.typed);
+            self.says_unsent(&waited.typed, &waited.address);
             return ended;
         }
         // A cell the node holds no more has nothing to be joined by
