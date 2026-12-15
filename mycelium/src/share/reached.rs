@@ -32,6 +32,10 @@ use crate::facts::Readiness;
 use crate::guarded::Guarded;
 use crate::wire::{Reply, Request, Response};
 
+mod named;
+
+use named::withheld;
+
 /// How long a wait gives a link to reach the machine before saying none
 /// does: a link looks once a second, so a few seconds is ample.
 pub const SAYS_WITHIN: Duration = Duration::from_secs(5);
@@ -116,6 +120,9 @@ pub struct Reached {
     /// names, which a folder deeper would cross as any does.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub larger_than: Option<u64>,
+    /// The files the machine, a worker, holds cut to nothing.
+    #[serde(flatten)]
+    pub cut: named::Cut,
 }
 
 impl Reached {
@@ -136,6 +143,7 @@ impl Reached {
             withheld: Vec::new(),
             withheld_in_all: None,
             larger_than: None,
+            cut: named::Cut::default(),
         }
     }
 }
@@ -355,14 +363,9 @@ pub fn reach(
         // neither go to it nor started on it, judged at each look
         // of the wait, since a carry may be made or start while it
         // runs.
-        let lacked = lacks.len();
         let handed = lacks.iter().any(|key| beside_carries(key));
-        let lacks = if handed && (worker || watching.worker(to)) {
-            unspent(places, quest, to, lacks)?
-        } else {
-            lacks
-        };
-        let spent = lacked - lacks.len();
+        let handed = handed && (worker || watching.worker(to));
+        let (lacks, spent, cut) = named::lacked(places, quest, to, (lacks, here), handed)?;
         let (withheld, withheld_in_all, larger_than) = withheld(worker, &counted, theirs.as_ref());
         let reached = |reason: Option<Reason>, why: Option<String>| Reached {
             quest: quest.to_owned(),
@@ -378,6 +381,7 @@ pub fn reach(
             withheld: withheld.clone(),
             withheld_in_all,
             larger_than,
+            cut: cut.clone(),
         };
         if theirs.is_some() && lacks.is_empty() {
             return Ok(reached(None, None));
@@ -669,29 +673,6 @@ fn home_from(
         home_from_a_reader(&shared, &ledger, key) && !(attached && is_attachment(key))
     };
     Ok(own.keys().filter(home).cloned().collect())
-}
-
-/// The first of the large files `counted` left out that a wait for a
-/// worker names as withheld, the largest first, with how many there
-/// are and the least size that kept one: those it doesn't hold, by
-/// what it said it holds, `theirs`, as one it sent here itself is
-/// held there already. None is named for another machine.
-fn withheld(
-    worker: bool,
-    counted: &Counted,
-    theirs: Option<&BTreeMap<String, State>>,
-) -> (Vec<String>, Option<usize>, Option<u64>) {
-    if !worker {
-        return (Vec::new(), None, None);
-    }
-    let large = counted.large.iter();
-    let large = large.filter_map(|key| Some((key.clone(), counted.own.get(key)?.clone())));
-    let lacks = lacking(&large.collect(), theirs.unwrap_or(&BTreeMap::new()));
-    let named = counted.large.iter().filter(|key| lacks.contains(key));
-    let named = named.take(MOST_NAMED).cloned().collect();
-    let past = lacks.iter().filter_map(|key| counted.past.get(key)).min();
-    let in_all = Some(lacks.len()).filter(|lacks| *lacks > 0);
-    (named, in_all, past.copied())
 }
 
 /// [`Watching`] through this machine's node: a link reaches a machine the
