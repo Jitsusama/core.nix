@@ -45,8 +45,12 @@ interface PlaceSaid {
 interface Value {
   readonly id: string;
   readonly name: string;
+  /** Whether the device said it stands there. */
   readonly chosen: boolean;
-  /** The line that sets it, whole; none where it stands already and nothing would change. */
+  /**
+   * The line that sets it, whole; none where it stands already, or where no line is sure to
+   * reach it from what the device said, as a TV's standby while it doesn't say it's on.
+   */
   readonly line: string | undefined;
 }
 
@@ -141,7 +145,8 @@ function televisionSaid(television: Television): PlaceSaid {
     temperatureC: undefined,
     points: [],
     says: parts.filter(Boolean).join(" \u00b7 "),
-    readAt: television.readAt,
+    // A TV that isn't answering carries eero's moment, not a reading of its own.
+    readAt: television.answering ? television.readAt : undefined,
   };
 }
 
@@ -208,16 +213,23 @@ function thermostatControls(place: Place, thermostat: Thermostat, word: string):
   ];
 }
 
-/** An app as a line names it: its name where no other app of the TV's shares it, else its id. */
+/**
+ * An app as a line names it: its name where that finds it alone, else its id. A name another
+ * app of the TV's shares, one that is another app's id (net's finder takes an id first), and
+ * one that reads as an option are none of them sure to find it, so each is named by its id.
+ */
 function appWord(apps: readonly App[], app: App): string {
   const sharing = apps.filter((each) => each.name.toLowerCase() === app.name.toLowerCase());
-  return shellWord(sharing.length === 1 ? app.name : app.id);
+  const anothers = apps.some((each) => each.id === app.name && each.id !== app.id);
+  const named = sharing.length === 1 && !anothers && !app.name.startsWith("-");
+  return shellWord(named ? app.name : app.id);
 }
 
 /**
  * A TV's controls. Its power comes on by its wake and goes to standby by its power key, which
  * turns it either way, so the line to standby is offered only while it says it's on. Its apps
- * and keys reach it only while it answers.
+ * and keys reach it only while it's on (net refuses an app opened in standby), so those
+ * controls are drawn only then.
  */
 function televisionControls(place: Place, television: Television, word: string): Control[] {
   const line = (...words: readonly string[]) => `home devices ${word} ${words.join(" ")}`;
@@ -243,10 +255,10 @@ function televisionControls(place: Place, television: Television, word: string):
       },
     ],
   };
-  if (!television.answering) {
+  if (standing !== "on") {
     return [power];
   }
-  const onScreen = television.power === "on" ? television.app : undefined;
+  const onScreen = television.app;
   const controls = [power];
   if (television.apps.length > 0) {
     controls.push({

@@ -585,9 +585,13 @@ Rectangle {
         // its own (`hue`), as a count of what failed wears the alert's,
         // or "" for the side's. A role this theme has none of is the
         // side's too: a daemon restarted ahead of the shell may name one,
-        // and the text "undefined" is no colour to draw in.
+        // and the text "undefined" is no colour to draw in. An item is
+        // known by what it says whole or by a way it gave, as a path from
+        // its middle: found whole only, one folded for want of room lost
+        // its ink as it folded (a council, 2026-12-14).
         readonly property var inks: kept.map(words => {
-            const item = row.sideItems.find(one => one.said === words);
+            const item = row.sideItems.find(one => one.said === words
+                || Reading.itemWays(one).includes(words));
             const ink = item?.hue ? Theme[item.hue] : undefined;
             return ink === undefined ? "" : String(ink);
         })

@@ -62,12 +62,14 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); the person's own login is answered any session's; an asker the node proves is a session is answered those of a session it started, judged as `EntriesAs` is, here or by the node of the machine that runs it; any other is refused |
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
 | `{"EntriesAs": {"from", "asker", "asked", "proven", "made"}}` | `Entering` and then `Entered` lines to the last, or an `Err`: what `EntriesFor` asks, asked by this machine's end of a link for the session `asker` on the machine at its other end, an ask of its own so that none is answered as the person's; read only for the session this node's book of starts says asked the start of the hold the one asked for began in, by the node's own record, and every other refused, naming whose quest to ask (The Daemon Interface) |
+| `{"GlimpseFor": {"from", "asker", "asked", "proven"}}` | `{"Glimpsed": {"lines", "ended"}}`, or an `Err`: what a daemon this node was given serves, read for five seconds, asked by this machine's end of a link for the session `asker` on the machine at its other end; answered only where `proven` says a key proved that machine, and no node answers it yet (Glimpses) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, or judged where a wake or a park written nowhere leaves no line, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
 | `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest", "rooms"?}}`, `stop`, `resume` or `list` from the person's own login |
 | `{"Bid": {"change", "mode", "by", "surface"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, what the person bids of a post in their name on `change`, as the node keeps it, asked by a surface it proves ([Biddings](the-socket/biddings.md#biddings)) |
+| `{"Bidden": {"from", "bidding"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, the bidding the node then holds for that change and person, asked by a link's end in the node's own process of one the machine at its other end told it ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"Arrange": {"host", "author", "repository", "paths", "mode", "state", "by", "surface"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at"}}`, what the person arranges with `author` for `repository` on `host`, as the node keeps it, asked by a surface it proves ([Arrangements](the-socket/arrangements.md#arrangements)) |
 | `{"StartsOf": {"machine", "act", "from"?}}` | `{"StartsOf": {"machine", "ended"}}`, how stopping, resuming or listing the starts agents ask of `machine`'s node ended: `ended` is `{"stopped": {"newest"}}` or `{"allowed": {"newest"}}`, how they stand there after it, or one of `unreached`, `unknown`, `refused`, `unasked`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
@@ -1950,9 +1952,13 @@ read from its text, as a link's frames and the socket's answers
 are. Where a line is held whole before it is read, as the lines a
 link's own process answers its node with are, such a word fails the
 line before any field of it is asked, and no field's reader mends
-that. `built_from` is the machine's own word of itself, read from
-files a session with root there can write: a reader shows it as what
-the machine says, and never takes it as proof of what it runs.
+that. A word that is an object keyed by
+`$serde_json::private::RawValue`, the name one library keeps for a
+word's own text, is read as the plain object it looks like under
+either kind of reader, and costs no record. `built_from` is the
+machine's own word of itself, read from files a session with root
+there can write: a reader shows it as what the machine says, and
+never takes it as proof of what it runs.
 
 Its `starts_under` is the commit of core the harness the next
 session on it starts under was built from, and since when: `commit`,
@@ -5518,7 +5524,8 @@ program's flags: the hash holds the seed's `words` and `link` alone.
 It is never an asker's word: the node that
 counts a start drops whatever `asked` a client or a worker's session
 handed it and says its own. It says none where the start was relayed
-to it, where an agent's start has no cell, where its command has no
+to it, but for one it takes as an agent's, below, where an agent's
+start has no cell, where its command has no
 such word or more than one, where that word's value is no JSON object
 whose `v` is 1 or 2 (the seed of a sprout that names its quest, hashed
 as the first is and holding nothing of that quest), or where `words`
@@ -5533,9 +5540,10 @@ must speak for a link, as no session or fenced process there does, and
 the node's own record, laid as the machine was made, must name that
 machine its maker; where one of the three fails of a start it took as
 its maker's, its log says why once. Of every other relay
-it drops it: one a worker machine beside relayed, one over a link no key
-proved, a carry's arrival where no person works, and any on a machine
-that keeps no maker. An `asked` that isn't this shape, or says one of
+it drops it, keeping at most which session asked, below: one a worker
+machine beside relayed, one over a link no key proved, a carry's
+arrival where no person works, and any on a machine that keeps no
+maker. An `asked` that isn't this shape, or says one of
 its three keys twice, is read as none, as a `made_by` is, and a key it
 doesn't know is passed over. One that says no `words` is read as
 none too, unless it is a cell's that says `joined` once, as a count,
@@ -5579,6 +5587,27 @@ it is said only where that session answers to the cell the start
 counts toward; where they differ, or no session is proved, the key
 is left out and the sprout begins all the same. No node says it of
 a plain `"Start"` or of the person's sprout.
+
+A node a start is relayed to keeps that key of a start it takes as an
+agent's too, and nothing else the relaying node said. Where the link's
+key proved the relay, the asker that relayed it is that link's own
+end, and the start's `made_by` names a cell, its line says an `asked`
+of its own: `by` that cell, `at` when this node counted the start,
+`words` as it hashes the seed it was handed, or, of a sprout's own
+command that hands none, the first words that command tells its lane,
+hashed as a seed of those words and no link is, and `asker` as the
+relaying node said it, in the letters above or left out. So a lane a
+worker machine's session sprouts on a machine beside is known there by
+the session that asked for it. The node goes by the relaying node's
+word for which of its sessions asked and proves none of it; it keeps
+nothing of how the asking hold stood; and where the start names no
+cell, or its command hands its session neither one seed nor, as a
+sprout's own, its first words, it says no `asked`. An `asked` so said
+that names no session is kept on no line, as a node keeps none it
+counts that says who asked alone. None so kept is told to the session
+its start begins, and no node reads it yet: it is kept for a build
+that answers which session began a lane beside, and that build says
+so here.
 
 A `"Start"` a cell's session asks at a node's own socket may say
 `"behind": true`: that session's word that the person is behind it,

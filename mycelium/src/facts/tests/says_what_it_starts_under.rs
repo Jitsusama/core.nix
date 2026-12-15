@@ -53,8 +53,9 @@ fn pointed_at(home: &Path, name: &str, commit: Option<&str>) -> PathBuf {
 /// What a machine whose profile is the one under `home` says its
 /// sessions start under, as its record holds it, null where it says
 /// nothing; and each line its log was told that names a file under
-/// `home`. It is measured on a thread of its own, which has told its
-/// log nothing yet, as a process just begun.
+/// `home` or says anything of a harness, so a line that names no
+/// path is seen too. It is measured on a thread of its own, which
+/// has told its log nothing yet, as a process just begun.
 fn measured(home: &Path) -> (Value, Vec<String>) {
     let sources = a_machine_whose_profile_is(&profile(home));
     let under = home.display().to_string();
@@ -66,7 +67,7 @@ fn measured(home: &Path) -> (Value, Vec<String>) {
             (
                 says,
                 told.into_iter()
-                    .filter(|line| line.contains(&under))
+                    .filter(|line| line.contains(&under) || line.contains("harness"))
                     .collect(),
             )
         });

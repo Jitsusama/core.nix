@@ -8,8 +8,10 @@ it, and of no other; not known of a line that says no asking session
 and of a session the book never heard of; a session of the same id
 on another machine is another; a start that brought the session back
 began it for nobody; starts that disagree are never a yes; a book
-read back answers as it did; and the answer holds for as long as the
-book holds the line. Asked of a hold, the start that landed as it
+read back answers as it did; the answer holds for as long as the
+book holds the line; and a relay taken as an agent's, which keeps
+which session asked on the relaying node's word, says no asking
+session. Asked of a hold, the start that landed as it
 answers the same three ways, whatever sessions it keeps: a hold no
 start landed as and one whose start says no asking session are not
 known, a start that brought a session back into the hold began it

@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use crate::record::bidding::{Bidding, Mode};
-use crate::wire::{Bid, Request, Response};
+use crate::wire::{Bid, Bidden, Request, Response};
 
 const TIDE: &str = "https://harbour.example/tide/pull/12";
 
@@ -73,4 +73,27 @@ fn the_bidding_kept_is_answered_as_the_bid_with_its_person_and_its_instant() {
     assert_eq!(at.to_string(), "2026-12-14T15:00:00Z");
     let written = serde_json::to_value(&read).expect("the answer writes");
     assert_eq!(written, said, "the answer is written otherwise than read");
+}
+
+// A later node may tell a bidding in a shape this one doesn't know:
+// the socket reads the ask all the same, and the node says what it
+// can't read.
+#[test]
+fn a_bidding_a_link_heard_is_read_whatever_it_holds_and_written_back_the_same() {
+    let told = json!({"change": TIDE, "person": "person", "mode": "narrow", "until": 7});
+    let asked = json!({"Bidden": {"from": "osprey", "bidding": told}});
+    let read: Request = serde_json::from_value(asked.clone()).expect("the ask reads");
+    let heard = Bidden {
+        from: "osprey".to_owned(),
+        bidding: told,
+    };
+    assert_eq!(read, Request::Bidden(heard), "the ask read as another");
+    let written = serde_json::to_value(&read).expect("the ask writes");
+    assert_eq!(written, asked, "the ask is written otherwise than read");
+    let more = json!({"Bidden": {"from": "osprey", "bidding": {}, "to": "skiff"}});
+    let unread = serde_json::from_value::<Request>(more);
+    assert!(
+        unread.is_err(),
+        "a field the ask doesn't hold was read past"
+    );
 }

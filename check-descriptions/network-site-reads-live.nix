@@ -22,7 +22,8 @@
   that waits, nothing said of one while no house is told, a
   short window scrolled only as far as shows what was opened, a name with markup in it drawn as
   words, a device going with its link and one carried to another floor followed there, a
-  machine's cells following the node, a record that changes no row, a round of net that moves
+  machine's cells following the node, a thermostat's one way out its controls on the home page, a
+  record that changes no row, a round of net that moves
   only when a thing was read and a minute passing writing none, the ages told in place, one
   told from before 1970 keeping its own moment, a redraw
   keeping the cursor, its sprig still, and focus on a way out or a row's own line, what is open

@@ -9,9 +9,14 @@
 //! it went unsaid meanwhile. Kinds are paced apart, so one a program can
 //! cause at will never holds back another.
 //!
-//! One line is said each time: a show that was passed on, which moved a
-//! window of his at his own press, and is what a person reads back to
-//! learn how it came to move.
+//! Two lines are said each time. One is a show that was passed on,
+//! which moved a window of his at his own press, and is what a person
+//! reads back to learn how it came to move. The other is a window that
+//! was passed a show and ended (told.rs), which is what a person finding
+//! two windows moved for one press has to go on. A program of the
+//! account that stands in as windows can cause either as often as it
+//! asks a show, the second once for each name it laid: that is let
+//! through, since a line dropped here is the one that would be wanted.
 
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};

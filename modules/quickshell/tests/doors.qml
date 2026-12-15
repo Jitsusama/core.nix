@@ -284,6 +284,8 @@ ShellRoot {
     }
     // A repository no answer has ever named.
     readonly property string gone: "github:joel/gone"
+    // One whose network is found in neither place later than `gone`'s.
+    readonly property string late: "github:joel/late"
 
     // This machine's row in Machines, as its side says it.
     readonly property string harbour: "1 needs you \u00b7 5 cells \u00b7 19% of 16 cores"
@@ -330,6 +332,12 @@ ShellRoot {
             machineAgain();
         else if (waiting === "a door left behind")
             leftBehind();
+        else if (waiting === "a firing that lets nothing go")
+            keptOn();
+        else if (waiting === "a later door left behind")
+            leftLater();
+        else if (waiting === "a stamp dropped out of Code")
+            leftCode();
         else if (waiting === "Machine's door with nobody answering")
             machineUnanswered();
         else if (waiting === "Machine's door gone")
@@ -530,6 +538,10 @@ ShellRoot {
                 theLauncher.tagsBack.length], [["collection:agents", "row:mycelium:networks",
                 "network:repo.kelp"], "row:network/repo.kelp:cells", 1]);
         cell();
+        // A second door kept, stamped ahead of the clock: its while is
+        // over at no firing until the case says so.
+        doors.networkKept[late] = "repo.late";
+        doors.networkLeft[late] = Number.MAX_SAFE_INTEGER;
         root.moved = 0;
         wait("a door left behind");
     }
@@ -543,6 +555,53 @@ ShellRoot {
             + "while after, by the doors' own asking with nobody asking for that "
             + "repository again, and Code was told", [gone in doors.networkKept,
                 gone in doors.networkLeft, doors.repositoryDoor(gone)], [false, false, null]);
+        Expect.same("one stamped later is kept at that firing, its while not over",
+            [late in doors.networkKept, late in doors.networkLeft], [true, true]);
+        root.moved = 0;
+        wait("a firing that lets nothing go");
+    }
+
+    // The timer goes on firing while a stamp is inside its while, and a
+    // firing that lets none go tells Code nothing.
+    function keptOn() {
+        // Three of the timer's whiles, by this case's own moments.
+        if (root.moments < 20)
+            return;
+        Expect.same("a firing that lets no stamp go tells Code nothing, which listed its rows "
+            + "again at each", [root.moved, late in doors.networkLeft], [0, true]);
+        // Its while over now, and nobody asks for it: only a timer set
+        // going again at the firing before forgets it.
+        doors.networkLeft[late] = 1;
+        wait("a later door left behind");
+    }
+
+    // The firing that kept a later stamp set the timer going again.
+    function leftLater() {
+        if (root.moved === 0)
+            return;
+        Expect.same("a door stamped later is forgotten at a firing of its own, the timer "
+            + "having been set again for it, and Code was told",
+            [late in doors.networkKept, late in doors.networkLeft], [false, false]);
+        // Stamped in Code, which he then leaves: nobody asks for the
+        // repository out of Code, and its stamp would stand past its while.
+        doors.networkKept[gone] = "repo.gone";
+        doors.repositoryDoor(gone);
+        root.stepsInCode = theLauncher.held;
+        theLauncher.held = [];
+        wait("a stamp dropped out of Code");
+    }
+    // The steps he held in Code, to step back into.
+    property var stepsInCode: []
+
+    // Out of Code the timer drops a stamp and keeps its door.
+    function leftCode() {
+        if (gone in doors.networkLeft)
+            return;
+        Expect.same("out of Code a stamp is dropped with nobody asking, and its door is kept: "
+            + "left standing, it had the door forgotten at its first asking back in Code",
+            gone in doors.networkKept, true);
+        delete doors.networkKept[gone];
+        theLauncher.held = root.stepsInCode;
         theLauncher.open = false;
         wait("the shut launcher");
     }
@@ -652,7 +711,11 @@ ShellRoot {
             ["1 needs you \u00b7 1 stuck \u00b7 3 of 7 moving", 3]);
         root.served = busied();
         root.sidedThen = root.sided.length;
-        theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } } }];
+        // A step kept for the way back: it lists the row it was last handed,
+        // which says the figure of the watch before.
+        theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } },
+            rows: [{ key: "cells:here", side: root.harbour,
+                    sideItems: [{ said: root.harbour }] }] }];
         Expect.same("back in Machine, Cells stands at once where it was known, unread",
             doors.things.map(door => [door.key, door.side]), [["cells:here", "\u2026"]]);
         wait("Machine's door read again");
@@ -678,8 +741,12 @@ ShellRoot {
         Expect.same("Code left with the launcher open, its watches ended and Machines' alone "
             + "is held", watching(), ["row of machines"]);
         root.answering = false;
+        root.sidedThen = root.sided.length;
         theLauncher.held = [];
-        theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } } }];
+        // Stepped into afresh: the step made lists the door as it stands, here a row
+        // made anew that says the same, so what it says is weighed and not which row it is.
+        theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } },
+            rows: [Object.assign({}, doors.things[0])] }];
         wait("Machine's door with nobody answering");
     }
 
@@ -692,6 +759,10 @@ ShellRoot {
         Expect.same("with nobody answering, Cells stands unread, the one door still",
             [doors.things.map(door => [door.key, door.side]), doors.things[0] === root.firstDoor],
             [[["cells:here", "\u2026"]], true]);
+        Expect.same("left, its side went unread and was told the once; stepped into afresh, "
+            + "the step lists the door as it stands, and it is handed no second time",
+            root.sided.slice(root.sidedThen).map(told => told.slice(0, 2)),
+            [["cells:here", "\u2026"]]);
         root.served = idled();
         root.answering = true;
         wait("Machine's door gone");

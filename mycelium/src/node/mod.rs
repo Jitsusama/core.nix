@@ -15350,8 +15350,8 @@ impl<S: Store> Shared<S> {
             }
             Request::Free { .. } => Err("freeing a quest is answered by `frees`".to_owned()),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
-            Request::Bid(_) => Err("a bid is answered by `bid_asked`".to_owned()),
-            Request::Arrange(_) => Err("arranging is answered by `arrange_asked`".to_owned()),
+            Request::Bid(_) | Request::Arrange(_) => Err(bidding::ANSWERED_BY.into()),
+            Request::Bidden(heard) => self.bidden_asked(heard),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
             Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
@@ -18398,15 +18398,13 @@ impl<S: Store> Shared<S> {
     /// node's stderr too, since a host refused may be a command trying:
     /// once for each reason, its digits aside, and again an hour on, as
     /// [`asker::Spawners::first_refusal`] keeps them, so new speakers say
-    /// nothing more. The session the host named leads the line, cut
-    /// short and escaped, since anyone may name one; a reason may name a
-    /// session too, the one a process was said to serve before.
+    /// nothing more. The session the host named leads the line, as a
+    /// refusal names one ([`asker::host::named`]), since anyone may name
+    /// one; the one reason that names a session says it so as it is made.
     async fn spawned(&self, spawner: (i32, u64), session: String) -> Reply {
         // A session's id is far shorter; one longer is refused before
         // anything is weighed.
         const LONGEST: usize = 256;
-        // How much of the session it named a refusal says.
-        const SAID_SESSION_CHARS: usize = 64;
         if session.len() > LONGEST {
             return Err(format!("a session is named in at most {LONGEST} bytes"));
         }
@@ -18418,11 +18416,7 @@ impl<S: Store> Shared<S> {
             self.logs.clone(),
             Arc::clone(&self.spawners),
         );
-        let said: String = session
-            .chars()
-            .take(SAID_SESSION_CHARS)
-            .flat_map(char::escape_debug)
-            .collect();
+        let said = asker::host::named(&session);
         let registered = tokio::task::spawn_blocking(move || {
             // What it says names sessions any presence may name, so it
             // is left out of the reason.
@@ -18437,7 +18431,6 @@ impl<S: Store> Shared<S> {
             // No reason names the session asked for, which a speaker
             // chooses, so speakers that come and go each say no more.
             if self.spawners.first_refusal(why, std::time::Instant::now()) {
-                let why: String = why.chars().flat_map(char::escape_debug).collect();
                 said!("mycelium: a spawner for {said} isn't taken: {why}");
             }
         }
@@ -21496,23 +21489,6 @@ impl<S: Store> Shared<S> {
         vouched.sprouted_from.clone()
     }
 
-    /// Has `asked` say who asked it as this node counts it at `at`,
-    /// whatever the ask itself said: a sprout this node itself asks
-    /// as [`Self::sprout_asked`] says it, and any other start as
-    /// [`asking_hold::said_asking`] does.
-    fn says_asked(
-        &self,
-        asked: &mut Start,
-        who: (By, Option<&str>),
-        at: i64,
-        relayed: Option<(&str, bool)>,
-    ) {
-        let sprouted = self.sprout_asked(asked.asked.take(), who, at);
-        let asking = self.sprout_asking.as_deref();
-        asked.asked =
-            sprouted.or_else(|| asking_hold::said_asking(who, at, &asked.command, relayed, asking));
-    }
-
     /// What this node says asked a sprout it asks itself, for a
     /// session the kernel showed it below a hold of its own: what
     /// the sprout `said` of it as it read that hold, the hash of what
@@ -21520,9 +21496,11 @@ impl<S: Store> Shared<S> {
     /// ([`crate::wire::Asker`]), with
     /// who asked as this start judged its asker and when it counts
     /// it, `at`. None of any other start, so whatever an ask that
-    /// came by a socket or a link says of its asker is dropped
-    /// ([`asking_hold::said_asking`]); and none where the sprout read no hold or
-    /// its asker is no cell.
+    /// came by a socket says of its asker is dropped
+    /// ([`asking_hold::said_asking`]), and all one that came by a
+    /// link says but which session asked
+    /// ([`asking_hold::relayed_asking`]); and none where the sprout
+    /// read no hold or its asker is no cell.
     fn sprout_asked(
         &self,
         said: Option<crate::wire::Asked>,
@@ -23873,7 +23851,9 @@ impl<S: Store> Shared<S> {
     /// in the book only of its maker's, and only where this node reads
     /// for itself that its asker speaks for a link and that `from` made
     /// this machine ([`Self::keeps_who_asked`]), and is taken off every
-    /// start before it goes on. The starter that node says its carried
+    /// such start before it goes on; of an agent's it is cut to which
+    /// session asked ([`asking_hold::relayed_asking`]). The starter
+    /// that node says its carried
     /// session left with ([`Start::starter`]) is kept as
     /// [`Self::starter_relayed`] keeps one, of the person's relay
     /// ([`Self::persons_relay_left_with`]) and of an agent's
@@ -23890,6 +23870,7 @@ impl<S: Store> Shared<S> {
         let (taken, ((by, claims, charged), unlisted)) = judged;
         match taken {
             Taken::AnAgents { kept } => {
+                asked.asked = said_asked;
                 let above = (claims.as_slice(), unlisted.as_ref());
                 return self
                     .relayed_as_an_agents((from, proven, kept), (by, above, charged), asked)
@@ -27529,6 +27510,8 @@ mod tests {
     mod runs_where;
     // And whom a node tells how a carry it carried on ended.
     mod told_ordered;
+    // And a host's word for its spawner, refused, as the log says it.
+    mod spawner_said;
     // And a seat told one carry at a time, whoever asked it.
     mod told_once;
     // And a session a room tells of the room it links itself.

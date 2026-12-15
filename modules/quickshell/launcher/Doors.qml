@@ -286,14 +286,23 @@ Provider {
     // handed, and a side told while he was elsewhere reached no step: so
     // back in Machine the door is handed as it stands now, unread until
     // this watch answers, and no figure of the watch before stands there.
-    // Once the launcher has set its steps, which this follows.
+    // Once the launcher has set its steps, which this follows. Only where
+    // a step held lists it saying something else: a step made as he steps
+    // in lists the door itself, as it stands, and handing it then showed
+    // Machine a second time for nothing at every step into it (a council,
+    // 2026-12-15).
     onInMachineChanged: {
         if (provider.inMachine)
             Qt.callLater(provider.machineHanded);
     }
     function machineHanded() {
         const door = provider.machineDoor;
-        if (door !== null && provider.inMachine)
+        if (door === null || !provider.inMachine)
+            return;
+        // By its side's items alone, which its side is worded from.
+        const said = JSON.stringify(door.sideItems);
+        const stale = one => one.key === door.key && JSON.stringify(one.sideItems) !== said;
+        if ((provider.launcher.held ?? []).some(step => (step.rows ?? []).some(stale)))
             provider.sided(Object.assign({}, door));
     }
 
@@ -330,15 +339,21 @@ Provider {
         // Each repository still stamped is asked for itself: Code asks
         // only for the one he is in, and a stamp nobody asked about again
         // stood past its while, so a later passing of that network was
-        // forgotten at its first asking.
+        // forgotten at its first asking. Code is told only where a stamp
+        // was let go, its door forgotten or found again: a firing that
+        // found each still inside its while had Code list its rows again
+        // for nothing.
         onTriggered: {
+            let letGo = false;
             for (const key of Object.keys(provider.networkLeft)) {
                 if (provider.inCode)
                     provider.repositorySays(key);
                 else
                     delete provider.networkLeft[key];
+                letGo = letGo || !(key in provider.networkLeft);
             }
-            provider.repositoriesMoved();
+            if (letGo)
+                provider.repositoriesMoved();
         }
     }
     // Whether the network kept for `key`, in neither place now, is one to

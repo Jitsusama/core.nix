@@ -740,8 +740,17 @@ feed speaks.
   So a pass that works but reaches its write more than about six
   minutes in, nine while the logs grow, reads as a stopped watch from
   eleven minutes after the last pass ended until it writes; the
-  journal says so once a pass, as the first step ends past that, where
-  a pass that fails says so only at its end. Every pi
+  journal says so once a silence, as the first step ends past that,
+  where a pass that fails says so only at its end. A pass that begins
+  past the eleven minutes says it as its first step ends, unless a
+  pass before it said it and none has worked since: while passes fail
+  the line is said once, not once a pass. After a start the eleven
+  minutes are counted from the daemon's beginning until a pass works.
+  A write ends the silence and begins the count of another: a pass
+  slow for eleven minutes after its own write says so once more, in
+  words of its own, that it wrote and when. The clearing, a pass's
+  last step, says neither line: the pass has ended, and its own line
+  says what the clearing took. Every pi
   session asks
   `budgets --json` as it starts, all of them at once when an update
   reloads them, so without a session it answers with the last pass's

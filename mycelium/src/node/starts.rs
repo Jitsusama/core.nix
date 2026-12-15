@@ -465,9 +465,9 @@ impl Kept {
     /// asker, and new work worded as an arrival names nobody. The
     /// marks are read before the relay's word, so a relayed arrival
     /// that keeps an asker names nobody too. The line of its maker's
-    /// relay, the one relayed line that keeps an asker, is made with
+    /// relay, the one relayed line read for an asker, is made with
     /// no mark but [`Kept::arrives`]; an agent's relayed line may
-    /// say the others and keeps no asker. It is the line's word and
+    /// say the others and is read for no asker. It is the line's word and
     /// not the hold's: what a hold's own process named for it to
     /// start next has no line, and is read as the first start's.
     fn asked_by(&self) -> Option<crate::wire::Maker> {
@@ -475,7 +475,7 @@ impl Kept {
             return None;
         }
         match self.relayed_from {
-            Some(_) => self.asked.as_ref().map(|asked| asked.by.clone()),
+            Some(_) => self.asked_to_tell().map(|asked| asked.by.clone()),
             None => found_asking(self.by, self.started_by.as_deref()),
         }
     }

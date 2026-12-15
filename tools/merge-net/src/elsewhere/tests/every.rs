@@ -221,28 +221,44 @@ fn a_red_that_says_less_than_asked_is_not_counted_there_either() {
 }
 
 #[test]
-fn an_exit_that_says_no_builder_took_the_run_there_is_no_failure_of_the_test() {
-    // The watch reads 75 from a build made here as one to send again;
-    // from a run that came back it would be asked again without end.
-    let state = Scratch::named("elsewhere-red-untaken");
-    let plan = counting(&state);
-    let said = said_with(Some(("code", "75")));
-    let ended = FAILED.replace("rc=1", "rc=75");
-    let back = Some((said.as_str(), RED, ended.as_str()));
-    let (sent, lines) = sent_in(&state, &plan, &Counts::new(), back);
-    assert_eq!(
-        sent,
-        Sent::Here,
-        "an exit of 75 there was counted as the test's failure: {lines:?}"
-    );
-    assert!(
-        says(&lines, "what a build no builder took ends with"),
-        "why it isn't counted wasn't said: {lines:?}"
-    );
-    assert!(
-        !failed_at(&state.root, COMMIT, CHECK),
-        "an exit of 75 there was kept as a failure counted"
-    );
+fn an_exit_no_test_ends_with_there_is_no_failure_of_the_test() {
+    // The watch reads 75 and 69 from a build made here as one to send
+    // again; from a run that came back it would be asked again without
+    // end. An exit outside a process's own is one of the watch's words
+    // for a run that never was, which no other machine may say.
+    let untaken = "what a build no builder took ends with";
+    let none = "is none a test ends with";
+    for (exit, why) in [
+        (75, untaken),
+        (69, untaken),
+        (-76, none),
+        (-75, none),
+        (256, none),
+    ] {
+        let state = Scratch::named(&format!("elsewhere-red-exit-{exit}"));
+        let plan = counting(&state);
+        let said = said_with(Some(("code", exit.to_string().as_str())));
+        let ended = FAILED.replace("rc=1", &format!("rc={exit}"));
+        let back = Some((said.as_str(), RED, ended.as_str()));
+        let (sent, lines) = sent_in(&state, &plan, &Counts::new(), back);
+        assert_eq!(
+            sent,
+            Sent::Here,
+            "an exit of {exit} there was counted as the test's failure: {lines:?}"
+        );
+        assert!(
+            says(&lines, why),
+            "why an exit of {exit} isn't counted wasn't said: {lines:?}"
+        );
+        assert!(
+            !failed_at(&state.root, COMMIT, CHECK),
+            "an exit of {exit} there was kept as a failure counted"
+        );
+        assert!(
+            !state.root.join("log").exists(),
+            "the log of an exit of {exit} there was kept as the test's"
+        );
+    }
 }
 
 #[test]
@@ -304,6 +320,90 @@ fn a_second_red_from_the_machine_that_made_the_first_is_not_counted() {
         kept.matches("failed on ").count(),
         1,
         "a failure not counted was kept as one: {kept}"
+    );
+    // The run then made here writes on in the same log and is judged
+    // by the whole of it.
+    let log = fs::read_to_string(state.root.join("log")).expect("the first run's log, kept");
+    assert_eq!(
+        log.matches("its log follows").count(),
+        1,
+        "a second failure not counted left its log where the run made here is judged: {log}"
+    );
+    assert!(
+        plan.carried.join(laid(&plan)).join("out/log").is_file(),
+        "the log of a second failure not counted was taken away, where someone may want it"
+    );
+}
+
+#[test]
+fn a_log_that_cant_be_kept_whole_leaves_the_tests_log_as_it_was() {
+    // The run then made here writes on in that log and is judged by
+    // the whole of it, a part of another machine's lines too.
+    let state = Scratch::named("elsewhere-kept-in-part");
+    let plan = plan_under(&state, 24);
+    let log = state.root.join("log");
+    fs::write(&log, "what stood there\n").expect("the test's log");
+    let said = said_with(None);
+    let lines = RefCell::new(Vec::new());
+    let waits = Cell::new(0_u64);
+    let sent = send(
+        &plan,
+        &state.root,
+        600,
+        &asked(),
+        &log,
+        &With {
+            dropped: &|| false,
+            wait: &|seconds| {
+                if waits.get() == 0 {
+                    carry_back(&plan, &said, "4 passed\n", PASSED);
+                    // A folder in the log's place opens and reads as
+                    // nothing a log holds.
+                    let carried = plan.carried.join(laid(&plan)).join("out/log");
+                    fs::remove_file(&carried).expect("the carried log, taken away");
+                    fs::create_dir(&carried).expect("a folder in the log's place");
+                }
+                waits.set(waits.get() + seconds);
+            },
+            hash: &|_| Some(HASH.to_owned()),
+            say: &|line| lines.borrow_mut().push(line.to_owned()),
+            now: NOW,
+            counts: &Counts::new(),
+        },
+    );
+    let lines = lines.into_inner();
+    assert_eq!(
+        sent,
+        Sent::Here,
+        "a run whose log couldn't be kept was counted: {lines:?}"
+    );
+    assert!(
+        says(&lines, "its log couldn't be kept in"),
+        "why the run isn't counted wasn't said: {lines:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(&log).expect("the test's log"),
+        "what stood there\n",
+        "a log kept in part stayed where the run made here is judged"
+    );
+}
+
+#[test]
+fn a_pass_from_the_first_failures_machine_on_the_second_run_is_a_pass() {
+    // Only a second red says no more than the first did.
+    let state = Scratch::named("elsewhere-red-then-green-same");
+    let plan = counting(&state);
+    let counts = Counts::new();
+    let red = said_with(Some(("code", "1")));
+    let (first, _) = sent_in(&state, &plan, &counts, Some((red.as_str(), RED, FAILED)));
+    assert_eq!(first, Sent::Failed(1), "the first red wasn't counted");
+    let green = said_with(None);
+    let back = Some((green.as_str(), "4 passed\n", PASSED));
+    let (second, lines) = sent_for(&state, &plan, &counts, (&asked(), NOW + 700), back);
+    assert_eq!(
+        second,
+        Sent::Passed,
+        "a pass from the machine that made the first red wasn't counted: {lines:?}"
     );
 }
 

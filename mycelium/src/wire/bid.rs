@@ -32,3 +32,22 @@ pub struct Bid {
     /// `launcher`.
     pub surface: String,
 }
+
+/// A bidding a link heard from the machine at its other end, for
+/// [`super::Request::Bidden`], as the link's end hands it to its node:
+/// answered the bidding the node then holds for that change and person
+/// ([`super::Response::Bidding`]), which is this one where it was bid
+/// later than the one held. The node takes it only from its own
+/// process, where it keeps its links.
+///
+/// The socket reads anything in `bidding`. The node reads it as a
+/// bidding, so one a later node writes in a shape this one doesn't
+/// know is refused saying so, never as an ask that can't be read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bidden {
+    /// The machine at the other end of the link that heard it.
+    pub from: String,
+    /// The bidding as that machine told it.
+    pub bidding: serde_json::Value,
+}

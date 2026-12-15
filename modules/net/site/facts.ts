@@ -9,6 +9,7 @@ import { homeOf, type Machine, type Mycelium } from "./mycelium.ts";
 import { strengthOf } from "./outline.ts";
 import { unansweredOf } from "./standing.ts";
 import { endAt, type House, linkBetween, MODEM, mediumOf, via } from "./storeys.ts";
+import { addressOf } from "./where.ts";
 import { age, dbm, degrees, escaped, lasted, linkSpeed, plural, v4 } from "./words.ts";
 
 /** A label and its value, the value markup. */
@@ -177,10 +178,23 @@ function deviceFacts(device: Device, traced: boolean, reading: Reading): string 
   ]);
 }
 
-/** The ways out of a device: the mycelium map, for a machine mycelium runs on. */
-function deviceWays(device: Device, mycelium: Mycelium): string {
+/**
+ * The ways out of a device: its place on the home page, for a thermostat or a TV, whose
+ * controls live there, named as this page names it, since the home page reads an address by
+ * the same rule, on c for its controls, since h is a motion key on the map and a motion key
+ * never navigates; and the mycelium map, for a machine mycelium runs on.
+ */
+function deviceWays(device: Device, network: Network, mycelium: Mycelium): string {
   const machine = machineOf(mycelium, device);
+  const placed = device.thermostat !== undefined || device.television !== undefined;
   return ways([
+    placed
+      ? {
+          href: `../home/${addressOf(network, device)}`,
+          words: "its controls on the home page",
+          key: "c",
+        }
+      : undefined,
     machine === undefined
       ? undefined
       : { href: `../${homeOf(machine.name)}`, words: "the mycelium map", key: "m" },

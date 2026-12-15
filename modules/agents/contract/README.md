@@ -549,12 +549,19 @@ The asks Cells answers, each on the daemon's socket:
   one listed closed because its cell fell past the cut is counted
   once. Of closed ones found as well as each other, the last live
   come first, then as the harness lists them.
-  It is answered on a thread of its own, so the next letter's search is
-  not held behind it, and one the loop has not answered in two seconds
-  is answered `{"error": {"code": "unanswered"}}`, its late answer
-  dropped. Typing changes no row, so a search wakes the loop as
-  nobody's doing and is answered before anything is made: it waits
-  for no making of the rows but one already under way.
+  It is answered on the thread that asks it, from what the daemon's
+  loop holds, read beside the loop while it makes: it waits for no
+  making of the rows, not one already under way, only for the loop to
+  take in what it has just heard. That makes none of the rows, but it
+  reads and writes the daemon's own files and may ask git what a
+  switch carried, so a search waits two seconds for it at the most,
+  and as long for a daemon still starting to hold anything to find in;
+  past either it is answered `{"error": {"code": "unanswered"}}`, and
+  the daemon's journal says which. Typing changes no row, so a search
+  wakes no loop. Fifty rows is the most a search makes: at 161 cells
+  those cost 3.2 ms, where one making of the rows costs 6 to 8 (a
+  release build, 2026-12-15). Each search makes a realm of its own, on
+  its own thread, and nothing counts how many are asked at once.
   A found cell is in none of Cells' rows unless it needs him, is
   starred or was lately with him, so nothing the watch says would tell
   that such a cell reads otherwise now. Cells' headline therefore says
@@ -569,8 +576,8 @@ The asks Cells answers, each on the daemon's socket:
   desk keeps and nothing heard tells. It moves for a thing heard that
   no found row says too, and for an ask of his that changed nothing,
   each of which costs one search answered as before. Each stamp is
-  later than the last, whatever the clock says. A search's own wake
-  moves none, or the shell's asking again would move it without end. A
+  later than the last, whatever the clock says. A search moves none,
+  waking no loop, or the shell's asking again would move it without end. A
   minute passing or the day turning with nothing heard does not move
   it, so it tells nothing of a standing that changes by the clock
   alone: an ask he put off needing him again, a job five minutes past
@@ -644,13 +651,28 @@ On a cell's page as the daemon makes it today:
   else the cell its presence says orchestrates it. `asked_by` is each
   node's reading of the words of a hold's booked start, from its own
   book, and no proof: a start that brings a cell back or carries it
-  says none, so the page then falls to its orchestrator; one worded so
+  says none. A cell the node's carries say left where it was started
+  is then started by nobody said, "…", never the orchestrator its
+  presence claims, which may be whoever carried it: a carry of its
+  session that is on its way, arrived or brought back, or one stuck or
+  failed whose session isn't on the machine it was carried from, since
+  the node says stuck of an order nobody took up too. While the
+  carries are unread, as just after the daemon starts, every cell the
+  node names no starter of says "…". KNOWN WRONG: this holds only
+  while this machine's node keeps the carry, a day, and only of the
+  session carried; past the day, on a machine whose node never held
+  the carry, and for a quest that came back in a new session, the page
+  falls to the claimed orchestrator again, which may be the wrong
+  cell. The cure is the node's, whose record of an arrival would keep
+  who asked for the hold it left. One worded so
   the node reads it as new work names whoever brought the cell back; and
   a node the start was neither asked of nor landed on says none, so the
-  figure can differ by machine. An address counts
-  only where it has an address's shape and is not the one the cell goes
-  by; one it lists after its own is not its own, so listing an address
-  there un-says nobody. One no cell goes by, though cells list it, is
+  figure can differ by machine. An address the node wrote counts
+  where it has the node's shape of one, letters and digits, thirty-two
+  at the most, and is not the one the cell goes by; what a presence
+  claims is held to twelve, as every address a session says is; one it
+  lists after its own is not its own, so listing an address there
+  un-says nobody. One no cell goes by, though cells list it, is
   said in capitals: the node books a starter by the address it went by
   as it asked and follows it no further, so a starter that has since
   taken up another address is said as the old one. The cell itself
@@ -658,7 +680,7 @@ On a cell's page as the daemon makes it today:
   a `started_by` left out, null, empty or naming the cell itself: each
   is nothing said, and the page falls on. Any other `asked_by` the
   node says, and any other `started_by`, that nobody can be named
-  from, whatever its shape (an address past twelve letters, a number, a
+  from, whatever its shape (an address past thirty-two letters, a number, a
   record holding no address), never falls to the orchestrator: the
   node's own reader takes such a word as none, and here none would let
   the session's claim stand in for it. An unreadable `started_by`
@@ -853,10 +875,19 @@ nothing of him; they keep their place longest (`keep` 4), that it is
 closed giving way before them (`keep` 3) and the spend before both
 (`keep` 2). The item names the folder the session ran in as its `path`,
 for a shell that reads it to fold on a row short of room. One
-with nowhere to start, which the shell gives no act of its own, has no
-drawer: its row says why, and a drawer would say the row over again.
+with nowhere to start, which the shell gives no act of its own, names
+only the folder it ran in on its row. Where its quest named a start
+folder, another than that one, and it is gone too, the row serves a
+`drawer` of its own, in the row and with no act of the daemon's for
+it: titled as the row is named, its two facts Folder and Starts In
+(`agents:folder`, `agents:starts-in`), each saying its folder gone
+from home ("~/x is gone"), so which to put back is read where the
+cursor rests. One folder written with and without its last stroke is
+one. Any other closed row has no drawer, which would say the row over
+again.
 The shell still lists what he said to it a step in, as it does for any
-closed one. The row a search finds by name is the same row.
+closed one, and names those under the drawer's facts as it names any
+row's acts. The row a search finds by name is the same row.
 
 A network's `held` is the `name` the node calls it by and its `shape`,
 and for a repository's network `repository` too: the key its cells'
@@ -899,10 +930,11 @@ network to know one by. It asks `{"ask": "named", "network": "<name>"}`
 on the daemon's socket, answered `{"network": "<name>", "place":
 "network/<name>"}` where the node says a network of that name, letter
 for letter, and `{"network": null}` where none does; the shell walks to
-the place or says there is none. It is answered by the loop on its next
-turn, on the road a search takes, so one not answered in two seconds is
-answered `{"network": "<name>", "error": {"code": "unanswered"}}`, its
-late answer dropped. Until this machine's node has answered the
+the place or says there is none. It is answered on the thread that
+asks it, on the road a search takes, so it waits for no making; one
+the daemon can't answer in two seconds, still starting or still taking
+in what it heard, is answered `{"network": "<name>", "error": {"code":
+"unanswered"}}`. Until this machine's node has answered the
 daemon's watch of its networks, as just after the daemon starts, the
 answer is `{"network": "<name>", "error": {"code": "unread"}}`: it
 can't be told yet, which is not that there is none. A node that never
@@ -1037,7 +1069,8 @@ new watch's first pass or hold writes it again.
 AI Spend's own day holds none of rent: spend-watch sums rent beside the
 bill, and it joins no budget.
 Every amount is said as about, to the cent under ten dollars, and one
-under half a cent is not said.
+under half a cent is not said, but for the rate of a machine rent
+lists as running, which says "…" (below).
 
 A machine is matched to rent by its name, letter for letter, which is
 the cloud's name for it. Three things are known wrong in every figure
@@ -1047,7 +1080,8 @@ machine saves cash only above what the region has committed to, and
 never its disks' part, so Idle's sum is more than a stop would save.
 Two more follow from reading a sample: a machine made since the last
 one says no rate until the next, up to an hour where the sampler is
-late, and one stopped since says "…" until then (above); and a
+late, and one the node says is stopped since says "…" until then
+(above), where one it only calls out of reach says its old rate; and a
 running machine whose shape the table
 doesn't price is said at its disks' rate alone, as a floor where
 spend-watch marks it and bare where an older build wrote the
@@ -1171,6 +1205,26 @@ them start, as the row it replaces did, its drawer drawn beside it
 while the cursor rests there. The look stays served first for a shell
 that one day steps into a drawer. A start refused was refused and not
 kept, so lifting lets none through late, and stopping again undoes it.
+Let Them Start refused answers `error` with a `code`, a `message`
+and `said`: its cause in Starts Stopped's words
+(`agents:starts-stopped`), for the launcher's foot, which says
+"couldn't" only of an answer with none. The `message` is the reason
+as the journal has it, or `said`'s words again where the daemon has
+no other to give (`outside`, `unanswered`). The causes are that this
+machine runs no node (`noNode`); that the ask wasn't the launcher's
+(`outside`, the long line that says who may lift a stop); that who
+asked couldn't be told, when it may have been the launcher (`untold`);
+that the node answered nothing, in time or by hanging up, and may
+have let them start (`unanswered`, coded `unanswered`); that it
+couldn't be reached (`unreached`); that it refused; and that its
+answer couldn't be read, when it may have let them start too
+(`unread`, coded `unread`). Every other is coded `unstarted`, which
+says the stop stands. A node's refusal is its own sentence, read
+by how the node words it: one that ends as every refusal of what only
+his own login does, or that says who asks couldn't be told, is
+`notYours`; one that says the stop couldn't be changed is `unchanged`;
+any other is `refused`. A cause the launcher's words hold nothing for
+serves no `said`.
 Its drawer is `drawer:health:starts-stopped`, watched by key: how many
 were refused, who asked last and when. It is the one row that lifts a
 stop, so Starts' step lands on the thing he can do about what Starts
