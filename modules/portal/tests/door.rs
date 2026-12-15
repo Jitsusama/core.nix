@@ -119,7 +119,9 @@ fn its_line_tells_a_door_whose_window_said_nothing_from_no_door_at_all() {
         let mut line = String::new();
         let mut lines = BufReader::new(&caller);
         lines.read_line(&mut line).expect("its line");
-        (&caller).write_all(slow.as_bytes()).expect("it is answered");
+        (&caller)
+            .write_all(slow.as_bytes())
+            .expect("it is answered");
         line
     });
     let (_, code, said) = asks(&home.0, &["--to", "4242", "GATE01"], None);
