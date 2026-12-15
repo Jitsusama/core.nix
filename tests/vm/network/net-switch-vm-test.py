@@ -88,6 +88,9 @@ def test_with_the_credential_it_signs_in_once_and_reads_every_port(
     read = report(reader, "answering")
     assert [port["port"] for port in read["status"]["ports"]] == list(range(1, 9)), read
     assert sign_ins(machines, values) == 1
+    # Its rounds count toward a silence only where the service, sandboxed as it is, can read
+    # the routes and the link's kind: one it couldn't would say so and count every round.
+    reader.succeed("journalctl -u net-switch -b --no-pager -o cat | grep -qF 'directly over eth1'")
     kept = reader.succeed(f"cat {KEPT}").strip()
     assert kept == hardware_address(machines["switch"]), kept
     # Started again with its address kept and no neighbour heard, as after a boot at home, its
