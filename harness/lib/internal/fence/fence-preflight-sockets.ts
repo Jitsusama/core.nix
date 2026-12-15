@@ -26,10 +26,14 @@ export function connectTo(path: string): string {
 }
 
 /**
- * A line saying, in a connect's words, whether the socket at `path`
- * would take this account's connect, with none made: `connected` where
- * it is a socket the account may write, which is all a connect asks of
- * its file, EACCES where it may not, ENOENT where no socket lies there.
+ * A line saying, in a connect's words, what the file at `path` shows of
+ * a connect by this account, with none made: `connected` where it is a
+ * socket the account may write, which is all a connect asks of its
+ * file, EACCES where it may not, ENOENT where no socket lies there. A
+ * file can't show whether anyone listens: a socket left behind, which a
+ * connect says as ECONNREFUSED, reads here as `connected`, and is then
+ * tried inside, where the fence keeps out a path and not a listener,
+ * so one that holds says of it what it says of a served one.
  */
 function byItsFile(path: string): string {
 	const said = [
