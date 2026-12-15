@@ -10,7 +10,8 @@
 // first, each opened by Return in its default program. The daemon lists
 // them only while that row is ahead (`filesAhead`), and finds among them
 // what's typed there (`finds`). Its drawer says its
-// trunk, checkout and branch.
+// trunk, checkout and branch. Last inside one in which cells work is Cells,
+// the door to them in Agents, saying how they stand (Doors.qml).
 import qs
 import Quickshell
 import QtQuick
@@ -40,12 +41,63 @@ Provider {
         // follows them.
         insideAfterActs: true
         ahead: provider.filesAhead !== "" ? [provider.filesAhead] : []
-        make: (row, key) => ready.thing(row, key, Object.assign({
+        make: (row, key) => provider.doored(ready.thing(row, key, Object.assign({
             what: provider.what,
             hue: row.hue || "program",
             // The key it's served by, so a step into it says which.
             servedKey: key
-        }, key.endsWith(provider.files) ? { finds: provider.findsIn(key) } : {}))
+        }, key.endsWith(provider.files) ? { finds: provider.findsIn(key) } : {})), row)
+    }
+
+    // The doors into Agents (Doors.qml), which make a repository's Cells.
+    readonly property var doors: (provider.launcher?.sources ?? [])
+        .find(one => one.settings.name === "doors") ?? null
+
+    // A repository's row holding, after what the daemon serves inside it,
+    // the door to the cells at work in it, where any are: asked for as the
+    // step is listed, so it says how they stand then. Any other row, and a
+    // repository's that holds nothing to step into, is as made.
+    function doored(made, row) {
+        const key = String(row.held?.key ?? "");
+        const own = made?.verbs;
+        if (row.kind !== "repository" || key === "" || typeof own !== "function")
+            return made;
+        provider.doorKeys[made.servedKey] = key;
+        const inside = () => {
+            provider.doorListed[key] = provider.doorSaid(key);
+            return provider.doors?.withRepositoryDoor(own(), key) ?? own();
+        };
+        return Object.assign(made, { verbs: inside, targets: inside });
+    }
+
+    // What the door of the repository keyed `key` says now, written out,
+    // and what each said as its repository was last listed, written in
+    // place so that listing one tells nothing.
+    function doorSaid(key) {
+        return JSON.stringify(provider.doors?.repositorySays(key) ?? null);
+    }
+    readonly property var doorListed: ({})
+    // The key each repository's door goes by, by the key its row is
+    // served by, which a step into it says.
+    readonly property var doorKeys: ({})
+
+    // The repository he's in is listed again as its door comes to say
+    // something else than it was listed saying, so it joins once Agents
+    // has answered and says how its cells stand now. Another network's
+    // movement lists nothing again, nor does his own under a search of the
+    // repository's files more than its door's line changes.
+    Connections {
+        target: provider.doors
+
+        function onRepositoriesMoved() {
+            if (provider.filesAhead === "")
+                return;
+            const key = (provider.launcher.held ?? [])
+                .map(step => provider.doorKeys[step.row?.servedKey ?? ""])
+                .find(known => known !== undefined);
+            if (key !== undefined && provider.doorSaid(key) !== provider.doorListed[key])
+                provider.changed();
+        }
     }
 
     // What's typed in Open a File by Name, found among the files inside it

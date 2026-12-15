@@ -45,6 +45,10 @@
   each line waits on, shows every line still open after a restart, fits the screen,
   sends a reply in an open thread, follows a thread to the cell begun from it or says why
   not, says a parked cell, and says what Return would start for a line that begins a start,
-  Return on The Void in Agents and a link to its address opening that line; and no words,
-  however long, leave their room or lie on another's
+  Return on The Void in Agents and a link to its address opening that line; Machine holds
+  Cells before Machines once an opening found cells here, which what's typed at the top
+  doesn't find and Return and Ctrl+] follow to this machine's page in Agents, Ctrl+O and
+  Ctrl+T coming back to it; a landing holds Its Cell second, which opens its session's page
+  and comes back to the landing; and no words, however long, leave their room or lie on
+  another's
 ''
