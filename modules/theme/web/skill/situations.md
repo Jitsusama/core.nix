@@ -44,9 +44,9 @@ SKILL.md's Think First. A page judged later is judged against these.
    and in words a part. A reader who gives two minutes gets the whole case
    on the first page, however much stands behind it.
 5. **The question it must not leave open.** What this reader will ask
-   first, in their words. A cold reader is asked it after one pass
-   (`writing.md`, Checking the Words), and a page that can't answer it
-   isn't shown.
+   first, in their words. The cold read's last reader is asked it after
+   one pass (`cold-read.md`), and a page that can't answer it isn't
+   shown.
 
 ## An Answer to Something He Asked
 

@@ -12,11 +12,19 @@ this file.
 Five things are gates, not polish. A page that fails any of them isn't
 published, however good it looks, and none is traded for another or for a
 deadline. They are checked last, once the page is designed, and
-`checks.md` runs them in this order before every publish. A gate that a
+`checks.md` runs them before every publish. A gate that a
 design fails changes the design's detail, never its world: fix the
 contrast of the tint, not the tint into the kit's default.
 
-1. **Accessibility, with WCAG 2.2 AA as the floor and AAA wherever text
+1. **What it says, read cold.** Strangers read the first screen, the
+   headings and the whole page once, and a judge who never sees the page
+   holds what they took to the message its builder wrote before designing
+   it (`cold-read.md`). It's the one gate no look can pass, and a page
+   that fails it isn't shown to him at all, as a draft either: it's
+   rewritten from the message down. The voice is held beside it: plain
+   words for a reader who wasn't there, Title Case or whole sentences for
+   headings, Canadian spelling and no emdash (`writing.md`).
+2. **Accessibility, with WCAG 2.2 AA as the floor and AAA wherever text
    allows, measured, and every site worked by keyboard alone.** A page some
    readers can't use is broken for them, whatever it looks like to the rest:
    "accessibility cannot be a third class person" (2026-10-22). "I don't want
@@ -24,10 +32,6 @@ contrast of the tint, not the tint into the kit's default.
    able to be intuitively navigated by keyboard and meet insane levels of
    WCAG AA+ accessibility" (2026-11-14). It's proven by the browser's checks
    and by a cold walk with the keyboard alone, never by eye.
-2. **The writing.** His voice, plain words for a reader who wasn't there,
-   Title Case or whole sentences for headings, Canadian spelling and no
-   emdash (`writing.md`). A page that isn't understood on its first read has
-   failed at its one job.
 3. **The parts.** The mark, the favicon, a figure for each part that
    explains, the head's names and the twin
    ([Every Page Has Its Parts](#every-page-has-its-parts)).
@@ -140,16 +144,23 @@ replace, and is held as it stands at rest besides (`rest.js`;
   part by part, and list what that one has that this one lacks: a figure, an
   ornament, a mark, a fold. Add each, or say why it's gone. A probe finds
   a part missing; only this finds one done thinly.
-- **Readers before Joel.** Cold readers who weren't there say in a sentence
-  what each section means and where they stumbled (`checks.md`). They find
-  words; they don't find space or craft, so they never replace looking.
-- **No gate asks whether it's the right kind of page.** Three pages sent
-  back on 13 December 2026 passed every one of these, and one of them
-  three rounds of cold readers. What was wrong was the form: a plan built
-  as a diagnosis, a decision built as an essay, a sketch built as a menu
-  (`examples/what-went-wrong.md`). The form is settled before the design,
-  from the situation (SKILL.md, The Situation First), and tested by one
-  reader answering the situation's question after a single pass
-  (`checks.md`, Words and Facts).
+- **Strangers before Joel.** The cold read's readers have never seen the
+  page, its message or the session, and its judge never sees the page
+  (`cold-read.md`). A reader the builder briefs, or hands one part, finds
+  what the builder meant. They find words; they don't find space or
+  craft, so they never replace looking.
+- **A model reads harder than he does.** Given the whole of the 15
+  December proposal, a model reader took its point; given its first screen
+  or its headings alone, none did, and he hadn't either. So the first
+  screen and the headings carry the verdict, a guess counts as a miss, and
+  every word a reader lists as unknown is answered.
+- **No probe asks whether it's the right kind of page.** Three pages sent
+  back on 13 December 2026 passed every one, and one of them three rounds
+  of readers asked what each part meant. What was wrong was the form: a
+  plan built as a diagnosis, a decision built as an essay, a sketch built
+  as a menu (`examples/what-went-wrong.md`). The form is settled before
+  the design, from the situation (SKILL.md, The Situation First), and
+  tested by the whole page's reader answering the situation's question
+  (`cold-read.md`).
 - **Don't polish for an empty room.** Ship small and often while the concept
   holds; stop and rethink when it doesn't.
