@@ -76,6 +76,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use daemon_serve::serve::{self, Shared};
 use ostioles::caller;
 use ostioles::follows::{self, Stop, Window};
+use ostioles::handed::{self, Asked};
 use ostioles::held::Windows;
 use ostioles::interface::DOMAIN;
 use ostioles::journal::Journal;
@@ -83,87 +84,17 @@ use ostioles::show::{self, SHOW};
 use ostioles::{Heard, MOST, UNTAKEN, told};
 use rustix::process::getuid;
 use serde_json::{Value, json};
-use terminal_kit::{Exit, Failure, Help};
+use terminal_kit::{Exit, Failure};
 
 /// The priorities of what the loop tells the journal, as systemd reads
 /// them off a line's start.
 const ERROR: u8 = 3;
 const WARNING: u8 = 4;
 
-/// What `ostioles --help` says: how its unit runs it, and how it ends.
-fn help() -> Help {
-    Help::new(
-        "ostioles",
-        "the one address a program asks about ostiole windows",
-    )
-    .example(
-        "ostioles SOCKET",
-        "the windows of the login's runtime folder",
-    )
-    .example(
-        "ostioles SOCKET --windows FOLDER",
-        "as its unit runs it, the windows' sockets in FOLDER",
-    )
-    .argument("<socket>", "where programs ask, unless systemd hands one")
-    .option(
-        "--windows FOLDER",
-        "where each window's own socket is, named for its process",
-    )
-    .exit(Exit::Failed, "its socket couldn't be listened on")
-    .exit(Exit::Config, "no folder of windows was named or found")
-}
-
-/// What its unit hands it.
-struct Asked {
-    socket: PathBuf,
-    windows: PathBuf,
-}
-
-/// Its socket and the windows' folder, from what its unit hands it; the
-/// folder is the login's own where none is named.
-fn asked(args: &[String], runtime: Option<PathBuf>) -> Result<Asked, Failure> {
-    let mut args = args.iter().cloned();
-    let (mut socket, mut windows) = (None, None);
-    while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "--windows" => {
-                let folder = args.next().ok_or_else(|| {
-                    Failure::new(
-                        Exit::Usage,
-                        "--windows takes the folder of windows after it",
-                    )
-                    .try_this("ostioles SOCKET --windows FOLDER")
-                })?;
-                windows = Some(PathBuf::from(folder));
-            }
-            _ if socket.is_none() => socket = Some(PathBuf::from(arg)),
-            _ => {
-                return Err(Failure::new(
-                    Exit::Usage,
-                    "ostioles takes one socket, and a second word came after it",
-                )
-                .try_this("ostioles SOCKET --windows FOLDER"));
-            }
-        }
-    }
-    let socket = socket.ok_or_else(|| {
-        Failure::new(Exit::Usage, "ostioles takes a socket to answer on")
-            .try_this("ostioles --help")
-    })?;
-    let windows = windows
-        .or_else(|| runtime.map(|runtime| runtime.join("portal/windows")))
-        .ok_or_else(|| {
-            Failure::new(Exit::Config, "it was told no folder of windows")
-                .because("XDG_RUNTIME_DIR names no runtime folder")
-                .try_this("ostioles SOCKET --windows FOLDER")
-        })?;
-    Ok(Asked { socket, windows })
-}
-
 fn main() -> ExitCode {
-    terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
+    terminal_kit::main(&handed::help(), env!("CARGO_PKG_VERSION"), |context| {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
-        hold(asked(&context.args, runtime)?)
+        hold(handed::asked(&context.args, runtime)?)
     })
 }
 
@@ -464,80 +395,6 @@ fn hold(asked: Asked) -> Result<(), Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn words(args: &[&str]) -> Vec<String> {
-        args.iter().map(|&arg| arg.to_owned()).collect()
-    }
-
-    #[test]
-    fn the_windows_are_the_logins_own_where_none_is_named() {
-        let asked = asked(
-            &words(&["/run/daemons/ostioles.sock"]),
-            Some("/run/user/1000".into()),
-        )
-        .expect("a socket and a runtime folder are enough");
-
-        assert_eq!(asked.socket, PathBuf::from("/run/daemons/ostioles.sock"));
-        assert_eq!(
-            asked.windows,
-            PathBuf::from("/run/user/1000/portal/windows")
-        );
-    }
-
-    #[test]
-    fn a_folder_named_is_taken_over_the_logins() {
-        let asked = asked(
-            &words(&["socket", "--windows", "/tmp/windows"]),
-            Some("/run/user/1000".into()),
-        )
-        .expect("a socket and a folder are enough");
-
-        assert_eq!(asked.windows, PathBuf::from("/tmp/windows"));
-    }
-
-    #[test]
-    fn no_socket_is_asked_wrongly() {
-        let refused = asked(&[], Some("/run/user/1000".into())).err();
-
-        assert_eq!(refused.map(|failure| failure.exit), Some(Exit::Usage));
-    }
-
-    #[test]
-    fn no_folder_named_or_found_is_a_wrong_configuration() {
-        let refused = asked(&words(&["socket"]), None).err();
-
-        assert_eq!(refused.map(|failure| failure.exit), Some(Exit::Config));
-    }
-
-    #[test]
-    fn the_windows_flag_with_no_folder_after_it_is_asked_wrongly() {
-        let refused = asked(
-            &words(&["socket", "--windows"]),
-            Some("/run/user/1000".into()),
-        )
-        .err();
-
-        assert_eq!(
-            refused.map(|failure| failure.exit),
-            Some(Exit::Usage),
-            "the login's folder was followed in place of the one meant"
-        );
-    }
-
-    #[test]
-    fn a_word_past_the_socket_is_asked_wrongly() {
-        let refused = asked(
-            &words(&["socket", "/tmp/windows"]),
-            Some("/run/user/1000".into()),
-        )
-        .err();
-
-        assert_eq!(
-            refused.map(|failure| failure.exit),
-            Some(Exit::Usage),
-            "a word it takes nothing by was passed over"
-        );
-    }
 
     /// A daemon that has heard nothing yet, over a folder no socket is
     /// in, so each window it's told of is found and its following ends
