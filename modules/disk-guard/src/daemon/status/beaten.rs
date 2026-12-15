@@ -10,7 +10,7 @@ use crate::band::Space;
 use crate::filesystem::Measure;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// The status a step last wrote, none until this guard has written
 /// one, which each beat writes again fresh; what those beats
@@ -63,13 +63,14 @@ impl Beaten {
     /// the status says its path or not, as at a guard's first step
     /// and of a disk first watched: left uncounted, nothing named
     /// the disk that kept a guard from its first status. Its
-    /// beats running that find the step out with no stamp on the
-    /// status between them are a run (`Run`), named with what the
-    /// step is out on then, though the beat before found another
-    /// (`Out::found_running`), and said as a stamp ends it. Only
-    /// the
-    /// other's is heeded: a thread makes its measures one after
-    /// another, so none of its own is out as its beat asks.
+    /// beats running that find the step out with nothing ended
+    /// by the step's thread between them are a run (`Run`), named
+    /// with what the step is out on then, though the beat before
+    /// found another (`Out::found_running`), and said as it ends;
+    /// a pacer's beat is the step's thread at work, and counted.
+    /// Only the other's is heeded: a thread makes its measures
+    /// one after another, so none of its own is out as its beat
+    /// asks.
     pub(super) fn asks(&mut self, now: f64, by: By) -> (Vec<PathBuf>, Vec<String>) {
         let Beaten {
             status,
@@ -79,9 +80,10 @@ impl Beaten {
         } = self;
         let (mut asked, mut said) = (Vec::new(), Vec::new());
         let stepped = out.iter().any(|out| out.by == By::Step);
-        if by == By::Heartbeat {
-            let stamp = status.as_ref().map(|status| status.heartbeat.to_bits());
-            let (run, ended) = stepless.beats(stepped, stamp, now);
+        if by == By::Step {
+            stepless.worked();
+        } else {
+            let (run, ended) = stepless.beats(stepped, now);
             said.extend(ended);
             for out in out.iter_mut().filter(|out| out.by == By::Step) {
                 let found = out.unanswered(now);
@@ -235,6 +237,14 @@ impl Beaten {
     ) {
         let mut beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
         beaten.told(path, found, judged);
+    }
+
+    /// Holds `beaten` for a step's write of its status, counted
+    /// as a step ended whether it then writes or not (`Run`).
+    pub(super) fn stepped(beaten: &Mutex<Beaten>) -> MutexGuard<'_, Beaten> {
+        let mut beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
+        beaten.stepless.worked();
+        beaten
     }
 }
 
@@ -428,120 +438,78 @@ mod tests {
     // Each asking of a step is out by itself, and a beat names one
     // at the second to find it so. A step whose folders took
     // seconds each to look up was found out at every beat on
-    // another: the status went unstamped for as long as the step
-    // took, and no line named a folder. Beats running that find
-    // the step out with no stamp between them are named as a run,
-    // at the second and at each that doubles it, with what the
-    // step is out on then. No asking is said to have answered,
-    // which read as the run over; a beat that finds the step in
-    // and stamps nothing ends none; and the stamp that ends it is
-    // said.
+    // another: no step ended for as long as that one took, and no
+    // line named a folder. Beats running that find the step out
+    // with nothing ended between them are named as a run, at the
+    // second and at each that doubles it, with what the step is
+    // out on then. No asking is said to have answered, which read
+    // as the run over; a beat that finds the step in ends none;
+    // and the step's end is said by the beat that finds it,
+    // though that beat finds the step out on the next.
     #[test]
-    fn a_step_found_out_at_beats_running_with_no_stamp_between_is_named_as_a_run() {
+    fn a_step_found_out_at_beats_running_with_none_ended_between_is_named_as_a_run() {
         let (_home, guard) = of_two_disks();
-        let mut beaten = guard.beaten.lock().unwrap();
-        let looks = [
-            ("/a", 0.0, false),
-            ("/b", 30.0, true),
-            ("/c", 60.0, false),
-            ("/d", 90.0, false),
-            ("/e", 120.0, false),
-        ];
+        let beaten = || guard.beaten.lock().unwrap();
         let mut said = Vec::new();
-        for (folder, now, found_in_after) in looks {
-            let folder = Path::new(folder);
-            beaten.steps((folder, Asking::Place), now);
-            let mut found = beaten.asks(now + 9.0, By::Heartbeat).1;
-            let out = beaten.returned(folder, By::Step).unwrap();
+        for beat in 0..8_u32 {
+            let (folder, now) = (PathBuf::from(format!("/{beat}")), f64::from(beat) * 30.0);
+            beaten().steps((&folder, Asking::Place), now);
+            let mut found = beaten().asks(now + 9.0, By::Heartbeat).1;
+            let out = beaten().returned(&folder, By::Step).unwrap();
             found.extend(out.answered(now + 10.0, None));
-            if found_in_after {
-                found.extend(beaten.asks(now + 15.0, By::Heartbeat).1);
+            if beat == 1 {
+                found.extend(beaten().asks(now + 15.0, By::Heartbeat).1);
             }
             said.push(found);
         }
-        beaten.status.as_mut().unwrap().beats(140.0);
-        said.push(beaten.asks(159.0, By::Heartbeat).1);
-        said.push(beaten.asks(189.0, By::Heartbeat).1);
+        drop(Beaten::stepped(&guard.beaten));
         // One asking out through a run is named as itself, at the
         // second beat to find it, and the run's lines leave it be.
-        let held = Path::new("/f");
-        beaten.steps((held, Asking::Place), 200.0);
-        let mut alone = [209.0, 239.0, 269.0, 299.0].map(|now| beaten.asks(now, By::Heartbeat).1);
+        let held = Path::new("/held");
+        beaten().steps((held, Asking::Place), 240.0);
+        let mut alone = [249.0, 279.0, 309.0, 339.0].map(|now| beaten().asks(now, By::Heartbeat).1);
         let itself = alone[1].pop();
-        beaten.returned(held, By::Step).unwrap();
-        beaten.status.as_mut().unwrap().beats(310.0);
+        beaten().returned(held, By::Step).unwrap();
+        drop(Beaten::stepped(&guard.beaten));
         said.extend(alone);
-        said.push(beaten.asks(329.0, By::Heartbeat).1);
+        said.push(beaten().asks(369.0, By::Heartbeat).1);
         let warns = crate::WARNING_LEVEL;
-        let run = |beats: u32, over: &str, folder: &str| {
+        let run = |beats: u32, over: &str| {
             vec![format!(
                 "{warns}disk-guard: the heartbeat's thread found the step out at {beats} \
-                 beats running, over {over}, with the guard's status unstamped between \
-                 them: it is out now on a lookup of {folder}, for 9 s"
+                 beats running, over {over}, with no step ended nor beat of a pass made \
+                 between them: it is out now on a lookup of /{}, for 9 s",
+                beats - 1
             )]
         };
-        let ended = "disk-guard: the guard's status is stamped again, 2 m 30 s after the \
-                     heartbeat's thread first found the step out";
-        let expected = [
-            vec![],
-            run(2, "30 s", "/b"),
-            vec![],
-            run(4, "1 m 30 s", "/d"),
-            vec![],
-            vec![ended.to_owned()],
-            vec![],
+        let ended = "disk-guard: the heartbeat's thread finds a step ended or a beat of a \
+                     pass made again, 4 m after it first found the step out";
+        let quiet = Vec::new;
+        let (second, fourth, eighth) = (run(2, "30 s"), run(4, "1 m 30 s"), run(8, "3 m 30 s"));
+        let running = [
+            quiet(),
+            second,
+            quiet(),
+            fourth,
+            quiet(),
+            quiet(),
+            quiet(),
+            eighth,
         ];
-        let quiet: [Vec<String>; 5] = Default::default();
+        let after = [vec![ended.to_owned()], quiet(), quiet(), quiet(), quiet()];
         assert_eq!(
             (
                 said,
-                itself.is_some_and(|said| said.contains("/f hasn't answered a lookup"))
+                itself.is_some_and(|said| said.contains("/held hasn't answered a lookup"))
             ),
-            ([&expected[..], &quiet[..]].concat(), true),
-            "a step found out at beats running, on another folder at each and with no \
-             stamp between, wasn't named as a run at the second and the fourth with \
-             what it was out on then; or a folder was said to have answered; or a beat \
-             that found the step in and stamped nothing ended the run; or the stamp \
-             that ended it wasn't said, once; or one asking out through four beats \
-             wasn't named as itself at the second, or was named as a run too, or had \
-             the end of a run said after it"
-        );
-    }
-
-    // A guard at work is found out by the heartbeat's beats too: a
-    // pass at rest asks its disk every second, and a step asks
-    // every folder and disk. Its status is stamped between them,
-    // by the step, the pass's pacer or the pass's own measure, so
-    // two beats running that each meet an asking are no run:
-    // named there, a disk that answers was warned of, and the line
-    // said the status unstamped as it was stamped. With no stamp
-    // since, the beat after names what the step is out on.
-    #[test]
-    fn a_step_found_out_at_two_beats_with_a_stamp_between_is_a_guard_at_work() {
-        let (_home, guard) = of_two_disks();
-        let mut beaten = guard.beaten.lock().unwrap();
-        let looks = [("/a", 0.0, true), ("/b", 30.0, false), ("/c", 60.0, false)];
-        let mut said = Vec::new();
-        for (folder, now, stamps) in looks {
-            let folder = Path::new(folder);
-            beaten.steps((folder, Asking::Place), now);
-            said.push(beaten.asks(now + 9.0, By::Heartbeat).1);
-            beaten.returned(folder, By::Step).unwrap();
-            if stamps {
-                beaten.status.as_mut().unwrap().beats(now + 10.0);
-            }
-        }
-        let warns = crate::WARNING_LEVEL;
-        let named = format!(
-            "{warns}disk-guard: the heartbeat's thread found the step out at 2 beats \
-             running, over 30 s, with the guard's status unstamped between them: it is \
-             out now on a lookup of /c, for 9 s"
-        );
-        assert_eq!(
-            said,
-            [vec![], vec![], vec![named]],
-            "a step found out at two beats running was named though its status was \
-             stamped between them, or wasn't at the beat after, with no stamp since"
+            ([&running[..], &after[..]].concat(), true),
+            "a step found out at beats running, on another folder at each and with \
+             none ended between, wasn't named as a run at the second, the fourth and \
+             the eighth alone, with what it was out on then; or a folder was said to \
+             have answered; or a beat that found the step in ended the run; or the \
+             step's end wasn't said, once, by a beat that found the step out again; or \
+             one asking out through four beats wasn't named as itself at the second, \
+             or was named as a run too, or had the end of a run said after it"
         );
     }
 

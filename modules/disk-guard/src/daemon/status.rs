@@ -721,7 +721,7 @@ impl Guard {
         // for minutes, and a status written old reads as a guard stopped.
         status.heartbeat = wall_now();
         // One writer at a time, since a beat saves through the same file.
-        let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut beaten = Beaten::stepped(&self.beaten);
         // What a beat said since is in the file and not in `written`:
         // judged by that alone, a step that measured a disk a beat
         // couldn't left it said unmeasured until the next beat.
