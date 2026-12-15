@@ -826,6 +826,60 @@ QtObject {
             + " as these read", wired.filter(line => !view.includes(line)).join(" | "), "");
     }
 
+    // What waits on a frame runs as its own frame's swap is heard, told
+    // that frame, however the render thread ran behind (Thread.swapHeard).
+    function ownFrame(failures) {
+        const timed = frames => frame => frames[frame] ?? ({});
+        const wait = { begun: 1000, frame: 8, passed: 0 };
+        const heard = (waits, frames) => {
+            const { due, held } = Thread.swapHeard(waits, timed(frames));
+            return JSON.stringify([due.map(each => [each.wait.begun, each.frame]),
+                held.map(each => [each.begun, each.frame, each.passed])]);
+        };
+        const before = { synchronizing: 990, rendered: 995, swapped: 996 };
+        const own = { synchronizing: 1001, rendered: 1003, swapped: 1004 };
+        check(failures, "a wait whose frame is rendered runs at the swap, told its frame",
+            heard([wait], { 7: before, 8: own }), "[[[1000,8]],[]]");
+        check(failures, "one whose frame isn't rendered yet hears an earlier frame's swap, and"
+            + " is held for its own", heard([wait], { 7: before }), "[[],[[1000,8,1]]]");
+        check(failures, "one told the number of a frame synced before its own began is held"
+            + " while the next isn't rendered", heard([wait], { 8: before }), "[[],[[1000,8,1]]]");
+        check(failures, "and runs once it is, told the frame it was drawn in",
+            heard([wait], { 8: before, 9: own }), "[[[1000,9]],[]]");
+        check(failures, "a frame rendered with no sync is none's",
+            heard([wait], { 8: { synchronizing: 0, rendered: 999, swapped: 999 }, 9: own }),
+            "[[[1000,9]],[]]");
+        check(failures, "a frame rendered whose swap isn't kept yet is run on, as where the GUI"
+            + " thread renders",
+            heard([wait], { 8: { synchronizing: 1001, rendered: 1003, swapped: 0 } }),
+            "[[[1000,8]],[]]");
+        check(failures, "a wait held through two swaps runs at the third as it was told, so"
+            + " none waits on times never said",
+            heard([Object.assign({}, wait, { passed: 2 })], {}), "[[[1000,8]],[]]");
+        check(failures, "one whose frame is none of the four from its own is held",
+            heard([wait], { 8: before, 9: before, 10: before, 11: before, 12: own }),
+            "[[],[[1000,8,1]]]");
+        check(failures, "each is judged by its own frame, in the order they waited",
+            heard([{ begun: 980, frame: 7, passed: 0 }, wait, { begun: 1000, frame: 8, passed: 1 }],
+                { 7: before }), "[[[980,7]],[[1000,8,1],[1000,8,2]]]");
+        const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
+        const wired = ["root.afterFramesDrawing = root.afterFramesDrawing"
+            + " .concat(root.afterFrames.map(then => ({ begun, frame, passed: 0, then })));",
+            "const waited = Thread.swapHeard(root.afterFramesDrawing,"
+            + " frame => surface.FramePresentation.timesOf(frame));"
+            + " root.afterFramesDrawing = waited.held;"
+            + " root.afterFramesWithin(waited.due.map(({ wait, frame }) => carried =>"
+            + " wait.then(wait.begun, frame, heard, carried === true)));"
+            + " if (root.afterFrames.length > 0 || waited.held.length > 0)"
+            + " card.Window.window?.update();",
+            "const due = Thrown.carriedLeft(afterFramesKept).concat("
+            + "afterFramesDrawing.map(wait => () => wait.then(wait.begun, wait.frame)),"
+            + " afterFrames);"];
+        check(failures, "the launcher's source runs what waits on a frame by that rule, asks a"
+            + " frame while any is held, and runs each as it was told at a shut",
+            wired.filter(line => !view.includes(line)).join(" | "), "");
+    }
+
     function collector(failures, pace) {
         const ticks = [[16, 2], [32, 2], [90, 32], [106, 33], [122, 40], [138, 40]];
         const felt = ticks.reduce((was, [at, collected]) => Pacing.feltTicked(was, at, pace,
@@ -3322,6 +3376,7 @@ QtObject {
         drawers(failures);
         drawersFromTheirKeys(failures);
         chordBefore(failures);
+        ownFrame(failures);
         openingShownFirst(failures);
         openingDroppedAsks(failures);
         waitingDroppedAsks(failures);

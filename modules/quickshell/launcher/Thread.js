@@ -168,3 +168,9 @@ function drawingApart(split) {
 function drawingIsFrame(firstDrawn, begun, frameBegun) {
     return firstDrawn < 0 && begun === frameBegun;
 }
+
+// What waits on a frame as a swap is heard: each is due with the frame it
+// was told.
+function swapHeard(waits) {
+    return { due: waits.map((wait) => ({ wait, frame: wait.frame })), held: [] };
+}
