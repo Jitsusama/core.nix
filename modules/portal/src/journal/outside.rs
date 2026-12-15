@@ -11,8 +11,8 @@ use crate::door;
 impl Journal {
     /// Says that the cell at `address` was asked for at the door by
     /// the process `by`, where the socket said which, and why it
-    /// wasn't shown where it `refused`.
-    pub fn outside(&self, address: &str, by: Option<u32>, refused: Option<&str>) {
+    /// wasn't shown where the window `refused`.
+    pub fn outside(&self, address: &str, by: Option<u32>, refused: Option<&door::Refusal>) {
         let address = kept(address);
         let name = by.and_then(door::called).unwrap_or_default();
         let who = match by {
@@ -20,7 +20,8 @@ impl Journal {
             Some(pid) => format!("{} ({pid})", kept(&name)),
             None => "a process the door didn't name".to_owned(),
         };
-        let came = refused.map_or_else(String::new, |why| format!(": refused, {}", kept(why)));
+        let why = |refusal: &door::Refusal| format!(": refused, {}", kept(&refusal.words));
+        let came = refused.map_or_else(String::new, why);
         let message = format!("asked from outside by {who} to show {address}{came}");
         let came = refused.map_or("shown", |_| "refused");
         let fields = [
@@ -38,6 +39,7 @@ impl Journal {
 #[cfg(test)]
 mod tests {
     use super::super::tests::{gone, listening, next};
+    use crate::door::{Code, Refusal};
 
     #[test]
     fn an_ask_from_outside_is_an_entry_with_who_asked_and_what_came_of_it() {
@@ -55,7 +57,11 @@ mod tests {
             assert!(entry.contains(field), "{field:?} unsaid: {entry}");
         }
         // A process that has gone has no name to say: its number does.
-        journal.outside("NOPE01", Some(u32::MAX), Some("it holds no cell at NOPE01"));
+        let none = Refusal {
+            code: Code::NoCell,
+            words: "it holds no cell at NOPE01".to_owned(),
+        };
+        journal.outside("NOPE01", Some(u32::MAX), Some(&none));
         let entry = next(&heard).expect("an entry for one refused");
         let refused = format!(
             "MESSAGE=asked from outside by process {} to show NOPE01: refused, it holds no cell at NOPE01\n",

@@ -55,8 +55,8 @@ impl<Out: Write> Window<Out> {
                 ),
             ),
         };
-        let refused = came.as_ref().err().map(|refusal| refusal.words.as_str());
-        self.journal.outside(&asked.address, asked.by, refused);
+        self.journal
+            .outside(&asked.address, asked.by, came.as_ref().err());
         // A caller that has given up is told nothing.
         let _ = asked.answer.send(came);
     }

@@ -285,9 +285,12 @@ pub enum Reply {
     Shown,
     /// Its window, or its door, refused, and says why.
     Refused(String),
-    /// No portal answered at that door, or its window was too slow
-    /// to, and why is said: the cell may be shown by another.
+    /// Its door answered that its window said nothing of the cell,
+    /// or in a word this doesn't know, and why is said: the cell
+    /// may be shown by another.
     Unanswered(String),
+    /// No portal answered at that door, and why is said.
+    NoDoor(String),
 }
 
 /// Asks the portal of the process `pid`, by its door under the
@@ -312,7 +315,7 @@ pub fn ask(folder: &Path, pid: u32, address: &str, patience: Duration) -> Reply 
             // A word a door of a later day says is no refusal either.
             _ => Reply::Unanswered("it said nothing this understands".to_owned()),
         },
-        Err(why) => Reply::Unanswered(why.to_string()),
+        Err(why) => Reply::NoDoor(why.to_string()),
     }
 }
 

@@ -296,7 +296,9 @@ fn shown_there(
             let refused = format!("the {} of process {to} didn't show {address}", called());
             Err(Failure::new(Exit::Refused, refused).because(why))
         }
-        Reply::Unanswered(why) => Err(Failure::new(Exit::Unavailable, unanswered).because(why)),
+        Reply::Unanswered(why) | Reply::NoDoor(why) => {
+            Err(Failure::new(Exit::Unavailable, unanswered).because(why))
+        }
     }
 }
 

@@ -219,8 +219,8 @@ fn the_door_is_the_account_s_alone_and_goes_as_the_portal_ends() {
     drop(door);
     assert!(!socket.exists(), "the door outlived its portal");
     let after = ask(&runtime.0, std::process::id(), "GATE01", PATIENCE);
-    let unanswered = matches!(after, Reply::Unanswered(_));
-    assert!(unanswered, "a door that has gone answered: {after:?}");
+    let none = matches!(after, Reply::NoDoor(_));
+    assert!(none, "a door that has gone answered: {after:?}");
 }
 
 #[test]
