@@ -2156,11 +2156,11 @@ fn began_nothing_here(why: &str, machine: &str, folder: Option<&Path>) -> bool {
         format!("{machine}{DECLINED_NOW}"),
         format!("{machine}{LAUNCHER_REFUSED}"),
         format!("{machine}{}", enters::CANT_BEGIN_IN),
+        format!("{machine}{}", start::AT_HOME_STRICTLY),
     ];
     let whole = [
         format!("{machine}{STARTS_NO_SESSIONS}"),
         format!("{machine}{NO_HOME_TO_START}"),
-        format!("{machine}{}", start::AT_HOME_STRICTLY),
     ];
     let unended = format!(" ended on {machine}{NOTHING_REOPENED}");
     opens.iter().any(|said| why.starts_with(said.as_str()))
