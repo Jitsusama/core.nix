@@ -334,6 +334,13 @@ ShellRoot {
     // A place whose watch is asked and never answered, as one whose answer is still being
     // made: the daemon answers one after another (D6X6P1, 82066097).
     property string keptBack: ""
+    // The line each place was last watched on, by its place, and the rows of `keys` told
+    // on a place's line as a change, each saying what a case set it to (saidAt).
+    readonly property var linesBy: ({})
+    function tellTo(place, keys) {
+        linesBy[place].write(`${JSON.stringify({ changed: keys.map(key => saying(key)) })}\n`);
+        linesBy[place].flush();
+    }
     function watching() {
         return watches.slice().sort();
     }
@@ -374,6 +381,7 @@ ShellRoot {
                     } else if (ask.ask === "watch") {
                         line.unwatched();
                         line.place = ask.place;
+                        root.linesBy[ask.place] = line;
                         line.watched = `${ask.kind.join("+")} of ${ask.place}`
                             + (ask.every ? `, every ${ask.every}` : "");
                         root.watches = root.watches.concat([line.watched]);
@@ -670,6 +678,14 @@ ShellRoot {
             steppedLate();
         else if (waiting === "nothing told after the step")
             steppedQuiet();
+        else if (waiting === "a count told to a place held")
+            counted();
+        else if (waiting === "a place left, its count kept")
+            leftCounted();
+        else if (waiting === "a watch answered as its rows were kept")
+            sameAnswered();
+        else if (waiting === "a row gone unread long after its answer")
+            unreadLate();
         else if (waiting === "shut on a row")
             shutOn();
         else if (waiting === "opened on a row")
@@ -1596,6 +1612,59 @@ ShellRoot {
         places.watched.machines.heard([], []);
         Expect.same("a place first watched ahead tells what it hears once a step holds it",
             places.moved, root.movedAtStep + 1);
+        // tern's count comes, told as a change to the place held.
+        saidAt[root.tern] = ["4", ""];
+        tellTo("machines", [root.tern]);
+        root.waiting = "a count told to a place held";
+    }
+
+    // A watch's whole answer that changes no row is still its first (ReadyRows.qml's Daemon):
+    // heard only as a change, the wait for a first figure began at the first change after
+    // it, so a row gone unread long after kept its count for the wait. Machines is left
+    // with tern's count kept, the selection resting on a row that steps nowhere so that
+    // its watch ends, and stepped into again: the answer says what is kept.
+    readonly property string tern: "row:machines:machine:tern"
+    function counted() {
+        if (named(places.rowsOf("machines"), "tern")?.side !== "4")
+            return;
+        theLauncher.held = [{ row: { key: "collection:agents" } }];
+        theLauncher.selected = named(places.rows(), "Landed");
+        theLauncher.restsOn = theLauncher.selected;
+        root.waiting = "a place left, its count kept";
+    }
+    function leftCounted() {
+        if (watches.some(one => one.endsWith(" of machines")))
+            return;
+        Expect.same("a row that steps nowhere, rested on, has no place watched ahead",
+            places.ahead, "");
+        theLauncher.restsOn = null;
+        theLauncher.selected = null;
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: named(places.rows(), "Machines") }];
+        root.restedAt = Date.now();
+        root.waiting = "a watch answered as its rows were kept";
+    }
+    // Well past the wait from that answer, tern is told unread.
+    function sameAnswered() {
+        if (!watches.some(one => one.endsWith(" of machines")))
+            root.restedAt = Date.now();
+        if (Date.now() - restedAt < settled)
+            return;
+        root.movedAtStep = places.moved;
+        saidAt[root.tern] = ["\u2026", ""];
+        tellTo("machines", [root.tern]);
+        root.waiting = "a row gone unread long after its answer";
+    }
+    // It says its mark as the change is told, keeping nothing of its count.
+    function unreadLate() {
+        if (places.moved === root.movedAtStep)
+            return;
+        const tern = named(places.rowsOf("machines"), "tern");
+        Expect.same("a row gone unread long after a watch's answer that changed no row says"
+            + " its mark at once",
+            [tern?.side, Showing.stillRead([], [tern]),
+                lookOf(tern?.glyph, tern?.hue, tern?.graph, tern?.note)],
+            ["\u2026", false, lookUnread]);
         // Shut with the selection on Footprint, where the launcher next opens, and a
         // launcher that went on saying it rested there.
         theLauncher.held = [{ row: { key: "collection:agents" } }];
