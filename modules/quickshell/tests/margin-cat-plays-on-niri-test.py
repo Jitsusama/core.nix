@@ -48,10 +48,16 @@ SITS = "sits cat "
 GLANCES = {"earFlick", "tailSwish", "blinking"}
 # A stretch, and the one after a yawn, is bowed into and risen out of (BOWS and RISES
 # there): half turned she stands, her paws step out and her chest sinks, each a drawing of
-# its own.
+# its own. A bat, a lick and a wash each lift her fore paw first and set it down last, and a
+# scratch her hind leg (RAISED and HIND there), a bat going down through the middle and a
+# wash from her ear.
 IN_PLACE = {
     "tailSwish",
     "batting",
+    "battingMid",
+    "battingLeft",
+    "pawRaised",
+    "hindRaised",
     "halfTurned",
     "standing",
     "stretchingA",
@@ -63,6 +69,7 @@ IN_PLACE = {
     "blinking",
     "licking",
     "washing",
+    "washingUp",
     "scratchingA",
     "scratchingB",
     "yawning",

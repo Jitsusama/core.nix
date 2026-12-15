@@ -98,7 +98,9 @@ and `gate.js` finds each one missing before it's published (`checks.md`).
   of two lines at most, with no key help and no switch (`first.js`).
 - **One column.** Every block of a page to read runs between the
   column's two edges or across the whole window, and things side by side
-  fill their rows (`column.js`).
+  fill their rows; a frame, a card in a row and a part that scrolls each
+  hold a column of their own the same way, words set straight in a box
+  among its blocks (`column.js`).
 - **No wall of words.** On every page of it, the first and the ones
   behind, no more than 400 words of sentences run between one thing drawn
   and the next, and no more than 900 with rows and tables counted

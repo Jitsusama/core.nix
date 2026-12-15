@@ -368,25 +368,75 @@ describe("an answer from away that names the want a session's bus last said", ()
 		expect(one.emitted).toEqual([PERSON_ANSWERED]);
 	});
 
-	// A gate's approval is taken inside a run and tells the session
-	// nothing of its person, so it answers no question a reply asked.
-	it("says nothing of a pick that a gate's approval took", () => {
-		const bus = createEventBus();
-		const heard: WantEvent[] = [];
-		onWants(bus, (want) => heard.push(want));
+	/** Raise a gate's approval over what the session's wants say. */
+	function gateRaised(): { took: GivenAnswer[]; lower: () => void } {
 		const took: GivenAnswer[] = [];
-		withSession(SESSION, () => {
-			sessionWants().bind(bus);
+		const lower = withSession(SESSION, () =>
 			sessionWants().raise("approval", "Run the deploy?", new Date(), {
 				choices: [{ value: "yes", label: "Yes" }],
 				take: (given) => took.push(given),
-			});
-		});
-		const one = sessionHolding(folder());
+			}),
+		);
+		return { took, lower };
+	}
+
+	// A gate's approval is taken inside a run and tells the session
+	// nothing of its person, so it answers no question a reply asked:
+	// not though a look of the session's stands beneath it.
+	it("says nothing of a pick that a gate's approval took over a look", () => {
+		const looks = folder();
+		const heard = raisedAsWant(pointAt(looks, asking, { session: SESSION }));
+		const gate = gateRaised();
+		const one = sessionHolding(looks);
 
 		answeredWant(one, heard, { value: "yes" });
 
-		expect(took, "the gate took it").toEqual([{ value: "yes" }]);
+		expect(gate.took, "the gate took it").toEqual([{ value: "yes" }]);
+		expect(one.emitted).toEqual([]);
+	});
+
+	it("says a pick on the look's want once the gate over it is lowered", () => {
+		const looks = folder();
+		const heard = raisedAsWant(pointAt(looks, asking, { session: SESSION }));
+		gateRaised().lower();
+		const one = sessionHolding(looks);
+
+		answeredWant(one, heard, { value: "Keep It" });
+
+		expect(one.emitted).toEqual([PERSON_ANSWERED]);
+	});
+
+	// A panel's question is a want of another kind, taken inside a
+	// run as a gate's approval is.
+	it("says nothing of an answer a panel's question took beside a look", () => {
+		const looks = folder();
+		raisedAsWant(pointAt(looks, asking, { session: SESSION }));
+		const asked = new Date("2026-12-14T16:00:00.000Z");
+		const took: GivenAnswer[] = [];
+		withSession(SESSION, () =>
+			sessionWants().raise("question", "Which title?", asked, {
+				choices: [],
+				allowOther: true,
+				take: (given) => took.push(given),
+			}),
+		);
+		const one = sessionHolding(looks);
+
+		createSteerer(one.m).answerFromAway(
+			{
+				text: "",
+				act: "answer",
+				from: "joel",
+				want: wantId("question", asked.toISOString()),
+				given: { other: "the short one" },
+				at: "2026-12-14T16:01:47.000Z",
+				file: "f",
+				id: "a1",
+			},
+			inboxOf(folder(), ADDRESS),
+		);
+
+		expect(took, "the panel took it").toEqual([{ other: "the short one" }]);
 		expect(one.emitted).toEqual([]);
 	});
 });

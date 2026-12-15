@@ -2,12 +2,13 @@
 # Shows runs-still.sh is a guard and not only a pass: it must accept
 # the files as they are, and refuse each changed as a rewording in
 # mycelium, a third word there, another reading of the two, or another
-# name for the key a stop's time is read by on either side would
-# change it, saying the line it misses, so a case caught by another
-# line can't stand in for its own. Each change is made from today's
-# file, anchored on the line it changes, so the copies can't drift from
-# the source the way kept fixtures would, and one that changes nothing
-# fails here rather than passing as caught.
+# name for either key a stop's time is read by, the field's or the one
+# serde is told to print it by, would change it, saying the line it
+# misses, so a case caught by another line can't stand in for its own.
+# Each change is made from today's file, anchored on the line it
+# changes, so the copies can't drift from the source the way kept
+# fixtures would, and one that changes nothing fails here rather than
+# passing as caught.
 # It takes runs-still.sh, then the same files in the same order.
 set -euo pipefail
 
@@ -17,7 +18,7 @@ files=("$@")
 work=$(mktemp -d)
 
 if ! bash "$check" "${files[@]}" 2>"$work/said"; then
-  echo "a word cadence copies is no longer the one mycelium says:" >&2
+  echo "a line cadence holds mycelium to, a word it copies or a key it reads, has moved:" >&2
   cat "$work/said" >&2
   exit 1
 fi
@@ -63,7 +64,13 @@ refused a-third-word 3 \
   'no longer has the line:         self.holds_off() || self.rests()'
 refused said-renamed 3 \
   's/^    pub said: i64,$/    pub last_said: i64,/' \
-  'no longer has the line:     pub said: i64,'
-refused said-read-otherwise 0 \
-  's/m\["stopped"\]\["said"\]\.as_i64()/m["stopped"]["last_said"].as_i64()/' \
-  'm["stopped"]["said"].as_i64()'
+  'no longer has, one after the other, the lines:     #[serde(default)] and     pub said: i64,'
+refused said-renamed-on-the-wire 3 \
+  '/^    #\[serde(default)\]$/{N;/\n    pub said: i64,$/s/(default)/(default, rename = "last_said")/;}' \
+  'no longer has, one after the other, the lines:     #[serde(default)] and     pub said: i64,'
+refused stopped-renamed 4 \
+  's/^    pub stopped: Option<Stopped>,$/    pub halted: Option<Stopped>,/' \
+  'and     pub stopped: Option<Stopped>,'
+refused stopped-renamed-on-the-wire 4 \
+  '/^    #\[serde(default, skip_serializing_if = "Option::is_none")\]$/{N;/\n    pub stopped: Option<Stopped>,$/s/(default,/(default, rename = "halted",/;}' \
+  'and     pub stopped: Option<Stopped>,'

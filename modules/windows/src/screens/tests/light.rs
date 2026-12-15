@@ -20,6 +20,7 @@ fn only_the_screen_holding_the_brightness_says_the_light_and_only_while_looked_a
     let seen = Seen {
         light: &light,
         reading: crate::light::Reading::Read,
+        early: false,
         now: 0,
         looked: true,
     };
@@ -59,13 +60,17 @@ fn a_light_with_no_lux_read_keeps_its_room_light_its_answer_and_the_summarys_two
     // What reads the Room Light's row once made: the answer asked by its
     // word, served only where the part's row is, and the summary, whose
     // move has the shell ask a light's answer again. Each as a look the
-    // machine daemon didn't answer leaves it, and as a look's first
-    // answer does, which says no lux.
+    // machine daemon didn't answer leaves it, as a look's first answer
+    // does, which says no lux, and as a sensor still silent a second
+    // on does. The answer does on Return what its part's row does:
+    // nothing on an ellipsis, which it copied until 2026-12-15.
+    let (unread, read) = (crate::light::Reading::Unread, crate::light::Reading::Read);
     let ways = [
-        (json!(123.4), crate::light::Reading::Unread, "unread"),
-        (Value::Null, crate::light::Reading::Read, "read with no lux"),
+        (json!(123.4), unread, false, Some("not read yet"), "unread"),
+        (Value::Null, read, true, None, "read, its lux to come"),
+        (Value::Null, read, false, Some("no light heard"), "silent"),
     ];
-    for (lux, reading, when) in ways {
+    for (lux, reading, early, says, when) in ways {
         let light = Light::of(&[
             json!({"key": "backlight:intel_backlight", "kind": "backlight",
                 "device": "intel_backlight", "brightness": 48, "max_brightness": 96,
@@ -76,20 +81,29 @@ fn a_light_with_no_lux_read_keeps_its_room_light_its_answer_and_the_summarys_two
         let seen = Seen {
             light: &light,
             reading,
+            early,
             now: 500,
             looked: true,
         };
         let made = super::super::rows(&desk(), &BTreeMap::new(), None, true, &seen, &words());
         let keyed = |key: &str| made.iter().find(|row| row["key"] == key);
+        let side = json!([{"said": says.unwrap_or("\u{2026}")}]);
+        let acts = says.map_or_else(
+            || json!([]),
+            |said| json!([{"key": "verb:copy", "copy": said}]),
+        );
         let room = keyed("row:displays:room:eDP-1");
         assert_eq!(
             room.map(|row| (&row["side"], &row["acts"])),
-            Some((&json!([{"said": "\u{2026}"}]), &json!([]))),
-            "a light {when} doesn't keep its Room Light inside the screen with an ellipsis"
+            Some((&side, &acts)),
+            "a light {when} doesn't keep its Room Light inside the screen, saying {says:?}"
         );
-        assert!(
-            keyed("row:displays:answer:room:eDP-1").is_some(),
-            "a light {when} serves no answer for the room's light asked by its word"
+        let answer = keyed("row:displays:answer:room:eDP-1");
+        assert_eq!(
+            answer.map(|row| (&row["side"], &row["acts"])),
+            Some((&side, &acts)),
+            "a light {when}: the answer asked by the room's word doesn't say and do what \
+             its row does: {answer:?}"
         );
         let said = &summary(&desk(), &made, &words())["light"]["said"];
         assert_eq!(

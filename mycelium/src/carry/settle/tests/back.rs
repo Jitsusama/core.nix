@@ -51,7 +51,9 @@ pub(super) fn held_while_seen_back(carry: &Kept) -> Value {
     // ten times it fails only one that never answers.
     kept.recv_timeout(PATIENCE * 10)
         .expect("it is kept in time");
-    settler.settled().expect("it reads")[&carry.id].clone()
+    let settled = settler.settled().expect("it reads");
+    let kept = settled.get(&carry.id);
+    kept.expect("wanted the carry's answer kept").clone()
 }
 
 // A carry whose trees pi-carry held is kept for good once its session

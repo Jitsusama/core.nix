@@ -36,7 +36,11 @@
 //! each hour (round 000451, F12, F17): a stop that says no time that
 //! reads stands too (round 000453, F2). A machine counted on such a
 //! link says the stop it passed over, so its owner knows why one
-//! another realm calls off is asked of (F22). What a machine holds is
+//! another realm calls off is asked of (F22), and says the carry is
+//! stamped after it, not that it came after: the order is one
+//! clock's stamp against another's (round 000461, F14). A stop is
+//! weighed whatever its own row is over, and one no crowded row of
+//! its machine is beside says nothing (F6, F12). What a machine holds is
 //! another matter: each
 //! realm's node counts its own realm's held sessions, so a machine
 //! that is judged holds nothing only where every row of it says so
@@ -78,9 +82,9 @@ pub struct Hosts<'a> {
 const SAYS: &str = "machines over their room while another has room";
 
 /// What a counted machine's line says where a link last carried it
-/// after a stop another realm's row of it says still.
+/// by a stamp after a stop another realm's row of it says still.
 const PAST_A_STOP: &str =
-    " as a link last carried it, after a stop another realm's row still says,";
+    " as a link last carried it, stamped after a stop another realm's row still says,";
 
 /// Why this machine is kept from empty, where it is: a pi host here
 /// resumes, or its hosts couldn't be listed, which may be the same
@@ -212,6 +216,11 @@ struct Judged {
     /// Whether a row of it says its machine is off: a stop passed
     /// over, where the rows that know most know other than that.
     stop: bool,
+    /// Whether a row of it is over its room while another of its
+    /// realm has room. A row of a machine that is off may not be
+    /// (`elsewhere::crowded`), and a machine with no row that is isn't
+    /// one over its room at all.
+    crowds: bool,
 }
 
 /// Each machine over its room once, whichever realm's row of it comes
@@ -219,13 +228,15 @@ struct Judged {
 /// every row of it says what it holds but one of a machine that is
 /// off, which holds nothing to move. A row past the hour says it too:
 /// alone it leaves the machine unjudged whatever it held, and beside a
-/// row that judges it is the only word of its realm's sessions.
+/// row that judges it is the only word of its realm's sessions. A
+/// machine none of whose rows crowds is left out: only stops of it
+/// were read, with nothing over its room for them to stand over.
 fn once(read: Vec<Vec<Crowded>>, now: i64) -> Vec<Judged> {
     let mut over: Vec<Judged> = Vec::new();
     for row in read.into_iter().flatten() {
         let knows = Knows::of(&row, now);
         let stop = knows == Knows::Off;
-        let bare = row.bare() || stop;
+        let (bare, crowds) = (row.bare() || stop, row.crowds());
         let held = over.iter_mut().find(|held| held.row.machine == row.machine);
         let Some(held) = held else {
             let first = Judged {
@@ -233,16 +244,19 @@ fn once(read: Vec<Vec<Crowded>>, now: i64) -> Vec<Judged> {
                 bare,
                 knows,
                 stop,
+                crowds,
             };
             over.push(first);
             continue;
         };
         held.bare &= bare;
         held.stop |= stop;
+        held.crowds |= crowds;
         if knows.beside(&row, now) > held.knows.beside(&held.row, now) {
             (held.row, held.knows) = (row, knows);
         }
     }
+    over.retain(|held| held.crowds);
     over
 }
 
@@ -357,8 +371,8 @@ pub fn crowded(
 }
 
 /// A counted machine's own line: what it is over, that a link last
-/// carried it where one did, after a stop another realm's row says
-/// still where it passed one over, and that another realm's row of
+/// carried it where one did, stamped after a stop another realm's row
+/// says still where it passed one over, and that another realm's row of
 /// it counted it where the row that words it says it holds nothing.
 /// Without that last, its owner was sent to a machine whose own node
 /// holds nothing, with no word why (round 000443, F10). A row of now

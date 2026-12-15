@@ -168,6 +168,24 @@ function striding(strides, walk, t) {
     return strides[stopping ? before : at(t)];
 }
 
+// The drawings she goes through between standing level, facing `faces`, and clung to a side
+// (`clung`, its facing and quarter turn), in the order she takes them `onto` it or off it, so
+// her nose leads round the corner a part of the way at a time and she is never slid sideways
+// in a drawing that points another way (Joel, 2026-12-15: "her animation to jump on to the
+// sides of windows looks very awkward"). Level her nose is at 0 degrees; her reaching drawing
+// has it 35 down and her stretched one 20 up, and a quarter turn takes either on to 55 or 70.
+// So down a side she tips into the reach, then dives stretched; up one she stretches, then
+// rears in the reach; and off one she takes the same two the other way about. Each is drawn
+// facing as she does level: a side she's on belly to the far wall she twists onto or off
+// where she's all but upright.
+function rounds(faces, clung, onto) {
+    const facing = faces > 0 ? 1 : -1;
+    const up = clung.facing * clung.turn < 0;
+    const level = { pose: up ? "leaping" : "falling", facing, turn: 0 };
+    const sided = { pose: up ? "falling" : "leaping", facing, turn: up ? -facing : facing };
+    return onto ? [level, sided] : [sided, level];
+}
+
 // A leap's pose `ms` into it, `whole` ms long, `peak` its share of the way at the top: the
 // stretched drawing rising, tucked about the top for a fifth of it, then reaching down, each
 // pose seen at least `shown` ms or folded into the tuck (RSCH-20261113-24R2QV, finding 3). A hop

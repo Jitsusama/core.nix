@@ -1345,3 +1345,22 @@ what one ask may hold, and for how long.
    record is asked where a session runs only as the node says
    `Quiet`: a follow whose reader says something each 15 s is
    not cut for a session carried while it does.
+9. SESSIONS ASK ONCE, AND FEW AT ONCE. A session's ask is put
+   once: the first wait is none, the tries are one, and the node
+   asks nothing again, here or over a link. One session has 2
+   answered at once and 4 that follow (`ONES_AT_ONCE`,
+   `ONES_FOLLOWS_AT_ONCE` in `src/node/entries/turns.rs`), here
+   and over links together; all sessions have 4 and 8 answered by
+   this machine's reader (`SESSIONS_HERE_AT_ONCE`,
+   `FOLLOWS_SESSIONS_HERE_AT_ONCE`), apart from the person's 4 and
+   8. An ask past any of them is refused at once in words that
+   name the count and never waits, so agents that all ask at once
+   refuse one another and take no turn of the person's. An ask
+   over a link holds its session's turn up to 385 s as item 2
+   says, and none of the node's. ITS COST: four asks by sessions
+   that a machine's reader took and never answered refuse every
+   other session's read of that machine for up to 330 s, and never
+   the person's. NOTHING ASKS AGAIN YET: no tool asks a node for a
+   session's entries as a session today. The head that brings one
+   brings its first wait, its spread, its most tries and what ends
+   them to this item, in numbers, before its gate.

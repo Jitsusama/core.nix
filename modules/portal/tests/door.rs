@@ -156,6 +156,12 @@ fn its_line_tells_a_door_whose_window_said_nothing_from_no_door_at_all() {
 /// the node at `socket`, with what it says of itself sent to the
 /// socket `journal` under its runtime folder, as Joel runs it.
 fn started(home: &Folder, socket: &Path) -> Joined {
+    begun(home, socket, &[])
+}
+
+/// Starts it as [`started`] does, `with` these options before the
+/// cell it names.
+fn begun(home: &Folder, socket: &Path, with: &[&str]) -> Joined {
     let runtime = home.0.join("run");
     let tools = home.0.join("bin");
     std::fs::create_dir(&tools).expect("a folder for the stand-ins");
@@ -194,9 +200,10 @@ fn started(home: &Folder, socket: &Path) -> Joined {
         PORTAL,
         "--socket",
         &socket.display().to_string(),
-        "gate",
     ]
     .into_iter()
+    .chain(with.iter().copied())
+    .chain(["gate"])
     .map(str::to_owned)
     .collect();
     let size = Size {
@@ -286,6 +293,56 @@ fn a_portal_that_runs_shows_the_cell_its_door_is_asked_for_and_journals_who_aske
             && entry.contains("\nPORTAL_ASKED_CAME=refused\n")
     });
     assert!(refused, "the refusal wasn't journalled: {entries:?}");
+}
+
+// A show asked of a portal that still waited for its cell was let
+// go, and its caller told so at once however often it asked again:
+// his launcher's Go To on a cell whose window was still coming.
+#[test]
+fn a_portal_still_waiting_for_its_cell_keeps_the_show_its_door_is_asked_for() {
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "echo the held cell; cat"]});
+    let node = start(json!([]), session);
+    let home = Folder::new();
+    let runtime = home.0.join("run");
+    std::fs::create_dir(&runtime).expect("a runtime folder");
+    let _portal = begun(&home, &node.socket, &["--wait"]);
+    let waited = Timed::start();
+    // Its door is there before its cell is.
+    let door = loop {
+        assert!(
+            waited.within(PATIENCE),
+            "no door of a portal that waits: it {}",
+            waited.said(PATIENCE)
+        );
+        let doors = std::fs::read_dir(runtime.join("portal/door")).ok();
+        let door = doors.and_then(|mut doors| doors.next()?.ok());
+        if let Some(door) = door {
+            break door.file_name().to_string_lossy().into_owned();
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let caller = {
+        let runtime = runtime.clone();
+        std::thread::spawn(move || asks(&runtime, &["--to", &door, "GATE01"], None))
+    };
+    // One let go is told so at once: this one is held still as
+    // its cell comes to the node.
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(
+        !caller.is_finished(),
+        "a show asked of a wait was answered before its cell was there"
+    );
+    let gate = cell("GATE01", "\u{3c0} - Gate on a Room - core.nix", "quiet");
+    node.say
+        .send(json!({"changed": [gate]}))
+        .expect("the stand-in hears");
+    let (_, code, said) = caller.join().expect("its caller ends");
+    assert!(
+        !said.contains("let the ask go unheard"),
+        "a show asked of a wait was let go: {said}"
+    );
+    assert_eq!(code, Some(0), "its caller wasn't told it is shown: {said}");
 }
 
 /// A portal begun on the gate, against a node standing in that
@@ -457,6 +514,25 @@ fn a_portal_that_runs_refuses_a_show_a_pi_session_s_command_asks_and_stays_on_it
         let opening = &stands["opening"];
         assert_eq!(*opening, Value::Null, "{mark} opened a cell: {stands}");
     }
+    // What a session's command started carries none itself, and is
+    // refused for what its starter carries: taking the names off
+    // what one starts is not enough to pass for his press.
+    let mark = "SUBAGENT_RUN_ID";
+    let mut child = Asker::started(&socket, &runtime, &Whose::StartedByASessionS(mark));
+    let said = child.asks(&show_the_mirror());
+    let code = &said["error"]["code"];
+    assert_eq!(*code, "not-the-persons", "one a session started: {said}");
+    let words = said["error"]["message"].as_str().unwrap_or_default();
+    let starter = child.started_as();
+    let why = format!("{mark} is set for process {starter}, which started");
+    assert!(words.contains(&why), "one a session started: {said}");
+    // And the window is where it was for that one too.
+    let listed = child.asks(&list);
+    let stands = &listed["records"][0];
+    let on = &stands["shows"]["address"];
+    assert_eq!(*on, "GATE01", "one a session started moved it: {stands}");
+    let opening = &stands["opening"];
+    assert_eq!(*opening, Value::Null, "it opened a cell: {stands}");
     let drew = drawn(&portal);
     let spoke = drew.contains("from outside");
     assert!(!spoke, "its line spoke of a show it refused:\n{drew}");

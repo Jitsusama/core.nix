@@ -2,7 +2,9 @@
   the launcher's Screens draws each screen's row as the windows daemon serves it, makes again
   only the row a change names, offers Windows the screens laid out by what their rows hold, asks
   the daemon to look again once it's changed a screen, and says the Brightness's share, or that
-  it isn't read yet, as the place's line serves it; with reports off, a share the daemon refuses
+  it isn't read yet, as the place's line serves it, and holds the answer asked by the Room
+  Light's word as still being asked while that row says an ellipsis, though the Brightness is
+  read; with reports off, a share the daemon refuses
   is journalled by its code and how many letters, not its words, and one the : line takes goes
   to it with the daemon's words and code; and as the launcher opens Screens feels a span by its
   name, and follows the launcher's open in another, so what binds to a source's

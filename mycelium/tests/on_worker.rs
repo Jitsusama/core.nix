@@ -1,8 +1,8 @@
-//! What a session on a room reads of its realm, as its own process with
+//! What a session on a worker reads of its realm, as its own process with
 //! no node's socket to open: each read asked of the worker socket its
 //! node named to it, and the cells of its own machine alone where that
-//! socket refuses it the realm's. And what it runs on a room beside its
-//! own, asked of that socket too where the run names the room alone.
+//! socket refuses it the realm's. And what it runs on a worker beside its
+//! own, asked of that socket too where the run names the worker alone.
 
 use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
@@ -25,7 +25,7 @@ const RAN: &str = r#"{"Ok":{"Running":{"machine":"tern"}}}
 {"Out":"aGkK"}
 {"Exited":3}"#;
 
-/// What it answers a run the room asked then refused: that it began,
+/// What it answers a run the worker asked then refused: that it began,
 /// since a node answers so once its link has the run, and why it ran
 /// nothing.
 const UNRUN: &str = r#"{"Ok":{"Running":{"machine":"wren"}}}
@@ -89,9 +89,9 @@ fn answer(node: Node, line: &str) -> Option<String> {
         };
         return Some(said.to_owned());
     }
-    // A run a session asks of a room beside its own: where it runs
+    // A run a session asks of a worker beside its own: where it runs
     // and what it says, a line each, as a node answers one it took;
-    // of wren, that it began and then that wren refused it, as a room
+    // of wren, that it began and then that wren refused it, as a worker
     // asked answers what it doesn't let; or why the node took none.
     // One that breaks says where it runs and hangs up ([`answered`]).
     if line.starts_with(r#"{"Run":"#) && node != Node::Older {
@@ -103,8 +103,8 @@ fn answer(node: Node, line: &str) -> Option<String> {
         };
         return Some(said.to_owned());
     }
-    // A carry a seat asks of itself: that the node carries it on, or
-    // why it told no seat; one that breaks a line that is neither.
+    // A carry a session asks of itself: that the node carries it on, or
+    // why it told no session; one that breaks a line that is neither.
     if line.starts_with(r#"{"CarryOwn":"#) && node != Node::Older {
         let said = match node {
             Node::Whole => r#"{"Ok":{"Carrying":{"quest":"QEST-20261106-KP0L6A","to":"tern"}}}"#,
@@ -474,7 +474,7 @@ fn a_session_names_its_own_holds_next_program_by_a_command() {
             .collect()
     };
 
-    // What a room's node names: pi reopening a session by its bare id.
+    // What a worker's node names: pi reopening a session by its bare id.
     let words = ["holds", "self", "again", "--", "pi", "--session", "01a2-ab"];
     let (ran, printed) = read(home.path(), &worker, &words);
     let said = String::from_utf8_lossy(&ran.stderr);

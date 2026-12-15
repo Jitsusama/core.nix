@@ -21,10 +21,12 @@ use std::sync::{Arc, PoisonError, TryLockError};
 use std::time::Duration;
 use std::{fs, io};
 
+mod beaten;
 mod filesystem;
 #[cfg(test)]
 mod weighed;
 
+pub(super) use beaten::Beaten;
 pub use filesystem::FilesystemStatus;
 
 /// How often the status file is written when nothing in it has changed,
@@ -588,14 +590,15 @@ impl Guard {
             let now = wall_now();
             // A beat that finds the status in other hands leaves it to
             // them: behind a beat whose disk won't answer, a pass's
-            // own would wait at its first with nothing cleared. Its
-            // step waits for the status all the same as the pass ends.
+            // own would wait at its first with nothing cleared. The
+            // step waits for the status all the same, at every write.
             let mut beaten = match beaten.try_lock() {
                 Ok(beaten) => beaten,
                 Err(TryLockError::Poisoned(left)) => left.into_inner(),
                 Err(TryLockError::WouldBlock) => return,
             };
-            let saved = match beaten.as_mut() {
+            let Beaten { status, missed } = &mut *beaten;
+            let saved = match status.as_mut() {
                 None => restamp(&path, now),
                 Some(status) => {
                     let beaten_for = now - status.heartbeat;
@@ -608,10 +611,9 @@ impl Guard {
                             .forecast
                             .map(|left| left - beaten_for)
                             .filter(|left| *left > 0.0);
-                        match measure(&filesystem.path) {
-                            Ok(space) => filesystem.measured(&space, &bands, now, home.as_deref()),
-                            Err(error) => filesystem.unread(&error, now, home.as_deref()),
-                        }
+                        let (found, judged) =
+                            (measure(&filesystem.path), (&bands, home.as_deref()));
+                        Beaten::takes(missed, filesystem, &found, judged, now);
                     }
                     let rooms: Vec<_> = status
                         .filesystems
@@ -667,7 +669,15 @@ impl Guard {
         // judged by that alone, a step that measured a disk a beat
         // couldn't left it said unmeasured until the next beat.
         let home = self.home.as_deref();
-        let heeded = (beaten.as_ref()).is_some_and(|beaten| status.heeds(beaten, now, home));
+        let heeded = (beaten.status.as_ref()).is_some_and(|beat| status.heeds(beat, now, home));
+        // Told whether or not the status is written again: what the
+        // beats missed is news to the journal alone.
+        let unmeasured = |disk: &FilesystemStatus| disk.unmeasured.is_some();
+        let still = |path: &Path| {
+            let said = |disk: &&FilesystemStatus| disk.path == path;
+            status.filesystems.iter().find(said).is_some_and(unmeasured)
+        };
+        beaten.missed.told(self.watched.values_mut(), still, now);
         let unchanged = self.written.as_ref().is_some_and(|(at, written)| {
             now - at < HEARTBEAT_EVERY && !news(written, &status, now)
         });
@@ -678,7 +688,7 @@ impl Guard {
             fs::create_dir_all(dir)?;
         }
         state::share(&path, &status)?;
-        *beaten = Some(status.clone());
+        beaten.status = Some(status.clone());
         drop(beaten);
         self.written = Some((now, status));
         Ok(())

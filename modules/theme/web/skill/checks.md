@@ -62,10 +62,27 @@ through axe-core and its own console.
    edge and ends on its right, or runs across the whole window; a line of
    words set centred, a short rule and a mark may sit narrower on the
    column's axis; and things side by side fill their rows, with no last
-   row of fewer. It looks into whatever wraps the page (a sheet, a box
-   that clips, a band from edge to edge of the window), counts a list
-   laid out as a row as a row, and tells a main with nothing to measure
-   so. A head, a nav and a foot are left alone only where they frame the
+   row of fewer. The same holds inside each box that draws edges of its
+   own: a frame, each thing set side by side and a part that has
+   something to scroll each hold one column, on which every block
+   inside begins and ends, or across the whole of which it runs, so no
+   card hides a second width. Each thing set side by side is read as a
+   block before it is looked into, so a card that is one table, one
+   list or a row of its own is held as that; words set straight in a
+   box, in no paragraph, are a block of it, measured where the box sets
+   them; and a box that could scroll and has nothing to buys no column.
+   A table that scrolls in its own line is measured by what scrolls it,
+   and a box set in a line hides no table, drawing or paragraph. One
+   line of words inside the column that begins on its left edge, ends
+   on its right or sits on its axis is no second edge, whatever box it
+   is set in, unless a drawing stands in the same block; a button, a
+   link or a label drawn as a box is one line too, and so is a framed
+   line no wider than what it holds, where a note set to a width of its
+   own is a frame however short its line. A rule chooses no column. It
+   looks into a box that clips and a band from edge to edge of
+   the window as into the page, counts a list laid out as a row as a
+   row, and tells a main with nothing to measure so. A head, a nav and
+   a foot are left alone only where they frame the
    whole page, standing in main itself or in a box that holds over half
    its letters; among its words each is a block, as a note set aside
    (`aside`) and a floated figure are. It names each block that leaves

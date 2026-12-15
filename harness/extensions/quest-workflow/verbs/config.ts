@@ -528,7 +528,8 @@ function hiddenSaid(
  * for one that never named any. Both are read from the home folder's
  * own config (`own`), as the fence and a host read them, whatever
  * config home pi was started with, so the lines say what those two go
- * by; a host reads the command once, as it starts. The command is
+ * by; a host told a command as it starts keeps it until it restarts,
+ * and one told none reads it at its next request. The command is
  * said by its program and how many words follow, never the words.
  */
 function launcherFactsSaid(own: ConfigLoadResult): string[] {

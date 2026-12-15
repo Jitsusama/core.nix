@@ -318,7 +318,7 @@ fn a_node_from_before_the_word_is_said_so_and_sent_none_of_the_input() {
     );
 }
 
-// A room's seat asks a run of a room beside its own through its
+// A worker's session asks a run of a worker beside its own through its
 // node's worker socket, which takes no input. The command says so,
 // with who is told, and asks nothing: no socket stands here to ask.
 #[test]

@@ -19,10 +19,15 @@
 .import "MarginCatFalls.js" as Falls
 .import "MarginCatFloats.js" as Floats
 .import "MarginCatLedges.js" as Ledges
+.import "MarginCatPosed.js" as Posed
 
 // How far above the higher end a leap rises, in its cells, but one across
 // a gap between columns (Ways.across).
 const RISES = 1;
+// How far down a side she dives as she tips over a top's edge onto it, in her cells: the
+// length of her but her tail, so her hind paws are on the side as she starts to walk down
+// it, never on the air over the gap.
+const TIPS = 14;
 
 const holds = Ways.holds;
 
@@ -62,8 +67,19 @@ function onScreen(x, at) {
     return Math.min(Math.max(x, 0), (at.across ?? Infinity) - at.wide);
 }
 
-// Along the tops of `cols` from where it is to `x`: each gap between two
-// columns it passes is leapt, a crouch before and after.
+// Whether she comes to where she is in her stride: the leg before a walk or a climb as long
+// as she is or longer, so what she does next she does at her pace rather than from a stand.
+function strides(way) {
+    const one = way.legs[way.legs.length - 1];
+    return (one?.kind === "goes" || one?.kind === "climbs")
+        && Math.abs(one.to.x - one.from.x) + Math.abs(one.to.y - one.from.y) >= way.at.wide;
+}
+
+// Along the tops of `cols` from where it is to `x`: each gap between two columns it passes
+// is leapt. Walked up to in her stride she bounds it, and walks on from it if she has her
+// own length or more still to go; from a stand she crouches first, and stopping she lands
+// (Joel, 2026-12-15: "her hop across window boundaries looks choppy"; "consistent animation
+// speeds, particularly when traveling over distances").
 function along(way, x, cols) {
     const at = way.at;
     const dir = Math.sign(x - way.x);
@@ -95,9 +111,15 @@ function along(way, x, cols) {
             continue;
         }
         Ways.goes(way, stop.at, ground(stop.at));
-        holds(way, "crouches", MarginCat.CROUCHES);
+        const bounds = strides(way);
+        if (!bounds) {
+            holds(way, "crouches", MarginCat.CROUCHES);
+        }
         Ways.across(way, stop.to, undefined, Ledges.ceiling(cols, way, stop.to, at.wide));
-        holds(way, "lands", MarginCat.LANDS);
+        staged(way, [], bounds ? { flows: true } : {});
+        if (!bounds || Math.abs(x - stop.to.x) < at.wide) {
+            holds(way, "lands", MarginCat.LANDS);
+        }
     }
     Ways.goes(way, x, ground(x));
 }
@@ -118,13 +140,17 @@ function follows(way, stops, now) {
     for (const [i, stop] of stops.entries()) {
         const onto = { x: stop.x, y: stop.y };
         const dir = stop.y > way.y + 1e-6 ? 1 : -1;
-        if (i === 0 || (stop.how === "climbs" && stops[i + 1]?.how === "climbs")) {
+        const next = stops[i + 1];
+        const level = stop.kind === "side" && Math.abs(stop.y - way.y) < 1e-6;
+        if (i === 0 || (stop.how === "climbs" && next?.how === "climbs")) {
             // Where it sets off, or on its way up or down a side to
             // where it climbs on to, in one climb, its gaps leapt.
             continue;
         }
         if (stop.kind === "float" || was.kind === "float") {
             Floats.follows(way, stop, now);
+        } else if (stop.how === "climbs" && Math.abs(stop.y - way.y) < 1e-6) {
+            // A dive onto the side took her all the way: she stays as she clings.
         } else if (stop.how === "climbs") {
             Ways.clings(way, stop.side, dir);
             Ways.climb(way, now[was.c], stop.y, RISES / 2);
@@ -132,9 +158,6 @@ function follows(way, stops, now) {
             // A ledge has no gaps to leap, and no columns given, it
             // walks at the height it's at.
             along(way, stop.x, stop.row === 0 ? now : []);
-        } else if (stop.how === "over") {
-            Ways.clings(way, stop.side, 1);
-            Ways.leap(way, onto, RISES / 2, "over");
         } else if (stop.kind === "floor") {
             Ways.falls(way, onto);
             holds(way, "lands", MarginCat.LANDS);
@@ -143,24 +166,98 @@ function follows(way, stops, now) {
             if (stop.how === "springs") {
                 Ways.goes(way, stop.x, way.y);
             }
-            holds(way, "crouches", MarginCat.CROUCHES);
-            Ways.clings(way, stop.side, dir);
-            Ways.leap(way, onto, RISES / 2);
+            const climbs = next?.how === "climbs" ? next.y - stop.y : 0;
+            ontoSide(way, stop, level || stop.how === "over" ? { climbs } : { heads: dir });
         } else {
-            way.facing = stop.how === "leaps" ? Math.sign(stop.x - way.x) || way.facing
-                : -was.side;
-            if (stop.how === "leaps") {
-                holds(way, "crouches", MarginCat.CROUCHES);
-            }
-            way.turn = 0;
-            if (stop.how === "leaps") {
-                Ways.across(way, onto, stop.how, Ledges.ceiling(now, way, onto, way.at.wide));
-            } else {
-                Ways.leap(way, onto, RISES / (stop.how === "hops" ? 2 : 1), stop.how);
-            }
-            holds(way, "lands", MarginCat.LANDS);
+            offSide(way, stop, was, now);
         }
         was = stop;
+    }
+}
+
+// Onto a side at `stop`: over a top's edge, across a gap to the side facing it, or up to it
+// or down from where she is, each but the first crouched for. Told how far she `climbs` it
+// next, she comes onto it level and heads the way she'll climb; else she `heads` up it or
+// down it as told. She leaps in the drawings that round the corner (Posed.rounds): off the
+// side she's on, if she's on one and headed the other way, and onto this. To go down a side
+// from level she goes out clear of the window she leaves in the first, then tips: she dives
+// head first in the second, falling as a thing dropped does, until her hind paws are on it.
+// Walked up to the edge in her stride she doesn't stop at it: she lowers herself as she goes
+// out over it, at her walk's pace, and climbs on down from her dive at it.
+function ontoSide(way, stop, { climbs = 0, heads = 0 }) {
+    const over = stop.how === "over";
+    const level = heads === 0;
+    const clung = way.turn === 0 ? null : { facing: way.facing, turn: way.turn };
+    const faces = Math.sign(stop.x - way.x) || (clung ? clung.turn : way.facing);
+    if (!clung && !over) {
+        way.facing = faces;
+        holds(way, "crouches", MarginCat.CROUCHES);
+    } else if (!clung && way.facing !== faces) {
+        way.facing = faces;
+        holds(way, "turns", MarginCat.TURNS);
+    } else if (!over) {
+        holds(way, "crouches", MarginCat.CROUCHES);
+    }
+    Ways.clings(way, stop.side, heads || Math.sign(climbs) || (over ? 1 : -1));
+    const same = clung !== null && clung.facing * clung.turn === way.facing * way.turn;
+    const off = clung && !same ? Posed.rounds(faces, clung, false) : [];
+    const on = same ? [] : Posed.rounds(faces, way, true);
+    const far = Math.min(TIPS * way.at.cell, climbs);
+    const tips = !clung && level && far > 0;
+    const strode = tips && strides(way);
+    const out = Math.abs(stop.x - way.x) / way.at.cell;
+    Ways.leap(way, stop, level ? 0 : RISES / 2, over ? "over" : null);
+    const lowers = strode ? [Object.assign({}, on[0], { pose: "pouncing" })] : [];
+    staged(way, off.concat(lowers, tips ? on.slice(0, 1) : on),
+        strode ? { flows: true, paced: true, crossed: out } : {});
+    if (tips) {
+        Ways.leap(way, { x: stop.x, y: stop.y + far }, 0, "tips");
+        staged(way, on.slice(1), { flows: true });
+    }
+}
+
+// The leg a way was last given is drawn in each of `stages` in turn, if there are any, and is
+// whatever `more` says of it: that it `flows`, the walk or climb before it going into it at
+// its own pace with no easing to a stop, and the one after it setting off at its pace; and
+// that it's `paced`, over the ground as fast as she walks and no faster, so she goes round
+// a corner at one speed (Joel, 2026-12-15: "consistent animation speeds, particularly when
+// traveling over distances").
+function staged(way, stages, more) {
+    Object.assign(way.legs[way.legs.length - 1], stages.length > 0 ? { stages } : {}, more);
+}
+
+// Onto a ledge at `stop`: hauled up over the top of the side she's on (`was`), hopped in off
+// it, or leapt across to from it or from another ledge. Off a side she crouches as she clung
+// and goes through the drawings that round its corner (Posed.rounds): head down she steps
+// across level, and head up she comes down reaching as any leap does. Climbed up to its top
+// she hauls herself over it at her pace and walks on from there, landing only where she stops.
+function offSide(way, stop, was, now) {
+    const clung = was.kind === "side" && way.turn !== 0
+        ? { facing: way.facing, turn: way.turn } : null;
+    const down = clung !== null && clung.facing * clung.turn > 0;
+    const hauls = stop.how === "mantles" && clung !== null && !down && strides(way);
+    const out = (Math.abs(stop.x - way.x) + Math.abs(stop.y - way.y)) / way.at.cell;
+    const faces = stop.how === "leaps" ? Math.sign(stop.x - way.x) || way.facing : -was.side;
+    way.facing = clung ? way.facing : faces;
+    if (stop.how === "leaps") {
+        holds(way, "crouches", MarginCat.CROUCHES);
+    }
+    way.facing = faces;
+    way.turn = 0;
+    if (stop.how === "leaps") {
+        Ways.across(way, stop, stop.how,
+            down ? way.y : Ledges.ceiling(now, way, stop, way.at.wide));
+    } else {
+        Ways.leap(way, stop, RISES / (stop.how === "hops" ? 2 : 1), stop.how);
+    }
+    if (clung) {
+        const stages = Posed.rounds(way.facing, clung, false);
+        staged(way, stop.how !== "leaps" || down ? stages
+            : stages.concat([Object.assign({}, stages[1], { pose: "falling" })]),
+        hauls ? { flows: true, paced: true, crossed: out } : {});
+    }
+    if (!hauls) {
+        holds(way, "lands", MarginCat.LANDS);
     }
 }
 

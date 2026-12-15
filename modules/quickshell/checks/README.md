@@ -22,6 +22,10 @@ the folder's own arguments. The reader's, mpv's and Inkscape's launcher
 checks import it too, for `programStep`, the shell's files a program's step
 is drawn from.
 
+`judged.nix` holds the cases' throw guard, given to each file the same
+way: it runs a case's shell and fails the case where a line of the shell
+threw while it ran. The Wi-Fi cases and the Go To cases are built with it.
+
 A check copies the shell's own files with `copied` from `helpers.nix`,
 naming only the ones it uses. `imports.nix` says what each file imports of
 the shell's, and `copied` brings those with it, so a file gaining an import

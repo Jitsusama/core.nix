@@ -37,6 +37,7 @@ fn change(title: &str, updated_at: u64, asked_of: &[&str]) -> Change {
         review: Review::Waiting,
         github: None,
         review_asked_of: asked_of.iter().copied().map(str::to_owned).collect(),
+        review_asked_through: Vec::new(),
         author_is_person: true,
         asks_your_review: false,
     }
@@ -64,6 +65,7 @@ fn seen(changes: &[(&str, Vec<Change>)], unread: &[&str]) -> Seen {
             .collect::<BTreeMap<_, _>>(),
         unread: unread.iter().copied().map(str::to_owned).collect(),
         through: BTreeMap::new(),
+        unread_since: BTreeMap::new(),
     }
 }
 
@@ -694,3 +696,7 @@ fn with_none_of_its_repositories_read_one_it_cant_see_fails_the_refresh() {
         "it named changes with none read, clearing those mycelium kept: {said:?}"
     );
 }
+
+mod unread;
+
+mod teams;

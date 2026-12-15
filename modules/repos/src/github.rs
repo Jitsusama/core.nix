@@ -59,6 +59,12 @@ pub struct Seen {
     pub unread: Vec<String>,
     #[serde(default)]
     pub through: BTreeMap<String, Through>,
+    /// When each repository unread now went unread, in an unbroken run of
+    /// refreshes that couldn't read it, by the key the disk gives it: what
+    /// tells one slow answer from a repository that stays unread
+    /// ([`Self::date_unread`]). One its asker can't see is never dated.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub unread_since: BTreeMap<String, u64>,
 }
 
 /// A repository to ask GitHub after: its key on the disk, and the owner
@@ -114,7 +120,8 @@ fragment open on Repository {{
       author {{ __typename login }}
       reviewDecision
       reviewRequests(first: {REVIEWERS}) {{ nodes {{ requestedReviewer {{
-        ... on User {{ login }} }} }} }}
+        ... on User {{ login }}
+        ... on Team {{ slug organization {{ login }} }} }} }} }}
       commits(last: 1) {{ nodes {{ commit {{ statusCheckRollup {{
         contexts(first: {CHECKS}) {{ nodes {{ __typename
           ... on CheckRun {{ name status conclusion }}
@@ -243,6 +250,7 @@ fn change(node: &Value) -> Option<Change> {
             url: node["url"].as_str()?.to_owned(),
         }),
         review_asked_of: asked_of(&node["reviewRequests"]),
+        review_asked_through: asked_through(&node["reviewRequests"]),
         // An App's author is its bare slug here, shaped as a login.
         author_is_person: node["author"]["__typename"].as_str() == Some("User"),
         asks_your_review: false,
@@ -258,6 +266,22 @@ fn asked_of(requests: &Value) -> Vec<String> {
         .flatten()
         .filter_map(|request| request["requestedReviewer"]["login"].as_str())
         .map(str::to_owned)
+        .collect()
+}
+
+/// Which teams' review a change asks, each as `org/slug`: only a team
+/// GitHub names whole, since one whose organisation or slug the token
+/// is refused is no team the machine could declare.
+fn asked_through(requests: &Value) -> Vec<String> {
+    requests["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|request| {
+            let team = &request["requestedReviewer"];
+            let organisation = team["organization"]["login"].as_str()?;
+            Some(format!("{organisation}/{}", team["slug"].as_str()?))
+        })
         .collect()
 }
 
@@ -483,7 +507,26 @@ impl Seen {
             changes: BTreeMap::new(),
             unread: Vec::new(),
             through: BTreeMap::new(),
+            unread_since: BTreeMap::new(),
         }
+    }
+
+    /// Dates each repository this refresh couldn't read: by when `before`,
+    /// the refresh kept before it, dated it, where that one couldn't read it
+    /// either, and otherwise by this refresh. One its asker can't see is
+    /// left undated, as is GitHub itself.
+    pub fn date_unread(&mut self, before: Option<&Seen>) {
+        let read_at = self.read_at;
+        self.unread_since = self
+            .unread
+            .iter()
+            .filter_map(|why| why.split_once(": "))
+            .filter(|(key, why)| key.starts_with("github:") && !is_unseen(why))
+            .map(|(key, _)| {
+                let since = before.and_then(|before| before.unread_since.get(key));
+                (key.to_owned(), since.copied().unwrap_or(read_at))
+            })
+            .collect();
     }
 
     /// What another way of asking saw, beside this one's.
@@ -723,6 +766,18 @@ pub fn merge_kept(record: &mut Record, file: &Path) {
     }
 }
 
+/// What the refresh kept at `file` saw, where it holds one; none where
+/// the file is missing, unreadable or no refresh's, as a first refresh
+/// finds it.
+pub fn kept_seen(file: &Path) -> Option<Seen> {
+    // A file not read carries no dates, so each repository unread now is
+    // dated by this refresh and fails no sooner than at a first refresh.
+    let text = std::fs::read_to_string(file).ok()?;
+    serde_json::from_str::<Seen>(&text)
+        .ok()
+        .filter(|seen| seen.schema == SCHEMA)
+}
+
 /// GitHub as a source no refresh's answer reached, for `why`.
 fn unread(record: &mut Record, why: String) {
     record.sources.push(Source {
@@ -736,4 +791,8 @@ fn unread(record: &mut Record, why: String) {
 #[cfg(test)]
 mod gh_tests;
 #[cfg(test)]
+mod team_tests;
+#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod unread_tests;
