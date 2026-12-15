@@ -10,20 +10,9 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::{Command, Output};
 
-/// Runs `mycelium --realm work receptors say` and `words`, keeping its
-/// state in `dir`, with no node running.
-fn say(dir: &Path, words: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_mycelium"))
-        .args(["--realm", "work", "receptors", "say"])
-        .args(words)
-        .arg("--state-folder")
-        .arg(dir)
-        .env("HOME", dir)
-        .env("XDG_RUNTIME_DIR", dir)
-        .env("XDG_STATE_HOME", dir)
-        .output()
-        .expect("mycelium runs")
-}
+use receptor_say::say;
+
+mod receptor_say;
 
 #[test]
 fn a_receptor_says_how_it_stands_in_a_file_its_owners_alone() {
