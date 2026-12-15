@@ -14,6 +14,9 @@ pragma ComponentBehavior: Bound
 // name, giving what it gives and throwing what it throws; and a share the
 // daemon refuses is said in the journal, as displays-heard.sh reads it.
 // It exits 0 once every case holds, and otherwise 1, saying which didn't.
+// Long because its cases are steps of one walk over the one stand-in
+// daemon, each beginning from the rows the last left served and where it
+// left the launcher, so a part split off would serve and walk there again.
 import qs
 import Quickshell
 import Quickshell.Io
