@@ -15350,8 +15350,8 @@ impl<S: Store> Shared<S> {
             }
             Request::Free { .. } => Err("freeing a quest is answered by `frees`".to_owned()),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
-            Request::Bid(_) => Err("a bid is answered by `bid_asked`".to_owned()),
-            Request::Arrange(_) => Err("arranging is answered by `arrange_asked`".to_owned()),
+            Request::Bid(_) | Request::Arrange(_) => Err(bidding::ANSWERED_BY.into()),
+            Request::Bidden(heard) => self.bidden_asked(heard),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
             Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
