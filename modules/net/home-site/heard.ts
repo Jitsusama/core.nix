@@ -1,19 +1,32 @@
-// What net's device watch couldn't read, for the foot to say. The kit's
-// feed says what it couldn't read of an answer before handing over the
-// rest of it in the same turn, so those records mustn't clear what was
-// lost from them. Only a whole answer makes the watch's records complete
-// again (the kit's records.ts), so only one in a later turn clears it, as
-// the network page's hearing.ts does for each of its watches.
+// What net's watches couldn't read, for the foot to say, and how the watch
+// of the consoles away stands. The kit's feed says what it couldn't read
+// of an answer before handing over the rest of it in the same turn, so
+// those records mustn't clear what was lost from them. Only a whole answer
+// makes the watch's records complete again (the kit's records.ts), so only
+// one in a later turn clears it, as the network page's hearing.ts does for
+// each of its watches. Nothing here touches the page, so each case is
+// proven in node.
 
-import { STRAY } from "../../local-sites/kit/feed.ts";
+import { STRAY, type Standing } from "../../local-sites/kit/feed.ts";
+import type { Record } from "../../local-sites/kit/records.ts";
+
+/** A sentence's own stop, which a refusal's reason may end with. */
+const STOP = /\.$/u;
 
 class Heard {
+  // What the watch is of, after "what net said", where it isn't the devices'.
+  readonly #of: string;
   // The last thing the watch couldn't read, in a sentence, said until a whole answer comes.
   #said = "";
   // Whether an unread line may have held a record, until a whole answer comes.
   #hiding = false;
   // Whether the answer being handed over is the one that raised what was said.
   #raising = false;
+
+  /** A watch's hearing, `of` naming what it watches where it isn't the devices. */
+  constructor(of = "") {
+    this.#of = of;
+  }
 
   /** The watch handed over records, all of them when `whole`. */
   moved(whole: boolean): void {
@@ -30,7 +43,7 @@ class Heard {
     if (stray && this.#hiding) {
       return;
     }
-    this.#said = `Couldn't read what net said: ${what}.`;
+    this.#said = `Couldn't read what net said${this.#of}: ${what}.`;
     if (!stray) {
       this.#hiding = true;
     }
@@ -46,4 +59,70 @@ class Heard {
   }
 }
 
-export { Heard };
+/**
+ * The watch of the consoles off the network, which the page draws without. What it holds is
+ * drawn only while it stands live and has told its records whole since it last broke: what it
+ * held before may be a console switched on since. The sites' server tells a page joining a
+ * watch already followed its records and then that it's live, and one it first reaches the
+ * other way round (modules/local-sites/src/upstream.rs), so a whole answer counts in either
+ * order. While it can't be read the foot says the consoles away aren't shown, and what it
+ * couldn't read is said as the devices' watch's is, naming it.
+ */
+class Away {
+  readonly heard = new Heard(" of the consoles away");
+  #standing: Standing | undefined;
+  // Whether it has told its records whole since it last went stale or broke.
+  #whole = false;
+  // Whether what it holds has ever been drawn, which an address naming a console away waits for.
+  #told = false;
+
+  /** The watch stands as `standing` now, answering whether that changed what's drawn of it. */
+  stands(standing: Standing): boolean {
+    const was = this.drawn();
+    this.#standing = standing;
+    if (standing.state === "stale" || standing.state === "broken") {
+      this.#whole = false;
+    }
+    this.#told ||= this.drawn();
+    return was !== this.drawn();
+  }
+
+  /** The watch handed over records, all of them when `whole`. */
+  moved(whole: boolean): void {
+    this.heard.moved(whole);
+    this.#whole ||= whole;
+    this.#told ||= this.drawn();
+  }
+
+  /** Whether what the watch holds is drawn: only while it's live and told whole since. */
+  drawn(): boolean {
+    return this.#standing?.state === "live" && this.#whole;
+  }
+
+  /** `held`, the watch's records, as the house draws them: none while they aren't drawn. */
+  now(held: readonly Record[]): readonly Record[] {
+    return this.drawn() ? held : [];
+  }
+
+  /** Whether what the watch holds has been drawn once since the page opened. */
+  told(): boolean {
+    return this.#told;
+  }
+
+  /**
+   * What the foot says of the watch: that the consoles away aren't shown while it can't be
+   * read, and why, then what it last couldn't read. A watch still connecting, or live and
+   * about to tell, says nothing, as it will draw in a moment.
+   */
+  said(): string {
+    const state = this.#standing?.state;
+    const why = this.#standing?.reason;
+    const shown =
+      state === "stale" || state === "broken"
+        ? `Consoles away aren't shown${why === undefined ? "" : `: ${why.replace(STOP, "")}`}.`
+        : "";
+    return [shown, this.heard.said()].filter(Boolean).join(" ");
+  }
+}
+
+export { Away, Heard };

@@ -20,7 +20,7 @@ what both need lives in the kit.
 | `index.html`  | the page: its head, the outline's element, its foot and keys  |
 | `site.ts`     | the page's wiring: its watch, its walk, its keys and presses  |
 | `model.ts`    | net's device records read into the house                      |
-| `heard.ts`    | what the watch couldn't read, said until a whole answer comes |
+| `heard.ts`    | what each watch couldn't read, and when consoles away draw    |
 | `outline.ts`  | what each row says, and each control's values with their lines |
 | `draw.ts`     | the outline's markup, opened in place                         |
 | `marks.ts`    | the drawings: a thermostat's dial, a TV's screen, control marks |
