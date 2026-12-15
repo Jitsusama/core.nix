@@ -152,6 +152,15 @@ pub struct Passing {
     pub why: String,
 }
 
+/// The status a step last wrote, none until this guard has written
+/// one, which each beat writes again fresh; and what those beats
+/// couldn't measure since, for the next step's write to tell.
+#[derive(Default)]
+pub(super) struct Beaten {
+    pub(super) status: Option<Status>,
+    missed: super::unmeasured::Missing,
+}
+
 impl Status {
     /// Takes what the beats since the last step's write left in
     /// `beaten` of each disk this one says, as
@@ -594,7 +603,8 @@ impl Guard {
                 Err(TryLockError::Poisoned(left)) => left.into_inner(),
                 Err(TryLockError::WouldBlock) => return,
             };
-            let saved = match beaten.as_mut() {
+            let Beaten { status, missed } = &mut *beaten;
+            let saved = match status.as_mut() {
                 None => restamp(&path, now),
                 Some(status) => {
                     let beaten_for = now - status.heartbeat;
@@ -607,7 +617,9 @@ impl Guard {
                             .forecast
                             .map(|left| left - beaten_for)
                             .filter(|left| *left > 0.0);
-                        match measure(&filesystem.path) {
+                        let found = measure(&filesystem.path);
+                        missed.beat(&filesystem.path, found.as_ref().err(), now);
+                        match found {
                             Ok(space) => filesystem.measured(&space, &bands, now, home.as_deref()),
                             Err(error) => filesystem.unread(&error, now, home.as_deref()),
                         }
@@ -666,7 +678,15 @@ impl Guard {
         // judged by that alone, a step that measured a disk a beat
         // couldn't left it said unmeasured until the next beat.
         let home = self.home.as_deref();
-        let heeded = (beaten.as_ref()).is_some_and(|beaten| status.heeds(beaten, now, home));
+        let heeded = (beaten.status.as_ref()).is_some_and(|beat| status.heeds(beat, now, home));
+        // Told whether or not the status is written again: what the
+        // beats missed is news to the journal alone.
+        let unmeasured = |disk: &FilesystemStatus| disk.unmeasured.is_some();
+        let still = |path: &Path| {
+            let said = |disk: &&FilesystemStatus| disk.path == path;
+            status.filesystems.iter().find(said).is_some_and(unmeasured)
+        };
+        beaten.missed.told(self.watched.values_mut(), still, now);
         let unchanged = self.written.as_ref().is_some_and(|(at, written)| {
             now - at < HEARTBEAT_EVERY && !news(written, &status, now)
         });
@@ -677,7 +697,7 @@ impl Guard {
             fs::create_dir_all(dir)?;
         }
         state::share(&path, &status)?;
-        *beaten = Some(status.clone());
+        beaten.status = Some(status.clone());
         drop(beaten);
         self.written = Some((now, status));
         Ok(())

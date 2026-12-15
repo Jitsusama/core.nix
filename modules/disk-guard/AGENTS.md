@@ -2609,11 +2609,18 @@ or launchd, and [`home.nix`][2] the account's.
   clock set back misorders nothing; the two hours a fill is taken
   over are still counted on the clock, so one set back says a fill
   set aside again after an outage of any length, and one set
-  forward drops it at once; and the journal dates a step's outage by
-  the steps alone, so its line may say an earlier beginning than
-  the status does. The guard says the failure as a warning
-  as it begins and a day on, and plainly once the disk has measured
-  on for a minute; a disk no step
+  forward drops it at once. No beat tells the journal: what the
+  beats couldn't measure reaches it with the step that writes next.
+  Where the status goes on saying the disk unmeasured their
+  failures begin its outage from their first, said as a warning
+  with how many beats failed, or join the one a step found, as old
+  as the first failure of either; an outage that came and went
+  between two writes, every step's measure reading, is said whole
+  in one line, with when a beat first read after it; and what they
+  missed of a disk watched no longer is said as it goes. The guard
+  says the failure as a warning as it begins and a day on, and
+  plainly once the disk has measured on for a minute, with how many
+  steps and how many beats failed; a disk no step
   ever measured is told by that line alone. A disk stays watched, with all that is held of it,
   while a folder that lay on it can't be looked up, since a device
   that fails says so of its folders as of its room; a folder that
@@ -3425,7 +3432,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
 | `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most, disks' least |
 | `src/daemon/tests.rs`     | the cases of what a guard decides that need no guard     |
-| `src/daemon/unmeasured.rs` | a disk a step can't measure: what is kept of it, and what is said |
+| `src/daemon/unmeasured.rs` | a disk a step or a beat can't measure: what is kept of it, and what is said |
 | `src/daemon/watching.rs`   | which disks are watched: each a source's folder or the store lies on |
 | `src/daemon/who_writes.rs` | what the status says of who writes: who most, and unread |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |

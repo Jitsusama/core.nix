@@ -245,22 +245,47 @@ fn a_full_disks_notice_stands_while_no_step_can_measure_it() {
     );
 }
 
-/// What a guard's process says on its standard error as it steps at
-/// each of `steps`, the seconds it comes at and the MiB it finds
-/// free, in the case `named`: of each line, whether it warns that a
+/// What a guard of one disk does in a case that says its lines: a
+/// step at the seconds it comes at or a beat, each with the MiB its
+/// measure finds free, or the going of the folder its disk is
+/// watched for.
+pub(crate) enum Does {
+    Steps(f64, u64),
+    Beats(u64),
+    Goes,
+}
+
+/// What a guard's process says on its standard error of its
+/// measures as it does each of `does` in the case `named`, its
+/// module among the name: of each line, whether it warns that a
 /// measure fails, and what follows the failure's own words. None in
-/// the process that does the stepping.
-fn said_over(named: &str, steps: &[(f64, u64)]) -> Option<Vec<(bool, String)>> {
+/// the process that does them.
+pub(crate) fn said_through(named: &str, does: &[Does]) -> Option<Vec<(bool, String)>> {
     if std::env::var(SAYING).is_ok_and(|asked| asked == named) {
         let (home, start) = (Home::new(), wall());
         let (mut guard, free) = watching(&home);
-        for &(seconds, found) in steps {
-            free.store(found, Ordering::Relaxed);
-            guard.step(&after(start, seconds), &CALM).unwrap();
+        let mut beat = guard.beating();
+        for does in does {
+            match *does {
+                Does::Steps(seconds, found) => {
+                    free.store(found, Ordering::Relaxed);
+                    guard.step(&after(start, seconds), &CALM).unwrap();
+                }
+                Does::Beats(found) => {
+                    free.store(found, Ordering::Relaxed);
+                    beat();
+                }
+                Does::Goes => fs::remove_dir_all(home.root.join("scratch")).unwrap(),
+            }
         }
         return None;
     }
-    let said = crate::quests_unread::said_in(&format!("unmeasured::{named}"), SAYING, named);
+    Some(measures_said(&crate::said_in(named, SAYING, named)))
+}
+
+/// Of each line in `said` that tells of a measure: whether it warns
+/// that one fails, and what follows the failure's own words.
+pub(crate) fn measures_said(said: &str) -> Vec<(bool, String)> {
     let fails = format!("{}disk-guard: measuring ", disk_guard::WARNING_LEVEL);
     let after = |line: &str| {
         line.split_once(": no room read; ")
@@ -272,12 +297,20 @@ fn said_over(named: &str, steps: &[(f64, u64)]) -> Option<Vec<(bool, String)>> {
             after(line).unwrap_or(line.to_owned()),
         )
     };
-    Some(
-        said.lines()
-            .filter(|line| line.starts_with(&fails) || line.contains(" measures again: "))
-            .map(told)
-            .collect(),
-    )
+    said.lines()
+        .filter(|line| line.starts_with(&fails) || line.contains(" measures again: "))
+        .map(told)
+        .collect()
+}
+
+/// What a guard's process says of its measures as it steps at each
+/// of `steps`, the seconds it comes at and the MiB it finds free, in
+/// the case `named` here.
+fn said_over(named: &str, steps: &[(f64, u64)]) -> Option<Vec<(bool, String)>> {
+    let does: Vec<_> = (steps.iter())
+        .map(|&(seconds, found)| Does::Steps(seconds, found))
+        .collect();
+    said_through(&format!("unmeasured::{named}"), &does)
 }
 
 // Steps come five seconds apart, and the journal is what somebody
