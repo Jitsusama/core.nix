@@ -7,13 +7,12 @@
 // is the one he'd reach for. One already on that cell is taken ahead of
 // it, so two never show the one cell for a press.
 //
-// Each ostiole that runs says so in a file of its own under the login's
-// runtime folder, `portal/open/PID`, PID its own process: one line, the
-// process of the terminal that draws it, a space and the cell it shows,
-// with a `-` for either it has none of (modules/portal's stands.rs). A
-// window is tied to one only where that can be told, never guessed, as
-// the agents daemon ties them (portals.rs): a terminal that draws several
-// windows says one process for them all.
+// Each ostiole that runs is listed at the one address (modules/portal/
+// contract, The One Address), with its own process, the process of the
+// terminal that draws it and the cell it shows. A window is tied to one
+// only where that can be told, never guessed, as the agents daemon ties
+// them (portals.rs): a terminal that draws several windows says one
+// process for them all.
 
 // Whether Go To has a window to open on `session` where no ostiole
 // shows it, a new ostiole or with none installed its own, read from its
@@ -34,28 +33,14 @@ function opensOwn(session, viewer) {
     return Array.isArray(words) ? words.length > 0 : Boolean(words);
 }
 
-// One ostiole's line as Sessions lists the folder: its own process, then
-// what its file says. Its parts are read by their place, since Qt's
-// engine names none.
-const line = /^(\d+) (\d+|-) ([0-9A-Z]+|-)$/;
-
-// The ostioles that say they run in a terminal, each { pid, kitty, cell },
-// `cell` "" for one on no cell yet. A line of any other shape is no
-// ostiole's, and one that names no terminal has no window to raise.
-function open(listing) {
-    return String(listing ?? "").split("\n").map(each => line.exec(each))
-        .filter(read => read !== null)
-        .map(([, pid, kitty, cell]) => ({ pid, kitty, cell: cell === "-" ? "" : cell }))
-        .filter(one => one.kitty !== "-");
-}
-
 // The ostioles the one address lists (modules/portal/contract, The One
-// Address: the ostioles daemon's `window` records), each as `open` gives
-// one its file says. A file outlives an ostiole killed outright and any
+// Address: the ostioles daemon's `window` records), each { pid, kitty,
+// cell }, `cell` "" for one on no cell yet. Each also says so in a file
+// of its own (`portal/open/PID`, modules/portal's stands.rs), which
+// nothing here reads: a file outlives an ostiole killed outright and any
 // program of the login can write one, where the daemon lists only a
-// window whose own socket answers it, so what is raised for a press with
-// no cell to ask a window for is chosen from these (a council,
-// 2026-12-15). One whose terminal says no process has no window to raise.
+// window whose own socket answers it (a council, 2026-12-15). One whose
+// terminal says no process has no window to raise.
 function listed(records) {
     return (Array.isArray(records) ? records : [])
         .filter(one => one?.kind === "window" && Number.isInteger(one.process)
