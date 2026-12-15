@@ -1,8 +1,9 @@
 //! The ostioles daemon's own logic, apart from its socket so its tests
 //! reach it: what a client asks ([`interface`]), the folder the windows'
 //! sockets are in, heard as one is made or goes ([`folder`]), each
-//! window's own socket followed ([`follows`]), reached as a window's
-//! only where its own process listens on it ([`socket`]), the records
+//! window's own socket followed ([`follows`]) and tried again where its
+//! watch ended ([`tries`]), reached as a window's only where its own
+//! process listens on it ([`socket`]), the records
 //! held of them and their order ([`held`]), and what it tells the
 //! journal, each kind of line paced ([`journal`]).
 //!
@@ -20,6 +21,7 @@ pub mod held;
 pub mod interface;
 pub mod journal;
 pub mod socket;
+pub mod tries;
 
 /// The most windows followed at once, which is far past how many he
 /// opens: each is a thread and a connection, and the names in the
