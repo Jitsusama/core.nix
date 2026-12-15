@@ -49,13 +49,24 @@ echo "${stands} left=${left} $*" >> "${STUB}/cargo-at"
 echo "${CARGO_TARGET_DIR:-none} $*" >> "${STUB}/cargo-kept"
 # Whether the last run's `rc` still stood as a step of this one ran.
 [[ ! -e ${STUB%/*}/out/rc ]] || echo "rc stood" > "${STUB}/stale"
+# An order laid in the target folder a step is asked on is that
+# folder's own, as what an earlier run left there is: it is taken
+# ahead of the case's, and is gone once the folder is emptied.
+kept=${CARGO_TARGET_DIR:-${STUB}}/orders
 ordered() {
   local code=0
   [[ ! -f ${STUB}/rc-$1 ]] || code=$(< "${STUB}/rc-$1")
+  [[ ! -f ${kept}/rc-$1 ]] || code=$(< "${kept}/rc-$1")
   exit "${code}"
 }
 said() {
-  if [[ -f ${STUB}/$1 ]]; then cat "${STUB}/$1"; else printf '%s\n' "${@:2}"; fi
+  if [[ -f ${kept}/$1 ]]; then
+    cat "${kept}/$1"
+  elif [[ -f ${STUB}/$1 ]]; then
+    cat "${STUB}/$1"
+  else
+    printf '%s\n' "${@:2}"
+  fi
 }
 # A build says the crate compiled, as cargo does of a tree it builds,
 # or what a case orders in its place, and ends as ordered. How cargo

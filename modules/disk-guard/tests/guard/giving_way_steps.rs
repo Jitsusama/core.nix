@@ -299,6 +299,7 @@ fn a_step_thaws_a_writer_whose_disk_has_room_before_any_pass_of_it() {
         name: "writer".to_owned(),
         path: home.root.clone(),
         at: 0.0,
+        unrecorded: false,
     };
     let memory = disk_guard::state::Memory {
         frozen: vec![frozen],

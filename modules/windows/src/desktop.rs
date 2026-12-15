@@ -50,6 +50,10 @@ pub struct Desktop {
     put: Option<Putting>,
     /// What's cast and shot of the screen.
     captures: Captures,
+    /// How far a gesture has dragged each workspace's view, by its id, as
+    /// niri last said: a view held under his fingers rests nowhere, so no
+    /// tile's layout says where it is.
+    drags: BTreeMap<u64, Value>,
 }
 
 fn id_of(value: &Value) -> Option<u64> {
@@ -163,7 +167,9 @@ impl Desktop {
                     .flatten()
                     .filter_map(|workspace| Some((id_of(&workspace["id"])?, workspace.clone())))
                     .collect();
+                self.drags.retain(|id, _| self.workspaces.contains_key(id));
             }
+            "WorkspaceViewDragged" => return self.dragged(said),
             "WorkspaceActivated" => {
                 let Some(id) = id_of(&said["id"]) else {
                     return Heard::Nothing;
@@ -189,6 +195,30 @@ impl Desktop {
             "ConfigLoaded" => self.settings_failed = said["failed"] == true,
             _ => return self.captures.hear(name, said),
         }
+        Heard::Changed
+    }
+
+    /// Keeps what niri said of a view a gesture drags: how far its tiles
+    /// are drawn right of where their layouts last said (`by`), how fast
+    /// (`velocity`, a second), and whether his fingers still hold it. The
+    /// last word of a gesture stays, `held` false, with the speed its view
+    /// was let go at, till the next gesture on that workspace.
+    fn dragged(&mut self, said: &Value) -> Heard {
+        let Some(workspace) = id_of(&said["workspace_id"]) else {
+            return Heard::Nothing;
+        };
+        let record = json!({
+            "key": format!("drag:{workspace}"),
+            "order": workspace,
+            "workspace": workspace,
+            "by": said["by"],
+            "velocity": said["velocity"],
+            "held": said["held"] == true,
+        });
+        if self.drags.get(&workspace) == Some(&record) {
+            return Heard::Nothing;
+        }
+        self.drags.insert(workspace, record);
         Heard::Changed
     }
 
@@ -345,11 +375,13 @@ impl Desktop {
     }
 
     /// The records only a few readers draw from: each cast and the last
-    /// screenshot (`Captures`), and each window's tile as laid out, which
+    /// screenshot (`Captures`), each window's tile as laid out, which
     /// moves at every resize and scroll, so a watch is told it only when
-    /// it names `layout`.
+    /// it names `layout`, and each view a gesture drags, which moves at
+    /// every motion of his fingers, so only a watch that names `drag`.
     fn kept_records(&self, records: &mut Vec<Value>) {
         self.captures.records(records);
+        records.extend(self.drags.values().cloned());
         records.extend(
             self.windows
                 .iter()
@@ -664,6 +696,57 @@ mod tests {
         assert_eq!(
             changed(&before, &records(&desktop)),
             ["layout:10", "layout:11", "window:11"]
+        );
+    }
+
+    #[test]
+    fn a_view_dragged_changes_only_its_workspaces_drag() {
+        let mut desktop = heard(BEGINNING);
+        let before = records(&desktop);
+        hear(
+            &mut desktop,
+            r#"{"WorkspaceViewDragged":{"workspace_id":1,"by":-120.5,"velocity":-900.0,"held":true}}"#,
+        );
+        let held = records(&desktop);
+        assert_eq!(changed(&before, &held), ["drag:1"]);
+        assert_eq!(
+            held["drag:1"],
+            json!({"key": "drag:1", "order": 1, "workspace": 1, "by": -120.5,
+                "velocity": -900.0, "held": true})
+        );
+        // Let go, its last word stays, with the speed its view began at.
+        hear(
+            &mut desktop,
+            r#"{"WorkspaceViewDragged":{"workspace_id":1,"by":-130.0,"velocity":-1400.0,"held":false}}"#,
+        );
+        let let_go = records(&desktop);
+        assert_eq!(changed(&held, &let_go), ["drag:1"]);
+        assert_eq!(let_go["drag:1"]["held"], false);
+        assert_eq!(let_go["drag:1"]["velocity"], -1400.0);
+    }
+
+    #[test]
+    fn a_drag_said_again_changes_nothing_and_goes_with_its_workspace() {
+        let mut desktop = heard(BEGINNING);
+        let dragged = serde_json::from_str::<Value>(
+            r#"{"WorkspaceViewDragged":{"workspace_id":2,"by":40.0,"velocity":0.0,"held":true}}"#,
+        )
+        .expect("an event is JSON");
+        assert_eq!(desktop.hear(&dragged), Heard::Changed);
+        assert_eq!(desktop.hear(&dragged), Heard::Nothing);
+        assert!(
+            records(&desktop).contains_key("drag:2"),
+            "a drag said twice is still kept: {:?}",
+            records(&desktop).keys().collect::<Vec<_>>()
+        );
+        hear(
+            &mut desktop,
+            r#"{"WorkspacesChanged":{"workspaces":[{"id":1,"idx":1,"name":null,"output":"eDP-1","is_urgent":false,"is_active":true,"is_focused":true,"active_window_id":10}]}}"#,
+        );
+        assert!(
+            !records(&desktop).contains_key("drag:2"),
+            "a drag outlived its workspace: {:?}",
+            records(&desktop).keys().collect::<Vec<_>>()
         );
     }
 

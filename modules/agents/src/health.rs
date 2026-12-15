@@ -111,9 +111,15 @@ pub struct Signs<'a> {
     /// Whether the node's watch of its machines is away, so what is
     /// held of them is what it last said and no reading of now.
     pub node_away: bool,
-    /// Whether Joel has stopped agents starting sessions.
+    /// Whether Joel has stopped agents starting sessions, as the node
+    /// says while it answers (`starts_stopped::said`).
     pub starts_stopped: Option<bool>,
-    /// The node's `carry` records of the last day.
+    /// Whether the node's watch of its sessions has answered with its
+    /// records and stands: until then its cells are an empty list or
+    /// its last, and no reading of now.
+    pub cells_read: bool,
+    /// The node's `carry` records of the last day, once its watch of
+    /// them has answered with its records and while it stands.
     pub carries: Option<&'a [Value]>,
     /// How the receptors read, by their owner's judgement.
     pub receptors: Option<Reading>,
@@ -135,6 +141,7 @@ pub struct Signs<'a> {
 pub static UNREAD_SIGNS: Signs<'static> = Signs {
     node_away: false,
     starts_stopped: None,
+    cells_read: false,
     carries: None,
     receptors: None,
     budgets: None,
@@ -193,13 +200,15 @@ fn checks(survey: &Survey) -> Vec<Check> {
     let spoken = survey.spoken;
     let (machines, brief) = machines(survey);
     let stuck = ready::named(&["lens", "standing", Standing::Stuck.id()]);
-    // Cells and carries are the node's lists: before its first answer,
-    // which says a machine, and while it is away, an empty list or its
-    // last one is no reading of now, as its machines and queue aren't.
-    let answered = !signs.node_away && !survey.machines.is_empty();
-    let carries = signs.carries.filter(|_| answered);
+    // Cells and carries are the node's lists, each by a watch of its
+    // own: before that watch's first answer, while it is away and while
+    // the node is, an empty list or its last one is no reading of now,
+    // as its machines and queue aren't.
+    let in_reach = !signs.node_away;
+    let carries = signs.carries.filter(|_| in_reach);
+    let cells = (in_reach && signs.cells_read).then(|| cells(survey));
     vec![
-        Check::of("cells", &stuck, answered.then(|| cells(survey))),
+        Check::of("cells", &stuck, cells),
         Check {
             brief,
             ..Check::of("machines", machines_place::PLACE, machines)
@@ -265,6 +274,10 @@ fn stroke(health: Health) -> f64 {
     }
 }
 
+/// The checks that judge what the node itself lists, which is on this
+/// machine wherever Health is: all well is said only of all three.
+const NODES: [&str; 3] = ["machines", "cells", "carries"];
+
 /// `unsure` says a well can't be said though no ill is read
 /// (`Signs::unsure`). An ill that is read leads all the same.
 fn glance_of(spoken: &Spoken, checks: &[Check], unsure: bool) -> Glance {
@@ -277,13 +290,18 @@ fn glance_of(spoken: &Spoken, checks: &[Check], unsure: bool) -> Glance {
         // nothing ill is then not well. So it is while a cadence on
         // this machine hasn't said both its headlines, which may say
         // an ill yet, and while a half of Asked For is here and
-        // unread. Another check unread holds nothing back: its source may not
+        // unread. Its cells and its carries are the node's lists as
+        // its machines are, each by a watch of its own: one of them
+        // unread beside machines read is a list the node has yet to
+        // answer, which may hold a stuck cell or a carry refused.
+        // Another check unread holds nothing back: its source may not
         // be on this machine at all, and Health would then never say
         // all is well.
-        let machines_read = checks
-            .iter()
-            .any(|check| check.id == "machines" && check.health() != Health::Unread);
-        if machines_read && !unsure {
+        let read = |id: &str| {
+            let read = |check: &Check| check.id == id && check.health() != Health::Unread;
+            checks.iter().any(read)
+        };
+        if NODES.into_iter().all(read) && !unsure {
             return Glance {
                 side: vec![said(spoken.word("agents:health/allWell"))],
                 ..Glance::default()
@@ -566,6 +584,7 @@ mod tests {
         Signs {
             node_away: false,
             starts_stopped: Some(false),
+            cells_read: true,
             carries: Some(&[]),
             receptors: good("all taking in"),
             budgets: Some(Reading {
@@ -575,6 +594,15 @@ mod tests {
             spec: good("all in spec"),
             asked: good("all with someone on it"),
             unsure: false,
+        }
+    }
+
+    /// No sign read but that the sessions' watch answered, so Cells
+    /// judges the realm's own cells.
+    fn cells_read() -> Signs<'static> {
+        Signs {
+            cells_read: true,
+            ..Signs::default()
         }
     }
 
@@ -621,8 +649,11 @@ mod tests {
 
     #[test]
     fn a_check_nothing_reads_yet_holds_its_place_and_is_no_ill() {
-        let read = Read::new();
-        let made = place(&read.survey());
+        let (read, signs) = (Read::new(), cells_read());
+        let made = place(&Survey {
+            signs: &signs,
+            ..read.survey()
+        });
         let ids: Vec<&str> = made
             .rows
             .iter()
@@ -729,7 +760,11 @@ mod tests {
             json!(survey.spoken.glyph("jobs")),
             "Queue wears the launcher's Queue's own mark, as the row the shell lends does"
         );
-        let read_now = place(&read.survey());
+        let signs = cells_read();
+        let read_now = place(&Survey {
+            signs: &signs,
+            ..read.survey()
+        });
         let stuck = check(&read_now, "cells");
         assert_eq!(
             (&stuck["glyph"], &stuck["hue"]),
@@ -740,6 +775,7 @@ mod tests {
         let moving: Vec<_> = survey.cells.iter().filter(unstuck).copied().collect();
         let well = Survey {
             cells: &moving,
+            signs: &signs,
             ..read.survey()
         };
         assert_eq!(
@@ -871,35 +907,55 @@ mod tests {
     }
 
     #[test]
-    fn cells_and_carried_are_read_only_of_a_node_that_answers() {
+    fn cells_and_carried_are_read_each_of_its_own_watch_and_of_a_node_in_reach() {
         let read = Read::new();
-        let said = |node_away: bool, answered: bool| {
+        // Whether the node is away, whether the sessions' watch and the
+        // carries' have each answered, and whether any cell is held.
+        let said = |[node_away, cells_read, carries_read, held]: [bool; 4]| {
             let signs = Signs {
                 node_away,
-                carries: Some(&[]),
+                cells_read,
+                carries: carries_read.then_some(&[][..]),
                 ..Signs::default()
             };
             let mut survey = Survey {
                 signs: &signs,
                 ..read.survey()
             };
-            if !answered {
-                survey.machines.clear();
+            if !held {
+                survey.cells = &[];
             }
             let made = place(&survey);
             ["cells", "carries"].map(|id| check(&made, id)["side"][0]["said"].clone())
         };
+        let unread = json!("\u{2026}");
         assert_eq!(
-            said(false, true),
-            [json!("1 stuck"), json!("none today")],
-            "of a node that answers, its cells and its carries are read, an empty list too"
+            [
+                said([false, true, true, true]),
+                said([false, true, true, false])
+            ],
+            [
+                [json!("1 stuck"), json!("none today")],
+                [json!("none stuck"), json!("none today")]
+            ],
+            "of watches that answered, its cells and its carries are read, an empty list too"
         );
-        let unread = [json!("\u{2026}"), json!("\u{2026}")];
         assert_eq!(
-            [said(true, true), said(false, false)],
+            [
+                said([false, false, true, false]),
+                said([false, true, false, true])
+            ],
+            [
+                [unread.clone(), json!("none today")],
+                [json!("1 stuck"), unread.clone()]
+            ],
+            "each by its own watch: the empty list of one yet to answer says neither none \
+             stuck nor none today, whatever the other's says"
+        );
+        assert_eq!(
+            said([true, true, true, true]),
             [unread.clone(), unread],
-            "what a node away last said, and the empty lists of one yet to say a machine, \
-             are no reading of now: neither says none stuck nor none today"
+            "and what a node away last said is no reading of now"
         );
     }
 
@@ -1037,17 +1093,46 @@ mod tests {
         let read = Read::new();
         let survey = read.survey();
         let machines: Vec<&Value> = vec![survey.machine("lighthouse").expect("it is listed")];
+        // The node has answered its three lists, and no other source has.
+        let answered = Signs {
+            cells_read: true,
+            carries: Some(&[]),
+            ..UNREAD_SIGNS.clone()
+        };
         let survey = Survey {
-            machines,
+            machines: machines.clone(),
             cells: &[],
+            signs: &answered,
             ..read.survey()
         };
         let glance = glance(&survey);
         assert_eq!(
             glance.head(),
             json!({"said": "all well"}),
-            "with its machines read and well, the checks whose sources are silent here hold \
-             nothing back, and there is no strip to draw"
+            "with the node's machines, cells and carries read and well, the checks whose \
+             sources are silent here hold nothing back, and there is no strip to draw"
+        );
+        let short = [(false, Some(&[][..])), (true, None)].map(|(cells_read, carries)| {
+            let signs = Signs {
+                cells_read,
+                carries,
+                ..UNREAD_SIGNS.clone()
+            };
+            let survey = Survey {
+                machines: machines.clone(),
+                cells: &[],
+                signs: &signs,
+                ..read.survey()
+            };
+            let glance = super::glance(&survey);
+            (glance.head(), glance.hue)
+        });
+        let unread = (json!({"said": "\u{2026}"}), Some("muted"));
+        assert_eq!(
+            short,
+            [unread.clone(), unread],
+            "its machines read and its cells or its carries yet to answer, a stuck cell or \
+             a carry refused is not ruled out, and nothing ill is not all well"
         );
         assert_eq!(
             glance_of(survey.spoken, &[], false).head(),
@@ -1058,7 +1143,7 @@ mod tests {
         // Cadence's headlines asked and not yet in hand, or not watched.
         let unsure = Signs {
             unsure: true,
-            ..UNREAD_SIGNS.clone()
+            ..answered.clone()
         };
         let waiting = Survey {
             signs: &unsure,

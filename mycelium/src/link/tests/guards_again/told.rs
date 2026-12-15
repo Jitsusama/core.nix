@@ -323,6 +323,21 @@ async fn a_machine_told_each_session_and_then_held_by_its_reach_is_said_none_end
     }
 }
 
+/// A presence of `session` that says `body` and holds `leases`,
+/// with nothing else beside it.
+fn leased(session: String, body: Value, leases: Option<Vec<Value>>) -> Frame {
+    Frame::Presence {
+        session,
+        body,
+        leases,
+        held: None,
+        stuck: None,
+        started_by: None,
+        held_before: Vec::new(),
+        returning: None,
+    }
+}
+
 // The other end of the same link, and a whole end run with its own
 // machine held: skiff says a reach and its node gives no answer of
 // what it guards, and tern, which costs money and didn't make
@@ -356,15 +371,9 @@ async fn an_end_held_by_its_reach_tells_a_worker_each_session_and_keeps_each_it_
     let mut said = vec![tern_declaring(Some(declares(true)))];
     said.extend((0..=stubs::MOST_FROM).map(|n| {
         let wren = format!("wren{n:03}");
-        Frame::Presence {
-            body: json!({"session": wren, "addresses": [], "groups": []}),
-            session: wren,
-            leases: (n == stubs::MOST_FROM).then(|| vec![json!({"name": "tests"})]),
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        }
+        let body = json!({"session": wren, "addresses": [], "groups": []});
+        let leases = (n == stubs::MOST_FROM).then(|| vec![json!({"name": "tests"})]);
+        leased(wren, body, leases)
     }));
     said.push(a_steer_numbered(3));
     says(&mut far, &said).await;

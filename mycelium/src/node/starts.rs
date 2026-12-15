@@ -43,6 +43,7 @@ mod lives;
 mod named;
 mod new_pi;
 
+pub use lives::Began;
 pub(super) use named::found_asking;
 pub use named::{Named, Naming, Starters};
 pub use new_pi::opens_a_new_pi;
@@ -470,9 +471,7 @@ impl Kept {
     /// not the hold's: what a hold's own process named for it to
     /// start next has no line, and is read as the first start's.
     fn asked_by(&self) -> Option<crate::wire::Maker> {
-        let back = self.resumes.is_some() || self.reopens.is_some();
-        let moved = self.arrives || self.carried.is_some() || self.left_started_by.is_some();
-        if back || moved || self.says_no_starter() {
+        if !self.began_anew() {
             return None;
         }
         match self.relayed_from {

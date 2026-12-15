@@ -75,7 +75,7 @@ fn a_far_machines_words_and_name_are_journalled_on_one_short_line() {
     };
     assert_eq!(
         carried_line(&unnoted, 0),
-        "<4>gave the stop joel-1, but couldn't note it; <0>forged",
+        "<4>couldn't note what was given or tried of the stop joel-1: couldn't note it; <0>forged",
         "a give that couldn't be noted here is one line too"
     );
 

@@ -10,7 +10,8 @@ both sides: the first thing that explains inside the first screen or under
 it, something that only helps a reader move between the title and that thing
 or elsewhere, key help and the switch on the first screen or under it or in
 a list not yet opened, a row of stops wherever it stands, one run of links or
-two, a run on two lines or three, and a wide window's widest row over half of
+two, a run on two lines or three, a window wider than a desk's, words that
+wrap measured by the box they fill, and a wide window's widest row over half of
 it or under, measured as drawn. The probe's path
 comes from WEB_SKILL, as the check running this sets it, and its browser,
 its two windows and the page it opens from probe_browser.py, loaded as a
@@ -493,8 +494,9 @@ def test_a_wide_window_holding_one_narrow_column_is_named(desk: Page) -> None:
     found = probed(desk, composed(), style=narrow)
     assert found == [
         (
-            "the page's widest part is 600 px in a 1440 px window, under half of it: set the "
-            "page's column at the kit's measure, and every block on it"
+            "the page's widest part is 600 px in a 1440 px window, under the 720 px a page's "
+            "column spans at the least: set the page's column at the kit's measure, and every "
+            "block on it"
         )
     ]
     assert probed(desk, composed(), style="body { width: 720px; margin: 0 auto; }") == []
@@ -509,8 +511,9 @@ def test_a_wide_head_over_one_narrow_column_is_named(desk: Page) -> None:
     found = probed(desk, body, style="main { width: 600px; margin: 0 auto; }")
     assert found == [
         (
-            "the page's widest part is 600 px in a 1440 px window, under half of it: set the "
-            "page's column at the kit's measure, and every block on it"
+            "the page's widest part is 600 px in a 1440 px window, under the 720 px a page's "
+            "column spans at the least: set the page's column at the kit's measure, and every "
+            "block on it"
         )
     ]
 
@@ -532,6 +535,29 @@ def test_words_are_measured_by_the_lines_they_set(desk: Page) -> None:
     assert found[0].startswith("the page's widest part is "), found
     drawn = int(found[0].split()[5])
     assert MOST_OF_IT < drawn <= COLUMN, f"the words' lines measured {drawn} px of {COLUMN}"
+
+
+def test_words_that_wrap_are_measured_by_the_box_they_fill(desk: Page) -> None:
+    """A column of words alone at the kit's measure spans it, its lines' ragged ends and all."""
+    body = f'<header>{HEAD}</header><main id="main">{WORDS}</main>'
+    assert probed(desk, body, style="main p { width: 720px; margin: 0 auto; }") == []
+    found = probed(desk, body, style="main p { width: 700px; margin: 0 auto; }")
+    assert len(found) == 1, found
+    assert found[0].startswith("the page's widest part is 700 px in a 1440 px window"), found
+
+
+def test_a_window_wider_than_a_desks_asks_no_wider_column(tab: Page) -> None:
+    """Past 1440 px a column is still a line of prose wide: half a desk's window, no more."""
+    tab.set_viewport_size({"width": 1920, "height": 1080})
+    assert probed(tab, composed(), style="body { width: 720px; margin: 0 auto; }") == []
+    found = probed(tab, composed(), style="body { width: 600px; margin: 0 auto; }")
+    assert found == [
+        (
+            "the page's widest part is 600 px in a 1920 px window, under the 720 px a page's "
+            "column spans at the least: set the page's column at the kit's measure, and every "
+            "block on it"
+        )
+    ]
 
 
 def test_things_side_by_side_are_measured_together(desk: Page) -> None:

@@ -26,6 +26,7 @@ mod survey_says;
 mod surveying;
 mod swapping;
 mod unmeasured;
+mod unrecorded;
 mod watching;
 mod who_writes;
 mod wont_run;

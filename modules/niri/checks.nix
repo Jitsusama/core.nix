@@ -412,6 +412,41 @@ onLinux {
         touch $out
       '';
 
+  # A view dragged under a gesture is said as it goes, how far from where
+  # its tiles' layouts last said and how fast, then said let go, and only
+  # then do layouts say where it slides to rest (says-a-dragged-view.patch):
+  # the margin cat stays on its window under a swipe from those words. The
+  # account's niri, nested in the sandbox, has four stand-in windows and a
+  # virtual pointer drag its view in the overview
+  # (tests/tells-a-dragged-view.py).
+  niri-tells-a-dragged-view =
+    let
+      files = lib.filterAttrs (name: _: lib.hasPrefix "niri/" name) (account graphical).xdg.configFile;
+      inherit (pkgs) mesa;
+    in
+    pkgs.runCommandLocal "niri-tells-a-dragged-view"
+      {
+        nativeBuildInputs = [
+          graphical.config.programs.niri.package
+          pkgs.dbus
+          pkgs.python3
+          pkgs.sway-unwrapped
+        ];
+        __EGL_VENDOR_LIBRARY_FILENAMES = "${mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
+        LIBGL_DRIVERS_PATH = "${mesa}/lib/dri";
+        GBM_BACKENDS_PATH = "${mesa}/lib/gbm";
+        LIBGL_ALWAYS_SOFTWARE = 1;
+      }
+      ''
+        export HOME=$PWD XDG_CONFIG_HOME=$PWD
+        ${lib.concatLines (
+          lib.mapAttrsToList (name: file: "install -D -m 644 ${file.source} ${lib.escapeShellArg name}") files
+        )}
+        ${lib.getExe pkgs.bash} ${../../tests/lib/nested-niri.sh} niri/config.kdl logs \
+          python3 ${./tests}/tells-a-dragged-view.py
+        touch $out
+      '';
+
   # A bottom layer surface the unit's NIRI_FIXED_TO_OUTPUT names is drawn
   # once on its screen, where it is, through a workspace switch, rather than
   # once on every workspace moving with it (fixed-to-output.patch): the

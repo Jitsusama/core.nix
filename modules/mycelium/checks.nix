@@ -23,6 +23,9 @@ let
     ]);
   linux = linking bareNixos self.nixosModules.workstation;
   mac = linking bareDarwin self.darwinModules.workstation;
+  # The links to its kits a home lays among its packages (kits.nix): none
+  # where its nodes are given no link.
+  kitLinks = home: lib.filter (build: (build.name or null) == "mycelium-kits") home.home.packages;
 
   links = {
     realm = "personal";
@@ -1015,6 +1018,33 @@ onLinux {
       ''
         bash ${./tests/refs-git.sh} ${./readers/refs-git.sh}
         bash ${./tests/refs-reads-a-repository.sh} "$reader"
+        touch "$out"
+      '';
+
+  # The link a Linux node is given its kit by leads where the system lays
+  # it: the links a home adds to its packages, gathered by the paths the
+  # system links as it gathers an account's, hold the realm's kit at
+  # share/mycelium/kits, a link into the store whose bin holds mycelium.
+  # That the node's start roots those links is held where its root step
+  # is read (mycelium-lends-from-the-store), and that the system hands
+  # the account's packages to that gathering is home-manager's and
+  # NixOS's, read by no check here.
+  mycelium-links-the-realms-kit =
+    let
+      laid = kitLinks (linux links);
+      gathered = pkgs.buildEnv {
+        name = "mycelium-kits-gathered";
+        paths = laid;
+        inherit ((bareNixos [ self.nixosModules.workstation ]).config.environment) pathsToLink;
+      };
+    in
+    if laid == [ ] then
+      holds "mycelium-links-the-realms-kit"
+        "A Linux home whose system links its account's packages lays no links to its kits among them."
+        false
+    else
+      pkgs.runCommandLocal "mycelium-links-the-realms-kit" { } ''
+        bash ${./tests/kit-is-linked.sh} ${gathered} ${links.realm} ${builtins.storeDir}
         touch "$out"
       '';
 }
@@ -4067,15 +4097,47 @@ onLinux {
   # Each of a machine's nodes is given its realm's kit, the tools every
   # session and run it starts finds first on its path: the shared ones, and
   # whatever the machine adds, as one folder in the store, since its tools go
-  # first for agents too and nothing an agent writes may change them.
+  # first for agents too and nothing an agent writes may change them. A
+  # Linux node whose system links its account's packages is given the kit
+  # by the link that system writes to the folder, a path only root
+  # repoints: a switch that changes the kit moves the link and no word of
+  # the node, so a session the node holds, which is told the kit by that
+  # path, finds the tools laid since. A Mac's node, and a Linux one whose
+  # home can't ask its system, are given the folder itself.
   mycelium-carries-the-realms-kit =
     holds "mycelium-carries-the-realms-kit"
-      "A machine's node, in its home realm or a further one, isn't given its realm's kit in the store last among its words, the kit lacks the shared tools (a curl speaking wss:// among them) or what the machine adds, it takes git or gh from an account that may wrap its own, or a machine emptying its kit gives one anyway."
+      "A machine's node, in its home realm or a further one, isn't given its realm's kit last among its words (a Linux node whose system links its account's packages by the link under /etc/profiles/per-user, and any other by the kit's folder in the store), the system doesn't link the folder the kits' links lie in, a changed kit moves a word of a linked node or leaves its links as they were, the kit lacks the shared tools (a curl speaking wss:// among them) or what the machine adds, it takes git or gh from an account that may wrap its own, or a machine emptying its kit gives one anyway."
       (
         let
-          kitted =
-            realm: words:
-            builtins.match ".* --kit ${builtins.storeDir}/[a-z0-9]{32}-mycelium-kit-${realm}" words != null;
+          stored = realm: "${builtins.storeDir}/[a-z0-9]{32}-mycelium-kit-${realm}";
+          linked = realm: "/etc/profiles/per-user/someone/share/mycelium/kits/${realm}";
+          kitted = at: words: builtins.match ".* --kit ${at}" words != null;
+          start = home: toString home.systemd.user.services.mycelium.Service.ExecStart;
+          # The links to its kits a home lays among its packages, by
+          # where the store holds them.
+          laid = home: map (build: build.outPath) (kitLinks home);
+          # A machine whose home asks its system nothing, and one whose
+          # kit holds a tool more.
+          asksNothing = account (bareNixos [
+            self.nixosModules.workstation
+            { home-manager.users.someone.jitsusama.mycelium = links; }
+            untold
+          ]);
+          holdsMore = linux (links // { kit = [ pkgs.hello ]; });
+          # A Mac whose system links its accounts' packages and the
+          # folder the kits' links would lie in, as one set by hand.
+          macLinking = account (bareDarwin [
+            self.darwinModules.workstation
+            {
+              home-manager.users.someone.jitsusama.mycelium = links;
+              home-manager.useUserPackages = true;
+              environment.pathsToLink = [ "/share/mycelium" ];
+            }
+          ]);
+          linuxSystem = bareNixos [
+            self.nixosModules.workstation
+            { home-manager.users.someone.jitsusama.mycelium = links; }
+          ];
           # Tools by name, since the machines here are Linux ones whatever
           # system runs the checks, so a Mac's own packages never match.
           names = map lib.getName;
@@ -4109,10 +4171,21 @@ onLinux {
             }
           );
         in
-        kitted "personal" linuxNode
-        && kitted "other" otherNode
-        && kitted "personal" (toString macNode)
-        && kitted "other" (toString (mac both).launchd.agents.mycelium-other.config.ProgramArguments)
+        kitted (linked "personal") linuxNode
+        && kitted (linked "other") otherNode
+        && kitted (stored "personal") (toString macNode)
+        && kitted (stored "other") (
+          toString (mac both).launchd.agents.mycelium-other.config.ProgramArguments
+        )
+        && kitted (stored "personal") (toString macLinking.launchd.agents.mycelium.config.ProgramArguments)
+        && kitted (stored "personal") (start asksNothing)
+        && lib.elem "/share/mycelium" linuxSystem.config.environment.pathsToLink
+        && start holdsMore == linuxNode
+        && laid (linux links) != [ ]
+        && laid holdsMore != laid (linux links)
+        && laid (mac links) == [ ]
+        && laid macLinking == [ ]
+        && laid asksNothing == [ ]
         && shares "x86_64-linux" (linux links).jitsusama.mycelium.kit
         && shares "aarch64-darwin" (mac links).jitsusama.mycelium.kit
         && shares "x86_64-linux" (linux both).jitsusama.mycelium.alsoJoins.other.kit
@@ -4197,15 +4270,23 @@ onLinux {
           ]);
         in
         kitIn home;
-      # The kit a node's start names, its last word.
+      # The kit a node's start names, its last word: the kit's own
+      # folder, or where a home lays links to its kits among its
+      # packages, the one of them a node given a link is led to.
       kitIn =
         home:
-        lib.last (
-          if isDarwin then
-            home.launchd.agents.mycelium.config.ProgramArguments
-          else
-            lib.splitString " " (toString home.systemd.user.services.mycelium.Service.ExecStart)
-        );
+        let
+          laid = kitLinks home;
+        in
+        if laid != [ ] then
+          "${lib.head laid}/share/mycelium/kits/${links.realm}"
+        else
+          lib.last (
+            if isDarwin then
+              home.launchd.agents.mycelium.config.ProgramArguments
+            else
+              lib.splitString " " (toString home.systemd.user.services.mycelium.Service.ExecStart)
+          );
       # The kit of a machine built by core's own module, as the flake
       # hands it core's date, naming a node made before core was: it
       # says the node's date where this core says its own, and none
@@ -6294,7 +6375,7 @@ onLinux {
   # would refuse or read wider than meant is refused as the machine builds.
   mycelium-lends-from-the-store =
     holds "mycelium-lends-from-the-store"
-      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't make of a lend saying a prefix alone a lend for that prefix with every other field as said, or doesn't lend a machine by the one lend whose prefix is the longest that starts its name and refuse one that no prefix or more than one lend's does, wherever its main file or its look at a hand asks, a lend that names a machine whole is its own where its name was only said, a line of those two files says whether a make booked it, or that it was proved, and is neither a line of code held whole nor a comment saying it once in a way counted, the reading of those lines takes a run with a line added, moved or missing, a count that is off or such a line, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
+      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word and, after it, the links to its kits a node given one by a link is led by, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't make of a lend saying a prefix alone a lend for that prefix with every other field as said, or doesn't lend a machine by the one lend whose prefix is the longest that starts its name and refuse one that no prefix or more than one lend's does, wherever its main file or its look at a hand asks, a lend that names a machine whole is its own where its name was only said, a line of those two files says whether a make booked it, or that it was proved, and is neither a line of code held whole nor a comment saying it once in a way counted, the reading of those lines takes a run with a line added, moved or missing, a count that is off or such a line, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
       (
         let
           # The machine whole, for its own pkgs, and its account.
@@ -6388,16 +6469,23 @@ onLinux {
             && lib.all (word: !(node.Unit ? ${word})) stoppedWithAnother;
           # A kept node roots what its start names, under its own name in
           # the state folder, from a file holding its start word for word,
-          # so every store path the start names is kept; a failed or stuck
-          # root never stops it starting, and its stop lets the root go.
+          # so every store path the start names is kept, and on a line
+          # after it, where its words name its kit by a link, the links
+          # HOME lays to its kits, which lead to the kit it checked; a
+          # failed or stuck root never stops it starting, and its stop
+          # lets the root go.
           roots =
-            services: name:
+            home: services: name:
             let
               service = services.${name}.Service;
+              words = toString service.ExecStart;
               root = toString (service.ExecStartPre or "");
               free = toString (service.ExecStopPost or "");
               running = "%S/mycelium/${name}.running";
-              start = machine.pkgs.writeText "${name}-holds" (toString service.ExecStart);
+              led = lib.optionals (lib.hasInfix " --kit /etc/profiles/per-user/" words) (
+                map toString (kitLinks home)
+              );
+              start = machine.pkgs.writeText "${name}-holds" (lib.concatStringsSep "\n" ([ words ] ++ led));
               said = "/bin/nix-store --add-root ${running} --realise ${start}";
             in
             lib.hasPrefix "-/nix/store/" root
@@ -6413,7 +6501,7 @@ onLinux {
               services = home.systemd.user.services;
               node = services.mycelium;
             in
-            !roots (
+            !roots home (
               services
               // {
                 mycelium = node // {
@@ -12339,10 +12427,10 @@ onLinux {
         && kept bothLinux "mycelium-other"
         # Each kept node roots what it starts with, which no generation
         # keeps once five newer ones and a collection have passed.
-        && roots home.systemd.user.services "mycelium"
-        && roots home.systemd.user.services "mycelium-other"
-        && roots bothLinux "mycelium"
-        && roots bothLinux "mycelium-other"
+        && roots home home.systemd.user.services "mycelium"
+        && roots home home.systemd.user.services "mycelium-other"
+        && roots bothOn bothLinux "mycelium"
+        && roots bothOn bothLinux "mycelium-other"
         && unrooted (service: removeAttrs service [ "ExecStopPost" ])
         && unrootedFrom (lib.removePrefix "-")
         && unrootedFrom (lib.replaceStrings [ "-k 5 " ] [ "" ])
@@ -17321,6 +17409,30 @@ onLinux {
         # Not read: what a harness puts in a `footer`, and the tests but
         # that one case.
         "frame Watched"
+        # A linked end saying that its node answers it no more, with the
+        # ids of the sessions that node's own process kept present, and
+        # that the node answers again. Read in mycelium/ as the change
+        # that brings the two kinds: no end says either, and none is
+        # owed one, since an end says `away` in its hello where it reads
+        # them and every end says it does not (`Realm::hello` of
+        # src/link/membership.rs). One sent all the same is counted as a
+        # frame heard and let go, a worker's as any, and the log says so
+        # once a link, naming the kind and the two machines and no
+        # session (`take_as_weighed` and `refused_of_worker` of
+        # src/link/mod.rs, src/link/presence/heard/away.rs whole), and
+        # neither crosses a link with the machine that keeps copies
+        # (`crosses` of src/link/frames/copies.rs): over that link one is
+        # let go ahead of the line above, as each kind that doesn't
+        # cross there is, by that link's own line (`lets_go_of_copies`
+        # of src/link/frames/with_copies.rs). A body that can't be read
+        # ends the link, as any known kind's does. Read:
+        # src/link/frames/kinds.rs where the two are laid out, the arms
+        # named here, the three of src/link/frames/turns.rs, which say
+        # nothing waits on either and lay them with what an end says of
+        # its sessions, and `kind` of src/link/frames/tally.rs, the name
+        # each is counted and said under. Not read: the tests.
+        "frame Away"
+        "frame Back"
         "share Shares"
         "share Holds"
         "share Want"

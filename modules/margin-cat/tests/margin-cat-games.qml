@@ -425,6 +425,16 @@ QtObject {
         const played = chased(0);
         expect("the cat's eyes follow it, it walks up to it and bats it on",
             played.beats.map(each => each.name), ["follows", "goes", "bats", "watches"]);
+        // She walks up to it straight from watching it roll, sat, and bats it
+        // as she stops, with no stand at either end, so the watch's last
+        // frames and the bat's first are the half turn (Joel, 2026-12-14:
+        // "ensure every frame transition looks beautiful").
+        const walks = played.beats.find(each => each.name === "goes");
+        const drawnAt = t => at(played, t).drawing;
+        expect("she turns half round out of her watch to walk up to it, and into her bat",
+            [drawnAt(walks.begins - 67), drawnAt(walks.begins - 66), drawnAt(walks.begins - 1),
+                drawnAt(walks.ends), drawnAt(walks.ends + 65), drawnAt(walks.ends + 66)],
+            ["earFlick", "halfTurned", "halfTurned", "halfTurned", "halfTurned", "battingLeft"]);
         expect("two cells short of it, and the bat sends it three more",
             [played.to, rested(played), at(played, played.ends).done],
             [{ x: 104, y: 20 }, 117, true]);
@@ -501,21 +511,37 @@ QtObject {
             [true, true, true, 592]);
     }
 
-    // A hop three cells straight up from a crouch, landing crouched where it
+    // A hop five cells straight up from a crouch, landing crouched where it
     // sat (VKCF3Z, 5e211585), as a leap's arc and drawings (Joel, 2026-12-14:
     // "the cat's jump looks very low and also seems like the cat's geometry is
     // off, like it is getting squished down"; it was a cell, and at his
-    // laptop's scale the screen's top held it to none).
+    // laptop's scale the screen's top held it to none; then three, as high
+    // as her rising and falling drawings, taller then, left room for).
     function hop(expect) {
         const played = Games.play("hop", Seated.sat());
         const hopping = during(played, "hops");
         expect("a hop's beats, in order", played.beats.map(each => each.name),
             ["crouches", "hops", "lands"]);
-        expect("three cells up and back where it sat, never along",
+        expect("five cells up and back where it sat, never along",
             [Math.min(...hopping.map(frame => frame.y)),
-                hopping.every(frame => frame.x === 100), played.to], [17, true, { x: 100, y: 20 }]);
+                hopping.every(frame => frame.x === 100), played.to], [15, true, { x: 100, y: 20 }]);
         expect("drawn as a leap is",
             hopping.every(frame => ["leaping", "tucked", "falling"].includes(frame.pose)), true);
+        // From her sit into her crouch, and from her landing back to her
+        // sit, she's half turned between (Joel, 2026-12-14: "ensure every
+        // frame transition looks beautiful").
+        const drawn = t => Games.frame(played, t).drawing;
+        expect("she goes into its crouch and comes out of its landing half turned",
+            [drawn(0), drawn(65), drawn(66), drawn(played.ends - 67), drawn(played.ends - 66),
+                drawn(played.ends - 1)],
+            ["halfTurned", "halfTurned", "pouncing", "pouncing", "halfTurned", "halfTurned"]);
+        const pounced = Games.play("pounce", Seated.sat());
+        const [crouch, land] = ["crouches", "lands"].map(name =>
+            pounced.beats.find(each => each.name === name));
+        expect("as she does from watching her yarn into a crouch, and from landing on it to pin it",
+            [Games.frame(pounced, crouch.begins).drawing, Games.frame(pounced, crouch.ends - 1).drawing,
+                Games.frame(pounced, land.begins).drawing, Games.frame(pounced, land.ends - 1).drawing],
+            ["halfTurned", "pouncing", "pouncing", "halfTurned"]);
         expect("crouched either side of it",
             [Games.frame(played, 0).pose, Games.frame(played, played.ends - 1).pose],
             ["pouncing", "pouncing"]);
@@ -523,20 +549,20 @@ QtObject {
         // above her square: her hop still leaves the ground, her square over
         // the screen's top as far as her leap's drawings are clear in theirs,
         // so the screen cuts none of her.
-        expect("with no room above its square, it still hops three cells",
+        expect("with no room above its square, it still hops five cells",
             Math.min(...frames(Games.play("hop", Seated.sat({ seat: { x: 100, y: 0 } })))
-                .map(frame => frame.y)), -3);
+                .map(frame => frame.y)), -5);
         const aloft = ["leaping", "tucked", "falling"];
         expect("and its leap's drawings are clear that far over its ears, and more",
             [Ways.ROOM_OVER, aloft.every(name => MarginCat.over(name, Drawings.poses[name], true)
-                > Ways.ROOM_OVER * MarginCat.FINE)], [3, true]);
+                > Ways.ROOM_OVER * MarginCat.FINE)], [5, true]);
         // Where the screen draws each frame of a way, a row of her drawing half
         // a cell deep: no lower than the screen's bottom, and over its top only in
         // a leap that clears it, by the rows that drawing leaves clear.
         const drawnAt = way => frames(way).map(frame => MarginCat.drawnDown(frame.y, 592,
             MarginCat.over(frame.pose, Drawings.poses[frame.pose] ?? [], frame.clears), 0.5));
-        expect("so the screen draws that hop whole, three cells over its top",
-            Math.min(...drawnAt(Games.play("hop", Seated.sat({ seat: { x: 100, y: 0 } })))), -3);
+        expect("so the screen draws that hop whole, five cells over its top",
+            Math.min(...drawnAt(Games.play("hop", Seated.sat({ seat: { x: 100, y: 0 } })))), -5);
         // Sitting on a top over the screen's she's drawn at the screen's top,
         // whatever she does there, a leap from it too, so she never moves as
         // her drawing changes (a review, 2026-12-15: its leap snapped up and down).

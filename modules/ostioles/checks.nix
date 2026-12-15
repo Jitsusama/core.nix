@@ -30,7 +30,20 @@ onLinux {
   # can't be and watched anew once it can be, it answers on the socket
   # systemd hands
   # it, and it answers the examples the page of what an ostiole answers
-  # keeps of it as they read.
+  # keeps of it as they read. A show of a cell goes to a window already
+  # on it, else the one touched last, or the one named, and is said back
+  # as that window answered it; with none open it's refused, a window
+  # that ended or a socket another process listens on is passed over,
+  # one that says nothing is the only one tried, and one wait bounds
+  # however many are. A show is his own press: one asked by a process
+  # that carries what a pi session's command carries, or that such a
+  # command started, is refused and no window is asked, though it reads
+  # the windows as any program does; the refusal reads as a window's of
+  # such an ask does and names the process that carries it where that
+  # isn't the asker, and the journal says who asked each show passed on
+  # and, paced by its code, each refused. The page's examples of a show
+  # are asked too, each with the windows it says are open and at the
+  # time it says.
   ostioles-holds-every-window-at-one-address = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the ostioles daemon, its tests included.
   ostioles-passes-clippy = passesClippy "ostioles-passes-clippy" (pkgs.callPackage ./package.nix { });

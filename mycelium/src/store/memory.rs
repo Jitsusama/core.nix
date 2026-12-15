@@ -16,11 +16,12 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
 use super::folders::{day_of, safe, sent_at, sent_since};
-use super::{Change, Changes, Claim, Presence, Reading, Store};
+use super::{Change, Changes, Claim, LetGo, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
 mod gate;
+mod gone;
 mod reads;
 
 use gate::Gate;
@@ -67,10 +68,10 @@ struct Held {
     /// the folders ask the machine of one, so whatever names that
     /// process is held while it ends, and what another wrote isn't.
     ending: BTreeSet<i64>,
-    /// The presences of sessions elsewhere let go, the latest for each
-    /// session and machine kept for good, since memory holds no times to
-    /// let them go by.
-    gone: Vec<Presence>,
+    /// The presences of sessions elsewhere let go, each with when, the
+    /// latest for each session and machine kept for good: memory lets
+    /// none go by its time.
+    gone: Vec<LetGo>,
     holdings: BTreeMap<String, Value>,
     claimed: BTreeSet<String>,
     /// How many times a machine's claim has been asked for.
@@ -1462,16 +1463,7 @@ impl Store for Memory {
         if held.carries(session, machine) {
             if let Some(presence) = held.presences.remove(session) {
                 held.stuck.forget_far(session);
-                // The latest of each session a machine ran, as Folders
-                // keeps it.
-                held.gone.retain(|one| {
-                    one.session != session || one.elsewhere.as_deref() != Some(machine)
-                });
-                held.gone.push(Presence {
-                    lives: false,
-                    unreachable_since: None,
-                    ..presence
-                });
+                held.let_go(session, machine, presence);
             }
             let late = held.removes_fail_late;
             if late.is_none() && held.holds_for(session, machine) {
@@ -1486,7 +1478,7 @@ impl Store for Memory {
         Ok(())
     }
 
-    fn gone(&self) -> Vec<Presence> {
+    fn gone_when(&self) -> Vec<LetGo> {
         self.held().gone.clone()
     }
 

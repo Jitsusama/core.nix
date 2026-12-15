@@ -64,7 +64,11 @@ export function hearFromAway(bus: Bus, away: FromAway): () => void {
 			if (typed) away.typed(at);
 			// Only what their words answered: a notice for a want that
 			// first stood after they were written stays with it.
-			const ended = away.here.wrote(at.getTime(), typed || inOwnWords(said));
+			const ended = away.here.wrote(
+				at.getTime(),
+				typed || inOwnWords(said),
+				!typed,
+			);
 			away.withdraw(
 				ended.map((kind) => (kind === "question" ? "asked" : "blocked")),
 			);

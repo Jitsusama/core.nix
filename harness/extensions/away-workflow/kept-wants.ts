@@ -46,6 +46,7 @@ import {
 	isKept,
 	KEPT_FOR_MS,
 	type KeptKind,
+	type KeptLook,
 	type KeptWant,
 	keptIn,
 	keptWantsDir,
@@ -168,6 +169,16 @@ export interface KeptWants extends OwnWants {
 	 * which their looking at its window settles.
 	 */
 	sayAnswered(said: string, asked: string): void;
+	/**
+	 * Keep the question as one `look` asks: it stands in the session's
+	 * file and is said by nothing, since the look's own want is the
+	 * ask. A say of it is what says it once that look asks no more.
+	 * Answers whether it is kept so: where no session is known to keep
+	 * it for, or its file can't be written, nothing is, and the
+	 * question is the caller's to say. A line a look asks already keeps
+	 * the words that first said it.
+	 */
+	sayByLook(said: string, asked: string, look: KeptLook, now?: Date): boolean;
 	/** What stands of this kind, as far as its file and this copy know. */
 	standing(kind: KeptKind): KeptWant | undefined;
 	/**
@@ -195,7 +206,8 @@ export interface KeptWants extends OwnWants {
 	/**
 	 * Say again what the session's file says stands, dated from when it
 	 * first did, unless `stands` says the session holds it already, as
-	 * it does through a reload. What it holds is written under the
+	 * it does through a reload, or a look asks it, which a start raises
+	 * again by itself. What it holds is written under the
 	 * session's name, which is new after a roll.
 	 */
 	restore(stands: (kind: WantKind) => boolean): void;
@@ -331,13 +343,16 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		heldFor = now;
 		return now;
 	};
-	const save = () => {
+	/** Write what is held. Whether it was written. */
+	const save = (): boolean => {
 		const now = session();
-		if (now === undefined) return;
+		if (now === undefined) return false;
 		try {
 			store.save(now, [...held.values()], taken);
+			return true;
 		} catch {
 			// Unwritten, it stands until this process ends, as it always did.
+			return false;
 		}
 	};
 	const keep = (
@@ -346,6 +361,8 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		now: Date,
 		asked: string | undefined,
 		answered: boolean,
+		look?: KeptLook,
+		writes = true,
 	) => {
 		if (!isKept(kind) || session() === undefined) return;
 		const before = held.get(kind);
@@ -362,16 +379,19 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			...(whole === undefined ? {} : { asked: whole }),
 			since: before?.since ?? now.toISOString(),
 			...(answered ? { answered } : {}),
+			...(look === undefined ? {} : { look }),
 		};
 		if (
 			before?.said === next.said &&
 			before.asked === next.asked &&
-			before.answered === next.answered
+			before.answered === next.answered &&
+			before.look?.kind === look?.kind &&
+			before.look?.target === look?.target
 		) {
 			return;
 		}
 		held.set(kind, next);
-		save();
+		if (writes) save();
 	};
 	const end = (kind: WantKind) => {
 		wants.settle(kind);
@@ -432,6 +452,23 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			wants.say("question", said, now, asked, false, true);
 			keep("question", said, now, asked, true);
 		},
+		sayByLook(said, asked, look, now = new Date()) {
+			session();
+			const before = held.get("question");
+			// A line a look asks already keeps the words that first said it.
+			const again =
+				before?.look !== undefined && before.said === keptLine(said);
+			const same =
+				again &&
+				before.look.kind === look.kind &&
+				before.look.target === look.target;
+			if (same) return true;
+			if (again) held.set("question", { ...before, look });
+			else keep("question", said, now, asked, false, look, false);
+			// Unwritten, a reload would lose it: the caller's to say, and
+			// its say keeps the question as one said.
+			return held.get("question")?.look !== undefined && save();
+		},
 		settle(kind) {
 			session();
 			// Their word, or their look, ended it: asked again, it is new.
@@ -475,7 +512,7 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		restore(stands) {
 			if (session() === undefined) return;
 			for (const kept of held.values()) {
-				if (stands(kept.kind)) continue;
+				if (stands(kept.kind) || kept.look !== undefined) continue;
 				wants.say(
 					kept.kind,
 					kept.said,

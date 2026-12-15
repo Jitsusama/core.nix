@@ -64,6 +64,8 @@ pub(super) fn awaited(frame: &Frame) -> bool {
         | Frame::Presence { .. }
         | Frame::Patch { .. }
         | Frame::Ended { .. }
+        | Frame::Away { .. }
+        | Frame::Back { .. }
         | Frame::Replies(_)
         | Frame::Hands(_)
         | Frame::Ways { .. }
@@ -133,6 +135,8 @@ pub(in crate::link) const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Presence { .. }
         | Frame::Patch { .. }
         | Frame::Ended { .. }
+        | Frame::Away { .. }
+        | Frame::Back { .. }
         | Frame::Replies(_)
         | Frame::Ran { .. }
         | Frame::Taken { .. }
@@ -294,6 +298,8 @@ pub(in crate::link) const fn jumps_shares(frame: &Frame) -> bool {
             | Frame::Presence { .. }
             | Frame::Patch { .. }
             | Frame::Ended { .. }
+            | Frame::Away { .. }
+            | Frame::Back { .. }
             | Frame::Replies(_)
             | Frame::Ran { .. }
             | Frame::Taken { .. }

@@ -86,6 +86,8 @@ pub(super) struct Note {
     /// to hold a copy whose stop, resume or such an end failed,
     /// [`lacking`] for one that holds nothing of it for certain, and
     /// [`asking`] for one whose give, or whose end, hasn't answered.
+    /// An entry that says nothing of what its machine holds, as none
+    /// written here does, is read as null: it may hold the stop.
     pub(super) machines: Vec<(Reached, Value)>,
     /// The stamp its next copy is sent after, in milliseconds: when
     /// the latest copy put to a node says it was sent, or later, a
@@ -101,13 +103,15 @@ impl Note {
     /// note is kept or it can't be read.
     pub(super) fn read(state: &Path, name: &str) -> Self {
         // No note there says the stop was given to no machine. One
-        // that can't be read, or is torn, is taken the same way, the
+        // that can't be read, is torn, or names in its list what
+        // reads as no machine ([`named_in`]) is taken the same way, the
         // cautious reading while its stop stands, since each machine
         // listed is then given it again, and noted afresh, so what
         // the unread note held is lost with it: its stamp, and each
         // machine it named that is listed no longer. A resume or an
         // end finds no machine to go to, and the copies given stand,
-        // until the note reads again.
+        // until the note reads again: each look says so of a note
+        // that is there (`unseen.rs`).
         let kept = fs::read_to_string(state.join(CARRIED).join(format!("{name}.json")))
             .ok()
             .and_then(|text| serde_json::from_str::<Value>(&text).ok());
@@ -115,12 +119,7 @@ impl Note {
             return Self::default();
         };
         Self {
-            machines: kept["machines"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|one| Some((Reached::from_kept(one)?, one.get("holds")?.clone())))
-                .collect(),
+            machines: named_in(&kept).unwrap_or_default(),
             sent: kept["sent"].as_u64().unwrap_or_default(),
         }
     }
@@ -149,16 +148,15 @@ impl Note {
     /// Lets go each machine noted as [`lacking`] the stop, to which
     /// no resume or end of it is owed, and answers each by name,
     /// with the realm it was found in where it was found in one, as
-    /// a give's line that names no words to type says the two
-    /// (`Reached::said`): the stop was asked of it there, or never
-    /// asked of it at all.
-    fn let_go_lacking(&mut self) -> Vec<String> {
+    /// a give is told of it: the stop was asked of it there, or
+    /// never asked of it at all.
+    fn let_go_lacking(&mut self) -> Vec<Reached> {
         let lacks = lacking();
         let noted = std::mem::take(&mut self.machines);
         let (gone, kept) = noted.into_iter().partition(|(_, holds)| *holds == lacks);
         self.machines = kept;
         let gone: Vec<(Reached, Value)> = gone;
-        gone.into_iter().map(|(one, _)| one.said()).collect()
+        gone.into_iter().map(|(one, _)| one).collect()
     }
 
     /// Reads each machine noted as [`lacking`] the stop that isn't
@@ -191,13 +189,26 @@ impl Note {
     }
 }
 
+/// Each machine `kept`, a note as it is written, names, beside what
+/// it holds, one it says nothing of that for being one that may
+/// hold the stop. None where it names no list of machines, or an
+/// entry of its list reads as no machine, as no note written here
+/// does: a note is gone by whole or not at all, so that one entry
+/// written amiss drops no machine unsaid while the rest are given
+/// what they are owed.
+fn named_in(kept: &Value) -> Option<Vec<(Reached, Value)>> {
+    let named = |one: &Value| Some((Reached::from_kept(one)?, one["holds"].clone()));
+    kept["machines"].as_array()?.iter().map(named).collect()
+}
+
 /// Whether a note of the stop kept under `name` is there under
-/// `state` and reads as none: not to be opened, no JSON, or naming
-/// no list of machines, which every note written here does. Such a
-/// note is read as naming no machine ([`Note::read`]).
+/// `state` and reads as none: not to be opened, no JSON, naming no
+/// list of machines, which every note written here does, or naming
+/// in it what reads as no machine. Such a note is read as naming no
+/// machine ([`Note::read`]).
 pub(super) fn unread(state: &Path, name: &str) -> bool {
     let note = state.join(CARRIED).join(format!("{name}.json"));
-    unread_as(&note, |kept| kept["machines"].is_array())
+    unread_as(&note, |kept| named_in(kept).is_some())
 }
 
 /// What a machine is noted as holding from before a stop, or its end,
@@ -288,7 +299,7 @@ impl Begun {
             self.seen.insert(name.clone());
         }
         self.seen.extend(read.map(str::to_owned));
-        self.looked |= names.is_some();
+        self.looked |= names.is_ok();
     }
 
     /// Whether nothing of the stop kept under `name` was ever put to
@@ -323,8 +334,11 @@ impl Carrier {
     /// lacks the stop is one that may hold it unless this daemon
     /// knows nothing was put there ([`Begun`]), and one that does
     /// lack it is owed no resume and no end, so where `gift` is one
-    /// it is let go unasked, with a line for the journal. Answers
-    /// whether the note changed.
+    /// it is let go unasked, with a line for the journal that says
+    /// it as a give's line that names no words to type says a
+    /// machine (`Reached::said`), and what the journal was told of
+    /// it failing to take the stop is forgotten
+    /// ([`Carrier::take_let_go`]). Answers whether the note changed.
     pub(super) fn vouched(&mut self, note: &mut Note, name: &str, gift: Gift) -> bool {
         let doubted = note.doubt(|machine| self.begun.unput(name, machine));
         if gift == Gift::Stop {
@@ -332,14 +346,18 @@ impl Carrier {
         }
         let gone = note.let_go_lacking();
         let what = gift.said();
-        self.aside.extend(gone.iter().map(|machine| {
-            format!(
-                "let {machine} go without {what} {}: nothing of the stop was ever put \
-                 there, by what this daemon saw since the stop began",
-                one_line(name, " ")
-            )
-        }));
-        doubted || !gone.is_empty()
+        let let_go = !gone.is_empty();
+        for machine in gone {
+            self.aside.push(let_go_line(&machine, what, name));
+            self.let_go.push((machine, name.to_owned()));
+        }
+        doubted || let_go
+    }
+
+    /// Each machine let go unasked since this was last asked, beside
+    /// the name its stop is kept under.
+    pub fn take_let_go(&mut self) -> Vec<(Reached, String)> {
+        std::mem::take(&mut self.let_go)
     }
 
     /// Each line told once aside from what a look gave, since this
@@ -349,6 +367,17 @@ impl Carrier {
     pub fn take_aside(&mut self) -> Vec<String> {
         std::mem::take(&mut self.aside)
     }
+}
+
+/// The journal's line of `machine` let go without `what`, a resume
+/// or an end, of the stop kept under `name`.
+fn let_go_line(machine: &Reached, what: &str, name: &str) -> String {
+    format!(
+        "let {} go without {what} {}: nothing of the stop was ever put there, by what \
+         this daemon saw since the stop began",
+        machine.said(),
+        one_line(name, " ")
+    )
 }
 
 /// What a machine is noted as holding where it is known to hold a
@@ -436,17 +465,34 @@ pub fn unreached(state: &Path, name: &str) -> Vec<String> {
 /// a machine given the stop since isn't named in it, and the next copy
 /// may say it was sent before the last.
 pub(super) fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
+    let failed = format!(
+        "the state folder's {CARRIED}/ took no write, so it is kept in mind until that \
+         takes one, and a restart before then may leave a stop, a resume or an end \
+         ungiven, or a copy refused as sent before the last: {error}"
+    );
+    of_note(name, gift, Some(failed))
+}
+
+/// What a give answers once what was kept in mind of the stop kept
+/// under `name`, its note having taken no write, is noted as it
+/// stands: written, or forgotten with no machine left to name. It
+/// ends what [`unnoted`] began: the journal is told, and should the
+/// note take no write again within the hour, in the same words, that
+/// is told afresh.
+pub(super) fn noted_since(name: &str, gift: Gift) -> Carried {
+    of_note(name, gift, None)
+}
+
+/// What a give answers of the carrier's own note of the stop kept
+/// under `name`, which names no machine: why it took no write, or
+/// that it took one at last.
+fn of_note(name: &str, gift: Gift, failed: Option<String>) -> Carried {
     Carried {
         name: name.to_owned(),
         machine: String::new(),
         realm: None,
         gift,
-        failed: Some(format!(
-            "couldn't note what was given under the state folder's {CARRIED}/, so it is \
-             kept in mind until that takes a write, and a restart before then may leave a \
-             stop, a resume or an end ungiven, or a copy refused as sent before the last: \
-             {error}"
-        )),
+        failed,
         by_hand: None,
         unnoted: true,
     }
@@ -461,8 +507,8 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        Begun, CARRIED, Note, after_failing, asking, beside, forget, lacking, some_copy, unreached,
-        unread,
+        Begun, CARRIED, Note, after_failing, asking, beside, forget, lacking, let_go_line,
+        some_copy, unreached, unread,
     };
     use crate::pause::reach::Reached;
 
@@ -623,17 +669,24 @@ mod tests {
         };
 
         let gone = note.let_go_lacking();
+        let line = |one: &Reached| let_go_line(one, "the end of", "n");
+        let gone: Vec<String> = gone.iter().map(line).collect();
 
         let kept: Vec<&str> = note.machines.iter().map(|(one, _)| &*one.machine).collect();
         assert_eq!(
             (gone, kept),
             (
-                vec![
-                    "'my room' (in work)".to_owned(),
-                    "(not to the letter) 'room (in work)'".to_owned(),
-                    "'room (in work)'".to_owned(),
-                    "a machine with no usable name".to_owned()
-                ],
+                [
+                    "'my room' (in work)",
+                    "(not to the letter) 'room (in work)'",
+                    "'room (in work)'",
+                    "a machine with no usable name"
+                ]
+                .map(|said| format!(
+                    "let {said} go without the end of n: nothing of the stop was ever \
+                     put there, by what this daemon saw since the stop began"
+                ))
+                .to_vec(),
                 vec!["holds"]
             ),
             "each machine lacking the stop is let go and named in quotes where its \
@@ -679,20 +732,28 @@ mod tests {
         let folder = state.join(CARRIED);
         fs::create_dir_all(&folder).expect("a folder of notes");
         let mut read = vec![unread(&state, "n-1")];
-        for kept in ["{", "[]", r#"{"machines": 1}"#, r#"{"machines": []}"#] {
+        let amiss = r#"{"machines": [{"machine": "mac"}, {"name": "mini"}]}"#;
+        let kept = ["{", "[]", r#"{"machines": 1}"#, r#"{"machines": []}"#];
+        for kept in kept
+            .into_iter()
+            .chain([amiss, r#"{"machines": [{"machine": "mac"}]}"#])
+        {
             fs::write(folder.join("n-1.json"), kept).expect("a note");
             read.push(unread(&state, "n-1"));
         }
+        fs::write(folder.join("n-1.json"), amiss).expect("a note");
+        let named = Note::read(&state, "n-1").machines.len();
         fs::remove_file(folder.join("n-1.json")).expect("the note taken away");
         fs::create_dir(folder.join("n-1.json")).expect("a folder in its place");
         read.push(unread(&state, "n-1"));
 
         assert_eq!(
-            read,
-            vec![false, true, true, true, false, true],
+            (read, named),
+            (vec![false, true, true, true, false, true, false, true], 0),
             "no note there isn't unread, the machine itself saying nothing is; \
-             one that is no JSON, or names no list of machines, is, and so is \
-             one there that isn't to be opened"
+             one that is no JSON, names no list of machines, or names in it what \
+             reads as no machine, is, and names no machine at all; and so is one \
+             there that isn't to be opened"
         );
         let _ = fs::remove_dir_all(&state);
     }

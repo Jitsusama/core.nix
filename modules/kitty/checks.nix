@@ -36,6 +36,22 @@ let
   plain = fonts "";
   featured = fonts "<include>${configFile."fontconfig/conf.d/90-hm-features.conf".source}</include>";
 
+  # What the page check is run with: the page with white let through it as
+  # far as the theme says, the page whole, its text, and the terminal's red
+  # for a cell a program coloured.
+  behind = (import ../theme/behind.nix).lightest.colour;
+  page =
+    let
+      inherit (home.jitsusama) theme;
+      mix = import ../theme/mix.nix { inherit lib; };
+    in
+    lib.escapeShellArgs [
+      (mix (1 - builtins.fromJSON theme.window.opacity) behind theme.terminal.background)
+      theme.terminal.background
+      theme.terminal.foreground
+      theme.terminal.red
+    ];
+
   # shape FONTS STYLE TEXT...: each text's glyphs, a line each, as the
   # account's kitty shapes them in that style with that fontconfig.
   shape = ''
@@ -87,6 +103,32 @@ onLinux {
         kitty +runpy 'from kitty.config import load_config; import sys; load_config(sys.argv[-1])' \
           ${configuration}/kitty.conf > complaints 2>&1
         if [ -s complaints ]; then cat complaints; exit 1; fi
+        touch $out
+      '';
+
+  # A window that's on another machine is drawn in the theme's colours: the
+  # ssh kitten gives every colour its scheme leaves out kitty's own, so the
+  # scheme's file, read back by kitty, holds the page and the words the
+  # theme keeps read there and, for the selection, the cursor and every
+  # numbered colour, what theme.conf holds
+  # (tests/keeps-the-theme-on-another-machine-test.py). And the kitten is
+  # told to draw with that file, by ssh.conf.
+  kitty-keeps-the-theme-on-another-machine =
+    pkgs.runCommandLocal "kitty-keeps-the-theme-on-another-machine"
+      { nativeBuildInputs = [ pkgs.kitty ]; }
+      ''
+        export HOME=$PWD
+        kitty +launch ${./tests/keeps-the-theme-on-another-machine-test.py} \
+          ${configFile."kitty/theme.conf".source} ${configFile."kitty/elsewhere.conf".source} \
+          ${lib.escapeShellArgs [
+            home.jitsusama.theme.elsewhere.background
+            home.jitsusama.theme.elsewhere.foreground
+          ]}
+        if ! grep -qx 'color_scheme elsewhere.conf' ${configFile."kitty/ssh.conf".source}; then
+          echo "ssh.conf doesn't tell the ssh kitten to draw in elsewhere.conf:"
+          cat ${configFile."kitty/ssh.conf".source}
+          exit 1
+        fi
         touch $out
       '';
 
@@ -176,16 +218,13 @@ onLinux {
   # draws a border round a window rather than as a slab behind it, which
   # it does behind any window that keeps its own decorations, as kitty says
   # it does. The backdrop is white where the picture would be, the
-  # brightest a picture gets, so the page read is the one the theme's text
-  # is held to. The cell is the terminal's red, far enough from white that a
-  # window niri cleared whole would draw it a dozen levels off, and a colour
-  # niri draws nothing in itself, where its border is the accent.
+  # brightest a screen shows, so a page cleared too far or not at all reads
+  # furthest from the one the theme says. The cell is the terminal's red,
+  # far enough from white that a window niri cleared whole would draw it a
+  # dozen levels off, and a colour niri draws nothing in itself, where its
+  # border is the accent.
   kitty-page-lets-the-picture-through =
     let
-      inherit (home.jitsusama) theme;
-      mix = import ../theme/mix.nix { inherit lib; };
-      behind = (import ../theme/behind.nix).lightest.colour;
-      through = mix (1 - builtins.fromJSON theme.window.opacity) behind theme.terminal.background;
       files =
         lib.filterAttrs (
           name: _:
@@ -229,13 +268,23 @@ onLinux {
         )}
         mkdir $out
         ${lib.getExe pkgs.bash} ${../../tests/lib/nested-niri.sh} niri/config.kdl logs \
-          python3 ${./tests/page-lets-the-picture-through.py} ${
-            lib.escapeShellArgs [
-              through
-              theme.terminal.background
-              theme.terminal.foreground
-              theme.terminal.red
-            ]
-          } $out/page.png
+          python3 ${./tests/page-lets-the-picture-through.py} ${page} $out/page.png
+      '';
+
+  # That check pictures the screen while niri fades the window in, and a
+  # kitty that cleared nothing shows its page, partway through the fade, as
+  # the very colour a clear page settles on. Its reading of the screen is
+  # asked at every hundredth of the fade, replayed by arithmetic over the
+  # same four colours with no niri and no clock, so however slowly a
+  # builder draws the fade no step of it passes for the settled page: the
+  # text and the coloured cell are let through then too, and are refused
+  # (tests/page-passes-at-no-step-of-a-fade-test.py).
+  kitty-page-passes-at-no-step-of-a-fade =
+    pkgs.runCommandLocal "kitty-page-passes-at-no-step-of-a-fade"
+      { nativeBuildInputs = [ pkgs.python3 ]; }
+      ''
+        python3 ${./tests/page-passes-at-no-step-of-a-fade-test.py} \
+          ${./tests/page-lets-the-picture-through.py} ${page}
+        touch $out
       '';
 }
