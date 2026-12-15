@@ -218,7 +218,7 @@ fn a_machine_failing_in_one_realm_and_taking_the_stop_in_its_other_is_journalled
             ))
             && first[2].starts_with(&format!(
                 "<4>couldn't give builder (in work) the stop {ALL}, which it may hold from \
-                 this ask or one before, tried again in a minute"
+                 this ask, tried again in a minute"
             ))
             && !first[2].contains("in work: ")
             && first[3] == format!("gave builder (in personal) the stop {ALL}"),
@@ -261,7 +261,7 @@ fn a_machine_failing_in_one_realm_and_taking_the_stop_in_its_other_is_journalled
         later.len() == 1 && later[0].starts_with(&hourly),
         "past that hour it is told again, with the wait its failures in that \
          realm have grown to since, and as a machine that may hold the stop \
-         still: {later:#?}"
+         from that ask or one before: {later:#?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
