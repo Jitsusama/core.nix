@@ -176,6 +176,31 @@ it("names an app by its id where its name is another's id or reads as an option"
   );
 });
 
+// A control character inside quotes is still a key to a terminal that doesn't bracket a paste,
+// and net takes an app by an id of letters, digits, dots and underscores alone.
+it("names an app by its id where its name doesn't draw as written, and none by an odd id", () => {
+  const read = house(
+    mended(LIVING, "television", {
+      app: { id: "111299001912", name: "YouTube" },
+      apps: [
+        { id: "111299001912", name: "YouTube" },
+        { id: "3201512006785", name: "Prime\u0007Video" },
+        { id: "3201907018807", name: "Disney\u200b+" },
+        { id: "../apps", name: "Odd\u0007" },
+      ],
+    }),
+  );
+  assert.deepEqual(
+    controlOf(LIVING, "Apps", read).values.map((each) => each.line),
+    [
+      "home devices 'Living Room' apps close YouTube",
+      "home devices 'Living Room' apps open 3201512006785",
+      "home devices 'Living Room' apps open 3201907018807",
+      undefined,
+    ],
+  );
+});
+
 it("offers no apps of a TV that told none", () => {
   const read = house(mended(LIVING, "television", { apps: [] }));
   const names = controlsOf(read, place(LIVING, read)).map((each) => each.name);
