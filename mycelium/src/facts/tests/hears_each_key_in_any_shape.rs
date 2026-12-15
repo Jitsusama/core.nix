@@ -15,7 +15,7 @@ use crate::facts::Machine;
 const KEPT_AS_SAID: [&str; 2] = ["updated", "taken"];
 
 /// The keys a record reads into a shape of its own.
-const TYPED: [&str; 3] = ["accelerators", "disk_band", "health"];
+const TYPED: [&str; 4] = ["accelerators", "disk_band", "health", "work_disk"];
 
 /// What each reader of a record keeps under `key` where the record
 /// says `word` there and no other word under that key: read from
@@ -170,7 +170,8 @@ fn a_kept_word_that_holds_the_private_name_is_passed_on_to_no_reader() {
 // A word in another shape than its key's is none said and costs the
 // record nothing else: accelerators that are no list, or hold one
 // that is no object, names no kind or names no driver in text; a
-// band that is no text; a health that is no health.
+// band that is no text; a health that is no health; a work disk that
+// names no size or no free space as a count.
 #[test]
 fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() {
     for (key, words) in [
@@ -192,6 +193,16 @@ fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() 
             "health",
             &["\"good\"", "7", "{\"health\":7}", "{\"parts\":{}}", "[]"][..],
         ),
+        (
+            "work_disk",
+            &[
+                "\"full\"",
+                "7",
+                "[10,4]",
+                "{\"size\":10}",
+                "{\"size\":\"10\",\"free\":4}",
+            ][..],
+        ),
     ] {
         for word in words {
             for (reader, kept) in kept_by_each(key, word) {
@@ -203,7 +214,7 @@ fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() 
 
 /// Each key a record reads through the one reader of a heard word,
 /// with a word of it that a record keeps.
-const KEYS: [(&str, &str); 13] = [
+const KEYS: [(&str, &str); 14] = [
     ("made_by", "\"osprey\""),
     ("here_mark", "{\"mark\":\"here\",\"written\":5}"),
     ("beside", "{\"ran\":3}"),
@@ -217,6 +228,7 @@ const KEYS: [(&str, &str); 13] = [
     ("accelerators", "[{\"kind\":\"gpu\",\"driver\":\"xe\"}]"),
     ("disk_band", "\"filling\""),
     ("health", "{\"health\":\"good\"}"),
+    ("work_disk", "{\"size\":10,\"free\":4}"),
 ];
 
 // A word this build knows is kept under each key the one reader

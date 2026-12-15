@@ -47,10 +47,14 @@
 //! keeps the time of its first laying; so a look laid before the
 //! landing reached him, on whatever it was, sees it if he opens it
 //! after. A look that waits on his answer, opened in the launcher, says
-//! when he pressed it, and that is the time read on the machine he
-//! pressed it on. A look that only shows says his press too, but only
+//! when the launcher opened it, and that is the time read on the
+//! machine it was opened on. The launcher writes it at his press, and
+//! at an Open walked to from outside it too, which any program of his
+//! can ask, so it is the launcher's time and no proof of a key of his
+//! (`Opened::in_launcher`). A look that only shows says that time too,
+//! but only
 //! until a session's clock resolves it and writes its own time over
-//! the press, so its time can move later between two hours. Any other
+//! it, so its time can move later between two hours. Any other
 //! look's time is a session's clock's, a
 //! minute late or, with no session of his running, as late as the next
 //! one's start (`known`), so such a look opened just before a change
@@ -105,19 +109,51 @@ const CUT: &str = "...";
 /// How many characters of a look's id a person or a journal is told.
 const ID_SAID: usize = 64;
 
+/// A `word` of a look's file as a line for a person or the hour's
+/// journal may say it: its first letters, digits, dashes, dots and
+/// lines under, [`ID_SAID`] at most with [`CUT`] after where it held
+/// more, each other character a `?`. A look's file is any session's to
+/// write, so no word of one is said as it stands.
+#[must_use]
+pub fn short(word: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "-._".contains(c);
+    let said: String = word
+        .chars()
+        .take(ID_SAID)
+        .map(|c| if plain(c) { c } else { '?' })
+        .collect();
+    if word.chars().nth(ID_SAID).is_some() {
+        said + CUT
+    } else {
+        said
+    }
+}
+
 impl Opened {
-    /// Whether its time is his press in the launcher: a look that
-    /// stands opened, read by the `resolvedAt` the launcher wrote. Any
+    /// Whether its time is the launcher's: a look that stands opened,
+    /// read by the `resolvedAt` the launcher wrote as it opened it. Any
     /// other time is a session's clock's, which can run late (`known`).
+    /// It is the launcher's word that the look was opened there, not
+    /// that a key of his opened it: the launcher settles a look so at
+    /// his press and at an Open walked to from outside it alike
+    /// (`lookSeenOpened` in modules/quickshell/launcher/Now.qml), and a
+    /// walk is any program of his to ask. So it is said as marked
+    /// opened in the launcher, never as his press, until the
+    /// launcher's record of his presses is read.
+    ///
+    /// It is the file's word and no more. What writes that time is
+    /// the to-do daemon, for whatever asks its socket to settle a look
+    /// as opened (`settle_look` in modules/to-do); the launcher is the
+    /// one thing in this tree that asks, and a session that asked the
+    /// same, or wrote the file itself, would read alike. So it tells
+    /// which look is said and how, and nothing is to be decided by it.
     #[must_use]
-    pub fn pressed(&self) -> bool {
+    pub fn in_launcher(&self) -> bool {
         self.state == "opened" && self.field == "resolvedAt"
     }
 
     /// The look's id as a line for a person or the hour's journal may
-    /// say it: its first letters, digits, dashes, dots and lines under,
-    /// [`ID_SAID`] at most with [`CUT`] after where it held more, each
-    /// other character a `?`. The folder's reader hands over only a
+    /// say it ([`short`]). The folder's reader hands over only a
     /// look whose id is its file's name, of letters, digits, dashes and
     /// lines under (`looks::own`), so from the folder this holds only
     /// the id's length; the letters are held here too for a look's text
@@ -125,18 +161,7 @@ impl Opened {
     /// holds any of it on one line.
     #[must_use]
     pub fn named(&self) -> String {
-        let plain = |c: char| c.is_ascii_alphanumeric() || "-._".contains(c);
-        let said: String = self
-            .look
-            .chars()
-            .take(ID_SAID)
-            .map(|c| if plain(c) { c } else { '?' })
-            .collect();
-        if self.look.chars().nth(ID_SAID).is_some() {
-            said + CUT
-        } else {
-            said
-        }
+        short(&self.look)
     }
 }
 
@@ -192,16 +217,24 @@ impl Known {
     }
 
     /// The look by which Joel has seen the `change` that `by` landed:
-    /// the first of that session's he opened once the change had
-    /// reached his machine. None where it hasn't reached it, or he
-    /// opened none after it did.
+    /// of that session's he opened once the change had reached his
+    /// machine, the first the launcher dated, or the first of any
+    /// where it dated none. None where it hasn't reached it, or he
+    /// opened none after it did. The launcher's time is the surer of
+    /// the two kinds ([`Opened::in_launcher`]) against a clock that
+    /// runs late, so a landing is said as resting on a clock's stamp
+    /// only where no look the launcher dated shows it too. It is no
+    /// surer against a session, which can write either kind: each look
+    /// that shows the landing makes it seen by itself, so which is
+    /// said changes no count. Two alike in kind and time are told by
+    /// their ids, so the one said doesn't turn on the folder's order.
     #[must_use]
     pub fn seen_by(&self, by: &str, change: &str) -> Option<&Opened> {
         let on = self.reached.get(change)?;
         self.opened
             .iter()
             .filter(|look| look.by == by && look.at >= *on)
-            .min_by_key(|look| look.at)
+            .min_by_key(|look| (!look.in_launcher(), look.at, look.look.as_str()))
     }
 
     /// Whether Joel has seen the `change` that `by` landed
@@ -387,16 +420,24 @@ impl Seen {
     /// field its time is from, so a wrong read can be traced to the
     /// file. The run it ends is the one read back from the session's
     /// newest landing: what that session landed after it still counts.
+    /// Whose time the opening is dated by is said, the launcher's or a
+    /// session's clock's, and never that he opened it: neither is
+    /// proof of a key of his ([`Opened::in_launcher`]).
     #[must_use]
     pub fn journal(&self) -> String {
         let Opened {
             state, field, at, ..
         } = &self.look;
         let look = self.look.named();
+        let whose = if self.look.in_launcher() {
+            "the launcher's time"
+        } else {
+            "a session's clock, which can run late"
+        };
         format!(
             "{} by {} is read as seen and ends that session's run: it reached his \
-             machine at {} and he opened the look {look} ({state}, by its {field}) at \
-             {at}, in seconds",
+             machine at {} and the look {look} ({state}, by its {field}) was opened \
+             after, at {at} by {whose}, each in seconds",
             self.change, self.by, self.reached
         )
     }

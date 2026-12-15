@@ -28,6 +28,7 @@ mod named;
 mod passed;
 mod refusals;
 mod rest;
+mod rolled;
 mod sources;
 mod taken;
 mod ties;
@@ -49,6 +50,7 @@ fn cell(address: &str, said: &[&str]) -> Cell {
         unshown: Vec::new(),
         fence: crate::declared::Kind::Strict,
         untold: None,
+        rolled_from: None,
     }
 }
 

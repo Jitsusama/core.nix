@@ -645,8 +645,7 @@ describe("a real-model answer, as it comes back", () => {
 			answer.text(),
 			"pi's side ends as the upstream's did, so no half answer reads as a whole one",
 		).rejects.toThrow();
-		// The failure's own words follow, which tell a hang-up from a
-		// stall; they are the network's, and held whole in the next case.
+		// The failure's own words follow: the network's, held in the next case.
 		expect(side.refusals).toEqual([
 			{
 				tag: "c0-t1",
@@ -659,16 +658,20 @@ describe("a real-model answer, as it comes back", () => {
 	});
 
 	// The network's words are no place a key is known to lie: the failure's
-	// and its cause's are both said, scrubbed and cut as a refusal's are.
+	// and its cause's are both said, scrubbed and then cut, as a refusal's
+	// are. The key is longer than what stands for it and the cause's begins
+	// five characters short of the cut, so cut first its start is handed on.
 	it("keeps the key from a cut answer's failure and its cause, and hands on their start alone", async () => {
-		const key = "tern-osprey-kestrel";
+		const key = "tern-osprey-kestrel-shoal-skiff-tideline-kestrel";
 		const base = "http://127.0.0.1:9";
 		const real = globalThis.fetch;
+		const opens = `${ANSWER_CUT_OFF} Its stream ended saying: fell at `;
+		const pad = "x".repeat(495 - `${opens}${key}: reset at `.length);
 		vi.stubGlobal("fetch", async (...told: Parameters<typeof fetch>) => {
 			// By its whole origin: pi's side may be at a port opening the same.
 			const to = told[0] instanceof Request ? told[0].url : String(told[0]);
 			if (new URL(to).origin !== base) return real(...told);
-			const cause = new Error(`reset at ${key} ${"x".repeat(600)}`);
+			const cause = new Error(`reset at ${pad}${key} tern`);
 			const body = new ReadableStream<Uint8Array>({
 				pull: (controller) =>
 					controller.error(new Error(`fell at ${key}`, { cause })),
@@ -676,14 +679,12 @@ describe("a real-model answer, as it comes back", () => {
 			return new Response(body, { status: 200 });
 		});
 		const side = await soakSide({ baseUrl: base, key, model: "haiku" });
-
-		// Cut before a word of the answer was sent, pi's request fails
-		// at its head or in its body, by which the cut reaches first.
 		await expect(
 			asked(side.base).then((answer) => answer.text()),
 			"pi's side is cut too",
 		).rejects.toThrow();
-		const whole = `${ANSWER_CUT_OFF} Its stream ended saying: fell at ${KEY_SAID_BACK}: reset at ${KEY_SAID_BACK} ${"x".repeat(600)}`;
+		const whole = `${opens}${KEY_SAID_BACK}: reset at ${pad}${KEY_SAID_BACK} tern`;
+		expect(key.length).toBeGreaterThan(KEY_SAID_BACK.length);
 		expect(side.refusals[0]?.said).toBe(whole.slice(0, 500));
 	});
 });

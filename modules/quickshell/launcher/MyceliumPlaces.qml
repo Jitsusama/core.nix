@@ -39,6 +39,9 @@ Scope {
     // The launcher's own row for a step it serves itself, `(ours, row)` to that row, `ours`
     // as Mycelium.ours says it, else null where the launcher holds none.
     property var lent: null
+    // The launcher's collection of a name, `(name)` to the one that says its things
+    // `changed`, else null: each a place of the launcher's is held by is heard (lentCame).
+    property var lenderOf: null
     // An act of the shell's own a row leads with, `(row)` to the act as one served, else
     // null: the daemon serves no Reopen, since reopening opens a window.
     property var leads: null
@@ -493,6 +496,10 @@ Scope {
             watched[left].destroy();
             delete watched[left];
             delete actsHeld[left];
+            // What a place lent, and each row it made a line for want of one, held the
+            // served row after the place went, read at every change of a collection.
+            delete lentOut[left];
+            delete lentNone[left];
         }
     }
 
@@ -845,10 +852,14 @@ Scope {
         // drawer still shows beside it. The word is said of now: a place the launcher
         // holds no row for yet, or keeps back while the screen is shared, reads the same.
         if (own === null) {
+            lentNone[ready.place] = lentNone[ready.place] ?? {};
+            lentNone[ready.place][key] = { ours: ours, row: row };
             const left = ready.actsOf(row).filter(one => one.step !== "rows");
             return ready.thing(Object.assign({}, row, { acts: left }), key,
                 lineOf(left[0] ?? null, {}));
         }
+        if (lentNone[ready.place])
+            delete lentNone[ready.place][key];
         // One thing of a collection's, as a cell's quest, stands as served and holds what
         // its own row holds, read as it's asked for: that row is made again as its thing
         // moves, a quest's session parking, which this place isn't told.
@@ -892,7 +903,47 @@ Scope {
         const lent = Object.keys(lentOut).map(place => [place, Object.keys(lentOut[place])]);
         for (const [place] of lent)
             delete lentOut[place];
+        for (const place of Object.keys(lentNone))
+            delete lentNone[place];
         for (const [place, keys] of lent) {
+            const ready = place === top.place ? top : watched[place];
+            gone += ready?.letGo(keys) ?? 0;
+        }
+        if (gone > 0)
+            moved += 1;
+        return gone;
+    }
+    // A collection of the launcher's says its things changed. A row made a line for want
+    // of the launcher's own (lentRow) was made once and stood: Health's Budgets, made while
+    // the screen was shared and AI Spend held no budget, still held still and said there
+    // was nothing more once the share ended and Spend held it (a council, 2026-12-15).
+    // Those the launcher now holds a row for are made again, and no other row lent, so a
+    // collection that changes each minute lets go nothing where none was wanting. Each is
+    // forgotten before it's let go, as lentMoved forgets. Says how many it let go.
+    // Each collection a place is held by is heard here, a turn after it says so: Spend says
+    // it as a share ends, from the same change its own place turns on, and asked inside
+    // that change it may still be read as the shared one, holding no budget (a council,
+    // 2026-12-15). A turn on, several saying so at once are one reading.
+    readonly property var lentNone: ({})
+    Instantiator {
+        model: Mycelium.lenders()
+
+        Connections {
+            required property string modelData
+            target: typeof places.lenderOf === "function" ? places.lenderOf(modelData) : null
+
+            function onChanged() {
+                Qt.callLater(places.lentCame);
+            }
+        }
+    }
+    function lentCame() {
+        const lends = one => typeof lent === "function" ? lent(one.ours, one.row) ?? null : null;
+        const come = Mycelium.came(lentNone, lends);
+        let gone = 0;
+        for (const [place, keys] of come)
+            keys.forEach(key => delete lentNone[place][key]);
+        for (const [place, keys] of come) {
             const ready = place === top.place ? top : watched[place];
             gone += ready?.letGo(keys) ?? 0;
         }

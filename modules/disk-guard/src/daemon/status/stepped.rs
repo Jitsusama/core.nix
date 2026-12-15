@@ -3,12 +3,14 @@
 //! longer. With the guard whose status says two disks, which the
 //! cases of the beats share.
 
+use super::Beaten;
 use super::beat_on;
 use super::out::{Asking, By};
 use crate::band::{Band, Space, Thresholds};
 use crate::daemon::tests::{watched_at, watching};
 use crate::daemon::{Guard, Why};
 use crate::units::Span;
+use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -98,16 +100,16 @@ fn heartbeat_of(written: &Path) -> Option<f64> {
 
 // A guard at work is found out by the heartbeat's beats too: a
 // pass at rest asks its disk every second, and a step asks every
-// folder and disk. Its thread ends something between them, a
-// step as it comes to write the status or a beat of a pass's
-// pacer, so two beats running that each meet an asking are no
-// run: named there, a disk that answers was warned of. A step
-// with no news writes no status for half a minute and ends a
-// run all the same: counted by the status's stamp, a guard whose
-// steps each met a beat was warned of as held. With nothing
-// ended since, the beat after names what the step is out on.
+// folder and disk. Its thread reaches its status between them,
+// as it comes to write it, or a beat of a pass's pacer, so two
+// beats that each meet an asking are no run: named
+// there, a disk that answers was warned of. A step with no news
+// writes no status for half a minute and has reached it all the
+// same: counted by the status's stamp, a guard whose steps each
+// met a beat was warned of as held. With neither reached since,
+// the beat after names what the step is out on.
 #[test]
-fn a_step_found_out_at_two_beats_with_a_step_ended_between_is_a_guard_at_work() {
+fn a_step_found_out_at_two_beats_with_its_status_reached_between_is_a_guard_at_work() {
     let (_home, mut guard) = of_two_disks();
     guard.write_status(0.0).unwrap();
     let found = |guard: &Guard, folder: &str, now: f64| {
@@ -124,18 +126,19 @@ fn a_step_found_out_at_two_beats_with_a_step_ended_between_is_a_guard_at_work() 
     guard.beaten.lock().unwrap().asks(40.0, By::Step);
     said.extend([("/c", 60.0), ("/d", 90.0)].map(|(folder, now)| found(&guard, folder, now)));
     let named = format!(
-        "{}disk-guard: the heartbeat's thread found the step out at 2 beats running, \
-         over 30 s, with no step ended nor beat of a pass made between them: it is \
-         out now on a lookup of /d, for 9 s",
+        "{}disk-guard: the heartbeat's thread found the step out at 2 of its last 2 \
+         beats, over 30 s, the step's thread reaching neither its status nor a beat \
+         of a pass between them: it is out now on a lookup of /d, for 9 s",
         crate::WARNING_LEVEL
     );
     assert_eq!(
         (unwritten, said),
         (true, vec![vec![], vec![], vec![], vec![named]]),
         "the step's second write of its status had news, so the case proves nothing \
-         of one with none; or a step found out at two beats running was named though \
-         a step ended between them with no news to write, or a pacer's beat was made \
-         between them; or wasn't at the beat after, with nothing ended since"
+         of one with none; or a step found out at two beats was named though \
+         its thread reached its status between them with no news to write, or a \
+         pacer's beat was made between them; or wasn't at the beat after, with \
+         neither reached since"
     );
 }
 
@@ -398,39 +401,207 @@ fn a_step_that_follows_the_heartbeat_out_says_which_disk_that_thread_waits_on() 
     );
 }
 
+/// What the heartbeat's thread keeps in `guard`'s state, file by
+/// file: before any beat, after a first beat the step goes out
+/// within, and after the beat made once it has answered. The step
+/// goes out as that first beat's second measure is made, so the
+/// beat comes to its keepers with one disk read and a day's least
+/// owed, on real folders that say which disk they are on.
+fn kept_through_a_step_out(home: &Path, mut guard: Guard) -> [BTreeMap<String, Vec<u8>>; 3] {
+    let state = guard.state().to_owned();
+    guard.watched.clear();
+    for disk in [1, 2] {
+        let path = home.join(format!("disk-{disk}"));
+        std::fs::create_dir(&path).unwrap();
+        let watched = watched_at(path.to_str().unwrap(), Band::Healthy, Some(room(50)));
+        guard.watched.insert(disk, watched);
+    }
+    let status = guard.status(0.0);
+    guard.beaten.lock().unwrap().status = Some(status);
+    let kept = || -> BTreeMap<_, _> {
+        let files = std::fs::read_dir(&state).into_iter().flatten().flatten();
+        let read = |file: std::fs::DirEntry| {
+            let name = file.file_name().to_string_lossy().into_owned();
+            Some((name, std::fs::read(file.path()).ok()?))
+        };
+        files.filter_map(read).collect()
+    };
+    let held = Path::new("/held");
+    let (beaten, made) = (Arc::clone(&guard.beaten), AtomicU32::new(0));
+    guard.measure_with(Arc::new(move |_| {
+        if made.fetch_add(1, Ordering::Relaxed) == 1 {
+            beaten.lock().unwrap().steps((held, Asking::Room), 0.0);
+        }
+        Ok(room(60))
+    }));
+    let mut beat = guard.beats();
+    let before = kept();
+    beat();
+    let within = kept();
+    guard.beaten.lock().unwrap().returned(held, By::Step);
+    beat();
+    [before, within, kept()]
+}
+
 // What the heartbeat's thread keeps beside the status lies in the
 // guard's state, on a disk it watches and as likely the one that
 // holds the step. Kept all the same while the step was out, that
 // thread went out on the disk under no measure, before the second
-// beat that names it.
+// beat that names it. Each keeper is held to it with something to
+// keep: an account's guard keeps a day's least and swap's most,
+// the machine's a day's least and what its disks were written.
 #[test]
 fn the_heartbeats_thread_keeps_nothing_while_the_step_is_out() {
-    let (home, mut guard) = of_two_disks();
-    let (processes, state) = (home.path().join("proc"), home.path().join("state"));
-    std::fs::create_dir_all(&processes).unwrap();
+    use crate::config::Scope;
     let swapped = "SwapTotal: 2048 kB\nSwapFree: 1024 kB\n";
-    std::fs::write(processes.join("meminfo"), swapped).unwrap();
-    // Every file the guard's state holds, whichever keeper's: swap's
-    // is the one with something to keep at any beat, a day's least
-    // having no reading of a beat that asked no disk.
-    let kept = || -> Vec<_> {
-        let files = std::fs::read_dir(&state).into_iter().flatten();
-        let mut files: Vec<_> = files
-            .filter_map(|file| Some(file.ok()?.file_name()))
+    let stat = "5 0 80 9 7 0 4096 11 0 20 30 3 0 8192 4 2 1\n";
+    let kept = [Scope::User, Scope::System].map(|scope| {
+        let home = tempfile::tempdir().unwrap();
+        let (processes, disk) = (
+            home.path().join("proc"),
+            home.path().join("sys/block/nvme0n1"),
+        );
+        for folder in [&processes.join("sys/kernel/random"), &disk] {
+            std::fs::create_dir_all(folder).unwrap();
+        }
+        std::fs::write(processes.join("meminfo"), swapped).unwrap();
+        std::fs::write(processes.join("sys/kernel/random/boot_id"), "one\n").unwrap();
+        std::fs::write(disk.join("stat"), stat).unwrap();
+        std::os::unix::fs::symlink("../../nvme0", disk.join("device")).unwrap();
+        let mut guard = watching(home.path());
+        guard.config.scope = scope;
+        let [before, within, after] = kept_through_a_step_out(home.path(), guard);
+        let after: Vec<_> = after
+            .into_keys()
+            .filter(|file| !before.contains_key(file))
             .collect();
-        files.sort();
-        files
-    };
-    let before = kept();
-    stepped_through_a_beat(home.path(), &mut guard, measures_one);
-    let within = kept();
-    guard.beats()();
+        (within == before, after)
+    });
+    let files = |kept: [&str; 2]| (true, kept.map(str::to_owned).to_vec());
     assert_eq!(
-        (within == before, kept().contains(&crate::swap::FILE.into())),
-        (true, true),
-        "the heartbeat's thread wrote into the guard's state at a beat made while \
-         the step was out on a measure, which left {within:?} there; or kept no \
-         swap's most at a beat made once it had answered"
+        kept,
+        [
+            files([crate::least::FILE, crate::swap::FILE]),
+            files([crate::least::FILE, crate::written::FILE])
+        ],
+        "the heartbeat's thread wrote into the guard's state at a beat the step went \
+         out within, an account's guard or the machine's; or kept no day's least, \
+         swap's most or what the disks were written at the beat made once the step \
+         had answered"
+    );
+}
+
+// What the heartbeat's thread keeps lies in the guard's state, and
+// a write there that doesn't return holds that thread under no
+// measure: a step that went out after it found nobody out and
+// said nothing, and where its disk didn't answer either, no thread
+// was left to name one. The keepers are held as out on the state
+// for as long as they keep, so the step says as it goes that the
+// heartbeat's write is out, and are held so no longer once they
+// are done. The beat is held inside swap's keeper by what it
+// reads: a pipe, which opens for a write only once that thread
+// reads it.
+#[cfg(target_os = "linux")]
+#[test]
+fn what_the_heartbeats_thread_keeps_is_held_as_out_on_the_guards_state() {
+    use rustix::fs::{CWD, Mode, OFlags, mkfifoat, open};
+    use std::io::Write;
+    let (home, guard) = of_two_disks();
+    let meminfo = home.path().join("proc/meminfo");
+    std::fs::create_dir_all(meminfo.parent().unwrap()).unwrap();
+    mkfifoat(CWD, &meminfo, Mode::RUSR | Mode::WUSR).unwrap();
+    let (mut beat, read) = (guard.beats(), meminfo.clone());
+    let (written, waits) = std::sync::mpsc::channel::<()>();
+    let beating = std::thread::spawn(move || {
+        let unwound = catch_unwind(AssertUnwindSafe(&mut beat)).is_err();
+        // For a beat that read no swap, or unwound: a reader held
+        // until the case has written, so the case fails and
+        // doesn't wait for good.
+        let reader = open(&read, OFlags::RDONLY | OFlags::NONBLOCK, Mode::empty());
+        waits.recv().ok();
+        drop(reader);
+        unwound
+    });
+    let mut swapped = std::fs::OpenOptions::new()
+        .write(true)
+        .open(&meminfo)
+        .unwrap();
+    let (one, state) = (Path::new("/one"), guard.state());
+    let within = guard.beaten.lock().unwrap().steps((one, Asking::Room), 0.0);
+    guard.beaten.lock().unwrap().returned(one, By::Step);
+    let wrote = swapped.write_all(b"SwapTotal: 2048 kB\nSwapFree: 1024 kB\n");
+    drop(swapped);
+    written.send(()).ok();
+    let unwound = beating.join().unwrap();
+    let after = guard.beaten.lock().unwrap().returned(state, By::Heartbeat);
+    let kept = state.join(crate::swap::FILE).exists();
+    let said = format!(
+        "disk-guard: the heartbeat's write into {} is out as the step measures /one: \
+         should neither answer, the guard does nothing, and its status goes unstamped",
+        state.display()
+    );
+    assert_eq!(
+        (within, wrote.is_ok(), after.is_none(), kept, unwound),
+        (Some(said), true, true, true, false),
+        "a step that went out while the heartbeat's thread kept swap's most didn't \
+         say that thread's write into the guard's state was out; or the beat read \
+         no swap; or its keeping was held as out once it was done, or kept nothing; \
+         or the beat unwound"
+    );
+}
+
+// What the heartbeat's thread keeps is let go as it leaves, by a
+// keeper's unwinding as by its end: left held as out on the
+// state, every later step said that thread's write was out, with
+// no write made.
+#[test]
+fn what_the_heartbeats_thread_keeps_is_let_go_where_a_keeper_unwinds() {
+    let (_home, guard) = of_two_disks();
+    let (state, mut began) = (guard.state(), false);
+    let unwound = catch_unwind(AssertUnwindSafe(|| {
+        let kept = Beaten::keeps(&guard.beaten, state, |_| ());
+        began = kept.is_some();
+        std::panic::resume_unwind(Box::new("a keeper unwinds, as the case means"));
+    }));
+    let held = guard.beaten.lock().unwrap().returned(state, By::Heartbeat);
+    assert_eq!(
+        (began, unwound.is_err(), held.is_some()),
+        (true, true, false),
+        "the heartbeat's thread wasn't held as out on the state as it began to \
+         keep; or its keeper didn't unwind; or it was held as out once it had"
+    );
+}
+
+// A pass at rest feels its disk through a small synced write in
+// the guard's state, once a second, and waits there with nothing
+// else to do. Held as out by nothing, a state that stopped taking
+// writes held the pass with the heartbeat's thread stamping the
+// status as at work, and no line named a disk. The probe's opening
+// and each of its writes is the step's own asking: behind a
+// measure of the heartbeat's long out, each warns of it, as that
+// measure's answer then tells.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_resting_passs_probe_is_held_as_out_on_the_guards_state() {
+    let (home, guard) = of_two_disks();
+    std::fs::create_dir_all(guard.state()).unwrap();
+    let silent = Path::new("/one");
+    let warned = |asks: &mut dyn FnMut()| {
+        (guard.beaten.lock().unwrap()).begins(silent, 0.0, By::Heartbeat);
+        asks();
+        let out = guard.beaten.lock().unwrap().returned(silent, By::Heartbeat);
+        out.and_then(|out| out.answered(1.0, None)).is_some()
+    };
+    let mut probe = None;
+    let opened = warned(&mut || probe = guard.probe(home.path()));
+    let mut synced = None;
+    let wrote = warned(&mut || synced = probe.as_mut().and_then(|probe| probe.sync()));
+    assert_eq!(
+        (opened, wrote, synced.is_some()),
+        (true, true, true),
+        "a pass's probe was opened in the guard's state, or wrote there, held as \
+         out by nothing: the step that did so behind a measure of the heartbeat's \
+         long out didn't warn of it; or the probe wasn't made, or didn't write"
     );
 }
 

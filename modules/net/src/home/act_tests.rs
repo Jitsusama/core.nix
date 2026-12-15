@@ -19,6 +19,11 @@ fn set(control: &str, to: &str) -> Value {
     })
 }
 
+/// An app on the TV in the golden record opened or closed, by `act`.
+fn app(act: &str, id: &str) -> Value {
+    json!({"ask": "home", "do": act, "device": TELEVISION, "app": id})
+}
+
 /// A key pressed on the TV in the golden record.
 fn press(key: &str) -> Value {
     json!({"ask": "home", "do": "press", "device": TELEVISION, "key": key})
@@ -63,6 +68,13 @@ fn a_change_a_row_offers_is_read_and_any_other_is_not() {
             key,
         })
     };
+    let opened = |id, open| {
+        Some(Asked::App {
+            device: TELEVISION,
+            app: id,
+            open,
+        })
+    };
     for (asked, taken) in [
         (set("mode", "cool"), changed("mode", "cool")),
         (set("heat", "21.5"), changed("heat", "21.5")),
@@ -70,6 +82,11 @@ fn a_change_a_row_offers_is_read_and_any_other_is_not() {
         (set("power", "standby"), changed("power", "standby")),
         (press("volume-up"), pressed("volume-up")),
         (press("pause"), pressed("pause")),
+        (app("open", "3201907018807"), opened("3201907018807", true)),
+        (app("close", "111299001912"), opened("111299001912", false)),
+        // An id a URL's path wouldn't carry as it is reaches no TV.
+        (app("open", "../apps"), None),
+        (app("open", ""), None),
         // A key no row presses, the power key above all, is no ask of a
         // row's: power is set, as on or standby.
         (press("power"), None),
@@ -152,6 +169,11 @@ fn a_device_of_another_kind_or_a_power_word_unknown_is_refused_before_anything_i
     );
     refused(
         &set("power", "on"),
+        "no-device",
+        &format!("net knows no TV {THERMOSTAT}"),
+    );
+    refused(
+        &json!({"ask": "home", "do": "open", "device": THERMOSTAT, "app": "3201907018807"}),
         "no-device",
         &format!("net knows no TV {THERMOSTAT}"),
     );

@@ -3186,7 +3186,6 @@ where
     // Before a link takes a room's asks, so one that links while the
     // person's stop of agents' starts stands is stopped as it links.
     shared.machines_watched();
-    let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases, eases_onto)));
     let resting = rests.map(|pace| tokio::spawn(shared.clone().rest_links(pace)));
     // Only where it serves workers, whose sessions reach the mesh's
     // messages through it: elsewhere the harness's own sweep tidies
@@ -3214,11 +3213,12 @@ where
     // for that, so none lists a part of them, or misses one the read
     // held without telling ([`before_read`]). The first judgement is
     // waited for, though off the node's thread, as no client is taken
-    // before it.
+    // before it, nor a look to ease begun, which would name no session.
     let first = shared.clone();
     tokio::task::spawn_blocking(move || first.read_sessions())
         .await
         .map_err(io::Error::other)?;
+    let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases, eases_onto)));
     let unread = shared.read_messages_apart();
     // Clients are taken in a task of their own, never by a step of this
     // loop, so a step that waits keeps none in the socket's backlog; one
@@ -18823,8 +18823,8 @@ impl<S: Store> Shared<S> {
         if self.starts.stopped() {
             return Err(format!(
                 "the person stopped agents starting sessions, or whether they did can't be \
-                 told, and the start that carries {address} on is {}'s as an agent, so it \
-                 isn't carried and still runs here",
+                 told, and the start that carries {address} on is {0}'s as an agent, so it \
+                 isn't carried and still runs on {0}",
                 self.machine
             ));
         }
@@ -19084,19 +19084,6 @@ impl<S: Store> Shared<S> {
                 self.machine
             )
         })
-    }
-
-    /// The carries kept here within a day of `now`, or why they can't be
-    /// read.
-    async fn carried_lately(&self, now: jiff::Timestamp) -> Result<Vec<kept::Kept>, String> {
-        let carries = self.carries.clone();
-        tokio::task::spawn_blocking(move || kept::read(&carries, now - ease::PIN))
-            .await
-            .map_err(|error| error.to_string())
-            .and_then(|read| read.map_err(|error| error.to_string()))
-            .map_err(|error| {
-                format!("the carries kept here can't be read ({error}), so what moved lately can't be told")
-            })
     }
 
     /// The fence each of `here` runs in, as a carry would judge it, so a
@@ -20117,7 +20104,12 @@ impl<S: Store> Shared<S> {
             .iter()
             .filter(|one| one.machine == self.machine && stands(one))
             .find(|one| easing::id(one) == session)
-            .ok_or_else(|| format!("{session} no longer runs here, so it isn't carried"))?;
+            .ok_or_else(|| {
+                format!(
+                    "{session} no longer runs on {}, so it isn't carried",
+                    self.machine
+                )
+            })?;
         let said = serde_json::json!({
             "act": "ordered-carry", "to": chosen.to, "why": chosen.why,
         });
@@ -36861,7 +36853,7 @@ esac
             (
                 &["remote"][..],
                 chose("s-gone", "tern"),
-                "s-gone no longer runs here, so it isn't carried",
+                "s-gone no longer runs on skiff, so it isn't carried",
             ),
         ] {
             let socket = dir
@@ -38976,7 +38968,7 @@ esac
         fs::create_dir_all(socket.with_file_name("carries.jsonl")).expect("no file may be here");
         let why = shared.eases_after(&eases, now).await.expect_err("unread");
         assert!(
-            why.starts_with("the carries kept here can't be read ("),
+            why.starts_with("the carries kept on skiff can't be read ("),
             "the carries first: {why}"
         );
     }
