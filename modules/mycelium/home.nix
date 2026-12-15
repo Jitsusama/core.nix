@@ -1413,7 +1413,7 @@ in
         Install.WantedBy = [ "timers.target" ];
       };
       # Each hour too, how many of them the work needed, told to the same
-      # groups and shown as a notice where more than that took work
+      # groups and shown as a notice where more than that were up
       # (tells/unneeded.sh). It reads a file and sends a line as the first
       # does, so it is stopped at a minute the same way.
       systemd.user.services.${tells.unneeded.unit} = {

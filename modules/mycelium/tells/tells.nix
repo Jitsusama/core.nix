@@ -13,7 +13,7 @@
 # That figure alone let fifty machines stand where the work filled ten:
 # it said how little was used and never how many would do, so it was read
 # past. A second unit works out each hour how many the work needed and,
-# where more than that took work, tells the same groups and Joel himself,
+# where more than that were up, tells the same groups and Joel himself,
 # in a notice (unneeded.sh).
 {
   config,
@@ -70,11 +70,15 @@ in
 
         The same machine works out each hour, from the last two hours'
         readings, how many of those machines the work needed: what its
-        busiest minute's cores and its sessions would fill, and two
-        beside. Where more than two past that took work it tells these
-        groups so in a line, and Joel in a notice on this machine, once
-        and again each day it lasts; with spend-watch here, the line says
-        what all that is rented costs.
+        busiest minute's busy cores and the sessions held on average
+        would fill, and two beside, a machine that said no cores counted
+        as needed. Where more than two past that were up it tells these
+        groups so in a line, and Joel in a notice on this machine, each
+        once a day while it lasts; with spend-watch here, and its rate
+        seen inside the hour, the line says what all that is rented
+        costs, which the notice leaves out. It tells of machines and
+        stops none. Readings that stopped fail the unit; a machine not
+        long up says so and judges nothing.
       '';
     };
     tellsPaidAs = lib.mkOption {
@@ -108,7 +112,7 @@ in
     else
       null;
 
-  # The unit and timer that tell when more machines took work than the
+  # The unit and timer that tell when more machines were up than the
   # work needed, named apart from every realm as the first is, and its
   # words: the script, the program, the one that shows a notice, then the
   # realm, the sender and each group. Null where nothing is told.

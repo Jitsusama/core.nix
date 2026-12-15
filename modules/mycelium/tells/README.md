@@ -10,7 +10,7 @@ session's turn is in the path.
 | `tells.nix`   | the options, and each unit's name and words                |
 | `paid.sh`     | the hour's line: how many there were and how busy          |
 | `unneeded.sh` | how many the work needed, told with a notice where more    |
-|               | than that took work                                        |
+|               | than that were up                                          |
 
 `../home.nix` imports `tells.nix` and makes the units and their timers;
 `../tests/` holds each script to its cases.

@@ -988,7 +988,7 @@ onLinux {
 
   # How many machines the work needed is worked out from two hours'
   # readings, and told, with a notice, only where more than two past it
-  # took work, once and then daily (tells/unneeded.sh). The script the
+  # were up, each once a day (tells/unneeded.sh). The script the
   # unit runs is held to each case in tests/tells-unneeded.sh, with a
   # stand-in mycelium and notify-send.
   mycelium-tells-unneeded-judges-then-tells =
@@ -1559,7 +1559,7 @@ onLinux {
         && !(bothLinux ? tells-paid-machines)
         && !(bothOn.systemd.user.timers ? tells-paid-machines)
         # The same machine tells the same groups, the same way, when more
-        # of them took work than the work needed.
+        # of them were up than the work needed.
         && (
           let
             unneeded = lib.splitString " " tellingUnneeded;
@@ -1574,6 +1574,8 @@ onLinux {
           && its.TimeoutStartSec == "1min"
         )
         && telling.systemd.user.timers.tells-unneeded-machines.Timer.OnCalendar == "hourly"
+        && !(telling.systemd.user.timers.tells-unneeded-machines.Timer ? Persistent)
+        && telling.systemd.user.timers.tells-unneeded-machines.Install.WantedBy == [ "timers.target" ]
         && !(bothLinux ? tells-unneeded-machines)
         && !(bothOn.systemd.user.timers ? tells-unneeded-machines)
         && !((linux named).systemd.user.services ? tells-unneeded-machines)
