@@ -15,8 +15,11 @@
  * would, their names between commas: a shell that starts the slice as
  * a service holds more than the service is given, and a key it holds
  * under a name it doesn't pass would pass here and be refused there.
- * A refusal so asked says it was, since the soak's own words name
- * every place a key may lie, the ones not passed among them. The
+ * A refusal so asked says it was, where the whole shell would have
+ * passed: the soak's own words name every place a key may lie, the
+ * ones not passed among them. One the whole shell is refused too,
+ * as where the machine names no base, is said as it is, since moving
+ * a key mends none of it. The
  * stand-in is asked of the whole shell either way: a stand-in it
  * holds is a slip to mend before anything real is started from it.
  */
@@ -57,6 +60,11 @@ try {
 		upstreamOf("asked-only", env, ownConfig);
 	} catch (error) {
 		if (word === undefined) throw error;
+		try {
+			upstreamOf("asked-only", process.env, ownConfig);
+		} catch {
+			throw error;
+		}
 		throw new Error(`${saidBy(error)} ${ASKED_OF_PASSED}`);
 	}
 } catch (error) {
