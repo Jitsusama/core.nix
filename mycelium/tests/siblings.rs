@@ -1,16 +1,16 @@
-//! Two rooms linked to each other with no home between them: each
+//! Two workers linked to each other with no home between them: each
 //! tells the other every session it holds, whole only those that work
 //! with one of the other's and of those the first sixty-four, the
 //! rest as who they are alone, and keeps as many of the other's,
-//! so a seat past a room's first sixty-four is one a sibling's
+//! so a session past a worker's first sixty-four is one a sibling's
 //! sessions can write to; and says to each end which machines tell it
 //! their sessions themselves, so home tells it no stub of one. And
-//! which of them a room says it asks nothing of how a take went: one
+//! which of them a worker says it asks nothing of how a take went: one
 //! whose key was pinned from a way passed on, never one a hand pinned.
-//! And which of them a room says keeps copies of quests: one whose
+//! And which of them a worker says keeps copies of quests: one whose
 //! line says so in its own words, never a way's. And whose node a
-//! room hears under its machine's name over a way's key: one whose
-//! way the machine that made the room passed on, as its line says.
+//! worker hears under its machine's name over a way's key: one whose
+//! way the machine that made the worker passed on, as its line says.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -31,7 +31,7 @@ mod process;
 /// waited for.
 const PATIENCE: Duration = Duration::from_secs(30);
 
-/// How many sessions a room holds here: more than the sixty-four one
+/// How many sessions a worker holds here: more than the sixty-four one
 /// worker told another before.
 const SESSIONS: usize = 70;
 
@@ -145,7 +145,7 @@ impl Far {
 
     /// Says a session of `machine`'s own, which works where each of
     /// the node's does, so the node tells it whole those it would: a
-    /// room beside reads whole only what works with one of its own.
+    /// worker beside reads whole only what works with one of its own.
     fn works_beside(&mut self, machine: &str) {
         self.say(&json!({"Presence": {
             "session": session(machine, 1),
@@ -606,7 +606,7 @@ const AS_ITS_NODES: &str = "the name its own node speaks as";
 const WAITS: &str = "which holds no presence through it";
 
 /// Lays in `home`, before its node serves, the record that `maker`
-/// made its machine, as a room's is laid as it is made.
+/// made its machine, as a worker's is laid as it is made.
 fn made_by(home: &Path, maker: &str) -> PathBuf {
     let state = home.join("s").join("mycelium");
     fs::create_dir_all(&state).expect("its state folder is made");
@@ -711,7 +711,7 @@ fn a_way_said_passed_on_where_no_maker_is_kept_holds_no_node_to_its_name() {
     );
 }
 
-// Nor where the record was kept on an end's first word, which a room
+// Nor where the record was kept on an end's first word, which a worker
 // beside this one may say before its maker does: its mark stands
 // beside it, and such a record is as good as none for what the word
 // buys.

@@ -1,4 +1,4 @@
-//! What a session on a room reads of its realm's networks, as its own
+//! What a session on a worker reads of its realm's networks, as its own
 //! process with no node's socket to open: `mycelium networks` asked of
 //! the worker socket its node named to it, as `mycelium cells` is,
 //! since the networks are drawn of the cells and nothing more.
