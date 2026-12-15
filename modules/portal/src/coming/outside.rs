@@ -10,8 +10,11 @@
 //! row says before one, and goes on waiting. No window is there to
 //! journal it as a note, so what it tells holds what it said.
 
+use std::sync::mpsc::Receiver;
+
 use super::{Said, Wait};
 use crate::door::{Code, MARK, Outside, PATIENCE, Refusal, TOO_LATE};
+use crate::window::Told;
 
 impl Wait {
     /// Does with a show what [`Wait::hears`] does, and hands on
@@ -52,6 +55,17 @@ pub(super) fn heard(asked: Outside, says: &mut impl FnMut(&str), tells: &impl Fn
     // A caller that has given up is told nothing.
     let _ = line.answer.send(came);
     tells(Said::Line { by: line.by, said });
+}
+
+/// Does what callers asked from outside so far, while the wait
+/// has no watch to hear: its node isn't answering, so nothing
+/// else is told to its thread yet, and anything else is let go.
+pub(super) fn so_far(told: &Receiver<Told>, says: &mut impl FnMut(&str), tells: &impl Fn(Said)) {
+    while let Ok(heard) = told.try_recv() {
+        if let Told::Outside(asked) = heard {
+            self::heard(asked, says, tells);
+        }
+    }
 }
 
 #[cfg(test)]
