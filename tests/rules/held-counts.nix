@@ -410,9 +410,6 @@
 # what that daemon's clock could bring in the frozen turns' seconds, which
 # only a desktop with the real daemon under a held arrow shows: VM tests'
 # lines rose by 15, and what is held by as many, to 49125.
-# The home page is served beside the network page, which only the sites'
-# server on a booted machine shows; the network page's test of being
-# served takes each page as a case, so VM tests' lines rose by 1, to 49126.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -429,11 +426,11 @@
   held = {
     duplicated-lines = 37748;
     suppressions = 671;
-    vm-test-lines = 49126;
+    vm-test-lines = 49125;
   };
   setOn = {
     duplicated-lines = "2026-12-14";
     suppressions = "2026-12-13";
-    vm-test-lines = "2026-12-15";
+    vm-test-lines = "2026-12-14";
   };
 }
