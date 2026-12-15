@@ -2960,27 +2960,67 @@ QtObject {
                 "the listing of what is held here failed, ending 77",
                 "the listing of what is held here failed, ending 1",
                 "the listing of what is held here failed, ending -1", "", ""]);
-        // Which of a program's end and its stream's close Quickshell
+        // Which of a program's end and its streams' closes Quickshell
         // says first is not promised, and a case that runs a program
-        // sees only the order it happens to give. Each order is fed
-        // here, with nothing printed and an end as done among them, the
-        // answer a node that is well gives most (a council, 2026-12-15).
-        expect("an ask's program is told once what it printed and how it ended are both known",
-            [[null, null], ["held", null], [null, 77], ["", null], [null, 0], ["", 0],
-                ["held", 77], ["", -1], ["held", 0]]
-                .map(([printed, ended]) => HeldListing.settled(printed, ended)),
-            [null, null, null, null, null, { printed: "", ended: 0 },
-                { printed: "held", ended: 77 }, { printed: "", ended: -1 },
-                { printed: "held", ended: 0 }]);
+        // sees only the order it happens to give. The halves are fed
+        // here in each order, with nothing printed and an end as done
+        // among them, the answer a node that is well gives most, then
+        // with one unsaid, each said twice, and one of no name.
+        const joined = fed => {
+            const told = [];
+            const half = HeldListing.joiner((printed, ended, said) =>
+                told.push([printed, ended, said]));
+            fed.forEach(([name, value]) => half(name, value));
+            return told;
+        };
+        expect("an ask's program is told once, when the last of what it printed, how it ended "
+            + "and what it wrote of its failing is known, whichever comes first",
+            [[["printed", ""], ["ended", 0], ["said", ""]],
+                [["said", ""], ["ended", 0], ["printed", ""]],
+                [["ended", 77], ["said", "why"], ["printed", "held"]],
+                [["printed", "held"], ["said", "why"]], [["ended", 0], ["printed", ""]],
+                [["printed", "a"], ["printed", "b"], ["ended", 0], ["ended", 1], ["said", ""],
+                    ["said", "late"]],
+                [["other", 1], ["printed", ""], ["ended", -1], ["said", ""]]].map(joined),
+            [[["", 0, ""]], [["", 0, ""]], [["held", 77, "why"]], [], [], [["a", 0, ""]],
+                [["", -1, ""]]]);
         // A listing that couldn't be run at all prints nothing and says
         // no end. Read by its words it tells that nothing is held, which
         // is right before a begin and wrong where a hold named once is
-        // looked for: there only an end said as done is believed.
-        expect("a listing says a hold is held no more only where its program ended as done",
+        // looked for: there only one that ran and ended as done is
+        // read, by its shape, an end with no words refused as well.
+        expect("a listing ran and ended as done only where it printed words and said the end 0",
             [["", 0], ["held", 0], ["", undefined], ["held", undefined], [null, 0], ["", 77],
-                ["", -1], [null, undefined]]
-                .map(([listed, ended]) => HeldListing.whole(listed, ended)),
-            [true, true, false, false, false, false, false, false]);
+                ["", -1], [null, undefined], [undefined, 0]]
+                .map(([listed, ended]) => HeldListing.ran(listed, ended)),
+            [true, true, false, false, false, false, false, false, false]);
+        expect("a listing's holds are read by each one's own id, a line that is no record "
+            + "of a hold naming none",
+            [HeldListing.ids(["{\"id\":\"h-1\",\"command\":[\"pi\",\"--session\",\"s-9\"]}",
+                "no record", "{\"id\":7}", "null", "{\"id\":\"h-2\"}"].join("\n")),
+                HeldListing.ids(""), HeldListing.ids(null)],
+            [["h-1", "h-2"], [], []]);
+        expect("the node is asked of one hold by its id",
+            HeldListing.oneAsked("harbour", "h-1"),
+            ["mycelium", "--realm", "harbour", "holds", "h-1"]);
+        // The node's word of a hold its listing passed over is the
+        // same as of one never held, so only its word of how one ended
+        // says it ended, and of that hold alone.
+        expect("the node says a hold ended only by its word of how that hold ended",
+            ["mycelium: nothing is held as h-1: it exited 1 at 2026-12-01T19:00:01Z, showing "
+                + "nothing\n",
+                "mycelium: nothing is held as h-1: it ended, but how can't be read: denied\n",
+                "a warning\nmycelium: nothing is held as h-1: it was killed by signal 9 at "
+                    + "2026-12-01T19:00:01Z, showing nothing\n",
+                "mycelium: nothing is held as h-1; `mycelium holds` lists what is\n",
+                "mycelium: nothing is held as h-12: it exited 0 at 2026-12-01T19:00:01Z\n",
+                "", null, undefined].map(said => HeldListing.endedSaid(said, "h-1")),
+            [true, true, true, false, false, false, false, false]);
+        expect("one begun with no window is looked for only while the mark it was begun "
+            + "under stands",
+            HeldListing.unmarked({ kept: { mark: 5 }, gone: { mark: 5 }, anew: { mark: 5 },
+                never: {}, since: {} }, { kept: 5, anew: 6, since: 7 }),
+            ["gone", "anew", "since"]);
         expect("the node's answer to a start says what it began, that it stands, or why not",
             [{ Ok: { Started: { machine: "skiff", held: "h-9", attach: [] } } },
                 { Err: "s-1 is held on skiff already, so it isn't reopened" },
