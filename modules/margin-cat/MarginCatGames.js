@@ -133,6 +133,19 @@ function threadFrom(within, dir) {
     return dir > 0 ? within.right : within.left;
 }
 
+// Where the thread of a `yarn` (a frame's) lies across its room, in pixels from the room's
+// left edge as the screen `snap`s each to its own pixels: from its `x`, `width` on, between
+// the edge it's held at and under the ball's middle, the ball `size` across; and whether it's
+// held at the right (`fromRight`), where its squares are laid from. Behind its edge still,
+// the ball has none of it lying in the room.
+function threadLaid(yarn, size, snap) {
+    const left = snap(yarn.within.left);
+    const held = snap(yarn.thread) - left;
+    const paysOut = snap(yarn.x) + size / 2 - left;
+    return { x: Math.min(held, paysOut), width: Math.abs(held - paysOut),
+        fromRight: held > paysOut };
+}
+
 // How long the yarn takes to roll `cells`, slowing as it goes: `least`, or
 // longer where that would set it off faster than FASTEST.
 function rolls(cells, least) {
@@ -143,7 +156,7 @@ function rolls(cells, least) {
 // the screen's `across` and `height`, what it `keeps` off (room), its
 // art's `cell`, its `wide` and `tall`, how
 // long it thinks (`pause`) and the theme's `slowdown`, as a walk takes them
-// (MarginCatPaths.js). `kind` is "hop", a cell straight up from a crouch,
+// (MarginCatPaths.js). `kind` is "hop", three cells straight up from a crouch,
 // landing crouched where it sat; "pounce", a leap at nothing it's sure of;
 // or "yarn". It plays toward the more room, and is null where there's too
 // little for it, so the scene moves on. It ends where it lands, facing the
@@ -390,8 +403,11 @@ function wound(playing, upTo) {
 // turned to (wound), never mirrored, since its light stays where the lamp is, and says how
 // far it's `turn`ed and where its `thread` is held. Any other is in its `still` drawing
 // lying, facing the way it last went, and in its `moving` ones by turns going, a drawing a
-// stretch; one that `flies` is lifted so many cells off the ground between where it sets
-// off and where it comes down, quickly up and quickly down, in whole cells.
+// stretch, or each about `beats` ms where it says so, a flight a whole number of times
+// through them, so its first is never the one it rested in; one that `flies` is lifted so
+// many cells off the ground between where it sets off and where it comes down, quickly up
+// and quickly down, in whole cells, and stays up at the end of a track it's `aloft` at, the
+// end behind its room's edge, so it flies in and off rather than along the ground.
 function frame(playing, t) {
     const now = Ways.frame(playing, t);
     const yarn = playing.yarn;
@@ -418,10 +434,16 @@ function frame(playing, t) {
     const x = Posed.onCells(along, track.from, track.to, c);
     const way = Math.sign(track.to - track.from);
     const turns = stretches(Math.abs(x - track.from), stretch(track, beat, c));
+    const up = track.aloft === "from" ? Math.max(p, 0.5)
+        : track.aloft === "to" ? Math.min(p, 0.5) : p;
     const lift = way !== 0 && drawn.flies
-        ? Math.round(drawn.flies * (1 - (2 * p - 1) ** 4)) * c : 0;
+        ? Math.round(drawn.flies * (1 - (2 * up - 1) ** 4)) * c : 0;
+    const each = drawn.beats ? drawn.beats * drawn.moving.length : 0;
+    const through = each ? Math.max(1, Math.round((beat.ends - beat.begins) / each)) : 0;
+    const shown = each ? Math.floor(Math.min(p, 1 - 1e-9) * through * drawn.moving.length)
+        : turns;
     const looks = many ? turned(wound(playing, at) - way * turns)
-        : { pose: way !== 0 ? drawn.moving[turns % drawn.moving.length] : drawn.still,
+        : { pose: way !== 0 ? drawn.moving[shown % drawn.moving.length] : drawn.still,
             facing: way !== 0 ? way : track.facing };
     return Object.assign(now, { yarn: Object.assign(
         { x, y: playing.from.y - lift, within: yarn.within }, looks) });

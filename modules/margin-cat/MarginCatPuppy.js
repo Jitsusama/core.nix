@@ -94,7 +94,7 @@ function visit(at) {
     Ways.holds(way, "notices", NOTICES);
     Ways.holds(way, "eyes", BOWS + (at.pause ?? 0));
     Ways.holds(way, "crouches", Games.HOP.crouches);
-    Ways.leap(way, at.seat, 1, "hops");
+    Ways.leap(way, at.seat, Games.HOP.rises, "hops");
     Ways.holds(way, "lands", Games.HOP.lands);
     Ways.holds(way, "looks", Games.LOOKS);
     Ways.holds(way, "watches", trots.ms);
