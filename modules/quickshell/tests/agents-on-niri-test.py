@@ -8996,7 +8996,7 @@ def test_let_them_start_under_healths_starts_asks_the_daemon_at_his_own_return(
     runs the shell under no unit, so here it refuses: the row is taken back, saying only
     that it couldn't, the daemon's journal says why, and the stop stands. That a proved
     shell's ask lifts it is held where a machine runs the shell as its unit, in the
-    opens-and-sets desktop test.
+    reopens-under-orchestrators desktop test.
     """
     assert starts_asked("stop"), "the node took his stop and says starts aren't stopped"
     try:
