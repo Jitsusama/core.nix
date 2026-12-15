@@ -47,7 +47,9 @@ it("opens a device in place to its controls, its facts and its entry on the netw
   holds(html, 'class="node place thermostat heating open deepest"');
   holds(html, "<dt>Humidity</dt><dd>47\u00a0%</dd>");
   holds(html, "<dt>Kitchen</dt><dd>22.4\u00a0\u00b0C, someone there</dd>");
-  holds(html, '<dt>Read</dt><dd>from the thermostat itself, <span class="age"');
+  // When it was read its row says, once.
+  holds(html, "<dt>Read</dt><dd>from the thermostat itself</dd>");
+  holds(html, 'class="node control"');
   holds(html, 'href="../network/#device=hall" data-way="n"');
 });
 

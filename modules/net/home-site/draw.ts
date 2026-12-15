@@ -85,7 +85,9 @@ function controlNode(each: Control, shown: Shown): string {
     {
       id: each.id,
       level: 2,
-      classes: `control ${each.kind}`,
+      // Every control wears the one class, so two of them saying alike, as
+      // the two set points' range does, read as two of a kind.
+      classes: "control",
       cells: `<span class="g">${control(each.kind)}</span><span class="what">${escaped(each.name)}</span><span class="says">${standing}</span><span class="num">${escaped(each.takes)}</span>`,
       inside: () => each.values.map((value) => valueNode(value, shown)).join(""),
     },
@@ -112,26 +114,28 @@ function sensorFact(sensor: Sensor): Fact {
   return [sensor.name, `${escaped(warm)}${there}`];
 }
 
-/** Who read what a device says and when, the one fact every device in the house ends with. */
-function readFact(place: Place, now: number): Fact | undefined {
+/**
+ * Who read what a device says, the one fact every device in the house ends with; when, its
+ * row says above, so a window says it once.
+ */
+function readFact(place: Place): Fact | undefined {
   const by = place.is.kind === "thermostat" ? "the thermostat itself" : "the TV itself";
-  const { readAt } = place.is;
-  return readAt === undefined ? undefined : ["Read", `from ${by}, ${age(readAt, now)}`];
+  return place.is.readAt === undefined ? undefined : ["Read", `from ${by}`];
 }
 
 /** What a device says under its controls. */
-function placeFacts(place: Place, now: number): string {
+function placeFacts(place: Place): string {
   const { is } = place;
   const address = place.addresses[0];
   const at: Fact | undefined = address === undefined ? undefined : ["Address", code(address)];
   if (is.kind === "thermostat") {
     const humidity: Fact | undefined =
       is.humidity === undefined ? undefined : ["Humidity", `${Math.round(is.humidity)}\u00a0%`];
-    return facts([humidity, ...is.sensors.map(sensorFact), at, readFact(place, now)]);
+    return facts([humidity, ...is.sensors.map(sensorFact), at, readFact(place)]);
   }
   const apps: Fact | undefined =
     is.apps.length === 0 ? undefined : ["Apps", `${is.apps.length} it has`];
-  return facts([apps, at, readFact(place, now)]);
+  return facts([apps, at, readFact(place)]);
 }
 
 /** The way from a device to its entry on the network page, wearing its key. */
@@ -155,7 +159,7 @@ function placeNode(place: Place, drawing: Drawing): string {
         controlsOf(drawing.house, place)
           .map((each) => controlNode(each, drawing.shown))
           .join("") +
-        placeFacts(place, drawing.now) +
+        placeFacts(place) +
         ways(drawing.house, place),
     },
     drawing.shown,
