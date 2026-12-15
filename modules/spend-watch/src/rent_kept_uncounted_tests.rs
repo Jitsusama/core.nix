@@ -2,6 +2,7 @@
 //! them, and the day's and the month's figure said as a floor over
 //! them.
 
+use super::said_tests::stamped_ahead;
 use super::tests::{NOW, add, line, renting_at};
 use super::*;
 use crate::rent::tests::{machine, sample};
@@ -22,14 +23,22 @@ fn listed(minutes: f64) -> String {
 /// Rent as a pass `now` minutes after [`FIRST`] says it, of samples
 /// read at each of `minutes`, as the collection writes it.
 fn said_at(minutes: &[f64], now: f64) -> Value {
+    said_in(&Zone::utc(), minutes, now, |_| ())
+}
+
+/// The same in `zone`, said by a second pass at the same instant,
+/// after `other_hands` have had the history the first one left.
+fn said_in(zone: &Zone, minutes: &[f64], now: f64, other_hands: impl Fn(&History)) -> Value {
     let dir = tempfile::tempdir().expect("a folder is made");
     let renting = renting_at(&dir.path().join("samples.jsonl"));
-    let (history, zone) = (History::memory(), Zone::utc());
+    let history = History::memory();
     for minutes in minutes {
         add(&renting.samples, listed(*minutes).as_bytes());
     }
     let now = FIRST + now * 60.0;
-    let rent = pass(&history, Some(&renting), &zone, now).expect("rent is said");
+    pass(&history, Some(&renting), zone, now).expect("rent is said");
+    other_hands(&history);
+    let rent = pass(&history, Some(&renting), zone, now).expect("rent is said again");
     serde_json::to_value(&rent).expect("rent is JSON")
 }
 
@@ -221,6 +230,103 @@ fn a_gap_yesterday_leaves_today_whole_and_the_month_a_floor() {
              count nothing."
         ],
         "the month's minutes weren't noted alone, in minutes"
+    );
+}
+
+// An hour that holds more seconds than it has, as after a file read
+// again from its start or a clock put back, said the minutes of
+// another hour counted: summed over the whole span, its surplus paid
+// for a gap elsewhere and a short figure read whole. Each hour is
+// asked alone, counts no more than it has, and the hours that hold
+// too many are said (round 000529, F20, F27, F4, F18).
+#[test]
+fn an_hour_that_holds_too_many_seconds_pays_for_no_other_hour_s_gap() {
+    let four_times = |history: &History| {
+        let all = "UPDATE rent_seen SET seconds = seconds * 4";
+        history.db.execute(all, []).expect("the seconds are kept");
+    };
+    let rent = said_in(
+        &Zone::utc(),
+        &[-10.0, 40.0, 140.0, 146.0],
+        150.0,
+        four_times,
+    );
+    assert_eq!(
+        floors(&rent),
+        (
+            "about $2.68+",
+            "about $2.68+",
+            &json!({"today": 62, "month": 62})
+        ),
+        "seconds counted four times over in the day's first hour paid for the hour after \
+         it, which holds none: the day read whole, or not short by that hour and the two \
+         minutes left of its last"
+    );
+    let notes = rent["notes"].as_array().map_or(&[][..], Vec::as_slice);
+    let over: Vec<&str> = notes.iter().filter_map(Value::as_str).collect();
+    let over: Vec<&str> = over
+        .into_iter()
+        .filter(|note| note.contains("more seconds"))
+        .collect();
+    assert_eq!(
+        over,
+        [
+            "Hours kept that hold more seconds than an hour has, whose rent may be counted \
+          more than once: 1."
+        ],
+        "an hour holding more seconds than it has wasn't said, once, by how many there are"
+    );
+    let whole = said_at(&[-10.0, 40.0, 140.0, 146.0], 150.0);
+    let whole = whole["notes"].as_array().map_or(&[][..], Vec::as_slice);
+    assert!(
+        !whole
+            .iter()
+            .filter_map(Value::as_str)
+            .any(|note| note.contains("more seconds")),
+        "hours that hold no more seconds than they have were said to: {whole:?}"
+    );
+}
+
+// The day's figure sums whole clock hours, so where local midnight
+// lies inside one (India's is half past) it begins at that hour's
+// start. Measured from midnight while the seconds were summed from
+// the hour's start, the half hour before midnight paid for a gap
+// after it: 25 minutes counted before midnight hid 25 of the 65 that
+// the figure's own span leaves out (round 000529, F2, F15, F22, F30).
+#[test]
+fn a_day_begun_inside_a_clock_hour_is_measured_from_where_its_figure_begins() {
+    let zone = Zone::named("Asia/Kolkata").expect("the zone is known");
+    let read = [-360.0, -335.0, -270.0, -230.0, -190.0, -150.0, -110.0];
+    let rent = said_in(&zone, &read, -100.0, |_| ());
+    let (today, _, uncounted) = floors(&rent);
+    assert_eq!(
+        uncounted,
+        &json!({"today": 65, "month": 65}),
+        "a day that began at half past a clock hour wasn't measured from that hour's \
+         start, where its figure begins: the minutes counted before midnight hid a gap"
+    );
+    assert!(
+        today.ends_with('+'),
+        "a day with minutes uncounted said its figure whole: {today}"
+    );
+}
+
+// A last sample stamped ahead of the clock says nothing of now, so
+// nothing says how far the hours kept were counted: the figures are
+// a floor and the key is left out (round 000529, F16).
+#[test]
+fn hours_kept_under_a_last_sample_stamped_ahead_say_floors_and_no_minutes() {
+    let rent = said_in(
+        &Zone::utc(),
+        &[-10.0, 40.0, 90.0, 140.0],
+        150.0,
+        stamped_ahead,
+    );
+    assert_eq!(
+        floors(&rent),
+        ("about $8.17+", "about $8.17+", &Value::Null),
+        "hours kept under a last sample stamped ahead said their figures whole, or said \
+         how many minutes they left out"
     );
 }
 
