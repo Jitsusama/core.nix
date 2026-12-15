@@ -280,14 +280,18 @@ fn full(realm: &Realm, cell: &Cell) -> Option<Value> {
 }
 
 /// What a cell spent today, for its row's side to end with: how much,
-/// and spend-watch's own figure as the cell's drawer says it, at the
-/// lowest keep, so the money is the first to give way on a narrow row
-/// and how it stands the last. A row has no place kept for money: it
-/// says an amount only where its page's Today says one, read by the
+/// and spend-watch's own figure as the cell's page says its Today, at
+/// the lowest keep, so the money is the first to give way on a narrow
+/// row and how it stands the last. A row has no place kept for money:
+/// it says an amount only where its page's Today says one, read by the
 /// one function (`cell_spend.rs`), and ends with nothing wherever
 /// that says none, unread or nothing at all, and of a cell that ended.
 /// A session only the day's book names is said with no amount to order
-/// by, and the costliest lens orders it last.
+/// by, so the costliest lens lists it after every cell with one, and
+/// ahead of those of whom nothing is read. The cell's drawer reads its
+/// Spent Today from the day's book by a rule of its own
+/// (`inputs.rs`), which says an amount still over a file this takes
+/// as a day not read.
 pub fn spent(realm: &Realm, cell: &Cell) -> Option<(f64, Value)> {
     if cell.stands == Standing::Ended {
         return None;

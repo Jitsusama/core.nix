@@ -23,7 +23,9 @@ pub enum Span<'a> {
     /// in it tells a cell that spent none from one it never read.
     Unread,
     /// As the watch words it, with no words for a span under a cent,
-    /// and how much, which is nothing where only the day's book said it.
+    /// and how much, to order by: the amount the book that said the
+    /// words holds, so nothing where only the day's book said it, and
+    /// never under nothing, which is where a lens orders the unread.
     Said(&'a str, f64),
 }
 
@@ -43,15 +45,14 @@ pub fn span<'a>(inputs: &'a Inputs, session: &str, period: &str) -> Span<'a> {
         return Span::Unread;
     };
     let over = &watch["sessionsOver"][session][period];
-    let day = || {
-        watch["sessions"][session]
-            .as_str()
-            .filter(|_| period == "today")
-    };
-    let said = over["said"].as_str().or_else(day);
-    said.map_or(Span::Unread, |said| {
-        Span::Said(said, over["dollars"].as_f64().unwrap_or(0.0))
-    })
+    if let Some(said) = over["said"].as_str() {
+        return Span::Said(said, over["dollars"].as_f64().unwrap_or(0.0).max(0.0));
+    }
+    // The words and the amount come from one book: a span with an
+    // amount and no words orders nothing the day's book then says.
+    let day = watch["sessions"][session].as_str();
+    day.filter(|_| period == "today")
+        .map_or(Span::Unread, |said| Span::Said(said, 0.0))
 }
 
 #[cfg(test)]
@@ -91,6 +92,15 @@ mod tests {
             ),
             (Span::Said("$7.88", 0.0), Span::Unread),
             "a session only the day's book names says its day, of no amount, and no other span"
+        );
+        let wordless = contract::inputs_but(|realm| {
+            realm["spend"]["sessionsOver"]["s-tide01"]["today"] = json!({"dollars": 9999.0});
+            realm["spend"]["sessionsOver"]["s-kelp01"]["today"]["dollars"] = json!(-5.0);
+        });
+        assert_eq!(
+            (today(&wordless).0, span(&wordless, "s-kelp01", "today")),
+            (Span::Said("$7.88", 0.0), Span::Said("$3.00", 0.0)),
+            "an amount orders only the words its own book said, and never from under nothing"
         );
         let mut shared = contract::inputs();
         shared.sharing = true;

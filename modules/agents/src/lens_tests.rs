@@ -199,15 +199,22 @@ fn a_cell_past_four_fifths_of_its_context_says_how_full_first() {
     );
 }
 
+/// A cell's row's whole side in a place, so a case that says none
+/// holds every item of it and not only that no amount is among them.
+fn side(inputs: &crate::inputs::Inputs, place: &str, address: &str) -> Vec<Value> {
+    let made = contract::made_of(inputs, place, &[]);
+    let side = &made[&format!("row:{place}:cell:{address}")]["row"]["side"];
+    side.as_array().cloned().unwrap_or_default()
+}
+
+/// The items of a side that say money.
+fn amounts(side: &[Value]) -> Vec<Value> {
+    let money = |item: &&Value| item["said"].as_str().is_some_and(|said| said.contains('$'));
+    side.iter().filter(money).cloned().collect()
+}
+
 #[test]
 fn a_cells_row_ends_with_what_it_spent_today_where_spend_watch_says_so() {
-    // A row's whole side, so a case that says none holds every item of
-    // it and not only that no amount is among them.
-    let side = |inputs: &crate::inputs::Inputs, place: &str, address: &str| {
-        let made = contract::made_of(inputs, place, &[]);
-        let side = &made[&format!("row:{place}:cell:{address}")]["row"]["side"];
-        side.as_array().cloned().unwrap_or_default()
-    };
     let inputs = contract::inputs_but(|realm| {
         let over = &mut realm["spend"]["sessionsOver"];
         over["s-oldc01"] = over["s-tide01"].clone();
@@ -235,10 +242,6 @@ fn a_cells_row_ends_with_what_it_spent_today_where_spend_watch_says_so() {
             "none of a day under a cent, of one the watch says nothing of, or of one ended"
         );
     }
-    let amounts = |side: &[Value]| {
-        let money = |item: &&Value| item["said"].as_str().is_some_and(|said| said.contains('$'));
-        side.iter().filter(money).cloned().collect::<Vec<_>>()
-    };
     let costly = side(&inputs, "lens/costliest", "TIDE01");
     assert_eq!(
         (amounts(&costly), costly.last()),
@@ -273,23 +276,57 @@ fn a_cells_row_ends_with_what_it_spent_today_where_spend_watch_says_so() {
         side(&bare, &moving, "TIDE01"),
         "and no amount while the screen is shared"
     );
+}
+
+#[test]
+fn a_cells_row_says_an_amount_only_of_a_day_read_and_orders_by_the_book_that_said_it() {
+    let bare = contract::inputs_but(|realm| realm["spend"] = Value::Null);
+    let moving = crate::cells_place::lens(Standing::Moving);
     // A session only the day's book names says its day, as its page
     // does; a file with no cut by session read no day, whatever its
     // book of days holds, and the row ends with nothing, as its page
     // says unread.
     let days = contract::inputs_but(|realm| realm["spend"]["sessionsOver"] = json!({}));
     let spanless = contract::inputs_but(|realm| realm["spend"]["sessionsOver"] = Value::Null);
+    // A watch on hold that still names the session read no day either.
+    let held = contract::inputs_but(|realm| {
+        realm["spend"]["findings"] = json!([{"key": "held"}]);
+    });
     assert_eq!(
         (
             amounts(&side(&days, &moving, "TIDE01")),
-            side(&spanless, &moving, "TIDE01")
+            side(&spanless, &moving, "TIDE01"),
+            side(&held, &moving, "TIDE01")
         ),
         (
             vec![json!({"said": "$7.88", "keep": 1})],
+            side(&bare, &moving, "TIDE01"),
             side(&bare, &moving, "TIDE01")
         ),
         "by the day's own word where its spans don't name it, and no amount of a day \
-         the file didn't read"
+         the file didn't read or a hold's"
+    );
+    // One only the day's book names has no amount to order by: the
+    // costliest lens lists it, after every cell with one.
+    let named = contract::inputs_but(|realm| {
+        realm["spend"]["sessionsOver"]
+            .as_object_mut()
+            .expect("the realm's spans are a book")
+            .remove("s-tide01");
+    });
+    let listed = contract::made_of(&named, "lens/costliest", &[]);
+    let order = |address: &str| {
+        listed[&format!("row:lens/costliest:cell:{address}")]["row"]["order"].as_i64()
+    };
+    assert!(
+        order("KELP01") < order("TIDE01") && order("TIDE01") < order("CHAN01"),
+        "it follows the least amount said and leads those of whom nothing is read: {:?}",
+        [order("KELP01"), order("TIDE01"), order("CHAN01")]
+    );
+    assert_eq!(
+        amounts(&side(&named, "lens/costliest", "TIDE01")),
+        vec![json!({"said": "$7.88", "keep": 3})],
+        "and says its day's word there"
     );
 }
 

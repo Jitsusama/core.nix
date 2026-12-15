@@ -277,14 +277,18 @@ and its folder's name), the door finds no row of Code's.
   that went by a live one's address says neither. In a lens with a
   figure, the figure follows. Last of all, every cell's row says what
   it spent today, wherever it is listed or found, in spend-watch's
-  own figure as its drawer's Spent Today says it ("$7.88", `keep` 1,
-  the first to give way): none where spend-watch says none of it or
-  a day under a cent, none on an ended cell, and none while the
-  screen is shared. A row keeps no place for money: it says an
-  amount only where its page's Today says one, read by one function,
-  and ends with nothing where that says "none" or "…", so a file
-  with no cut by session says no amount on a row either. In the costliest lens that figure is the lens's
-  own, said once at `keep` 3. In the heaviest lens it follows what
+  own figure as its page's Today says it ("$7.88", `keep` 1, the
+  first to give way): none where spend-watch says none of it or a
+  day under a cent, none on an ended cell, and none while the screen
+  is shared. A row keeps no place for money: it says an amount only
+  where its page's Today says one, read by one function, and ends
+  with nothing where that says "none" or "…", so a file with no cut
+  by session, or a hold's, says no amount on a row either. Its
+  drawer's Spent Today reads the day's book by a rule of its own
+  still, and says an amount over such a file. In the costliest lens
+  that figure is the lens's own, said once at `keep` 3, and a cell
+  only the day's book names is listed after every cell with an
+  amount. In the heaviest lens it follows what
   the cell holds at `keep` 0: the memory before it is at 1 and the
   shell gives way the earlier of two alike, so one under it keeps the
   money the first to go. A cell page's headline, being its
