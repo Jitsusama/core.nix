@@ -10,14 +10,18 @@
  * compaction holds and whether the classifier fired; nothing is asked
  * of the selection itself, which need not be loaded.
  *
- * Where it did not fire, the line keeps the selection's own reason,
- * so a silence names its cause: on a machine with no credentials for
- * a classifier that reads "no Jev classifier has credentials".
+ * Where it did not fire, the line keeps the selection's own reason
+ * where it gave one, so a silence names its cause: on a machine with
+ * no credentials for a classifier that reads "no Jev classifier has
+ * credentials".
  *
  * It hurts nothing: the event is answered at once and with nothing,
- * so the compaction and whatever follows it wait on no file; no model
- * is called, no entry is written to the session and no message sent.
- * Whatever fails is dropped.
+ * so the compaction and whatever follows it wait on no file and no
+ * desktop; no model is called, no entry is written to the session and
+ * no message sent. Whatever fails is dropped. Only a session's end
+ * waits on what is still being kept, as the warmer's count does, so a
+ * process that goes just after a compaction leaves its line, and no
+ * silence marked with nobody told.
  */
 
 import type {
@@ -68,6 +72,11 @@ export function registerClassifierCount(pi: ExtensionAPI): ClassifierCount {
 		const row = judged(event.compactionEntry?.details, ctx);
 		if (row) keeping = keeping.then(() => countAndTell(row, ctx));
 		return undefined;
+	});
+	pi.on("session_shutdown", async (event) => {
+		// The process may be going, so this one is waited on. A reload
+		// leaves it running, and what is being kept lands all the same.
+		if (event.reason !== "reload") await keeping;
 	});
 
 	return { counted: () => keeping };

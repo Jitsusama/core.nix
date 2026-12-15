@@ -13,18 +13,28 @@
  * selection was asked. A compaction with none (pi's own summary where
  * the harness's stood down, or a pi without the selection) holds
  * nothing, since no classifier was due. The classifier fired where
- * the record names the one it had, or where the compaction quoted
- * something all the same, which only a classifier's earlier choice
- * allows. So a line with no firing is a compaction that quoted
- * nothing for want of a classifier.
+ * the record names the one it had. It did not where the record names
+ * none and the compaction quoted nothing: the line keeps the
+ * selection's reason where it gave one, and none where the selection
+ * had not learnt whether it has a classifier, since the count knows
+ * no more than that.
  *
- * One thing stands a compaction out of the count: quoting switched
- * off on purpose, by the excerpt budget at nothing or the classifier
- * setting at `off`. The selection tells the session nothing then
- * either; a zero nobody wanted otherwise is counted.
+ * Two things stand a compaction out of the count. One is quoting
+ * switched off on purpose, by the excerpt budget at nothing, which
+ * quotes nothing whatever the classifier, or by the classifier
+ * setting at `off`, which is how the selection is told none is
+ * wanted. The other is a compaction with no classifier that quoted
+ * something all the same: what an earlier classifier tagged stays on
+ * the session and is quoted at every later compaction, so it says
+ * nothing of a classifier now. Counted as fired it would hide one
+ * that was lost, and counted as not it would make the notice's
+ * "none of the words it dropped" untrue.
  *
  * Known wrong: a classifier that was found and whose every call then
- * failed counts as fired, since the record names it.
+ * failed counts as fired, since the record names it. A session still
+ * quoting an earlier classifier's tags is not counted, so on a
+ * machine that lost its classifier only the sessions begun since
+ * show it.
  */
 
 import { isRecord } from "../record.ts";
@@ -44,7 +54,7 @@ const QUOTING_OFF = "off";
 /** What a compaction comes to: whether the classifier fired, and why not. */
 export interface SelectionFiring {
 	readonly fired: number;
-	/** The selection's reason for having no classifier. */
+	/** The selection's reason for having no classifier, where it gave one. */
 	readonly why?: string;
 }
 
@@ -63,14 +73,8 @@ export function selectionFiring(
 	if (record.nothingQuoted === QUOTING_OFF) return undefined;
 	if (env[CLASSIFIER_SETTING]?.trim() === QUOTING_OFF) return undefined;
 	if (typeof record.label === "string") return { fired: 1 };
-	if (typeof record.chosen === "number" && record.chosen > 0) {
-		return { fired: 1 };
-	}
-	return {
-		fired: 0,
-		why:
-			typeof record.unavailable === "string"
-				? record.unavailable
-				: "no classifier was asked for before the compaction",
-	};
+	if (typeof record.chosen === "number" && record.chosen > 0) return undefined;
+	return typeof record.unavailable === "string"
+		? { fired: 0, why: record.unavailable }
+		: { fired: 0 };
 }

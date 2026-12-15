@@ -58,24 +58,32 @@ are; the commit gate's are not yet.
 - **The compaction classifier** (`classifier.ts`). Held: a compaction
   was applied whose entry carries the selection's record, so the
   selection was asked which of the dropped words to quote after the
-  summary. Fired: the record names the classifier the selection had,
-  or the compaction quoted something all the same, which only a
-  classifier's earlier choice allows. So a line that did not fire is
-  a compaction that quoted nothing for want of a classifier, and it
-  keeps the selection's own reason, as "no Jev classifier has
-  credentials".
+  summary. Fired: the record names the classifier the selection had.
+  Not fired: it names none and the compaction quoted nothing. Such a
+  line keeps the selection's own reason where it gave one, as "no Jev
+  classifier has credentials", and no reason where the selection had
+  not learnt whether it has a classifier.
 
   What holds nothing: a compaction with no record of the selection,
   which is pi's own summary where the harness's stood down, or a pi
   the selection is not loaded in; a compaction that failed or was
-  called off, which pi says with another event; and quoting switched
+  called off, which pi says with another event; a compaction with no
+  classifier that quoted something all the same; and quoting switched
   off on purpose, by `PI_COMPACTION_EXCERPT_TOKENS` at 0 or
   `PI_COMPACTION_CLASSIFIER` at `off`. That last is the one excuse
-  here, where the warmer has none: the selection's own notice to a
+  here, where the warmer has none: a budget of 0 quotes nothing
+  whatever the classifier, and the selection's own notice to a
   session names `off` as the way to say none is wanted.
 
+  A compaction with no classifier can still quote: what an earlier
+  classifier tagged stays on the session, and on the one it rolls
+  over to, and is quoted at every later compaction. That says nothing
+  of a classifier now, so it is neither a firing, which would hide a
+  classifier that was lost, nor a compaction that quoted nothing.
+
   Known wrong: a classifier that was found and whose every call then
-  failed counts as fired, since the record names it.
+  failed counts as fired, since the record names it. On a machine
+  that lost its classifier, only the sessions begun since show it.
 
 ## The File
 
@@ -143,8 +151,10 @@ not fire, until its silence has been raised, a read of the file
 besides, 11 milliseconds with the file near its bound, both off the
 turn's path; only a shutdown waits for them. A compaction that held
 costs the same append and read, begun as pi says the compaction was
-applied and waited on by nothing. A file that can't be written loses
-its line and breaks nothing.
+applied and waited on by nothing but a shutdown. The lines one
+session keeps are kept one after another, so a rest and a compaction
+counted in one moment never both move the file aside. A file that
+can't be written loses its line and breaks nothing.
 
 ## Files
 

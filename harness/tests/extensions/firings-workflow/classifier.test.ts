@@ -6,19 +6,21 @@
  * fault of 15 December 2026: no classifier with credentials.
  */
 
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakePi } from "../../support/fake-pi.ts";
 import { keptIn, scratchFolder } from "../../support/firings-scratch.ts";
 
-/** Each notice put on the desktop. */
+/** Each notice put on the desktop, and whether the desktop answers. */
 const raised: { title: string; body?: string }[] = [];
+const desktop = { answers: true };
 vi.mock("../../../lib/internal/away/notify.ts", async (original) => ({
 	...(await original<object>()),
-	notify: async (notice: { title: string; body?: string }) => {
+	notify: (notice: { title: string; body?: string }) => {
 		raised.push(notice);
-		return {};
+		return desktop.answers ? Promise.resolve({}) : new Promise(() => {});
 	},
 }));
 
@@ -28,7 +30,12 @@ const { default: firingsWorkflow } = await import(
 const { registerClassifierCount } = await import(
 	"../../../extensions/firings-workflow/classifier.ts"
 );
-const { firingsFolder } = await import("../../../lib/internal/firings/kept.ts");
+const { countAndTell } = await import(
+	"../../../extensions/firings-workflow/notice.ts"
+);
+const { firingsFolder, keepHeld } = await import(
+	"../../../lib/internal/firings/kept.ts"
+);
 const { silentMark } = await import("../../../lib/internal/firings/silence.ts");
 
 /** The selection's record where no classifier had credentials. */
@@ -39,7 +46,7 @@ const NONE = {
 	candidates: 0,
 	chosen: 0,
 	untagged: 41,
-	nothingQuoted: "no classifier tagged what was dropped",
+	nothingQuoted: "untagged",
 };
 
 /** The selection's record where a classifier chose. */
@@ -84,16 +91,36 @@ function session(id: string) {
 		ui: { notify: (text: string) => said.push(text) },
 		sessionManager: { getSessionId: () => id },
 	};
-	const compacts = async (selection?: unknown) => {
+	/** pi saying a compaction was applied, back as soon as it is answered. */
+	const applied = async (selection?: unknown) => {
 		const answers: unknown[] = [];
 		for (const handler of pi.recorded.handlers.get("session_compact") ?? []) {
 			answers.push(await handler(compacted(selection), ctx));
 		}
+		return answers;
+	};
+	/** A compaction applied, back once it is counted. */
+	const compacts = async (selection?: unknown) => {
+		const answers = await applied(selection);
 		await count.counted();
 		return answers;
 	};
-	return { pi, ctx, said, compacts };
+	/** pi saying the session ends. */
+	const ends = async (reason: string) => {
+		for (const handler of pi.recorded.handlers.get("session_shutdown") ?? []) {
+			await handler({ type: "session_shutdown", reason }, ctx);
+		}
+	};
+	return { pi, ctx, said, applied, compacts, ends };
 }
+
+/** A line of the machine's file, as some session kept it. */
+const line = (mechanism: string, fired: number, session = "earlier") => ({
+	at: "2026-12-15T11:00:00.000Z",
+	mechanism,
+	fired,
+	session,
+});
 
 /** The machine's file, a holding a line. */
 const kept = () => keptIn(firingsFolder());
@@ -105,6 +132,7 @@ beforeEach(() => {
 	vi.stubEnv("XDG_STATE_HOME", join(root(), "state"));
 	vi.stubEnv("PI_COMPACTION_CLASSIFIER", "");
 	raised.length = 0;
+	desktop.answers = true;
 });
 afterEach(() => {
 	vi.useRealTimers();
@@ -174,7 +202,7 @@ describe("counting a compaction", () => {
 	});
 
 	it("counts nothing where excerpts are switched off", async () => {
-		await session("no-budget").compacts({ ...CHOSE, nothingQuoted: "off" });
+		await session("no-budget").compacts({ budget: 0, nothingQuoted: "off" });
 
 		expect(kept()).toEqual([]);
 	});
@@ -185,17 +213,73 @@ describe("counting a compaction", () => {
 		expect(kept()).toEqual([]);
 	});
 
-	it("leaves the warmer's silence to the warmer's own lines", async () => {
-		for (const id of ["a", "b", "c"]) await session(id).compacts(NONE);
+	it("counts nothing where no classifier was had and an earlier one's choice was still quoted", async () => {
+		await session("old-tags").compacts({ ...NONE, candidates: 5, chosen: 2 });
+
+		expect(kept()).toEqual([]);
+	});
+
+	it("reads its silence from its own lines, whatever the warmer's say", async () => {
+		for (const fired of [0, 0, 1]) {
+			await keepHeld(firingsFolder(), line("warmer", fired));
+		}
+		const { compacts } = session("beside-the-warmer");
+
+		await compacts(NONE);
+		expect(raised, "after one compaction and the warmer's two").toEqual([]);
+		await compacts(NONE);
+		await compacts(NONE);
 
 		expect(
-			existsSync(silentMark(firingsFolder(), "warmer")),
-			"the warmer's mark",
-		).toBe(false);
+			raised.map((notice) => notice.title),
+			"after three, the warmer having fired",
+		).toEqual(["Compactions are quoting nothing of what they drop"]);
+	});
+
+	it("has kept a compaction a shutdown follows by the time the shutdown is over", async () => {
+		const { applied, ends } = session("going");
+
+		await applied(NONE);
+		await ends("quit");
+
+		expect(kept().map((row) => row.session)).toEqual(["going"]);
+	});
+
+	it("keeps both lines where a session counts two in one moment at the file's bound", async () => {
+		const ctx = session("at-the-bound").ctx as unknown as ExtensionContext;
+		await keepHeld(firingsFolder(), line("warmer", 1));
+		const file = join(firingsFolder(), "firings.jsonl");
+		writeFileSync(file, `${" ".repeat(1024 * 1024)}\n`, { flag: "a" });
+
+		await Promise.all([
+			countAndTell(line("warmer", 1, "at-the-bound"), ctx),
+			countAndTell(line("classifier", 1, "at-the-bound"), ctx),
+		]);
+
+		expect(kept().map((row) => row.mechanism)).toEqual([
+			"warmer",
+			"classifier",
+		]);
+		expect(
+			statSync(`${file}.1`).size,
+			"the size of what was moved aside",
+		).toBeGreaterThan(1024 * 1024);
 	});
 });
 
 describe("hurting nothing", () => {
+	it("answers pi before anything is kept, and without waiting on the desktop", async () => {
+		for (const id of ["a", "b"]) await session(id).compacts(NONE);
+		desktop.answers = false;
+		const { said, applied } = session("third");
+
+		expect(await applied(NONE)).toEqual([undefined]);
+		expect(kept(), "the file as pi is answered").toHaveLength(2);
+
+		await vi.waitFor(() => expect(said).toHaveLength(1));
+		expect(kept()).toHaveLength(3);
+	});
+
 	it("answers nothing to pi, writes no entry and sends no message", async () => {
 		const { pi, compacts } = session("quiet");
 

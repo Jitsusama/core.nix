@@ -19,6 +19,7 @@
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { sessionCell } from "../../lib/core/session/index.ts";
 import { type Notice, notify } from "../../lib/internal/away/notify.ts";
 import { firingsFolder, type Held } from "../../lib/internal/firings/kept.ts";
 import { WARMER } from "../../lib/internal/firings/rest.ts";
@@ -100,10 +101,34 @@ export async function raiseSilence(
 	return said || shown !== undefined;
 }
 
+/** The last line the session `id` set out to keep, once it is kept. */
+const keeping = (id: string) =>
+	sessionCell<Promise<void>>("agentic-harness.pi/firings-keeping", id);
+
 /**
- * Keep `row` in the machine's file and, where it completes a silence,
- * tell the person; a silence nobody could be told of is left for a
- * session that can. Never throws: the count is all that is lost.
+ * Run `keep` after whatever the session `id` is already keeping. A
+ * rest and a compaction can be counted in one moment, and two writers
+ * that both find the file past its bound would both move it aside,
+ * the second over what the first moved. Only the keeping is waited
+ * for, never the telling, which a desktop may hold.
+ */
+function inTurn<T>(id: string, keep: () => Promise<T>): Promise<T> {
+	const cell = keeping(id);
+	const kept = (cell.get() ?? Promise.resolve()).then(keep);
+	cell.set(
+		kept.then(
+			() => undefined,
+			() => undefined,
+		),
+	);
+	return kept;
+}
+
+/**
+ * Keep `row` in the machine's file, after whatever its session is
+ * already keeping, and, where it completes a silence, tell the
+ * person; a silence nobody could be told of is left for a session
+ * that can. Never throws: the count is all that is lost.
  */
 export async function countAndTell(
 	row: Held,
@@ -111,7 +136,7 @@ export async function countAndTell(
 ): Promise<void> {
 	try {
 		const folder = firingsFolder();
-		const silence = await countHeld(folder, row);
+		const silence = await inTurn(row.session, () => countHeld(folder, row));
 		if (!silence) return;
 		if (!(await raiseSilence(silence, ctx))) {
 			await silenceUntold(folder, silence.mechanism);
