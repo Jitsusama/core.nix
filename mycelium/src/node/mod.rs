@@ -3172,6 +3172,7 @@ where
         given,
         to_dial,
     );
+    carried::counted::say(&shared.carries);
     shared.lock().makers.dialling.extend(sent);
     let holdings = shared.lanes.clone();
     let seeing_fences = tokio::spawn(shared.clone().see_fences());

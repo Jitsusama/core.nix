@@ -25,8 +25,11 @@
 //!   as `back.rs` and `failed.rs` both say it.
 //! - `looked_at.rs`: the carries the node ordered as far back as
 //!   settling looks, read off its record.
+//! - `counted.rs`: how long that record is, said in the node's log
+//!   once as it starts.
 
 mod back;
+pub(super) mod counted;
 mod dated_before;
 mod failed;
 mod kept;
