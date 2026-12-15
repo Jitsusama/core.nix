@@ -474,6 +474,17 @@ holding a space, as one broken across two lines does, is counted too.
   constant improvement loop. nothing can be out of spec for this."
 - Over costs him: he said it hurt, and nobody is fixing it.
 
+## Pains Said Again
+
+- Measures: `pains-said-again`
+- Target: 0 pains in the last day that he had to say again: one saying the same as a pain told
+  closed before he said it, or one whose own words say he has said it before. A floor, since
+  the hearer knows two pains as one by their words and hears one machine's logs.
+- Joel, 11 Nov 18:4x: "we need to learn from all pain points with all the things and be in a
+  constant improvement loop. nothing can be out of spec for this."
+- Over costs him: he says a thing twice. A fix told closed didn't hold, or a rule he gave
+  wasn't kept, and he is the one who caught it.
+
 ## Work-System Findings
 
 - Measures: `symbiosis-findings`
