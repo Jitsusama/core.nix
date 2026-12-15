@@ -33,6 +33,8 @@ pub(super) enum Kind {
     Full,
     /// A line to say refused for who asked it.
     Line,
+    /// One refused for words no row takes.
+    Words,
     /// One turned away by a window that took all it takes in a
     /// minute.
     Often,
@@ -129,6 +131,7 @@ mod tests {
             Kind::Unnamed,
             Kind::Full,
             Kind::Line,
+            Kind::Words,
             Kind::Often,
             Kind::HungUp,
         ];
