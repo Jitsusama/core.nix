@@ -123,17 +123,20 @@ fn listed_shut(home: &Path, worker: &Path, mode: u32) -> Output {
     listed
 }
 
-// A council, 2026-12-15: the listing ends as refused where the
-// account's own folder of holds can't be read, and on a worker that
-// comes behind the hold its node answered, already printed. No case
-// ran that road: its last line put back to a listing that ends well,
-// every case passed; and the refusal said it listed nothing, over a
-// record that was read well.
+// On a worker the hold its node answers is printed before the
+// account's own folder of holds is read, so a folder that can't be
+// read ends the listing as refused behind a line already said. The
+// refusal has to own that line: it says the one hold is all it
+// lists, never that it lists nothing, and the record stays printed.
 #[test]
 fn a_worker_machines_session_whose_own_folder_is_shut_keeps_its_hold_and_ends_refused() {
     // Root reads any folder, so a mode shuts none to it and proves
     // nothing there.
     if rustix::process::geteuid().is_root() {
+        eprintln!(
+            "a_worker_machines_session_whose_own_folder_is_shut_keeps_its_hold_and_ends_refused \
+             judged nothing: root reads any folder"
+        );
         return;
     }
     let home = tempfile::tempdir().expect("a home");
@@ -163,13 +166,19 @@ fn a_worker_machines_session_whose_own_folder_is_shut_keeps_its_hold_and_ends_re
             "under mode {mode:o} its own hold's record stands, and no other line"
         );
         assert!(
-            why.contains(&unread)
-                && why.contains(
-                    "so this lists the hold it runs in alone and says nothing of whether its \
-                     account holds another"
-                )
-                && !why.contains("lists nothing"),
+            why.contains(&unread),
+            "under mode {mode:o} it names the folder it couldn't read: {why}"
+        );
+        assert!(
+            why.contains(
+                "so this lists the hold it runs in alone and says nothing of whether its \
+                 account holds another"
+            ),
             "under mode {mode:o} it says the one line is all it lists: {why}"
+        );
+        assert!(
+            !why.contains("lists nothing"),
+            "under mode {mode:o} it doesn't say it lists nothing over a line it printed: {why}"
         );
     }
 
@@ -185,10 +194,16 @@ fn a_worker_machines_session_whose_own_folder_is_shut_keeps_its_hold_and_ends_re
         "with no record of its own it lists nothing and ends refused: {why}"
     );
     assert!(
-        why.contains("wasn't read of its node")
-            && why.contains(&unread)
-            && why.contains("so this lists nothing and says nothing of whether anything is held"),
-        "and says both: its own hold unread of its node, and the folder unread: {why}"
+        why.contains("wasn't read of its node"),
+        "with no record it says its own hold wasn't read of its node: {why}"
+    );
+    assert!(
+        why.contains(&unread),
+        "with no record it names the folder it couldn't read: {why}"
+    );
+    assert!(
+        why.contains("so this lists nothing and says nothing of whether anything is held"),
+        "with no record it says it lists nothing: {why}"
     );
 }
 
