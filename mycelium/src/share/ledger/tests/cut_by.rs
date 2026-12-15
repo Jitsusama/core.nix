@@ -86,3 +86,81 @@ fn a_ledger_that_keeps_nothing_as_cut_is_written_without_the_key_and_read_as_it_
         "wanted a ledger that names no such key read as it was written"
     );
 }
+
+/// What the ledger keeps as cut where tern cut [`NOTES`] from the
+/// copy with [`TEXT`].
+fn cut_from_text() -> Value {
+    serde_json::json!({ NOTES: holding(TEXT).hash })
+}
+
+/// A ledger whose machine holds [`NOTES`] with [`TEXT`], which tern
+/// said it held and then said it holds empty.
+fn ledger_with_notes_cut() -> Ledger {
+    let mut ledger = ledger_holding_notes();
+    says(&mut ledger, TEXT);
+    says(&mut ledger, "");
+    assert_eq!(
+        cut_by_tern(&ledger),
+        cut_from_text(),
+        "wanted the file kept as cut by tern, from the copy tern held"
+    );
+    ledger
+}
+
+// What a worker writes next into a file it cut to nothing is taken
+// as built on the copy it held before, so the ledger keeps which
+// copy that was for as long as the worker holds the file so.
+#[test]
+fn a_file_a_worker_says_empty_after_holding_this_copy_is_kept_as_cut_from_it() {
+    let ledger = ledger_with_notes_cut();
+    assert_eq!(
+        ledger.built_on("tern", NOTES),
+        holding(TEXT).hash.as_deref(),
+        "wanted tern's next write still read as built on the copy it held"
+    );
+}
+
+// Kept only while the worker holds the file so: gone as it says the
+// file under any other hash, this machine's or one of its own, and
+// with the worker once it is let go.
+#[test]
+fn a_file_kept_as_cut_is_kept_so_no_longer_once_its_worker_says_another_hash_or_is_let_go() {
+    for text in [TEXT, "what tern wrote next\n"] {
+        let mut ledger = ledger_with_notes_cut();
+        says(&mut ledger, text);
+        assert_eq!(
+            cut_by_tern(&ledger),
+            Value::Null,
+            "wanted nothing kept as cut once tern says it holds {text:?}"
+        );
+    }
+    let mut ledger = ledger_with_notes_cut();
+    assert!(
+        ledger.let_go(&BTreeSet::from(["tern".to_owned()])),
+        "wanted tern, named, let go"
+    );
+    assert_eq!(
+        cut_by_tern(&ledger),
+        Value::Null,
+        "wanted nothing kept as cut by a worker let go"
+    );
+}
+
+// The ledger is written only where a word changed what it keeps, so
+// a word that changes what is kept as cut and nothing else answers
+// that it did.
+#[test]
+fn a_word_that_changes_only_what_is_kept_as_cut_answers_that_the_ledger_changed() {
+    let mut ledger = ledger_holding_notes();
+    says(&mut ledger, TEXT);
+    says(&mut ledger, "what tern wrote next\n");
+    assert!(
+        says(&mut ledger, ""),
+        "wanted the word that tern holds the file empty to answer that it changed the ledger"
+    );
+    assert_eq!(
+        cut_by_tern(&ledger),
+        cut_from_text(),
+        "wanted the file kept as cut from the copy tern last held of this machine's"
+    );
+}
