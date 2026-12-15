@@ -22,7 +22,8 @@
 //! person's ground in the cloud, or a worker that says it takes carries
 //! and that its node names, never to one of the person's machines
 //! outside the cloud, nor to a machine that hasn't said its room
-//! lately or is cordoned and refuses by nothing, with room whose
+//! lately, is cordoned and refuses by nothing, or says more than
+//! seven tenths of its work disk used, with room whose
 //! latest facts are
 //! fresh enough to place by, placed as any work is, onto ground as
 //! firm as here's, never one in a turn, on the person's screen,
@@ -1199,7 +1200,8 @@ fn over(
 /// `reading` aren't too old to place by, and none a session came from
 /// within the hour; [`carry`] then leaves out those where no carried
 /// session starts, and [`carried`] the person's own outside the cloud,
-/// those unheard, and those cordoned that refuse by nothing. A worker
+/// those unheard, those cordoned that refuse by nothing, and those
+/// whose work disk is nearly full. A worker
 /// is where the person's load
 /// goes off their machines, so one named that says it takes carries
 /// takes a session where their ground in the cloud takes none; [`ground::firm`] still keeps a strict session off it. A
@@ -1289,12 +1291,12 @@ fn carried(
     // A machine where a carry of this node's just failed is passed
     // over first, and said first, so the rest is judged without it.
     let (peers, mut left_out) = taking_any(history, (here.name, here.declared), peers, now);
-    // A room a run holds whole takes none of them either, nor does a
-    // machine of the person's own outside the cloud, nor one that
-    // hasn't said its room lately or is being emptied.
+    // A room a run holds whole takes none of them either, nor does one
+    // of the person's own outside the cloud, nor one that hasn't said
+    // its room lately, is being emptied, or says its work disk near full.
     let peers = lent_to_no_run(peers, &mut left_out, now);
     let peers = off_the_persons_own(peers, &mut left_out, now, here.guarded);
-    let peers = screens::heard_and_staying(peers, &mut left_out, now);
+    let peers = screens::screened(peers, &mut left_out, now);
     // One it chose within the day and was handed all the same is
     // chosen by none, and said nothing of beside the rest, as one it
     // was never handed is.

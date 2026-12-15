@@ -1,12 +1,17 @@
 //! The last screens of the machines a carried session may go to, by
 //! what each last said of itself: one that hasn't said its room
-//! lately and one being emptied each take none, and why is said of
-//! each by name.
+//! lately, one being emptied, and one whose work disk is nearly full
+//! each take none, and why is said of each by name.
 
 use jiff::Timestamp;
 
-use crate::facts::Machine;
+use crate::facts::{Machine, WorkDisk};
 use crate::placement;
+
+/// The most of its work disk a machine may say used, in hundredths,
+/// and still take a carried session. A carried session writes on
+/// that disk, so a look stops well short of full.
+const WORK_DISK_CEILING: u128 = 70;
 
 /// Those of `peers` that said their room lately, as placement hears a
 /// room ([`placement::heard`]), and aren't cordoned
@@ -51,4 +56,48 @@ pub(super) fn heard_and_staying(
             false
         })
         .collect()
+}
+
+/// Those of `peers` that take a carried session by what each last
+/// said of itself: heard lately and staying ([`heard_and_staying`]),
+/// with work disk to spare ([`with_work_disk_to_spare`]). Why each
+/// other is left out is added to `left_out`, once.
+pub(super) fn screened(
+    peers: Vec<Machine>,
+    left_out: &mut Vec<String>,
+    now: Timestamp,
+) -> Vec<Machine> {
+    let heard = heard_and_staying(peers, left_out, now);
+    with_work_disk_to_spare(heard, left_out)
+}
+
+/// Those of `peers` whose work disk has room for what a carried
+/// session writes: each that says no more than
+/// [`WORK_DISK_CEILING`] hundredths of it used, and each that says
+/// none ([`Machine::work_disk`]), as one does whose home and work
+/// are one disk, which placement judges by its band, and one built
+/// before the key. Why each other is left out is added to
+/// `left_out`.
+fn with_work_disk_to_spare(peers: Vec<Machine>, left_out: &mut Vec<String>) -> Vec<Machine> {
+    peers
+        .into_iter()
+        .filter(|machine| {
+            let full = machine.work_disk.is_some_and(nearly_full);
+            if full {
+                left_out.push(format!(
+                    "{}'s work disk is more than {WORK_DISK_CEILING}% used, so a session \
+                     carried there may find no room to write",
+                    machine.name
+                ));
+            }
+            !full
+        })
+        .collect()
+}
+
+/// Whether more than [`WORK_DISK_CEILING`] hundredths of `disk` is
+/// used: what isn't free of its size, a byte past counting as past.
+fn nearly_full(disk: WorkDisk) -> bool {
+    let used = disk.size.saturating_sub(disk.free);
+    u128::from(used) * 100 > u128::from(disk.size) * WORK_DISK_CEILING
 }
