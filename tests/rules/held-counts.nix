@@ -431,6 +431,11 @@
 # asking ending with its caller are a kernel's cgroups, a socket's unit
 # and two accounts together: VM tests' lines rose by 248, and what is
 # held by as many, to 49478.
+# Which of two models' programs the daemon starts for a call, and that
+# it waits where both end short of memory, shows only with a daemon
+# running and programs to start, so the calls it owes a summary have a
+# test of their own, with no call held, that takes the case above too:
+# VM tests' lines rose by 119, and what is held by as many, to 49597.
 # On 15 December a node keeping a rolled session's senses gave each cell
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
@@ -451,7 +456,7 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49478;
+    vm-test-lines = 49597;
   };
   setOn = {
     duplicated-lines = "2026-12-15";

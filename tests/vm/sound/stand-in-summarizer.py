@@ -5,6 +5,8 @@ out, until its input ends. It picks every line it's shown, copies each marked li
 its quote, and keeps every quote. Into the folder named first it writes its process's id,
 notes "started" in its log each time it starts, and holds its first answer until something
 is written to the pipe named gate there, so a test can start a call while it's summing up.
+While the folder holds a file named short it ends as soon as it's noted its start, as
+`call-transcripts ask` does where it finds too little memory free and asks for none.
 """
 
 import json
@@ -17,6 +19,9 @@ folder = Path(sys.argv[1])
 (folder / "summarizer-pid").write_text(f"{os.getpid()}\n")
 with (folder / "summarizer-log").open("a") as log:
     log.write("started\n")
+if (folder / "short").exists():
+    # What ask.rs ends with as SHORT_OF_MEMORY.
+    sys.exit(75)
 # Opening a pipe to read waits until the test opens it to write.
 with (folder / "gate").open() as gate:
     gate.read()

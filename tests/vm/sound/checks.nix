@@ -20,6 +20,9 @@ onLinux {
   vm-the-machine-makes-the-summarizers-room = import ./summarizer-room.nix {
     inherit self pkgs;
   };
+  # Only the daemon running, with programs to start for its models, shows
+  # which it asks, and that it takes up by itself what it owes.
+  vm-a-call-is-summed-up = import ./call-summaries.nix { inherit self pkgs; };
   # Only a running PipeWire shows a microphone offered, heard only while recorded.
   vm-a-microphone-is-noise-cancelled = import ./noise-cancelled.nix {
     inherit self pkgs;
