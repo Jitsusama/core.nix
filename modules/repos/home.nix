@@ -131,6 +131,21 @@ in
     '';
   };
 
+  options.jitsusama.repos.receptorTeams = lib.mkOption {
+    type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9](-?[A-Za-z0-9])*/[A-Za-z0-9._-]+");
+    default = [ ];
+    example = [ "some-company/some-team" ];
+    description = ''
+      The GitHub teams, each as its organisation's login and its slug,
+      whose asked reviews the GitHub receptor counts and names to
+      mycelium as it does the declared login's, as GitHub matches them,
+      case aside. A change asking one of them is fed to a desk as one
+      asking the login. None by default, and the receptor then counts
+      only reviews asked of the login. Where GitHub won't name a team to
+      the App's token, its asks go uncounted, as with none declared.
+    '';
+  };
+
   options.jitsusama.repos.receptorOwners = lib.mkOption {
     type = lib.types.attrsOf (lib.types.listOf owner);
     default = { };

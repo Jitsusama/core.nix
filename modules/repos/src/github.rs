@@ -249,6 +249,7 @@ fn change(node: &Value) -> Option<Change> {
             url: node["url"].as_str()?.to_owned(),
         }),
         review_asked_of: asked_of(&node["reviewRequests"]),
+        review_asked_through: Vec::new(),
         // An App's author is its bare slug here, shaped as a login.
         author_is_person: node["author"]["__typename"].as_str() == Some("User"),
         asks_your_review: false,
@@ -772,6 +773,8 @@ fn unread(record: &mut Record, why: String) {
 
 #[cfg(test)]
 mod gh_tests;
+#[cfg(test)]
+mod team_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

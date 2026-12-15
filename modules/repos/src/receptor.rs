@@ -259,6 +259,16 @@ impl Receptor {
         )
     }
 
+    /// This receptor, also counting a change that asks the review of a
+    /// team `teams` declares, each as `org/slug` and separated by commas,
+    /// as one asking the login. A word naming no organisation and slug
+    /// whole declares no team.
+    #[must_use]
+    pub fn with_teams(self, teams: Option<OsString>) -> Self {
+        let _ = teams;
+        todo!()
+    }
+
     /// What mycelium is given for what a refresh saw at `now`, said for
     /// the process `pid`, which owns the refresh's timer.
     pub fn arguments(&self, seen: &Seen, now: u64, pid: u32) -> Vec<OsString> {
