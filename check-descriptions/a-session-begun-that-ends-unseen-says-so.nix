@@ -7,7 +7,8 @@
   launcher's foot by its row's name or its press's, then let go with its mark, so the same
   press begins it again at once; a start is said so once, never beside the
   word that nothing runs for it; one the boot's own walk began is said in the journal alone;
-  a listing that failed or had no answer says nothing of any, nor does one that still names
+  a listing that failed, had no answer or couldn't be run at all says nothing of any, nor
+  does one that still names
   its hold, nor one asked before the session was begun, which the look after judges, or
   begun again; one whose hold no listing ever named is said by nothing; one that comes to
   run, one begun longer ago than a begin is taken as begun, and a start let go by
