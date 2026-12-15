@@ -21,7 +21,8 @@ pragma ComponentBehavior: Bound
 // A press that asks to hear its end is told it once,
 // by one word. The same start pressed while the first is due
 // begins nothing, said, and so does one pressed once the first was said
-// not shown yet while the first is held still; it begins another once
+// not shown yet while the first is held still, or while the listing
+// of what is held had no answer or failed; it begins another once
 // the first is due no more, or is held no more, the first then let go
 // in the journal alone; words are said by how they begin. Where the machine's pi is
 // found not to run, or the folder is gone, a window of its own opens as
@@ -71,6 +72,10 @@ ShellRoot {
     // or null for a listing that had no answer. While `holdsLater`, a
     // listing is answered only as the step says (`holdsOwed`).
     property var holdsSaid: ""
+    // How that listing ended, as its program's exit: 0 where done.
+    property int holdsEnded: 0
+    // The shell's own asking, which the stand-in here replaces.
+    property var realAsks: null
     property bool holdsLater: false
     property var holdsOwed: []
     // While `startsLater`, a start is answered only as the step says
@@ -229,6 +234,46 @@ ShellRoot {
             after: () => {
                 root.holdsSaid = "";
             } },
+        // A listing that failed lists nothing, as one where nothing is
+        // held does: the node's ends as refused where the folder of
+        // holds can't be read. Read by its words alone, a second was
+        // begun beside a first still held (a council, 2026-12-15).
+        { path: "pressed then with what is held listed to a failure, the same start begins nothing",
+            does: () => {
+                root.holdsEnded = 77;
+                root.keel();
+            },
+            meant: root.meant(["Keel: heldAlready"], { due: 2 }),
+            after: () => {
+                root.holdsEnded = 0;
+            } },
+        // The shell's own asking, run for once: what a program printed
+        // and how it ended are told together, whichever Quickshell
+        // says first. Heard here as an end is, so the step waits on it.
+        { path: "the shell's own asking tells what a program printed with how it ended",
+            does: () => root.realAsks(["sh", "-c", "printf held; exit 77"], (text, ended) => {
+                root.ends = root.ends.concat([`${text} ${ended}`]);
+            }),
+            meant: root.meant([], { ends: ["held 77"], due: 2 }) },
+        // A listing that failed part way may still name the hold that
+        // runs the first: that much it tells, so the hold is said.
+        { path: "a listing that failed yet names the hold that runs the first says that hold",
+            does: () => {
+                root.holdsSaid = root.holding("h-kept", root.minted[2]);
+                root.holdsEnded = 3;
+                root.keel();
+            },
+            meant: root.meant(["Keel: heldAlready"], { due: 2 }),
+            after: () => {
+                root.holdsSaid = "";
+                root.holdsEnded = 0;
+            } },
+        // Ended by a signal, a program has no exit of its own to tell.
+        { path: "the shell's own asking tells an end by a signal as no exit",
+            does: () => root.realAsks(["sh", "-c", "printf held; kill -KILL $$"], (text, ended) => {
+                root.ends = root.ends.concat([`${text} ${ended}`]);
+            }),
+            meant: root.meant([], { ends: ["held -1"], due: 2 }) },
         // A pi that died unseen left every press of its start refused
         // for five minutes. The one passed over is let go as the next is
         // begun: left due, the foot said it never came up, under the
@@ -629,9 +674,11 @@ ShellRoot {
                 Sessions.portalWords = ["ostiole", "--hold"];
                 if (node.watch === null || at.greeted === 0)
                     return;
+                root.realAsks = Sessions.asksNode;
                 Sessions.asksNode = (command, then) => {
                     root.nodeAsked = root.nodeAsked.concat([command.join(" ")]);
-                    if (command.includes("holds") && root.holdsLater) {
+                    const holds = command.includes("holds");
+                    if (holds && root.holdsLater) {
                         root.holdsOwed = root.holdsOwed.concat([then]);
                         return;
                     }
@@ -641,7 +688,7 @@ ShellRoot {
                         return;
                     }
                     then(command.includes("start") ? root.startsSaid ?? GoToCases.startTook(command)
-                        : command.includes("holds") ? root.holdsSaid : "");
+                        : holds ? root.holdsSaid : "", holds ? root.holdsEnded : 0);
                 };
                 GoToCases.desk(Sessions, Niri, [[50, 500, 5], [51, 600, 9]]);
                 at.windows = root.open("");
