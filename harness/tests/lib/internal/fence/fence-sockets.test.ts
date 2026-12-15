@@ -165,6 +165,13 @@ describe.skipIf(landrun === undefined)(
 			).toContain("/run/nix-offload-standing.sock");
 		});
 
+		it("names the door to the summarizer's room among what never goes through", () => {
+			expect(
+				NEVER_THROUGH,
+				"a change to the fence could let a fenced command drop the machine's file cache unseen",
+			).toContain("/run/summarizer-room.sock");
+		});
+
 		it("keeps a fenced command from systemd's credential service, which opens what the person sealed", async (context) => {
 			// Only where the service runs and this test isn't already fenced
 			// away from it, so the refusal seen is the fence's own.
