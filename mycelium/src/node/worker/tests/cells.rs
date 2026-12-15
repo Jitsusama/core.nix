@@ -1,14 +1,60 @@
 //! A read of this machine's cells refused for who asks it, as the
 //! node's log tells of it: that it was refused and why, in the node's
-//! own fixed words.
+//! own fixed words. And one answered, which reads how no other
+//! machine's link fared.
 
 use serde_json::json;
 
 use super::super::super::tests::alone_with;
 use super::leases::refuses;
+use super::reads::{client_of, worker_machine};
 use super::{Client, said_starting, worker_within};
+use crate::daemon;
 use crate::node::tests::{P4242, P4343};
+use crate::store::Store as _;
 use crate::store::memory::Memory;
+
+/// How many times this thread read how a link fared. A stand-in
+/// that says none, for a node that reads no such word.
+fn links_fared() -> u32 {
+    0
+}
+
+// A read of this machine's cells keeps this machine's record alone,
+// which says no word of a link. How each other machine's link fared
+// is read from files each time it is said, and this read is
+// answered on the thread every link waits behind, at its asker's
+// pace: so it takes the machines as the node holds them and reads
+// no link's files. The count is held to rise where the kind is
+// served, so a count that counted nothing would not pass here.
+#[tokio::test]
+async fn a_read_of_this_machines_cells_reads_how_no_link_fared() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let node = worker_machine(dir.path(), Some("\"fence\""));
+    let tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+    node.store.put_machine(&tern).expect("tern's word is kept");
+    let _ = node.keep_measured(&node.measure());
+    let before = links_fared();
+    let served = daemon::Holds::records(&node, "machine").expect("the node holds the kind");
+    assert!(
+        links_fared() > before,
+        "the kind as it is served reads how tern's link fared: {:?}",
+        served.keys()
+    );
+
+    let before = links_fared();
+    let mut cells = client_of(&node);
+    let read = tokio::task::spawn_blocking(move || cells.ask(&json!({"Cells": {}})))
+        .await
+        .expect("the reader's run");
+    let machines = read["Ok"]["Cells"]["machines"].as_array().map(Vec::len);
+    assert_eq!(machines, Some(1), "this machine's record alone: {read}");
+    assert_eq!(
+        links_fared(),
+        before,
+        "and how no link fared is read for it"
+    );
+}
 
 // The read of this machine's cells refused a process it could hold to
 // no one hold, or not to the process that connected, ahead of both
