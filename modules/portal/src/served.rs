@@ -225,6 +225,8 @@ impl Served {
             // Each on a thread of its own: a show waits on the window.
             shared.slow(show::ASKS);
             let journal = Arc::clone(&self.journal);
+            // Those it holds unanswered, whichever caller asked each.
+            let held = show::Held::default();
             let answer = move |said: &Value, caller: &UnixStream| {
                 let by = whose(caller);
                 // Before anything it asked for is read: a session's
@@ -233,7 +235,7 @@ impl Served {
                     return Some(show::refused(&journal, said, &by, why));
                 }
                 let by = by.caller.map(|caller| caller.process);
-                Some(show::answer(said, by, window, &tell))
+                Some(show::answer(said, by, window, &held, &tell))
             };
             shared.peered(show::ASKS, Box::new(answer));
         }

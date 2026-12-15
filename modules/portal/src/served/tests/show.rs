@@ -7,7 +7,7 @@
 use std::sync::mpsc::{self, Receiver};
 use std::time::Instant;
 
-use super::super::show::{Window, answer, words};
+use super::super::show::{Held, Window, answer, words};
 use super::*;
 use crate::door::{Came, Code, Refusal};
 
@@ -173,7 +173,7 @@ fn a_window_that_says_nothing_in_time_is_said_as_too_slow_and_shows_nothing_for_
     };
     let began = Instant::now();
     let said = json!({"ask": "show", "address": "MIRROR"});
-    let answer = answer(&said, None, window, &tell);
+    let answer = answer(&said, None, window, &Held::default(), &tell);
     let waited = began.elapsed() >= window.patience;
     assert!(waited, "it gave the window no time: {answer}");
     let (code, words) = refusal(&answer);
