@@ -7,7 +7,6 @@
 
 import {
 	existsSync,
-	mkdirSync,
 	readFileSync,
 	renameSync,
 	rmSync,
@@ -103,8 +102,7 @@ describe("a quest's scratch, going with a carried session", () => {
 	});
 
 	it("is said to have held nothing, and no archive written, where the carry names one that is empty or isn't there", async () => {
-		const empty = join(folder(made, "left"), QUEST);
-		mkdirSync(empty);
+		const empty = folder(made, "left");
 		const carries = [
 			await carried(undefined, { scratch: empty }),
 			await carried(undefined, { scratch: join(empty, "none") }),
@@ -129,12 +127,35 @@ describe("a quest's scratch, going with a carried session", () => {
 		const { whole, told } = await arriving(from);
 		says({ ...NOTHING_HELD, files: 3 });
 		const outOfShape = await arriving(from);
+		says({ ...NOTHING_HELD, file: "other.tar" });
+		const misnamed = await arriving(from);
 
 		expect(whole, "the arrival ended whole").toBe(true);
 		expect(told).toEqual([
 			{ laid: true, ...NOTHING_HELD, packed: { stayed: [] } },
 		]);
 		expect(outOfShape.told).toEqual([]);
+		expect(misnamed.told).toEqual([]);
+	});
+
+	it("is told nothing of where its done file says no file went yet not that none stayed", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		const done = doneIn(from);
+		const told: ScratchLaid[][] = [];
+
+		for (const scratch of [
+			{ files: 0, bytes: 0 },
+			{ ...NOTHING_HELD, stayed: [{ path: ".env", why: "a hidden name" }] },
+			{ ...NOTHING_HELD, stayedNeeded: 2 },
+		]) {
+			writeFileSync(
+				doneFileOf(from, SESSION),
+				JSON.stringify({ ...done, scratch }),
+			);
+			told.push((await arriving(from)).told);
+		}
+
+		expect(told).toEqual([[], [], []]);
 	});
 
 	it("is laid where its session arrives, and the arrival is told what was", async () => {

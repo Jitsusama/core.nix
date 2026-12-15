@@ -8,6 +8,7 @@ import { chmodSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+	packedBeside,
 	packScratch,
 	scratchArchiveOf,
 } from "../../../../lib/internal/carry/scratch-packed.ts";
@@ -353,6 +354,49 @@ describe("the archive a carry packs of its quest's scratch", () => {
 			await packed({ ...at, scratch: join(at.scratch, "none") }),
 		).toBeUndefined();
 		expect(existsSync(join(at.into, NAME)), "an archive").toBe(false);
+	});
+
+	it("says a scratch that is a link or a plain file stayed whole, and is needed", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md", "what was read\n");
+		const link = join(at.into, "linked");
+		symlinkSync(at.scratch, link);
+
+		const ofLink = await packed({ ...at, scratch: link });
+		const ofFile = await packed({
+			...at,
+			scratch: join(at.scratch, "notes.md"),
+		});
+
+		expect(ofLink).toMatchObject({
+			files: 0,
+			stayed: [{ path: "./", why: "a link", needed: true }],
+			stayedNeeded: 1,
+		});
+		expect(ofFile).toMatchObject({
+			files: 0,
+			stayed: [{ path: "./", why: "not a folder", needed: true }],
+			stayedNeeded: 1,
+		});
+	});
+
+	it("says nothing of a scratch that holds only a tree the carry took, and that one held nothing beside a tree outside it", async () => {
+		const at = places();
+		const tree = join(at.scratch, "trees", "mine");
+		const beside = (taken: string) =>
+			packedBeside(at.scratch, at.into, SESSION, [taken]);
+
+		const outside = await beside(join(at.into, "elsewhere"));
+		wrote(at.scratch, "trees/mine/.git/HEAD", "ref: refs/heads/topic\n");
+		const within = await beside(tree);
+
+		expect(outside?.said).toEqual({
+			files: 0,
+			bytes: 0,
+			stayed: [],
+			stayedNeeded: 0,
+		});
+		expect(within, "a word of the scratch").toBeUndefined();
 	});
 
 	it("says it holds nothing, and why, where the archive can't be written", async () => {
