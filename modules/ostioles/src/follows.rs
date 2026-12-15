@@ -11,6 +11,16 @@
 //! killed and left its socket behind. Nothing is tried on a clock while
 //! a window answers.
 //!
+//! A watch that ends tells the loop, which then holds what the window
+//! said of itself no longer. One kind of end is told apart: a watch
+//! that had answered and was hung up on. A window that runs does that
+//! to a watch that reads too slowly (../daemon-serve), and with its
+//! record let go a list would lack a window that is open until the
+//! watch opened again answers, which is long enough for whoever reads
+//! the list to open a second. So its record stays held across that one
+//! try, and the next watch says the rest: answered, the window runs;
+//! unanswered or refused, it ends like any other.
+//!
 //! What a socket says is a window's only where the process that listens
 //! on it is the one it is named for (socket.rs), so a socket another
 //! process listens on is followed no further and the journal says which.
@@ -32,6 +42,10 @@
 //! And one whose window says more than the loop has taken waits on the
 //! loop before it reads on (lib.rs), so nothing a window says is kept
 //! past a few answers of it.
+//!
+//! Long because its cases follow windows standing in over real sockets,
+//! one stand-in for each way a watch ends, and each is read beside the
+//! arm of `watched` it holds.
 
 use std::io::{self, BufReader, Write};
 use std::net::Shutdown;
@@ -151,9 +165,13 @@ pub fn follow(window: Window, to: SyncSender<Heard>, journal: Arc<Journal>) -> i
 
 /// How one watch of a window ended.
 enum Ended {
-    /// It couldn't be opened, hung up, didn't answer in time, was
-    /// refused or said something outside the interface: tried again.
+    /// It couldn't be opened, hung up before it answered, didn't answer
+    /// in time, was refused or said something outside the interface:
+    /// tried again.
     Dropped,
+    /// It answered and was then hung up on: tried again, what its
+    /// window said held meanwhile.
+    HungUp,
     /// It said a line past the longest a window says.
     SaidTooMuch,
     /// Another process listens on its socket than the one it's named
@@ -190,6 +208,7 @@ fn watched(window: &Window, to: &SyncSender<Heard>, tries: &mut Tries) -> Ended 
         let line = match socket::line(&mut lines, by) {
             Line::Said(line) => line,
             Line::TooLong => return Ended::SaidTooMuch,
+            Line::Ended if answered => return Ended::HungUp,
             // A line that can't be read as words is no window's.
             Line::Ended | Line::Silent | Line::Unread => return Ended::Dropped,
         };
@@ -233,7 +252,23 @@ fn followed(
         let opened = Instant::now();
         let ended = watched(window, to, &mut tries);
         window.stop.lets_go();
-        if matches!(ended, Ended::Untold) || to.send(Heard::Ended { process, turn }).is_err() {
+        if matches!(ended, Ended::Untold) {
+            return;
+        }
+        let lives = Path::new(PROCESSES).join(process.to_string()).exists();
+        let over = matches!(ended, Ended::AnotherS(_))
+            || window.stop.stopped()
+            || !window.socket.exists()
+            || !lives;
+        let wait = (!over)
+            .then(|| tries.ended(opened, Instant::now()))
+            .flatten();
+        let heard = if matches!(ended, Ended::HungUp) && wait.is_some() {
+            Heard::Dropped { process, turn }
+        } else {
+            Heard::Ended { process, turn }
+        };
+        if to.send(heard).is_err() {
             return;
         }
         match ended {
@@ -264,11 +299,10 @@ fn followed(
             }
             _ => {}
         }
-        let lives = Path::new(PROCESSES).join(process.to_string()).exists();
-        if window.stop.stopped() || !window.socket.exists() || !lives {
+        if over {
             return;
         }
-        let Some(wait) = tries.ended(opened, Instant::now()) else {
+        let Some(wait) = wait else {
             journal(
                 GIVEN_UP,
                 format!(

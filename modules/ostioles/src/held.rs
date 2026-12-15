@@ -132,6 +132,16 @@ impl Windows {
         window.record.take().is_some()
     }
 
+    /// Takes the watch of `process`'s window as hung up on and opened
+    /// again, in the following `turn`: what it said of itself stays
+    /// held, since a window that runs hangs up on a watch too, and one
+    /// left out of the list meanwhile reads as no window open.
+    pub fn dropped(&mut self, process: u32, turn: u64) {
+        if let Some(window) = self.following(process, turn) {
+            window.heard = true;
+        }
+    }
+
     /// Whether every window open as the daemon started has answered its
     /// watch, or ended it, so what is held is all there was to say then.
     /// One found since the folder was first listed is waited on by
@@ -341,6 +351,31 @@ mod tests {
         assert!(windows.ended(7, 1), "its record didn't go with its watch");
         assert_eq!(windows.records(), Vec::<Value>::new());
         assert!(!windows.ended(7, 1), "a record went twice");
+    }
+
+    #[test]
+    fn a_watch_dropped_and_tried_again_keeps_its_record() {
+        let mut windows = holding(&[window(7, 1000, false, 10)]);
+        let held = windows.records();
+
+        windows.dropped(7, 1);
+
+        assert_eq!(windows.records(), held, "its record went with its watch");
+    }
+
+    #[test]
+    fn a_first_watch_dropped_is_waited_on_no_longer() {
+        let mut windows = Windows::default();
+        let turn = windows.found(7).expect("it is found");
+        windows.listed();
+        assert!(!windows.all_heard(), "a window not yet heard counted");
+
+        windows.dropped(7, turn);
+
+        assert!(
+            windows.all_heard(),
+            "a watch dropped still held the start up"
+        );
     }
 
     #[test]

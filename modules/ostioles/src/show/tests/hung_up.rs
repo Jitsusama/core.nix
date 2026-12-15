@@ -319,9 +319,17 @@ fn a_hello_that_couldnt_be_asked_is_no_word_that_its_window_ended() {
     let windows = [on(11, "B3QV1X"), on(12, "R8ZT4C")];
     let asked = json!({"ask": "show", "address": "K7QF2M"});
 
+    let unasked = std::cell::RefCell::new(Vec::new());
+    let reads = Reads {
+        its: &|_, _| true,
+        over: &|_, _| {},
+        unasked: &|process, why: &io::Error| unasked.borrow_mut().push((process, why.kind())),
+    };
+    let alone = Waiting::default();
+
     // The refusal is the kernel's at once, so the whole wait is left
     // when it comes: no wait run out stands in for it.
-    let (said, of) = asked_of(&sockets, &windows, &asked, WAITS);
+    let (said, of) = super::super::passing(&sockets, &windows, &asked, WAITS, &alone, &reads);
 
     let shut = shut.recv().expect("the window took the show");
     assert!(shut.is_ok(), "its socket is shut: {shut:?}");
@@ -339,6 +347,11 @@ fn a_hello_that_couldnt_be_asked_is_no_word_that_its_window_ended() {
     assert!(
         words_of(&said).contains("and hung up with no answer"),
         "the window hung up on the show it took, and was read otherwise: {said}"
+    );
+    assert_eq!(
+        unasked.into_inner(),
+        [(11, ErrorKind::PermissionDenied)],
+        "a hello that couldn't be asked is told, with the window and why"
     );
     assert_eq!(of, Some(11), "the window asked is the one that took it");
     assert!(

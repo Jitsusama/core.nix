@@ -63,8 +63,14 @@ pub enum Heard {
         turn: u64,
         answer: Value,
     },
-    /// A window's watch ended or couldn't be opened, in this following.
+    /// A window's watch ended or couldn't be opened, in this following,
+    /// and what the window said of itself is held no longer.
     Ended { process: u32, turn: u64 },
+    /// A window's watch that had answered was hung up on, in this
+    /// following, as a window that runs hangs up on a watch that reads
+    /// too slowly: what it said stays held while the watch is opened
+    /// again, which says whether it runs.
+    Dropped { process: u32, turn: u64 },
     /// This following of a window ended, so its thread and its place
     /// among those followed at once are free: its socket went, it was
     /// given up, or its socket is another process's.

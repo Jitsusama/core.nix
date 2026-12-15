@@ -200,6 +200,7 @@ fn passing(
     let untold = Reads {
         its,
         over: &|_, _| {},
+        unasked: &|_, _| {},
     };
     super::passing(sockets, windows, asked, waits, waiting, &untold)
 }
@@ -215,7 +216,11 @@ fn ended_in(
     let over = |process, how| told.borrow_mut().push((process, how));
     let asked = json!({"ask": "show", "address": "K7QF2M"});
     let alone = Waiting::default();
-    let reads = Reads { its, over: &over };
+    let reads = Reads {
+        its,
+        over: &over,
+        unasked: &|_, _| {},
+    };
     let (said, _) = super::passing(sockets, windows, &asked, WAITS, &alone, &reads);
     (said, told.into_inner())
 }
@@ -541,7 +546,8 @@ fn a_socket_another_process_listens_on_takes_no_show() {
     let alone = Waiting::default();
     let windows = [on(1, "B3QV1X")];
 
-    let (said, of) = super::shown(&sockets, &windows, &asked, WAITS, &alone, &|_, _| {});
+    let (over, unasked) = (|_, _| {}, |_, _: &io::Error| {});
+    let (said, of) = super::shown(&sockets, &windows, &asked, WAITS, &alone, &over, &unasked);
 
     assert_eq!(code_of(&said), "no-window", "{said}");
     assert_eq!(
@@ -567,7 +573,8 @@ fn a_socket_its_own_process_listens_on_takes_the_show() {
     let alone = Waiting::default();
     let windows = [on(own, "B3QV1X")];
 
-    let (said, of) = super::shown(&sockets, &windows, &asked, WAITS, &alone, &|_, _| {});
+    let (over, unasked) = (|_, _| {}, |_, _: &io::Error| {});
+    let (said, of) = super::shown(&sockets, &windows, &asked, WAITS, &alone, &over, &unasked);
 
     assert_eq!(window_of(&said), "window:77", "{said}");
     assert_eq!(
