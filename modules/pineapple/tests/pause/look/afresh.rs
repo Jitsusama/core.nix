@@ -89,7 +89,8 @@ fn a_note_failing_and_written_by_turns_says_when_the_hours_lines_of_it_are_spent
     );
     let spent = format!(
         "{noted}, though the hour's 4 lines of the note taking no write as the stop's \
-         are spent, so more of it goes untold until the oldest of them is an hour old"
+         are spent, so more of it goes untold until the oldest of them is an hour old \
+         or the note takes no write as another's"
     );
     assert_eq!(
         turns,
@@ -108,7 +109,7 @@ fn a_note_failing_and_written_by_turns_says_when_the_hours_lines_of_it_are_spent
 }
 
 #[test]
-fn a_note_first_written_as_its_stop_ends_is_said_forgotten_and_is_taken_away() {
+fn a_note_unwritten_until_its_stop_ends_is_said_forgotten_and_none_is_left() {
     let state = scratch("look-afresh-forgotten");
     let mut here = machine();
     let mut looking = Looking::default();

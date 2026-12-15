@@ -214,23 +214,52 @@ fn the_line_that_says_a_notes_lines_are_spent_names_the_gift_they_are_counted_as
         let line = told.ending(&over, "noted".to_owned());
         let fifth = told.tells(&of(gift, Some("took no write"), Noted::Unwritten), 8);
         let as_another = told.tells(&of(other, Some("took no write"), Noted::Unwritten), 9);
+        let again = told.tells(&of(gift, Some("took no write"), Noted::Unwritten), 10);
         assert_eq!(
-            (line, fifth, as_another),
+            (line, fifth, as_another, again),
             (
                 format!(
                     "noted, though the hour's 4 lines of the note taking no write as \
                      {whose} are spent, so more of it goes untold until the oldest of \
-                     them is an hour old"
+                     them is an hour old or the note takes no write as another's"
                 ),
                 false,
+                true,
                 true
             ),
             "{whose}: the line that ends a note's fourth failure of the hour says whose \
              lines are spent, so that the note failing next under that gift goes untold \
-             is what it promises, and its failing under another, which is told afresh, \
-             is no more than it said"
+             is what it promises; its failing under another is told afresh, and the \
+             count let go with it has its failing under the first told again, which \
+             is what the line says ends them sooner"
         );
     }
+}
+
+#[test]
+fn a_note_written_untold_under_another_gift_keeps_the_count_of_its_lines() {
+    let mut told = Told::default();
+    let failing = of_note(Some("took no write"), Noted::Unwritten);
+    for at in [0, 2, 4, 6] {
+        told.tells(&failing, at);
+        told.tells(&of_note(None, Noted::Written), at + 1);
+    }
+    let fifth = told.tells(&failing, 8);
+    let resumes = |how: Noted| Carried {
+        gift: Gift::Resume,
+        ..of_note(None, how)
+    };
+    let as_resumed = told.tells(&resumes(Noted::Written), 9);
+    let after = [10, 11].map(|at| told.tells(&failing, at));
+    assert_eq!(
+        (fifth, as_resumed, after),
+        (false, false, [false, false]),
+        "the hour's four lines of a note failing as the stop's spent, its fifth \
+         failure goes untold, and so does its write as the resume's, nothing having \
+         been told since it last was: no line of the note as another's lets the \
+         count go, so its failing as the stop's stays untold, as the line that \
+         said them spent has it"
+    );
 }
 
 #[test]
@@ -294,16 +323,18 @@ fn what_is_held_of_a_telling_goes_with_its_hour_or_at_its_notes_end() {
     told.tells(&far("first"), 0);
     told.tells(&of_note(Some("took no write"), Noted::Unwritten), 0);
     let both = told.last.len();
-    told.tells(&far("second"), hour);
+    told.read_as_now(hour - 1);
+    let within = told.last.len();
+    told.read_as_now(hour);
     let an_hour_on = told.last.len();
     told.tells(&of_note(None, Noted::Written), hour + 1);
     let ended = told.last.len();
     assert_eq!(
-        (both, an_hour_on, ended),
-        (2, 2, 1),
-        "a machine's telling goes with its hour as another's failure is told, where \
-         the note's is held for the line that ends it, and goes once that is told \
-         with no line of the hour left to count"
+        (both, within, an_hour_on, ended),
+        (2, 2, 1, 0),
+        "a machine's telling goes at the look that finds its hour out, whether or \
+         not anything fails then, where the note's is held for the line that ends \
+         it, and goes once that is told with no line of the hour left to count"
     );
 }
 
@@ -318,7 +349,8 @@ fn a_note_written_an_hour_after_its_failure_was_told_is_said_whatever_failed_bet
     assert_eq!(
         (between, after),
         (true, [true, false]),
-        "a machine's failure told an hour on forgets each line an hour old, yet the \
-         note's failure the journal was told of is still said as over, once"
+        "a look an hour on, at which a machine's failure is told, forgets each line \
+         an hour old, yet the note's failure the journal was told of is still said \
+         as over, once"
     );
 }
