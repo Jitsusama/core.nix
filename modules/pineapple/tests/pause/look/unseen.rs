@@ -12,6 +12,7 @@ use pineapple::pause::carry::{AGAIN_MOST_MS, Looking};
 use super::super::again::C1;
 use super::super::carry::{heard, keep};
 use super::super::{Machine, machine, plan, scratch};
+use super::C2;
 use super::{look, look_under};
 
 /// The line told of `why`, the `nth` of its path within the hour.
@@ -51,6 +52,23 @@ fn unread(note: &Path, follows: &str) -> String {
     format!("{}: it reads as no note, so {follows}", note.display())
 }
 
+/// What a note that reads as none leaves undone of `what`, the resume
+/// of `C1` or its end, and both ways out of it.
+fn unowed(what: &str) -> String {
+    format!(
+        "no machine noted in it is given {what} of {C1}; a note there that names each gives \
+         it, and taking the note away ends this line and gives none"
+    )
+}
+
+/// What a note that reads as none leaves of `C1` where it stands.
+fn afresh() -> String {
+    format!(
+        "the stop {C1} is owed afresh to each machine it goes to now, and one given it \
+         before that it goes to no longer is given no more of it"
+    )
+}
+
 /// What a state folder, and the note under it, become before a look.
 type Becomes = fn(&Path, &Path);
 
@@ -65,10 +83,7 @@ fn a_note_that_reads_as_none_is_told_hourly_while_its_stops_resume_goes_nowhere(
     fs::write(&note, "{").expect("the note torn");
     resume(&state);
     let asked = here.asked.len();
-    let why = unread(
-        &note,
-        &format!("no machine is given the resume of {C1} until it reads as one"),
-    );
+    let why = unread(&note, &unowed("the resume"));
     let hour = AGAIN_MOST_MS;
     let told = [10, 11, 9 + hour, 10 + hour].map(|at| look(&mut looking, &state, at, &mut here));
     assert_eq!(
@@ -102,10 +117,7 @@ fn a_note_that_reads_as_none_is_told_while_its_stops_end_goes_nowhere() {
     fs::remove_file(state.join(format!("stops/{C1}.json"))).expect("kept here no longer");
     let asked = here.asked.len();
     let told = look(&mut looking, &state, 11, &mut here);
-    let why = unread(
-        &note,
-        &format!("no machine is given the end of {C1} until it reads as one"),
-    );
+    let why = unread(&note, &unowed("the end"));
     assert_eq!(
         (resumed, told, here.asked.len(), note.exists()),
         (1, vec![unseen(2, &why)], asked, true),
@@ -136,19 +148,23 @@ fn a_line_told_ahead_of_the_clock_is_told_again_an_hour_from_the_look_after_the_
 #[test]
 fn a_note_that_reads_as_none_under_a_stop_that_stands_is_told_as_the_stop_is_given_afresh() {
     let (state, mut looking, mut here, note) = given("look-unseen-stop");
-    fs::write(&note, "{\"machines\": 1}").expect("a note of no machines' list");
-    let told = look(&mut looking, &state, 10, &mut here);
-    let why = unread(
-        &note,
-        &format!(
-            "the stop {C1} is owed afresh to each machine it goes to now, and one given it \
-             before that it goes to no longer is given no more of it"
-        ),
-    );
+    let torn = "{\"machines\": 1}";
+    fs::write(&note, torn).expect("a note of no machines' list");
+    let mut told = Vec::new();
+    looking.look(&plan(), &state, "here", 10, &mut here, &mut |line| {
+        let kept = fs::read_to_string(&note).expect("a note is there");
+        told.push((line, kept == torn));
+    });
+    let why = unread(&note, &afresh());
     assert_eq!(
         told,
-        [unseen(1, &why), format!("gave mac the stop {C1}")],
-        "what the note named is lost, which is said before the stop is given afresh"
+        [
+            (unseen(1, &why), true),
+            (format!("gave mac the stop {C1}"), false)
+        ],
+        "what the note named is lost, which is said while the note still reads as none: \
+         ahead of the give that writes it afresh, so a restart during that give finds it \
+         told"
     );
     let after = look(&mut looking, &state, 11, &mut here);
     assert!(
@@ -173,7 +189,7 @@ fn a_note_that_reads_as_none_under_a_record_that_isnt_live_is_passed_in_silence(
 }
 
 #[test]
-fn a_notes_folder_that_doesnt_list_is_told_and_no_note_held_in_mind_is() {
+fn a_notes_folder_that_doesnt_list_is_told_and_no_note_under_it_is() {
     let state = scratch("look-unseen-folder");
     let folder = state.join("carried");
     fs::write(&folder, "").expect("a file where the notes are kept");
@@ -181,7 +197,8 @@ fn a_notes_folder_that_doesnt_list_is_told_and_no_note_held_in_mind_is() {
     let mut looking = Looking::default();
     let unlisted = format!(
         "{}: it doesn't list whole, so a stop kept here no longer may be ended on no machine \
-         given it: Not a directory (os error 20)",
+         given it, and a note there that reads as none is told of no further: Not a \
+         directory (os error 20)",
         folder.display()
     );
     let told = [0, 1].map(|at| look(&mut looking, &state, at, &mut here));
@@ -192,27 +209,58 @@ fn a_notes_folder_that_doesnt_list_is_told_and_no_note_held_in_mind_is() {
          leaves undone"
     );
     keep(&state, C1, &heard("slack:C1:1.000000"));
-    let note = folder.join(format!("{C1}.json"));
-    let afresh = unread(
-        &note,
-        &format!(
-            "the stop {C1} is owed afresh to each machine it goes to now, and one given it \
-             before that it goes to no longer is given no more of it"
-        ),
-    );
     let first = look(&mut looking, &state, 2, &mut here);
     assert!(
-        of_notes(first.clone()) == [unseen(1, &afresh)]
-            && first.contains(&format!("gave mac the stop {C1}")),
-        "a stop's note that can't be read there is told of as the stop is given: {first:?}"
+        of_notes(first.clone()).is_empty() && first.contains(&format!("gave mac the stop {C1}")),
+        "a stop first kept then is given, and no note of it is said to read as none, \
+         none being there that the folder names: {first:?}"
     );
-    let hour = AGAIN_MOST_MS;
-    let later = of_notes(look(&mut looking, &state, 2 + hour, &mut here));
+    let later = of_notes(look(&mut looking, &state, 2 + AGAIN_MOST_MS, &mut here));
     assert_eq!(
         later,
         [unseen(1, &unlisted)],
-        "an hour on the folder is told of again, and the note, held in mind since its \
-         write failed, isn't: the look goes by what is in mind"
+        "and an hour on the folder alone is told of again"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_note_held_in_mind_is_told_of_no_more_whatever_stands_in_its_files_place() {
+    let (state, mut looking, mut here, note) = given("look-unseen-minded");
+    fs::remove_file(&note).expect("the note goes");
+    fs::create_dir(&note).expect("a folder where the note is kept");
+    let told =
+        [10, 10 + AGAIN_MOST_MS].map(|at| of_notes(look(&mut looking, &state, at, &mut here)));
+    assert_eq!(
+        told,
+        [vec![unseen(1, &unread(&note, &afresh()))], vec![]],
+        "what is there in the note's place reads as none, which is said as the stop is \
+         given afresh; its note then takes no write and is held in mind, so an hour on \
+         nothing is said of it: the look goes by what is in mind"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_note_that_names_what_reads_as_no_machine_is_gone_by_for_none_of_its_machines() {
+    let (state, mut looking, mut here, note) = given("look-unseen-amiss");
+    fs::write(
+        &note,
+        "{\"machines\": [{\"machine\": \"mac\"}, {\"name\": \"mini\"}]}",
+    )
+    .expect("a note written amiss by hand");
+    resume(&state);
+    let asked = here.asked.len();
+    let told = look(&mut looking, &state, 10, &mut here);
+    assert_eq!(
+        (told, here.asked.len()),
+        (
+            vec![unseen(1, &unread(&note, &unowed("the resume")))],
+            asked
+        ),
+        "one entry that names no machine has the whole note read as none, which is \
+         said: the Mac it names beside is asked nothing, and no machine is dropped \
+         unsaid"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -262,20 +310,86 @@ fn a_plan_that_names_no_mycelium_is_told_of_while_a_noted_machine_is_owed_someth
 }
 
 #[test]
-fn a_noted_machine_that_says_nothing_of_what_it_holds_is_one_that_may_hold_the_stop() {
-    let (state, mut looking, mut here, note) = given("look-unseen-holds");
-    fs::write(
-        &note,
-        "{\"machines\": [{\"machine\": \"mac\"}], \"sent\": 1}",
-    )
-    .expect("a note written by hand");
+fn a_plan_that_names_no_mycelium_is_told_of_once_for_all_its_notes_and_again_hourly() {
+    let unreaching = Plan {
+        mycelium: None,
+        ..plan()
+    };
+    let (state, mut looking, mut here, _) = given("look-unseen-plan-two");
+    keep(&state, C2, &heard("slack:C2:2.000000"));
+    let second = look(&mut looking, &state, 1, &mut here);
+    assert_eq!(
+        second,
+        [format!("gave mac the stop {C2}")],
+        "a second stop is given and noted"
+    );
     resume(&state);
-    let told = look(&mut looking, &state, 10, &mut here);
+    let folder = state.join("carried");
+    let why = format!(
+        "{}: the plan names no mycelium to reach a machine by, so no machine noted there \
+         is given what it is owed of a stop",
+        folder.display()
+    );
+    let hour = AGAIN_MOST_MS;
+    let told =
+        [10, 11, 10 + hour].map(|at| look_under(&unreaching, &mut looking, &state, at, &mut here));
     assert_eq!(
         told,
-        [format!("gave mac the resume of {C1}")],
-        "a machine a note names is given the resume though the note says nothing of \
-         what it holds"
+        [vec![unseen(1, &why)], vec![], vec![unseen(1, &why)]],
+        "two notes that each owe a resume are told of in one line, of their folder, \
+         and again an hour on"
     );
-    let _ = fs::remove_dir_all(&state);
+    let bare = scratch("look-unseen-plan-unlisted");
+    fs::write(bare.join("carried"), "").expect("a file where the notes are kept");
+    let unlisted = look_under(
+        &unreaching,
+        &mut Looking::default(),
+        &bare,
+        0,
+        &mut machine(),
+    );
+    let why = format!(
+        "{}: the plan names no mycelium to reach a machine by, so no machine noted there \
+         is given what it is owed of a stop; nor does it list whole, so what is owed \
+         isn't known: Not a directory (os error 20)",
+        bare.join("carried").display()
+    );
+    assert_eq!(
+        unlisted,
+        [unseen(1, &why)],
+        "and where the notes don't list, with no stop kept, the line says that what is \
+         owed isn't known"
+    );
+    for state in [state, bare] {
+        let _ = fs::remove_dir_all(&state);
+    }
+}
+
+#[test]
+fn a_noted_machine_that_says_nothing_of_what_it_holds_is_one_that_may_hold_the_stop() {
+    let rows: [(&str, Becomes, &str); 2] = [
+        ("resume", |state, _| resume(state), "the resume of"),
+        (
+            "end",
+            |state, _| fs::remove_file(state.join(format!("stops/{C1}.json"))).expect("gone"),
+            "the end of",
+        ),
+    ];
+    for (name, becomes, given_it) in rows {
+        let (state, mut looking, mut here, note) = given(&format!("look-unseen-holds-{name}"));
+        fs::write(
+            &note,
+            "{\"machines\": [{\"machine\": \"mac\"}], \"sent\": 1}",
+        )
+        .expect("a note written by hand");
+        becomes(&state, &note);
+        let told = look(&mut looking, &state, 10, &mut here);
+        assert_eq!(
+            told,
+            [format!("gave mac {given_it} {C1}")],
+            "{name}: a machine a note names is given what it is owed though the note \
+             says nothing of what it holds"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
 }

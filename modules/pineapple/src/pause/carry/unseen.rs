@@ -3,13 +3,22 @@
 //! stop (`note.rs`) that is there and reads as none names no machine:
 //! the look gives no machine that stop's resume, or its end, and a
 //! stop that stands is owed afresh to each machine it goes to now,
-//! its note written anew with those alone. The notes' folder where
+//! its note written anew with those alone. That give writes the
+//! note before it asks a machine, so the look tells these ahead of
+//! its gives (`look.rs`): a restart among them finds a note that
+//! reads. The notes' folder where
 //! it doesn't list whole shows no stop as kept here no longer, so the
-//! look ends none. And a plan that names no mycelium reaches no
+//! look ends none; nor does it show which notes are there, so none
+//! in it is said to read as none, whatever opening its path answers:
+//! a note is one the folder names. And a plan that names no mycelium
+//! reaches no
 //! machine a note names, which is said once, of the folder, and not
 //! of each note in it, and only while a machine is owed something by
-//! what is noted: a machine that reaches no other, or whose notes say
-//! each machine holds each stop as it is kept here, is told nothing.
+//! what is noted, or the folder doesn't list whole, when what is
+//! owed isn't known: a machine that reaches no other, or whose notes
+//! say each machine holds each stop as it is kept here, is told
+//! nothing. The daemon looks under such a plan as under any other
+//! (src/serve.rs), giving nothing.
 //! Until this was said, each passed in silence at
 //! every look, and only a resume typed, or `pineapple stops`, named
 //! such a note by its path (`resume_owed` in `kept.rs`).
@@ -41,7 +50,7 @@ impl Carrier {
     /// given a stop. A note that reads as none under a record that
     /// is there and isn't live says nothing: no machine is given
     /// anything of that stop while its record reads so, whatever its
-    /// note says.
+    /// note says. Nor does one the folder doesn't name.
     pub(super) fn cant_go_by(
         &self,
         reaches: bool,
@@ -50,7 +59,14 @@ impl Carrier {
         gone: &[String],
     ) -> Vec<String> {
         let folder = state.join(CARRIED);
-        let unread = |name: &str| !self.unwritten.contains_key(name) && note::unread(state, name);
+        let noted = listed(&folder);
+        let unlisted = noted.as_ref().err();
+        let unread = |name: &str| {
+            let there = |all: &Vec<String>| all.iter().any(|one| one == name);
+            noted.as_ref().is_ok_and(there)
+                && !self.unwritten.contains_key(name)
+                && note::unread(state, name)
+        };
         let mut whys = Vec::new();
         if !reaches {
             // Owed something: the end of a stop kept here no longer,
@@ -60,19 +76,23 @@ impl Carrier {
                 let held = self.given(state, name).machines;
                 unread(name) || held.iter().any(|(_, holds)| holds != record)
             };
-            if !gone.is_empty() || stops.iter().any(owed) {
+            if unlisted.is_some() || !gone.is_empty() || stops.iter().any(owed) {
+                let unknown = unlisted.map_or_else(String::new, |error| {
+                    format!("; nor does it list whole, so what is owed isn't known: {error}")
+                });
                 whys.push(format!(
                     "{}: the plan names no mycelium to reach a machine by, so no machine \
-                     noted there is given what it is owed of a stop",
+                     noted there is given what it is owed of a stop{unknown}",
                     folder.display()
                 ));
             }
             return whys;
         }
-        if let Err(error) = listed(&folder) {
+        if let Some(error) = unlisted {
             whys.push(format!(
                 "{}: it doesn't list whole, so a stop kept here no longer may be ended on \
-                 no machine given it: {error}",
+                 no machine given it, and a note there that reads as none is told of no \
+                 further: {error}",
                 folder.display()
             ));
         }
@@ -86,10 +106,8 @@ impl Carrier {
                     "the stop {name} is owed afresh to each machine it goes to now, and one \
                      given it before that it goes to no longer is given no more of it"
                 ),
-                Some(_) => {
-                    format!("no machine is given the resume of {name} until it reads as one")
-                }
-                None => format!("no machine is given the end of {name} until it reads as one"),
+                Some(_) => unowed("the resume", name),
+                None => unowed("the end", name),
             };
             let note = folder.join(format!("{name}.json"));
             whys.push(format!(
@@ -99,12 +117,17 @@ impl Carrier {
         }
         whys
     }
+}
 
-    /// What of its notes the last look couldn't go by, once: asked
-    /// again before another look, it answers nothing.
-    pub fn take_unseen(&mut self) -> Vec<String> {
-        std::mem::take(&mut self.unseen)
-    }
+/// What follows for `what` of the stop kept under `name`, its resume
+/// or its end, where its note reads as none, with both ways a person
+/// has out of it: the note isn't written again here, so its line
+/// comes back hourly until one is taken.
+fn unowed(what: &str, name: &str) -> String {
+    format!(
+        "no machine noted in it is given {what} of {name}; a note there that names each \
+         gives it, and taking the note away ends this line and gives none"
+    )
 }
 
 /// The journal line for `why`, one thing a look couldn't go by, the

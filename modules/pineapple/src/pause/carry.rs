@@ -181,8 +181,8 @@ pub use copies::{script, taken_away};
 use every::Put;
 pub(super) use failed::Failed;
 pub(super) use kept::stands;
+use kept::{Seen, kept_no_longer};
 pub use kept::{end_owed, resume_owed};
-use kept::{gone, kept_no_longer, live};
 pub use left::LeftOut;
 pub use look::Looking;
 use node::Act;
@@ -338,9 +338,6 @@ pub struct Carrier {
     /// machine let go unasked, and of one asked a stop whose records
     /// left it unsure, once it answered, that a resume undoes it.
     aside: Vec<String>,
-    /// What of its notes the last look couldn't go by, each as that
-    /// look found it ([`Carrier::take_unseen`]).
-    unseen: Vec<String>,
 }
 
 /// Where a look of the carrier stands: the plan, the state folder, this
@@ -358,7 +355,9 @@ impl Carrier {
     /// `state` as its record stands now, and the end of each it was given
     /// that is kept here no longer, at `at` in milliseconds; answers each
     /// it gave or tried, and why mycelium couldn't list the machines
-    /// running sessions when it couldn't.
+    /// running sessions when it couldn't. What of its notes it can't
+    /// go by is the daemon's look's to tell (`look.rs`), and unsaid
+    /// here.
     pub fn carry(
         &mut self,
         plan: &Plan,
@@ -367,50 +366,40 @@ impl Carrier {
         at: u64,
         runs: &mut dyn Runs,
     ) -> (Vec<Carried>, Vec<String>) {
-        // Read ahead of what the daemon takes as begun, and handed to
-        // it, so no stop is given by a look that hasn't taken it in,
-        // though the folder list in part alone.
-        let stops = live(&state.join("stops"));
-        let read = stops.iter().map(|(name, _)| name.as_str());
-        self.begun.look(state, read, &self.unwritten);
-        // Before anything ends the look, so a stop kept here no longer
-        // is forgotten though it was the last.
-        self.ask_again(&state.join("stops"), at);
-        self.passed_still(&state.join("stops"), &stops);
-        let mut gone = gone(state);
-        // A stop whose note couldn't be written is taken away as one
-        // noted is, once it is kept here no longer.
-        let unwritten: Vec<String> = self
-            .unwritten
-            .keys()
-            .filter(|name| !gone.contains(name) && kept_no_longer(&state.join("stops"), name))
-            .cloned()
-            .collect();
-        gone.extend(unwritten);
-        gone.sort();
-        // Taken in before anything ends the look, and before a give
-        // writes afresh a note that read as none.
-        let reaches = plan.mycelium.is_some();
-        self.unseen = self.cant_go_by(reaches, state, &stops, &gone);
-        let mut listing = Vec::new();
-        if plan.mycelium.is_none() || (stops.is_empty() && gone.is_empty()) {
-            return (Vec::new(), listing);
-        }
-        let machines = if stops.iter().any(|(_, record)| stands(record)) {
-            reach::others(plan, host, runs, &mut listing)
-        } else {
-            Vec::new()
-        };
+        let seen = self.begin(plan, state, at);
         let here = Here {
             plan,
             state,
             host,
             at,
         };
+        self.give(seen, here, runs)
+    }
+
+    /// Gives and ends what a look read as it began (`seen`), as
+    /// [`Carrier::carry`] says.
+    fn give(
+        &mut self,
+        seen: Seen,
+        here: Here<'_>,
+        runs: &mut dyn Runs,
+    ) -> (Vec<Carried>, Vec<String>) {
+        let (plan, at) = (here.plan, here.at);
+        let Seen {
+            mut stops, gone, ..
+        } = seen;
+        let mut listing = Vec::new();
+        if plan.mycelium.is_none() || (stops.is_empty() && gone.is_empty()) {
+            return (Vec::new(), listing);
+        }
+        let machines = if stops.iter().any(|(_, record)| stands(record)) {
+            reach::others(plan, here.host, runs, &mut listing)
+        } else {
+            Vec::new()
+        };
         // The stops that stand go first, so where a failure holds a
         // machine back in a realm from the rest of a look, its one try
         // there goes to the gift whose lateness leaves agents running.
-        let mut stops = stops;
         stops.sort_by_key(|(_, record)| !stands(record));
         self.read_as_now(at);
         // A stop held back from one machine alone is let go once its

@@ -17,18 +17,22 @@
 //! restart within it then takes a wait up where it stood rather than
 //! beginning it again, whether the step was seen at a restart or by a
 //! carrier running. Why that keep failed is told before the lots too, so
-//! the warning reaches the journal ahead of the restart it warns of. The
+//! the warning reaches the journal ahead of the restart it warns of, and
+//! so is what of its notes the look can't go by: a give writes afresh a
+//! note that read as none before it asks a machine, so a restart among
+//! the lots would find nothing left to tell of. The
 //! failures the lots meet are kept only once they have all answered, so a
 //! restart among them still tries those machines again at once; they are
 //! kept before any line about the lots is told, so a caller that stalls or
-//! fails on a line can't keep them from disk. The early keep's line is the
-//! one told ahead of the lots, so a caller stalled on it holds back that
-//! look's gives: a warning that a restart now loses the waits is worth that.
+//! fails on a line can't keep them from disk. The early keep's line and
+//! the notes' are the ones told ahead of the lots, so a caller stalled on
+//! one holds back that look's gives: a warning that a restart now loses
+//! the waits, or what a note named, is worth that.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::{AGAIN_MOST_MS, Carried, Carrier, Gift, left, unseen};
+use super::{AGAIN_MOST_MS, Carried, Carrier, Gift, Here, left, unseen};
 use crate::pause::tending::{TELL_AGAIN_MS, TELLS_AN_HOUR};
 use crate::pause::words::near;
 use crate::pause::{Plan, Reached, Runs, one_line};
@@ -75,8 +79,9 @@ impl Looking {
 
     /// Gives the other machines, from `host`, the stops under `state` they
     /// lack at `at`, in milliseconds, handing `tell` each journal line the
-    /// look makes: why the waits couldn't be kept before the lots run, and
-    /// the rest once they have answered and their waits are kept.
+    /// look makes: why the waits couldn't be kept, and what of its notes
+    /// it can't go by, before the lots run, and the rest once they have
+    /// answered and their waits are kept.
     pub fn look(
         &mut self,
         plan: &Plan,
@@ -93,13 +98,20 @@ impl Looking {
         if let Some(line) = self.keep_waits(state) {
             tell(line);
         }
-        let (gives, listing) = self.carrier.carry(plan, state, host, at, runs);
+        let seen = self.carrier.begin(plan, state, at);
+        for (nth, why) in self.unseen.fresh(&seen.unseen, at) {
+            tell(unseen::told(nth, &why));
+        }
+        let here = Here {
+            plan,
+            state,
+            host,
+            at,
+        };
+        let (gives, listing) = self.carrier.give(seen, here, runs);
         let unkept = self.keep_waits(state);
         for line in self.unlisted.tells(&listing, at) {
             tell(line);
-        }
-        for (nth, why) in self.unseen.fresh(&self.carrier.take_unseen(), at) {
-            tell(unseen::told(nth, &why));
         }
         // Told ahead of what was given: a machine left out of a stop
         // pressed here is asked it by the press's road in the same
@@ -156,9 +168,9 @@ pub(super) struct Rations {
     said: BTreeMap<String, Vec<Said>>,
 }
 
-/// One line told of a realm's listing: when, and whether it still holds
-/// back the same words, as it does until a look in which its realm
-/// doesn't fail.
+/// One line told of a realm's listing, or of a path: when, and whether
+/// it still holds back the same words, as it does until a look in which
+/// its realm, or its path, doesn't fail.
 struct Said {
     line: String,
     at: u64,
@@ -174,10 +186,13 @@ impl Rations {
         }
     }
 
-    /// Each of `failing`, what a look couldn't do at `at`, as why the
-    /// machines of a realm couldn't be listed, that is told, made plain
-    /// by [`one_line`], beside where in its realm's four it stands: one
-    /// is told
+    /// Those of `failing` that are told, each made plain by
+    /// [`one_line`], beside where in its realm's four it stands.
+    /// `failing` is what a look couldn't do at `at`, each opening with
+    /// what it is of and ": ": why the machines of a realm couldn't be
+    /// listed, or what of its notes the look couldn't go by, and what
+    /// is said below of a realm holds of such a path as well. One is
+    /// told
     /// when it wasn't within the hour and fewer than [`TELLS_AN_HOUR`] of
     /// its realm's were, as [`Told`] holds a failing give, so a failure
     /// that lasts is told hourly and words that change at every look cost
