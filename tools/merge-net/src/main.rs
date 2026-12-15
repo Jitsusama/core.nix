@@ -696,8 +696,16 @@ mod tests {
 
     /// Runs git in `repo` with no user's or system's config, so the test
     /// reads the same wherever it runs, and gives what it printed. The
-    /// other modules' tests run their git through it too.
+    /// other modules' tests run their git through it too. A word that is
+    /// `HEAD` in other letters is refused: a disk that folds case reads a
+    /// branch named so as `HEAD` itself, and git then calls `HEAD`
+    /// ambiguous wherever a case cuts a branch.
     pub(crate) fn git_in(repo: &Path, arguments: &[&str]) -> String {
+        let folds = |word: &&str| word.eq_ignore_ascii_case("HEAD") && *word != "HEAD";
+        assert!(
+            !arguments.iter().any(folds),
+            "git {arguments:?} names a ref that reads as HEAD where a disk folds case"
+        );
         let ran = std::process::Command::new("git")
             .arg("-C")
             .arg(repo)
