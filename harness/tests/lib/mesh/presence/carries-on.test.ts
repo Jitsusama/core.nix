@@ -31,15 +31,18 @@ afterEach(() => {
 describe("the session a peer's presence says it carries on from", () => {
 	const surroundings = () => surroundingsAt(root);
 	const rolled = () => ({ ...surroundings(), session: ROLLED });
+	/** What the presence file of `one` says, as a node reads it. */
+	const onDisk = (one: string): unknown =>
+		JSON.parse(
+			readFileSync(join(root, "presence", presenceFileName(one)), "utf8"),
+		);
 
 	it("is the one its log rolled over from", () => {
 		localPeer(surroundings());
 
 		localPeer({ ...rolled(), previous: session });
 
-		expect(surroundings().presences.of(ROLLED)).toMatchObject({
-			previous: session,
-		});
+		expect(onDisk(ROLLED)).toMatchObject({ previous: session });
 		expect(
 			surroundings().presences.of(session),
 			"the presence it took as its own",
@@ -51,9 +54,7 @@ describe("the session a peer's presence says it carries on from", () => {
 	it("is said where that session's presence had gone already", () => {
 		localPeer({ ...rolled(), previous: session });
 
-		expect(surroundings().presences.of(ROLLED)).toMatchObject({
-			previous: session,
-		});
+		expect(onDisk(ROLLED)).toMatchObject({ previous: session });
 	});
 
 	it("is said again at each start of the fresh session, and read back from disk", () => {
@@ -80,10 +81,12 @@ describe("the session a peer's presence says it carries on from", () => {
 		localPeer({ ...rolled(), previous: ROLLED });
 		localPeer({ ...surroundings(), session: "01a19244-bare", previous: "" });
 
-		expect(surroundings().presences.of(session)).not.toHaveProperty("previous");
-		expect(surroundings().presences.of(ROLLED)).not.toHaveProperty("previous");
+		expect(onDisk(session)).not.toHaveProperty("previous");
+		expect(onDisk(ROLLED), "one that names itself").not.toHaveProperty(
+			"previous",
+		);
 		expect(
-			surroundings().presences.of("01a19244-bare"),
+			onDisk("01a19244-bare"),
 			"a session named by no letter",
 		).not.toHaveProperty("previous");
 	});
