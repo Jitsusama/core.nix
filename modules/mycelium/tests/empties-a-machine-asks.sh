@@ -178,7 +178,7 @@ unfit() {
 }
 left_be="nothing is moved, and kestrel is left as it is:"
 takes_none="nothing is moved: osprey takes no arrival now:"
-older="it doesn't say \`arrives_fenced\`; lay a build that says it there first"
+older="its system doesn't declare \`arrives_fenced\`; switch it to a system that does first"
 unfit "the machine left stopping" \
 	"$left_be it is stopping, not ready; ask again once \`mycelium machines\` says it is" \
 	kestrel '{"state":"stopping"}'
