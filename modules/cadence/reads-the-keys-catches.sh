@@ -134,3 +134,30 @@ refused unread-renamed "$rent" \
 refused rent-serialized-by-hand "$rent" '1i impl serde::Serialize for Rent {}' "$hand"
 refused measure-reads-another-key "$listed" 's/rent\.get("seen")/rent.get("listed")/' \
   "$gone:     let seen = rent.get"
+refused seen-renamed-by-serde "$rent" \
+  '/^    pub seen: String,$/i\    #[serde(rename = "listed")]' "$attributes"
+refused collection-struct-renamed "$collection" \
+  '/^pub struct Collection {$/i #[serde(rename_all = "UPPERCASE")]' "$attributes"
+refused collection-serialized-by-hand "$collection" \
+  '1i impl serde::Serialize for Collection {}' "$hand"
+refused measure-reads-another-rent "$listed" 's/read\.get("rent")/read.get("rented")/' \
+  "$gone:     let rent = read.get"
+refused measure-reads-another-mark "$listed" 's/rent\.get("unread")/rent.get("unsummed")/' \
+  "$gone:     rent.get"
+# The hours rent that is read always says, a hold's own key, and the
+# finding a hold from before that key writes alone.
+refused hours-renamed "$rent" 's/^    pub hours: Vec<f64>,$/    pub last: Vec<f64>,/' \
+  "Rent $gone:     pub hours: Vec<f64>,"
+refused measure-reads-other-hours "$listed" 's/rent\.get("hours")/rent.get("last")/' \
+  "$gone:     let hours = rent.get"
+refused hold-renamed "$collection" 's/^    pub hold: bool,$/    pub held: bool,/' \
+  "Collection $gone:     pub hold: bool,"
+refused measure-reads-another-hold "$listed" 's/read\.get("hold")/read.get("held")/' \
+  "$gone:     read.get"
+refused findings-renamed "$collection" \
+  '/^    pub findings: Vec<Line>,$/i\    #[serde(rename = "found")]' "$attributes"
+refused finding-key-renamed "$collection" \
+  '/^pub struct Line {$/,/^}/s/^    pub key: String,$/    pub id: String,/' \
+  "Line $gone:     pub key: String,"
+refused measure-reads-another-hold-finding "$listed" \
+  's/^const HELD: &str = "held";$/const HELD: &str = "hold";/' "$gone: const HELD"

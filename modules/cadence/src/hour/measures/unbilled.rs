@@ -114,15 +114,20 @@ pub(super) fn told(
 /// spend-watch's collection where it is its word now: read as JSON, and
 /// its status's heartbeat within `BEAT_WITHIN` of `now`, in seconds.
 pub(super) fn current(collection: Option<&str>, status: Option<&str>, now: i64) -> Option<Value> {
-    let beating = status
+    collection
+        .filter(|_| beating(status, now))
+        .and_then(|text| serde_json::from_str::<Value>(text).ok())
+}
+
+/// Whether spend-watch's `status` says a heartbeat within `BEAT_WITHIN`
+/// of `now`, in seconds, so what it last wrote is its word now.
+pub(super) fn beating(status: Option<&str>, now: i64) -> bool {
+    status
         .and_then(|text| serde_json::from_str::<Value>(text).ok())
         .and_then(|status| status.get("heartbeat")?.as_f64())
         // A beat ahead of the clock by more than the quarter hour is no
         // more a sign of life than one behind it.
-        .is_some_and(|beat| (beat - seconds(now)).abs() <= BEAT_WITHIN);
-    collection
-        .filter(|_| beating)
-        .and_then(|text| serde_json::from_str::<Value>(text).ok())
+        .is_some_and(|beat| (beat - seconds(now)).abs() <= BEAT_WITHIN)
 }
 
 /// Whether `key` is the unjudged key `unjudged`, or, for one ending in a
