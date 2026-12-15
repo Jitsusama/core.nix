@@ -54,8 +54,13 @@ impl Pace {
         // A count is whole whatever thread died holding it.
         let mut told = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let told = &mut told[kind as usize];
-        let _ = (EVERY, now, &told.at);
-        Some(told.unsaid)
+        let within = |last: Instant| now.saturating_duration_since(last) < EVERY;
+        if told.at.is_some_and(within) {
+            told.unsaid += 1;
+            return None;
+        }
+        told.at = Some(now);
+        Some(std::mem::take(&mut told.unsaid))
     }
 }
 

@@ -183,7 +183,10 @@ pub(super) fn refused(
         let named = named.filter(|named| door::names_a_cell(named));
         let process = by.caller.as_ref().map(|caller| caller.process);
         let why = counted(&carried(why), unsaid);
-        journal.outside(named.unwrap_or("no cell"), process, Some(&why));
+        match named {
+            Some(cell) => journal.outside(cell, process, Some(&why)),
+            None => journal.no_cell(process, &why),
+        }
     }
     who_asked::refusal(why)
 }
@@ -249,7 +252,7 @@ pub(super) fn answer(
             return refused(refusal.code.word(), &words(refusal.code, address));
         }
         // The window let the ask go and will say nothing of it: it
-        // is ending, or waits on no cell yet. Told at once, and
+        // is ending, or its wait for a cell ended. Told at once, and
         // apart from one it took and was slow on.
         Err(RecvTimeoutError::Disconnected) => return refused(NO_ANSWER, &unheard(address)),
         Err(RecvTimeoutError::Timeout) => {

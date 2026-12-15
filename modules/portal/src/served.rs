@@ -161,10 +161,21 @@ impl Served {
     /// `folder`, as one on no cell yet in the `terminal` of that
     /// process. Nothing is served where the login names no runtime
     /// folder, or the sockets' folder isn't the account's own.
+    ///
+    /// Where it is served and this process carries a name of a pi
+    /// session's, the journal is told so once, here: a login whose
+    /// environment took those names has every show refused, and
+    /// this is the one sign of it a window can read.
     #[must_use]
     pub fn open(folder: Option<&Path>, terminal: Option<u32>) -> Self {
         let journal = Journal::login(std::env::var_os(journal::ELSEWHERE));
-        Self::journalled(folder, terminal, journal)
+        let served = Self::journalled(folder, terminal, journal);
+        let carried = |mark: &&str| std::env::var_os(mark).is_some();
+        let mark = who_asked::A_SESSION_S.into_iter().find(carried);
+        if let (Some(_), Some(mark)) = (&served.shared, mark) {
+            served.journal.carries(mark);
+        }
+        served
     }
 
     /// Serves it as [`Served::open`] does, a caller it hangs up on
