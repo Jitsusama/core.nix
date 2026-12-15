@@ -618,6 +618,8 @@ ShellRoot {
             aheadKept();
         else if (waiting === "a step past an answer kept back")
             steppedPast();
+        else if (waiting === "rows rested on in turn")
+            restedInTurn();
         else if (waiting === "a place rested on")
             restedOn();
         else if (waiting === "the step, well after its answer")
@@ -1345,7 +1347,10 @@ ShellRoot {
         const inside = named(named(page, "Cells").verbs(), "Reef Survey");
         Expect.same("and a door to such a cell is gone through by Return",
             [inside.lands, inside.returns === undefined], [true, true]);
+        // Said again, and every row made while it wasn't is let go: kept, a cell's row read
+        // by a later case still stepped by Return, as no row served here does.
         root.unsaid = "";
+        places.remade();
     }
 
     // Shut, the launcher watches Home's one record, paced.
@@ -1577,6 +1582,36 @@ ShellRoot {
                 (places.watched[root.keptBack]?.keys.length ?? 0)], [1, true, 0]);
         root.keptBack = "";
         theLauncher.held = [{ row: { key: "collection:agents" } }];
+        root.turn = -1;
+        root.waiting = "rows rested on in turn";
+    }
+
+    // Rested on five rows in turn with only Agents held, each answered: the watches live
+    // at the daemon are the top's and the one rested on last. Each earlier one is let go
+    // there as the next rests, since the daemon makes every place watched again at each
+    // of its turns and every step waits on that (B3QV1X, 2026-12-15).
+    readonly property var turns: ["networks", "machines", "health", "footprint", "machines"]
+    property int turn: -1
+    function restedInTurn() {
+        const place = turns[turn] ?? "";
+        const live = ["row+head of mycelium", `row+head of ${place}`, "summary of mycelium"]
+            .sort();
+        const answered = watching().join() === live.join()
+            && (places.watched[place]?.keys.length ?? 0) > 0;
+        if (turn >= 0 && !answered && Date.now() - restedAt < restWait)
+            return;
+        if (turn >= 0) {
+            Expect.same(`rested on ${place}, row ${turn + 1} in turn, the daemon is asked to`
+                + " watch the top and that place and no place rested on before it",
+                [watching(), answered], [live, true]);
+        }
+        root.turn += 1;
+        if (turn < turns.length) {
+            theLauncher.selected = places.rows().find(row => row.watches === turns[turn]);
+            theLauncher.restsOn = theLauncher.selected;
+            root.restedAt = Date.now();
+            return;
+        }
         // However many rows he rests on in turn, the places kept for it are those held
         // lately and no more: the one rested on last, and the one longest since let go,
         // each only watched ahead going before any place he stepped into. The first may
