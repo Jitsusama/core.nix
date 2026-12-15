@@ -255,7 +255,7 @@ describe("the home folder's own config", () => {
 		const own = ownConfig(home);
 
 		expect(strayed(own), "a link past which no config stands").toBe(false);
-		expect(own.ok).toBe(true);
+		expect(own).toMatchObject({ ok: true });
 		expect(toldChangeHost(home)).toBeUndefined();
 	});
 
