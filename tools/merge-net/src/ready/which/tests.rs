@@ -66,9 +66,10 @@ fn a_head_whose_files_main_left_alone_runs_nothing_again_and_hears_the_main_read
 /// readers its tree shows. No case holds these to that line: each
 /// crate's checks are built without the other's files, so a reader
 /// named there is written here by hand.
-const READERS: [&str; 4] = [
+const READERS: [&str; 5] = [
     "--test written",
     "--test mission_written",
+    "--test idle_written",
     "`bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .` from mycelium/",
     "rumdl",
 ];
