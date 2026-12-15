@@ -462,10 +462,10 @@ fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
         "a pass after one that eased the disk didn't move from the band that one left, or \
          what the step measured was written over"
     );
-    let read: Vec<_> = watched.values().map(|disk| disk.read.turn).collect();
+    let read: Vec<_> = watched.values().map(|disk| disk.read).collect();
     assert_eq!(
         read,
-        [9, 9, 0],
+        [at(9), at(9), super::Moment::default()],
         "the last measure a pass made isn't kept as the one that read its disk's room, \
          on its own disk alone"
     );
