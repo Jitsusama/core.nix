@@ -320,6 +320,7 @@
         "launcher/MyceliumPlaces.qml"
         "launcher/Provider.qml"
         "launcher/ReadyRows.qml"
+        "launcher/Showing.js"
         "launcher/words.json"
       ]}
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
