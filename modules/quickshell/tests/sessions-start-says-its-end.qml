@@ -17,7 +17,7 @@ pragma ComponentBehavior: Bound
 // it hold nothing back. One that says a start's id but began before the
 // press, or that sits in another hold than the one its start answered,
 // is not taken for the session the press began; one a host of pi's
-// runs, which sits in no hold, is taken by when its pi began.
+// runs, or one listed in no hold at all, is taken by when its pi began.
 // A press that asks to hear its end is told it once,
 // by one word. The same start pressed while the first is due
 // begins nothing, said, and so does one pressed once the first was said
@@ -393,6 +393,19 @@ ShellRoot {
             does: () => {
                 const one = root.told(root.minted[10], "HOSTED");
                 one.presence.hosted = { openedAt: Sessions.rowsDue[root.minted[10]].at };
+                delete one.held;
+                node.tell({ changed: [one] });
+            },
+            meant: root.meant([], { raised: [51], due: 0 }) },
+        { path: "one more start is begun, whose pi is a child of what its hold runs",
+            does: () => Sessions.start("QEST-WRAP", root.folder, false, "Wrap"),
+            meant: root.meant(["Wrap: heldBegun"], { started: 1, due: 1 }) },
+        // The node finds a pi in the hold whose program it is. Where
+        // that program stays and runs pi as its child, pi is listed in
+        // no hold for good, whatever the machine names as its pi.
+        { path: "one listed in no hold at all is taken by when its pi began",
+            does: () => {
+                const one = root.told(root.minted[11], "WRAPPED");
                 delete one.held;
                 node.tell({ changed: [one] });
             },
