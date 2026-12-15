@@ -1112,7 +1112,8 @@ in
       a letter or is counted, a critical one included, though one that's
       addressed to him sounds as before. Where the machine alone keeps
       a card from being drawn, a notice its sender asked not to be kept
-      is kept all the same where it's critical or sounds, which writes
+      is kept all the same where it's critical, sounds or is a reply in
+      a thread he follows, which writes
       it to disk and lists it in History once read, since nothing else
       would say it; one its sender's own level keeps from the screen
       passes unkept as it did.
@@ -1150,7 +1151,7 @@ in
               options.names = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
                 default = [ ];
-                description = "The names a mention of Joel reads as, without the @.";
+                description = "The names a mention of Joel reads as, without the @, in any case.";
               };
               options.bots = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
@@ -1168,9 +1169,15 @@ in
           description = ''
             Who Joel is in a chat program's notices, said as Slack's are, so
             only what's to him sounds (`sounds.addressed`): a person's direct
-            message, a mention, or a channel's notice from one not set to
-            tell him every message. The rest is counted, without a card. A
-            program without this is judged by its level alone.
+            message, a group's where its notice names the group by its
+            people, or a channel's notice whose words hold one of his
+            names, @here, @channel or @everyone. Any other notice from a
+            channel not set to tell him every message is a reply in a
+            thread he follows: it reaches as far and lies for him the same
+            way, and makes no sound. With no names given a mention can't be
+            told from such a reply, so both sound. The rest is counted,
+            without a card. A program without this is judged by its level
+            alone.
           '';
         };
         options.posted = lib.mkOption {
@@ -1180,8 +1187,9 @@ in
             The socket of the program's daemon that says whether a notice
             from a channel Joel reads every message of was a post or a
             reply in a thread he follows, under the runtime folder where it
-            isn't absolute. Its module gives it; with `addressed`, a reply
-            is to him and sounds.
+            isn't absolute. Its module gives it; with `addressed`, a reply,
+            or no answer in time, is kept for him as any other thread's
+            reply is, and makes no sound.
           '';
         };
       }

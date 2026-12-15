@@ -6,6 +6,9 @@
   its list, signed as the desktop knows its sender; and a notice read where it came from closes,
   saying where it was read, while one read here stays open; and one from a conversation with one
   open takes its place, folding it, read, and saying how many came in all; and a chat
-  program's notice from a channel Joel hears every message of is asked of its daemon, a
-  reply, an error, silence or no daemon judging it to him and raising it, unless read
+  program's notice chimes only where it's to Joel, a direct message, a mention or a shape not
+  known, a reply in a thread he follows being kept and counted the same with no sound; and one
+  from a channel he hears every message of is asked of its daemon, a reply, an error, silence
+  or no daemon judging it such a reply and raising it, unless read, and the channel's next post
+  standing for that reply while it's unread
 ''

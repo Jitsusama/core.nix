@@ -242,7 +242,7 @@ impl Holding {
         )
     }
 
-    /// One judged again, by `how`, as it turns out to be to Joel, as a
+    /// One judged again, by `how`, as it turns out to be for Joel, as a
     /// busy channel's notice its sender's daemon said was a reply in a
     /// thread he follows; raised, so the shell hears it told anew. Only
     /// one still open and unread is.

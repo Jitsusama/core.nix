@@ -241,13 +241,15 @@ function laid(things, at) {
     return { pixel: dots / at.ratio, placed, reaches };
 }
 
-// Whether a notice to Joel from `app` (in lower case) waits, which lights a
-// hushed program's mark: one the notices daemon says chimes, unread, that
-// came since he was last in its window (`visited`, in milliseconds), since
-// a thread's reply in Slack is never said read.
-function toHim(history, app, visited) {
-    return history.some(notice => notice.chimes && !notice.read && notice.at > visited
-        && String(notice.app ?? "").toLowerCase() === app);
+// Whether a notice for Joel from `app` (in lower case) waits, which lights
+// a hushed program's mark and so lays its letter: one the notices daemon
+// says chimes, to him, or is a reply in a thread he follows (`followed`),
+// which makes no sound; unread, that came since he was last in its window
+// (`visited`, in milliseconds), since a thread's reply in Slack is never
+// said read.
+function forHim(history, app, visited) {
+    return history.some(notice => (notice.chimes || notice.followed) && !notice.read
+        && notice.at > visited && String(notice.app ?? "").toLowerCase() === app);
 }
 
 // The theme's role a piece's glyph wears, which says only how much it
