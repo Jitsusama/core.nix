@@ -84,6 +84,7 @@ mod pasting;
 mod recording;
 mod seeking;
 mod selecting;
+mod serving;
 mod typing;
 mod waiting;
 
@@ -621,18 +622,6 @@ impl<Out: Write> Window<Out> {
         Ok(window)
     }
 
-    /// Gives the cell's screen the window's own cursor while the keys
-    /// are the window's, and takes it away while they're the cell's:
-    /// asked after anything that can move the keys or put another cell
-    /// in the window, so the screen shown always has it or hasn't as
-    /// the mode says.
-    fn stand(&self) {
-        self.joined.stand(self.modes.mode != Mode::Cell);
-        // The cell may have drawn since the window last looked, and
-        // cleared the lines he was reading to draw them again.
-        self.joined.keep(Instant::now());
-    }
-
     /// Takes one thing heard, and says how the window ended if that
     /// ended it.
     ///
@@ -711,6 +700,7 @@ impl<Out: Write> Window<Out> {
         self.ends_kept();
         self.shut_kept();
         self.stand();
+        self.serves();
         self.selection_kept();
         // Whatever came of the window by it: a copy made as a cell
         // ends, or yanked just before he closes the window, is his.
@@ -845,7 +835,7 @@ impl<Out: Write> Window<Out> {
             Told::Pasted(read) => self.pasted(read),
             Told::Outside(asked) => self.asked_from_outside(&asked),
             Told::Woke(at) => return Ok(self.woke(at)),
-            Told::Took(wrote) => wrote?,
+            Told::Took(wrote) => self.took(wrote)?,
             Told::Node(Heard::Answer(answer)) => {
                 let counted = self.in_the_counts_place();
                 self.held.took(&answer);

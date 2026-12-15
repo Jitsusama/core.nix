@@ -110,6 +110,74 @@ fn a_pass_writes_the_machines_rent_with_the_collection() {
         "a pass didn't write the machines' rent with the collection, or marked rent it \
          read as unread: {rent}"
     );
+    let made = file_written(dir.path(), "collection.json");
+    assert_eq!(
+        (made.get("hold"), made.get("rents")),
+        (None, None),
+        "a pass's own collection said a hold, or whether a hold's config rents"
+    );
+}
+
+/// A collection on hold without the three strings that name the
+/// history's shape, which each build's own number moves.
+fn unshaped(mut held: Value) -> Value {
+    let shaped = [
+        "/findings/0/copy",
+        "/quiet/0/copy",
+        "/reports/summary/markdown",
+    ];
+    for at in shaped {
+        if let Some(said) = held.pointer_mut(at) {
+            *said = Value::Null;
+        }
+    }
+    held
+}
+
+// A watch on hold says so by a key, `hold`, and whether its config
+// rents by another, `rents`, and the two examples under
+// contract/collection hold what its turn writes, whole, for a reader
+// of the collection to test against. Told by the wording of the
+// hold's row alone, a reworded row left such a reader saying none of
+// a day nobody read, with nothing red on either side; and rent left
+// out didn't tell a hold that rents nothing from a build that never
+// said rent on hold (VQWU3R, 1b41ed71). The strings that name the
+// history's shape are set aside from both ([`unshaped`]).
+#[test]
+fn a_turn_on_hold_writes_what_the_contract_s_two_examples_hold() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let written = |rent: Value| {
+        let config = config_at(dir.path(), rent);
+        super::turn_on_hold(&config, &mut Writer::new(), SCHEMA + 1, NOW).expect("the turn writes");
+        unshaped(file_written(dir.path(), "collection.json"))
+    };
+    let example = |text: &str| unshaped(serde_json::from_str(text).expect("it is JSON"));
+    let renting = written(json!({"samples": "/var/lib/samples.jsonl", "shapes": {}}));
+    let renting_nothing = written(Value::Null);
+    let keys = |held: &Value| {
+        let rent = held.get("rent").map(|rent| rent["unread"].clone());
+        (held["hold"].clone(), held["rents"].clone(), rent)
+    };
+    assert_eq!(
+        (keys(&renting), keys(&renting_nothing)),
+        (
+            (json!(true), json!(true), Some(json!(true))),
+            (json!(true), json!(false), None)
+        ),
+        "a turn on hold didn't say the hold by its key, or whether its config rents, or \
+         said rent other than unread where it rents and left out where it doesn't"
+    );
+    assert_eq!(
+        (renting, renting_nothing),
+        (
+            example(include_str!("../contract/collection/hold-renting.json")),
+            example(include_str!(
+                "../contract/collection/hold-renting-nothing.json"
+            ))
+        ),
+        "a turn on hold wrote other than the contract's examples hold: mend the turn, or \
+         the two examples and whoever reads them"
+    );
 }
 
 // A watch on hold, a newer one keeping the history, says rent unread

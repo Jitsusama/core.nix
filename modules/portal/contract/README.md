@@ -23,7 +23,8 @@ Not all of this is served yet. Each head that serves a part takes its
 line off this list.
 
 - Served today: the line door (below), and the two files beside it.
-- Not served yet: a window's own socket, its record and `show` there.
+- Served: a window's own socket and its record.
+- Not served yet: `show` there.
 - Not served yet: the one address, `ostioles`.
 
 ## A Window's Socket

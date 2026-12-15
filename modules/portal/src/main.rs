@@ -56,6 +56,7 @@ use portal::last::Last;
 use portal::node::{self, Named};
 use portal::reach::{self, Reach};
 use portal::seen::Seen;
+use portal::served::{self, Served};
 use portal::theme::Theme;
 use portal::window::{self, Came, Ended, Opens, Told};
 use terminal_kit::failure::shell_word;
@@ -379,11 +380,14 @@ fn open(
     let last = Last::of(state.as_deref(), realm);
     let seen = Seen::of(state.as_deref(), realm);
     // From here to its end the portal says it runs, a wait included.
-    let shows = portal::shows::Shows::of(|name| std::env::var(name).ok());
+    let mut shows = portal::shows::Shows::of(|name| std::env::var(name).ok());
     // And from here to its end it can be asked to show a cell.
     let knocks = tell.clone();
     let runtime = folders::named(std::env::var_os("XDG_RUNTIME_DIR"));
     let runtime = runtime.filter(|folder| folder.is_absolute());
+    // And how its window stands is said to each program that asks.
+    let terminal = served::terminal(std::env::var("KITTY_PID").ok());
+    shows.serves(Served::open(runtime.as_deref(), terminal));
     let _door = Door::open(runtime.as_deref(), move |asked| {
         // A window that has closed shows nothing more.
         drop(knocks.send(Told::Outside(asked)));

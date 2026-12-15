@@ -80,6 +80,7 @@
         "Words.qml"
         "launcher/AgentsFold.qml"
         "launcher/Capture.qml"
+        "launcher/Doors.js"
         "launcher/Previewer.qml"
         "launcher/Provider.qml"
         "launcher/ReadyRows.qml"

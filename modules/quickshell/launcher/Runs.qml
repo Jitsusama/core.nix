@@ -301,7 +301,7 @@ Provider {
                     provider.showAnswer(run, p);
             }
         }));
-        return (session ? [thing({
+        return (session ? provider.withItsCell([thing({
             key: "verb:run:switch",
             verb: Words.verb("verb:run:switch"),
             name: Words.name("verb:run:switch"),
@@ -310,7 +310,7 @@ Provider {
             hue: "action",
             later: true,
             run: () => provider.go(run)
-        })] : []).concat(rows);
+        })], session.address, "") : []).concat(rows);
     }
 
     // Typing on looks through only what the letters before matched

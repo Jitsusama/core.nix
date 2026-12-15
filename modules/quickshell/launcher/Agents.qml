@@ -1682,6 +1682,36 @@ Provider {
         return places.cellWalk(session.address, footName(session));
     }
 
+    // The rows a door from one of the launcher's other places walks into Agents
+    // (Doors.qml): to the page of the cell at `address`, called `name` until its head is
+    // read, whether or not the shell holds a session of it, as a landing's cell may have
+    // ended; to the page of the machine the node calls `name`; and to the cells of the
+    // network the node calls `name`, which are its page's Cells, stepped to through that
+    // page so `-` climbs to it. None where the daemon serves no such part of the top. A
+    // name is written into a place as the daemon writes one (Mycelium.js's part).
+    function cellWalk(address, name) {
+        return places.cellWalk(address, name);
+    }
+    function machineWalk(name) {
+        return places.pageWalk("machines", `machine/${Mycelium.part(name)}`, {
+            key: `machine:${name}`,
+            name: name,
+            glyph: Theme.glyph.computer,
+            hue: "machine"
+        });
+    }
+    function networkCellsWalk(name) {
+        const walk = places.networkWalk(name);
+        if (walk.length === 0)
+            return [];
+        const page = `network/${Mycelium.part(name)}`;
+        return walk.concat([places.partWalk(page, `lens/${page}`, {
+            key: `row:${page}:cells`,
+            name: Words.name("agents:cells"),
+            glyph: Words.glyph("agents:cells")
+        })]);
+    }
+
     // Where a link to one of Agents' places leads, as `qs ipc call launcher place` asks it
     // (Launcher.qml's showPlace), by what follows the link's scheme (Mycelium.js's linked):
     // `collection`, the place of the launcher's it opens; `rows`, the walk under it, none
@@ -3869,7 +3899,11 @@ Provider {
                     toSession(one)();
                 read(one);
             },
-            verbs: () => parts(one)
+            // What landed is one cell's, which is found from it though
+            // it has since ended, as its page is kept: second, after what
+            // Return does, which leads the step whichever way it goes.
+            verbs: () => provider.withItsCell(parts(one), one.session.address, "",
+                Words.verb(`verb:agents:landed:${way || "read"}`))
         }, provider.landingShows(one)));
         return one => {
             const way = goes(one, windowedNow);
