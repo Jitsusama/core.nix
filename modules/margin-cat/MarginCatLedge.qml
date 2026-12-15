@@ -332,27 +332,29 @@ Item {
         }
 
         // The letter in the puppy's jaws, under the puppy, or over it as
-        // it's held out to him.
+        // it turns about with it.
         Drawn {
             x: ledge.held ? ledge.put(ledge.held.x) : 0
             y: ledge.held ? ledge.held.y * ledge.pixel : 0
-            z: ledge.held?.over ? 3 : 0
+            z: ledge.held?.over ? 4 : 1
             rows: ledge.held ? Theme.pixels.letter : []
             tones: Theme.made
         }
 
         Drawn {
             x: ledge.put(ledge.puppyAt)
-            z: 1
+            z: 2
             rows: MarginCat.turned(Theme.pixels[ledge.pose] ?? [],
                 ledge.faces * ledge.side)
             tones: Theme.tone
         }
 
-        // The bag, its mouth to her, over the puppy as its nose goes in.
+        // The bag, its mouth to her, over the puppy as its nose goes in
+        // and as it goes by behind, and under the letter it sits holding
+        // out, which is his to see whole.
         Drawn {
             x: ledge.put(ledge.bagAt)
-            z: 2
+            z: ledge.stands.offers ? 0 : 3
             rows: ledge.bagAt < 0 ? []
                 : MarginCat.turned(Theme.pixels[Mail.DRAWN.bag] ?? [], -ledge.side)
             tones: Theme.tone

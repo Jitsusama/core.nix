@@ -348,7 +348,8 @@ QtObject {
                 }
                 // From the pile to his jaws or back, it's where it was.
                 const laid = now.lie.length - was.lie.length;
-                const jaws = laid === 1 ? was.held : laid === -1 ? now.held : null;
+                const jaws = laid === 1 && !now.held ? was.held
+                    : laid === -1 && !was.held ? now.held : null;
                 const lain = (laid === 1 ? now : was).lie.slice(-1)[0];
                 if (jaws && !jaws.over && (Math.abs(lain - jaws.x) > 2 || Math.abs(jaws.y) > 2))
                     broken.push(`${told}: the letter jumps as it changes hands`);
@@ -387,12 +388,13 @@ QtObject {
         expect("he fetches the pile's outermost letter, takes it up, and sits up holding it out",
             [beats(waiting), waiting.done.lie, waiting.done.held, waiting.done.offers,
                 waiting.done.puppy],
-            [["fetches", "lifts", "sits", "offers"], [14, 19], { x: 66, y: -2, over: true }, true,
+            [["fetches", "lifts", "sits", "offers"], [14, 19], { x: 55, y: -2, over: false }, true,
                 { pose: Mail.DRAWN.offers, x: 66, faces: -1, set: "offering" }]);
         const carried = posed(drawn(waiting).filter(on => on.beat === "sits"));
         expect("with it in his jaws he turns through the drawing that holds it square on",
-            [carried[0], carried.slice(1).every(pose => pose.endsWith(">")
-                && Mail.DRAWN.carries.includes(pose.slice(0, -1)))], [Mail.DRAWN.fronts, true]);
+            [carried[0], carried.slice(1, -1).every(pose => pose.endsWith(">")
+                && Mail.DRAWN.carries.includes(pose.slice(0, -1))), carried[carried.length - 1]],
+            [Mail.DRAWN.fronts, true, `${Mail.DRAWN.fronts}>`]);
         const row = Letters.laid(sat({ count: 3, side: 1 }));
         expect("her report says the letters his to see, where they lie, and that he's offered one",
             [Letters.said(Object.assign({ beat: "" }, waiting.done), row, 3),
@@ -413,7 +415,7 @@ QtObject {
         const joined = plan(waiting.done, 4, true);
         const slipping = drawn(joined);
         expect("one more as he holds one out: he keeps holding it, and it slides out to the pile",
-            [beats(joined), slipping.every(on => on.stands.offers && on.stands.held.over
+            [beats(joined), slipping.every(on => on.stands.offers && on.stands.held.x === 55
                 && on.stands.puppy.set === "offering"), slipping[0].stands.lie,
                 slipping.slice(0, -1).every(on => on.stands.shut === Letters.LIP), joined.done.lie,
                 joined.done.shut, joined.steps[joined.steps.length - 1].rest,

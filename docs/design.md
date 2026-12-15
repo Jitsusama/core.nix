@@ -3930,13 +3930,14 @@ What each studio round settled, newest first, with the reason.
   bag together and only the last is carried and nudged: once the puppy
   is in, a laying stays under seven seconds. The letter held out is the
   pile's outermost, the one nearest the puppy, so it never reaches over
-  the pile, and while it holds one the pile closes up only once its jaws
-  are free. It never puts that letter down to bring another, since
-  somebody waiting is the one thing that must never be long off the
-  ledge: a letter that comes meanwhile slides out of the bag's mouth and
-  under the pile by itself, the one time a letter moves with no nose on
-  it. Following
-  her, it waits with the bag on until she's off its top, since a puppy
+  the pile; it's drawn whole, before the bag where the two meet, since
+  it's the one thing on the ledge that asks for him; and while it
+  holds one the pile closes up only once its jaws are free. It never
+  puts that letter down to bring another, since somebody waiting is the
+  one thing that must never be long off the ledge: a letter that comes
+  meanwhile slides out of the bag's mouth and under the pile by itself,
+  the one time a letter moves with no nose on it. Following her, it
+  waits with the bag on until she's off its top, since a puppy
   that passed her would lead and not follow, goes by the end on the side
   she left by and comes by the end she came from, so its way reads as
   hers; where that end is over five seconds off it takes the nearer one.

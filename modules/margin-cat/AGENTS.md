@@ -1225,7 +1225,8 @@ it sat square to him only while somebody waited, which he saw as a stare
 (2026-12-15, below). Now it sits at ease by its mail, wagging or pricking
 its ears every few seconds, and while somebody waits on his answer to a
 letter it sits up holding that letter out in its jaws, the pile's
-outermost, until he answers or sends it off. It never puts that letter
+outermost, until he answers or sends it off: sat turned to her, the letter
+whole before its bag, where he sees all of it. It never puts that letter
 down to bring another: one that comes meanwhile leaves the bag's mouth by
 itself and slides under the pile's outer edge, two pixels a drawing, the
 one time a letter moves with no nose on it, since somebody waiting is the
@@ -1472,9 +1473,6 @@ Whether the trot looks right now, his eye says on his own screen.
   comes in and lays out again. Next: where her seat only moves along the same top it walks
   along it with its bag on, with no way out and in; and with somebody waiting it comes in
   with that letter in its jaws already.
-- Owed since 2026-12-15: the sit it holds a letter out in and that sit's wag, which are
-  the theme's to draw; the drawing it turns through with a letter stands in for both,
-  and `MarginCatMail.js`'s `AWAITED` says so.
 - Owed since 2026-12-15: a run for its far way, a gallop of four drawings with the bag on,
   which is the theme's to draw; its trot's drawings turn by the clock there until then.
 - Owed since 2026-12-15: his own eye on his own screen, at 1.5 and at 2, for "animation

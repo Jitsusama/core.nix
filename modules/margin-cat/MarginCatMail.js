@@ -25,11 +25,8 @@ function strides(named) {
 }
 
 // Every drawing the ledge's puppy is shown in, by what it does, as the
-// theme names it (modules/theme/animals.nix), in this one table. The
-// drawings it holds a letter out in are still being made, and until each
-// is in the theme a drawing that is stands in its place and AWAITED says
-// so: a stand-in is never one to ship, since it holds the letter out in
-// the drawing it turns about through. Its nose goes into the bag in the
+// theme names it (modules/theme/animals.nix), in this one table. Its
+// nose goes into the bag in the
 // drawings it crouches in, stood where the bag's layer covers its muzzle
 // (NOSES), as they read on the bench of the one who draws them
 // (2026-12-15): no drawing of its own.
@@ -46,17 +43,12 @@ const DRAWN = {
     wags: "puppyWaitingWag",
     perks: "puppyWaitingPerked",
     fronts: "puppyCarryingFacing",
-    offers: "puppyCarryingFacing",
-    offersWag: "puppyCarryingFacing",
+    offers: "puppyOffering",
+    offersWag: "puppyOfferingWag",
     bagNoses: ["puppyCrouchingA", "puppyCrouchingB", "puppyCrouchingC"],
     shoulders: ["puppyShoulderingA", "puppyShoulderingB"],
     abouts: "puppyPostingAbout",
     bag: "mailbag"
-};
-// What each stand-in above waits for, by the name its drawing will have.
-const AWAITED = {
-    offers: "puppyOffering, sat up holding the letter out",
-    offersWag: "puppyOfferingWag"
 };
 
 // Where the puppy's drawing begins for each thing it does at a fixed
@@ -75,10 +67,13 @@ const JAWS = 13;
 const CARRIED = -3;
 const DIPS = -2;
 const LOWERED = [-2, 0];
-// Held up to him as it sits, the letter is laid over the puppy, not under
-// it: where its drawing begins past the puppy's, and its rows off the
-// ground.
-const OFFERED = { x: 0, y: -2, over: true };
+// Square on to him as it turns about, the letter is laid over the puppy,
+// not under it: where its drawing begins past the puppy's, and its rows
+// off the ground. Sat up holding it out, the letter is in its jaws where
+// it was as it stood facing her (STANDS), a row lower: the sit's mouth
+// is drawn where that stand's is.
+const FRONTED = { x: 0, y: -2 };
+const OFFERED = -2;
 // How far it backs off a letter it has set down, to get its nose behind it,
 // which is as far as it ever goes backwards, four drawings: a puppy
 // trotting backwards for longer reads as a tape run the wrong way. Any way
@@ -176,7 +171,7 @@ function jaws(x, y, faces) {
 
 // The letter held square on to him by a puppy at `x`, laid over it.
 function fronts(x) {
-    return { x: x + OFFERED.x, y: OFFERED.y, over: true };
+    return { x: x + FRONTED.x, y: FRONTED.y, over: true };
 }
 
 // It steps to `x` beside the pile the way it faces, or backwards where
@@ -362,7 +357,8 @@ function closes(to) {
 // twice as it settles, or sat up holding out the letter it has. A few
 // steps off, it backs onto its seat; from further it turns and trots
 // there, and sits from the way it came, since its sit is square on to him
-// whichever way it faced.
+// whichever way it faced. Holding a letter out it sits turned to her and
+// the pile, so with one it turns to her again first.
 function sits(to) {
     const carrying = to.now.held !== null;
     if (to.now.puppy.set === (carrying ? "offering" : "sat")) {
@@ -370,6 +366,13 @@ function sits(to) {
         return;
     }
     rises(to, "sits");
+    if (carrying) {
+        walks(to, STANDS, "sits");
+        show(to, HELD.sits, "offers", { puppy: posed(DRAWN.offers, Letters.SEAT, "offering"),
+            held: jaws(STANDS, OFFERED), offers: true });
+        to.steps[to.steps.length - 1].rest = true;
+        return;
+    }
     if (STANDS - to.now.puppy.x > BACKS) {
         turns(to, "sits");
         steps(to, Letters.SEAT - (STANDS - Letters.SEAT), "sits");
@@ -377,12 +380,6 @@ function sits(to) {
         steps(to, STANDS, "sits");
     }
     const { x, faces } = to.now.puppy;
-    if (carrying) {
-        show(to, HELD.sits, "offers", { puppy: posed(DRAWN.offers, Letters.SEAT, "offering"),
-            held: fronts(Letters.SEAT), offers: true });
-        to.steps[to.steps.length - 1].rest = true;
-        return;
-    }
     show(to, HELD.stands, "sits", { puppy: posed(DRAWN.stands, x, "afoot", faces) });
     show(to, HELD.settles, "sits", { puppy: posed(DRAWN.settles, x + faces, "afoot", faces) });
     show(to, HELD.sits, "sits", { puppy: posed(DRAWN.sits, Letters.SEAT, "sat") });
