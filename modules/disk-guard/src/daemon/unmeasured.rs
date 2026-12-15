@@ -7,6 +7,43 @@ use crate::WARNING_LEVEL;
 use crate::band::{Band, Space};
 use crate::clock::Tick;
 use std::io;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// A measure the guard made of a disk, a step's, a beat's or a
+/// pass's: its place among all the guard has made, and when by the
+/// wall. A status row keeps the one that read its room, and an
+/// outage its first and its last that failed, and a step's word is
+/// weighed against the beats' by their places and not by clocks: a
+/// step's clock is its tick's and a beat's the wall's, and a pass
+/// measures hours after its step's tick. Only an outage's moments
+/// are said by their wall, as when it began; a read's is kept for
+/// its place alone.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Moment {
+    pub turn: u64,
+    pub wall: f64,
+}
+
+/// How many measures this process has made, for the next one's place.
+static MEASURES: AtomicU64 = AtomicU64::new(0);
+
+impl Moment {
+    /// The moment of a measure that just ended, at `wall`: after
+    /// every one numbered before it, on whichever thread. A measure
+    /// is numbered by its caller once it returns, under no lock the
+    /// threads share, so two that end within an instant of each
+    /// other may be numbered either way round; the wrong word then
+    /// stands until the next measure, a step or a beat on.
+    pub(super) fn now(wall: f64) -> Moment {
+        let turn = MEASURES.fetch_add(1, Ordering::SeqCst) + 1;
+        Moment { turn, wall }
+    }
+
+    /// Whether it came after `other`.
+    pub(super) fn after(self, other: Moment) -> bool {
+        self.turn > other.turn
+    }
+}
 
 /// A disk as unmeasured, as the status file says it while no measure
 /// of it reads, a step's or a beat's: since when, in wall seconds, and
@@ -21,6 +58,26 @@ pub struct Unmeasured {
     /// sets any aside: each works its own out afresh.
     #[serde(skip)]
     pub aside: Option<Aside>,
+    /// Its first measure that failed and its last, which a read
+    /// since either outlives.
+    #[serde(skip)]
+    pub began: Moment,
+    #[serde(skip)]
+    pub last: Moment,
+}
+
+impl Unmeasured {
+    /// It with the moments `was` holds, where that is an outage too:
+    /// which measures found one moves at every step and every beat
+    /// that fails, and is never news.
+    pub(super) fn found_as(self, was: Option<&Unmeasured>) -> Unmeasured {
+        let (began, last) = was.map_or((self.began, self.last), |was| (was.began, was.last));
+        Unmeasured {
+            began,
+            last,
+            ..self
+        }
+    }
 }
 
 /// How a disk filled, as its status row said before a beat couldn't
@@ -77,13 +134,15 @@ impl Watched {
         if let Some((_, band)) = self.left {
             self.band = band;
         }
-        let why = error.to_string();
+        let (why, last) = (error.to_string(), Moment::now(tick.wall));
         let said = self.unmeasured.said.take();
-        let since = said.map_or(tick.wall, |said| said.since);
+        let (since, began) = said.map_or((tick.wall, last), |said| (said.since, said.began));
         self.unmeasured.said = Some(Unmeasured {
             since,
             why: why.clone(),
             aside: None,
+            began,
+            last,
         });
         let path = self.path.display();
         // A pass's last measure is a measure too; a disk nothing has
@@ -109,6 +168,7 @@ impl Watched {
     /// Takes a step's measure of it that read at `tick`, and says so
     /// once it has read on for a minute after one that failed.
     fn measures(&mut self, tick: &Tick) {
+        self.read = Moment::now(tick.wall);
         self.unmeasured.said = None;
         if let Some(over) = self.unmeasured.outage.read(tick) {
             say!(

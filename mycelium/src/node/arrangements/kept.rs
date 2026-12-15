@@ -106,8 +106,10 @@ impl Arrangements {
     /// node held that, so theirs is the later wherever both are read.
     ///
     /// Refused, saying why in the words a refusal ends with, where
-    /// [`MOST`] are kept and none of the others is ended, and where
-    /// the file can't take it. What stood then stands, in memory as in
+    /// [`MOST`] are kept, or the more its file listed as it started,
+    /// and none of the others is ended, and where the file can't take
+    /// it: one that takes the place of one kept is never refused for
+    /// the count. What stood then stands, in memory as in
     /// the file, and no watch is told.
     pub fn arranged_here(
         &self,
@@ -130,10 +132,11 @@ impl Arrangements {
         made.at = past.map_or(now, |past| past.max(now));
         let mut next = held.clone();
         next.insert(key.clone(), made.clone());
-        while next.len() > MOST {
+        let most = MOST.max(held.len());
+        while next.len() > most {
             let Some(ended) = ended_longest_ago(&next, &key) else {
                 return Err(format!(
-                    "{MOST} are kept and none of them is ended; end one this node keeps, then \
+                    "{most} are kept and none of them is ended; end one this node keeps, then \
                      ask again"
                 ));
             };
@@ -199,24 +202,27 @@ fn ended_longest_ago(kept: &BTreeMap<Key, Arrangement>, new: &Key) -> Option<Key
 
 /// What `said`, the entries `file` lists, say was arranged. Each is
 /// read from its own text, so one that says a field twice is none, as
-/// the type reads any.
+/// the type reads any. Of two by one key the one that replaces the
+/// other stands, and the other, which read, is counted among none that
+/// didn't.
 fn read(file: &Path, said: &[Box<RawValue>]) -> BTreeMap<Key, Arrangement> {
     let mut held = BTreeMap::new();
-    for one in said
-        .iter()
-        .filter_map(|one| serde_json::from_str::<Arrangement>(one.get()).ok())
-    {
+    let mut unread = 0_usize;
+    for entry in said {
+        let Ok(one) = serde_json::from_str::<Arrangement>(entry.get()) else {
+            unread += 1;
+            continue;
+        };
         let key = one.key();
         if held.get(&key).is_none_or(|held| one.replaces(held)) {
             held.insert(key, one);
         }
     }
-    if held.len() < said.len() {
+    if unread > 0 {
         said!(
-            "{} holds {} entries that read as no arrangement with an author for a repository \
-             of their own; each is left out, and it covers nothing",
-            file.display(),
-            said.len() - held.len()
+            "{} holds {unread} entries that read as no arrangement with an author for a \
+             repository of their own; each is left out, and it covers nothing",
+            file.display()
         );
     }
     held
@@ -384,6 +390,13 @@ mod tests {
             Ok(now),
             "one that follows none is stamped by this node's clock, whatever it says"
         );
+        let later = at("2026-12-14T15:30:00Z");
+        let after = kept.arranged_here(arranged(OARS, State::Ended, ahead), later);
+        assert_eq!(
+            after.map(|one| one.at),
+            Ok(later),
+            "one that follows an older one isn't stamped by this node's clock"
+        );
     }
 
     #[test]
@@ -441,12 +454,12 @@ mod tests {
         let long_ended = arranged(
             "harbour/long-ended",
             State::Ended,
-            at("2026-11-01T00:00:00Z"),
+            at("2026-12-05T00:00:00Z"),
         );
         let late_ended = arranged(
             "harbour/late-ended",
             State::Ended,
-            at("2026-11-02T00:00:00Z"),
+            at("2026-12-06T00:00:00Z"),
         );
         let kept = full(dir.path(), first, &[long_ended, late_ended.clone()]);
         let new = kept.arranged_here(arranged(TIDE, State::Stands, now), now);
@@ -613,9 +626,13 @@ mod tests {
         let dir = tempfile::tempdir().expect("a folder");
         let good = arranged(TIDE, State::Stands, at("2026-12-14T15:00:00Z"));
         let whole = serde_json::to_string(&good).expect("it writes");
-        let more = whole.replacen('{', "{\"posts\":true,", 1);
-        // Said twice, the second the one a reader of values would keep.
-        let twice = whole.replacen('{', "{\"repository\":\"harbour/oars\",", 1);
+        // Each names another repository to a reader that lets it through: one
+        // that takes a field unknown, one that keeps the second of a field said twice.
+        let oars = arranged(OARS, State::Stands, at("2026-12-14T15:00:00Z"));
+        let more = serde_json::to_string(&oars).expect("it writes");
+        let more = more.replacen('{', "{\"posts\":true,", 1);
+        let open = whole.strip_suffix('}').expect("an object");
+        let twice = format!("{open},\"repository\":\"harbour/sail\"}}");
         let text = format!("[7,{more},{twice},{whole}]");
         fs::write(dir.path().join("arrangements.json"), text).expect("a file");
         let kept = arrangements(dir.path());
@@ -627,6 +644,91 @@ mod tests {
                 .first()
                 .is_some_and(|line| line.contains("holds 3 entries")),
             "the log doesn't count the three left out: {logged:?}"
+        );
+    }
+
+    #[test]
+    fn an_arrangements_file_that_cant_be_opened_is_left_where_it_is_and_nothing_is_kept() {
+        let dir = tempfile::tempdir().expect("a folder");
+        // A folder where the file belongs: the read fails, and not as a file missing.
+        fs::create_dir(dir.path().join("arrangements.json")).expect("a folder in its place");
+        let now = at("2026-12-14T15:00:00Z");
+        let kept = arrangements(dir.path());
+        let refused = kept
+            .arranged_here(arranged(TIDE, State::Stands, now), now)
+            .expect_err("one made beside a file that can't be read was answered as kept");
+        assert!(
+            refused.contains("couldn't read its file of arrangements when it started"),
+            "the refusal doesn't say the file wasn't read: {refused}"
+        );
+        assert!(
+            all(&kept).is_empty(),
+            "the node holds an arrangement no start of it would read"
+        );
+        assert!(
+            dir.path().join("arrangements.json").is_dir(),
+            "what stood there was moved"
+        );
+        assert!(
+            !dir.path().join("arrangements.json.new").exists(),
+            "something was written"
+        );
+    }
+
+    #[test]
+    fn of_two_entries_a_file_holds_by_one_key_the_one_that_replaces_stands() {
+        let earlier = arranged(TIDE, State::Stands, at("2026-12-14T15:00:00Z"));
+        let later = arranged(TIDE, State::Ended, at("2026-12-14T15:00:01Z"));
+        for listed in [[&earlier, &later], [&later, &earlier]] {
+            let dir = tempfile::tempdir().expect("a folder");
+            let bytes = serde_json::to_vec(&listed).expect("it writes");
+            fs::write(dir.path().join("arrangements.json"), bytes).expect("a file");
+            assert_eq!(
+                all(&arrangements(dir.path())),
+                std::slice::from_ref(&later),
+                "the later made isn't the one kept, wherever the file lists it"
+            );
+        }
+    }
+
+    #[test]
+    fn an_entry_a_later_one_replaces_is_not_counted_as_one_that_doesnt_read() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let earlier = arranged(TIDE, State::Stands, at("2026-12-14T15:00:00Z"));
+        let later = arranged(TIDE, State::Ended, at("2026-12-14T15:00:01Z"));
+        let kept = holding(dir.path(), &[earlier, later.clone()]);
+        assert_eq!(all(&kept), [later], "the later isn't the one kept");
+        let logged = crate::lines::said_holding("read as no arrangement");
+        assert!(
+            logged.is_empty(),
+            "two that read were said as unread: {logged:?}"
+        );
+    }
+
+    #[test]
+    fn where_a_file_lists_more_than_1024_one_of_them_is_ended_all_the_same() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let first = at("2026-12-01T00:00:00Z");
+        let now = at("2026-12-14T15:00:00Z");
+        let said: Vec<Arrangement> = (0..=MOST)
+            .map(|nth| arranged(&format!("harbour/{nth}"), State::Stands, first))
+            .collect();
+        let kept = holding(dir.path(), &said);
+        let ended = kept.arranged_here(arranged("harbour/0", State::Ended, now), now);
+        assert!(
+            ended.is_ok(),
+            "an ending of one kept is refused for the count: {ended:?}"
+        );
+        let new = kept.arranged_here(arranged(TIDE, State::Stands, now), now);
+        assert!(new.is_ok(), "one ended gave up no place: {new:?}");
+        assert_eq!(
+            kept.arranged_here(arranged(OARS, State::Stands, now), now),
+            Err(
+                "1025 are kept and none of them is ended; end one this node keeps, then ask \
+                 again"
+                    .to_owned()
+            ),
+            "one more than the file listed is kept"
         );
     }
 

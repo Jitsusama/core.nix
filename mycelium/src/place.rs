@@ -331,10 +331,12 @@ pub(crate) fn state_home() -> PathBuf {
     xdg("XDG_STATE_HOME", &[".local", "state"])
 }
 
-/// The folder an XDG variable names, or its default under the home folder.
+/// The folder an XDG variable names, or its default under the home
+/// folder where the variable is unset or says nothing ([`set`]): one
+/// set and empty names no folder, and read as one it would place what
+/// is kept there under whatever folder the process was started from.
 fn xdg(variable: &str, default: &[&str]) -> PathBuf {
-    env::var_os(variable)
-        .map(PathBuf::from)
+    set(env::var_os(variable).as_ref())
         .or_else(|| {
             env::home_dir().map(|home| default.iter().fold(home, |path, name| path.join(name)))
         })

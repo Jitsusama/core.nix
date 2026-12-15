@@ -27,7 +27,9 @@ pub const NAME: &str = "switch";
 pub const SCHEMA: &str = "net.switch/1";
 
 /// Where the switch's reader writes its report, readable by any account,
-/// since it holds only what the status pages show.
+/// since it holds only what the status pages show and, while they don't
+/// answer, the hardware address the switch served them from and the
+/// address read, which any box on its network sees.
 pub const REPORT: &str = "/run/net-switch/report.json";
 
 /// The pages read, each at `/<page>.htm` once signed in.
@@ -412,11 +414,13 @@ pub fn read(
                 } else {
                     report.state
                 },
-                read_at: report.answered_at,
+                // Neither is taken from ahead of the clock, as a clock
+                // stepped back leaves them.
+                read_at: report.answered_at.filter(|at| *at <= now),
                 // A reader older than `since` says only when it last
                 // looked, so this minute it is then, and the daemon
                 // carries the earlier minute's over.
-                since: Some(report.since.unwrap_or(now)),
+                since: Some(report.since.filter(|since| *since <= now).unwrap_or(now)),
                 reason: report
                     .reason
                     .or_else(|| Some("its reader gave no status".into())),

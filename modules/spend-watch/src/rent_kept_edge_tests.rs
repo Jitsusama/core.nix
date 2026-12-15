@@ -273,6 +273,7 @@ fn hours_that_cannot_be_summed_say_rent_unread_and_why() {
             month: none(),
         },
         notes: Vec::new(),
+        unpriced: false,
     };
     assert_eq!(
         Rent {

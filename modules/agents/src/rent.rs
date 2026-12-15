@@ -5,10 +5,13 @@
 //! what the figures leave out. Machines, a machine's page and Footprint
 //! say it; nothing here judges it.
 //!
-//! The file bears no stamp of spend-watch's pass, and a watch that
-//! stopped leaves its last rate standing, so rent is read only while
-//! the last sample of the cloud's list (`seen`) is within the hour
-//! spend-watch itself holds a rate to; past that, or with no sample
+//! The file bears no stamp of spend-watch's pass. A watch that has
+//! stopped is told by its status's heartbeat (`spend_beat.rs`), and
+//! what it left is rent lapsed (`Rent::left`). A watch that runs and
+//! whose samples of the cloud's list have stopped leaves its last rate
+//! standing, so rent is read only while the last sample (`seen`) is
+//! within the hour spend-watch itself holds a rate to; past that, or
+//! with no sample
 //! read, no figure of rent is said anywhere, and never a zero: only
 //! its notes are kept, for Machines to fold under the mark. Every
 //! figure is priced by a table and read from no bill, so each is said
@@ -86,6 +89,15 @@ impl<'a> Rent<'a> {
             return unsaid.then(Vec::new);
         };
         (!of_now(rent, now_ms)).then(|| notes(rent))
+    }
+
+    /// As `lapsed`, of the collection a spend-watch that has stopped
+    /// left (`spend_beat.rs`): whatever its last sample's stamp says,
+    /// the rent it holds is no reading of now, and where it holds none
+    /// it says what a collection of now would of that.
+    #[must_use]
+    pub fn left(spend: Option<&Value>) -> Option<Vec<String>> {
+        held(spend).map_or_else(|| Self::lapsed(spend, 0), |rent| Some(notes(rent)))
     }
 
     /// One of the whole's figures in spend-watch's own words, where it
@@ -389,6 +401,17 @@ mod tests {
             ],
             [None, None, None, None],
             "a reading of now has not lapsed, and no rent at all is nothing to say of"
+        );
+        let noted = json!({"rent": {"seen": "2026-12-14T11:48:10Z", "notes": ["a note"]}});
+        assert_eq!(
+            [
+                Rent::left(Some(&noted)),
+                Rent::left(Some(&json!({"today": "$612"}))),
+                Rent::left(None)
+            ],
+            [Some(vec!["a note".to_owned()]), None, None],
+            "what a stopped watch left is rent lapsed with its notes, though its sample \
+             is of now; and with no rent in it, nothing to say of"
         );
     }
 

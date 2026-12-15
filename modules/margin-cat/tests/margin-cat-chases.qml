@@ -186,6 +186,28 @@ QtObject {
         const quick = Paths.walk(on(100), on(700), cat({ slowdown: 0.5 }));
         expect("nor where a hold is too short to show its own drawing besides",
             [quick.beats[0].ends < 99, Paths.frame(quick, 0).drawing], [true, "standing"]);
+        // Sat turned one way and setting off the other she's turned about
+        // first: facing him in the middle of her square, her tail swung
+        // behind her, so it's carried round her and never jumps from one
+        // side of her to the other (Joel, 2026-12-14: "I want to make sure
+        // that things don't ever just pop into view").
+        const back = Paths.walk(on(700), on(100), cat({ facedIn: 1 }));
+        expect("sat turned the other way she turns about, then half round, then stands",
+            [drawings(back, 0, 32), drawings(back, 33, 98), Paths.frame(back, 99).drawing,
+                Drawings.poses.turnedAbout.length],
+            [["turnedAbout", "turnedAbout"], ["halfTurned", "halfTurned"], "standing", 32]);
+        const same = Paths.walk(on(700), on(100), cat({ facedIn: -1 }));
+        expect("and sat turned the way she goes she only turns half round",
+            drawings(same, 0, 65), ["halfTurned", "halfTurned"]);
+        // It flies in from her right, where there's the more room.
+        const sat = Chases.play("butterfly", Seated.sat({ facedIn: 1 }));
+        const turned = Chases.play("butterfly", Seated.sat({ facedIn: -1 }));
+        const watch = route => route.beats.find(beat => beat.facing !== route.beats[0].facing);
+        expect("a play begins turned the way she sat, and she turns about only to play",
+            [sat.beats[0].facing, turned.beats[0].facing, watch(sat) === undefined,
+                Games.frame(turned, watch(turned).begins - 1).drawing,
+                Games.frame(turned, watch(turned).begins).drawing !== "turnedAbout"],
+            [1, -1, true, "turnedAbout", true]);
         expect("it stops on its seat and crouches, never sliding in",
             [Paths.frame(walked, going.ends).pose, Paths.frame(walked, going.ends).x],
             ["pouncing", 700]);

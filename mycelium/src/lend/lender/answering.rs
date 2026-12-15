@@ -1,5 +1,5 @@
 //! A lend answered: taken in a task of its own for the machine that
-//! asked, or for a room beside it, counted in its day, carried as far as
+//! asked, or for a worker beside it, counted in its day, carried as far as
 //! it goes, charged as it ended and said in one line of the log.
 
 use std::sync::Arc;
@@ -17,9 +17,9 @@ use super::relay::{answered, asked, connected, reached};
 use super::spend::{Meter, usd};
 use super::{Budget, CUTS_LOOKED_AT, Ended, Kind, Lender, SENT_WITHIN, Spending, Used};
 
-/// Why `machine` lends `sibling`, a room beside it, nothing of what
+/// Why `machine` lends `sibling`, a worker beside it, nothing of what
 /// `lender` holds, before the lend is weighed at all: it reads a lend
-/// file, which names no room beside it; it holds nothing handed it
+/// file, which names no worker beside it; it holds nothing handed it
 /// now, said in `machine`'s own name, since the words it tells its
 /// own sessions, "this machine", would read to `sibling`'s agent as
 /// its own machine's; or `sibling` is cut off.
@@ -72,9 +72,9 @@ pub fn answer_named(
     answering(lender, machine, lend, (false, None, booked))
 }
 
-/// Answers `lend`, asked by `sibling`, a room beside `machine`, of what
+/// Answers `lend`, asked by `sibling`, a worker beside `machine`, of what
 /// `machine` was handed to lend itself, as [`answer_named`] does: every
-/// refusal is said, since `sibling` asks the next room where this one
+/// refusal is said, since `sibling` asks the next worker where this one
 /// refuses, and this one borrows it of nobody for it. It is lent as
 /// `machine`'s own are, within that hand's limits and through its
 /// budget, counted in `machine`'s day and again under `sibling`'s
@@ -109,7 +109,7 @@ pub fn answer_handed(lender: &Arc<Lender>, machine: &str, lend: Lend) -> mpsc::R
 }
 
 /// Answers `lend` as [`answer_named`] says, leaving a refusal another lender may
-/// lend past unsaid where `unsaid_elsewhere` says to, as one a room
+/// lend past unsaid where `unsaid_elsewhere` says to, as one a worker
 /// `beside` its machine borrows where one is named, and of a machine
 /// whose name a make `booked` or its link only said.
 fn answering(
@@ -143,7 +143,7 @@ fn answering(
 /// writes its line, answering the line's outcome and what it used. A
 /// refusal another lender may lend past is left unsaid where
 /// `unsaid_elsewhere` says to, so the lend is borrowed from there. It
-/// is carried as one a room `beside` borrows where one is named, for
+/// is carried as one a worker `beside` borrows where one is named, for
 /// a machine whose name a make `booked` or its link only said.
 pub(super) async fn carry(
     lender: &Lender,
@@ -246,7 +246,7 @@ fn say(machine: &str, used: &Used, took: Duration, outcome: &str) {
     let line = json!({
         "time": format!("{:.3}", jiff::Timestamp::now()),
         "lender": lender,
-        // A room beside is named as the borrower it is, and the machine
+        // A worker beside is named as the borrower it is, and the machine
         // whose hand it borrowed of beside it.
         "vm": used.beside.as_deref().unwrap_or(machine),
         "hand_of": used.beside.as_ref().map(|_| machine),
@@ -270,7 +270,7 @@ fn say(machine: &str, used: &Used, took: Duration, outcome: &str) {
 }
 
 /// Carries `lend` for `machine`, as far as it goes, sending its answer
-/// on `sending`; for the room beside `machine` that `used` names, where
+/// on `sending`; for the worker beside `machine` that `used` names, where
 /// it names one, of what `machine` was handed alone. Its name is
 /// one a make `booked` or only said ([`allowed`]).
 pub(super) async fn lent(
@@ -293,8 +293,8 @@ pub(super) async fn lent(
     if let Some(sibling) = &beside
         && budget.kind == Kind::Forge
     {
-        // A forge's key pushes as the room: only its model calls are
-        // lent a room beside it.
+        // A forge's key pushes as the machine: only its model calls are
+        // lent a worker beside it.
         let named = used.budget.clone().unwrap_or_default();
         let why = format!(
             "{machine} lends {sibling}, a room beside it, its model calls alone, and {named} \
@@ -482,7 +482,7 @@ async fn carried(
 
 /// How a lend being answered ends without its answer: its borrower
 /// stopped reading, the node's stop cut it, one of `lent_to`, the
-/// machine it is lent as and the room beside it that borrows it where
+/// machine it is lent as and the worker beside it that borrows it where
 /// one does, was cut off meanwhile, or the lend handed this machine was
 /// taken back or ran out, which a lend finds within [`CUTS_LOOKED_AT`].
 /// Never, while none is so; a lend handed again while one is answered

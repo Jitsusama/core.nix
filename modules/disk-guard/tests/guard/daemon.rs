@@ -3879,6 +3879,7 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
             waiting: false,
             held: false,
             unmeasured: None,
+            read: disk_guard::daemon::Moment::default(),
             path: disk.clone(),
             band: Band::Filling,
             free: 200,
@@ -3985,12 +3986,13 @@ pub(crate) fn blank(heartbeat: f64) -> disk_guard::daemon::Status {
 /// move far, or come or go.
 #[test]
 fn a_status_whose_estimates_only_drift_is_no_news() {
-    use disk_guard::daemon::{FilesystemStatus, Status, news};
+    use disk_guard::daemon::{FilesystemStatus, Moment, Status, news};
     let now = 1_000_000.0;
     let disk = |forecast: Option<f64>, fill: f64, full_in: f64, says: &str| FilesystemStatus {
         waiting: false,
         held: false,
         unmeasured: None,
+        read: disk_guard::daemon::Moment::default(),
         path: PathBuf::from("/"),
         band: Band::Healthy,
         free: 500,
@@ -4017,6 +4019,47 @@ fn a_status_whose_estimates_only_drift_is_no_news() {
     );
     let drifted = status(disk(Some(508_357.0), 205_124_083.0, 9_000_817.0, said), now);
     assert!(!news(&written, &drifted, now), "half a percent is no news");
+    // Every step's measure is a later one than the last.
+    let mut again = status(disk(Some(507_791.0), 205_352_626.0, 9_000_000.0, said), now);
+    again.filesystems[0].read = disk_guard::daemon::Moment { turn: 7, wall: now };
+    assert!(
+        !news(&written, &again, now),
+        "a later measure that read the same room is news"
+    );
+    // So is every failed measure of an outage that stands: which
+    // found it first and last is news to nobody, and why is.
+    let unread = |began: u64, last: u64, why: &str| {
+        let mut one = status(disk(None, 205_352_626.0, 9_000_000.0, said), now);
+        let (began, last) = (
+            Moment {
+                turn: began,
+                wall: now,
+            },
+            Moment {
+                turn: last,
+                wall: now,
+            },
+        );
+        one.filesystems[0].unmeasured = Some(disk_guard::daemon::Unmeasured {
+            since: now - 60.0,
+            why: why.to_owned(),
+            aside: None,
+            began,
+            last,
+        });
+        one
+    };
+    let found = unread(3, 3, "no room read");
+    assert_eq!(
+        [
+            news(&found, &unread(5, 3, "no room read"), now),
+            news(&found, &unread(3, 9, "no room read"), now),
+            news(&found, &unread(3, 3, "gone"), now),
+        ],
+        [false, false, true],
+        "a later failed measure of an outage that stands is news, by which measure found \
+         it first or which last, or another reason it fails is none"
+    );
     let moved = status(disk(Some(400_000.0), 205_124_083.0, 9_000_817.0, said), now);
     assert!(
         news(&written, &moved, now),
@@ -4330,6 +4373,7 @@ fn filling_disk() -> disk_guard::daemon::FilesystemStatus {
         waiting: false,
         held: false,
         unmeasured: None,
+        read: disk_guard::daemon::Moment::default(),
         path: PathBuf::from("/"),
         band: Band::Filling,
         free: 200,
@@ -4346,6 +4390,16 @@ fn filling_disk() -> disk_guard::daemon::FilesystemStatus {
     }
 }
 
+/// The bands a fresh measure is judged by here, as shares of the disk.
+fn shares() -> disk_guard::config::Bands {
+    disk_guard::config::Bands {
+        filling: Size::Percent(25.0),
+        nearly_full: Size::Percent(10.0),
+        critically_full: Size::Percent(4.0),
+        target: Size::Percent(35.0),
+    }
+}
+
 /// A healthy disk as a status says it, above the floor Nix keeps
 /// and forecast to reach it a minute after 1900.
 fn above_nixs_floor() -> disk_guard::daemon::FilesystemStatus {
@@ -4353,6 +4407,7 @@ fn above_nixs_floor() -> disk_guard::daemon::FilesystemStatus {
         waiting: false,
         held: false,
         unmeasured: None,
+        read: disk_guard::daemon::Moment::default(),
         path: PathBuf::from("/"),
         band: Band::Healthy,
         free: 500,
@@ -4372,13 +4427,7 @@ fn above_nixs_floor() -> disk_guard::daemon::FilesystemStatus {
 #[test]
 fn a_fresh_measure_moves_the_band_a_status_shows() {
     use disk_guard::band::Space;
-    use disk_guard::config::Bands;
-    let bands = Bands {
-        filling: Size::Percent(25.0),
-        nearly_full: Size::Percent(10.0),
-        critically_full: Size::Percent(4.0),
-        target: Size::Percent(35.0),
-    };
+    let bands = shares();
     let space = |free| Space {
         total: 1000,
         free,
@@ -4391,6 +4440,8 @@ fn a_fresh_measure_moves_the_band_a_status_shows() {
             since: 1800.0,
             why: "no room read".to_owned(),
             aside: None,
+            began: disk_guard::daemon::Moment::default(),
+            last: disk_guard::daemon::Moment::default(),
         }),
         ..filling_disk()
     };
@@ -4458,13 +4509,7 @@ fn a_fresh_measure_moves_the_band_a_status_shows() {
 #[test]
 fn a_fresh_measure_drops_a_forecast_whose_moment_has_passed() {
     use disk_guard::band::Space;
-    use disk_guard::config::Bands;
-    let bands = Bands {
-        filling: Size::Percent(25.0),
-        nearly_full: Size::Percent(10.0),
-        critically_full: Size::Percent(4.0),
-        target: Size::Percent(35.0),
-    };
+    let bands = shares();
     let mut status = filling_disk();
     let space = Space {
         total: 1000,
@@ -4515,19 +4560,52 @@ fn a_beat_that_cant_measure_a_disk_says_no_time_to_nixs_floor() {
     );
 }
 
+// What a failed beat set aside of a disk's fill is said again by the
+// beat that reads, for as long as the fill is taken over: two hours.
+// Held from above alone, a bound of minutes passed; a second failed
+// beat carries what the first set aside.
+#[test]
+fn a_fill_set_aside_is_said_again_within_two_hours_and_not_past_them() {
+    use disk_guard::band::Space;
+    let bands = shares();
+    let room = Space {
+        total: 1000,
+        free: 490,
+        btrfs: None,
+    };
+    let failed = || std::io::Error::other("no room read");
+    let again = |lasted: f64, twice: bool| {
+        let mut status = above_nixs_floor();
+        status.floor_at = Some(90_000.0);
+        status.unread(&failed(), 1900.0, None);
+        if twice {
+            status.unread(&failed(), 1930.0, None);
+        }
+        let aside = (status.fill_per_hour, status.floor_at);
+        status.measured(&room, &bands, 1900.0 + lasted, None);
+        (aside, status.fill_per_hour, status.floor_at)
+    };
+    let said = ((None, None), Some(36_000.0), Some(90_000.0));
+    assert_eq!(
+        [
+            again(7199.0, false),
+            again(7199.0, true),
+            again(7201.0, false)
+        ],
+        [said, said, ((None, None), None, None)],
+        "a beat that read a second short of two hours after the first that couldn't \
+         didn't say the fill and the time to Nix's floor set aside, after one failed \
+         beat or two, or one a second past them did"
+    );
+}
+
 /// Above the free space Nix keeps, Nix collects before the disk fills, so
 /// a fresh measure says when it reaches that floor; one at or under it
 /// has reached it, and when it's full wasn't worked out.
 #[test]
 fn a_fresh_measure_above_nixs_floor_says_when_it_reaches_it() {
     use disk_guard::band::Space;
-    use disk_guard::config::Bands;
-    let bands = Bands {
-        filling: Size::Percent(25.0),
-        nearly_full: Size::Percent(10.0),
-        critically_full: Size::Percent(4.0),
-        target: Size::Percent(35.0),
-    };
+    let bands = shares();
     let space = |free| Space {
         total: 1000,
         free,
@@ -4572,15 +4650,9 @@ fn a_fresh_measure_above_nixs_floor_says_when_it_reaches_it() {
 #[test]
 fn a_fresh_measures_machine_sentence_says_what_its_own_does() {
     use disk_guard::band::Space;
-    use disk_guard::config::Bands;
     use disk_guard::daemon::FilesystemStatus;
     use disk_guard::words::machine;
-    let bands = Bands {
-        filling: Size::Percent(25.0),
-        nearly_full: Size::Percent(10.0),
-        critically_full: Size::Percent(4.0),
-        target: Size::Percent(35.0),
-    };
+    let bands = shares();
     let space = |free| Space {
         total: 1000,
         free,
