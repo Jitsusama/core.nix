@@ -990,7 +990,8 @@ pub fn cores_counted(
         Need::Cores(asked) => Some(asked.get()),
         _ => None,
     };
-    let free = |asked: &u32| cores_free(machine, *asked, load.cores, now) == Some(true);
+    let taken = lends::counted(machine, load);
+    let free = |asked: &u32| cores_free(machine, *asked, taken, now) == Some(true);
     let needed = work.needs.iter().filter_map(named).max();
     needed.or_else(|| work.prefers.iter().filter_map(named).filter(free).max())
 }
@@ -2390,8 +2391,9 @@ fn judge(
     // placed there that its room doesn't yet show, as well as of those
     // it shows. That only ranks it: its room may show such a run
     // already, so a run its room's own word fits is never kept from it.
+    // Those kept for sessions count as taken too ([`lends::counted`]).
     let free = |need: &Need| match need {
-        Need::Cores(asked) => cores_free(machine, asked.get(), load.cores, now),
+        Need::Cores(asked) => cores_free(machine, asked.get(), lends::counted(machine, load), now),
         Need::Memory(asked) => memory_free(machine, asked.get(), load.memory, now),
         _ => is(machine, need, now),
     };
@@ -2517,6 +2519,7 @@ fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
 /// where a machine is ranked ([`judge`]). Its room may already show a
 /// run still counted, which is then counted twice, so the count only
 /// ever sends a run elsewhere first and never keeps one from a machine.
+/// Ranked, `placed` has those kept for sessions ([`lends::counted`]).
 fn cores_free(machine: &Machine, asked: u32, placed: u32, now: jiff::Timestamp) -> Option<bool> {
     let (cores, taken) = cores_taken(machine, now)?;
     Some(taken + f64::from(placed) + f64::from(asked) <= f64::from(cores))

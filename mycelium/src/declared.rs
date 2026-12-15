@@ -28,6 +28,7 @@ mod basin;
 pub mod for_a_person;
 mod keeper;
 mod kept_sealed;
+mod lends;
 mod raw;
 mod seal;
 mod surfaces;
@@ -38,6 +39,7 @@ use for_a_person::{called_or_none, costs_or_none};
 pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
+pub use lends::Lends;
 pub(crate) use seal::{sealed, trusted};
 pub use surfaces::ProvesSurfaces;
 use surfaces::proves_or_none;
@@ -219,6 +221,10 @@ pub struct Declared {
     /// number where it says none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sessions_at_most: Option<u32>,
+    /// The share of its cores it lends to runs while it holds sessions
+    /// ([`Lends`]); all of them where it says none.
+    #[serde(default, skip_serializing_if = "Lends::is_none")]
+    pub lends_with_sessions: Lends,
     /// The command an agent session starts with there, by realm, such as
     /// `pi` in one and `pi-claude` in another, for whatever starts one.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
