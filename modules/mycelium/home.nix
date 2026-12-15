@@ -178,23 +178,22 @@ let
     pkgs.ripgrep
     pkgs.websocat
   ];
-  # A realm's kit as one folder, its `bin` the node puts first on the path
-  # of each session and run it starts, after the login profile, so no
-  # start-up file hides a tool. Its store path names its version, which
-  # each machine record carries.
-  kitArgs =
-    realm: tools:
-    lib.optionals (tools != [ ]) [
-      "--kit"
-      "${pkgs.buildEnv {
-        name = "mycelium-kit-${realm}";
-        paths = tools;
-        pathsToLink = [ "/bin" ];
-        postBuild = lib.optionalString (kitMade != null) ''
-          echo ${toString kitMade} > $out/made
-        '';
-      }}"
-    ];
+  # Each realm's kit as one folder, and the words that give a node its
+  # own (kits.nix). The home realm's is named last, so no further realm
+  # of its name, which is refused below, stands in for it.
+  kits = import ./kits.nix {
+    inherit
+      config
+      lib
+      pkgs
+      osConfig
+      isLinux
+      ;
+    made = kitMade;
+    tools = lib.mapAttrs (_: joined: joined.kit) cfg.alsoJoins // {
+      ${cfg.realm} = cfg.kit;
+    };
+  };
   # When the sources the kit's programs are built from were made, in
   # seconds since 1970 began, which the node reads from the file `made`
   # at the kit's root and says in its machine's record, so work that
@@ -396,7 +395,12 @@ let
     kit holds it. It holds the tools every machine shares, and a machine's
     own configuration adds to it, such as an account's cloud tools, a
     tool given as `lib.hiPrio` winning over a shared one of the same name;
-    empty, the node is given no kit.
+    empty, the node is given no kit. A Linux node whose system links its
+    account's packages is given the kit by a link the system lays, which a
+    switch repoints, so a session the node holds finds a kit changed since
+    without the node starting again; a run it starts, and its machine's
+    record, keep the kit as the node found it when it started. Any other
+    node is given the kit's own folder, and holds its sessions to it.
   '';
   # What a machine may say of itself, and the flows between realms
   # (declares.nix).
@@ -567,7 +571,7 @@ let
     ++ guards.args
     ++ lib.optionals isLinux builders
     ++ ownAgent cfg.signsInWith
-    ++ kitArgs cfg.realm cfg.kit;
+    ++ kits.args cfg.realm;
   # Where the harness and mycelium keep a realm that isn't the home one.
   apartIn = realm: [
     "--state"
@@ -581,7 +585,7 @@ let
     realm: joined:
     nodeIn realm joined.links joined.vias joined.providers (apartIn realm)
     ++ ownAgent joined.signsInWith
-    ++ kitArgs realm joined.kit
+    ++ kits.args realm
   ) cfg.alsoJoins;
   # A Linux node's ssh asks the agent at SSH_AUTH_SOCK, its realm's key,
   # rather than one the account's SSH config names for the machine: that
@@ -615,6 +619,7 @@ let
       lib
       pkgs
       servesIn
+      kits
       ;
   };
   inherit (units) linuxNode macNode;
@@ -1297,7 +1302,10 @@ in
       # Where a Mac's declared launcher finds it; Linux names its store path.
       # Ahead of any other package holding a program of its name, so the
       # link the launcher names is never another's unsaid.
-      ++ lib.optional isDarwin (lib.hiPrio fenceRunPackage);
+      ++ lib.optional isDarwin (lib.hiPrio fenceRunPackage)
+      # The links a Linux node is given its kits by, where the system
+      # lays the account's packages (kits.nix).
+      ++ kits.packages;
       # Every realm's kit holds the shared tools; a machine adds its own.
       jitsusama.mycelium.kit = shared;
 

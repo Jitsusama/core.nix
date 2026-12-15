@@ -8,11 +8,23 @@ use std::path::{Path, PathBuf};
 
 use pineapple::pause;
 use pineapple::pause::Plan;
-use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Gift, unreached};
+use pineapple::pause::carry::{
+    AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Gift, Looking, unreached,
+};
 
 use super::again::{C1, C2, asleep_an_hour, resumes_owed};
 use super::carry::{carry, gave, heard, keep, runs_on_mac};
 use super::{Machine, machine, plan, scratch};
+
+/// What a look answers of the note of the stop kept under `name`
+/// once what was kept in mind of it is noted as it stands, at a look
+/// that gave, or would have given, `gift`.
+fn minded_no_longer(name: &str, gift: Gift) -> Carried {
+    Carried {
+        unnoted: true,
+        ..gave(name, "", gift)
+    }
+}
 
 #[test]
 fn a_give_that_cant_be_noted_is_held_in_memory_until_it_can_be() {
@@ -58,8 +70,8 @@ fn a_give_that_cant_be_noted_is_held_in_memory_until_it_can_be() {
     fs::remove_dir(&blocked).expect("the way cleared");
     let noted = carry(&mut carrier, &state, 2 * AGAIN_MS + 5_000, &mut here);
     assert!(
-        noted.is_empty() && runs_on_mac(&here) == asked,
-        "once it can be written, nothing is given or said: {noted:?}"
+        noted == [minded_no_longer(C1, Gift::Stop)] && runs_on_mac(&here) == asked,
+        "once it can be written, nothing is given, and the note is said to stand: {noted:?}"
     );
     assert!(
         unreached(&state, C1).is_empty(),
@@ -153,9 +165,12 @@ fn a_stop_whose_note_was_never_written_is_still_taken_away() {
     let ended = carry(&mut carrier, &state, 5_000, &mut here);
     assert_eq!(
         ended,
-        vec![gave(C1, "mac", Gift::Removal)],
-        "memory holds that the Mac took it, so it is taken away there, with nothing left \
-         to note"
+        vec![
+            gave(C1, "mac", Gift::Removal),
+            minded_no_longer(C1, Gift::Removal)
+        ],
+        "memory holds that the Mac took it, so it is taken away there, and with nothing \
+         left to note, what was kept in mind is said to be so no longer"
     );
     let asked = runs_on_mac(&here);
     let after = carry(&mut carrier, &state, 10_000, &mut here);
@@ -186,9 +201,12 @@ fn a_stop_whose_note_was_never_written_is_left_while_the_stops_cant_be_seen() {
     let seen = carry(&mut carrier, &state, 10_000, &mut here);
     assert_eq!(
         seen,
-        vec![gave(C1, "mac", Gift::Removal)],
+        vec![
+            gave(C1, "mac", Gift::Removal),
+            minded_no_longer(C1, Gift::Removal)
+        ],
         "and what is owed is kept through it: once the stops can be seen and hold no \
-         record of it, the Mac's copy is taken away"
+         record of it, the Mac's copy is taken away, and nothing is kept in mind"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -233,11 +251,11 @@ fn an_end_whose_note_cant_be_forgotten_is_given_once() {
          the note stands, which is tried again: {later:?}"
     );
     assert!(
-        cleared.is_empty()
+        cleared == [minded_no_longer(C1, Gift::Removal)]
             && runs_on_mac(&here) == asked
             && !notes.join(format!("{C1}.json")).exists(),
-        "once the folder takes a write the note is forgotten, and nothing more asked: \
-         {cleared:?}"
+        "once the folder takes a write the note is forgotten, which is said, and nothing \
+         more asked: {cleared:?}"
     );
 }
 
@@ -456,4 +474,44 @@ fn a_resume_that_cant_start_after_its_hour_is_told_and_tried_again_in_a_minute()
     assert_eq!(runs_on_mac(&here), asked, "not within the minute");
     carry(&mut carrier, &state, due + AGAIN_MS, &mut here);
     assert_eq!(runs_on_mac(&here), asked + 1, "but once it's out");
+}
+
+#[test]
+fn a_note_the_folder_doesnt_name_isnt_said_to_read_as_none_though_none_can_be_opened() {
+    let state = scratch("carry-unsearched");
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+    let mut here = machine();
+    let mut looking = Looking::default();
+    let mut unseen = |at: u64| {
+        let mut lines = Vec::new();
+        looking.look(&plan(), &state, "here", at, &mut here, &mut |line| {
+            lines.push(line);
+        });
+        lines.retain(|line| line.starts_with("<4>couldn't go by what is noted"));
+        lines
+    };
+    assert_eq!(unseen(0), [""; 0], "the stop is given and its note reads");
+    keep(&state, C2, &heard("slack:C2:2.000000"));
+    let notes = state.join("carried");
+    let note = notes.join(format!("{C1}.json"));
+    let shut = |mode| fs::set_permissions(&notes, fs::Permissions::from_mode(mode));
+    shut(0o444).expect("the folder shut");
+    // Root opens a file through a folder it can't search, so there the
+    // case has nothing to show, and says so as the one above does.
+    if fs::read_to_string(&note).is_ok() {
+        shut(0o755).expect("the folder opened");
+        eprintln!("a shut folder is read through here, as for root, so this case shows nothing");
+        return;
+    }
+
+    let told = unseen(10);
+    shut(0o755).expect("the folder opened");
+    let named = format!("{}: it reads as no note", note.display());
+    assert!(
+        told.len() == 1 && told[0].contains(&named),
+        "where the notes list and none can be opened, the one the folder names is said \
+         to read as none, and nothing is said of a note of the stop first kept since, \
+         which the folder doesn't name: {told:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
 }

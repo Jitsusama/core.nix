@@ -11,6 +11,8 @@ no niri and no clock: the screen at each step is the window's colours over
 the white backdrop, as far in as the fade is, and the check's own reading
 of it is asked. It fails unless:
 
+- the fade of a kitty that cleared nothing does pass through THROUGH, so
+  that the step named next is among those replayed;
 - a kitty that cleared nothing is refused at every step and settled, the
   step its page is THROUGH among them, since its text and its coloured cell
   are let through then too;
@@ -81,6 +83,11 @@ def main() -> None:
     def said(page: Colour, step: int) -> str:
         return str(check.wrong(screen(check, page, marks, step), through, opaque, marks))
 
+    if not any(check.near(Counter({faded(opaque, step): 1}), through) for step in range(STEPS + 1)):
+        sys.exit(
+            "no step of an opaque page's fade is the clear page's colour, "
+            f"{check.named(through)}: the fade isn't over the backdrop the check is run with"
+        )
     passed = [step for step in range(STEPS + 1) if not said(opaque, step)]
     if passed:
         sys.exit(

@@ -209,6 +209,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         slices: &slices,
         rent: Rent::read(spend, realm.now_ms),
         rent_lapsed: Rent::lapsed(spend, realm.now_ms),
+        rent_listed: rent::listed(spend),
         spend_seen: spend_seen(inputs.spend.as_ref(), inputs.sharing),
         spent: &|session| spent(spend, session),
         landed: &landed,
@@ -1231,22 +1232,26 @@ mod tests {
         });
         let mut starts = |away: Option<i64>| {
             inputs.measured.away = away;
-            let records = made(&inputs, &["health"]);
+            let drawer = crate::starts_stopped::DRAWER;
+            let records = made(&inputs, &["health", drawer]);
             let under = |record: &Value| record["row"]["parent"] == "row:health:starts";
+            let drawn = |record: &Value| record["key"] == drawer;
             let row = &keyed(&records, "row:health:starts")["row"];
             let said = row["side"][0]["said"].clone();
-            (said, row["acts"].clone(), records.iter().any(under))
+            let beside = [records.iter().any(under), records.iter().any(drawn)];
+            (said, row["acts"].clone(), beside)
         };
         let step = json!([{"key": "verb:more", "step": "rows"}]);
         assert_eq!(
             [starts(None), starts(Some(1)), starts(None)],
             [
-                (json!("stopped"), step.clone(), true),
-                (json!("\u{2026}"), json!([]), false),
-                (json!("stopped"), step, true)
+                (json!("stopped"), step.clone(), [true, true]),
+                (json!("\u{2026}"), json!([]), [false, false]),
+                (json!("stopped"), step, [true, true])
             ],
             "a stop last heard is not a stop known: the node away, Starts is unread with \
-             no step and no row under it, and says the stop again once the node answers"
+             no step, no row under it and no drawer of that row, and says the stop again \
+             once the node answers"
         );
     }
 

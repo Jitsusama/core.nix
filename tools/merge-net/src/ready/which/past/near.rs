@@ -31,9 +31,9 @@ const CALLS: &str = "mycelium/tests/calls.md";
 
 /// What reads the folder's pages, which a head's writer runs again
 /// where a page a case reads is set aside: ready runs none of it.
-const READERS: &str = "`cargo test --test written --test mission_written --test sources`, \
-     `bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .` from mycelium/ in the \
-     crate's shell and rumdl";
+const READERS: &str = "`cargo test --test written --test mission_written --test idle_written \
+     --test sources`, `bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .` from \
+     mycelium/ in the crate's shell and rumdl";
 
 /// Whether git's name for a file is a page's: a file of Markdown.
 pub(super) fn page(file: &str) -> bool {

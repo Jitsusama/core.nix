@@ -39,6 +39,33 @@ let
   # is by motion.slowdown.
   seconds = milliseconds: toString (milliseconds * builtins.fromJSON motion.slowdown / 1000.0);
 
+  # What a terminal draws in beside its page and its words: the selection,
+  # the cursor and the sixteen colours a program asks for by number. The
+  # page another machine is drawn on says them again (elsewhere.conf),
+  # since the ssh kitten gives every colour its scheme leaves out kitty's
+  # own, not this theme's.
+  drawn = ''
+    selection_foreground ${terminal.selection_foreground}
+    selection_background ${terminal.selection_background}
+    cursor ${terminal.cursor}
+    color0 ${terminal.black}
+    color1 ${terminal.red}
+    color2 ${terminal.green}
+    color3 ${terminal.yellow}
+    color4 ${terminal.blue}
+    color5 ${terminal.magenta}
+    color6 ${terminal.cyan}
+    color7 ${terminal.white}
+    color8 ${terminal.bright_black}
+    color9 ${terminal.bright_red}
+    color10 ${terminal.bright_green}
+    color11 ${terminal.bright_yellow}
+    color12 ${terminal.bright_blue}
+    color13 ${terminal.bright_magenta}
+    color14 ${terminal.bright_cyan}
+    color15 ${terminal.bright_white}
+  '';
+
   # kitty measures padding in points, 72 to the inch, where the theme's
   # spaces are logical pixels, 96 to the inch.
   points = pixels: toString (pixels * 3 / 4);
@@ -238,10 +265,12 @@ in
   # The page another machine is drawn on, and the words on it: the theme's
   # own page a little towards the hue the prompt gives another machine, and
   # its words as much nearer the strong text as keeps them read on it and
-  # through it (theme/colour.nix, elsewhere).
+  # through it (theme/colour.nix, elsewhere). Everything else it draws in
+  # stays the theme's, said again here.
   config.xdg.configFile."kitty/elsewhere.conf".text = ''
     background ${elsewhere.background}
     foreground ${elsewhere.foreground}
+    ${drawn}
   '';
 
   # Only kitty can run the kitten, so ssh is plain ssh anywhere else.
@@ -287,10 +316,6 @@ in
     # does: kitty draws text, the cursor and any cell a program colours
     # whole. With no picture there's nothing to hint at, and it stays whole.
     background_opacity ${if wallpaper.desktop == null then "1" else window.opacity}
-    selection_foreground ${terminal.selection_foreground}
-    selection_background ${terminal.selection_background}
-
-    cursor ${terminal.cursor}
     cursor_text_color ${terminal.cursor_text}
     # A jump leaves a trail to where the cursor lands, in the cursor's own
     # colour, so the eye follows G, a search or Ctrl+D (Joel, 2026-11-11:
@@ -319,21 +344,6 @@ in
     url_color ${colours.strong}
     url_style straight
 
-    color0 ${terminal.black}
-    color1 ${terminal.red}
-    color2 ${terminal.green}
-    color3 ${terminal.yellow}
-    color4 ${terminal.blue}
-    color5 ${terminal.magenta}
-    color6 ${terminal.cyan}
-    color7 ${terminal.white}
-    color8 ${terminal.bright_black}
-    color9 ${terminal.bright_red}
-    color10 ${terminal.bright_green}
-    color11 ${terminal.bright_yellow}
-    color12 ${terminal.bright_blue}
-    color13 ${terminal.bright_magenta}
-    color14 ${terminal.bright_cyan}
-    color15 ${terminal.bright_white}
+    ${drawn}
   '';
 }

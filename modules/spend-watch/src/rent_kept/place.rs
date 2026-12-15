@@ -13,7 +13,7 @@
 //! one that reads the file may have another clock. The count is said
 //! by the pass that makes it ([`first_taken`]).
 
-use super::{LAST, LINE, LINE_AT, LINES_UNREAD, OPENING, READ, Sample, is_ahead, parse, sql};
+use super::{ANEW, LAST, LINE, LINE_AT, LINES_UNREAD, OPENING, READ, Sample, is_ahead, parse, sql};
 use crate::history::History;
 use std::fmt::Write as _;
 use std::io::{Read, Seek, SeekFrom};
@@ -264,7 +264,8 @@ pub(super) enum Lies {
     /// Within it, of so many bytes: what follows up to there may have
     /// been counted before.
     Within(u64),
-    /// Past it: what follows was gained since, and is read once. A
+    /// Past it: what follows was written since the file was met so,
+    /// and is read once. A
     /// writer that writes again what it wrote before isn't known of,
     /// so what follows may hold what was counted all the same: a
     /// file written anew with what it held, met whole at a line's
@@ -296,13 +297,16 @@ impl Lies {
 /// it (round 000440, F14, F10). So the line says which the pass knows
 /// ([`Lies`]), and claims a second count only within what the file
 /// has held since that reading began: past it, as at a clock put right
-/// over a file only added to, it says what follows was gained since
+/// over a file only added to, it says what follows was written since
 /// (F7), and what the length can't tell, that a writer may have
 /// written again what was counted. Said as gained since alone, the
 /// line told its reader nothing was counted twice of a file written
 /// anew with what it held and met at a line's end, which is how a
 /// writer that ends each line as it writes is mostly met (round
-/// 000448, F5, F14, F1).
+/// 000448, F5, F14, F1). Said as past all the file has held, it was
+/// untrue of a file cut and grown again inside the reading, which
+/// held that byte as the reading began: the length is the least the
+/// file was met at, and the line says that (round 000454, F21, F2).
 pub(super) fn first_taken(samples: &Path, (at, lies): (u64, Lies), why: Unmarked) -> String {
     let why = match why {
         Unmarked::Unread => "no last sample counted is kept that reads",
@@ -313,9 +317,10 @@ pub(super) fn first_taken(samples: &Path, (at, lies): (u64, Lies), why: Unmarked
             "it lies within the {held} bytes the file has held since its reading from the \
              start began, so any span after it that was counted before is counted again"
         ),
-        Lies::Past => "it lies past all the file has held since its reading from the start \
-                       began, so what follows it was gained since, and is counted again \
-                       only if the writer wrote again what was counted before"
+        Lies::Past => "it lies past the least the file has been met holding since its \
+                       reading from the start began, so what follows it was written since, \
+                       and is counted again only if the writer wrote again what was \
+                       counted before"
             .to_owned(),
         Lies::Unknown => "any span after it that was counted before is counted again".to_owned(),
     };
@@ -324,6 +329,58 @@ pub(super) fn first_taken(samples: &Path, (at, lies): (u64, Lies), why: Unmarked
          counted, and {after}",
         samples.display()
     )
+}
+
+/// Lowers the length kept of the reading of `samples` from its start
+/// to the `length` the file is met at, where that is shorter, since
+/// under the old one what the file gains would be passed over until
+/// it grew back past it. Where that reading goes on, `read` bytes in,
+/// `say` is told from what to what: the pass that meets the file
+/// short is the only one that knows it was cut, and the line of a
+/// first sample taken past the lowered length reads as a healthy
+/// recovery's does (round 000454, F21). A reading that begins again
+/// says its own line ([`said`]) and keeps the length it then has.
+///
+/// The length it is lowered from is the one last kept, which only at
+/// a first cut is the one the reading began over, so the line says
+/// it as held to. What comes of the cut turns on what of the last
+/// sample stands at `now`, as the line of a place forgotten says it
+/// ([`Mark::says`]): under one that stands nothing past the cut is
+/// counted twice, and said as «may be one counted before» whatever
+/// stood, the line warned of a count that state rules out. Under a
+/// stamp ahead it is the lowered length that lets the stamp go, by
+/// where a line ends (`took`), and the line says that (round 000457,
+/// F1, F2, F8). It is said once the lowered length is kept, so a
+/// pass whose history can't be written says nothing and fails, and
+/// the pass that keeps it says it (F9).
+pub(super) fn met_short(
+    history: &History,
+    (samples, now): (&Path, f64),
+    (length, read): (u64, u64),
+    say: &mut dyn FnMut(String),
+) -> Result<(), String> {
+    let kept = history.meta(ANEW).and_then(|kept| kept.parse::<u64>().ok());
+    let Some(until) = kept.filter(|until| length < *until) else {
+        return Ok(());
+    };
+    history.set_meta(ANEW, &length.to_string())?;
+    if read != 0 {
+        let comes = match Mark::of(history, now) {
+            Mark::Ahead => format!(
+                "the last sample counted is stamped ahead of the clock: while it stays \
+                 ahead it is let go for the first line that ends past {length} bytes, so \
+                 a sample on that line or after may be one counted before"
+            ),
+            mark => mark.says().to_owned(),
+        };
+        say(format!(
+            "{OPENS}{} is met holding {length} bytes, fewer than the {until} its reading \
+             from the start was last held to: it was cut short or written anew inside \
+             that reading; {comes}",
+            samples.display()
+        ));
+    }
+    Ok(())
 }
 
 /// Forgets where the reading of `samples` stopped ([`anew`]), having

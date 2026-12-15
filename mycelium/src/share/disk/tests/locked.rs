@@ -42,7 +42,7 @@ fn record_taken_at_once(record: &serde_json::Value) {
 }
 
 // A session judges a lock whose record names no pid namespace by
-// whether it can see the holder's process. On a room it can't see
+// whether it can see the holder's process. On a worker it can't see
 // the node's, so it moved the node's lock aside at once. It dates
 // the lock by the record too.
 #[test]

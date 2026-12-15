@@ -145,7 +145,8 @@ constrain".
   page clear by 12%, unblurred so the picture's shapes show, its text
   whole. He picked 12% on a screenshot of his own screen beside the 8% he
   had, where the hint was easy to miss. A terminal on another machine keeps
-  its tinted page, its words a touch lighter so they read through it too.
+  its tinted page, its words a touch lighter so they read through it too,
+  and every other colour the theme's.
   The words are held over the woods, where his terminals stand; one lifted
   to float over a white window reads a little under the bar, and is left so
   rather than give the hint up.
@@ -157,7 +158,9 @@ constrain".
 - **Shown on his own screen.** A look is judged where he lives with it: he
   keeps one full-width window to a workspace, so the picture is seen
   through a terminal's page far more than bare. A change to either is
-  drawn over a screenshot of his screen before it's built.
+  drawn over a screenshot of his screen before it's built. That screenshot
+  holds whatever he had open, so it and the drawing are shown to him and
+  kept in the quest, never pushed, posted or put in a pull request.
 - **Things that feel physical.** Motion carries a thing the way it would
   move.
 - **Marks one height.** A row of marks stands level, every one's ink the

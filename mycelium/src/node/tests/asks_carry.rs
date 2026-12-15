@@ -240,15 +240,7 @@ async fn a_programs_carry_of_a_word_that_is_no_quests_id_is_refused_with_no_call
         "session": "s-odd", "addresses": ["ODD001"], "groups": [], "busy": true,
         "state": "working", "at": jiff::Timestamp::now().to_string(), "quest": odd,
     });
-    let says_it = link::Frame::Presence {
-        session: "s-odd".to_owned(),
-        body: presence,
-        leases: None,
-        held: None,
-        started_by: None,
-        held_before: Vec::new(),
-        returning: None,
-    };
+    let says_it = link::Frame::presence("s-odd", presence);
     says(&mut tern.writing, &[says_it]).await;
     listed(socket.clone(), "s-odd").await;
     asks_as_a_unit(&socket);

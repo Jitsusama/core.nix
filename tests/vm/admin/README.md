@@ -35,9 +35,12 @@ a folder.
 | `pi-conversations-read-test.py`                  | that module's cases, run apart from any VM                       |
 | `pi-hosts-recover.nix`, `-vm-test.py`            | a wedged pi host restarted, one always crashing left down        |
 | `pi-hosts-recover-host.sh`                       | that test's stand-in node, ready and pinging as a host is        |
+| `switch-lays-a-node-s-kit.nix`, `-vm-test.py`    | a session a running node holds finding a switch's tool           |
 | `switch-outruns-home-manager.nix`, `-vm-test.py` | a switch starting what it stopped while an account's setup hangs |
 | `switch-paces-a-running-node.nix`, `-vm-test.py` | a running node taking a switch's pace, and one set again after   |
 | `switch-system.nix`, `-vm-test.py`               | an administrator switching to a system it has run, no password   |
+| `switched_node.py`, `switched-node.nix`          | what the tests of a switch under a running node share            |
+| `switched-node-test.py`                          | that module's cases, run apart from any VM                       |
 | `work-slices.nix`, `-vm-test.py`                 | an administrator changing how the work slices share the machine  |
 | `update-to-main.nix`, `-vm-test.py`              | a machine updating itself to its repository's main when asked    |
 | `update-to-main-signer`                          | the stand-in key that test signs main with                       |

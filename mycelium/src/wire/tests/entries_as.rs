@@ -20,8 +20,8 @@ fn asked_as(asker: &str) -> Value {
 }
 
 /// The line a link's end writes its node for such an ask and, after
-/// it, the line a node that judges none answers: one text for the
-/// cases that hold either.
+/// it, the line a node that saw the session asked for begin in no
+/// hold answers: one text for the cases that hold either.
 const LINES: &str = include_str!("entries_as.jsonl");
 
 /// What the socket writes of `line` read as a request, or why the

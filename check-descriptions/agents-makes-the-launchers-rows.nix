@@ -158,7 +158,8 @@
   work's count of what should be moving summed into Asked For only where both are
   read, one count alone said as a floor with a plus once cadence's wait is over and
   never as the sum, no all well said while a cadence on this machine hasn't said
-  both its headlines or while a source of Asked For is here and unread, a wait that
+  both its headlines or while a source of Asked For is here and unread or the node
+  has yet to answer its cells or its carries, a wait that
   only both headlines read or its ten seconds end and that a machine without
   cadence never begins, one whose source is
   silent or too old or that a node away last said saying so in its row, all well
