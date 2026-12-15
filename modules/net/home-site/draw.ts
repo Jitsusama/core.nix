@@ -242,15 +242,16 @@ function opens(house: House, place: Place, now: number): boolean {
 }
 
 /**
- * A device in the house: its drawing, name, what it's doing and when it was read. One that
- * holds nothing says nothing of opening.
+ * A device in the house: its drawing, name, what it's doing and when it was read, once that is
+ * past a moment, as a live page is fresh unless it says otherwise. One that holds nothing says
+ * nothing of opening.
  */
 function placeNode(place: Place, drawing: Drawing): string {
   const said = placeSaid(place);
   const drawn = drawingOf(place, said);
   const held = placeHeld(place, drawing);
   const empty = held === "";
-  const when = said.readAt === undefined ? "" : age(said.readAt, drawing.now);
+  const when = said.readAt === undefined ? "" : age(said.readAt, drawing.now, "aged");
   const inside = (): string => held;
   return node(
     {

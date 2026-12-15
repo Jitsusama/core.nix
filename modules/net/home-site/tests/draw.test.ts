@@ -231,8 +231,10 @@ it("draws a game console as its pad, its name, one light word and how old eero's
   holds(html, '<span class="says">away</span><span class="when"></span>');
   holds(
     html,
-    '<span class="says">on</span><span class="when"><span class="age" data-at="1699999700">5 minutes ago',
+    '<span class="says">on</span><span class="when"><span class="age" data-at="1699999700" data-aged>5 minutes ago',
   );
+  // The TV, read a minute ago, is fresh, as a live page is unless it says otherwise.
+  holds(html, '<span class="when"><span class="age" data-at="1699999940" data-aged></span></span>');
   assert.ok(!html.includes("Last on"), "when it was last on is said only once it's opened");
 });
 
