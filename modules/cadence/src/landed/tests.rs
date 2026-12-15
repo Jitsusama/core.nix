@@ -362,7 +362,7 @@ fn the_look_behind_a_seen_landing_is_said_short_and_as_its_file_dates_it() {
     // resolved as seen, holds no such stamp and is said by the
     // resolving its time is.
     let stamped = "was stamped as opened 5 m after, by a session's clock, which can run late";
-    let resolved = "was resolved as seen 5 m after, by a session's clock, which follows its \
+    let resolved = "was resolved as seen 5 m after by a session, a time that follows its \
         opening and can run late";
     for (state, field, dated) in [
         ("opened", "openedAt", stamped),

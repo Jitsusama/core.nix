@@ -153,11 +153,16 @@ impl Opened {
         self.state == "opened" && self.field == "resolvedAt"
     }
 
-    /// Whether its time is when a session's clock resolved it as
-    /// seen, and no time of its opening: a look that only shows, which
-    /// the clock resolves once it has been opened, writing its own time
-    /// over the launcher's (`known`). Its file holds no stamp of when
-    /// it was opened, so it isn't said as stamped.
+    /// Whether its time is when a session resolved it as seen, and no
+    /// time of its opening: a look that only shows, which a session
+    /// resolves once it has been opened, at its clock's tick or as an
+    /// answer of his reaches it, writing its own time over the
+    /// launcher's. Its file holds no stamp of its opening that reads,
+    /// so it isn't said as stamped. It is told by the state and the
+    /// field alone, which rests on what `known`'s `shown_at` reads: a
+    /// resolved look's `resolvedAt` only where it left as seen, and an
+    /// answered one's never. A case of `known`'s holds the two
+    /// together, from a look's file to the words.
     fn resolved_seen(&self) -> bool {
         self.state == "resolved" && self.field == "resolvedAt"
     }
@@ -165,10 +170,10 @@ impl Opened {
     /// How the look's time is said, `when` being the words for when,
     /// by what its file holds: as marked as opened in the launcher
     /// where the time is the launcher's; as resolved as seen by a
-    /// session's clock where it is that and no time of an opening
+    /// session where it is that and no time of an opening
     /// (`resolved_seen`); and else as stamped as opened by a session's
-    /// clock. Either clock's time is said as one that can run late, so
-    /// it isn't taken for when the look was opened. The hour's journal
+    /// clock. Either session's time is said as one that can run late,
+    /// so it isn't taken for when the look was opened. The hour's journal
     /// and `cadence landed` both say it with these words, so the two
     /// can't come to date a look two ways.
     #[must_use]
@@ -177,7 +182,7 @@ impl Opened {
             format!("was marked as opened in the launcher {when}")
         } else if self.resolved_seen() {
             format!(
-                "was resolved as seen {when}, by a session's clock, which follows its \
+                "was resolved as seen {when} by a session, a time that follows its \
                  opening and can run late"
             )
         } else {
@@ -442,7 +447,9 @@ pub fn rows(landings: &[Landing], known: &Known) -> Vec<Row> {
 /// says of a row the other shows that it ended.
 pub const SEEN_SAID: &str = "is read as seen, so that session's run is counted from after it";
 
-/// A landing that ended its session's run by his having seen it.
+/// A landing read as seen, which its session's run is counted from
+/// after: the one the run read back from the session's newest stops
+/// at.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Seen {
     pub change: String,
@@ -485,10 +492,11 @@ impl Seen {
     }
 }
 
-/// Each landing among `landings` that ended its session's run by his
-/// having seen it: the one landing a run stopped at, not every one he
-/// has seen, with when it reached his machine and the look that saw
-/// it. A run ended so leaves the card without a word, so a wrong one
+/// Each landing among `landings` that its session's run is counted
+/// from after by his having seen it: the one landing the run, read
+/// back from the session's newest, stopped at, not every one he has
+/// seen, with when it reached his machine and the look that saw it.
+/// A run cut short so leaves the card without a word, so a wrong one
 /// could otherwise not be found.
 #[must_use]
 pub fn ended_seen(landings: &[Landing], known: &Known) -> Vec<Seen> {

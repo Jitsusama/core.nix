@@ -375,7 +375,7 @@ fn a_seen_landing_is_given_by_the_look_the_launcher_dated_and_said_as_its_file_d
     // and neither as a key of his nor as the launcher's own writing:
     // the launcher dates a walk's Open as it does his press, and a
     // session can write the file. One that only shows, which a
-    // session's clock resolved as seen, holds no stamp of its opening
+    // session resolved as seen, holds no stamp of its opening
     // and is said by the resolving its time is; one he answered is
     // said by the stamp of its opening, as one that stands opened is.
     let said = |state: &str, field: &'static str| {
@@ -400,7 +400,7 @@ fn a_seen_landing_is_given_by_the_look_the_launcher_dated_and_said_as_its_file_d
             ),
             format!(
                 "the look a (resolved, by its resolvedAt) was resolved as seen after, at \
-                 {}, by a session's clock, which follows its opening and can run late, \
+                 {} by a session, a time that follows its opening and can run late, \
                  each in seconds",
                 at(4)
             ),
@@ -412,7 +412,7 @@ fn a_seen_landing_is_given_by_the_look_the_launcher_dated_and_said_as_its_file_d
         ],
         "the hour's journal didn't say a look as its file dates it, in the words \
          `cadence landed` says it: marked opened in the launcher, resolved as seen by a \
-         session's clock, which is no stamp of its opening, or stamped as opened by one"
+         session, which is no stamp of its opening, or stamped as opened by one's clock"
     );
     // Of two looks opened after it reached him, the one the launcher
     // dated is the one given, though a session's clock stamped the

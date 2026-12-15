@@ -193,11 +193,15 @@ impl<'a> Answer<'a> {
     /// having seen it (`pieces::ended_seen`), which is in no run: its
     /// change, whose it was, when it reached this machine, the look
     /// opened after by its id, whole, as its file is named, the state
-    /// that file says, when it was opened, the field of the file that
-    /// says so, and as `in_launcher` whether that time is the
+    /// that file says, as `opened` the time the look is read by, the
+    /// field of the file that gives it, and as `in_launcher` whether
+    /// that time is the
     /// launcher's (`Opened::in_launcher`), which it writes at his press
     /// and at an Open walked to from outside alike; any other is a
-    /// session's clock's, which can run late. Neither is proof of a key
+    /// session's, which can run late, and where the state is resolved
+    /// and the field `resolvedAt` it is when a session resolved the
+    /// look as seen and no time of its opening, which it follows
+    /// (`Opened::opened_said`). Neither is proof of a key
     /// of his, nor the first that the launcher wrote it: the folder is
     /// any session's to write, and the daemon that dates a look for
     /// the launcher does for whatever asks it. `opened` is the time of
@@ -293,11 +297,12 @@ impl<'a> Answer<'a> {
     /// dated as the launcher dates one, and never as opened by him,
     /// since the launcher dates a walk's Open as it does his press and
     /// the mark is a file's, which a session can write; one a
-    /// session's clock dated is said as stamped, or as resolved as
-    /// seen where the time is that, by a clock that can run late, so
-    /// he doesn't take the span for when it was opened
-    /// (`Opened::opened_said`). The hour's journal says the landing
-    /// and the look's dating in the same words (`SEEN_SAID`).
+    /// session dated is said as stamped by its clock, or as resolved
+    /// as seen by a session where the time is that, each a time that
+    /// can run late, so he doesn't take the span for when it was
+    /// opened (`Opened::opened_said`). The hour's journal says the
+    /// look's dating in those words too, and the landing in the words
+    /// said here (`SEEN_SAID`).
     fn under(&self) -> Vec<String> {
         let said = self.seen.iter().map(|one| {
             let after = format!("{} after", lasting(one.look.at - one.reached));
