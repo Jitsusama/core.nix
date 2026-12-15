@@ -11,7 +11,7 @@ use std::io::{BufRead as _, BufReader, Read as _, Seek as _, SeekFrom, Write as 
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -1593,6 +1593,8 @@ impl World for Real {
                 Sent::Here => {}
             }
         }
+        // Held until this build's every run here has ended.
+        let _place = BUILT_HERE.enter(HERE_MOST.load(Ordering::Relaxed));
         let code = self.built(commit, check, &picked, log, &dropped)?;
         if picked.is_empty() || code == 0 {
             return Some(code);
@@ -1735,6 +1737,22 @@ impl World for Real {
         // `build` never sends, is found in none.
         crate::elsewhere::sends(&self.state, check)
     }
+
+    fn widen(&self, here: usize) -> usize {
+        // No plan, and one that doesn't read, widen nothing: `build`
+        // says once that a plan doesn't read.
+        let wide = match crate::elsewhere::plan_in(&self.state) {
+            Some(Ok(plan)) => plan.wide(),
+            _ => 0,
+        };
+        let most = if wide == 0 { 0 } else { here };
+        HERE_MOST.store(most, Ordering::Relaxed);
+        wide
+    }
+
+    fn failed_away(&self, commit: &str, check: &str) -> bool {
+        crate::elsewhere::failed_at(&self.state, commit, check)
+    }
 }
 
 /// From how many seconds on the naming of a test's derivation, asked
@@ -1747,6 +1765,14 @@ const SLOW_TO_NAME: u64 = 60;
 
 /// The runs this net has out on other machines, and has sent.
 static ELSEWHERE: crate::elsewhere::Counts = crate::elsewhere::Counts::new();
+
+/// The builds this net makes on its own machine now.
+static BUILT_HERE: crate::elsewhere::gate::Gate = crate::elsewhere::gate::Gate::new();
+
+/// The most builds made here at once, as the last round to begin said
+/// it (`widen`): nought where no round runs wider than its count, which
+/// holds nothing.
+static HERE_MOST: AtomicUsize = AtomicUsize::new(0);
 
 /// Whether a plan that doesn't read was said: once for a net, where
 /// every test of every round would say it again.

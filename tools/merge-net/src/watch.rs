@@ -651,6 +651,12 @@ fn confirmed_apart(world: &dyn World, state: &State, commit: &str, check: &str) 
     if !subtests::subtests_of(check).is_empty() || crate::macs::base_of(check).is_some() {
         return Some(false);
     }
+    // A failure another machine made is confirmed by the whole test on a
+    // machine to itself (`elsewhere/second.rs`): its subtests alone are
+    // built here, beside the round, which is what the first run wasn't.
+    if world.failed_away(commit, check) {
+        return Some(false);
+    }
     let listed = world
         .fetched()
         .map(|newest| world.listed_subtests(&newest, check))
@@ -850,7 +856,10 @@ pub fn attempt_all(
     let order = longest_first(checks, &state.lasted(), &|check| world.sent_away(check));
     let outcomes = Mutex::new(vec![Outcome::Unsent; checks.len()]);
     std::thread::scope(|scope| {
-        for _ in 0..state.at_once.min(checks.len()) {
+        // As many more as other machines take at once: a test waiting
+        // on one of them costs this machine nothing.
+        let width = state.at_once + world.widen(state.at_once);
+        for _ in 0..width.min(checks.len()) {
             scope.spawn(|| {
                 loop {
                     let nth = {
@@ -5105,9 +5114,11 @@ mod tests {
             .filter(|(commit, _)| commit == "h")
             .map(|(_, check)| check)
             .collect();
+        // The search that follows a failure made twice builds test_b
+        // alone, after the two runs that made it.
         assert_eq!(
-            at_head,
-            names("vm-a vm-a"),
+            at_head.get(..2),
+            Some(names("vm-a vm-a").as_slice()),
             "the second run of a failure made on another machine wasn't the whole test"
         );
     }
