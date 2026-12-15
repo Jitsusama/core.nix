@@ -21,6 +21,8 @@ pragma ComponentBehavior: Bound
 // with nobody
 // answering it stands unread; and once an answer says this machine holds
 // no cell, it is gone.
+// Long because its cases run in order over one stand-in launcher and two
+// stand-in daemons, each standing on what the one before it left held.
 // It exits 0 once every case holds, and otherwise 1, saying which didn't.
 import Quickshell
 import Quickshell.Io
