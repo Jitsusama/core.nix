@@ -2846,10 +2846,24 @@ or launchd, and [`home.nix`][2] the account's.
   mounted where it was, asked of that place; where a disk
   first watched is mounted, each directory above its folder
   an asking of its own, up to the first on another disk, the
-  first that fails, or the root; and which image backs it and
-  where its links lead, one asking of the folder, which no
-  case sees made. A look above that fails ends the walk there,
-  and is said as failed where it had been said out. Held as
+  first that fails, or the root; which image it lives in and
+  where its links lead, one asking of the folder; the disk
+  that image lies on, asked of the
+  image, which a case hands a guard (`Guard::image_with`)
+  since none mounts a disk in a file; and the place its
+  links lead to, where that isn't the folder itself, asked
+  before the walk above it. A folder names its own disk
+  where its links can't be followed, where the place they
+  lead to can't be looked up or lies off that disk, and
+  where the walk ends at a name no line says as it is
+  though the folder's own can be said; each is said once,
+  since the name stays for as long as the disk is watched
+  and what the guard remembers of the disk is kept under
+  it. A look above that fails ends the walk there: it
+  is said as failed where it had been said out, and the
+  disk is said as named below its mount whichever. An image
+  that can't be looked up is said, and backs nothing the
+  guard counts for as long as its disk is watched. Held as
   out the same way are the looks it makes beside its watch,
   each through the one door (`Guard::lies`): the
   store's disk as its generations, its garbage, its floor and
@@ -3758,6 +3772,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/unmeasured.rs` | a disk a step or a beat can't measure: what is kept of it, and what is said |
 | `src/daemon/unrecorded.rs` | a writer found frozen with no record: its disk, and when it thaws |
 | `src/daemon/watching.rs`   | which disks are watched: each a source's folder or the store lies on |
+| `src/daemon/watching/first.rs` | what a disk first watched is named by, what backs it, and what is said of either |
 | `src/daemon/who_writes.rs` | what the status says of who writes: who most, and unread |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |
