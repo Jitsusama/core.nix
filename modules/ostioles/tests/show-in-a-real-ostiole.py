@@ -5,7 +5,8 @@
 Starts NODE, the portal's stand-in node, whose cells are joined by COMMAND;
 the daemon OSTIOLES with the words its unit gives it, handed its socket,
 `daemons/ostioles.sock` under a runtime folder of the check's own, already
-listening, as systemd hands his; and the window OSTIOLE on a pseudo-terminal
+listening, by systemd's own `systemd-socket-activate`, which hands a program
+a socket as systemd hands a unit's; and the window OSTIOLE on a pseudo-terminal
 of eighty columns by twenty-five rows, on the gate. Nothing stands in for the
 daemon or the window: both are the programs as they are installed.
 
@@ -69,6 +70,8 @@ A_SESSION_S = ("PI_BASH_CALL", "SUBAGENT_SUPERVISOR", "SUBAGENT_RUN_ID")
 # Names the process that started one and then ended, which an asker waits
 # to have been left by before it asks.
 LEFT_BY = "OSTIOLES_CHECK_LEFT_BY"
+# systemd's program that listens on a socket and hands it to a command.
+HANDS = "systemd-socket-activate"
 # How long an idle builder may take over any one step before the check
 # says what it was waiting for and fails.
 PATIENCE = 20.0
@@ -107,20 +110,6 @@ def asks(at: str, address: str) -> None:
         answer = stream.makefile().readline()
         answered = now()
     print(json.dumps({"asked": asked, "answered": answered, "answer": json.loads(answer)}))
-
-
-def serves(at: str, command: list[str]) -> None:
-    """Listen at `at` and become `command`, handed that socket as systemd hands a unit its own."""
-    listening = socket.socket(socket.AF_UNIX)
-    listening.bind(at)
-    Path(at).chmod(0o600)
-    listening.listen()
-    # The first descriptor after the standard three, kept open as it
-    # becomes the command, which is told the socket is for its process.
-    os.dup2(listening.fileno(), 3)
-    os.set_inheritable(3, True)  # noqa: FBT003 # The call takes it by place.
-    os.environ |= {"LISTEN_FDS": "1", "LISTEN_PID": str(os.getpid())}
-    os.execv(command[0], command)  # noqa: S606 # The daemon the check was given.
 
 
 def leaves(said: str, command: list[str]) -> None:
@@ -316,7 +305,13 @@ class Walk:
     def serve(self, ostioles: str) -> None:
         """Start the daemon as its unit does, telling its journal to a file under `home`."""
         windows = str(self.runtime / "portal" / "windows")
-        serving = [sys.executable, __file__, "--serves", str(self.at), ostioles, str(self.at)]
+        hands = shutil.which(HANDS)
+        if hands is None:
+            sys.exit(f"{HANDS}, which hands the daemon its socket, is on no path here")
+        # It listens, then becomes the daemon at once rather than at the
+        # first to connect, and keeps of its surroundings only what is named.
+        handing = [hands, "--now", f"--listen={self.at}", "--setenv=XDG_RUNTIME_DIR"]
+        serving = [*handing, ostioles, str(self.at)]
         # What it tells the journal, kept from the check's own lines.
         with (self.home / "journal").open("w") as journal:
             self.daemon, _ = self.left(
@@ -463,8 +458,6 @@ def main() -> None:
 if __name__ == "__main__":
     if sys.argv[1] == "--asks":
         asks(sys.argv[2], sys.argv[3])
-    elif sys.argv[1] == "--serves":
-        serves(sys.argv[2], sys.argv[3:])
     elif sys.argv[1] == "--leaves":
         leaves(sys.argv[2], sys.argv[3:])
     else:

@@ -47,7 +47,8 @@ onLinux {
   ostioles-holds-every-window-at-one-address = pkgs.callPackage ./package.nix { };
   # The daemon and an ostiole, each the program that is installed and
   # neither stood in for: the daemon is handed its socket as its unit
-  # is, the window runs on a pseudo-terminal against the portal's
+  # is, by systemd's own systemd-socket-activate, the window runs on a
+  # pseudo-terminal against the portal's
   # stand-in node, the daemon lists it, and a show asked of the daemon as
   # his launcher's row would ask it is passed to that window and
   # answered, the window's line says so, its record comes to the cell
@@ -59,7 +60,10 @@ onLinux {
   ostioles-shows-a-cell-in-an-ostiole-that-runs =
     pkgs.runCommand "ostioles-shows-a-cell-in-an-ostiole-that-runs"
       {
-        nativeBuildInputs = [ pkgs.python3 ];
+        nativeBuildInputs = [
+          pkgs.python3
+          pkgs.systemd
+        ];
       }
       ''
         mkdir $out shared
