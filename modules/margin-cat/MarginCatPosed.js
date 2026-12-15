@@ -252,6 +252,28 @@ function bends(way, stop, down, inStride) {
     planted(way, rounding(corner, stop.side, down, wide), inStride ? wide : 0);
 }
 
+// What's left of the beat `route` has her in `t` ms in, where she's set against a corner
+// in it, planted: how long (`ms`), its `stages` and the share of them she's `begun`, where
+// it ends (`to`), where and how she `was` on its way, and the way she faces and is turned
+// once it's done, as the beat after it has her. Null in any other beat. A walk set off
+// again from there can finish the corner first: a leg of those `stages` that says the
+// share `begun` is drawn from that share on (MarginCatWays.js's frame).
+function remains(route, t) {
+    const i = route.beats.findIndex(one => t < one.ends);
+    const beat = route.beats[i];
+    if (beat?.stages?.[0]?.x === undefined) {
+        return null;
+    }
+    const p = Math.max(0, (t - beat.begins) / (beat.lasts ?? beat.ends - beat.begins));
+    const next = route.beats[i + 1];
+    const along = axis => beat.from[axis] + (beat.to[axis] - beat.from[axis]) * p;
+    const had = beat.begun ?? 0;
+    return { name: beat.name, to: beat.to, ms: beat.ends - t, flows: beat.flows === true,
+        was: { x: along("x"), y: along("y"), facing: beat.facing, turn: beat.turn },
+        stages: beat.stages, begun: had + (1 - had) * p,
+        facing: next?.facing ?? route.facing, turn: next?.turn ?? 0 };
+}
+
 // The leg `way` was last given is drawn in `stages`, each planted where it says. It's no
 // leap, so it lasts as her drawings need and not as a fall of its height would; come up to
 // in her stride it takes her as long as `ground` that far at her pace (0: she'd stopped).

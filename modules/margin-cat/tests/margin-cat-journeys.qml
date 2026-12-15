@@ -481,6 +481,21 @@ QtObject {
         expect("and at a side's foot, head up, she turns about before she steps down off it",
             [[foot.facing, foot.turn], opens(backDown)], [[-1, 1], [["turns", "mantles"],
                 ["turnedAbout", 1, 1], ["halfTurned", 1, 1], ["walkingD", 1, 1]]]);
+        // Set against a corner a frame says what's left of it, for a walk set off again
+        // there to finish it by: the beat, how long it has, the share of its drawings
+        // begun, where it ends, and the way she faces and is turned before and after it.
+        // In any other beat it says nothing.
+        const bend = lane.beats.find(beat => beat.name === "over");
+        const halfway = Paths.frame(lane, (bend.begins + bend.ends) / 2);
+        const left = halfway.rest;
+        expect("midway round a corner a frame says what's left of it, as a walk set off there has",
+            [left.name, Math.round(left.begun * 100),
+                Math.round(left.ms * 2 / (bend.ends - bend.begins)),
+                left.stages.map(one => one.pose), left.to, left.was.turn, left.turn,
+                Paths.setOffFrom(halfway).rounding === left, hung.rest,
+                Paths.setOffFrom(hung).rounding],
+            ["over", 50, 1, ["pouncing", "roundingA", "roundingB", "roundingC"], bend.to, -1,
+                -1, true, null, null]);
         expect("turned back partway up a side she turns about there, half round, then climbs down",
             [[partway.facing, partway.turn], down.beats.slice(0, 2).map(beat => beat.name),
                 [0, 33, 99].map(drawnAt), Paths.frame(down, 400).y > partway.y],
