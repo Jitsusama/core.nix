@@ -10,15 +10,21 @@
  * counted fewer than the seal could say nothing is open to a session
  * the seal then refuses, so both sum from here.
  *
- * A record of proposed changes that is there and can't be read is
- * not known, and counts as one thing open, never as none.
+ * What can't be read is not known, and not known is open: each of
+ * the four that can't be read counts as one thing open, never as
+ * none. A README or a primary plan that is there and can't be read,
+ * quests that can't be read, a record of proposed changes or a file
+ * of what waits that is there and can't be read are each not known.
+ * Known as none: no folder of the quest's, no README in it, no
+ * primary plan named, a plan with no box or every box checked, no
+ * record of changes and no file of what waits.
  */
 
 import type { QuestIndex } from "../internal/quest/discovery/discovery.ts";
-import { primaryPlanDriftIn } from "../internal/quest/documents/plan-drift.ts";
+import { primaryPlanLeftIn } from "../internal/quest/documents/plan-drift.ts";
 import { isSealedStatus } from "../internal/quest/status.ts";
 import { openLeftCount } from "./looks/own-open.ts";
-import { waitingOf } from "./waiting.ts";
+import { waitingKnown } from "./waiting.ts";
 
 /** Where what stands open on a quest is read from. */
 export interface OpenPlaces {
@@ -32,19 +38,24 @@ export interface OpenPlaces {
 	readonly waiting: string;
 }
 
-/** What stands open on a quest, a count for each of the four. */
+/**
+ * What stands open on a quest, a count for each of the four, or
+ * nothing known of one that could not be read.
+ */
 export interface OpenOnQuest {
 	/** Items of its primary plan left unchecked. */
-	readonly planUnchecked: number;
+	readonly planUnchecked: number | undefined;
+	/** Which file left the plan's items not known, where they are not. */
+	readonly planUnread?: "readme" | "plan";
 	/** Quests right under it that are neither concluded nor retired. */
-	readonly liveChildren: number;
+	readonly liveChildren: number | undefined;
 	/**
 	 * Changes it proposed that may be open, or nothing known where their
 	 * record is there and can't be read.
 	 */
 	readonly changes: number | undefined;
 	/** Things it has waiting on the person. */
-	readonly waiting: number;
+	readonly waiting: number | undefined;
 }
 
 /** How many quests right under `quest` in `index` are still live. */
@@ -57,27 +68,31 @@ function liveUnder(index: QuestIndex, quest: string): number {
 
 /**
  * What stands open on `quest`, read from `places`. No plan item is
- * counted where no folder of the quest's is given, and no quest under
- * it where the quests could not be read.
+ * counted where no folder of the quest's is given, and the quests
+ * under it are not known where the quests could not be read.
  */
 export function openOnQuest(places: OpenPlaces, quest: string): OpenOnQuest {
-	const drift = places.questDir
-		? primaryPlanDriftIn(places.questDir)
-		: undefined;
+	const left = places.questDir ? primaryPlanLeftIn(places.questDir) : undefined;
+	const drift = left?.known ? left.drift : undefined;
 	return {
-		planUnchecked: drift ? drift.total - drift.done : 0,
-		liveChildren: places.index ? liveUnder(places.index, quest) : 0,
+		planUnchecked:
+			left?.known === false ? undefined : drift ? drift.total - drift.done : 0,
+		...(left?.known === false ? { planUnread: left.unread } : {}),
+		liveChildren: places.index ? liveUnder(places.index, quest) : undefined,
 		changes: openLeftCount(places.ownChanges, quest),
-		waiting: waitingOf(places.waiting, quest).length,
+		waiting: waitingKnown(places.waiting, quest)?.length,
 	};
 }
 
 /**
- * How many things `open` holds in all, changes that are not known
- * counted as one.
+ * How many things `open` holds in all, each of the four that is not
+ * known counted as one.
  */
 export function openCount(open: OpenOnQuest): number {
 	return (
-		open.planUnchecked + open.liveChildren + (open.changes ?? 1) + open.waiting
+		(open.planUnchecked ?? 1) +
+		(open.liveChildren ?? 1) +
+		(open.changes ?? 1) +
+		(open.waiting ?? 1)
 	);
 }

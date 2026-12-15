@@ -32,7 +32,11 @@ import {
 	keepProposed,
 	ownChangesBeside,
 } from "../../../../lib/mesh/looks/own-changes.ts";
-import { addWaiting, waitingFolder } from "../../../../lib/mesh/waiting.ts";
+import {
+	addWaiting,
+	waitingFile,
+	waitingFolder,
+} from "../../../../lib/mesh/waiting.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { aHomeEachCase, rowsHeard } from "../../support/held-rows.ts";
 import { succeeded } from "../_helpers.ts";
@@ -143,6 +147,20 @@ describe("who asked for a quest, as it is made", () => {
 		expect(askerIn(readme())).toBeUndefined();
 	});
 });
+
+/** Keeps one thing of `quest` as waiting on the person. */
+function waitsOnThem(quest: string): void {
+	addWaiting(waitingFolder(), {
+		id: "sign-in",
+		title: "Sign in to the host",
+		why: "Only they hold the key.",
+		minutes: 2,
+		window: null,
+		quest,
+		ready: true,
+		doneWhen: { by: "person" },
+	});
+}
 
 describe("a quest the person asked for, closed by its own session", () => {
 	it("is held on a row where its plan has items unchecked, and concludes on their yes", async () => {
@@ -290,16 +308,7 @@ describe("a quest the person asked for, closed by its own session", () => {
 
 	it("is held where a thing of it waits on them", async () => {
 		const { state, concludes, row } = await quest();
-		addWaiting(waitingFolder(), {
-			id: "sign-in",
-			title: "Sign in to the host",
-			why: "Only they hold the key.",
-			minutes: 2,
-			window: null,
-			quest: state.questId ?? "",
-			ready: true,
-			doneWhen: { by: "person" },
-		});
+		waitsOnThem(state.questId ?? "");
 
 		await concludes();
 
@@ -321,6 +330,47 @@ describe("a quest the person asked for, closed by its own session", () => {
 		expect(row()).toMatchObject({
 			said: "Held for your word: concluding the quest Calm Water, with 1 change it proposed that may be open",
 		});
+	});
+
+	it("is held where what waits on them can't be read, said as that and not as a count, and concludes once it reads", async () => {
+		const { state, concludes, row } = await quest();
+		const kept = waitingFile(waitingFolder(), state.questId ?? "");
+		waitsOnThem(state.questId ?? "");
+		writeFileSync(kept, "{ torn");
+
+		const held = refusal(await concludes());
+
+		expect(held).toContain(
+			"it has a record of what waits on the person that can't be read",
+		);
+		expect(state.questStatus).toBe("active");
+		expect(row()).toMatchObject({
+			said: "Held for your word: concluding the quest Calm Water, with a record of what waits on you that can't be read",
+		});
+
+		rmSync(kept);
+
+		expect(await concludes()).toMatchObject({ ok: true });
+		expect(state.questStatus).toBe("concluded");
+	});
+
+	it("is held where the primary plan it names is not there to read, said as that and not as a count", async () => {
+		const { state, plans, concludes } = await quest();
+		await plans("- [x] done item");
+		const plan = state.documentPath ?? "";
+		const words = readFileSync(plan, "utf8");
+		rmSync(plan);
+
+		const held = refusal(await concludes());
+
+		expect(held).toContain(
+			"a primary plan it names that can't be found or read",
+		);
+		expect(state.questStatus).toBe("active");
+
+		writeFileSync(plan, words);
+
+		expect(await concludes()).toMatchObject({ ok: true });
 	});
 
 	it("is held the same where a list of ids names it", async () => {
