@@ -459,11 +459,16 @@ Scope {
     // anew as the step holds it, and answered a second time. It holds records and makes no
     // row of them, asks what a step's watch would, so reads nothing a shared screen
     // withholds, and is kept and let go among the places held lately (`keptMost`), one
-    // watched ahead at a time and let go before any he stepped into (`steppedInto`).
+    // watched ahead at a time and let go before any he stepped into (`steppedInto`). Only
+    // while a step holds Agents (`inside`): a row his typing found at home, rested on,
+    // begins no watch, and lets go the one a rest inside Agents left standing.
     property string ahead: ""
+    readonly property bool inside: open
+        && Mycelium.within((maker.launcher?.held ?? []).map(step => step.row))
     readonly property var restsOn: open ? maker.launcher?.restsOn ?? null : null
     onRestsOnChanged: {
-        const rested = restsOn === null ? ahead : Mycelium.rested(restsOn);
+        const rests = inside ? Mycelium.rested(restsOn) : "";
+        const rested = restsOn === null ? ahead : rests;
         if (rested === ahead)
             return;
         ahead = rested;

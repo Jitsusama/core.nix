@@ -688,6 +688,8 @@ ShellRoot {
             unreadLate();
         else if (waiting === "shut on a row")
             shutOn();
+        else if (waiting === "rested on at home")
+            restedAtHome();
         else if (waiting === "opened on a row")
             openedOn();
     }
@@ -1682,8 +1684,26 @@ ShellRoot {
             return;
         Expect.same("a shut launcher watches no place ahead, and holds none to watch",
             [aheadAsked("footprint"), places.ahead], [0, ""]);
+        // Opened at home, no step held, and resting on a row that steps to a place, as a
+        // row his typing found there does.
         theLauncher.restsOn = null;
+        theLauncher.held = [];
         theLauncher.open = true;
+        theLauncher.restsOn = theLauncher.selected;
+        root.restedAt = Date.now();
+        root.waiting = "rested on at home";
+    }
+
+    // At home a rest begins no watch. Typing there is his commonest path, each letter's
+    // finds are answered between the daemon's servings, and a page no step asked for would
+    // stand ahead of them (B3QV1X, 029167ce). Then he steps into Agents.
+    function restedAtHome() {
+        if (Date.now() - restedAt < settled)
+            return;
+        Expect.same("with no step holding Agents, a row rested on that steps to a place"
+            + " begins no watch of it", [aheadAsked("footprint"), places.ahead], [0, ""]);
+        theLauncher.restsOn = null;
+        theLauncher.held = [{ row: { key: "collection:agents" } }];
         root.restedAt = Date.now();
         root.waiting = "opened, nothing rested on";
     }

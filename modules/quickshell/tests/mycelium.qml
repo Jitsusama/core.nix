@@ -193,6 +193,14 @@ QtObject {
                 { watches: "cell/TIDE01", returnsFirst: true }, { name: "Landed" }, null,
                 undefined].map(row => Mycelium.rested(row)),
             ["machines", "cell/TIDE01", "cell/TIDE01", "", "", ""]);
+        Expect.same("a place is watched ahead only while a step holds Agents, by its own row"
+            + " from home or a row leading to a place of its, never at home nor in another"
+            + " collection, where a rest on a row his typing found would begin a watch",
+            [[{ key: "collection:agents" }], [{ key: "cell", watches: "cell/TIDE01" }],
+                [{ key: "collection:agents" }, { key: "machines", watches: "machines" }], [],
+                [{ key: "collection:sessions" }], [null], undefined]
+                .map(rows => Mycelium.within(rows)),
+            [true, true, true, false, false, false, false]);
         Expect.same("the places watched are the steps', then the one rested on, once",
             [[""], ["networks"], ["machines"], ["mycelium"]]
                 .map(([ahead]) => Mycelium.watchedWith(["mycelium", "networks"], ahead)),
