@@ -1692,9 +1692,9 @@ def test_a_press_says_a_key_of_his_made_it_only_where_one_did(shell: Shell) -> N
     (launcher/Pressed.js). The shell's report says what each press went as, which is read
     here since the daemon, taking this shell for none of a login's, marks neither. An idle
     cell is listed with the quiet, and a walk finds only rows the shell holds, so the place
-    is stepped into until it lists the cell and shut again before the walk asks for it. The
-    cell is laid here and taken away after, since one parked stands dormant for every case
-    after.
+    and the cell's page are stepped into until each lists what the walk names, and shut
+    again before the walk asks for it. The cell is laid here and taken away after, since one
+    parked stands dormant for every case after.
     """
     lay("KEYED1", "Keyed Quest", {"state": "listening", "busy": False})
     inbox = STEER / "KEYED1"
@@ -1707,6 +1707,11 @@ def test_a_press_says_a_key_of_his_made_it_only_where_one_did(shell: Shell) -> N
         shell.down_to("Quiet")
         shell.step_in()
         shell.launcher_until(lambda shown: "Keyed Quest" in shown["rows"])
+        shell.down_to("Keyed Quest")
+        shell.step_in("ctrl-bracketright")
+        shell.launcher_until(
+            lambda shown: shown["rows"][:1] == ["Standing"] and "Pause" in shown["rows"]
+        )
         shell.close_launcher()
         since = shell.mark()
         steps = ["Agents", "Cells", "Quiet", "Keyed Quest", "Pause"]
