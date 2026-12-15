@@ -69,6 +69,17 @@ pub fn resumed(realm: &mut Value, key: &str, ms: i64) -> String {
     id
 }
 
+/// Lays in `realm`'s collection the watch's book by quest, which says it
+/// names the month's spenders and names `quests`, each a quest's whole
+/// id with what it says that quest spent over each span.
+pub fn by_quest(realm: &mut Value, quests: &[(&str, Value)]) {
+    realm["spend"]["questsOver"] = json!({});
+    realm["spend"]["questsOverNames"] = json!("month");
+    for (quest, said) in quests {
+        realm["spend"]["questsOver"][*quest] = said.clone();
+    }
+}
+
 /// The realm's records of `kind` as the node serves them, each keyed
 /// `<kind>:<id>`.
 fn records(realm: &Value, kind: &str) -> Value {

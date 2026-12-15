@@ -382,23 +382,26 @@ impl Inputs {
 
     /// What a session spent today, by pi's id for it, where its page's
     /// Today says an amount (`cell_spend.rs`), a floor where `short`.
-    fn spent(&self, id: &str, short: bool) -> Option<String> {
-        let (said, _) = cell_spend::amount(self.spend.as_ref(), self.sharing, id, short)?;
+    fn spent(&self, who: cell_spend::Who, short: bool) -> Option<String> {
+        let (said, _) = cell_spend::amount(self.spend.as_ref(), self.sharing, who, short)?;
         Some(said.into_owned())
     }
 
-    /// The sessions whose today is short of what their address spent,
-    /// by pi's id for each (`cell_spend.rs`'s `short_today`): none
-    /// where no amount is said at all.
-    fn short_today(&self, now_ms: u128) -> HashSet<&str> {
+    /// Whom spend-watch's books name each session by, by pi's id for
+    /// it, with whether its today is short of what its address spent
+    /// (`cell_spend.rs`'s `Who` and `short_today`): none where no
+    /// amount is said at all.
+    fn named_today(&self, now_ms: u128) -> HashMap<&str, (cell_spend::Who<'_>, bool)> {
         if self.sharing || self.spend.is_none() {
-            return HashSet::new();
+            return HashMap::new();
         }
         let today = clock::date_of(i64::try_from(now_ms).unwrap_or(i64::MAX));
         let sessions = self.sessions.records().map(|(_, one)| Session(one));
         sessions
-            .filter(|session| cell_spend::short_today(*session, &today))
-            .map(Session::id)
+            .map(|session| {
+                let short = cell_spend::short_today(self.spend.as_ref(), session, &today);
+                (session.id(), (cell_spend::Who::of(session), short))
+            })
             .collect()
     }
 
@@ -1015,8 +1018,11 @@ impl Inputs {
             .joining(&self.joined)
             .reaching(&self.reached);
         let jobs: Vec<Value> = self.jobs.records().map(|(_, job)| job.clone()).collect();
-        let short = self.short_today(now_ms);
-        let spent = |id: &str| self.spent(id, short.contains(id));
+        let named = self.named_today(now_ms);
+        let spent = |id: &str| {
+            let (who, short) = named.get(id)?;
+            self.spent(*who, *short)
+        };
         let family = |quest: &str| self.family(quest);
         let listed = |address: &str| self.listed(address);
         let windowed = |session: Session| session.windowed();

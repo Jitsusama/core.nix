@@ -109,12 +109,10 @@ pub struct Survey<'a> {
     /// How spend-watch's collection stands, which says what a thing
     /// with no figure of its own says of what it spent.
     pub spend_seen: SpendSeen,
-    /// Spend-watch's book of spans beyond today, and the cells it is
-    /// trusted to leave out for having spent nothing (`spend_spans.rs`).
+    /// Spend-watch's books of spans, today's among them, the cells they
+    /// are trusted to leave out for having spent nothing and whom they
+    /// name each cell by (`spend_book.rs`).
     pub spans: crate::spend_spans::Book<'a>,
-    /// What a session spent today, in dollars, by pi's id for it, and
-    /// whether that is an estimate; none where spend-watch says none.
-    pub spent: &'a dyn Fn(&str) -> Option<(f64, bool)>,
     /// How many landings a cell made today, by its address.
     pub landed: &'a dyn Fn(&str) -> usize,
     /// The acts an orchestration has today, by its lead's address, as
@@ -211,7 +209,7 @@ impl<'a> Survey<'a> {
     #[must_use]
     pub fn costliest(&self, cells: &[&'a Cell<'a>]) -> Vec<(&'a Cell<'a>, f64, bool)> {
         let spent = cells.iter().filter_map(|cell| {
-            let (dollars, estimated) = (self.spent)(cell.session)?;
+            let (dollars, estimated) = self.spans.figure(cell.session, "today")?;
             (dollars >= 0.005).then_some((*cell, dollars, estimated))
         });
         let mut spent: Vec<(&Cell, f64, bool)> = spent.collect();
@@ -662,7 +660,6 @@ pub(crate) mod fixture {
                 holds: &self.holds,
                 spend_seen: super::SpendSeen::Read,
                 spans: crate::spend_spans::Book::bare(Some(self.spend())),
-                spent: &spent,
                 landed: &landed,
                 acts_of: &no_acts,
                 closed: &[],
@@ -674,21 +671,6 @@ pub(crate) mod fixture {
                 found: OnceCell::new(),
             }
         }
-    }
-
-    /// What each session spent today, as the realm's spend says it.
-    fn spent(session: &str) -> Option<(f64, bool)> {
-        let dollars = match session {
-            "s-reef01" => 6.0,
-            "s-reef02" => 12.4,
-            "s-nets01" => 11.0,
-            "s-tide01" => 7.88,
-            "s-lamp01" => 4.5,
-            "s-lamp02" => 8.25,
-            "s-kelp01" => 3.0,
-            _ => return None,
-        };
-        Some((dollars, false))
     }
 
     /// The fixture's orchestration offers no act but stepping in and Peek.
@@ -786,10 +768,5 @@ pub(crate) mod fixture {
             (NOW, crate::contract::now_ms()),
             "the fixture stands at the moment its realm says"
         );
-        for cell in &CELLS {
-            let said = &read.records["spend"]["sessionsOver"][cell.session]["today"]["dollars"];
-            let spent = spent(cell.session).map(|(dollars, _)| dollars);
-            assert_eq!(said.as_f64(), spent, "what {} spent today", cell.address);
-        }
     }
 }

@@ -34,100 +34,15 @@
 //! book says a figure of the id and none of the address
 //! (`cell_spend.rs`'s `resumed`).
 
-use std::collections::{HashMap, HashSet};
-
 use ready_rows::money::{dollars, maybe_about};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::cell_spend::{self, Untrusted};
 use crate::page::{self, Row};
 use crate::ready;
-use crate::realm::Realm;
+pub use crate::spend_book::Book;
 use crate::spoken::Spoken;
 use crate::survey::{Cell, SpendSeen, Survey};
-use crate::surveyed;
-
-/// Spend-watch's book of spans, and the cells it is trusted to have
-/// left out for having spent nothing.
-pub struct Book<'a> {
-    /// The collection, none while the screen is shared.
-    spend: Option<&'a Value>,
-    /// Those cells, by pi's id for each.
-    quiet: HashSet<&'a str>,
-    /// Why it is trusted of none, where it is of none: the cause of a
-    /// cell it leaves out being unread on its watch's own machine.
-    untrusted: Option<Untrusted>,
-    /// The machine its watch runs on, where the node names one: a cell
-    /// it leaves out elsewhere is unread whatever the book earns.
-    here: Option<&'a str>,
-    /// The cells whose address an earlier id held, by pi's id for each,
-    /// with when that id began, and the moment its spans are weighed
-    /// against.
-    resumed: HashMap<&'a str, i64>,
-    now_ms: i64,
-}
-
-impl<'a> Book<'a> {
-    /// The book in `spend` with no cell trusted to have spent nothing,
-    /// and no cause said of that.
-    #[must_use]
-    pub fn bare(spend: Option<&'a Value>) -> Self {
-        Self::trusting(spend, HashSet::new())
-    }
-
-    /// The book in `spend` trusted to have left `quiet` out for having
-    /// spent nothing.
-    #[must_use]
-    pub fn trusting(spend: Option<&'a Value>, quiet: HashSet<&'a str>) -> Self {
-        Self {
-            spend,
-            quiet,
-            untrusted: None,
-            here: None,
-            resumed: HashMap::new(),
-            now_ms: 0,
-        }
-    }
-
-    /// The book in `spend` for `realm`, trusted of the cells a cell's
-    /// own page takes as having spent nothing (`cell_spend.rs`'s
-    /// `quiet`), which is of none where the collection earns no trust.
-    #[must_use]
-    pub fn of(realm: &Realm<'a>, spend: Option<&'a Value>) -> Self {
-        let here = realm.inputs.measured.here();
-        Self {
-            untrusted: cell_spend::untrusted(realm),
-            here: here.and_then(|machine| machine["name"].as_str()),
-            resumed: cell_spend::resumed_in(realm),
-            now_ms: realm.now_ms,
-            ..Self::trusting(spend, cell_spend::quiet(realm))
-        }
-    }
-}
-
-impl Book<'_> {
-    /// Whether what the book says `session` spent over `span` is short
-    /// of what its cell's address did: an earlier id held the address,
-    /// and this one began inside the span.
-    #[must_use]
-    pub fn short(&self, session: &str, span: &str) -> bool {
-        let began = self.resumed.get(session);
-        began.is_some_and(|at| cell_spend::inside(*at, self.now_ms, span))
-    }
-}
-
-#[cfg(test)]
-impl<'a> Book<'a> {
-    /// A book that names none of `cells` and is trusted to have left
-    /// each out, `nothing` being a collection whose cut by session is
-    /// empty: a case's page whose cells are all read and spent nothing.
-    pub(crate) fn unspent(nothing: &'a Value, cells: &[Cell<'a>]) -> Self {
-        Self::trusting(
-            Some(nothing),
-            cells.iter().map(|cell| cell.session).collect(),
-        )
-    }
-}
 
 /// What a page's cells spent together over a span, as far as the book
 /// says: unknown is never said as nothing (B3QV1X's ruling, 2026-12-15).
@@ -233,17 +148,15 @@ pub fn summed(book: &Book, cells: &[&Cell], span: &str) -> Option<Sum> {
     };
     for cell in cells {
         sum.earlier |= book.short(cell.session, span);
-        let quiet =
-            || book.quiet.contains(cell.session) && cell_spend::unnamed(watch, cell.session);
         // A figure under nothing is none the watch counted.
-        let figure = surveyed::spent_over(book.spend, cell.session, span);
+        let figure = book.figure(cell.session, span);
         if let Some((spent, estimated)) = figure.filter(|(spent, _)| *spent >= 0.0) {
             sum.spent += spent;
             sum.about |= estimated;
             sum.read += 1;
-        } else if quiet() {
+        } else if book.nothing(watch, cell.session) {
             sum.read += 1;
-        } else if cell_spend::unnamed(watch, cell.session) {
+        } else if cell_spend::unnamed(watch, book.who(cell.session)) {
             match book.here {
                 Some(here) if here == cell.machine => sum.cause = sum.cause.or(book.untrusted),
                 Some(_) => sum.elsewhere = true,

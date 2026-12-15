@@ -681,9 +681,13 @@ impl<'a> Page<'_, 'a> {
         let quiet = cell_spend::quiet(self.realm).contains(id);
         // A span the cell's id began inside, after an earlier id held
         // its address, is a floor: the book says that id's alone.
-        let short = |period: &str| cell_spend::short(self.session(), self.realm.now_ms, period);
+        // Where the book by quest names the cell's own quest, the span
+        // is that quest's and whole.
+        let (session, now) = (self.session(), self.realm.now_ms);
+        let who = cell_spend::Who::of(session);
+        let short = |period: &str| cell_spend::short(inputs.spend.as_ref(), session, now, period);
         let over = |period: &str| {
-            Says::of(cell_spend::over(inputs, quiet, id, period).floor(short(period)))
+            Says::of(cell_spend::over(inputs, quiet, who, period).floor(short(period)))
         };
         let (today, hour) = (over("today"), over("hour"));
         // The row says what its Today under it does, never one unread
@@ -703,13 +707,17 @@ impl<'a> Page<'_, 'a> {
         // it has none is said only beside a Today that was read, of a
         // watch that keeps such a book.
         let runs = match (&today, watch) {
-            (Says::Words(_), Some(watch)) if watch["helpers"].is_object() => {
-                Says::words(drawer::helpers(Some(watch), id, false))
-            }
-            // Beside a Today that is a floor its runs are floors too,
-            // and none said of them is unread, never none.
-            (Says::Floor(_), Some(watch)) if watch["helpers"].is_object() => {
-                Says::Floor(drawer::helpers(Some(watch), id, true))
+            // The watch says its runs by its id alone, so where that id
+            // began today after an earlier one they are floors, and none
+            // said of them is unread, never none.
+            (Says::Words(_) | Says::Floor(_), Some(watch)) if watch["helpers"].is_object() => {
+                let short = cell_spend::began_inside(session, now, "today");
+                let runs = drawer::helpers(Some(watch), id, short);
+                if short {
+                    Says::Floor(runs)
+                } else {
+                    Says::words(runs)
+                }
             }
             _ => unseen(),
         };

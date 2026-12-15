@@ -40,24 +40,6 @@ fn named(realm: &Realm, session: Session) -> String {
     short.unwrap_or_else(|| session.named().0)
 }
 
-/// What spend-watch says a session spent today, and whether that is an
-/// estimate: its cut by session, which a cell's own page reads too, so a
-/// cell's spend is one figure wherever it is said.
-fn spent(spend: Option<&Value>, session: &str) -> Option<(f64, bool)> {
-    spent_over(spend, session, "today")
-}
-
-/// The same over any `span` its cut by session names: `hour`, `today`,
-/// `week` or `month`. One reader, so a sum of a span is summed as
-/// today's is.
-pub(crate) fn spent_over(spend: Option<&Value>, session: &str, span: &str) -> Option<(f64, bool)> {
-    let said = spend?.get("sessionsOver")?.get(session)?.get(span)?;
-    Some((
-        said.get("dollars")?.as_f64()?,
-        said.get("estimated")?.as_bool()?,
-    ))
-}
-
 /// How spend-watch's collection stands for a thing it says no figure
 /// of. Shared, nothing is said whatever was read. A collection that
 /// isn't there read no day, and neither did the one a watch on hold
@@ -261,7 +243,6 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         rent_listed: rent::listed(spend.or(left)),
         spend_seen: spend_seen(inputs.spend.as_ref(), inputs.sharing),
         spans: spend_spans::Book::of(realm, spend),
-        spent: &|session| spent(spend, session),
         landed: &landed,
         acts_of: &|lead| acts_of(realm, lead),
         closed,

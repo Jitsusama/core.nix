@@ -6,10 +6,15 @@
 //! book of spans, or for today its book of days where that names a
 //! session the spans don't.
 //!
-//! The watch keeps its books by pi's id for a session, and a cell is its
-//! address: one whose address an earlier id held says a floor over each
-//! span that id began inside (`resumed`, `inside`), until the watch
-//! says a book by quest (B3QV1X's ruling, 2026-12-15).
+//! A cell is its address, and a session's id is not: the watch keeps a
+//! book by session (`sessionsOver`) and one by quest (`questsOver`),
+//! which sums a quest's own spend whatever ids spent it. A cell on its
+//! own quest, one whose id ends in the cell's address, is read by that
+//! quest where the book by quest names it (`Who`), and by its id
+//! otherwise (B3QV1X's ruling, 2026-12-15). Read by its id, a cell whose
+//! address an earlier id held says a floor over each span that id began
+//! inside (`resumed`, `inside`): a watch from before the book by quest,
+//! or a quest that book doesn't name.
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -163,12 +168,25 @@ pub fn untrusted(realm: &Realm) -> Option<Untrusted> {
     Trust::of(realm).err()
 }
 
-/// Whether neither of `watch`'s books names `session`: its spans' nor
-/// its day's. One the day's book names spent today, so a book of spans
-/// that leaves it out is trusted of nothing about it.
+/// Whether none of `watch`'s books names `who`: its spans' by quest or
+/// by session, nor its day's. One the day's book names spent today, so
+/// a book of spans that leaves it out is trusted of nothing about it.
 #[must_use]
-pub fn unnamed(watch: &Value, session: &str) -> bool {
-    !watch["sessionsOver"][session].is_object() && watch["sessions"][session].is_null()
+pub fn unnamed(watch: &Value, who: Who) -> bool {
+    let (spans, day) = (&watch["sessionsOver"][who.id], &watch["sessions"][who.id]);
+    !who.by_quest(watch) && !spans.is_object() && day.is_null()
+}
+
+/// Whether `who`, which no book of `watch`'s names, is read as having
+/// spent nothing: its session is `quiet`, and where the watch keeps a
+/// book by quest and the cell is on its own, that book too says it
+/// names the month's spenders, as the book by session must.
+#[must_use]
+pub fn nothing(watch: &Value, who: Who, quiet: bool) -> bool {
+    let named = who.quest.is_none()
+        || watch.get("questsOver").is_none()
+        || watch["questsOverNames"] == NAMED;
+    quiet && named && unnamed(watch, who)
 }
 
 /// The vocabulary's word for why a span is a floor of an address an
@@ -213,6 +231,66 @@ pub fn resumed_in<'a>(realm: &Realm<'a>) -> HashMap<&'a str, i64> {
         .collect()
 }
 
+/// Whom the watch's books name a cell by: pi's id for its session, and
+/// its own quest where it is on one, by which the watch sums a cell's
+/// spend whatever ids held its address.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Who<'a> {
+    /// Pi's id for its session.
+    pub id: &'a str,
+    /// Its own quest: the one it is on, where that quest's id ends in
+    /// its address. A cell on another's quest has none, and keeps its
+    /// id's figure, so a helper's spend under another's quest is in
+    /// that quest's cell's figure and in its own.
+    pub quest: Option<&'a str>,
+}
+
+impl<'a> Who<'a> {
+    /// The cell of `session`.
+    #[must_use]
+    pub fn of(session: Session<'a>) -> Self {
+        let quest = session.quest();
+        let own = quest.rsplit('-').next().unwrap_or(quest);
+        let own = !quest.is_empty() && own.eq_ignore_ascii_case(session.address());
+        Self {
+            id: session.id(),
+            quest: own.then_some(quest),
+        }
+    }
+
+    /// A session known by pi's id alone, read by that.
+    #[must_use]
+    pub fn id(id: &'a str) -> Self {
+        Self { id, quest: None }
+    }
+
+    /// Whether `watch`'s book by quest names its own quest, so its
+    /// figures are that quest's and whole of its address.
+    #[must_use]
+    pub fn by_quest(self, watch: &Value) -> bool {
+        self.quest
+            .is_some_and(|quest| watch["questsOver"][quest].is_object())
+    }
+
+    /// What `watch` says it spent over `period`: its quest's figure
+    /// where the book by quest names that, else its id's.
+    #[must_use]
+    pub fn over(self, watch: &'a Value, period: &str) -> &'a Value {
+        match self.quest.filter(|_| self.by_quest(watch)) {
+            Some(quest) => &watch["questsOver"][quest][period],
+            None => &watch["sessionsOver"][self.id][period],
+        }
+    }
+}
+
+/// Each session of `realm` on its own quest, by pi's id for it, with
+/// that quest: what a sum over cells reads each by.
+#[must_use]
+pub fn own_in<'a>(realm: &Realm<'a>) -> HashMap<&'a str, &'a str> {
+    let cells = realm.cells().iter().map(|cell| Who::of(cell.session));
+    cells.filter_map(|who| Some((who.id, who.quest?))).collect()
+}
+
 /// The day a date falls on, counted from 1970's first.
 fn day_of(date: &str) -> Option<i64> {
     let midnight = Value::from(format!("{date}T00:00:00Z"));
@@ -243,11 +321,11 @@ pub fn inside(began: i64, now_ms: i64, period: &str) -> bool {
     }
 }
 
-/// Whether what the watch says `session` spent over `period` is short
-/// of what its address spent: an earlier id held the address, and this
-/// one began inside the span.
+/// Whether the id of `session` began inside the span `period` after an
+/// earlier one held its address: what the watch says of that id alone
+/// is then short of the address's, as its runs are.
 #[must_use]
-pub fn short(session: Session, now_ms: i64, period: &str) -> bool {
+pub fn began_inside(session: Session, now_ms: i64, period: &str) -> bool {
     resumed(session).is_some_and(|began| inside(began, now_ms, period))
 }
 
@@ -255,8 +333,28 @@ pub fn short(session: Session, now_ms: i64, period: &str) -> bool {
 /// is (`clock::date_of`) and no clock: the one rule `inside` weighs
 /// today by.
 #[must_use]
-pub fn short_today(session: Session, today: &str) -> bool {
+pub fn began_today(session: Session, today: &str) -> bool {
     resumed(session).is_some_and(|began| clock::date_of(began).as_str() >= today)
+}
+
+/// Whether the book by quest of the collection `spend` leaves the cell
+/// of `session` to be read by its id.
+fn by_id(spend: Option<&Value>, session: Session) -> bool {
+    !spend.is_some_and(|watch| Who::of(session).by_quest(watch))
+}
+
+/// Whether what `spend` says the cell of `session` spent over `period`
+/// is short of what its address spent: it is read by its id, an
+/// earlier id held the address, and this one began inside the span.
+#[must_use]
+pub fn short(spend: Option<&Value>, session: Session, now_ms: i64, period: &str) -> bool {
+    by_id(spend, session) && began_inside(session, now_ms, period)
+}
+
+/// The same of today, by today's date where Joel is.
+#[must_use]
+pub fn short_today(spend: Option<&Value>, session: Session, today: &str) -> bool {
+    by_id(spend, session) && began_today(session, today)
 }
 
 /// An amount as a floor says it.
@@ -309,25 +407,24 @@ pub fn seen(spend: Option<&Value>, sharing: bool) -> Option<&Value> {
     spend.filter(|_| spend_seen(spend, sharing) == SpendSeen::Read)
 }
 
-/// What the watch says `session` spent over `period`, one of its spans'
+/// What the watch says `who` spent over `period`, one of its spans'
 /// names: `hour`, `today`, `week`, `month`.
-fn span<'a>(inputs: &'a Inputs, session: &str, period: &str) -> Span<'a> {
-    span_of(inputs.spend.as_ref(), inputs.sharing, session, period)
+fn span<'a>(inputs: &'a Inputs, who: Who<'a>, period: &str) -> Span<'a> {
+    span_of(inputs.spend.as_ref(), inputs.sharing, who, period)
 }
 
-/// What `session` spent over `period`, as its own page says it: what
-/// the watch says, and none, in no words, of a session neither of its
-/// books names that is `quiet`, among those a month's sum counts as
-/// nothing.
-pub fn over<'a>(inputs: &'a Inputs, quiet: bool, session: &str, period: &str) -> Span<'a> {
-    let unnamed = || read(inputs).is_some_and(|watch| unnamed(watch, session));
-    if quiet && unnamed() {
+/// What `who` spent over `period`, as its own page says it: what the
+/// watch says, and none, in no words, of a cell no book of its names
+/// whose session is `quiet`, among those a month's sum counts as
+/// nothing (`nothing`).
+pub fn over<'a>(inputs: &'a Inputs, quiet: bool, who: Who<'a>, period: &str) -> Span<'a> {
+    if read(inputs).is_some_and(|watch| nothing(watch, who, quiet)) {
         return Span::Said("", 0.0);
     }
-    span(inputs, session, period)
+    span(inputs, who, period)
 }
 
-/// What `session` spent today where the watch says an amount of it, in
+/// What `who` spent today where the watch says an amount of it, in
 /// the watch's words, and how much to order by: what its row ends with
 /// and its drawer's Spent Today says, and nothing wherever its page's
 /// Today says none, unread or nothing at all. A floor where `short`, as
@@ -335,10 +432,10 @@ pub fn over<'a>(inputs: &'a Inputs, quiet: bool, session: &str, period: &str) ->
 pub fn amount<'a>(
     spend: Option<&'a Value>,
     sharing: bool,
-    session: &str,
+    who: Who<'a>,
     short: bool,
 ) -> Option<(Cow<'a, str>, f64)> {
-    match span_of(spend, sharing, session, "today") {
+    match span_of(spend, sharing, who, "today") {
         Span::Said(said, dollars) if !said.is_empty() && short => {
             Some((Cow::Owned(floored(said)), dollars))
         }
@@ -367,20 +464,20 @@ pub fn rebuilt<'a>(spend: Option<&'a Value>, sharing: bool, session: &str) -> Sp
 }
 
 /// A span of the collection `spend`, held as `seen` takes it.
-fn span_of<'a>(spend: Option<&'a Value>, sharing: bool, session: &str, period: &str) -> Span<'a> {
+fn span_of<'a>(spend: Option<&'a Value>, sharing: bool, who: Who<'a>, period: &str) -> Span<'a> {
     if sharing {
         return Span::Hidden;
     }
     let Some(watch) = seen(spend, sharing) else {
         return Span::Unread;
     };
-    let over = &watch["sessionsOver"][session][period];
+    let over = who.over(watch, period);
     if let Some(said) = over["said"].as_str() {
         return Span::Said(said, over["dollars"].as_f64().unwrap_or(0.0).max(0.0));
     }
     // The words and the amount come from one book: a span with an
     // amount and no words orders nothing the day's book then says.
-    let day = watch["sessions"][session].as_str();
+    let day = watch["sessions"][who.id].as_str();
     day.filter(|_| period == "today")
         .map_or(Span::Unread, |said| Span::Said(said, 0.0))
 }
@@ -395,7 +492,10 @@ mod tests {
     /// One cell's day, and whether the collection read one that may be
     /// shown.
     fn today(inputs: &Inputs) -> (Span<'_>, bool) {
-        (span(inputs, "s-tide01", "today"), read(inputs).is_some())
+        (
+            span(inputs, Who::id("s-tide01"), "today"),
+            read(inputs).is_some(),
+        )
     }
 
     /// A session at LAMP01 under pi's `id`, with `quest` loaded.
@@ -510,9 +610,9 @@ mod tests {
         let inputs = contract::inputs();
         assert_eq!(
             (
-                span(&inputs, "s-tide01", "today"),
-                span(&inputs, "s-tide01", "month"),
-                span(&inputs, "s-skif01", "today"),
+                span(&inputs, Who::id("s-tide01"), "today"),
+                span(&inputs, Who::id("s-tide01"), "month"),
+                span(&inputs, Who::id("s-skif01"), "today"),
             ),
             (
                 Span::Said("$7.88", 7.88),
@@ -524,8 +624,8 @@ mod tests {
         let days = contract::inputs_but(|realm| realm["spend"]["sessionsOver"] = json!({}));
         assert_eq!(
             (
-                span(&days, "s-tide01", "today"),
-                span(&days, "s-tide01", "week")
+                span(&days, Who::id("s-tide01"), "today"),
+                span(&days, Who::id("s-tide01"), "week")
             ),
             (Span::Said("$7.88", 0.0), Span::Unread),
             "a session only the day's book names says its day, of no amount, and no other span"
@@ -535,7 +635,10 @@ mod tests {
             realm["spend"]["sessionsOver"]["s-kelp01"]["today"]["dollars"] = json!(-5.0);
         });
         assert_eq!(
-            (today(&wordless).0, span(&wordless, "s-kelp01", "today")),
+            (
+                today(&wordless).0,
+                span(&wordless, Who::id("s-kelp01"), "today")
+            ),
             (Span::Said("$7.88", 0.0), Span::Said("$3.00", 0.0)),
             "an amount orders only the words its own book said, and never from under nothing"
         );

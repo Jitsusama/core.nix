@@ -751,16 +751,35 @@ On a cell's page as the daemon makes it today:
   network's page, below), each of its spans says "none" as that sum
   does, and Its Runs with them. The row says what its Today does, and Its Runs
   says "none" only beside a Today that was read.
-- A cell is its address, and the watch keeps its books by pi's id for a
-  session. Where an earlier id held the cell's address, each span its
+- A cell is its address, and a session's id is not. Beside its book by
+  session the watch keeps one by quest (`questsOver`: a quest's own
+  spend over the four spans, whatever sessions spent it, by the quest's
+  whole id). A cell on its own quest, one whose id ends in the cell's
+  address, is read by that quest wherever the book by quest names it:
+  on its page, in its row in a list, its drawer's Spent Today, its
+  figure among a machine's or a network's costliest and each sum over
+  it. A cell on another's quest is read by its session's id, so a
+  helper's spend is in its own figure and in that quest's cell's too.
+  What a session spent before its log named a quest is in no quest's
+  figure. A cell no book names says none only where its session is
+  trusted (a network's page, below) and, where the watch keeps a book
+  by quest and the cell is on its own, that book says
+  `"questsOverNames": "month"`. Its Runs, Context Rebuilt and the
+  day's graph are the watch's by session id alone. The contract's
+  realm holds no `questsOver`, as a watch from before it; cases lay
+  one.
+- Read by its id, under a watch that keeps no book by quest or of a
+  quest that book leaves out, a cell's spans are its session's alone.
+  Where an earlier id held the cell's address, each span its
   id began inside says a floor, "$16+", and "…" where the id spent
   under a cent, with a drawer of its own (Peek, `verb:details`, after
   Copy) whose one fact says that what a cell spent before its session
   began isn't counted; its row in a list, its drawer's Spent Today and
   its figure among a machine's or a network's costliest say the same
-  floor. Beside a Today that is a floor Its Runs is one too, each of
-  its parts ("councils $4.00+"), in its drawer as on its page, and
-  "…" with the same drawer where the watch says none. A span that
+  floor. Its Runs, read by the id always, is a floor of an id that
+  began today after an earlier one, each of its parts ("councils
+  $4.00+"), in its drawer as on its page, and "…" with the same
+  drawer where the watch says none. A span that
   began after the id did says the amount. An earlier id is known only
   so: the cell is on a quest whose id ends in its address, pi's id
   opens with the instant it was made (a UUID of version 7), and the
