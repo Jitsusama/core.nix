@@ -1,5 +1,9 @@
 //! What the net says of a green head, case by case.
 
+use std::fs;
+
+use serde_json::json;
+
 use super::*;
 use crate::state::Scratch;
 
@@ -218,6 +222,9 @@ fn a_round_that_fails_leaves_its_head_unsaid_whatever_passes_behind_it() {
 fn a_hold_on_a_test_the_round_didnt_run_keeps_its_head_from_green() {
     let state = Scratch::named("green-held");
     let hold = json!({ "test": "vm-held", "bad": "m", "since": "s", "failed_at": "m" });
+    // The file is there before the hold is: a hold made since is read
+    // as the round passes.
+    begins(&state, "e", "");
     state.set_hold(&hold).unwrap();
     round(&state, "h", "", "vm-a");
     let log = said(&state);
@@ -387,13 +394,18 @@ fn only_the_newest_heads_are_waited_on() {
     let log = said(&state);
     let line = "h1 isn't said green: its round didn't run vm-0, of which nothing was heard \
                 from behind the round at h0";
+    // The newest head's round still ran as h0 was let go, so it is
+    // told at its pass, by what is kept as unheard.
+    let newest_told = "h8 isn't green: its round passed without running what is broken and \
+                       hasn't passed since: vm-0 (nothing was heard of it at h0)";
     assert_eq!(
         (
             newest(&state).as_deref(),
             log.contains(line),
-            log.matches(unheard).count()
+            log.matches(unheard).count(),
+            log.contains(newest_told)
         ),
-        (None, true, KEPT),
+        (None, true, KEPT - 1, true),
         "a head let go with a test unheard left the heads that waited on it waiting: {log}"
     );
     // Its own test passing makes no such head green.
@@ -433,8 +445,8 @@ fn a_file_that_cant_be_written_is_said() {
     fs::create_dir_all(path(&state)).unwrap();
     round(&state, "h", "", "vm-a");
     let log = said(&state);
-    let unwritten = "green.json can't be written, so what the net just said of a head is kept \
-                     nowhere";
+    let unwritten = "green.json can't be written, so what the net just said of a head is kept in \
+                     memory alone until a write lands";
     assert_eq!(
         (log.contains(unwritten), log.contains("h is green")),
         (true, false),
@@ -464,6 +476,29 @@ fn a_head_begun_after_a_head_was_let_go_waits_on_its_test_still() {
     heard(&state, "h0", "vm-0", Came::Passed);
     round(&state, "h10", "", "vm-b");
     assert_eq!(newest(&state).as_deref(), Some("h10"), "{}", said(&state));
+}
+
+#[test]
+fn a_pass_heard_at_a_head_let_go_that_kept_its_base_mends_nothing() {
+    // h0's round failed and kept its base, so no later head is
+    // compared with it: its test, heard of only after h0 is let go,
+    // is judged for none of them.
+    let state = Scratch::named("green-aside-let-go");
+    begins(&state, "h0", "vm-0");
+    failed_aside(&state, "h0", &[]);
+    for at in 1..=KEPT {
+        round(&state, &format!("h{at}"), "", "vm-a");
+    }
+    heard(&state, "h0", "vm-0", Came::Passed);
+    round(&state, "h9", "", "vm-b");
+    let log = said(&state);
+    let line = "h9 isn't green: its round passed without running what is broken and hasn't \
+                passed since: vm-0 (nothing was heard of it at h0)";
+    assert_eq!(
+        (newest(&state).as_deref(), log.contains(line)),
+        (None, true),
+        "a pass at a head no later one is compared with freed a later head: {log}"
+    );
 }
 
 #[test]

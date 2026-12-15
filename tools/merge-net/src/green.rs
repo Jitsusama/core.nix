@@ -53,33 +53,43 @@
 //! whose head judged each test still running there itself, or as
 //! the oldest of `KEPT`, which keeps each as unheard.
 //!
+//! All of this rests on each round comparing with the head before
+//! it. A round that fails with a folder's gate unpassed keeps its
+//! base (`folded.rs`), so the next head builds the base's tests and
+//! not this head's: what passed here mends no break and judges no
+//! test for a later head (`Wait::chain`).
+//!
 //! What is kept is said, never obeyed: no round, hold or search reads
 //! it, so a file that can't be read or written costs a line in the
 //! log and no round. One that isn't there yet, or can't be read, is
-//! begun again from the runs behind rounds the settler still keeps,
-//! each waited on at its head, which is said of one unread; what had
-//! broken with no hold made is forgotten with it. A green that can't
-//! be written isn't said.
+//! begun again from the runs behind rounds and the searches the
+//! settler still keeps and the holds that stand, which is said of
+//! one unread; what had broken with no hold made is forgotten with
+//! it. What can't be written is kept in memory until a write lands,
+//! and a green isn't said before it.
 //!
 //! One net writes the file. Two that overlap as one hands over to the
 //! other may each write it, and the later write stands.
 
-use std::fs;
-use std::io::ErrorKind;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use serde_json::{Value, json};
-
-use crate::state::{State, now, short};
+use crate::state::{State, short};
 
 /// How many heads are waited on. A round takes about an hour and no
 /// test runs eight rounds behind one.
 const KEPT: usize = 8;
 
+/// What a write that failed left unkept, by the state's folder, with
+/// the greens not yet said for it.
+type Unkept = BTreeMap<PathBuf, (Kept, Vec<String>)>;
+
 /// One read, change and write of `green.json` at a time: a round and
-/// each run behind one end on threads of their own.
-static WRITING: Mutex<()> = Mutex::new(());
+/// each run behind one end on threads of their own. It holds what
+/// couldn't be written, which the next change begins from: the file
+/// is older, and a break it never held would be lost.
+static WRITING: Mutex<Unkept> = Mutex::new(BTreeMap::new());
 
 /// How a test handed to run behind a round ended there, where it
 /// broke nothing.
@@ -117,13 +127,17 @@ impl Broke {
 /// keeps it.
 const UNHEARD: &str = "unheard";
 
+/// The same at a head no later one was compared with: a pass heard
+/// there after the head is let go mends nothing.
+const ASIDE: &str = "aside";
+
 /// What became of a test kept as `how`, at `head` or, with none, at
 /// the head the line is about.
 fn told(how: &str, head: Option<&str>) -> String {
     let head = head.map(short);
     match (how, head) {
-        (UNHEARD, Some(head)) => format!("nothing was heard of it at {head}"),
-        (UNHEARD, None) => "nothing was heard of it there".to_owned(),
+        (UNHEARD | ASIDE, Some(head)) => format!("nothing was heard of it at {head}"),
+        (UNHEARD | ASIDE, None) => "nothing was heard of it there".to_owned(),
         ("unread", Some(head)) => format!("no longer evaluates at {head}"),
         ("unread", None) => "no longer evaluates there".to_owned(),
         (how, Some(head)) => format!("{how} twice at {head}"),
@@ -146,6 +160,10 @@ struct Wait {
     own: Vec<String>,
     /// Whether its round has passed.
     round: bool,
+    /// Whether its round ended with the next comparing against this
+    /// head: only then does a result here mend a break or judge a
+    /// test for a later head.
+    chain: bool,
     /// Whether it can no longer become green, which was said.
     dead: bool,
 }
@@ -157,10 +175,17 @@ impl Wait {
         self.behind.iter().chain(&self.own).any(|ran| ran == test)
     }
 
-    /// Whether `test` has its result at this head: it ran in a round
-    /// that passed, or behind one and was heard of.
+    /// Whether `test` has its result at this head, for the heads
+    /// after it: it ran in a round that passed, or behind one and was
+    /// heard of, and the next round compared with this head.
     fn judged(&self, test: &str) -> bool {
-        self.ran(test) && !self.left.iter().any(|left| left == test)
+        self.chain && self.ran(test) && !self.left.iter().any(|left| left == test)
+    }
+
+    /// The tests behind its round with a result here.
+    fn heard(&self) -> Vec<String> {
+        let heard = |test: &&String| !self.left.contains(test);
+        self.behind.iter().filter(heard).cloned().collect()
     }
 }
 
@@ -181,49 +206,40 @@ struct Kept {
     broken: Vec<Broken>,
 }
 
-/// The words `kept` holds under `key`, where it holds a list of words
-/// and nothing else there.
-fn words(kept: &Value, key: &str) -> Result<Vec<String>, String> {
-    let unread = || format!("`{key}` is no list of words");
-    let listed = kept[key].as_array().ok_or_else(unread)?;
-    let word = |word: &Value| word.as_str().map(str::to_owned).ok_or_else(unread);
-    listed.iter().map(word).collect()
-}
-
-fn word(kept: &Value, key: &str) -> Result<String, String> {
-    let held = kept[key].as_str().map(str::to_owned);
-    held.ok_or_else(|| format!("`{key}` is no word"))
-}
-
-fn each<T>(
-    kept: &Value,
-    key: &str,
-    read: impl Fn(&Value) -> Result<T, String>,
-) -> Result<Vec<T>, String> {
-    let listed = kept[key].as_array();
-    let listed = listed.ok_or_else(|| format!("`{key}` is no list"))?;
-    listed.iter().map(read).collect()
-}
-
 impl Kept {
     /// What the net waits on where it kept nothing: each run behind
     /// a round the settler still keeps, at its head. Their heads come
     /// in the settler's order, which is by test; none of them had a
     /// round heard of here, so none is said green. A test the settler
     /// still searches for failed twice at its head, and has no hold
-    /// until the search settles, so it is kept as broken there.
+    /// until the search settles, so it is kept as broken there; as is
+    /// a test a hold stands on, at the head it last failed at, since
+    /// a run at main's newer head may clear the hold mid-round.
     fn begun(state: &State) -> Self {
         let mut kept = Self::default();
+        let mut broken: Vec<Broken> = Vec::new();
+        let mut failed = |test: &str, head: &str| {
+            if !broken.iter().any(|broken| broken.test == test) {
+                broken.push(Broken {
+                    test: test.to_owned(),
+                    head: head.to_owned(),
+                    how: Broke::Failed.word().to_owned(),
+                });
+            }
+        };
+        for hold in state.holds() {
+            let at = ["fails_at", "failed_at", "head"];
+            let at = at.iter().find_map(|key| hold[*key].as_str());
+            if let (Some(test), Some(head)) = (hold["test"].as_str(), at) {
+                failed(test, head);
+            }
+        }
         for job in state.settling() {
             let (Some(head), Some(test)) = (job["head"].as_str(), job["test"].as_str()) else {
                 continue;
             };
             if job["kind"] == "search" {
-                kept.broken.push(Broken {
-                    test: test.to_owned(),
-                    head: head.to_owned(),
-                    how: Broke::Failed.word().to_owned(),
-                });
+                failed(test, head);
             }
             if job["kind"] != "trail" {
                 continue;
@@ -232,83 +248,8 @@ impl Kept {
             kept.waits[at].behind.push(test.to_owned());
             kept.waits[at].left.push(test.to_owned());
         }
+        kept.broken = broken;
         kept
-    }
-
-    /// What the file holds: none where there is no file, and an error
-    /// where a part of it reads as anything but what `write` writes,
-    /// so no misread part is taken for a head that waits on nothing.
-    fn read(state: &State) -> Result<Option<Self>, String> {
-        let text = match fs::read_to_string(path(state)) {
-            Ok(text) => text,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(error.to_string()),
-        };
-        let kept: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
-        let green = match &kept["green"] {
-            Value::Null => None,
-            Value::String(head) => Some(head.clone()),
-            _ => return Err("`green` is no commit".to_owned()),
-        };
-        let waits = each(&kept, "waits", |wait| {
-            let flag = |key: &str| {
-                wait[key]
-                    .as_bool()
-                    .ok_or(format!("`{key}` is no yes or no"))
-            };
-            Ok(Wait {
-                head: word(wait, "head")?,
-                behind: words(wait, "behind")?,
-                left: words(wait, "left")?,
-                kept_out: words(wait, "kept_out")?,
-                own: words(wait, "own")?,
-                round: flag("round")?,
-                dead: flag("dead")?,
-            })
-        })?;
-        let broken = each(&kept, "broken", |broken| {
-            Ok(Broken {
-                test: word(broken, "test")?,
-                head: word(broken, "head")?,
-                how: word(broken, "how")?,
-            })
-        })?;
-        Ok(Some(Self {
-            green,
-            waits,
-            broken,
-        }))
-    }
-
-    fn write(&self, state: &State) -> Result<(), String> {
-        let waits: Vec<Value> = self
-            .waits
-            .iter()
-            .map(|wait| {
-                json!({
-                    "head": wait.head,
-                    "behind": wait.behind,
-                    "left": wait.left,
-                    "kept_out": wait.kept_out,
-                    "own": wait.own,
-                    "round": wait.round,
-                    "dead": wait.dead,
-                })
-            })
-            .collect();
-        let broken: Vec<Value> = self
-            .broken
-            .iter()
-            .map(|broken| json!({ "test": broken.test, "head": broken.head, "how": broken.how }))
-            .collect();
-        let kept = json!({
-            "green": self.green,
-            "waits": waits,
-            "broken": broken,
-            "at": now(),
-        });
-        let text = serde_json::to_string_pretty(&kept).map_err(|error| error.to_string())?;
-        crate::whole::write(&path(state), &(text + "\n"))
     }
 
     /// Where `head`'s wait is, made as the newest where there is none.
@@ -393,7 +334,7 @@ impl Kept {
             said.push(format!("{} isn't green: {test} {told}", short(&head)));
         }
         let later = self.waits[at + 1..].iter_mut();
-        for later in later.take_while(|later| !later.ran(test)) {
+        for later in later.take_while(|later| !(later.chain && later.ran(test))) {
             if later.round && !later.dead {
                 later.dead = true;
                 said.push(format!(
@@ -459,18 +400,22 @@ impl Kept {
                     self.broken.push(Broken {
                         test: (*test).clone(),
                         head: old.head.clone(),
-                        how: UNHEARD.to_owned(),
+                        how: if old.chain { UNHEARD } else { ASIDE }.to_owned(),
                     });
                 }
             }
-            let ran = |test: &String| self.waits.iter().position(|wait| wait.ran(test));
+            let ran = |wait: &Wait, test: &String| wait.chain && wait.ran(test);
+            let ran = |test: &String| self.waits.iter().position(|wait| ran(wait, test));
+            let newest = self.waits.len() - 1;
             let until = old.left.iter();
             let until = until.map(|test| (test, ran(test).unwrap_or(self.waits.len())));
             let until: Vec<(&String, usize)> = until.collect();
             for (at, wait) in self.waits.iter_mut().enumerate() {
                 let lost = until.iter().filter(|(_, until)| at < *until);
                 let lost: Vec<&str> = lost.map(|(test, _)| test.as_str()).collect();
-                if wait.dead || lost.is_empty() {
+                // The newest head's round still runs and may yet run
+                // the test: its pass reads what is kept as unheard.
+                if wait.dead || lost.is_empty() || (at == newest && !wait.round) {
                     continue;
                 }
                 wait.dead = true;
@@ -491,7 +436,7 @@ fn path(state: &State) -> PathBuf {
     state.root.join("green.json")
 }
 
-fn writing() -> MutexGuard<'static, ()> {
+fn writing() -> MutexGuard<'static, Unkept> {
     WRITING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -504,35 +449,40 @@ fn held(state: &State) -> Vec<String> {
 
 /// Read what is kept, change it, say the lines the change gives and
 /// write it. What can't be read is begun again; what can't be written
-/// is said. Neither stops what called this.
+/// is said, and kept here for the next change. Neither stops what
+/// called this.
 fn change(state: &State, change: impl FnOnce(&mut Kept) -> Vec<String>) {
-    let _one = writing();
-    let mut kept = match Kept::read(state) {
-        Ok(Some(kept)) => kept,
-        Ok(None) => Kept::begun(state),
-        Err(why) => {
+    let mut one = writing();
+    let (mut kept, unsaid) = match (one.remove(&state.root), Kept::read(state)) {
+        (Some(unkept), _) => unkept,
+        (None, Ok(Some(kept))) => (kept, Vec::new()),
+        (None, Ok(None)) => (Kept::begun(state), Vec::new()),
+        (None, Err(why)) => {
             state.say(&format!(
                 "green.json can't be read, so what the net kept of its green head is begun \
                  again from the runs it still keeps behind rounds: {why}"
             ));
-            Kept::begun(state)
+            (Kept::begun(state), Vec::new())
         }
     };
-    let mut said = change(&mut kept);
+    let mut said = unsaid;
+    said.extend(change(&mut kept));
     said.extend(kept.trim());
     // A green is said only once it is kept: one said and lost would
     // be said again, or stand beside a break the file never held.
     let written = kept.write(state);
-    for line in said {
-        if written.is_ok() || !line.contains(" is green: ") {
-            state.say(&line);
-        }
+    let (greens, rest): (Vec<String>, Vec<String>) = said
+        .into_iter()
+        .partition(|line| written.is_err() && line.contains(" is green: "));
+    for line in rest {
+        state.say(&line);
     }
     if let Err(why) = written {
         state.say(&format!(
-            "green.json can't be written, so what the net just said of a head is kept \
-             nowhere: {why}"
+            "green.json can't be written, so what the net just said of a head is kept in \
+             memory alone until a write lands: {why}"
         ));
+        one.insert(state.root.clone(), (kept, greens));
     }
 }
 
@@ -594,7 +544,16 @@ pub fn unread(state: &State, head: &str, tests: &[String]) {
 /// of a round begun again, is the test's result there all the same.
 pub fn heard(state: &State, head: &str, test: &str, came: Came) {
     change(state, |kept| {
-        kept.forget(head, &|broken| broken == test);
+        // Before the head's round ends nothing tells whether the next
+        // compares with it; the round's end mends by what was heard.
+        // A head let go is mended of what was kept as unheard there.
+        match kept.waits.iter().find(|wait| wait.head == head) {
+            Some(wait) if wait.chain => kept.forget(head, &|broken| broken == test),
+            Some(_) => {}
+            None => kept.broken.retain(|broken| {
+                broken.test != test || broken.head != head || broken.how != UNHEARD
+            }),
+        }
         if let Some(wait) = kept.waits.iter_mut().find(|wait| wait.head == head) {
             if !wait.behind.iter().any(|behind| behind == test) {
                 wait.behind.push(test.to_owned());
@@ -632,7 +591,12 @@ pub fn passed_round(
     let gone = |test: &str| gone.iter().any(|gone| gone == test);
     change(state, |kept| {
         let at = kept.at(head);
-        kept.forget(head, &|broken| in_round(broken) || gone(broken));
+        kept.waits[at].chain = true;
+        let ended = kept.waits[at].heard();
+        let ended = |test: &str| ended.iter().any(|ended| ended == test);
+        kept.forget(head, &|broken| {
+            in_round(broken) || gone(broken) || ended(broken)
+        });
         if kept.waits[at].dead {
             return Vec::new();
         }
@@ -690,9 +654,15 @@ pub fn passed_round(
 
 /// The tests kept as broken, for `passed_round` to ask after.
 fn broken(state: &State) -> Vec<String> {
-    let _one = writing();
-    let kept = Kept::read(state).ok().flatten().unwrap_or_default();
-    kept.broken.into_iter().map(|broken| broken.test).collect()
+    let one = writing();
+    let tests = |kept: &Kept| -> Vec<String> {
+        let tests = kept.broken.iter().map(|broken| broken.test.clone());
+        tests.collect()
+    };
+    match one.get(&state.root) {
+        Some((kept, _)) => tests(kept),
+        None => tests(&Kept::read(state).ok().flatten().unwrap_or_default()),
+    }
 }
 
 /// The round at `head` failed, which the round says of each test. Of
@@ -700,15 +670,33 @@ fn broken(state: &State) -> Vec<String> {
 /// builder took `unsent`: the next round compares with this head and
 /// runs them no more, so they are kept as unheard.
 pub fn failed_round(state: &State, head: &str, (passed, unsent): (&[String], &[String])) {
+    failed(state, head, Some(passed), unsent);
+}
+
+/// The round at `head` failed and left a folder's gate unpassed, so
+/// the next round compares with the base before it and not with
+/// this head: nothing that passed here is taken to mend a break or
+/// to judge a test for a later head.
+pub fn failed_aside(state: &State, head: &str, unsent: &[String]) {
+    failed(state, head, None, unsent);
+}
+
+fn failed(state: &State, head: &str, passed: Option<&[String]>, unsent: &[String]) {
     change(state, |kept| {
         let at = kept.at(head);
-        kept.forget(head, &|broken| passed.iter().any(|passed| passed == broken));
+        if let Some(passed) = passed {
+            kept.waits[at].chain = true;
+            let ended = kept.waits[at].heard();
+            let mended = |test: &str| passed.iter().chain(&ended).any(|passed| passed == test);
+            kept.forget(head, &mended);
+        }
+        let how = if passed.is_some() { UNHEARD } else { ASIDE };
         for test in unsent {
             if !kept.broken.iter().any(|broken| &broken.test == test) {
                 kept.broken.push(Broken {
                     test: test.clone(),
                     head: head.to_owned(),
-                    how: UNHEARD.to_owned(),
+                    how: how.to_owned(),
                 });
             }
         }
@@ -718,13 +706,6 @@ pub fn failed_round(state: &State, head: &str, (passed, unsent): (&[String], &[S
         kept.waits[at].dead = true;
         vec![format!("{} isn't green: its round failed", short(head))]
     });
-}
-
-/// The round at `head` failed and left a folder's gate unpassed, so
-/// the next round compares with the base before it and not with
-/// this head.
-pub fn failed_aside(state: &State, head: &str, unsent: &[String]) {
-    failed_round(state, head, (&[], unsent));
 }
 
 /// The newest head kept as green, for `status`, which only reads:
@@ -741,5 +722,6 @@ pub fn newest(state: &State) -> Option<String> {
     }
 }
 
+mod file;
 #[cfg(test)]
 mod tests;

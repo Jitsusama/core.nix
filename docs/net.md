@@ -1160,16 +1160,21 @@ a test still unheard takes with it each head after it up to the first that
 ran the test, which is said, and where no head since has the test's result
 it is kept as broken until it passes or runs in a round that does, as is a
 test no builder took in a round that failed, which the next round doesn't
-run again.
+run again. A round that fails with a folder's gate unpassed keeps its base,
+so the next head is compared with that base and builds its tests: what
+passed at the failed head mends no break and frees no later head.
 
 A net that finds no file, as the first build that keeps one does, or one it
 can't read, which is said, begins from the runs behind rounds the settler
 still keeps, each waited on at its head, and from the failures it still
-searches for, each kept as broken at its head. The rest of what had broken
+searches for and the tests a hold stands on, each kept as broken at the head
+it failed at. The rest of what had broken
 with no hold made is forgotten with the file: a stall, a test kept as
 unheard, and a check that no longer evaluates. So the first green after the
 net begins so, which only an unread file has a line for, is of what ran
-since. A green that can't be written isn't said. Nothing
+since. What can't be written is kept in the net's memory until a write
+lands, and a green isn't said before it; a net stopped in that stretch
+begins from the older file. Nothing
 reads the file to decide anything. The `passed` that `status` prints is the
 head the next round compares with, which a round that failed sets too.
 

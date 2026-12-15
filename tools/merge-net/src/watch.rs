@@ -1673,7 +1673,7 @@ pub fn round_beside(
         // But one that left a folder's gate unpassed: the base stays the
         // last good main, whose list judges the next (`folded.rs`).
         state.set_heads(gate.base_after(&base, &head), &head)?;
-        trailing::failed_round(state, &head, (&ran, &outcomes));
+        trailing::failed_round(state, &head, (&ran, &outcomes), gate.keeps_base());
         return Ok(Round::Failed(head));
     }
     state.set_heads(&head, &head)?;
@@ -6655,6 +6655,27 @@ mod tests {
             "a head whose one test behind its round passed on a second run wasn't kept as \
              green: {}",
             said(&state)
+        );
+    }
+
+    #[test]
+    fn a_round_that_keeps_its_base_tells_green_no_pass_of_its_own() {
+        // The gate's refusal keeps the base, so the next head builds
+        // the base's vm-t, which stalled there, and not this head's.
+        let state = state("green-aside-round");
+        let world = Stand::default();
+        crate::green::handed(&state, "g", &[]);
+        crate::green::broke(&state, "g", "vm-t", crate::green::Broke::Stalled);
+        trailing::failed_round(&state, "g", (&[], &[]), false);
+        crate::green::handed(&state, "j", &[]);
+        trailing::failed_round(&state, "j", (&names("vm-t"), &[Outcome::Passed]), true);
+        crate::green::handed(&state, "m", &[]);
+        trailing::passed_round((&world, &state), "m", (&[], &names("vm-b")));
+        let log = said(&state);
+        assert_eq!(
+            (green(&state), log.contains("vm-t (stalled twice at g)")),
+            (serde_json::Value::Null, true),
+            "a pass in a round that kept its base mended a break for the next head: {log}"
         );
     }
 

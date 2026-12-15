@@ -178,8 +178,15 @@ fn gone(world: &dyn World, head: &str, broken: &[String]) -> Vec<String> {
 
 /// Tell `green.rs` that the round at `head` failed, with the tests of
 /// `ran` that passed there, on a first run or a second, and those no
-/// builder took.
-pub fn failed_round(state: &State, head: &str, (ran, outcomes): (&[String], &[Outcome])) {
+/// builder took. Where the round `kept_base`, a folder's gate left
+/// unpassed, the next compares with the base and not with this head,
+/// so what passed here is told as mending nothing.
+pub fn failed_round(
+    state: &State,
+    head: &str,
+    (ran, outcomes): (&[String], &[Outcome]),
+    kept_base: bool,
+) {
     let came = |as_one: &dyn Fn(Outcome) -> bool| -> Vec<String> {
         let tests = ran.iter().zip(outcomes);
         let tests = tests.filter(|(_, outcome)| as_one(**outcome));
@@ -187,7 +194,11 @@ pub fn failed_round(state: &State, head: &str, (ran, outcomes): (&[String], &[Ou
     };
     let passed = came(&|outcome| matches!(outcome, Outcome::Passed | Outcome::Flaky));
     let unsent = came(&|outcome| outcome == Outcome::Unsent);
-    crate::green::failed_round(state, head, (&passed, &unsent));
+    if kept_base {
+        crate::green::failed_aside(state, head, &unsent);
+    } else {
+        crate::green::failed_round(state, head, (&passed, &unsent));
+    }
 }
 
 /// What a round that passed at `head` says, naming each test that goes
