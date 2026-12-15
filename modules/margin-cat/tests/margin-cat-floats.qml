@@ -83,10 +83,17 @@ QtObject {
         const dropsOff = Paths.walk({ x: 760, y: 591 }, { x: 300, y: 7 },
             world({ floats: [deep] }));
         expect("too far below a ledge, it walks to its end, hops off and falls",
-            names(dropsOff).slice(0, 3), ["goes", "hops", "falls"]);
+            names(dropsOff).slice(1, 4), ["goes", "hops", "falls"]);
         expect("off the end nearer its seat, onto what's under",
-            [ends(dropsOff.beats[0]), ends(dropsOff.beats[1]), dropsOff.beats[2].to.y],
+            [ends(dropsOff.beats[1]), ends(dropsOff.beats[2]), dropsOff.beats[3].to.y],
             [[760, 591, 700, 591], [700, 591, 692, 591], 792]);
+        // Sat, her walk along it began on her feet in the one frame: she gets up and
+        // turns first, as she does anywhere (Joel, 2026-12-14: "ensure every frame
+        // transition looks beautiful").
+        expect("sat on one she gets up half turned before she walks along it, never at once",
+            [names(dropsOff)[0], ends(dropsOff.beats[0]),
+                [0, 66].map(ms => Paths.frame(dropsOff, ms).drawing)],
+            ["turns", [760, 591, 760, 591], ["halfTurned", "standing"]]);
         expect("never leaping far up because a ledge is nearest",
             names(dropsOff).indexOf("leaps") < 0
                 || dropsOff.beats[names(dropsOff).indexOf("leaps")].to.y > 591 - 32, true);
@@ -258,8 +265,8 @@ QtObject {
             [drawnOver(leapsOff).slice(0, 2), drawnOver(leapsOff).slice(2)
                 .every(over => !over)], [[true, true], true]);
         expect("hopping off its end, over them as it walks, hops and falls",
-            [drawnOver(dropsOff).slice(0, 3), drawnOver(dropsOff).slice(3).every(over => !over)],
-            [[true, true, true], true]);
+            [drawnOver(dropsOff).slice(0, 4), drawnOver(dropsOff).slice(4).every(over => !over)],
+            [[true, true, true, true], true]);
         expect("closed, over them as it falls in front of what's behind",
             drawn(fallsOff, "falls"), [true]);
         expect("along one, over them the whole way", drawnOver(along).every(over => over), true);
@@ -838,7 +845,7 @@ QtObject {
         const stepTwo = Paths.walk({ x: 600, y: 0 }, { x: 100, y: 2 }, nineWorld);
         expect("cramped a step down, it steps off from its edge rather than walk clear first",
             by(stepTwo, nineDown).map(ends),
-            [[600, 0, 500, 0], [500, 0, 492, 2], [492, 2, 492, 2], [492, 2, 100, 2]]);
+            [[600, 0, 600, 0], [600, 0, 500, 0], [500, 0, 492, 2], [492, 2, 100, 2]]);
         const stepRoute = Paths.walk({ x: 100, y: 2 }, { x: 900, y: 2 }, nineWorld);
         expect("cramped a step down on its way over one, it steps off from its edge too",
             by(stepRoute, nineDown).map(ends),
@@ -851,10 +858,10 @@ QtObject {
         expect("a step down off one with room for its hop, it steps off from its edge",
             [by(stepsOff, flush).map(ends), by(stepsOver, flush).map(ends),
                 by(bigOff, twoUp, 16).map(ends)],
-            [[[800, 5, 700, 5], [700, 5, 692, 7], [692, 7, 692, 7], [692, 7, 632, 7]],
+            [[[800, 5, 800, 5], [800, 5, 700, 5], [700, 5, 692, 7], [692, 7, 632, 7]],
                 [[632, 7, 692, 7], [692, 7, 692, 5], [692, 5, 700, 5], [700, 5, 892, 5],
                     [892, 5, 900, 7], [900, 7, 1000, 7]],
-                [[800, 26, 700, 26], [700, 26, 684, 30], [684, 30, 684, 30],
+                [[800, 26, 800, 26], [800, 26, 700, 26], [700, 26, 684, 30],
                     [684, 30, 632, 30]]]);
         // Its feet a cell over the top, they're no lower than the top as
         // it goes past the end: drawn on whole pixels, never over its face.
@@ -908,13 +915,13 @@ QtObject {
                 leapsBy(offNine, dropsTop), ends(named(offNine, "falls")),
                 corner(offNine, dropsTop), endsAt(offNine), breaks(offEight), breaks(offNine),
                 offTop(offNine)],
-            [[], crossed(5, 500), [100, 8], ["falls"], [492, 0, 492, 9],
+            [[], crossed(5, 300), [100, 8], ["falls"], [492, 0, 492, 9],
                 crossed(2, 300), [100, 9], [], [], []]);
         // On a short way, ambling, its own height down takes longest.
         const shortDeep = Paths.walk({ x: 520, y: -3 }, { x: 470, y: 8 },
             world({ cols: tilesAt(17), floats: [dropsTop] }));
         expect("its own height down off it on a short way, it steps off as slowly as it ambles",
-            corner(shortDeep, dropsTop), crossed(5, 800));
+            corner(shortDeep, dropsTop), crossed(5, 500));
         // Its walk replanned partway down its step, as a focus change can,
         // over the corner of the face: drawn under the tiled windows
         // there, the part of it over the corner went behind the floating
@@ -989,7 +996,7 @@ QtObject {
                 corner(fracEdge, fracFloat, fracAt(22 + 2 / 3)),
                 leapsBy(fracDrop, fracFloat, 32 / 3), corner(fracDrop, fracFloat, fracAt(23)),
                 breaks(fracStep), breaks(fracDrop)],
-            [[], crossed(9, 500), [], crossed(10, 500), ["falls"], crossed(4, 300), [], []]);
+            [[], crossed(9, 300), [], crossed(10, 300), ["falls"], crossed(4, 300), [], []]);
         // Over it as a route goes, and off one standing a part-cell over
         // the screen's top, 9 under it, whose drop, 6.75 cells, is whole
         // only from where it stands: from the top, as walks() starts it.
@@ -1002,7 +1009,7 @@ QtObject {
             [leapsBy(fracRoute, fracFloat, 32 / 3), corner(fracRoute, fracFloat, fracAt(22)),
                 breaks(fracRoute), leapsBy(fracOffNine, fracNine, 32 / 3),
                 corner(fracOffNine, fracNine, fracAt(21)), breaks(fracOffNine)],
-            [["crouches", "leaps", "over"], crossed(9, 300), [], [], crossed(8, 500), []]);
+            [["crouches", "leaps", "over"], crossed(9, 300), [], [], crossed(8, 300), []]);
         // Up to its own height it walks; a cell taller and it keeps its
         // leap, held at the edge, rather than walk up a wall.
         const capped = float(500, 4, 250, 200);
@@ -1123,12 +1130,12 @@ QtObject {
             [leapsBy(bigOffSixteen, nearTop, 16), corner(bigOffSixteen, nearTop),
                 endsAt(bigOffSixteen), leapsBy(bigOffSeventeen, nearTop, 16),
                 endsAt(bigOffSeventeen), breaks(bigOffSixteen), breaks(bigOffSeventeen)],
-            [[], crossed(7, 500), [100, 16], ["falls"], [100, 17], [], []]);
+            [[], crossed(7, 300), [100, 16], ["falls"], [100, 17], [], []]);
         // An odd drop there, 15, 7.5 cells: a cell along before it goes
         // down, as at 1.5x (stepOff()).
         const bigOffFifteen = Paths.walk({ x: 600, y: -1 }, { x: 100, y: 15 }, bigAt(33));
         expect("at a cell of 2, an odd drop off a seat, it goes a cell along first, never sunk",
-            [by(bigOffFifteen, nearTop, 16).map(ends).slice(0, 3),
+            [by(bigOffFifteen, nearTop, 16).map(ends).slice(1, 4),
                 corner(bigOffFifteen, nearTop), breaks(bigOffFifteen)],
             [[[600, -1, 500, -1], [500, -1, 498, -1], [498, 0, 484, 15]], crossed(6, 300), []]);
 

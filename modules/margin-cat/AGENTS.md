@@ -348,8 +348,8 @@ It's never over a floating window's face but where the screen's top draws it the
 as its feet sit, and at its corner: with no room over one for its hop, standing over the
 screen's top where she's held at its edge, it steps down off the
 end within its own height, paws moving, crossing the corner for a body-length's walk, under
-a fifth of a second on its way over, under three tenths off a seat, where it eases to its
-stop, or up to half a second on a short way, the smaller break than walking
+three tenths of a second on a long way, over it or off a seat, where she walks on from it
+with no stop, or up to half a second on a short way, the smaller break than walking
 one on the air (WCJQSG 1ee24751, 2026-11-18: "Stepping down a small ledge with its paws
 moving is what a cat does"). With room for its hop, a drop of a cell or two steps from the
 edge too, rather than walk a body-length on the air first (WCJQSG 3697e429); its feet a cell
@@ -875,7 +875,11 @@ of her square to the other. Level and in profile, a hold that faces the other wa
 the beat before it, or from the way she was drawn as the route began, opens as a sat one
 does: turned about for two frames, half round for four, then her stand or the stride she
 goes on from. On a window's side she doesn't; there she twists as she comes onto it or
-off it (`Posed.rounds`).
+off it (`Posed.rounds`). And sat on a floating window, her walk along it to where she
+gets off began on her feet in the one frame, with no getting up: she turns there first,
+as she does on a tiled window (`MarginCatFloats.js`'s `off()`), and down off it the way
+she goes on she no longer stands a turn's time for nothing (`MarginCatPaths.js`'s
+`onward()`).
 
 - Held by `margin-cat-games.qml`: "five cells up and back where it sat, never along"
 - Held by `margin-cat-games.qml`: "with no room above its square, it still hops five cells"
@@ -953,6 +957,8 @@ off it (`Posed.rounds`).
   front, never mirrored at once"
 - Held by `margin-cat-floats.qml`: "landed and turning back she faces him, then half
   round, then stands"
+- Held by `margin-cat-floats.qml`: "sat on one she gets up half turned before she walks
+  along it, never at once"
 - Owed since 2026-12-15: turned back on a window's side as she climbs it she's still
   mirrored head for tail in the one frame; there's no drawing of her between the two.
 - Owed since 2026-12-15: a case of the view's wiring, that her screen tells a walk and a

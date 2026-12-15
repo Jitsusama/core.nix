@@ -376,7 +376,9 @@ function onward(way, to, at) {
     }
     const fell = way.legs.length > legs;
     const dir = Math.sign((stops?.[1] ?? goal).x - way.x) || at.facing || 1;
-    if (!at.hurried || at.facing !== dir) {
+    // Down off a floating window or a fall the way she goes on, she's on her feet and turned
+    // already, and stood a turn's time there for nothing.
+    if (fell ? way.facing !== dir : !at.hurried || at.facing !== dir) {
         way.facing = dir;
         holds(way, "turns", MarginCat.TURNS);
     }
