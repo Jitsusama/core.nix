@@ -5,13 +5,7 @@
  * on the person.
  */
 
-import {
-	chmodSync,
-	mkdirSync,
-	mkdtempSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -23,7 +17,11 @@ import {
 import { keepStands, ownChanges } from "../../../lib/mesh/looks/own-landed.ts";
 import { openCount, openOnQuest } from "../../../lib/mesh/open-on-quest.ts";
 import { addWaiting } from "../../../lib/mesh/waiting.ts";
-import { seedQuest, useQuestsRoot } from "../../core/quest/support/quests.ts";
+import {
+	seedDocument,
+	seedQuest,
+	useQuestsRoot,
+} from "../../core/quest/support/quests.ts";
 
 const QUEST = "QEST-20261215-ABC123";
 const PLAN = "PLAN-20261215-PLAN01";
@@ -74,10 +72,10 @@ describe("what stands open on a quest", () => {
 			id: QUEST,
 			primaryPlanId: PLAN,
 		});
-		mkdirSync(join(dir, "plans"), { recursive: true });
-		writeFileSync(
-			join(dir, "plans", `${PLAN}.md`),
-			"- [x] one\n- [ ] two\n- [ ] three\n- [ ] four\n",
+		seedDocument(
+			dir,
+			{ id: PLAN },
+			"\n- [x] one\n- [ ] two\n- [ ] three\n- [ ] four\n",
 		);
 		for (const [id, status] of [
 			["QEST-20261215-LIVE01", "active"],

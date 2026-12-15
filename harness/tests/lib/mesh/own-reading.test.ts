@@ -16,13 +16,25 @@ import {
 import {
 	countsMoved,
 	keepReading,
+	readingLine as lineOrNone,
 	MOST_LETTERS,
 	MOST_LINE_BYTES,
 	type OwnReading,
 	ownReadingSaid,
-	readingLine,
+	type ReadingLine,
+	readingLineFrom,
 	readingsFile,
 } from "../../../lib/mesh/own-reading.ts";
+
+/** A reading's line, said at a time a date holds, as every case but one is. */
+function readingLine(
+	reading: OwnReading,
+	said: Parameters<typeof lineOrNone>[1],
+): ReadingLine {
+	const line = lineOrNone(reading, said);
+	if (line === undefined) throw new Error("a time a date holds gave no line");
+	return line;
+}
 
 /** The design's own sample: a quest of the person's, three landings in. */
 const SAMPLE: OwnReading = {
@@ -94,7 +106,7 @@ describe("a session's own reading, as it is said", () => {
 		expect(ownReadingSaid(SAMPLE)).toBe(
 			[
 				HEADER,
-				"This quest's record names the person as its asker. Named here and open: 2.",
+				"This quest's record names the person as its asker. This quest's unchecked plan items, live quests under it, open changes and what it has waiting on the person: 2.",
 				"Landings this quest's record holds since the mission was stated: 3; reached: 1; not known as reached: 2.",
 				"Mission: stated 13 Dec by its cell; what ends it is a condition.",
 				"Questions put here in two hours and unanswered: 1, from XL4N3E.",
@@ -103,12 +115,12 @@ describe("a session's own reading, as it is said", () => {
 		);
 	});
 
-	it("says each line even where it counts nothing", () => {
+	it("says each line even where it counts nothing, and claims no plan or record for a session on no quest", () => {
 		expect(ownReadingSaid(BARE)).toBe(
 			[
 				HEADER,
-				"This session is on no quest, so no record names an asker. Named here and open: 0.",
-				"Landings this quest's record holds: 0.",
+				"This session is on no quest, so no record names an asker. Open things counted with no quest: 0.",
+				"Landings counted with no quest: 0.",
 				"Mission: not stated.",
 				"Questions put here in two hours and unanswered: 0.",
 				"Waits it names: 0.",
@@ -131,7 +143,9 @@ describe("a session's own reading, as it is said", () => {
 	])("says who the record names as asker: %j", (asker, words) => {
 		const [, first] = ownReadingSaid({ ...SAMPLE, asker }).split("\n");
 
-		expect(first).toBe(`This quest's record ${words}. Named here and open: 2.`);
+		expect(first).toBe(
+			`This quest's record ${words}. This quest's unchecked plan items, live quests under it, open changes and what it has waiting on the person: 2.`,
+		);
 	});
 
 	it("names a kind of landing only where one is counted, never an unknown one as not reached", () => {
@@ -249,8 +263,8 @@ describe("a session's own reading, as it is said", () => {
 		});
 
 		expect(said.split("\n").slice(1)).toEqual([
-			"This session is on no quest, so no record names an asker. Named here and open: 0.",
-			"Landings this quest's record holds: 1; reached: 1.",
+			"This session is on no quest, so no record names an asker. Open things counted with no quest: 0.",
+			"Landings counted with no quest: 1; reached: 1.",
 			"Mission: not stated.",
 			"Questions put here in two hours and unanswered: 0.",
 			"Waits it names: 0.",
@@ -312,6 +326,44 @@ describe("a reading's line in the record", () => {
 		);
 
 		expect([line.landings, line.reached, line.merged_only]).toEqual([7, 1, 6]);
+	});
+
+	it.each([Number.NaN, Number.POSITIVE_INFINITY, 8.64e15 + 1])(
+		"is no line where the time it was said at is one no date holds: %d",
+		(at) => {
+			expect(lineOrNone(SAMPLE, { ...said, at })).toBeUndefined();
+		},
+	);
+
+	it("is read back whole from what a log or a file kept, and not at all from anything else", () => {
+		const line = readingLine(SAMPLE, said);
+		const kept: unknown = JSON.parse(JSON.stringify(line));
+
+		expect(readingLineFrom(kept)).toEqual(line);
+		for (const torn of [
+			undefined,
+			"reading",
+			[line],
+			{ ...line, kind: "read" },
+			{ ...line, session: "" },
+			{ ...line, cell: 7 },
+			{ ...line, at: "15 Dec" },
+			{ ...line, at: "2026-12-15T10:45:07+01:00" },
+			{ ...line, when: "later" },
+			{ ...line, open: "2" },
+			{ ...line, landings: -1 },
+			{ ...line, reached: 1.5 },
+			{ ...line, mission: "kept" },
+			{ ...line, unanswered: undefined },
+		]) {
+			expect(readingLineFrom(torn), JSON.stringify(torn)).toBeUndefined();
+		}
+	});
+
+	it("reads back only its own keys, whatever else was kept beside them", () => {
+		const line = readingLine(SAMPLE, said);
+
+		expect(readingLineFrom({ ...line, words: "end it" })).toEqual(line);
 	});
 
 	it("says a mission not stated as unstated, at an idle look as idle", () => {

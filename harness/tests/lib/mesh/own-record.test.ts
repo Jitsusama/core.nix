@@ -5,13 +5,7 @@
  * the mission, and what of the mesh is put to the session itself.
  */
 
-import {
-	chmodSync,
-	mkdirSync,
-	mkdtempSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -34,7 +28,11 @@ import {
 } from "../../../lib/mesh/own-record.ts";
 import { addWaiting, type WaitingItem } from "../../../lib/mesh/waiting.ts";
 import type { QuestStatus } from "../../../lib/quest/index.ts";
-import { seedQuest, useQuestsRoot } from "../../core/quest/support/quests.ts";
+import {
+	seedDocument,
+	seedQuest,
+	useQuestsRoot,
+} from "../../core/quest/support/quests.ts";
 
 const NOON = Date.parse("2026-12-15T12:00:00Z");
 const HOUR = 60 * 60_000;
@@ -172,11 +170,10 @@ describe("a session's own record, counted", () => {
 			{ asker: "person" },
 			{ primaryPlanId: "PLAN-20261215-PLAN01" },
 		);
-		const plans = join(questState().questsRoot, id, "plans");
-		mkdirSync(plans, { recursive: true });
-		writeFileSync(
-			join(plans, "PLAN-20261215-PLAN01.md"),
-			"# The plan\n\n## Work\n- [x] one\n- [ ] two\n- [ ] three\n",
+		seedDocument(
+			join(questState().questsRoot, id),
+			{ id: "PLAN-20261215-PLAN01" },
+			"\n# The plan\n\n## Work\n- [x] one\n- [ ] two\n- [ ] three\n",
 		);
 		proposed(id, pull(1), { state: "open" });
 		proposed(id, pull(2));
