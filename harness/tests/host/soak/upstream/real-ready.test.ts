@@ -181,6 +181,7 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 			false,
 			BEARER_ONLY,
 			(): string => namesNone(),
+			1,
 		],
 		[
 			"the shell holds no key under any name",
@@ -188,16 +189,30 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 			{},
 			(): string =>
 				"soak-real: usage: --real needs the key its requests carry,",
+			1,
+		],
+		// The shell's own fault is the one to mend, and is said after.
+		[
+			"the shell's one key, under a name not passed, is no plain one",
+			true,
+			{ PI_PROXY_API_KEY: "", PI_PROXY_AUTH_HEADER: "Bearer the key" },
+			(): string =>
+				"never to a file. Asked of every variable this shell holds it is refused as well, and otherwise, which is the one to mend first: usage: --real holds a key, in the first of",
+			2,
 		],
 	])(
-		"refuses in the soak's words alone, passed names or none, where %s",
-		(_where, named, env, refusal) => {
+		"says nothing of moving a key, asked as a service would be, where %s",
+		(_where, named, env, refusal, refusals) => {
 			if (named) naming(BASE);
 
 			const { status, said } = run([...GATE_COMMAND, PASSED], env);
 
 			expect(said).toContain(refusal());
 			expect(said).not.toContain("This was asked of");
+			expect(
+				said.split("usage: "),
+				"a refusal the shell and the names passed share is said once",
+			).toHaveLength(refusals + 1);
 			expect(status).toBe(2);
 		},
 	);
