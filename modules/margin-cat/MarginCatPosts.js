@@ -16,9 +16,10 @@
 .import "MarginCatMail.js" as Mail
 .import "MarginCatTrots.js" as Trots
 
-// How far the pile slides to be wholly under the bag's lip from lying
-// closed up to her side, in drawing pixels.
-const UNDER = Letters.LIP - Letters.FIRST - Letters.INK.left;
+// Where a letter begins as its ink meets the bag's lip, and where it's
+// wholly under it, in drawing pixels out from her middle.
+const MEETS = Letters.LIP - Letters.INK.right - 1;
+const UNDER = Letters.LIP - Letters.INK.left;
 // How long it rests between two idles as it sits, in ms at the theme's
 // pace, from the least to the most: never still for more than a few
 // seconds, and never so busy it draws his eye from his work.
@@ -63,21 +64,44 @@ function goes(to) {
     to.now.puppy = null;
 }
 
-// The pile slides under the bag's lip or out from under it, `by` two
-// pixels a drawing, as the puppy's nose holds the flap up: its nose
-// lifts it, holds it for the slide and lets it fall.
-function slides(to, by, beat) {
+// Letters going into the bag, a drawing at a time: where each of `lie`
+// that's still out begins, the top one first, down to none. The outermost
+// goes first and each after it only once the one before has met the lip,
+// two pixels a drawing, so they read as letters going into a bag one
+// after another and not as a block slid along the ground.
+function stows(lie) {
+    const out = lie.slice();
+    const drawings = [];
+    let first = out.length - 1;
+    while (out.length > 0) {
+        for (let at = first; at < out.length; at += 1) {
+            out[at] = Math.min(out[at] + Mail.PUSH, UNDER);
+        }
+        while (out.length > 0 && out[out.length - 1] >= UNDER) {
+            out.pop();
+        }
+        if (first >= out.length) {
+            first = out.length - 1;
+        } else if (first > 0 && out[first] >= MEETS) {
+            first -= 1;
+        }
+        drawings.push(out.slice());
+    }
+    return drawings;
+}
+
+// Letters slide under the bag's lip or out from under it, the pile as it
+// lies in each of `drawings`, and the puppy is seen to do it: its nose
+// lifts the flap, holds it up from the first of them to the last, and
+// lets it fall only then.
+function slides(to, drawings, beat) {
     const [lifts, holds, falls] = Mail.DRAWN.packs;
-    const far = by > 0 ? Letters.LIP - to.now.lie[0] - Letters.INK.left : UNDER;
     Mail.show(to, Mail.HELD.packs, beat,
         { puppy: Mail.posed(lifts, Mail.NOSES), shut: Letters.LIP });
-    for (let slid = 0; slid < far; slid += Mail.PUSH) {
-        const span = Math.min(Mail.PUSH, far - slid);
-        Mail.show(to, Mail.HELD.slides, beat, { puppy: Mail.posed(holds, Mail.NOSES),
-            lie: to.now.lie.map(out => out + by * span) });
+    for (const lie of drawings) {
+        Mail.show(to, Mail.HELD.slides, beat, { puppy: Mail.posed(holds, Mail.NOSES), lie });
     }
-    Mail.show(to, Mail.HELD.packs, beat, { puppy: Mail.posed(falls, Mail.NOSES),
-        shut: null, lie: by > 0 ? [] : to.now.lie });
+    Mail.show(to, Mail.HELD.packs, beat, { puppy: Mail.posed(falls, Mail.NOSES), shut: null });
 }
 
 // It packs up and goes after her: the letter it held out back in the bag,
@@ -91,28 +115,60 @@ function follows(to) {
     if (to.now.lie.length > 0) {
         Mail.rises(to, "packs");
         Mail.walks(to, Mail.NOSES, "packs");
-        slides(to, 1, "packs");
+        slides(to, stows(to.now.lie), "packs");
     }
     goes(to);
     to.now.seen = packed;
 }
 
-// It lays out again, in one go, as many as `lie` of the letters it packed.
-function unpacks(to, lie) {
-    if (lie > 0) {
-        to.now.lie = Letters.places(lie).map(out => out + UNDER);
-        slides(to, -1, "unpacks");
-        to.steps[to.steps.length - 1].rest = true;
+// It lays `more` letters out of the bag in one go, under the outer edge
+// of what lies: the packing backwards, the one nearest her out first.
+function unpacks(to, more) {
+    if (more <= 0) {
+        return;
     }
-    to.now.seen = 0;
+    const lain = to.now.lie;
+    const places = Letters.places(lain.length + more).slice(lain.length);
+    const out = stows(places).slice(0, -1).reverse().concat([places]);
+    Mail.rises(to, "unpacks");
+    Mail.walks(to, Mail.NOSES, "unpacks");
+    slides(to, out.map(lie => lain.concat(lie)), "unpacks");
+    to.steps[to.steps.length - 1].rest = true;
 }
 
 // The ledge brought to `letters` on it, one held out where somebody is
 // `waited` on: what he's dealt with gone at once, the one in the puppy's
 // jaws first where nobody waits any more and then the pile's top; the
-// pile closed up; each new one taken from the bag and laid; the pile's
-// outermost taken up to hold out; and the puppy sat.
+// pile closed up; the new ones laid; the pile's outermost taken up to
+// hold out; and the puppy sat. Of the new ones only the last is taken
+// from the bag by itself, to hold out or to lay and nudge under the pile,
+// and the rest are laid out of the bag in one go, so no coming is a
+// ceremony for every letter; and where he has seen them all laid
+// already, at her last seat, none is.
 function tends(to, letters, waited) {
+    const { now } = to;
+    clears(to, letters, waited);
+    const more = letters - Mail.count(now);
+    const singly = more > 0 && (waited || now.seen < more) ? 1 : 0;
+    unpacks(to, more - singly);
+    now.seen = 0;
+    if (singly > 0) {
+        Mail.takes(to);
+        if (!waited) {
+            Mail.lays(to);
+        }
+    }
+    if (waited && now.held === null) {
+        Mail.lifts(to);
+    }
+    Mail.sits(to);
+}
+
+// What he's dealt with goes from a ledge that's to hold `letters`, and
+// the letter in the puppy's jaws is laid where nobody is `waited` on any
+// more, or where it's no longer the last. The pile closes up once its
+// jaws are free, and not before: it holds the letter out until then.
+function clears(to, letters, waited) {
     const { now } = to;
     let fewer = Mail.count(now) - letters;
     if (now.held !== null && !waited && fewer > 0) {
@@ -128,16 +184,6 @@ function tends(to, letters, waited) {
     if (now.held === null && now.lie.length > 0) {
         Mail.closes(to);
     }
-    while (Mail.count(now) < letters) {
-        Mail.takes(to);
-        if (!(waited && Mail.count(now) === letters)) {
-            Mail.lays(to);
-        }
-    }
-    if (waited && now.held === null) {
-        Mail.lifts(to);
-    }
-    Mail.sits(to);
 }
 
 // How the ledge gets from how it stands, `from` (Mail.bare(), or how a
@@ -176,7 +222,6 @@ function shows(from, wanted, at) {
     } else {
         if (!here) {
             comes(to);
-            unpacks(to, Math.min(now.seen, wanted.count - (wanted.waited ? 1 : 0)));
         }
         tends(to, wanted.count, wanted.waited);
     }
