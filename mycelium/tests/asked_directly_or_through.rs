@@ -243,10 +243,10 @@ fn only_githubs_receptor_says_how_a_review_was_asked() {
         assert!(
             words.contains(&format!(
                 "only GitHub's receptor says how a review was asked, never the {source} \
-                 receptor"
+                 receptor: leave --asked out"
             )),
-            "the {source} receptor wasn't told only GitHub's says how a review was asked: \
-             {words}"
+            "the {source} receptor wasn't told only GitHub's says how a review was asked, \
+             and to leave --asked out: {words}"
         );
         assert!(
             !dir.path().join("receptors").exists(),
