@@ -1469,10 +1469,15 @@ finds itself doing one of those asks for the row instead.
   says was used last is asked there to show the cell, by its window's name,
   and one already on the cell is asked the same ahead of it, never raised
   unasked. It is raised only where no key or pointer of his came since the
-  press; else it is left where it is, and the foot says it is up. (3) Else
-  a new ostiole opens on the cell, wherever it runs (`ostiole -- ADDRESS`),
-  which the next Go To raises, never a second; a list or a show that is
-  refused, unanswered or answered by nothing at the address comes here.
+  press. Where one came while the show was out, or the ostiole is on the
+  cell already, it is left where it is, and the foot says it is up; where
+  one came before the show was asked of an ostiole on another cell, that
+  ostiole is not turned under him, and (3) opens one without the focus.
+  (3) Else a new ostiole opens on the cell, wherever it runs (`ostiole --
+  ADDRESS`), which the next Go To raises, never a second; a list or a show
+  that is refused, unanswered or answered by nothing at the address comes
+  here, as does a cell whose only open ostiole began before the update
+  that brought its socket, which the address does not list.
   With no Ostiole installed a cell this desk holds opens its own window
   (its hold here, or a pi host's viewer) and one on another machine its
   bare join. A cell its holder keeps parked here is woken by the press, and

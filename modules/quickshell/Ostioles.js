@@ -39,8 +39,9 @@ function opensOwn(session, viewer) {
 // of its own (`portal/open/PID`, modules/portal's stands.rs), which
 // nothing here reads: a file outlives an ostiole killed outright and any
 // program of the login can write one, where the daemon lists only a
-// window whose own socket answers it (a council, 2026-12-15). One whose
-// terminal says no process has no window to raise.
+// window whose own socket answers it (a council, 2026-12-15). What a
+// record says of its terminal and its cell is still that window's own
+// word. One whose terminal says no process has no window to raise.
 function listed(records) {
     return (Array.isArray(records) ? records : [])
         .filter(one => one?.kind === "window" && Number.isInteger(one.process)
@@ -144,8 +145,8 @@ function once(then) {
 
 // The ostiole `window` draws, among those `running`, or null where none
 // can be told. A window the launcher opened one in names the cell it
-// opened on (`on`): it is the terminal's one such window, or the one file
-// that still says that cell, his having turned no other since. Any other
+// opened on (`on`): it is the terminal's one such window, or the one
+// listed that still says that cell, his having turned no other since. Any other
 // is an ostiole's only as his own terminal's one window.
 function within(window, windows, running) {
     const says = running.filter(one => one.kitty === window.pid);
@@ -160,7 +161,9 @@ function within(window, windows, running) {
 
 // The ostiole a Go To on `address` ends in, { pid, window, shows }, or
 // null where none is open: `window` the id of the window to raise, and
-// `shows` whether it is on that cell already, which asks it nothing.
+// `shows` whether it is on that cell already: it is asked to show it all
+// the same, and with his keys gone is left where it is, where another
+// is not asked at all.
 // `windows` are the desk's, each { id, pid, opened, on, order }, `order`
 // greater the later it was used.
 function chosen(running, windows, address) {

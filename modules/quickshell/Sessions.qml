@@ -6093,18 +6093,25 @@ Singleton {
     // meanwhile asks nothing again: it is the press judged by from then,
     // as a later Go To takes an earlier one's place (goingTo), where his
     // keys were and when; one for another cell since leaves this its own.
+    // The road lets the cell go last, after what it opens or raises, so
+    // one that threw there would never: a cell asked for longer than the
+    // road's two asks can wait is asked afresh (`began`, never renewed),
+    // where every later press did nothing until the shell began again.
     function ostioleTurned(session) {
         const address = PiSource.capitals(session.address);
         if (portalRuns().length === 0 || address === "" || root.waking !== ""
             || !ostioleWindows().some(window => window.on !== "" || window.opened === "kitty"))
             return false;
-        if (ostioleTurning === address && ostiolePress !== null) {
+        const going = ostioleTurning === address && ostiolePress !== null
+            && Date.now() - ostiolePress.began < 2 * ostiolePatience + goToPatience;
+        if (going) {
             Object.assign(ostiolePress, root.pressOf(ostiolePress.act));
             console.info(`sessions: Go To asked nothing more of ${address}: an ostiole is `
                 + "still being asked to show it");
             return true;
         }
         const press = root.pressOf("his Go To");
+        press.began = press.at;
         press.ended = () => {
             if (root.ostiolePress !== press)
                 return;
