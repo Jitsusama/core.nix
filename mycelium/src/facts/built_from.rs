@@ -67,9 +67,9 @@ impl SystemFiles {
     }
 }
 
-/// The most bytes either file may hold: each says one commit, in far
-/// fewer.
-const MOST: usize = 4096;
+/// The most bytes a file read here may hold: each says one commit,
+/// in far fewer. No more of one is taken than tells it holds more.
+const MOST: u64 = 4096;
 
 /// How many lines an hour tell the log of a file here that is not
 /// read: more than the ways one file can be so at once, and few
@@ -164,14 +164,21 @@ fn told<R>(
 /// What the file `file` holds, none where none stands there, or why
 /// it is not read. A link is followed, since a system lays its files
 /// as links into its store, and a pipe laid there is never waited
-/// on.
+/// on. A link that stands there and leads to no file is a fault,
+/// where no file at all is none: something laid it to name one.
 fn text(file: &Path) -> Result<Option<String>, String> {
-    match crate::plain_file::read(file) {
-        Ok(held) if held.len() > MOST => Err(format!("holds more than {MOST} bytes")),
-        Ok(held) => String::from_utf8(held)
+    match crate::plain_file::read_within(file, MOST) {
+        Ok(None) => Err(format!("holds more than {MOST} bytes")),
+        Ok(Some(held)) => String::from_utf8(held)
             .map(Some)
             .map_err(|_| "holds bytes that are no UTF-8".to_owned()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            if file.symlink_metadata().is_ok() {
+                Err("is a link that leads to no file".to_owned())
+            } else {
+                Ok(None)
+            }
+        }
         Err(error) => Err(format!("can't be read: {error}")),
     }
 }
@@ -201,9 +208,17 @@ fn is_commit(word: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
+/// Whether `second` is a moment a reader may show as a day: more
+/// than no seconds since 1970 began, and no later than the last a
+/// calendar holds.
+fn is_moment(second: u64) -> bool {
+    second > 0
+        && i64::try_from(second).is_ok_and(|second| jiff::Timestamp::from_second(second).is_ok())
+}
+
 /// The second the switch that brought `commit` ran, where `said` is
 /// the one line that says it of that commit: the commit, a space,
-/// and digits alone that count more than no seconds.
+/// and digits alone that count a moment ([`is_moment`]).
 fn since_said(said: &str, commit: &str) -> Result<u64, &'static str> {
     const SHAPE: &str = "is no one line of a commit and a count of seconds";
     let line = said.strip_suffix('\n').unwrap_or(said);
@@ -217,7 +232,7 @@ fn since_said(said: &str, commit: &str) -> Result<u64, &'static str> {
     seconds
         .parse()
         .ok()
-        .filter(|&second| second > 0)
+        .filter(|&second| is_moment(second))
         .ok_or(SHAPE)
 }
 
@@ -241,7 +256,7 @@ fn says_fault(line: &str) -> bool {
 /// record only this, never the whole machine. A word that can't be
 /// read at all is none said too, its commit with it, where
 /// [`crate::heard::word`] reads it apart. A moment that counts no
-/// seconds is left out alone.
+/// seconds, or more than a calendar holds, is left out alone.
 pub(super) fn heard<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<BuiltFrom>, D::Error> {
@@ -253,7 +268,7 @@ pub(super) fn heard<'de, D: serde::Deserializer<'de>>(
     let since = said
         .get("since")
         .and_then(serde_json::Value::as_u64)
-        .filter(|&second| second > 0);
+        .filter(|&second| is_moment(second));
     Ok(commit.map(|commit| BuiltFrom {
         commit: commit.to_owned(),
         since,
