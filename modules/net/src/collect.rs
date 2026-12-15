@@ -49,10 +49,15 @@ pub fn network(said: Said, now: u64) -> Network {
     let wired_holds = said.eero.as_ref().is_ok_and(eero::wired_holds);
     let mut eero = eero::read(said.eero, now, said.eero_age);
     let (modem_source, modem) = modem::read(said.modem, now);
+    let moved = switch::moved(said.switch.as_ref().ok(), &eero.devices);
     let (mut switch_source, switch) = switch::read(said.switch, now, said.switch_age);
     // A switch whose pages are silent still forwards while its cables
     // hold, so it's said as carrying rather than as an outage.
     switch_source.carrying = switch_source.state != SourceState::Answering && wired_holds;
+    // One eero lists elsewhere wants its reader's address set anew, not hands.
+    if let Some(moved) = moved.filter(|_| switch_source.state == SourceState::Unreachable) {
+        switch_source.reason = Some(moved);
+    }
     let (receiver_source, receivers) = sony::read(said.receivers, now);
     for found in receivers {
         hear_the_receiver(&mut eero.devices, found);
@@ -261,6 +266,8 @@ mod tests {
                 status: Some(status),
                 answered_at: Some(NOW - 3),
                 since: None,
+                hardware: Some("02:00:00:00:00:30".into()),
+                address: Some("10.0.0.30".into()),
             }),
             receivers: vec![(sony::tests::MAC.into(), Ok(sony::tests::answers()))],
             printers: vec![(hp::tests::MAC.into(), Ok(hp::tests::answers()))],
@@ -665,16 +672,20 @@ mod tests {
     }
 
     #[test]
-    fn a_switch_silent_an_hour_at_home_is_named_worth_a_look() {
+    fn a_switch_silent_an_hour_at_home_and_listed_elsewhere_is_named_there() {
         let mut said = contract();
         if let Ok(report) = &mut said.switch {
             (report.state, report.status) = (SourceState::Unreachable, None);
             report.since = Some(NOW - switch::SILENT_FOR);
+            report.hardware = Some("02:00:00:00:00:21".into());
         }
         let network = network(said, NOW);
+        let silent = (network.concerns.iter())
+            .find(|concern| concern.kind == ConcernKind::Unanswered)
+            .map(|concern| concern.says.as_str());
         assert!(
-            (network.concerns.iter()).any(|concern| concern.kind == ConcernKind::Unanswered),
-            "the switch silent an hour beside an answering modem went unnamed"
+            silent.is_some_and(|says| says.contains("at 10.0.0.1, not at 10.0.0.30")),
+            "the switch silent an hour, which eero lists elsewhere, was said as {silent:?}"
         );
     }
 

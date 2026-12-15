@@ -1,7 +1,16 @@
 //! The tests of a switch silent at home: since when its reader says, and
-//! what net names worth a look once it has been for an hour.
+//! what net names worth a look once it has been for an hour, and where
+//! eero lists it when it's taken another address.
+
+use serde_json::json;
 
 use super::*;
+use crate::sources::switch::{SCHEMA, read};
+
+/// The hardware address the reader keeps as the switch's, and the address
+/// it reads.
+const KEPT: &str = "02:00:00:00:00:30";
+const READS: &str = "10.0.0.30";
 
 /// When each test's round is read.
 const NOW: u64 = 1_794_700_000;
@@ -36,6 +45,8 @@ fn a_report_says_since_when_the_switch_is_silent_and_when_it_last_answered() {
         status: None,
         answered_at: Some(NOW - 7_200),
         since: Some(NOW - 7_140),
+        hardware: Some(KEPT.into()),
+        address: Some(READS.into()),
     };
     let (source, _) = read(Ok(report), NOW + 5, Some(5));
     assert_eq!(
@@ -105,5 +116,104 @@ fn a_silent_switch_comes_after_the_line_and_before_a_slow_cable() {
         kinds,
         vec![Lost, Fills, Unanswered, Slow],
         "a silent switch stood out of its reach's place"
+    );
+}
+
+/// A box eero lists with the hardware address `mac` at `addresses`.
+fn listed(mac: &str, addresses: &[&str]) -> Device {
+    serde_json::from_value(json!({
+        "id": format!("mac:{mac}"),
+        "name": "TP-Link",
+        "roles": [],
+        "source": "eero",
+        "macs": [mac],
+        "addresses": addresses,
+        "ports": [],
+        "radios": [],
+    }))
+    .expect("a device")
+}
+
+/// The reader's report of a switch unreachable, keeping `hardware`.
+fn unreachable(hardware: Option<&str>) -> Report {
+    Report {
+        schema: SCHEMA.into(),
+        read_at: NOW,
+        state: SourceState::Unreachable,
+        reason: None,
+        status: None,
+        answered_at: None,
+        since: Some(NOW - 2 * SILENT_FOR),
+        hardware: hardware.map(str::to_owned),
+        address: Some(READS.into()),
+    }
+}
+
+#[test]
+fn a_switch_eero_lists_elsewhere_is_said_there_rather_than_mended_at_its_plug() {
+    let said = moved(
+        Some(&unreachable(Some(KEPT))),
+        &[
+            listed("02:00:00:00:00:21", &["10.0.0.1"]),
+            listed("02:00:00:00:00:30", &["10.0.0.31"]),
+        ],
+    );
+    assert_eq!(
+        said.as_deref(),
+        Some("eero lists it at 10.0.0.31, not at 10.0.0.30, the one its reader is set to read"),
+        "the kept box at another address wasn't said where"
+    );
+    let mut sources = home(SourceState::Unreachable, NOW - 2 * SILENT_FOR);
+    sources[1].reason = said;
+    assert_eq!(
+        unanswered(&sources, NOW).map(|concern| concern.says),
+        Some(
+            "The switch hasn't answered for 2 h; eero lists it at 10.0.0.31, not at 10.0.0.30, \
+             the one its reader is set to read."
+                .into()
+        ),
+        "a moved switch was said as one its plug mends"
+    );
+}
+
+#[test]
+fn no_switch_is_said_moved_where_eero_lists_it_where_its_reader_reads_or_nowhere() {
+    let answering = Report {
+        state: SourceState::Answering,
+        ..unreachable(Some(KEPT))
+    };
+    for (case, report, devices) in [
+        ("answering", answering, vec![listed(KEPT, &["10.0.0.31"])]),
+        (
+            "at the reader's address",
+            unreachable(Some(KEPT)),
+            vec![listed(KEPT, &[READS])],
+        ),
+        (
+            "unlisted",
+            unreachable(Some(KEPT)),
+            vec![listed("02:00:00:00:00:21", &["10.0.0.31"])],
+        ),
+        (
+            "listed with no address",
+            unreachable(Some(KEPT)),
+            vec![listed(KEPT, &[])],
+        ),
+        (
+            "with no box kept",
+            unreachable(None),
+            vec![listed(KEPT, &["10.0.0.31"])],
+        ),
+    ] {
+        assert_eq!(
+            moved(Some(&report), &devices),
+            None,
+            "a switch {case} was said moved"
+        );
+    }
+    assert_eq!(
+        moved(None, &[listed(KEPT, &["10.0.0.31"])]),
+        None,
+        "a switch with no report was said moved"
     );
 }

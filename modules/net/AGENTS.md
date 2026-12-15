@@ -750,6 +750,11 @@ mends that; signed out, which wants a password, it says nothing more.
 net's daemon takes `since` and `answered_at` as the switch source's
 `since` and `read_at`, and past the same hour with the modem answering,
 so at home, it names the switch worth a look (`switch::unanswered`).
+The report also gives the hardware address kept and the address read,
+`hardware` and `address`, so where eero lists the kept box at another
+address, as when the switch has been given another, the source's reason
+and the concern say where (`switch::moved`) rather than the plug: setting
+the machine's `jitsusama.net.switch.address` to it is what reaches it.
 
 ## The Views
 

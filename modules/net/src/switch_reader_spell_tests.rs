@@ -16,6 +16,8 @@ fn round(state: SourceState, read_at: u64) -> Report {
         status: None,
         answered_at: None,
         since: None,
+        hardware: None,
+        address: None,
     }
 }
 

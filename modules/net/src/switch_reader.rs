@@ -408,6 +408,12 @@ pub fn run(address: &str) -> Result<(), String> {
         for said in spelled.after(&mut said) {
             eprintln!("{said}");
         }
+        // So net can say where eero lists the kept box when the switch has
+        // taken another address than the one read here.
+        if let Kept::Is(known) = &keeping.known {
+            said.hardware = Some(known.clone());
+        }
+        said.address = address.split(':').next().map(str::to_owned);
         // Each change of state goes to the journal, so a spell that has
         // passed can still be told apart by its reason. The reason never
         // holds the password: `kind` keeps only the failure's kind.
@@ -495,6 +501,8 @@ fn round(
         status,
         answered_at: None,
         since: None,
+        hardware: None,
+        address: None,
     };
     // A status takes no secret to serve, so a box elsewhere holding the
     // switch's address may serve one, from a session of its own or none:

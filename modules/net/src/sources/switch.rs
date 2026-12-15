@@ -14,12 +14,11 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use terminal_kit::time::span;
+use crate::model::{Device, LinkState, Port, PortKind, Role, Source, SourceState};
 
-use crate::model::{
-    Concern, ConcernKind, Device, LinkState, Port, PortKind, Role, Source, SourceState,
-};
-use crate::sources::modem;
+#[path = "switch_silent.rs"]
+mod silent;
+pub use silent::{SILENT_FOR, moved, unanswered};
 
 /// The source's name.
 pub const NAME: &str = "switch";
@@ -71,6 +70,13 @@ pub struct Report {
     /// `answered_at` is; a reader older than this gives neither.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub since: Option<u64>,
+    /// The hardware address the reader keeps as the switch's, and the
+    /// address it reads, so net can say where eero lists the switch when
+    /// it's taken another (`moved`); a reader older than these gives neither.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hardware: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
 }
 
 /// The switch as its pages say it.
@@ -493,41 +499,6 @@ fn device(status: &Status, read_at: u64) -> Device {
     }
 }
 
-/// How long the switch's pages may stay silent at home before net names
-/// it as worth a look: past a round's hiccup and a restart, and well short
-/// of the days a silence went unseen while only the foot of the page said
-/// it, from 9 to 15 Dec.
-pub const SILENT_FOR: u64 = 60 * 60;
-
-/// What net says of the switch where its pages haven't answered for
-/// `SILENT_FOR` or more, at `now`, with the modem answering beside it, so
-/// at home: away, every switch at home is silent and nothing is wrong. A
-/// switch signed out wants its password, not hands, so it's said only
-/// unreachable. The cure is said with it, since it's one only hands at the
-/// switch can give: its pages may stop while it goes on switching, as from
-/// 9 Dec, and its eero port read at full speed all the while.
-pub fn unanswered(sources: &[Source], now: u64) -> Option<Concern> {
-    let named = |name: &str| sources.iter().find(|source| source.name == name);
-    let home = named(modem::ID).is_some_and(|modem| modem.state == SourceState::Answering);
-    let switch = named(NAME).filter(|switch| switch.state == SourceState::Unreachable)?;
-    let silent = now.saturating_sub(switch.since?);
-    (home && silent >= SILENT_FOR).then(|| Concern {
-        kind: ConcernKind::Unanswered,
-        device: NAME.into(),
-        on: None,
-        other: None,
-        says: format!(
-            "The switch hasn't answered for {}; its pages can stop while it still switches, \
-             and turning it off and on at its plug mends that.",
-            span(silent)
-        ),
-    })
-}
-
-#[cfg(test)]
-#[path = "switch_silent_tests.rs"]
-mod silent_tests;
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -556,6 +527,8 @@ mod tests {
             status: Some(status),
             answered_at: Some(1_794_700_000),
             since: None,
+            hardware: Some("02:00:00:00:00:30".into()),
+            address: Some("10.0.0.30".into()),
         }
     }
 
@@ -754,6 +727,8 @@ mod tests {
             status: None,
             answered_at: None,
             since: None,
+            hardware: None,
+            address: None,
         };
         let (source, device) = read(Ok(report), 1_794_700_005, Some(5));
         assert_eq!(source.state, SourceState::SignedOut);
