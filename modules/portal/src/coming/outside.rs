@@ -256,4 +256,18 @@ mod tests {
         assert!(handed.is_none(), "a show of another cell was handed on");
         assert_eq!(answered.try_recv(), LET_GO, "what its caller was told");
     }
+
+    /// Once the wait is over a show is its window's: handed on,
+    /// its answer still to come.
+    #[test]
+    fn a_show_taken_once_the_wait_is_over_is_handed_on_unanswered() {
+        let wait = Wait::begun(true, Some("GATE01"));
+        wait.over();
+        let (asked, answered) = show("GATE01");
+        let handed = wait.takes(Outside::Show(asked));
+        let on = matches!(handed, Some(Outside::Show(_)));
+        assert!(on, "it wasn't handed on");
+        let unsaid = Err(TryRecvError::Empty);
+        assert_eq!(answered.try_recv(), unsaid, "the wait answered it");
+    }
 }
