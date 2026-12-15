@@ -11,10 +11,10 @@ pragma ComponentBehavior: Bound
 // later one names no more, is said ended, in the journal and at the
 // launcher's foot by its row's name or its press's, and let go, so it may
 // be begun again at once; one a walk nobody pressed began is said in the
-// journal alone. A listing that failed or had no answer says nothing of
-// any, nor does one asked before a session was begun or begun again, nor
-// one that still names its hold; and one whose hold no listing ever named
-// is said by nothing. One that comes to run, one begun longer ago than a
+// journal alone. A listing that failed, had no answer or couldn't be run
+// at all says nothing of any, nor does one asked before a session was
+// begun or begun again, nor one that still names its hold; and one whose
+// hold no listing ever named is said by nothing. One that comes to run, one begun longer ago than a
 // begin is taken as begun, and a start let go by another road, which said
 // its own end, are looked for no more. It exits 0 once that holds, and
 // otherwise 1, saying what didn't. The check reads what the shell wrote
@@ -42,11 +42,13 @@ ShellRoot {
     // ends one by taking it out.
     property var held: []
     property bool unlistable: false
-    // How a listing's program ends, and whether it has no answer at all.
-    // While `holdsLater`, a listing is answered only as a step says
-    // (`holdsOwed`).
+    // How a listing's program ends, whether it has no answer at all, and
+    // whether it couldn't be run, which the shell's own asking tells as
+    // nothing printed and no end. While `holdsLater`, a listing is
+    // answered only as a step says (`holdsOwed`).
     property int holdsEnded: 0
     property bool holdsMute: false
+    property bool holdsUnrun: false
     property bool holdsLater: false
     property var holdsOwed: []
     // What a listing prints: a record a line, each hold's pi begun under
@@ -71,6 +73,8 @@ ShellRoot {
             then(root.starts(command), 0);
         else if (!command.includes("holds"))
             then("", 0);
+        else if (root.holdsUnrun)
+            then("");
         else if (root.holdsLater)
             root.holdsOwed = root.holdsOwed.concat([then]);
         else
@@ -171,6 +175,18 @@ ShellRoot {
             meant: root.meant([], { lists: 1, due: 1, marked: 1, looks: true }),
             after: () => {
                 root.holdsMute = false;
+            } },
+        // Read by its words, as it is before a begin, such a listing
+        // said nothing is held: each hold once named was said ended and
+        // its mark let go, while its pi may run.
+        { path: "a look whose listing couldn't be run at all says nothing of it",
+            does: () => {
+                root.holdsUnrun = true;
+                root.looks([]);
+            },
+            meant: root.meant([], { lists: 1, due: 1, marked: 1, looks: true }),
+            after: () => {
+                root.holdsUnrun = false;
             } },
         { path: "its hold listed no more, it is said ended at the foot and let go",
             does: () => root.looks(["01-keel"]),

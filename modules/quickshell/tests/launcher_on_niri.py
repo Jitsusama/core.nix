@@ -86,6 +86,9 @@ TYPING = ("find", "insert")
 LATELY_KEPT = 16
 # How long a place makes no row before an opening's work is taken as done: many frames.
 SETTLED = 0.5
+# What the shell warns of at each try of a socket nothing serves: a case that runs no daemon
+# filled forty of its log's last sixty lines with it, so its end said little of the launcher.
+UNSERVED = "QLocalSocket::ServerNotFoundError"
 
 # QEMU's names for the keys the desktop's tests press, as wtype's arguments.
 KEYS = {
@@ -374,8 +377,14 @@ class Shell:
         assert not lingered, f"still running 10 s after asked to end: {lingered}\n{self.tail()}"
 
     def tail(self) -> str:
-        """Give the end of the shell's log, to say why a wait failed."""
-        return "\n".join(self.log.read_text(errors="replace").splitlines()[-60:])
+        """Give the end of the shell's log, to say why a wait failed.
+
+        Its warnings of a socket nothing serves (UNSERVED) are counted, not listed.
+        """
+        lines = self.log.read_text(errors="replace").splitlines()
+        said = [line for line in lines if UNSERVED not in line]
+        unserved = f"and {len(lines) - len(said)} warnings of a socket nothing serves"
+        return "\n".join([*said[-60:], unserved])
 
     def ipc(self, *words: str) -> str:
         """Give the command that calls the launcher's IPC with these words."""
@@ -569,13 +578,17 @@ class Shell:
         """Wait until what the launcher shows passes the test.
 
         Each change the launcher reports is tested as it comes, so a state it passes through is
-        seen, and it's asked again now and then besides.
+        seen, and it's asked again now and then besides. One that never comes says the shell's
+        last lines, as the waits on its reports do: a red said only what the card last showed, and
+        why it showed that was found by a second run made to print them.
         """
         since = self.mark()
         deadline = time.monotonic() + timeout.total_seconds()
         shown = self.showing()
         while not test(shown):
-            assert time.monotonic() < deadline, f"the launcher never showed what's wanted: {shown}"
+            if time.monotonic() >= deadline:
+                failed = f"the launcher never showed what's wanted: {shown}\n{self.tail()}"
+                raise AssertionError(failed)
             reports, since = self.said_since(since)
             for said in reports:
                 if said.startswith("showing ") and test(json.loads(said[len("showing ") :])):
