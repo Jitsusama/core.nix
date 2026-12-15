@@ -38,7 +38,9 @@ pub const A_SESSION_S: [&str; 3] = ["PI_BASH_CALL", "SUBAGENT_SUPERVISOR", "SUBA
 
 /// The case that is an asker standing in, run only as another starts
 /// it: a test program that starts askers holds an ignored case of this
-/// name, which calls [`stands_in`].
+/// name, which calls [`stands_in`]. The case sits at the program's
+/// root, since it is run by its exact name: one in a module is never
+/// found, and the asker then never comes.
 pub const ASKING: &str = "an_asker_standing_in";
 
 /// Names the socket an asker standing in asks at.
@@ -76,7 +78,9 @@ pub enum Whose {
 /// socket apart.
 static ASKERS: AtomicU32 = AtomicU32::new(0);
 
-/// An asker standing in, ended once it's dropped.
+/// An asker standing in, hung up on once it's dropped. One the case
+/// started itself has ended by then; one his press stands in for was
+/// left by what the case started, and ends by itself a moment after.
 pub struct Asker {
     /// The process a case started for it: the asker, or the one that
     /// started the asker.

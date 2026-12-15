@@ -132,6 +132,20 @@ fn his_own_press_carries_no_name_of_a_sessions_and_was_left_by_what_started_it()
             "his own press carries {mark}: {environment}"
         );
     }
+    // What reads who asked reads the process the asker was left to
+    // as well, where that is his account's: a host that leaves it
+    // to one carrying a session's name, as a fence whose first
+    // process a session started would, can stand in for no press
+    // of his, and says so here rather than as a show refused in
+    // another crate's case.
+    let left_to = std::fs::read(format!("/proc/{started_by}/environ")).unwrap_or_default();
+    let left_to = String::from_utf8_lossy(&left_to).replace('\0', "\n");
+    for mark in A_SESSION_S {
+        assert!(
+            !carries(&left_to, mark),
+            "process {started_by}, which this host leaves an asker to, carries {mark}"
+        );
+    }
 }
 
 #[test]
@@ -151,6 +165,14 @@ fn a_sessions_command_carries_the_name_itself() {
             carries(environment, mark),
             "a session's command carries no {mark}: {environment}"
         );
+        // And no other of a session's names, which the program that
+        // runs these cases carries where a session runs them.
+        for other in A_SESSION_S.into_iter().filter(|other| *other != mark) {
+            assert!(
+                !carries(environment, other),
+                "a session's command told to carry {mark} carries {other} too"
+            );
+        }
     }
 }
 
@@ -178,8 +200,11 @@ fn what_a_sessions_command_started_carries_none_while_its_starter_carries_it_and
     }
 }
 
+/// Of an asker the case started itself. One his press stands in for
+/// was left by what the case started, so the case can wait on none
+/// of it: hung up on, it ends by itself a moment after.
 #[test]
-fn an_asker_dropped_has_ended_by_then() {
+fn an_asker_the_case_started_has_ended_once_dropped() {
     let socket = Asked::new("dropped");
     let asker = socket.by(&Whose::ASessionS("PI_BASH_CALL"));
     let process = asker.started_as();
