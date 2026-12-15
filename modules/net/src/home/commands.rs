@@ -341,7 +341,7 @@ fn wake() -> Help {
 fn power() -> Help {
     Help::new(
         "power",
-        "set a TV on, by its wake, or to standby, pressing power only while it says it's on",
+        "set a TV on or to standby, pressing power only while it says it's on",
     )
     .argument("<power>", "on or standby")
     .example(
