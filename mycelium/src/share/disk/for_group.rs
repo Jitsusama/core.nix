@@ -253,3 +253,8 @@ fn gave(path: &Path, folder: u32) -> Gave {
         Err(error) => Gave::Unchanged(error),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    mod judged;
+}
