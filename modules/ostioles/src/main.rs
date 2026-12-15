@@ -192,10 +192,6 @@ impl Daemon {
                 answer,
             } => self.windows.said(process, turn, &answer),
             Heard::Ended { process, turn } => self.windows.ended(process, turn),
-            Heard::Dropped { process, turn } => {
-                self.windows.dropped(process, turn);
-                false
-            }
             Heard::Left { process, turn } => {
                 self.left(process, turn);
                 false
@@ -605,41 +601,6 @@ mod tests {
         assert!(
             daemon.take(Heard::Went(7)),
             "a window that went moved nothing served"
-        );
-    }
-
-    #[test]
-    fn a_window_that_hung_up_on_its_watch_is_served_until_its_watch_ends() {
-        let mut daemon = daemon();
-        daemon.take(Heard::Open(vec![7]));
-        daemon.take(said(7, 1, 1000));
-        let served = daemon.windows.records();
-
-        let moved = daemon.take(Heard::Dropped {
-            process: 7,
-            turn: 1,
-        });
-
-        assert!(
-            !moved,
-            "a watch hung up on and opened again moved what is served"
-        );
-        assert_eq!(
-            daemon.windows.records(),
-            served,
-            "a window that hung up on its watch left the list, though it may run"
-        );
-        assert!(
-            daemon.take(Heard::Ended {
-                process: 7,
-                turn: 1,
-            }),
-            "a watch that ended moved nothing served"
-        );
-        assert_eq!(
-            daemon.windows.records(),
-            Vec::<Value>::new(),
-            "a window whose watch ended is served still"
         );
     }
 
