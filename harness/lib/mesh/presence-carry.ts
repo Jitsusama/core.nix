@@ -13,6 +13,10 @@
  * and whoever ordered it reads the end from the session's own word.
  */
 
+import { isRecord } from "../internal/record.ts";
+import { scrubSecrets } from "../internal/secrets/secrets.ts";
+import { cutWhole, oneLine } from "./one-line.ts";
+
 /** How a carry ordered of a session stands. */
 export type CarryState = "waiting" | "carrying" | "refused";
 
@@ -38,6 +42,16 @@ export interface CarrySaid {
 	readonly why?: string;
 }
 
+/** The most characters of a machine's name or a refusal a presence says. */
+const MOST_CHARS = 400;
+
+const STATES: readonly unknown[] = ["waiting", "carrying", "refused"];
+
+/** `text` on one line, its credentials out of sight, MOST_CHARS at most. */
+function said(text: string): string {
+	return cutWhole(oneLine(scrubSecrets(text).text), MOST_CHARS);
+}
+
 /**
  * A carry as a presence says it, which every peer and node reads and
  * which crosses a link whole: its machine and its why on one line,
@@ -45,7 +59,19 @@ export interface CarrySaid {
  * where it was refused.
  */
 export function carryToSay(carry: CarrySaid): CarrySaid {
-	return carry;
+	const { to, at, state, since, why } = carry;
+	return {
+		to: said(to),
+		at,
+		state,
+		since,
+		...(state === "refused" && why !== undefined ? { why: said(why) } : {}),
+	};
+}
+
+/** Whether `time` is an ISO string a reader can place. */
+function readsAsTime(time: unknown): time is string {
+	return typeof time === "string" && Number.isFinite(Date.parse(time));
 }
 
 /**
@@ -55,7 +81,21 @@ export function carryToSay(carry: CarrySaid): CarrySaid {
  * could act on.
  */
 export function carrySaid(value: unknown): { carry?: CarrySaid } {
-	return value === undefined ? {} : {};
+	if (!isRecord(value)) return {};
+	const { to, at, state, since, why } = value;
+	if (typeof to !== "string" || to === "" || !STATES.includes(state)) return {};
+	if (!readsAsTime(at) || !readsAsTime(since)) return {};
+	return {
+		carry: {
+			to: oneLine(to),
+			at,
+			state: state as CarryState,
+			since,
+			...(state === "refused" && typeof why === "string"
+				? { why: oneLine(why) }
+				: {}),
+		},
+	};
 }
 
 /** How an ordered carry's standing is said as it changes. */
@@ -85,8 +125,34 @@ export function carrySaying(
 	say: ((carry: CarrySaid | undefined) => void) | undefined,
 	now: () => number,
 ): CarrySaying {
-	const unsaid = () => void [say, now];
-	return { stands: unsaid, none: unsaid };
+	const ordered = new WeakMap<object, string>();
+	const tell = (carry: CarrySaid | undefined) => {
+		try {
+			say?.(carry);
+		} catch {
+			// A presence that can't be written leaves the order as it goes.
+		}
+	};
+	return {
+		stands(order, put, state, why) {
+			const at = now();
+			const since = new Date(at).toISOString();
+			const first =
+				ordered.get(order) ??
+				(put !== undefined && put.getTime() <= at + 1
+					? put.toISOString()
+					: since);
+			ordered.set(order, first);
+			tell({
+				to: order.to,
+				at: first,
+				state,
+				since,
+				...(why === undefined ? {} : { why }),
+			});
+		},
+		none: () => tell(undefined),
+	};
 }
 
 /** The failed-carry steps a session's harness believes, where it names any. */
