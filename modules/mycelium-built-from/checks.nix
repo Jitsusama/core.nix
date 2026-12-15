@@ -5,7 +5,7 @@
 # runs the one command the module's step runs, and the step itself
 # where its folder can't be made. Neither boots a machine: that the
 # step runs as a machine starts, after /etc is laid and with /var/lib
-# there, and that the unit runs once the clock is set, is read on the
+# there, and what the clock reads as the unit runs, is read on the
 # first machine that takes it.
 {
   bareNixos,

@@ -87,8 +87,10 @@ The command reads its folder as its run begins: one swapped while it
 runs is not held, and under `/var/lib` only root writes beside it.
 
 A machine whose `/var/lib` is mounted after its system activates at a
-boot has its moment from the unit, which runs after the mounts. One
-whose `/var/lib` is emptied at each boot says the last boot: such a
-machine wants the folder mounted from a disk that stays.
+boot has its moment from the unit, which runs after the machine's
+local file systems are mounted; one mounted later, over a network
+say, is not one the unit waits for. One whose `/var/lib` is emptied
+at each boot says the last boot: such a machine wants the folder
+mounted from a disk that stays.
 
 [machines]: ../../docs/machines.md
