@@ -987,6 +987,11 @@ come off it. Each is drawn facing as she does level, so a window's left side and
 are one motion mirrored, from either way she faced. Over a top's edge she goes out level,
 clear of the window, then dives head first until her hind paws are on its side
 (`MarginCatPaths.js`'s `ontoSide()`), and a crouch on a side is drawn as her climb was.
+Across a gap onto the side facing her she reared half way over and slid the rest upright,
+her paws on nothing. She's stretched for two thirds of it now and rears only as she
+reaches the side; and walked up to the gap she leaps it in her stride, with no crouch, and
+climbs on at her pace. Leapt off a side across a gap she gathers first, since she turns to
+do it, and lands only where she stops: with her own length or more to walk she walks on.
 
 - Held by `margin-cat-pets.qml`: "each fore paw she lifts where she sits leaves the ground,
   her other feet on it"
@@ -1014,12 +1019,13 @@ clear of the window, then dives head first until her hind paws are on its side
   on, no leap past a run"
 - Held by `margin-cat-journeys.qml`: "off a top's end and down its side, or up one and over
   its top, she keeps her pace"
+- Held by `margin-cat-journeys.qml`: "across a gap onto a side she leaps in her stride,
+  rearing to it as she reaches it"
 - Owed since 2026-12-15: "jumping on to any surface makes sense": her landing from a fall,
   and a window that floats, whose corners she still rounds in her old drawings.
 - Owed since 2026-12-15: "a good amount of frames and consistent animation speeds,
   particularly when traveling over distances": one pace whatever the way's length, where a
-  long walk goes faster than a short one; no stride cut short at a walk's end; and a leap
-  to the side of the window next door, which she still stops to crouch for.
+  long walk goes faster than a short one; and no stride cut short at a walk's end.
 
 ### Letters Beside the Kitty, the Puppy for What Waits
 
