@@ -149,6 +149,10 @@ ends 64 "with one machine named"
 grep -qxF "empties-a-machine: say two machines, --from and --to" "$WORK/err" ||
 	fail "with one machine named: it isn't told to say two"
 [[ ! -e "$WORK/calls" ]] || fail "with one machine named: the node was asked"
+run --all --to kestrel
+ends 64 "with one machine named twice"
+grep -qxF "empties-a-machine: kestrel is named as both machines; say another for --to" \
+	"$WORK/err" || fail "with one machine named twice: it isn't told to say another"
 run
 ends 64 "with no session named"
 run --all --only skiff
@@ -162,6 +166,7 @@ ends 64 "with a wait that is no number"
 [[ ! -e "$WORK/calls" ]] || fail "asked wrongly: the node was asked"
 bash "$empties" --help >"$WORK/out" || fail "its help: it ended $?"
 says "USAGE" "its help"
+says "the person wrote in that can't say" "its help"
 
 # One session is given its quest, carried, read back and said moved.
 fresh
@@ -533,6 +538,15 @@ if grep -q $'[\x1b\x07]\|\xc2\x9b' "$WORK/out"; then
 	fail "a refusal whose words hold an escape: the escape is said as it came"
 fi
 
+# A long refusal is said to its last word: what the asker is to do
+# is what a sentence of the node's ends on.
+fresh
+listing "$one"
+long=$(printf 'kestrel holds no word that osprey was given Q-ONE, %.0s' {1..8})
+echo "${long}so the quest is to be given to it first" >"$WORK/carry-refused.Q-ONE"
+run --all
+closes "nothing moved: ${long}so the quest is to be given to it first" "a long refusal"
+
 # A session this program asked twice inside the hour isn't asked a
 # third time; one asked twice before that is.
 fresh
@@ -608,17 +622,61 @@ unfit "the landing machine saturated" \
 	"$takes_none it is over or saturated; name another, or ask again once it isn't" \
 	osprey '{"room":{"saturated":true}}'
 
-# A list the node doesn't give ends the run at 69 with nothing asked.
-for list in machines sessions; do
+# A list the node doesn't give, or answers with no list in it, ends the
+# run at 69 with nothing asked and its count said, whichever read of
+# the machines it is: the first, of the machine left, or the second.
+none_moved="moved 0, 0 read back whole by an arrival's file and 0 by the list alone"
+for list in no-machines no-sessions bare-machines bare-sessions no-machines-once \
+	no-machines-at; do
 	fresh
 	listing "$one"
-	touch "$WORK/no-$list"
+	echo 2 >"$WORK/$list"
+	of=${list#*-}
 	run --all
-	ends 69 "no list of $list"
-	grep -qF "the node's list of $list can't be read" "$WORK/err" ||
-		fail "no list of $list: it isn't said"
-	asked_nothing "no list of $list"
+	ends 69 "a list marked $list"
+	grep -qF "the node's list of ${of%%-*} can't be read" "$WORK/err" ||
+		fail "a list marked $list: it isn't said"
+	closes "$none_moved; passed over 0" "a list marked $list"
+	asked_nothing "a list marked $list"
 done
+
+# One answered so before the second's asking leaves the first moved
+# and counted, as does a list of machines that can't be read then.
+# MARK and how it is laid, then which list the second wasn't asked for.
+later_unlisted() {
+	fresh
+	listing "$one" "$other"
+	echo "$2" >"$WORK/$1"
+	run --all
+	ends 69 "a list marked $1 before the second's asking"
+	ordered "share Q-ONE carry Q-ONE" "a list marked $1 before the second's asking"
+	closes "moved 1, 1 read back whole by an arrival's file and 0 by the list alone; passed over 0" \
+		"a list marked $1 before the second's asking"
+	says "left: tern (Q-TWO): not asked, the list of $3 wasn't read" \
+		"a list marked $1 before the second's asking"
+}
+later_unlisted bare-sessions-at 5 sessions
+later_unlisted on-sleep "touch $WORK/no-machines" machines
+
+# A list that can't be read at the run's end still leaves its count
+# and its last line said, and a carry not read back whole before it
+# still ends the run at 1. The fifth read is that one.
+unread="what still stands on kestrel isn't read: the node's list of sessions can't be"
+fresh
+listing "$one"
+echo 5 >"$WORK/no-sessions-at"
+run --all
+ends 69 "a list unread at the run's end"
+says "moved 1, 1 read back whole" "a list unread at the run's end"
+closes "$unread" "a list unread at the run's end"
+says "no machine was stopped" "a list unread at the run's end"
+fresh
+listing "$one"
+echo unwhole >"$WORK/arrival.Q-ONE"
+echo 5 >"$WORK/no-sessions-at"
+run --all
+ends 1 "an arrival unwhole and the last list unread"
+closes "$unread" "an arrival unwhole and the last list unread"
 
 # No session on the machine is said, and ends well.
 fresh

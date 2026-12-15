@@ -7,8 +7,12 @@
 # its quest's sessions in the list and writing their arrival files. A
 # case may say what the list of sessions holds once it was first read
 # (`after-first-list`) or once a quest was carried
-# (`after-carry.QUEST`), each a jq filter over the list, and which
-# read of the list fails (`no-sessions-at`).
+# (`after-carry.QUEST`), each a jq filter over the list. Either list
+# fails at every read (`no-sessions`, `no-machines`), at its next
+# (`-once` after either) or at the read a mark counts (`-at`), and is
+# answered with no list in it as `bare-` marks say, every read or the
+# one counted. A read failed by a mark for every read or the next is
+# not counted.
 set -euo pipefail
 : "${WORK:?the folder a case keeps its marks in}"
 echo "$*" >>"$WORK/calls"
@@ -26,14 +30,23 @@ sessions | machines)
 		rm "$WORK/no-$verb-once"
 		exit 1
 	fi
-	if [[ "$verb" == sessions ]]; then
-		echo read >>"$WORK/reads"
-		if [[ -e "$WORK/no-sessions-at" ]]; then
-			read_now=$(wc -l <"$WORK/reads")
-			fails_at=$(cat "$WORK/no-sessions-at")
-			if ((read_now == fails_at)); then
-				exit 1
-			fi
+	if [[ -e "$WORK/bare-$verb" ]]; then
+		echo '{"Ok":{}}'
+		exit 0
+	fi
+	echo read >>"$WORK/reads-$verb"
+	read_now=$(wc -l <"$WORK/reads-$verb")
+	if [[ -e "$WORK/bare-$verb-at" ]]; then
+		bare_at=$(cat "$WORK/bare-$verb-at")
+		if ((read_now == bare_at)); then
+			echo '{"Ok":{}}'
+			exit 0
+		fi
+	fi
+	if [[ -e "$WORK/no-$verb-at" ]]; then
+		fails_at=$(cat "$WORK/no-$verb-at")
+		if ((read_now == fails_at)); then
+			exit 1
 		fi
 	fi
 	cat "$WORK/$verb"
