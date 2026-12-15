@@ -306,6 +306,18 @@ pub fn reached(machine: &Value) -> bool {
     )
 }
 
+/// Whether the node says a machine runs: yes of one it reaches, no of
+/// one stopped on purpose or released, and nothing of one out of
+/// reach, which may be either.
+#[must_use]
+pub fn runs(machine: &Value) -> Option<bool> {
+    match machine["state"].as_str() {
+        Some("unreachable") => None,
+        Some("stopped" | "released") => Some(false),
+        _ => Some(true),
+    }
+}
+
 /// How many processors a machine has, 0 where its node says none.
 #[must_use]
 pub fn cores(machine: &Value) -> u64 {

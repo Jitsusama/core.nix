@@ -996,7 +996,7 @@ mod tests {
         assert_eq!(machines["held"], json!({"health": "good"}));
         assert_eq!(machines["hue"], json!("program"));
         // The same with fewer of them out of reach: one, then none.
-        let said = |back: &[&str]| {
+        let said = |back: &[&str], signs: &Signs| {
             let reached = |one: &&Value| {
                 let mut one = (*one).clone();
                 if back.iter().any(|name| one["name"] == *name) {
@@ -1008,7 +1008,7 @@ mod tests {
             let survey = Survey {
                 machines: machines.iter().collect(),
                 cells: &cells,
-                signs: &answered,
+                signs,
                 ..read.survey()
             };
             let machines = check(&place(&survey), "machines").clone();
@@ -1018,13 +1018,19 @@ mod tests {
             ]
         };
         assert_eq!(
-            [said(&["skiff"]), said(&["skiff", "dory"])],
+            [
+                said(&["skiff"], &answered),
+                said(&["skiff", "dory"], &answered),
+                said(&["skiff", "dory"], &UNREAD_SIGNS)
+            ],
             [
                 [json!("1 out of reach holds no cell"), json!("fine")],
+                [json!("all in reach"), json!("fine")],
                 [json!("all in reach"), json!("fine")]
             ],
             "one is said as one, and all in reach only where none is out of reach, \
-             each under the tick"
+             each under the tick; that well needs nothing of the cells' list, and is \
+             said before it answers"
         );
     }
 
