@@ -307,14 +307,15 @@ function comesUp(way, first) {
 // walk says, leaping each gap on the way. `hurried`, its seat moved under it, it neither thinks
 // nor crouches, and turns only to go back the way it came from `facing`.
 // Where the windows changed under it, it's first shoved clear, or grabs
-// an edge or falls (MarginCatFalls.js), and sets off from there. Null
-// where it's already there, to the screen's pixel.
+// an edge or falls (MarginCatFalls.js), and sets off from there; set against a corner,
+// from where it ends, once she's finished it (Falls.finishes). Null where it's already
+// there, to the screen's pixel.
 function walk(from, to, at) {
     if (there(from, to, at)) {
         return null;
     }
-    const now = closing(at);
-    return Ways.timed(onward(Ways.begun(now, from), to, now));
+    const way = Falls.finishes(closing(at), from);
+    return Ways.timed(onward(way, to, way.at));
 }
 
 // `at` with the row it stands on (`at.on`) taken out of its `cols` and
