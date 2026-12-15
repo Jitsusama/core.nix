@@ -64,8 +64,10 @@ export function carryJobs(
  * claim no lease (leases/heavy-calls.ts): any other command may hold a
  * lease by its kind, which refuses a carry whatever its label reads
  * as. A job is noted before its hand-off is answered, so its waits are
- * said again once its call is judged. It stays too on a wait for word
- * its job host runs, which is the mesh's own and claims no lease.
+ * said again once its call is judged. It stays too on a job its job
+ * host runs under a wait for word's kind, which claims no lease: a
+ * watch's word runs under that kind too, and the job workflow never
+ * says this of one.
  */
 export function waitsInPresence(
 	m: Pick<MeshState, "pi" | "waitingCalls">,
