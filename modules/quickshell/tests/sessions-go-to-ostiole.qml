@@ -184,16 +184,15 @@ ShellRoot {
     }
     // How long an ask of the one address is waited for, as the shell began with.
     property int asksFor: 0
-    // His keys as still and never used, as each step that uses them ends.
-    function keysStill() {
-        Sessions.keysInUse = false;
-        Sessions.keysTouch = { inUse: false, came: 0, went: 0 };
-    }
-    // The press standing laid as made five seconds ago, with a key of his
-    // come now, so no clock is waited on for the key to read as since it.
-    function keyedSince() {
-        Sessions.ostiolePress.at = Date.now() - 5000;
-        Sessions.keysInUse = true;
+    // Lays his keys: in use, a key of his come now and the press standing
+    // laid as made five seconds ago, so no clock is waited on for the key
+    // to read as since it; or still and never used, as such a step ends.
+    function keysLaid(inUse) {
+        if (inUse)
+            Sessions.ostiolePress.at = Date.now() - 5000;
+        Sessions.keysInUse = inUse;
+        if (!inUse)
+            Sessions.keysTouch = { inUse: false, came: 0, went: 0 };
     }
     // An ask the address kept back, held here while the rest are answered,
     // and how the shell shows a cell, kept while a step stands in for it.
@@ -239,16 +238,16 @@ ShellRoot {
         // His keys stayed where they were, so the focus tells nothing of
         // them: the press's own time does, and a second press renews it.
         { address: "LATELYSHOWN", path: "that cell, a key of his come since in the same window",
-            then: root.keyedSince,
-            clears: root.keysStill,
+            then: () => root.keysLaid(true),
+            clears: () => root.keysLaid(false),
             ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
                 && Report.said.includes("found LATELYSHOWN in the ostiole in window 50 and left "
                     + "it where it is, for his Go To: his keys or pointer were used since the "
                     + "press") },
         { address: "LATELYSHOWN", path: "that cell, pressed again after that key",
             twice: true,
-            then: root.keyedSince,
-            clears: root.keysStill,
+            then: () => root.keysLaid(true),
+            clears: () => root.keysLaid(false),
             ends: (raised, spawned) => raised.join() === "50" && spawned.length === 0 },
         // A road that threw would never let its cell go: one asked for
         // longer than its two asks can wait is asked afresh.
