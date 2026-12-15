@@ -2670,11 +2670,16 @@ works the same way everywhere.
   channel's notice is a mention where its words hold one of his names,
   in any case, @here, @channel or @everyone, a direct message where it
   names a group by its people, and otherwise a reply in a thread he
-  follows, unless he set the channel to tell him every message. A notice
-  from such a channel says a post and a reply in his thread alike, so the
+  follows, unless he set the channel to tell him every message. A
+  channel's notice says a post and a reply in his thread alike, so the
   program's daemon is asked which it was
-  (`notices.senders.<name>.posted`); a reply, or no answer within 3
-  seconds, is a thread's reply as any other. Only what's to him sounds,
+  (`notices.senders.<name>.posted`). In a channel he reads every
+  message of, a reply, or no answer within 3 seconds, is a thread's
+  reply as any other. In any other channel a post is one he was told
+  of for a reason its words don't show, as a group's handle, so it's to
+  him, and a reply or no answer leaves it the reply it read as ("A
+  post Slack told him of", under [Decisions][decisions]). Only what's
+  to him sounds,
   since only there may someone be stuck until he answers: a thread's
   reply is kept, counted and lies as a letter as one to him does, and
   makes no sound ("Of Slack, only what's to him knocks", under
@@ -3780,6 +3785,47 @@ as an exception with the reason.
 ## Decisions
 
 What each studio round settled, newest first, with the reason.
+
+- **A post Slack told him of in a channel he doesn't read every
+  message of knocks: Slack's daemon is asked which a notice was**
+  (2026-12-15, the next step under the same word of Joel's as the
+  entry below: "let's build it and iterate as we go along"). That
+  entry made every channel's notice that holds none of his names a
+  reply in a thread he follows, silent, and wrote down two mentions it
+  so loses: one by a group's handle the machine doesn't name, and one
+  past where Slack cut a long notice's words short. Slack sends a
+  notice from a channel he didn't set to every message for three
+  things only: a reply in a thread he follows, a mention, and a word he
+  asked to hear of. So a notice there that is one of the channel's own
+  posts, and no reply, was sent because it names him or holds his
+  word, whatever its words show. Slack's daemon, which already said
+  post or reply for the channels he reads every message of, is now
+  asked of these too. A habit changes, so plainly what moved: a post
+  in such a channel that holds none of his names knocks, where since
+  the entry below it lay silent; it knocked before that entry, so this
+  gives back the knock a group's handle or a cut mention lost. It lies
+  as a letter the moment it comes and knocks once the daemon answers,
+  within 3 seconds. A reply there stays a letter with no sound, and so
+  does any notice the daemon doesn't answer for, or whose channel it
+  hasn't named yet. It's better by this document's own terms because
+  the one test is whether someone is stuck until he answers, and a
+  post that named him is that. With it, what a conversation's next
+  notice does for one it takes the place of is mended: it stands for
+  an unread mention as well as an unread reply, from when that one
+  came and not from its own coming, so a busy channel's later posts
+  lay no letter anew once he's been in Slack's window; it does so
+  through being judged again while notices are held; and a notice
+  whose place was taken before the daemon answered for it is stood
+  for, or knocked for, by the one that took it. The journal says when
+  the daemon stops answering and when it answers again, each once.
+  Known wrong: a mention by a group's
+  handle, or past the cut, inside a thread's reply still goes quiet,
+  as does either in a channel he reads every message of; a channel he
+  set to every message in Slack that the machine doesn't list knocks
+  at each post, as it did before the entry below, until the machine
+  lists it; and a group's direct message under a title is still read
+  as a private channel's, since Slack's daemon knows a group by its
+  people.
 
 - **Of Slack, only what's to him knocks: a thread's reply lies as a
   letter and makes no sound** (2026-12-15, about 20:33Z, at Joel's word
