@@ -10,7 +10,8 @@ What `../ease.rs` keeps apart from itself for its length:
 
 - `screens.rs`: the last screens of the machines a carried session
   may go to, by what each last said of itself: one that hasn't said
-  its room lately and one being emptied each take none. Their cases go
+  its room lately, one being emptied, and one that says more than
+  seven tenths of its work disk used each take none. Their cases go
   through the whole look, so they are among `../ease.rs`'s and
   `tests/`'s.
 
