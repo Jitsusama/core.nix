@@ -1539,8 +1539,16 @@ Provider {
             return true;
         }
         const read = LookStands.readsWhole(one);
-        if (one.state === "waiting" || one.state === "quiet")
+        // Its file says he opened it, with when, so it's settled only at his
+        // own Return: a walk's Open opened it before him by no key of his, and
+        // what reads the file takes its settling as seen by him (B619F2B9,
+        // 2026-12-15). It stands as it was, his to open or clear.
+        const his = Sprouting.fromJoel(provider.launcher ?? null);
+        if ((one.state === "waiting" || one.state === "quiet") && his)
             settleLook(one, "opened", waitingSaid("openedHow", {}));
+        else if (!his)
+            console.info(`Now: look ${Presented.quoted(one.id)} was opened by a walk from outside`
+                + " the launcher and is left as it stood: no key of the person's opened it");
         // Read at its side, it goes whatever settling it came to.
         if (read)
             lookLeaves(one);
