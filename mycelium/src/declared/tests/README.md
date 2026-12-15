@@ -3,6 +3,10 @@
 Cases of `../../declared.rs` kept apart from its own `mod tests` for
 its length, each a module of it:
 
+- `basin.rs`: a cell names the basin it is one of, a name as a DNS
+  label is one, said again as it was declared; one in any other
+  shape, or past 63 characters, names none and spoils nothing else,
+  and a machine of no basin says nothing of one.
 - `fells.rs`: a machine declares the program that takes down a tree
   its cut made, beside the cut and the maker of a sprout's own folder;
   one that is no whole path is left out alone, and the rest stands.
