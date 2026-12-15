@@ -357,7 +357,7 @@ fn seconds_that_cannot_be_asked_say_rent_unread_and_why() {
         rent.unread && rent.uncounted.is_none(),
         "a history that couldn't be asked its seconds said rent read: {rent:?}"
     );
-    let why = "so none is said: no such column: seconds in SELECT COALESCE(SUM(seconds), 0)";
+    let why = "so none is said: no such column: seconds in SELECT hour, seconds FROM rent_seen";
     assert!(
         rent.notes.len() == 1 && rent.notes[0].contains(why),
         "rent unread for want of its seconds didn't say why in one note, by the count of \
