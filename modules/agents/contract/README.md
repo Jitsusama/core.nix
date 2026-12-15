@@ -549,12 +549,15 @@ The asks Cells answers, each on the daemon's socket:
   one listed closed because its cell fell past the cut is counted
   once. Of closed ones found as well as each other, the last live
   come first, then as the harness lists them.
-  It is answered on a thread of its own, so the next letter's search is
-  not held behind it, and one the loop has not answered in two seconds
-  is answered `{"error": {"code": "unanswered"}}`, its late answer
-  dropped. Typing changes no row, so a search wakes the loop as
-  nobody's doing and is answered before anything is made: it waits
-  for no making of the rows but one already under way.
+  It is answered on the thread that asks it, from what the daemon's
+  loop holds, read beside the loop while it makes: it waits for no
+  making of the rows, not one already under way, only for the loop to
+  weigh what it has just heard, which makes nothing. Typing changes no
+  row, so a search wakes no loop. One asked before the daemon holds
+  anything, as it starts, is answered `{"error": {"code":
+  "unanswered"}}` at once. Fifty rows is the most a search makes: at
+  161 cells those cost 3.2 ms, where one making of the rows costs 6 to
+  8 (a release build, 2026-12-15).
   A found cell is in none of Cells' rows unless it needs him, is
   starred or was lately with him, so nothing the watch says would tell
   that such a cell reads otherwise now. Cells' headline therefore says
@@ -569,8 +572,8 @@ The asks Cells answers, each on the daemon's socket:
   desk keeps and nothing heard tells. It moves for a thing heard that
   no found row says too, and for an ask of his that changed nothing,
   each of which costs one search answered as before. Each stamp is
-  later than the last, whatever the clock says. A search's own wake
-  moves none, or the shell's asking again would move it without end. A
+  later than the last, whatever the clock says. A search moves none,
+  waking no loop, or the shell's asking again would move it without end. A
   minute passing or the day turning with nothing heard does not move
   it, so it tells nothing of a standing that changes by the clock
   alone: an ask he put off needing him again, a job five minutes past
@@ -644,12 +647,20 @@ On a cell's page as the daemon makes it today:
   else the cell its presence says orchestrates it. `asked_by` is each
   node's reading of the words of a hold's booked start, from its own
   book, and no proof: a start that brings a cell back or carries it
-  says none, so the page then falls to its orchestrator; one worded so
+  says none. A cell the node's carries say left where it was started
+  (a carry of its session on its way, stuck, arrived or brought back)
+  is then started by nobody said, "…", never the orchestrator its
+  presence claims, which may be whoever carried it. KNOWN WRONG: the
+  node keeps a carry a day, and past it the page falls to the claimed
+  orchestrator again, which may be the wrong cell; the cure is the
+  node's, whose record of an arrival would keep who asked for the hold
+  it left. One worded so
   the node reads it as new work names whoever brought the cell back; and
   a node the start was neither asked of nor landed on says none, so the
-  figure can differ by machine. An address counts
-  only where it has an address's shape and is not the one the cell goes
-  by; one it lists after its own is not its own, so listing an address
+  figure can differ by machine. An address the node wrote counts
+  where it has the node's shape of one, letters and digits, thirty-two
+  at the most, and is not the one the cell goes by; what a presence
+  claims is held to twelve, as every address a session says is; one it lists after its own is not its own, so listing an address
   there un-says nobody. One no cell goes by, though cells list it, is
   said in capitals: the node books a starter by the address it went by
   as it asked and follows it no further, so a starter that has since
@@ -658,7 +669,7 @@ On a cell's page as the daemon makes it today:
   a `started_by` left out, null, empty or naming the cell itself: each
   is nothing said, and the page falls on. Any other `asked_by` the
   node says, and any other `started_by`, that nobody can be named
-  from, whatever its shape (an address past twelve letters, a number, a
+  from, whatever its shape (an address past thirty-two letters, a number, a
   record holding no address), never falls to the orchestrator: the
   node's own reader takes such a word as none, and here none would let
   the session's claim stand in for it. An unreadable `started_by`
@@ -908,10 +919,10 @@ network to know one by. It asks `{"ask": "named", "network": "<name>"}`
 on the daemon's socket, answered `{"network": "<name>", "place":
 "network/<name>"}` where the node says a network of that name, letter
 for letter, and `{"network": null}` where none does; the shell walks to
-the place or says there is none. It is answered by the loop on its next
-turn, on the road a search takes, so one not answered in two seconds is
-answered `{"network": "<name>", "error": {"code": "unanswered"}}`, its
-late answer dropped. Until this machine's node has answered the
+the place or says there is none. It is answered on the thread that
+asks it, on the road a search takes, so it waits for no making; one
+asked before the daemon holds anything is answered `{"network":
+"<name>", "error": {"code": "unanswered"}}` at once. Until this machine's node has answered the
 daemon's watch of its networks, as just after the daemon starts, the
 answer is `{"network": "<name>", "error": {"code": "unread"}}`: it
 can't be told yet, which is not that there is none. A node that never

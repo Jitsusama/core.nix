@@ -83,14 +83,15 @@
   something, a desk file that can't be read is set aside, whom he spoke to is read from
   the daemon's own answer and only where the node took it, a portal turning to a cell is
   with it once and one open as the daemon
-  starts isn't, and a search asked on the socket is answered from the loop's realm with
-  each found cell's row, by its name before what names it before what it works on, its
-  late answer dropped once its asker gave up, waking the loop as nobody's doing and
-  answered as the loop weighs what it heard, ahead of the making it owes, and at five
-  thousand cells costing under half of one making of the rows, Cells' headline saying
-  when something heard, or a star given or taken, last moved what it is made from,
-  each time later than the last, and not when a time came due or a search woke the
-  loop, a standing that changes by the clock alone moving a row of Cells instead,
+  starts isn't, and a search asked on the socket is answered from what the loop holds
+  with each found cell's row, by its name before what names it before what it works on,
+  on the thread that asks it, waking no loop and answered while the loop holds what it
+  reads to make, of what it last weighed, fifty rows at the most at home's size as at
+  thousands, and at five thousand cells costing under half of one making of the rows,
+  Cells' headline saying when something heard, or a star given or taken, last moved
+  what it is made from, each time later than the last, and not when a time came due
+  or the loop was woken with nothing heard, a standing that changes by the clock alone
+  moving a row of Cells instead,
   so a search that stands is asked again; and the top
   of the mycelium is eight rows
   however many cells there are, made as the contract writes them but for the parts
@@ -103,6 +104,8 @@
   and none for a cell the realm doesn't hold nor by another spelling of its address,
   twelve of the networks holding it listed and the rest folded to a place of their own,
   those it started listed likewise under a heading of their own, the most urgent first,
+  who started it said as the node reads it, an address of the node's own length whole
+  and a carried cell the node names no starter of by nobody,
   and a quest of no id's shape copied, stepped in to and reopened nowhere, its
   drawer leading with what he asked and its answer and naming one unread to read,
   which its row says first until he has, what it last chose peeked at from its

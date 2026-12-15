@@ -334,8 +334,8 @@ impl Inputs {
     /// at once, and a window, a file or an inbox that moved at once too.
     /// The loop's own weighing, the floor told of the making it lets
     /// run, here so that it's run as the loop runs it. The loop asks it
-    /// of the places (watching.rs's `weighed`), which answer their
-    /// searches with it. No function here that takes what was heard
+    /// of the places (watching.rs's `weighed`), holding the inputs to
+    /// be written for it alone. No function here that takes what was heard
     /// into the inputs is open to the binary (this, `heard_all`,
     /// `hear`, `hear_sessions`, `sessions_stand`,
     /// `keep_when_still`), so its loop has that one to call. The
