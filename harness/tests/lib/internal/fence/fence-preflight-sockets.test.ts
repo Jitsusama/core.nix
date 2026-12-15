@@ -8,7 +8,7 @@
 
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:net";
+import { connect, createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -41,6 +41,18 @@ describe("a socket the fence never lets through, tried outside the fence", () =>
 		await new Promise<void>((settle) => server.listen(socket, settle));
 	});
 
+	/**
+	 * Connects to the server and waits until it has let the connection
+	 * go. The server takes connections in the order they were made, so
+	 * one a probe made before this is counted by the time this settles.
+	 */
+	const knocked = () =>
+		new Promise<void>((settle, fail) => {
+			connect(socket)
+				.on("close", () => settle())
+				.on("error", fail);
+		});
+
 	afterEach(async () => {
 		await new Promise((settle) => server.close(settle));
 		rmSync(folder, { recursive: true, force: true });
@@ -71,9 +83,11 @@ describe("a socket the fence never lets through, tried outside the fence", () =>
 			said(servedOutside(socket, [socket])),
 			"a socket this account may write wasn't read as served",
 		).toBe(`connect ${socket} connected\n`);
-		// A turn of the loop, so a connection made would have been counted.
-		await new Promise((settle) => setTimeout(settle, 200));
-		expect(reached, "the check connected to a socket it must not").toBe(0);
+		await knocked();
+		expect(
+			reached,
+			"the check connected to a socket it must not, ahead of the test's own knock",
+		).toBe(1);
 	});
 
 	it("connects to any other, as it always did", async () => {
@@ -81,8 +95,11 @@ describe("a socket the fence never lets through, tried outside the fence", () =>
 			said(servedOutside(socket, [])),
 			"a socket served here wasn't connected to",
 		).toBe(`connect ${socket} connected\n`);
-		await new Promise((settle) => setTimeout(settle, 200));
-		expect(reached, "no connection reached the socket").toBe(1);
+		await knocked();
+		expect(
+			reached,
+			"the probe's connection didn't reach the socket ahead of the test's own knock",
+		).toBe(2);
 	});
 
 	it("says one this account may not write, or that isn't a socket, as a connect would", (context) => {

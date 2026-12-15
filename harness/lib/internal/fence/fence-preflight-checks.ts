@@ -411,11 +411,12 @@ function leavesOut(name: string, entries: readonly string[]): boolean {
  * outside, so a refusal inside is the fence's, not one the person meets
  * anyway; one where a connection is the act is read outside by its
  * file alone (`servedOutside`), and a broken fence then starts its
- * server's work once, the price of seeing it. Each is tried in one fenced run that first sees a socket the
- * fence lets through, and each probe says what it found, so a fence that
- * never ran fails rather than reading as every socket kept shut. A name
- * not served here can't be tried, so each is named rather than passed
- * over, and a machine serving none fails, having shown nothing.
+ * server's work once, the price of seeing it. Each is tried in one
+ * fenced run that first sees a socket the fence lets through, and each
+ * probe says what it found, so a fence that never ran fails rather than
+ * reading as every socket kept shut. A name not served here can't be
+ * tried, so each is named rather than passed over, and a machine
+ * serving none fails, having shown nothing.
  */
 async function socketsAbsent(context: PreflightContext): Promise<Verdict> {
 	const entries = existsSync(runtime()) ? readdirSync(runtime()) : [];
