@@ -29,6 +29,7 @@ mod outside;
 mod recorded;
 mod sprouted;
 mod unsaid;
+pub mod waited;
 
 pub use recorded::Recorded;
 

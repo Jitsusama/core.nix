@@ -2,8 +2,18 @@
 //! there to say on its line that a cell was asked for from outside,
 //! so whoever the wait is given to tell is the one place it is
 //! said which process asked, for which cell, and what it heard.
+//!
+//! Any program of his account can ask a waiting portal without
+//! end, so a show is told once a minute at most, those answered as
+//! opening apart from those let go, and the next like it says how
+//! many went untold meanwhile. A wait that ends says how many it
+//! never came to say.
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// How long after one show is told the next like it is.
+const EVERY: Duration = Duration::from_secs(60);
 
 /// What a wait did that is worth telling.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,7 +28,53 @@ pub enum Said {
         /// one that asks for the very cell waited for is; any other
         /// was let go, to ask elsewhere.
         opening: bool,
+        /// How many like it went untold since the last that was.
+        unsaid: u64,
     },
+    /// It ended with this many shows untold, each inside a minute
+    /// of one like it that it told.
+    Left(u64),
+}
+
+/// When a show answered as opening, and one let go, was each last
+/// told, and how many like it went untold since.
+#[derive(Debug, Default)]
+pub(super) struct Paced([(Option<Instant>, u64); 2]);
+
+impl Paced {
+    /// What is told of a show of `address` that `by` asked at `now`
+    /// and heard was `opening`, or didn't: the show, with how many
+    /// like it went untold since the last, or nothing, counted,
+    /// where one like it was told less than a minute before.
+    pub(super) fn show(
+        &mut self,
+        address: String,
+        by: Option<u32>,
+        opening: bool,
+        now: Instant,
+    ) -> Option<Said> {
+        let (last, untold) = &mut self.0[usize::from(opening)];
+        let inside = |last: Instant| now.saturating_duration_since(last) < EVERY;
+        if last.is_some_and(inside) {
+            *untold += 1;
+            return None;
+        }
+        *last = Some(now);
+        let unsaid = std::mem::take(untold);
+        Some(Said::Show {
+            address,
+            by,
+            opening,
+            unsaid,
+        })
+    }
+
+    /// What a wait that ends tells of the shows that went untold,
+    /// answered or let go: how many, where there are any.
+    pub(super) fn left(&self) -> Option<Said> {
+        let untold: u64 = self.0.iter().map(|(_, untold)| untold).sum();
+        (untold > 0).then_some(Said::Left(untold))
+    }
 }
 
 /// Whom a wait tells, from whichever thread heard the show.
@@ -63,13 +119,13 @@ mod tests {
     /// it is opening.
     fn shows(told: &Told) -> Vec<(String, bool)> {
         let told = told.lock().expect("what it told");
-        let show = |said: &Said| {
-            let Said::Show {
+        let show = |said: &Said| match said {
+            Said::Show {
                 address, opening, ..
-            } = said;
-            (address.clone(), *opening)
+            } => Some((address.clone(), *opening)),
+            Said::Left(_) => None,
         };
-        told.iter().map(show).collect()
+        told.iter().filter_map(show).collect()
     }
 
     #[test]
@@ -83,14 +139,15 @@ mod tests {
             address: "GATE01".to_owned(),
             by: Some(7),
             opening: true,
+            unsaid: 0,
         };
-        let asker = |said: &Said| {
-            let Said::Show { by, .. } = said;
-            *by
+        let mirror = Said::Show {
+            address: "MIRROR".to_owned(),
+            by: Some(7),
+            opening: false,
+            unsaid: 0,
         };
-        assert_eq!(told.first(), Some(&gate), "the cell it waits for");
-        let askers: Vec<_> = told.iter().map(asker).collect();
-        assert_eq!(askers, [Some(7), Some(7)], "who asked each");
+        assert_eq!(*told, [gate, mirror], "each with who asked");
     }
 
     // Any program of his account can ask a waiting portal without
@@ -119,6 +176,44 @@ mod tests {
         let last = shows(&told).pop();
         let reef = ("REEF02".to_owned(), false);
         assert_eq!(last, Some(reef), "one let go a minute on");
+    }
+
+    #[test]
+    fn the_next_show_told_says_how_many_like_it_went_untold() {
+        let (wait, told) = telling();
+        let began = Instant::now();
+        let after = |seconds| began + Duration::from_secs(seconds);
+        for second in [0, 1, 2, 60] {
+            asks(&wait, "GATE01", after(second));
+        }
+        asks(&wait, "MIRROR", after(60));
+        let counts = |told: &Told| -> Vec<u64> {
+            let told = told.lock().expect("what it told");
+            let count = |said: &Said| match said {
+                Said::Show { unsaid, .. } | Said::Left(unsaid) => *unsaid,
+            };
+            told.iter().map(count).collect()
+        };
+        // Two of the gate went untold; none of a cell let go did.
+        assert_eq!(counts(&told), [0, 2, 0], "how many each says");
+    }
+
+    #[test]
+    fn a_wait_that_ends_tells_how_many_shows_it_never_came_to_say() {
+        let (wait, told) = telling();
+        let now = Instant::now();
+        for address in ["GATE01", "GATE01", "MIRROR", "MIRROR", "REEF02"] {
+            asks(&wait, address, now);
+        }
+        wait.over();
+        let last = told.lock().expect("what it told").last().cloned();
+        assert_eq!(last, Some(Said::Left(3)), "what its end says");
+        // One that left nothing untold says nothing as it ends.
+        let (wait, told) = telling();
+        asks(&wait, "GATE01", now);
+        wait.over();
+        let told = told.lock().expect("what it told");
+        assert_eq!(told.len(), 1, "a wait with nothing untold: {told:?}");
     }
 
     #[test]

@@ -71,8 +71,9 @@ pub struct Wait(Arc<Mutex<Lasts>>, said::Tells);
 
 /// Whether a wait lasts, and for what.
 enum Lasts {
-    /// For the cell the line named, or whichever session comes.
-    For(Option<String>),
+    /// For the cell the line named, or whichever session comes,
+    /// with what it has told of the shows it answered.
+    For(Option<String>, said::Paced),
     Over,
 }
 
@@ -93,7 +94,7 @@ impl Wait {
         tells: impl Fn(Said) + Send + Sync + 'static,
     ) -> Self {
         let lasts = if waits {
-            Lasts::For(named.map(str::to_owned))
+            Lasts::For(named.map(str::to_owned), said::Paced::default())
         } else {
             Lasts::Over
         };
@@ -109,15 +110,15 @@ impl Wait {
     /// window's to answer.
     #[must_use]
     pub fn hears(&self, asked: Asked) -> Option<Asked> {
-        let lasts = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let Lasts::For(named) = &*lasts else {
+        let mut lasts = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let Lasts::For(named, paced) = &mut *lasts else {
             return Some(asked);
         };
         let Asked {
             address,
             by,
+            at,
             answer,
-            ..
         } = asked;
         let waited_for = |named: &String| named.eq_ignore_ascii_case(&address);
         let opening = named.as_ref().is_some_and(waited_for);
@@ -125,21 +126,27 @@ impl Wait {
             // A caller that has gone hears nothing.
             drop(answer.send(Ok(Came::Opening)));
         }
+        let told = paced.show(address, by, opening, at);
         // Its caller has its answer, or none, before anything is
         // told of it, and the next show is heard meanwhile.
         drop(answer);
         drop(lasts);
-        (self.1)(Said::Show {
-            address,
-            by,
-            opening,
-        });
+        if let Some(told) = told {
+            (self.1)(told);
+        }
         None
     }
 
-    /// Ends it: every show heard from here is its window's.
+    /// Ends it: every show heard from here is its window's. What
+    /// it answered and never told is told now, as one count.
     pub fn over(&self) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Lasts::Over;
+        let mut lasts = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let was = std::mem::replace(&mut *lasts, Lasts::Over);
+        drop(lasts);
+        let Lasts::For(_, paced) = was else { return };
+        if let Some(left) = paced.left() {
+            (self.1)(left);
+        }
     }
 }
 
