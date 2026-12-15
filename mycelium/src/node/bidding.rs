@@ -8,15 +8,20 @@
 //!
 //! One bid at another of the person's machines is kept as a link's end
 //! hands it over ([`heard`]), with the person and the instant that
-//! machine's node wrote.
+//! machine's node wrote; and each the node keeps is handed to its
+//! links to tell the machines they reach ([`kept_beside`]).
 
 mod heard;
 mod kept;
 
 pub(super) use kept::{Biddings, KIND};
 
+use std::path::Path;
+use std::sync::Arc;
+
 use super::asker::surface::Read;
 use super::{Shared, asker};
+use crate::link::starts as link;
 use crate::record::bidding::Bidding;
 use crate::store::Store;
 use crate::wire::{Bid, Reply, Response, Sprout};
@@ -51,6 +56,17 @@ const BID: Asks = Asks {
     one: "a bidding",
     ask: "a bid",
 };
+
+/// The biddings `realm`'s node keeps, in its own file beside
+/// `carries`, with every one that stands handed to `links`, the
+/// links the node keeps in its own process, as it starts and each
+/// time one is kept: so each link tells the other end what the
+/// person bid here.
+pub(super) fn kept_beside(carries: &Path, realm: &str, links: &link::Asks) -> Arc<Biddings> {
+    let (links, now) = (links.clone(), jiff::Timestamp::now());
+    let kept = Biddings::beside(carries, realm);
+    Arc::new(kept.telling(now, move |standing| links.biddings_told(standing)))
+}
 
 impl<S: Store> Shared<S> {
     /// Keeps what the person bids on a change as `asked` says it, and
