@@ -9,20 +9,20 @@ use crate::band::Band;
 use crate::clock::Tick;
 use crate::config::Source;
 use crate::decide::Fill;
-use crate::pool::pool;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 use std::{fs, io};
 
-/// The pool the folder `path` lies on. A path that isn't there, or is
-/// no folder, lies on none. One that can't be looked up is an error:
-/// a device that fails says so of its folders as readily as of its
-/// room, and nothing then says the folder has left its disk.
-fn lies_on(path: &Path) -> io::Result<Option<u64>> {
+/// The pool the folder `path` lies on, as `lookup` says it. A path
+/// that isn't there, or is no folder, lies on none. One that can't
+/// be looked up is an error: a device that fails says so of its
+/// folders as readily as of its room, and nothing then says the
+/// folder has left its disk.
+fn lies_on(path: &Path, lookup: impl Fn(&Path) -> io::Result<u64>) -> io::Result<Option<u64>> {
     let found = fs::metadata(path).and_then(|meta| {
         if meta.is_dir() {
-            pool(path).map(Some)
+            lookup(path).map(Some)
         } else {
             Ok(None)
         }
@@ -40,13 +40,13 @@ fn lies_on(path: &Path) -> io::Result<Option<u64>> {
     }
 }
 
-/// Whether the disk `device` may be the one mounted at `at` still. Not
-/// where that place answers as another disk now: the one held has
-/// gone from there, and held on, its row would say the other's room
-/// for as long as a folder under it failed to look up. A place that
-/// won't answer says nothing of it.
-fn still_at(at: &Path, device: u64) -> bool {
-    !pool(at).is_ok_and(|now| now != device)
+/// Whether the disk `device` may be the one mounted at `at` still,
+/// as `lookup` says that place now. Not where it answers as another
+/// disk: the one held has gone from there, and held on, its row
+/// would say the other's room for as long as a folder under it
+/// failed to look up. A place that won't answer says nothing of it.
+fn still_at(at: &Path, device: u64, lookup: impl Fn(&Path) -> io::Result<u64>) -> bool {
+    !lookup(at).is_ok_and(|now| now != device)
 }
 
 impl Watched {
@@ -117,16 +117,16 @@ impl Watched {
 }
 
 /// Where the filesystem holding `path`, the pool `device`, is mounted:
-/// the highest directory above it still on that pool, which is how a
-/// person knows the disk, so a Btrfs pool is named by its topmost mount
-/// rather than by whichever subvolume a source lies in. Failing that,
-/// `path` itself.
-fn mounted(path: &Path, device: u64) -> PathBuf {
+/// the highest directory above it still on that pool as `lookup`
+/// says each, which is how a person knows the disk, so a Btrfs pool
+/// is named by its topmost mount rather than by whichever subvolume
+/// a source lies in. Failing that, `path` itself.
+fn mounted(path: &Path, device: u64, lookup: impl Fn(&Path) -> io::Result<u64>) -> PathBuf {
     let Ok(mut top) = fs::canonicalize(path) else {
         return path.to_owned();
     };
     while let Some(above) = top.parent()
-        && pool(above).is_ok_and(|above| above == device)
+        && lookup(above).is_ok_and(|above| above == device)
     {
         top = above.to_owned();
     }
@@ -134,6 +134,30 @@ fn mounted(path: &Path, device: u64) -> PathBuf {
 }
 
 impl Guard {
+    /// The pool `path` lies on, as the step's thread looks it up
+    /// beside its first look of a folder: held as out for as long
+    /// as the look is, as that one and the step's measures are. A
+    /// look that won't answer holds the step where it is made, and
+    /// held as out by nothing, the heartbeat's thread stamped the
+    /// status of a guard that did nothing.
+    fn lies(&self, path: &Path) -> io::Result<u64> {
+        held_as_out(&self.beaten, (path, Asking::Place), || (self.lookup)(path))
+    }
+
+    /// Where the disk `device` a folder at `path` is first watched
+    /// on is mounted, and the pool that backs it, looked up as one
+    /// asking of that folder, held as out as its first look is:
+    /// the looks above it are of the same disk, and what backs it
+    /// is read through it.
+    fn first_watched(&self, path: &Path, device: u64) -> (PathBuf, Option<u64>) {
+        let looks = || {
+            let at = mounted(path, device, &*self.lookup);
+            Ok((at, crate::pool::backed_by(path)))
+        };
+        let looked = held_as_out(&self.beaten, (path, Asking::Place), looks);
+        looked.unwrap_or_else(|_| (path.to_owned(), None))
+    }
+
     /// Notes every filesystem a source or the store lies on, keeping what
     /// was seen of those already watched, and those whose folder can't
     /// be looked up at this step. A user daemon watches the store
@@ -163,7 +187,10 @@ impl Guard {
             // before it has measured any disk, and held as out by
             // nothing that guard read as at work, the disk above the
             // folder answering the heartbeat's thread all the while.
-            let looked = held_as_out(&self.beaten, (path, Asking::Place), || lies_on(path));
+            let lookup = &*self.lookup;
+            let looked = held_as_out(&self.beaten, (path, Asking::Place), || {
+                lies_on(path, lookup)
+            });
             // A folder that can't be looked up is held to lie where it
             // last did, so its disk stays watched with all that is
             // held of it, and the step's measure says what the disk
@@ -174,7 +201,7 @@ impl Guard {
                 Err(error) => {
                     let held = lay_on.get(path).copied().filter(|device| {
                         let disk = seen.get(device).or_else(|| self.watched.get(device));
-                        disk.is_some_and(|disk| still_at(&disk.path, *device))
+                        disk.is_some_and(|disk| still_at(&disk.path, *device, |at| self.lies(at)))
                     });
                     let Some(device) = held else { continue };
                     unfound
@@ -188,7 +215,7 @@ impl Guard {
                 continue;
             }
             let mut watched = self.watched.remove(&device).unwrap_or_else(|| {
-                let at = mounted(path, device);
+                let (at, backing) = self.first_watched(path, device);
                 let rest = self.emptied_before(tick, &at);
                 Watched {
                     path: at,
@@ -196,7 +223,7 @@ impl Guard {
                     fill: Fill::default(),
                     space: None,
                     rest,
-                    backing: crate::pool::backed_by(path),
+                    backing,
                     reach: None,
                     measured_since: false,
                     left: None,
@@ -251,6 +278,7 @@ mod tests {
     use std::io;
     use std::os::unix::fs::symlink;
     use std::path::{Path, PathBuf};
+    use std::sync::{Arc, Mutex};
 
     // Which lookups say a folder is gone and which that it couldn't be
     // looked up is the whole of what keeps a disk watched: gone, it
@@ -262,7 +290,7 @@ mod tests {
         fs::create_dir(at("folder")).unwrap();
         fs::write(at("file"), "").unwrap();
         symlink(at("loop"), at("loop")).unwrap();
-        let found = |name: &str| lies_on(&at(name)).map_err(|_| "unread");
+        let found = |name: &str| lies_on(&at(name), pool).map_err(|_| "unread");
         let here = pool(home.path()).unwrap();
         assert_eq!(
             ["folder", "gone", "file", "file/under", "loop"].map(found),
@@ -280,9 +308,9 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let here = pool(home.path()).unwrap();
         let held = [
-            still_at(home.path(), here),
-            still_at(home.path(), here.wrapping_add(1)),
-            still_at(&home.path().join("gone"), here),
+            still_at(home.path(), here, pool),
+            still_at(home.path(), here.wrapping_add(1), pool),
+            still_at(&home.path().join("gone"), here, pool),
         ];
         assert_eq!(
             held,
@@ -320,6 +348,66 @@ mod tests {
             (vec![here], 0),
             "a disk whose folder can't be looked up isn't held, or is held still under \
              a number its mount no longer answers to"
+        );
+    }
+
+    // Every look the step makes for the disk a folder lies on is
+    // made with the step held as out, as the first of a folder is:
+    // where a disk first watched is mounted, each folder above it
+    // asked in turn, and whether a disk whose folder fails its
+    // lookup is mounted where it was. Held as out by nothing, a
+    // look that didn't answer left the heartbeat's thread stamping
+    // the status of a guard that did nothing.
+    #[test]
+    fn every_look_for_a_folders_disk_is_made_with_the_step_held_as_out() {
+        let home = tempfile::tempdir().unwrap();
+        let scratch = home.path().join("scratch");
+        let mut guard = crate::daemon::tests::watching(home.path());
+        let real = fs::canonicalize(&scratch).unwrap();
+        let looks = Arc::new(Mutex::new(Vec::new()));
+        let (looked, beaten) = (Arc::clone(&looks), Arc::clone(&guard.beaten));
+        guard.lookup_with(Arc::new(move |path| {
+            let held = beaten.lock().unwrap().waits();
+            looked.lock().unwrap().push((path.to_owned(), held));
+            pool(path)
+        }));
+        let tick = Tick {
+            wall: 0.0,
+            monotonic: 0.0,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        guard.watch(&tick);
+        let first = std::mem::take(&mut *looks.lock().unwrap());
+        let mounted: Vec<PathBuf> = guard
+            .watched
+            .values()
+            .map(|disk| disk.path.clone())
+            .collect();
+        fs::remove_dir(&scratch).unwrap();
+        symlink(&scratch, &scratch).unwrap();
+        guard.watch(&tick);
+        let again = std::mem::take(&mut *looks.lock().unwrap());
+        let of_it = |path: &PathBuf| *path == scratch || real.starts_with(path);
+        let above = first.iter().filter(|(path, _)| of_it(path)).count();
+        let begun = first.first().is_some_and(|(path, _)| *path == scratch);
+        let unheld = |looks: &[(PathBuf, bool)]| looks.iter().filter(|(_, held)| !held).count();
+        let asked = |looks: &[(PathBuf, bool)]| -> Vec<PathBuf> {
+            looks.iter().map(|(path, _)| path.clone()).collect()
+        };
+        assert_eq!(
+            (begun, above == first.len(), above >= 2, unheld(&first)),
+            (true, true, true, 0),
+            "a disk first watched wasn't looked up at its folder first and then above \
+             it alone, or a look was made with the step held as out by nothing: \
+             {first:?}"
+        );
+        assert_eq!(
+            (asked(&again), unheld(&again), guard.watched.len()),
+            (mounted, 0, 1),
+            "a disk whose folder failed its lookup wasn't asked where it was mounted, \
+             and that alone, or was asked with the step held as out by nothing, or \
+             wasn't held"
         );
     }
 

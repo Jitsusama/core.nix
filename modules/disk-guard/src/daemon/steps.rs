@@ -48,7 +48,6 @@ impl Guard {
         let kept = kept(&memory_path, state, &config)?;
         let listing_path = state.join("garbage.json");
         let listing = listing_kept(&listing_path);
-        let answers_path = state.join("finished.json");
         let (uses, uses_kept) = uses_read(state);
         Ok(Guard {
             // Read before the config moves in.
@@ -62,8 +61,8 @@ impl Guard {
             memory_path,
             memory: kept.memory,
             journal: Journal::new(&state.join("journal.jsonl"), journal::LIMIT),
-            answers: answers_read(&answers_path),
-            answers_path,
+            answers: answers_read(&state.join("finished.json")),
+            answers_path: state.join("finished.json"),
             watched: BTreeMap::new(),
             last: None,
             failed: None,
@@ -121,6 +120,7 @@ impl Guard {
             min_free: None,
             freeze: None,
             measure: Arc::new(crate::sys::space),
+            lookup: Arc::new(crate::pool::pool),
             disks: None,
             stop: Box::new(|| false),
             writers: Writers::default(),
@@ -219,6 +219,13 @@ impl Guard {
     /// machine's own count whatever is handed here.
     pub fn measure_with(&mut self, measure: crate::filesystem::Measure) {
         self.measure = measure;
+    }
+
+    /// Looks up the pool a folder lies on with `lookup` where the
+    /// guard watches its disks: what a case hands a guard to see
+    /// each look it makes, and what it holds as out meanwhile.
+    pub fn lookup_with(&mut self, lookup: crate::pool::Lookup) {
+        self.lookup = lookup;
     }
 
     /// The guard's measure as its step makes it, held as out for as
