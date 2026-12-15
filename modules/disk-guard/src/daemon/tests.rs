@@ -310,18 +310,18 @@ pub(super) fn watching(home: &std::path::Path) -> super::Guard {
     super::Guard::new(crate::config::Config::parse(&config).unwrap(), &places).unwrap()
 }
 
-/// What a guard looks up, in order: each folder it asks the disk
-/// of, and whether the step was held as out as it asked.
 /// Who runs under `processes`, their files looked up as the
 /// machine has them and held as out in a guard of their own.
-pub(super) fn running(processes: &Path) -> super::runaways::Running {
-    super::runaways::Running {
+pub(super) fn running(processes: &Path) -> super::running::Running {
+    super::running::Running {
         processes: processes.to_owned(),
         lookup: Arc::new(crate::pool::pool),
         beaten: Arc::default(),
     }
 }
 
+/// What a guard looks up, in order: each folder it asks the disk
+/// of, and whether the step was held as out as it asked.
 pub(super) type Looks = Arc<Mutex<Vec<(PathBuf, bool)>>>;
 
 /// Has `guard` note each look it makes from here on, and answers

@@ -4,7 +4,7 @@
 use super::outage::{Told, lasted};
 use super::put_off::{Silences, Turn, forget, owed_since, turn_for};
 use super::quest_trees::{held_trees, pinned_trees, spent_trees};
-use super::status::{Asking, Beaten, held_as_out};
+use super::running::Running;
 use super::steps::save_memory;
 use super::unrecorded::{has_room, holds_on, taken_as_frozen};
 use super::{Guard, WRITING_WINDOW, Watched};
@@ -14,15 +14,12 @@ use crate::clock::Tick;
 use crate::config::Source;
 use crate::journal::{Journal, Line};
 use crate::pass::Outcome;
-use crate::pool::Lookup;
 use crate::state::{Memory, Owners};
 use crate::survey::named;
 use crate::writers;
 use crate::writers::{Frozen, Writers};
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 
 /// The least a writer must write, in bytes a second, to be what fills a
 /// disk once critically full: anything slower isn't worth stopping.
@@ -32,36 +29,6 @@ pub(super) const RUNAWAY: f64 = 1024.0 * 1024.0;
 /// again, in seconds: a freeze that keeps failing costs a journal line and
 /// a call to systemd a minute, rather than one at every five-second look.
 pub(super) const REFREEZE_AFTER: f64 = 60.0;
-
-/// Who runs, as a step reads them: where their processes are
-/// listed, and how the disk a file of theirs lies on is looked up
-/// and held as out (`Guard::running`).
-pub(super) struct Running {
-    pub(super) processes: PathBuf,
-    pub(super) lookup: Lookup,
-    pub(super) beaten: Arc<Mutex<Beaten>>,
-}
-
-impl Running {
-    /// The filesystems process `pid` has a file open on, by one walk of
-    /// its files: asked of each disk in turn, a writer was walked whole
-    /// once for every disk it has nothing open on. The walk is held
-    /// as out, as a lookup of the folder of its files: each file is
-    /// looked up where it lies, and one on a disk that won't answer
-    /// holds the step there, which held as out by nothing left the
-    /// heartbeat's thread stamping the status of a guard that did
-    /// nothing. Held once for the walk and not at each file, since a
-    /// writer has thousands open.
-    pub(super) fn open_on(&self, pid: u32) -> BTreeSet<u64> {
-        let files = self.processes.join(pid.to_string()).join("fd");
-        let walk = || {
-            let on = |file: fs::DirEntry| (self.lookup)(&file.path()).ok();
-            let open = fs::read_dir(&files)?.filter_map(Result::ok);
-            Ok(open.filter_map(on).collect())
-        };
-        held_as_out(&self.beaten, (&files, Asking::Place), walk).unwrap_or_default()
-    }
-}
 
 /// Journals what a freeze or a thaw did, or tells of a line refused and
 /// goes on: a full disk refuses the journal just when a writer is frozen,
@@ -380,15 +347,6 @@ impl Default for OwnScopes {
 }
 
 impl Guard {
-    /// Who runs, as this guard reads them.
-    pub(super) fn running(&self) -> Running {
-        Running {
-            processes: self.processes.clone(),
-            lookup: Arc::clone(&self.lookup),
-            beaten: Arc::clone(&self.beaten),
-        }
-    }
-
     /// Looks at the guard's own scopes for one frozen that nothing
     /// remembers, once a guard is first able to freeze, and again after a
     /// look that failed, telling of a failure once until its reason
@@ -499,23 +457,21 @@ impl Guard {
         // left out of critically full: the step's band is from before
         // that pass. A disk no step can measure is judged as it last
         // stood, so a writer filling one last known full is frozen.
-        let mut open = None;
-        let Some((path, band)) = self
-            .watched
-            .iter()
-            .filter(|(_, watched)| {
-                watched.band == Band::CriticallyFull
-                    && !watched.left_eased()
-                    && watched
-                        .rest
-                        .is_some_and(|rest| rest.band == Band::CriticallyFull)
-            })
-            .find(|(device, _)| {
-                let open = open.get_or_insert_with(|| running.open_on(writer.pid));
-                open.contains(device)
-            })
-            .map(|(_, watched)| (watched.path.clone(), watched.band))
-        else {
+        let full = |(_, watched): &(&u64, &Watched)| {
+            watched.band == Band::CriticallyFull
+                && !watched.left_eased()
+                && watched
+                    .rest
+                    .is_some_and(|rest| rest.band == Band::CriticallyFull)
+        };
+        let full: BTreeMap<_, _> = self.watched.iter().filter(full).collect();
+        if full.is_empty() {
+            return;
+        }
+        // Walked no further than its first file on such a disk.
+        let open = running.open_until(writer.pid, |device| full.contains_key(&device));
+        let mut held = full.iter().filter(|(device, _)| open.contains(device));
+        let Some((path, band)) = held.next().map(|(_, on)| (on.path.clone(), on.band)) else {
             return;
         };
         let pids = writers::descendants(&samples, writer.pid);

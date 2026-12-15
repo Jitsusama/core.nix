@@ -5768,6 +5768,40 @@ fn critically_full_with_nothing_left_the_runaway_writer_is_frozen_with_its_child
     );
 }
 
+// The freeze is what a full disk waits for: the walk of the
+// writer's files ends at the first on the disk full with nothing
+// left. Walked whole first, a file past that one, on a disk that
+// wouldn't answer, held the freeze off for as long as it didn't.
+#[test]
+fn a_runaway_is_frozen_at_the_first_of_its_files_on_the_full_disk() {
+    use std::sync::{Arc, Mutex};
+    let home = Home::new();
+    let manager = Manager::default();
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    home.writer(700, &app(uid()), 0);
+    let (proc, filling) = (home.root.join("proc"), home.root.join("filling"));
+    for more in ["700/fd/4", "700/fd/5"] {
+        crate::procs::link(&proc, more, filling.to_str().unwrap());
+    }
+    let looks: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
+    let (looked, files) = (Arc::clone(&looks), proc.join("700/fd"));
+    guard.lookup_with(Arc::new(move |path| {
+        if path.starts_with(&files) {
+            looked.lock().unwrap().push(path.to_owned());
+        }
+        disk_guard::pool::pool(path)
+    }));
+    running_away(&home, &mut guard, &app(uid()));
+    let looks = looks.lock().unwrap().len();
+    assert_eq!(
+        (manager.calls().len(), looks),
+        (1, 1),
+        "a runaway with three files open on the full disk wasn't frozen, or was \
+         only after more of its files than the first were looked up"
+    );
+}
+
 #[test]
 fn a_writer_with_nothing_open_on_the_disk_or_writing_slowly_is_left_alone() {
     let home = Home::new();
