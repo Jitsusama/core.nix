@@ -530,6 +530,20 @@ mod tests {
         assert_eq!(frame.get(0, 0).held, Held::Cluster("e\u{301}".into()));
     }
 
+    /// What a frame says words take is what writing them takes:
+    /// plain letters, wide ones, a mark that shares a square,
+    /// people a terminal may join as one, and a letter none draws.
+    #[test]
+    fn words_are_as_wide_as_writing_them_takes() {
+        let family = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}";
+        for words in ["plain", "日本語", "e\u{301}cole", family, "a\u{7}b", ""] {
+            let mut frame = Frame::new(40, 1);
+            let took = frame.write(0, 0, words, Style::default(), 40);
+            assert_eq!(Frame::wide(words), usize::from(took), "{words:?}");
+        }
+        assert_eq!(Frame::wide(family), 6, "three people of two squares each");
+    }
+
     #[test]
     fn a_style_is_set_from_nothing_each_time() {
         let mut frame = Frame::new(4, 1);
