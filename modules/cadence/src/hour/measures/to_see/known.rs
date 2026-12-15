@@ -145,8 +145,8 @@ fn main_read(core: &Path, now: i64) -> Result<Main, String> {
 /// `openedAt`, are the clock's and not the launcher's: a minute late at
 /// most while a session of his runs to tick it, and as late as the
 /// next session's first tick where none does, as across a restart. A
-/// look of those two kinds he pressed before a change reached him can
-/// so read as opened after it, and see it: a known wrong, left until
+/// look of those two kinds opened before a change reached him can so
+/// read as opened after it, and see it: a known wrong, left until
 /// the launcher's record of his presses is read. A look carried from
 /// another machine of his is a third kind: what carries it keeps its
 /// `openedAt` and not its `resolvedAt` (`ownRecord` in the harness's
@@ -221,15 +221,33 @@ fn kept(look: &Value, when: Option<(&'static str, i64)>, now: i64) -> Option<Ope
 
 /// A look passed over for naming an opener this cadence doesn't know
 /// ([`opener_unknown`]), which would else have been one he opened.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Passed {
     /// Which look it is: its id, whole, as its file says it.
     pub look: String,
     /// The address of the session that laid it.
     pub by: String,
-    /// The opener it names, as its file says it; none where the field
-    /// holds no word, as a null does.
-    pub opener: Option<String>,
+    /// What its file holds where the opener is named, whole: a name
+    /// this cadence doesn't know, or what is no name at all, as a
+    /// null, a number or a record is.
+    pub opener: Value,
+}
+
+/// An `opener` as a line for a person or the hour's journal may say
+/// it: a name as one short word ([`pieces::short`]), since the file is
+/// any session's to write, and what is no name by its kind, so a
+/// harness that came to name openers by a record isn't said as one
+/// that named none.
+fn opener_said(opener: &Value) -> String {
+    match opener {
+        Value::Null => "no name".to_owned(),
+        Value::String(name) if name.is_empty() => "an empty name".to_owned(),
+        Value::String(name) => pieces::short(name),
+        Value::Bool(_) => "a yes or no, not a name".to_owned(),
+        Value::Number(_) => "a number, not a name".to_owned(),
+        Value::Array(_) => "a list, not a name".to_owned(),
+        Value::Object(_) => "a record, not a name".to_owned(),
+    }
 }
 
 /// What is said of the looks `passed` over in the folder at `list`, to
@@ -237,21 +255,29 @@ pub struct Passed {
 /// The count alone wouldn't say what to do about it: every look
 /// naming one opener means a harness that names openers another way,
 /// which is cadence's to learn, and one odd file is a session's to be
-/// asked of. So the first is named, by its id and session and the
-/// opener it names, each as one short word ([`pieces::short`]) since
-/// the file is any session's to write; a script is given each whole.
+/// asked of. So the opener the most of them name is said
+/// ([`opener_said`]) with how many name it, and the first of those by
+/// its id and session, each as one short word ([`pieces::short`]): one
+/// odd file among many can then neither hide what the rest name nor
+/// be taken for them. Of openers as many looks name, the one said is
+/// the first by how its file holds it, so the line is the same from
+/// hour to hour; a script is given each look whole.
 #[must_use]
 pub fn passed_over(list: &Path, passed: &[Passed]) -> Option<String> {
-    let first = passed.iter().min()?;
-    let opener = first
-        .opener
-        .as_deref()
-        .map_or_else(|| "no name".to_owned(), pieces::short);
+    let mut naming: BTreeMap<String, Vec<&Passed>> = BTreeMap::new();
+    for one in passed {
+        naming.entry(one.opener.to_string()).or_default().push(one);
+    }
+    // The last of the most named is given, so they are read backwards.
+    let most = naming.values().rev().max_by_key(|looks| looks.len())?;
+    let first = most.iter().min_by_key(|one| (&one.look, &one.by))?;
     Some(format!(
         "looks at {} that name an opener this cadence doesn't know, and so see no \
-         landing: {}, the first {} of {}, opened by {opener}",
+         landing: {}, {} of them opened by {}, the first of those {} of {}",
         list.display(),
         passed.len(),
+        most.len(),
+        opener_said(&first.opener),
         pieces::short(&first.look),
         pieces::short(&first.by),
     ))
@@ -267,7 +293,9 @@ pub fn passed_over(list: &Path, passed: &[Passed]) -> Option<String> {
 /// doesn't know ([`opener_unknown`]): one cleared, never opened or
 /// from before the days read saw no landing whoever it names, so it
 /// is none of them, or one would stay said on a file that changes
-/// nothing.
+/// nothing. Those passed over are in the order of their ids, then
+/// their sessions, and not the folder's, which no two reads need give
+/// alike.
 fn opened(texts: &[String], sessions: &BTreeSet<&str>, now: i64) -> (Vec<Opened>, Vec<Passed>) {
     let looks: Vec<Value> = texts
         .iter()
@@ -277,19 +305,19 @@ fn opened(texts: &[String], sessions: &BTreeSet<&str>, now: i64) -> (Vec<Opened>
             by.is_some_and(|by| sessions.contains(by))
         })
         .collect();
-    let passed = looks
+    let mut passed: Vec<Passed> = looks
         .iter()
         .filter(|look| opener_unknown(look))
         .filter_map(|look| {
             let would = kept(look, shown_at(look), now)?;
-            let opener = look.get("openedBy").and_then(Value::as_str);
             Some(Passed {
                 look: would.look,
                 by: would.by,
-                opener: opener.map(str::to_owned),
+                opener: look.get("openedBy").cloned().unwrap_or_default(),
             })
         })
         .collect();
+    passed.sort_by(|one, other| (&one.look, &one.by).cmp(&(&other.look, &other.by)));
     let opened = looks
         .iter()
         .filter_map(|look| kept(look, opened_at(look), now))
@@ -298,8 +326,7 @@ fn opened(texts: &[String], sessions: &BTreeSet<&str>, now: i64) -> (Vec<Opened>
 }
 
 /// The folder of looks under `state_home`, as the harness keeps it.
-#[must_use]
-pub fn looks_at(state_home: &Path) -> PathBuf {
+fn looks_at(state_home: &Path) -> PathBuf {
     state_home.join("pi/agentic-harness.pi/looks")
 }
 

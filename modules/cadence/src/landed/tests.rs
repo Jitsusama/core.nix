@@ -287,15 +287,15 @@ fn a_run_a_look_ended_is_in_no_row_and_its_landing_is_said_under_them() {
         "OTHER1          1  1 landing 70 min ago (core.nix#3)",
         "",
         "core.nix#2 by GATE01 is read as seen, so that session's run is counted from \
-         after it: it reached this machine 1 h ago and the look named a was opened in \
-         the launcher 5 m after",
+         after it: it reached this machine 1 h ago and the look named a was marked as \
+         opened in the launcher 5 m after",
     ];
     assert_eq!(
         told(&landed, &read),
         alike(&lines),
         "a session whose newest quiet landing he has seen still had a row, or the \
          landing that ended its run wasn't said under the rows, to him, with how long \
-         ago it reached this machine, the look opened in the launcher and how long \
+         ago it reached this machine, the look marked opened in the launcher and how long \
          after, and that the card reads named work apart"
     );
     let json = Answer::of(&landed, &read, NOON).json();
@@ -335,7 +335,7 @@ fn a_run_a_look_ended_is_in_no_row_and_its_landing_is_said_under_them() {
             && none_left.contains("\n\nnone of them gave you something to see\n\ncore.nix#")
             && none_left.contains("core.nix#3 by OTHER1 is read as seen")
             && none_left.contains(
-                "machine 1 m ago and the look named a was opened in the launcher 30 s after"
+                "1 m ago and the look named a was marked as opened in the launcher 30 s after"
             )
             && none_left.ends_with(&format!("after\n{NAMED_APART}\n")),
         "a day whose every run a look ended drew a table of none, didn't say each \
@@ -445,22 +445,26 @@ fn what_the_machine_didnt_read_is_said_above_the_rows_it_changes_the_reading_of(
     // Looks that read and were passed over are said after it, the
     // first named short, and given to a script as records, apart from
     // what didn't read.
-    let passed = |look: &str, opener: Option<&str>| Passed {
+    let passed = |look: &str, opener: Value| Passed {
         look: look.to_owned(),
         by: "GATE01".to_owned(),
-        opener: opener.map(str::to_owned),
+        opener,
     };
     read.looks = "/looks".into();
-    read.passed = vec![passed("c", None), passed("b\nb", Some("a press"))];
+    read.passed = vec![
+        passed("b\nb", json!("a press")),
+        passed("c", json!({"kind": "press"})),
+    ];
     let said = told(&landed, &read);
     assert!(
         said.contains(
             "its own words\nlooks at /looks that name an opener this cadence doesn't know, \
-             and so see no landing: 2, the first b?b of GATE01, opened by a?press\n\nnone of"
+             and so see no landing: 2, 1 of them opened by a?press, the first of those \
+             b?b of GATE01\n\nnone of"
         ),
         "the looks passed over weren't said above the rows, after what didn't read, \
-         with how many and the first by its id, its session and its opener, each as \
-         one short word: {said}"
+         with how many, the opener the most name and the first of those by its id \
+         and its session, each as one short word: {said}"
     );
     let json = Answer::of(&landed, &read, NOON).json();
     assert_eq!(
@@ -469,12 +473,13 @@ fn what_the_machine_didnt_read_is_said_above_the_rows_it_changes_the_reading_of(
             json["unread"].as_array().map(Vec::len)
         ),
         (
-            &json!([{"look": "c", "by": "GATE01", "opener": null},
-                {"look": "b\nb", "by": "GATE01", "opener": "a press"}]),
+            &json!([{"look": "b\nb", "by": "GATE01", "opener": "a press"},
+                {"look": "c", "by": "GATE01", "opener": {"kind": "press"}}]),
             Some(1)
         ),
-        "the JSON form didn't give each look passed over as a record, whole, or said \
-         them among the sources that didn't read"
+        "the JSON form didn't give each look passed over as a record, whole, with \
+         what its file holds as the opener though that is no name, or said them \
+         among the sources that didn't read"
     );
     read.passed.clear();
     // In a room of forty cells each entry wraps at whole words, its
@@ -488,7 +493,8 @@ fn what_the_machine_didnt_read_is_said_above_the_rows_it_changes_the_reading_of(
                 "core.nix#2 by GATE01 is read as seen, so\n  that session's run is counted from\n"
             )
             && under.contains(
-                "\n  the launcher 5 m after\nevery session is read alike here; on the\n  card "
+                "\n  opened in the launcher 5 m after\n\
+                 every session is read alike here; on the\n  card "
             )
             && narrow.contains("\n\na journal wasn't read, so no landing is\n  read as seen\n\n"),
         "a line under or above the rows ran past the room, wasn't wrapped at whole \

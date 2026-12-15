@@ -137,9 +137,16 @@ impl Opened {
     /// that a key of his opened it: the launcher settles a look so at
     /// his press and at an Open walked to from outside it alike
     /// (`lookSeenOpened` in modules/quickshell/launcher/Now.qml), and a
-    /// walk is any program of his to ask. So it is said as opened in
-    /// the launcher, never as his press, until the launcher's record
-    /// of his presses is read.
+    /// walk is any program of his to ask. So it is said as marked
+    /// opened in the launcher, never as his press, until the
+    /// launcher's record of his presses is read.
+    ///
+    /// It is the file's word and no more. What writes that time is
+    /// the to-do daemon, for whatever asks its socket to settle a look
+    /// as opened (`settle_look` in modules/to-do); the launcher is the
+    /// one thing in this tree that asks, and a session that asked the
+    /// same, or wrote the file itself, would read alike. So it tells
+    /// which look is said and how, and nothing is to be decided by it.
     #[must_use]
     pub fn in_launcher(&self) -> bool {
         self.state == "opened" && self.field == "resolvedAt"
@@ -214,16 +221,20 @@ impl Known {
     /// machine, the first the launcher dated, or the first of any
     /// where it dated none. None where it hasn't reached it, or he
     /// opened none after it did. The launcher's time is the surer of
-    /// the two kinds ([`Opened::in_launcher`]), so a landing is said
-    /// as resting on a clock's stamp only where no look the launcher
-    /// dated shows it too.
+    /// the two kinds ([`Opened::in_launcher`]) against a clock that
+    /// runs late, so a landing is said as resting on a clock's stamp
+    /// only where no look the launcher dated shows it too. It is no
+    /// surer against a session, which can write either kind: each look
+    /// that shows the landing makes it seen by itself, so which is
+    /// said changes no count. Two alike in kind and time are told by
+    /// their ids, so the one said doesn't turn on the folder's order.
     #[must_use]
     pub fn seen_by(&self, by: &str, change: &str) -> Option<&Opened> {
         let on = self.reached.get(change)?;
         self.opened
             .iter()
             .filter(|look| look.by == by && look.at >= *on)
-            .min_by_key(|look| (!look.in_launcher(), look.at))
+            .min_by_key(|look| (!look.in_launcher(), look.at, look.look.as_str()))
     }
 
     /// Whether Joel has seen the `change` that `by` landed

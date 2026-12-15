@@ -214,20 +214,24 @@ holding a space, as one broken across two lines does, is counted too.
   ends the run and is in no piece of it; the quiet mends after it are a piece in a row, not
   part of it. A run ends too at the newest landing he has seen: it had reached his machine,
   what it moved in the harness's folder by his install's move and the rest by a system
-  update, and after that he opened, on his own screen, a look its session laid. The look is
+  update, and after that a look its session laid was opened on his own screen, which is
+  read as his opening it. The look is
   one that stands opened, or that left his list by his opening it, or by his answering it
   where its file says when he opened it, on this machine or carried from another of his. One
   cleared, expired or taken back is none, nor is one opened by word from away, nor one
   answered with no time of his opening it, as a pick sent from away is and a pick made on
   his screen before his opening it was stamped can be. A look that names who opened it in
-  any other way is none either, and the hour's journal says how many it passed over that
-  would else have been one he opened, and the first by its id, its session and the opener
-  it names. A
+  any other way is none either, and the hour's journal and `cadence landed` say how many
+  were passed over that would else have been one he opened, the opener the most of them
+  name, and the first of those by its id and its session. A
   look that waits on his answer, opened in the launcher, says when the launcher opened it,
   and is read by that on the machine it was opened on. That is the launcher's time and no
   proof of a key of his: the launcher writes it at his press and at an Open a program
-  walked it to alike, so a landing read as seen by it is said as opened in the launcher,
-  never as opened by him, until the launcher's record of his presses is read. A look that
+  walked it to alike, so a landing read as seen by it is said as marked opened in the
+  launcher, never as opened by him, until the launcher's record of his presses is read.
+  The mark is the look's file's and no more: the to-do daemon dates a look so for whatever
+  asks it, and any session can write the file, so nothing rests on it but which look is
+  said. A look that
   only shows is read by the launcher's time
   too, until a session's clock resolves it and writes its own time over it, so its
   time can move later between two hours. Any other look's time is a session's clock's and
@@ -244,7 +248,8 @@ holding a space, as one broken across two lines does, is counted too.
   towards counting. The landing that ends a run by his having seen it is said in the hour's
   journal, with when it reached his machine and which look saw it. The
   card names the runs past the rule, and `cadence landed` lists every run, saying above
-  them which of the machine's own records it couldn't read, and under them each landing a
+  them which of the machine's own records it couldn't read and the looks it passed over,
+  and under them each landing a
   session's run is counted from by his having seen it; what that session landed after it
   is a row still. It is told of no named work, so it reads every session
   by pieces and looks, as an hour run by hand does, and says so under any run or seen

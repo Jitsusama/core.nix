@@ -407,13 +407,48 @@ fn a_seen_landing_is_given_by_the_look_the_launcher_dated_and_said_by_whose_time
         "a landing shown by a look the launcher dated was given by an earlier one a \
          session's clock stamped, or one with no such look wasn't given by the first"
     );
-    // One the launcher dated before the landing reached him shows
-    // nothing, so the clock-stamped look after it is still the one.
+    // One the launcher dated before the newest landing reached him
+    // shows nothing of it, so the clock-stamped look after it is still
+    // the one. It was dated as the older landing reached him, and that
+    // one it shows.
     both.opened[1].at = at(2);
+    let shown = |change: &str| {
+        let look = both.seen_by("WRITER1", change);
+        look.map(|look| look.look.as_str())
+    };
     assert_eq!(
-        surer(&both),
-        Some(("a".to_owned(), false)),
-        "a look the launcher dated before a landing reached him was taken to show it"
+        [shown("core.nix#2"), shown("core.nix#1")],
+        [Some("a"), Some("b")],
+        "a look the launcher dated before a landing reached him was taken to show it, \
+         or one dated as a landing reached him wasn't"
+    );
+}
+
+#[test]
+fn of_looks_alike_in_kind_the_earliest_is_the_one_given_and_of_those_the_first_by_id() {
+    // A change that reached him two hours after ten, and three looks
+    // of its session's opened after, of one kind, the latest listed
+    // first and the two earliest dated alike.
+    let known = reached(Some(2), None, "WRITER1", 5);
+    let at = |hours: i64| TEN / 1000 + hours * 3600;
+    let given = |field: &'static str| {
+        let mut known = known.clone();
+        known.opened[0].field = field;
+        for (look, hours) in [("c", 4), ("b", 4)] {
+            known.opened.push(Opened {
+                at: at(hours),
+                look: look.to_owned(),
+                ..known.opened[0].clone()
+            });
+        }
+        let look = known.seen_by("WRITER1", "core.nix#1");
+        look.map(|look| look.look.clone())
+    };
+    assert_eq!(
+        [given("resolvedAt"), given("openedAt")],
+        [Some("b".to_owned()), Some("b".to_owned())],
+        "of looks dated by one kind of time, the one given wasn't the earliest, or of \
+         two dated alike it was whichever the folder listed first"
     );
 }
 

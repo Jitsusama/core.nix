@@ -6,6 +6,8 @@
 use std::fs;
 use std::path::PathBuf;
 
+use serde_json::json;
+
 use super::super::tests::{TEN, landing, unsaid};
 use super::*;
 use crate::axes::landings::mirror::tests::{git, git_dated, look};
@@ -186,6 +188,11 @@ fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when()
         a_look("WRITER1", &format!(r#"{stands},"openedBy":"word""#)),
         a_look("WRITER1", &format!(r#"{stands},"openedBy":"him""#)),
         a_look("WRITER1", &format!(r#"{stands},"openedBy":null"#)),
+        a_look("WRITER1", &format!(r#"{stands},"openedBy":"""#)),
+        a_look(
+            "WRITER1",
+            &format!(r#"{stands},"openedBy":{{"kind":"press"}}"#),
+        ),
         a_look("OTHER01", &format!(r#"{stands},"openedBy":"him""#)),
         // Ones that would be none whoever they name: cleared, never
         // opened, and opened before the days read.
@@ -204,20 +211,26 @@ fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when()
     ];
     let sessions = BTreeSet::from(["WRITER1"]);
     let one = vec![stood("WRITER1", ten(0), "openedAt")];
-    let passed = |opener: Option<&str>| Passed {
+    let passed = |opener: Value| Passed {
         look: "a".to_owned(),
         by: "WRITER1".to_owned(),
-        opener: opener.map(str::to_owned),
+        opener,
     };
+    let over = vec![
+        passed(json!("him")),
+        passed(Value::Null),
+        passed(json!("")),
+        passed(json!({"kind": "press"})),
+    ];
     assert_eq!(
         opened(&texts, &sessions, ten(1)),
-        (one, vec![passed(Some("him")), passed(None)]),
+        (one, over),
         "only the look he opened himself, of a session asked of, that stands opened \
          with a time that reads, an id and no word of who opened it, is one; or the \
          looks of that session passed over for an opener other than the word from \
-         away, a null among them, weren't each given with the opener it names, or \
-         another session's was, or one that was cleared, never opened or opened \
-         before the days read"
+         away, a null, an empty name and a record among them, weren't each given \
+         with what its file holds as the opener, whole, or another session's was, \
+         or one that was cleared, never opened or opened before the days read"
     );
     // A look's file is any session's to write, and its id is said in
     // the hour's journal.
@@ -258,7 +271,7 @@ fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when()
             within(ten(0) + READ + SLACK),
             within(ten(0) + READ + SLACK + 1),
         ],
-        [(1, 2), (0, 0), (1, 2), (0, 0)],
+        [(1, 4), (0, 0), (1, 4), (0, 0)],
         "a look dated ahead of the hour was his, or one from before the days read was, \
          or one of either naming an opener unknown was counted as passed over"
     );
@@ -277,8 +290,8 @@ fn stood(by: &str, at: i64, field: &'static str) -> Opened {
 }
 
 #[test]
-fn a_look_that_stands_opened_is_read_by_his_press_where_the_launcher_wrote_one() {
-    let pressed = |at: &str| format!(r#","resolvedAt":"2026-12-06T{at}:00.000Z""#);
+fn a_look_that_stands_opened_is_read_by_the_launchers_time_where_it_wrote_one() {
+    let dated = |at: &str| format!(r#","resolvedAt":"2026-12-06T{at}:00.000Z""#);
     let stamped = |at: &str| format!(r#","openedAt":"2026-12-06T{at}:00.000Z""#);
     let stands = |more: &str| {
         let more = format!(r#","state":"opened","how":"opened"{more}"#);
@@ -293,14 +306,15 @@ fn a_look_that_stands_opened_is_read_by_his_press_where_the_launcher_wrote_one()
     assert_eq!(
         [
             // Opened in the launcher, and not yet stamped by a session.
-            read(pressed("10:00")),
+            read(dated("10:00")),
             // The same, a session's clock having stamped it later.
-            read(pressed("10:00") + &stamped("11:00")),
-            // Opened by a session, which stamps it and writes no press.
+            read(dated("10:00") + &stamped("11:00")),
+            // Opened by a session, which stamps it and writes no
+            // time of the launcher's.
             read(stamped("11:00")),
-            read(stamped("10:00") + &pressed("11:00")),
-            read(pressed("10:00") + &stamped("10:00")),
-            read(pressed("ten") + &stamped("11:00")),
+            read(stamped("10:00") + &dated("11:00")),
+            read(dated("10:00") + &stamped("10:00")),
+            read(dated("ten") + &stamped("11:00")),
         ],
         [
             Some(("resolvedAt", ten(0), true)),
@@ -652,14 +666,108 @@ fn a_machine_that_reads_nothing_knows_nothing_and_says_no_piece_seen() {
             1,
             vec![&format!(
                 "looks at {} that name an opener this cadence doesn't know, and so see \
-                 no landing: 1, the first b of WRITER1, opened by press",
+                 no landing: 1, 1 of them opened by press, the first of those b of WRITER1",
                 looks.display()
             )],
             said.len() - 1
         ),
         "a look naming an opener this cadence doesn't know saw a landing, or wasn't \
-         said, once, with what the hour says it didn't read and apart from it, by its \
-         id, its session and the opener it names"
+         said, once, with what the hour says it didn't read and apart from it, by the \
+         opener it names, its id and its session"
+    );
+}
+
+#[test]
+fn the_looks_passed_over_are_said_by_the_opener_the_most_of_them_name() {
+    let passed = |look: &str, by: &str, opener: Value| Passed {
+        look: look.to_owned(),
+        by: by.to_owned(),
+        opener,
+    };
+    let said = |passed: &[Passed]| {
+        let said = passed_over(Path::new("/looks"), passed).unwrap_or_default();
+        said.rsplit("see no landing: ").next().map(str::to_owned)
+    };
+    // One odd file whose id comes first, among looks a later harness
+    // wrote another way: the odd one neither hides what they name nor
+    // is taken for them, and the first of them is the first by its id.
+    let odd = passed("0", "FORGER1", json!("x"));
+    let later = |look: &str| passed(look, "GATE\n01", json!("press"));
+    assert_eq!(
+        said(&[odd.clone(), later("c"), later("b")]).as_deref(),
+        Some("3, 2 of them opened by press, the first of those b of GATE?01"),
+        "the looks passed over weren't said by the opener the most of them name with \
+         how many name it, or the first of those wasn't the first by its id, or its \
+         session wasn't said as one short word"
+    );
+    // Openers as many name: the one said doesn't turn on their order.
+    for looks in [[later("b"), odd.clone()], [odd.clone(), later("b")]] {
+        assert_eq!(
+            said(&looks).as_deref(),
+            Some("2, 1 of them opened by press, the first of those b of GATE?01"),
+            "of two openers as many looks name, the one said turned on the folder's order"
+        );
+    }
+    assert_eq!(
+        passed_over(Path::new("/looks"), &[]),
+        None,
+        "with no look passed over something was said of them"
+    );
+}
+
+#[test]
+fn the_looks_passed_over_are_in_the_order_of_their_ids_whatever_the_folders() {
+    let named = |id: &str, by: &str| {
+        format!(
+            r#"{{"id":"{id}","address":"{by}","state":"opened","openedBy":"press",
+                "openedAt":"2026-12-06T10:00:00.000Z"}}"#
+        )
+    };
+    let texts = [
+        named("c", "GATE01"),
+        named("b", "WRITER1"),
+        named("b", "GATE01"),
+    ];
+    let sessions = BTreeSet::from(["WRITER1", "GATE01"]);
+    let (_, passed) = opened(&texts, &sessions, ten(1));
+    let order: Vec<(&str, &str)> = passed
+        .iter()
+        .map(|one| (one.look.as_str(), one.by.as_str()))
+        .collect();
+    assert_eq!(
+        order,
+        [("b", "GATE01"), ("b", "WRITER1"), ("c", "GATE01")],
+        "the looks passed over were given in the folder's order, which no two reads \
+         need give alike, and not by their ids and then their sessions"
+    );
+}
+
+#[test]
+fn an_opener_that_is_no_name_is_said_by_its_kind_and_never_as_nothing() {
+    // A record is what a later harness would likeliest write.
+    let kinds = [
+        Value::Null,
+        json!(""),
+        json!("a press"),
+        json!(true),
+        json!(7),
+        json!(["press"]),
+        json!({"kind": "press"}),
+    ];
+    let each: Vec<String> = kinds.iter().map(opener_said).collect();
+    assert_eq!(
+        each,
+        [
+            "no name",
+            "an empty name",
+            "a?press",
+            "a yes or no, not a name",
+            "a number, not a name",
+            "a list, not a name",
+            "a record, not a name",
+        ],
+        "an opener that is no name wasn't said by its kind, or an empty one was said \
+         as nothing, or a name wasn't said as one short word"
     );
 }
 
