@@ -29,8 +29,8 @@ fn named_in(bytes: usize) -> String {
     format!("{{\"commit\":\"{COMMIT}\"{spaces}}}\n")
 }
 
-/// A link's line as its reader reads one: an untagged enum, which
-/// holds the line whole before it reads it.
+/// A line shaped as a link's reader reads one: an untagged enum,
+/// which holds the line whole before it reads it.
 #[derive(Debug, serde::Deserialize)]
 #[serde(untagged)]
 enum Line {
@@ -56,9 +56,27 @@ enum Within {
     Machine(Box<Machine>),
 }
 
+/// The text of a record of a machine named `tern` that says `word`
+/// first, under `key`.
+pub(super) fn said_with(key: &str, word: &str) -> String {
+    let record = serde_json::to_string(&measure("tern", &Sources::nowhere())).expect("a record");
+    let rest = record.strip_prefix('{').expect("a record is one object");
+    format!("{{\"{key}\":{word},{rest}")
+}
+
+/// What a record read from text keeps under `key` where it says
+/// `word` there, as the record says it again: null where it keeps
+/// none. The rest of the record is read with it.
+pub(super) fn heard_from_text(key: &str, word: &str) -> Value {
+    let machine: Machine = serde_json::from_str(&said_with(key, word))
+        .unwrap_or_else(|error| panic!("{word:.60} costs the whole record: {error}"));
+    assert_eq!(machine.name, "tern", "and the rest of its record with it");
+    serde_json::to_value(machine).expect("a record")[key].clone()
+}
+
 /// The machine `record`, a record's text, reads as under each reader
 /// that holds it whole before it reads it, each with what it is.
-fn held_first(record: &str) -> [(&'static str, Result<Machine, String>); 3] {
+pub(super) fn held_first(record: &str) -> [(&'static str, Result<Machine, String>); 3] {
     let rest = record.strip_prefix('{').expect("a record is one object");
     let line = format!("{{\"ask\":3,\"reply\":{{\"Ok\":{{\"Machine\":{record}}}}}}}");
     let untagged = match serde_json::from_str(&line) {
@@ -394,15 +412,7 @@ fn a_ninth_fault_within_the_hour_is_not_told_to_the_log() {
 // said, as a word in no shape is.
 #[test]
 fn a_word_that_cant_be_read_at_all_costs_a_record_read_from_text_only_itself() {
-    let record = serde_json::to_string(&measure("tern", &Sources::nowhere())).expect("a record");
-    let rest = record.strip_prefix('{').expect("a record is one object");
-    let kept = |word: &str| {
-        let text = format!("{{\"built_from\":{word},{rest}");
-        let machine: Machine = serde_json::from_str(&text)
-            .unwrap_or_else(|error| panic!("{word:.60} costs the whole record: {error}"));
-        assert_eq!(machine.name, "tern", "and the rest of its record with it");
-        serde_json::to_value(machine).expect("a record")["built_from"].clone()
-    };
+    let kept = |word: &str| heard_from_text("built_from", word);
     let whole = json!({"commit": COMMIT, "since": 1_797_180_485_u64});
     assert_eq!(
         kept(&whole.to_string()),
@@ -427,11 +437,9 @@ fn a_word_that_cant_be_read_at_all_costs_a_record_read_from_text_only_itself() {
 // shape is none said there too.
 #[test]
 fn a_word_is_kept_through_each_reader_that_holds_the_record_whole_first() {
-    let record = serde_json::to_string(&measure("tern", &Sources::nowhere())).expect("a record");
-    let rest = record.strip_prefix('{').expect("a record is one object");
     let whole = json!({"commit": COMMIT, "since": 1_797_180_485_u64});
     for (word, kept) in [(whole.clone(), whole), (json!(7), Value::Null)] {
-        let said = format!("{{\"built_from\":{word},{rest}");
+        let said = said_with("built_from", &word.to_string());
         for (reader, read) in held_first(&said) {
             let machine =
                 read.unwrap_or_else(|why| panic!("{word} under {reader} costs the record: {why}"));
@@ -447,6 +455,62 @@ fn a_word_is_kept_through_each_reader_that_holds_the_record_whole_first() {
         matches!(serde_json::from_str("7"), Ok(Line::Count(7))),
         "and a line that is no answer is read as what it is"
     );
+}
+
+// A reader that knows no name for a word's text may hand the word in
+// pieces: a map of its own is read as that map, never as a text
+// under its first key, and a word that is no map is none said, as
+// through any reader.
+#[test]
+fn a_word_handed_in_pieces_is_read_as_the_word_it_is() {
+    use serde::de::IntoDeserializer as _;
+    use serde::de::value::{Error, MapDeserializer, SeqDeserializer, UnitDeserializer};
+
+    use super::super::built_from::heard;
+
+    let pieces = |pairs: &'static [(&'static str, &'static str)]| {
+        MapDeserializer::<_, Error>::new(pairs.iter().copied())
+    };
+    let named = heard(pieces(&[("commit", COMMIT)])).expect("a map is read");
+    assert_eq!(
+        named.map(|built| built.commit).as_deref(),
+        Some(COMMIT),
+        "a map of the word's own is the word"
+    );
+    assert_eq!(
+        heard(pieces(&[])).expect("an empty map is read"),
+        None,
+        "an empty map names no commit"
+    );
+    assert_eq!(
+        heard(pieces(&[("commit", "{}")])).expect("a map is read"),
+        None,
+        "a value that is text is never read as a word's text"
+    );
+    let text: serde::de::value::StrDeserializer<'_, Error> = COMMIT.into_deserializer();
+    assert_eq!(heard(text).expect("text is read"), None, "bare text");
+    let count: serde::de::value::U64Deserializer<Error> = 7_u64.into_deserializer();
+    assert_eq!(heard(count).expect("a count is read"), None, "a count");
+    let list = SeqDeserializer::<_, Error>::new([COMMIT].into_iter());
+    assert_eq!(heard(list).expect("a list is read"), None, "a list");
+    assert_eq!(
+        heard(UnitDeserializer::<Error>::new()).expect("nothing is read"),
+        None,
+        "nothing"
+    );
+}
+
+// A reader that holds a line whole before it reads it fails on a
+// word that can't be read at all before any field of the line is
+// asked: the line is lost, and no field's reader mends that.
+#[test]
+fn a_word_past_reading_costs_a_line_held_whole_before_it_is_read() {
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    for word in ["1e999", deep.as_str()] {
+        for (reader, read) in held_first(&said_with("built_from", word)) {
+            assert!(read.is_err(), "{word:.60} under {reader}: {read:?}");
+        }
+    }
 }
 
 // A record keeps what another node said a machine's system was built
