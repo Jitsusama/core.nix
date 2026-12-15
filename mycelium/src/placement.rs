@@ -5589,9 +5589,10 @@ pub(crate) mod tests {
 
     #[test]
     fn a_burst_fills_the_tightest_paid_machine_only_to_what_it_keeps() {
-        // Three starts of a 16th each bring tern from 1.125 to under the
-        // 1.0 it keeps; wren, at 2.0, keeps its room through the rest.
-        let realm = [rented("wren", 48), pressed(rented("tern", 24), 50.0)];
+        // Its disk counted as empty, tern keeps 1.175: three starts of a
+        // 16th each bring it under the 1.0 it is to keep, and wren, which
+        // keeps 2.25, takes the rest.
+        let realm = [rented("wren", 48), pressed(rented("tern", 24), 70.0)];
         let mut starts = Starts::default();
         let mut landed = Vec::new();
         let mut at = now();
@@ -5616,7 +5617,8 @@ pub(crate) mod tests {
     fn weights_kept_before_keeps_was_said_take_the_machine_with_the_most_room() {
         let kept: Weights = serde_json::from_str(r#"{"session": 0.5}"#).expect("weights");
         assert_eq!(kept.keeps, None, "a record's weights without it say none");
-        let realm = [rented("wren", 64), rented("tern", 48), rented("skiff", 44)];
+        // Their disks counted as empty, tern keeps 2.0625 and skiff 1.9375.
+        let realm = [rented("wren", 64), rented("tern", 36), rented("skiff", 28)];
         let chosen = |weights: &Weights| {
             let work = needing(Vec::new());
             let decision = decide_as(
@@ -5759,14 +5761,42 @@ pub(crate) mod tests {
             "nor is one with under a quarter of its processors idle, saturated or not"
         );
         assert_eq!(
-            taken(&[wren.clone(), pressed(rented("tern", 16), 50.0)], 0),
+            taken(&[wren.clone(), pressed(rented("tern", 16), 75.0)], 0),
             ("tern".to_owned(), 1),
-            "one reading exactly the headroom it keeps, 1.0 here, is taken"
+            "one that keeps exactly 1.0, its headroom of 0.75 with its disk counted as \
+             empty, is taken"
         );
         assert_eq!(
             taken(&[pressed(wren, 85.0), pressed(rented("tern", 40), 85.0)], 0),
             ("wren".to_owned(), 1),
             "and where every one is saturated, the one with the most room takes it, as before"
+        );
+    }
+
+    // A disk filling or nearly full is a taint of its own, so counted in
+    // what a machine keeps as well it leaves one nearly idle, three
+    // quarters of its disk in use, nothing left to fill.
+    #[test]
+    fn a_paid_machine_keeps_its_room_whatever_its_disk_holds() {
+        let with_free = |mut one: Machine, free: u64| {
+            one.disk_free = Some(free);
+            one
+        };
+        let wren = rented("wren", 48);
+        let full = with_free(pressed(rented("tern", 16), 50.0), 1 << 37);
+        assert_eq!(
+            taken(&[wren.clone(), full], 0),
+            ("tern".to_owned(), 1),
+            "tern, an eighth of its disk free, keeps the 1.25 it would with none in use"
+        );
+        let empty = with_free(rented("tern", 48), 1 << 40);
+        assert_eq!(
+            (
+                taken(&[wren.clone(), empty.clone()], 0),
+                taken(&[wren, empty], 1)
+            ),
+            (("tern".to_owned(), 2), ("wren".to_owned(), 2)),
+            "nor is tern, its disk all free, the roomier of two that keep the same"
         );
     }
 
