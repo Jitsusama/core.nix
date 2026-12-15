@@ -94,6 +94,9 @@
       "name": "Steam Deck",
       "roles": ["game-console"],
       "source": "eero",
+      "vendor": null,
+      "model": "Steam Deck",
+      "macs": ["02:00:00:00:00:18"],
       "since": 1699989200
     }
   ]
