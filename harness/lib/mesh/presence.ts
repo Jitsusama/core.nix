@@ -92,6 +92,7 @@ import {
 import { homeNodeSocket } from "./node.ts";
 import { watchSessions } from "./node-watch.ts";
 import { oneLine } from "./one-line.ts";
+import { stepsSaid } from "./presence-carry.ts";
 import { type Code, codeSaid } from "./presence-code.ts";
 import { type Footer, footerSaid } from "./presence-footer.ts";
 import { looksSaid, type SaidLook } from "./presence-looks.ts";
@@ -1394,24 +1395,6 @@ export function presenceFrom(value: unknown): Presence | undefined {
 /** Whether a value is one of the fence kinds a presence says. */
 function isFenceKind(value: unknown): value is FenceKind {
 	return value === "none" || value === "fence" || value === "strict";
-}
-
-/** The most failed-carry steps a presence is read as naming. */
-const MOST_STEPS = 16;
-
-/**
- * The failed-carry steps a presence names: its strings, each a short
- * word of letters, digits and dashes, and no field where none is.
- */
-function stepsSaid(value: unknown): { carryFailedSteps?: string[] } {
-	if (!Array.isArray(value)) return {};
-	const steps = value
-		.filter(
-			(one): one is string =>
-				typeof one === "string" && /^[a-z0-9-]{1,32}$/.test(one),
-		)
-		.slice(0, MOST_STEPS);
-	return steps.length > 0 ? { carryFailedSteps: steps } : {};
 }
 
 /** Whether a value says what a harness leases. */

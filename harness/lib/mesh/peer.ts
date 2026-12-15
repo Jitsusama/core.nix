@@ -61,6 +61,7 @@ import {
 	yieldsTo,
 } from "./address.ts";
 import type { Receiver } from "./attention.ts";
+import { heldAsSaid } from "./held-as-said.ts";
 import { takeHeldAtStart } from "./kept-holding.ts";
 import type { LandingKeeper } from "./landing-history.ts";
 import type { Look } from "./looks/looks.ts";
@@ -82,6 +83,7 @@ import {
 	type StandsAtTop,
 	workOf,
 } from "./presence.ts";
+import { stepsToSay } from "./presence-carry.ts";
 import { type Code, codeToSay } from "./presence-code.ts";
 import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
@@ -551,21 +553,6 @@ function titled(title: string | undefined): { title?: string } {
 	return title ? { title } : {};
 }
 
-/**
- * Whether a presence names the process and host this peer runs in: the
- * same owner pid, and the same host and conversation or none.
- */
-function heldAsSaid(
-	presence: Presence,
-	at: Pick<Surroundings, "owner" | "hosted">,
-): boolean {
-	return (
-		presence.owner?.pid === at.owner?.pid &&
-		presence.hosted?.host === at.hosted?.host &&
-		presence.hosted?.conversation === at.hosted?.conversation
-	);
-}
-
 /** This session's peer, with the groups it last joined. */
 export function localPeer(at: Surroundings): Peer {
 	// A peer carried on from an earlier session is the same peer: it takes
@@ -996,9 +983,7 @@ export function localPeer(at: Surroundings): Peer {
 			...(at.fence ? { fence: at.fence } : {}),
 			// Said by an ended session too: its node may still be writing
 			// the word that its carry failed.
-			...(at.carryFailedSteps && at.carryFailedSteps.length > 0
-				? { carryFailedSteps: at.carryFailedSteps }
-				: {}),
+			...stepsToSay(at.carryFailedSteps),
 			...(at.leases ? { leases: at.leases } : {}),
 		};
 		const text = JSON.stringify(said);

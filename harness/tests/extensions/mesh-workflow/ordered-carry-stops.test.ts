@@ -5,51 +5,13 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
-import {
-	createOrderedCarrying,
-	type OrderedCarryHost,
-} from "../../../extensions/mesh-workflow/ordered-carry.ts";
+import type { OrderedCarryHost } from "../../../extensions/mesh-workflow/ordered-carry.ts";
 import { isAutomatedText } from "../../../lib/internal/automated.ts";
 import type { LeftEnd } from "../../../lib/jobs/leaving.ts";
+import { ORDER, session } from "./support/ordering.ts";
 
 /** Jobs as the job list names them, none judged by its whole command. */
 const labelled = (...labels: string[]) => labels.map((label) => ({ label }));
-
-const ORDER = {
-	to: "skiff",
-	why: "its camera work needs the Mac",
-	by: "WCJQSG",
-};
-
-/** An idle session holding nothing, with what each test changes. */
-function session(over: Partial<OrderedCarryHost> = {}) {
-	const did: string[] = [];
-	const refused: string[] = [];
-	const noted: string[] = [];
-	const ordering = createOrderedCarrying({
-		session: () => "s-ordered",
-		idle: () => true,
-		abort: () => did.push("abort"),
-		holds: async () => undefined,
-		hold: () => ({ release: () => undefined, carried: () => undefined }),
-		carry: async ({ to }) => {
-			did.push(`carry to ${to}`);
-		},
-		refuse: async (why) => {
-			refused.push(why);
-		},
-		tell: () => undefined,
-		close: (by) => did.push(`close: ${by}`),
-		carryOn: () => undefined,
-		stopping: () => [],
-		note: (text) => {
-			did.push("note");
-			noted.push(text);
-		},
-		...over,
-	});
-	return { ordering, did, refused, noted };
-}
 
 describe("the waits an ordered carry's close stops", () => {
 	it("are named in a note carried with it, before its work is carried", async () => {
