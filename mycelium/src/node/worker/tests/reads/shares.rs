@@ -123,7 +123,7 @@ async fn a_hold_with_two_asks_of_a_machine_in_hand_is_refused_a_third_and_anothe
     assert_eq!(
         soon(handed_nothing(&mut lines, refused(&own, &of_pratincole))).await,
         "2 asks of how pratincole's take went are with this node or wait on it already for \
-         this session's hold, as many as one hold has of a room's 4, through its worker \
+         this session's hold, as many as one hold has of a machine's 4, through its worker \
          socket: ask again once one is answered",
         "the hold's third is told so and takes no place"
     );

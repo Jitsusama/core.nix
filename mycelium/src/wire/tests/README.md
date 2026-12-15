@@ -44,9 +44,9 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
 - `made_said.rs`: a maker's word of a machine it made and the
   node's answer to it, as the socket reads each and writes it back,
   a word that is none of the three refused, and the call that says
-  a word of a place as a shell and the command read it: a place
-  that opens with an equals sign between quotes, and one that opens
-  with a dash after two dashes.
+  a word of a place as a shell and the command read it: every
+  place after two dashes, and one that opens with an equals sign
+  between quotes.
 - `senses.rs`: what a machine asks to be told of what its cells
   sense, and what a place that is no cell asks to sense of the node,
   as the socket writes each ask and reads it back.

@@ -244,8 +244,9 @@ reader.
   started on and let go at its time or once it hands over, each node and
   link a process of its own; nothing of the asker's environment, or its
   node's, reaching the work there, as nothing of a carried session's does
-- `made_said.rs`: `mycelium made PLACE stopped|started|released --by
-  WORDS` saying a maker's word to this machine's node, a stand-in:
+- `made_said.rs`: `mycelium made --by WORDS -- PLACE
+  stopped|started|released` saying a maker's word to this machine's
+  node, a stand-in:
   the line it is asked, its one line printed kept or not, a refusal
   failing in the node's words, a node from before the word said so
   and a refusal that only quotes one said as the node's own, no node

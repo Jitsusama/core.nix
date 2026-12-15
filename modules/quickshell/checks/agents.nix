@@ -334,6 +334,42 @@
       touch $out
     '';
 
+  # A door into Agents from another of the launcher's places says what it
+  # opens and opens it, over a stand-in for the daemon serving
+  # modules/agents/contract/places.json and one for the programs daemon's
+  # repositories, with the launcher and Agents stood in and Code itself
+  # (modules/quickshell/tests/doors.qml): Machine's Cells, a repository's
+  # Cells as Code lists it, Its Cell, and the watches each host holds only
+  # while it shows.
+  a-door-into-agents-says-what-it-opens =
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Quickshell runs them with.
+    pkgs.runCommandLocal "a-door-into-agents-says-what-it-opens" { } ''
+      mkdir -p launcher runtime/daemons && chmod -R 700 runtime
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../agents/contract/places.json} places.json
+      ${copied [
+        "Daemon.qml"
+        "Options.qml"
+        "Words.qml"
+        "launcher/Code.qml"
+        "launcher/Doors.qml"
+        "launcher/Provider.qml"
+        "launcher/ReadyRows.qml"
+        "launcher/words.json"
+      ]}
+      cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
+      cp ${singleton "Niri.qml" ''
+        function spawn(command) { }
+      ''} Niri.qml
+      cp ${../tests/doors.qml} shell.qml
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      timeout 60 ${qs} -p shell.qml
+      touch $out
+    '';
+
   # Start New Work asks the realm's node only a sprout of what Joel said, in no
   # window, in one of the repositories his quests work in, and says how it ended
   # in the node's or sprout's own words, as

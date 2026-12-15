@@ -246,10 +246,10 @@ fn said_for_good(why: &str) -> bool {
 
 /// How many of the ids `sweep` didn't hear of `word` may name. A word
 /// that is an id net knows, or a name `apps.txt` lists, names only those
-/// ids: one the TV said it hasn't isn't the app, and one it didn't say of,
-/// for any reason, may be. Any other word may be the TV's own name for any
-/// id unheard, as the TV names its apps; one it may refuse at each ask
-/// isn't counted, so a typo's wait ends.
+/// ids: one the TV said it hasn't isn't the app, and one net didn't learn
+/// either way of, for any reason, may be. Any other word may be the TV's
+/// own name for any id unheard, as the TV names its apps; one it may
+/// refuse at each ask isn't counted, so a typo's wait ends.
 fn unsure_of(sweep: &Sweep, word: &str) -> usize {
     let word = spaced_out(word);
     let lower = word.to_lowercase();
@@ -262,9 +262,9 @@ fn unsure_of(sweep: &Sweep, word: &str) -> usize {
     sweep.unsaid().filter(|id| theirs.contains(id)).count()
 }
 
-/// How many ids `apps.txt` lists under the name it lists `id` under the
-/// TV didn't say of in `sweep`, for any reason: the app's other ids, the
-/// TV's year's among them. A refusal or a page no app's says nothing of
+/// How many ids `apps.txt` lists under the name it lists `id` under net
+/// didn't learn either way of in `sweep`, for any reason: the app's other
+/// ids, the TV's year's among them. A refusal or a page no app's says nothing of
 /// whether the app runs by that id, so a close isn't said done beside one.
 fn alike_unsaid(sweep: &Sweep, id: &str) -> usize {
     listed_as(id).map_or(0, |name| {
@@ -304,8 +304,8 @@ fn proven(mac: &str, ask: &mut impl FnMut() -> Paged) -> Result<(), Unacted> {
 /// again, as the sweep may take seconds in which the address can move,
 /// and `send` of the act; then `settle`, asking after the app until it
 /// stands as asked. Away, or with no app named, nothing is asked. An app
-/// named by its name and found idle isn't said closed while the TV didn't
-/// say of another of its ids, since that one may be the app running; it's
+/// named by its name and found idle isn't said closed while net didn't
+/// learn either way of another of its ids, as that one may be the app running; it's
 /// opened by the id found, and one named by its id is that id alone.
 fn acted(
     asking: &Asking,

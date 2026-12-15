@@ -887,6 +887,19 @@ Scope {
         return [under, page];
     }
 
+    // The row a walk from outside takes on from a thing's page into one part of it, which
+    // steps to the place `to`: offered on the page `page` as a door is and keyed as the
+    // daemon keys that part's row there (`part.key`), so the walk finds it before the
+    // page's rows are read, and the served row takes its place once they are.
+    function partWalk(page, to, part) {
+        const row = maker.thing(Object.assign({ verb: "more", hue: "program", stays: true },
+            part, stepping(to)));
+        doors[page] = row;
+        walked[page] = true;
+        moved += 1;
+        return row;
+    }
+
     // A page walked to from outside is named as its head serves it once that's read, as
     // the page of a row found is, so the daemon says what it's called, never the walk.
     function doorNamed(ready) {
