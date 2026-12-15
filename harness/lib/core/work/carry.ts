@@ -472,9 +472,10 @@ async function stoodAt(
  * branch holds the commit it was cut from as surely as the branch it
  * was cut from does, and a room arriving looks for the commit under
  * the branch named, in its own store. Else a branch of origin's in the
- * tree at `treePath`: one standing at the commit, or the first by
- * name, asked for by name since a person's git may list them another
- * way. Another remote's is named, by the same rule within the first
+ * tree at `treePath`: the one origin's own HEAD names where that holds
+ * the commit, else one standing at it ({@link namedUnwalked}), else
+ * the first by name that holds it, asked for by name since a person's
+ * git may list them another way. Another remote's is named, by the same rule within the first
  * such remote, only where origin holds none of it: a tree arriving is
  * given `origin` alone, and could not fetch it.
  *
