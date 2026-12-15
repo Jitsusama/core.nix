@@ -40,6 +40,14 @@
 //! refused ones paced by their kind (told.rs). What is open is
 //! anyone's of his account to read, as its socket's mode has it.
 //!
+//! And it takes a line to say on one window's row, which it passes to
+//! the window named and answers as that window did (say.rs): what a
+//! program of his has to tell him of a press that brought that window
+//! up and no cell. It is held to whom a show is held, answered on a
+//! thread of its own as a show is, and counted apart from the shows.
+//! The journal is told who asked one and how it was answered, and
+//! never its words.
+//!
 //! A window reads who passed it a show in the same way, and that is
 //! this daemon. Started by a session's command it carries what one
 //! does, and every show it passes on is refused, so as it starts it
@@ -87,6 +95,7 @@ use ostioles::handed::{self, Asked};
 use ostioles::held::Windows;
 use ostioles::interface::DOMAIN;
 use ostioles::journal::Journal;
+use ostioles::say::{self, SAY};
 use ostioles::show::{self, SHOW};
 use ostioles::{Heard, MOST, UNTAKEN, told};
 use rustix::process::getuid;
@@ -318,6 +327,50 @@ impl Daemon {
     }
 }
 
+/// What answers a show and a line to say: who asked is read from the
+/// connection each came on, and one that is the person's is passed to
+/// a window at its socket in `sockets`, of the windows as last
+/// `listed`. `journal` is told of each.
+fn passing_on(
+    sockets: PathBuf,
+    listed: Arc<Mutex<Vec<Value>>>,
+    journal: Arc<Journal>,
+) -> serve::Peered {
+    // The shows passed on now, over every asker's, and the lines
+    // apart from them, so neither keeps the other out.
+    let (showing, saying) = (show::Waiting::default(), show::Waiting::default());
+    Box::new(move |asked: &Value, stream: &UnixStream| {
+        let by = caller::asker(stream);
+        let windows = || {
+            listed
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone()
+        };
+        let waits = show::WAITS;
+        if asked["ask"] == SAY {
+            let (said, of) = match &by.refused {
+                Some(why) => (caller::line::refusal(why), None),
+                None => say::said(&sockets, &windows(), asked, waits, &saying),
+            };
+            say::told::tell(&journal, &by, asked, &said, of);
+            return Some(said);
+        }
+        let (said, of) = if let Some(why) = &by.refused {
+            (caller::refusal(why), None)
+        } else {
+            let over = |process, how| told::over(&journal, asked, process, how);
+            let unasked = |process, why: &io::Error| {
+                told::unasked(&journal, asked, process, why);
+            };
+            let windows = windows();
+            show::shown(&sockets, &windows, asked, waits, &showing, &over, &unasked)
+        };
+        told::tell(&journal, &by, asked, &said, of);
+        Some(said)
+    })
+}
+
 /// Follows the windows and answers the socket for as long as it runs.
 fn hold(asked: Asked) -> Result<(), Failure> {
     let Asked { socket, windows } = asked;
@@ -351,35 +404,12 @@ fn hold(asked: Asked) -> Result<(), Failure> {
     if let Some(a_sessions) = told::started(own.as_ref().err(), by_its_unit, &carried) {
         journal.tell(WARNING, &a_sessions);
     }
-    let show = {
-        let (sockets, listed) = (windows.clone(), Arc::clone(&listed));
-        let journal = Arc::clone(&journal);
-        // The shows passed on now, over every asker's.
-        let waiting = show::Waiting::default();
-        Box::new(move |asked: &Value, stream: &UnixStream| {
-            let by = caller::asker(stream);
-            let (said, of) = if let Some(why) = &by.refused {
-                (caller::refusal(why), None)
-            } else {
-                let windows = listed
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .clone();
-                let over = |process, how| told::over(&journal, asked, process, how);
-                let unasked = |process, why: &io::Error| {
-                    told::unasked(&journal, asked, process, why);
-                };
-                let waits = show::WAITS;
-                show::shown(&sockets, &windows, asked, waits, &waiting, &over, &unasked)
-            };
-            told::tell(&journal, &by, asked, &said, of);
-            Some(said)
-        })
-    };
-    // A show is its one ask of its own, answered by who asked it.
+    let passed_on = passing_on(windows.clone(), Arc::clone(&listed), Arc::clone(&journal));
+    // A show and a line to say are its two asks of its own, each
+    // answered by who asked it.
     let shared = Shared::new(DOMAIN, Box::new(|_: &Value| None));
-    shared.peered(&[SHOW], show);
-    shared.slow(&[SHOW]);
+    shared.peered(&[SHOW, SAY], passed_on);
+    shared.slow(&[SHOW, SAY]);
     let (tell, told) = mpsc::sync_channel(UNTAKEN);
     ostioles::folder::watch(windows.clone(), tell.clone());
     let mut daemon = Daemon {

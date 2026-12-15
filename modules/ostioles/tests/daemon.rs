@@ -1467,6 +1467,50 @@ fn what_a_window_refuses_of_a_line_is_said_in_its_own_words() {
 }
 
 #[test]
+fn a_line_is_passed_on_while_as_many_shows_as_may_be_wait_on_a_window() {
+    let running = Running::start("say-beside-shows");
+    let says_it = Window::open(&running.windows(), &on("B3QV1X", 3000));
+    let silent = Window::silent(&running.windows(), &on("K7QF2M", 5000));
+    until(
+        "the two windows were never listed, the silent one first",
+        || running.listed() == [silent.key(), says_it.key()],
+    );
+    let show = json!({"id": 1, "ask": "show", "address": "R8ZT4C"});
+    // Every asker is started before any asks, as where the shows past
+    // as many are counted: a show holds its place for the daemon's own
+    // wait and no longer.
+    let askers: Vec<_> = (0..AT_ONCE).map(|_| running.asker(&Whose::His)).collect();
+    let mut with_a_line = running.asker(&Whose::His);
+    let passed_on: Vec<_> = askers
+        .into_iter()
+        .map(|mut his| {
+            let show = show.clone();
+            std::thread::spawn(move || his.asks(&show))
+        })
+        .collect();
+    until("the silent window never held every show passed on", || {
+        silent.holds() == AT_ONCE
+    });
+
+    let said = with_a_line.asks(&json!({
+        "id": 1, "ask": "say", "window": says_it.key(), "words": A_LINE,
+    }));
+
+    assert_eq!(
+        said["said"]["window"],
+        json!(says_it.key()),
+        "a line is counted apart from the shows, so they keep none out: {said}"
+    );
+    for passed_on in passed_on {
+        let said = passed_on.join().expect("its asker was answered");
+        assert_eq!(
+            said["error"]["code"], "too-slow",
+            "a show that held its place as the line was said was answered {said}"
+        );
+    }
+}
+
+#[test]
 fn a_line_a_sessions_command_asks_is_refused_and_no_window_is_asked() {
     let running = Running::start("say-a-sessions");
     let (earlier, later) = running.with_two_windows();
