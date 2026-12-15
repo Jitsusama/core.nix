@@ -102,6 +102,7 @@ it("makes a game console on the network a place by its role, after it those away
     kind: "console",
     on: true,
     lastOn: undefined,
+    readAt: 1_699_999_700,
     model: "Switch OLED",
   });
   // net's record of one away carries its model and hardware addresses, which the sites' feed
@@ -112,6 +113,7 @@ it("makes a game console on the network a place by its role, after it those away
     kind: "console",
     on: false,
     lastOn: 1_699_989_200,
+    readAt: undefined,
     model: undefined,
   });
   assert.deepEqual(away.addresses, []);

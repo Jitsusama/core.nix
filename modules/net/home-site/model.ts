@@ -66,6 +66,11 @@ interface Console {
   /** When one away was last on the network; none for one on, or one never seen on. */
   readonly lastOn: number | undefined;
   /**
+   * When eero was last read saying one on is on the network, its record's `read_at`, since
+   * on is only what that reading said; none for one away.
+   */
+  readonly readAt: number | undefined;
+  /**
    * What model it is, as eero names it, for one on. Of one away the sites' feed passes only
    * its id, name and since (modules/local-sites/home.nix), so none is read, whatever the
    * record holds.
@@ -173,7 +178,13 @@ function isOf(record: Record): Thermostat | Television | Console | undefined {
     return televisionOf(television, number(record, "read_at"));
   }
   return texts(record, "roles")?.includes(GAME_CONSOLE) === true
-    ? { kind: "console", on: true, lastOn: undefined, model: text(record, "model") }
+    ? {
+        kind: "console",
+        on: true,
+        lastOn: undefined,
+        readAt: number(record, "read_at"),
+        model: text(record, "model"),
+      }
     : undefined;
 }
 
@@ -195,6 +206,7 @@ function awayOf(records: readonly Record[]): readonly Place[] {
       kind: "console",
       on: false,
       lastOn: number(record, "since"),
+      readAt: undefined,
       model: undefined,
     };
     return [{ id, name, addresses: [], is }];
