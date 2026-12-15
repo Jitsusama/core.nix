@@ -126,6 +126,11 @@ mod tests {
             ("http://sites.localhost:8484/a b", "a space"),
             ("http://sites.localhost:8484/a\u{7}b", "a control"),
             ("http://sites.localhost:8484/a\u{feff}b", "a mark unseen"),
+            ("http://sites.localhost:8484/a\u{202e}b", "words turned"),
+            ("http://sites.localhost:8484/a\u{200b}b", "no width"),
+            ("http://sites.localhost:8484/a\u{2060}b", "a joiner unseen"),
+            ("http://sites.localhost:8484/a\u{ad}b", "a soft hyphen"),
+            ("http://sites.localhost:8484/a\u{61c}b", "a mark that turns"),
         ] {
             assert_eq!(on_the_web("page", target), None, "{why}: {target:?}");
         }
