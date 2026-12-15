@@ -5733,10 +5733,10 @@ Scope {
     function followed(row) {
         if (steppedAsLed(row))
             return true;
-        if (row.lands) {
-            row.run();
-            return true;
-        }
+        // A landing that went nowhere says so, and is followed all the
+        // same with no way back kept (Held.js's ofLanding).
+        if (row.lands)
+            return Held.ofLanding(row.run());
         if (row.landsIn) {
             landInside(row, row.landsIn);
             return true;
@@ -5861,9 +5861,11 @@ Scope {
     function follow(row) {
         const live = row && !row.gone ? row : null;
         const came = { held: held, here: placeLeft() };
-        if (live && followed(live)) {
+        const went = live ? followed(live) : false;
+        if (went) {
             traces.began("follow", { from: came.held.length, into: true });
-            tagsBack = tagsBack.concat([came]);
+            if (Held.keepsWayBack(went))
+                tagsBack = tagsBack.concat([came]);
             return;
         }
         // The look goes in the trace, found or not, since it runs on the
