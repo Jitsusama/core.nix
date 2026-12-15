@@ -82,4 +82,44 @@ describe("a scratch packed while a folder of it is swapped for a link", () => {
 			stayed: [{ path: "labs/held.txt", why: "not where the walk found it" }],
 		});
 	});
+
+	it("takes none reached so in the quest's folder under another root, and names it under that folder", async () => {
+		const scratch = folder(made, "scratch");
+		const into = folder(made, "staging");
+		const apart = folder(made, "apart");
+		const outside = folder(made, "outside");
+		wrote(apart, "labs/held.txt", "mine\n");
+		wrote(apart, "notes.md", "mine\n");
+		wrote(outside, "held.txt", "theirs\n");
+		hand.before = {
+			ends: "/labs/held.txt",
+			does: () => {
+				renameSync(join(apart, "labs"), join(apart, "labs-moved"));
+				linked(apart, "labs", outside);
+			},
+		};
+
+		const said = await packScratch({
+			scratch,
+			into,
+			name: NAME,
+			taken: [],
+			apart,
+		});
+
+		expect(hand.before).toBeUndefined();
+		expect(heldIn(join(into, NAME))).toEqual({
+			labs: "/",
+			"notes.md": "mine\n",
+		});
+		expect(said).toMatchObject({
+			files: 1,
+			stayed: [
+				{
+					path: `${apart}/labs/held.txt`,
+					why: "not where the walk found it",
+				},
+			],
+		});
+	});
 });

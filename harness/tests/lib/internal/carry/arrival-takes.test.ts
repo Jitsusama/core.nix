@@ -26,6 +26,14 @@ describe("what a pi-carry says its arrival takes", () => {
 		expect(takesSaid(ROOM)).toBe('{"takes":1,"roomTrees":true}');
 	});
 
+	it("says an arrival lays again what its session had standing to its person, on any disk", () => {
+		const said = [takesSaid(ROOM), takesSaid(diskOf())].map(
+			(line) => JSON.parse(line).wants,
+		);
+
+		expect(said).toEqual([true, true]);
+	});
+
 	it("says it makes none where the disk is no room's", () => {
 		expect(takesSaid(diskOf("/world/trees")), "no store").toBe(
 			'{"takes":1,"roomTrees":false}',
