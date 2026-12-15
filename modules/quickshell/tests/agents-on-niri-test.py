@@ -2991,7 +2991,10 @@ def test_networks_lists_each_shape_under_its_heading_never_selected_those_at_res
     # Room for a change told after the step to be drawn and reported, were there one.
     time.sleep(PAST_A_ROUND_TRIP)
     reports, _ = shell.said_since(since)
-    late = [said for said in reports if said.startswith("act moved in Agents")]
+    # The shell names the place as its provider does, in lower case. Watched only once
+    # stepped into, the step says "act moved in agents: the rows it holds as it stepped"
+    # here, and with its rows held as it steps it says no act moved at all.
+    late = [said for said in reports if said.startswith("act moved in agents")]
     assert not late, f"Networks' rows came as a change after the step, not with it: {late}"
     shoot("agents-networks")
     # The gutter numbers the rows in view and no heading, one to the last: all of them while
