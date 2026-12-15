@@ -398,6 +398,11 @@ Singleton {
     // layer with the keys and of an empty workspace, so a guard on his
     // focus reads this beside what niri says.
     property int layersTaken: 0
+    function layerTook() {
+        layersTaken += 1;
+    }
+    function layerLeft() {
+    }
     // Focuses the window Go To opened once niri lists it, unless the focus
     // has moved since he asked, as when he went on to other work himself,
     // or it came too late, either of which leaves it where it opened, said.

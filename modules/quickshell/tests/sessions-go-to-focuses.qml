@@ -9,14 +9,17 @@ pragma ComponentBehavior: Bound
 // 2026-11-18 10:44: "it isn't coming to the forefront"). One that comes too
 // late, after Joel moved the focus himself, or after a later Go To, stays
 // where it opened. Moving is his keys going to another window or into a
-// layer of the shell's taken since, as he types in it, on an empty
+// layer taken since that has them still, as he types in it, on an empty
 // workspace too; a layer that had them at the press and gave them back,
-// as the talk line does, moved nothing, so its window comes forward. It
+// as the talk line does, or one of the shell's that came and went since,
+// moved nothing, so its window comes forward. The launcher's card and the
+// talk line are read as text for where each tells the sessions of it. It
 // exits 0 once that holds, and otherwise 1, saying what didn't.
 import qs
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "Beside.js" as Beside
 import "Expect.js" as Expect
 import "go-to-cases.js" as GoToCases
 
@@ -25,8 +28,9 @@ ShellRoot {
 
     // Each Go To in turn: the session, the window niri lists for it, and
     // whether it should come to the front. `sets` runs ahead of the Go To,
-    // and `before` between it and the listing, as what happens meanwhile.
-    // One with `said` is judged as it's listed, by what the journal is told.
+    // and `before` between it and the listing, as what happens meanwhile;
+    // `clears` puts back what it left once it's judged. One with `said` is
+    // judged as it's listed, by what the journal is told.
     readonly property var steps: [
         { address: "HOSTED", window: 60, forward: true, path: "a hosted session's view" },
         { address: "AWAY", window: 61, forward: true, path: "a far session's join" },
@@ -48,18 +52,37 @@ ShellRoot {
             sets: () => root.keys(null, 90),
             before: () => root.keys(90, 90) },
         { address: "TYPED", window: 67, forward: false,
-            path: "a window after a layer of the shell's took the keys",
+            path: "a window after a layer the shell doesn't count took the keys",
             said: "Go To's window 67 left where it opened: the focus moved",
+            sets: () => root.keys(90, 90),
+            before: () => root.keys(null, 90) },
+        { address: "SHUT", window: 69, forward: true,
+            path: "a window after a layer of the shell's came and went",
+            sets: () => root.keys(90, 90),
             before: () => {
-                Sessions.layersTaken += 1;
-                root.keys(null, 90);
+                Sessions.layerTook();
+                Sessions.layerLeft();
             } },
+        { address: "COUNTED", window: 70, forward: false,
+            path: "a window asked from a layer, another of the shell's taken since",
+            said: "Go To's window 70 left where it opened: the focus moved",
+            sets: () => {
+                root.keys(null, 90);
+                Sessions.layerTook();
+            },
+            before: () => {
+                Sessions.layerLeft();
+                Sessions.layerTook();
+            },
+            clears: () => Sessions.layerLeft() },
         { address: "EMPTY", window: 68, forward: false,
             path: "a window asked on an empty workspace, a layer of the shell's taken since",
             said: "Go To's window 68 left where it opened: the focus moved",
-            sets: () => root.keys(null, null),
-            before: () => {
-                Sessions.layersTaken += 1;
+            sets: () => root.emptied(41),
+            before: () => Sessions.layerTook(),
+            clears: () => {
+                Sessions.layerLeft();
+                root.emptied(40);
             } }
     ]
     property int step: 0
@@ -72,6 +95,17 @@ ShellRoot {
     function keys(focused, current) {
         Niri.focused = focused;
         Niri.current = current;
+    }
+
+    // Niri's stand-in with him on workspace `on`: 40 holds his window, 41
+    // is empty, as one whose last window he closed, and 42 is the empty
+    // one niri keeps last. On 41 no window has his keys and none had.
+    function emptied(on) {
+        const space = (id, window) => ({ id, idx: id - 39, output: "DP-4",
+            is_focused: id === on, active_window_id: window });
+        Niri.workspaces = { "40": space(40, 90), "41": space(41, null), "42": space(42, null) };
+        Niri.revision += 1;
+        root.keys(on === 40 ? 90 : null, on === 40 ? 90 : null);
     }
 
     function find(address) {
@@ -89,7 +123,9 @@ ShellRoot {
             GoToCases.away(here, "s-second", "SECOND"),
             GoToCases.hosted(here, "s-layer", "LAYER"),
             GoToCases.away(here, "s-typed", "TYPED"),
-            GoToCases.hosted(here, "s-empty", "EMPTY")];
+            GoToCases.hosted(here, "s-empty", "EMPTY"),
+            GoToCases.away(here, "s-shut", "SHUT"),
+            GoToCases.hosted(here, "s-counted", "COUNTED")];
     }
 
     // The window niri was last told to open for a spawn, by app id.
@@ -112,7 +148,8 @@ ShellRoot {
             spawned.length === 1, Niri.spawns.join("\n"));
         const open = openedFor(spawned[0]);
         Expect.expect(`niri is told where ${address}'s window opens, away from Joel's`,
-            open !== null && open.reference.Id !== 40, JSON.stringify(Niri.acts));
+            open !== null && open.reference.Id !== Niri.workspace().id,
+            JSON.stringify(Niri.acts));
         return open;
     }
     function list(id, opened, workspace) {
@@ -161,6 +198,7 @@ ShellRoot {
                 (one.before ?? (() => {}))();
                 list(one.window, open.app_id, open.reference.Id);
             } else if (judged(one)) {
+                (one.clears ?? (() => {}))();
                 listed = false;
                 step += 1;
             }
@@ -177,6 +215,16 @@ ShellRoot {
         Expect.expect("a window already brought forward is never focused again",
             Niri.acts.filter(act => act.FocusWindow).length === asked,
             JSON.stringify(Niri.acts));
+        const card = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
+        const line = Beside.viewed(Qt.resolvedUrl("talk-line-view.txt"));
+        const tells = [[card, "onCardUpChanged: { if (cardUp) { Sessions.layerTook();"],
+            [card, "} else { Sessions.layerLeft(); feltHeard(KeyTimes.now()); } }"],
+            [line, "onUpChanged: { if (up) Sessions.layerTook(); else Sessions.layerLeft(); }"]];
+        Expect.expect("the launcher's card and the talk line each tell the sessions as they "
+            + "take the keys and as they give them back",
+            tells.every(([view, told]) => view.includes(told)),
+            tells.filter(([view, told]) => !view.includes(told)).map(([, told]) => told)
+                .join(" | "));
         console.log("go to brings a windowless session forward");
         Qt.exit(0);
     }

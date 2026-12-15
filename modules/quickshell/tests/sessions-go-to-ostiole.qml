@@ -140,6 +140,7 @@ ShellRoot {
             GoToCases.away(here, "s-lately", "LATELYSHOWN"),
             GoToCases.held(here, "s-stale", "STALENONE"),
             GoToCases.held(here, "s-held", "HELDNONE"),
+            GoToCases.held(here, "s-moved-none", "MOVEDNONE"),
             GoToCases.hosted(here, "s-hosted", "HOSTREFUSED"),
             GoToCases.away(here, "s-away", "AWAYNONE"),
             GoToCases.held(here, "s-hung", "HUNGNEVER"),
@@ -205,6 +206,13 @@ ShellRoot {
             path: "a cell an ostiole is on already, though not the one used last",
             ends: (raised, spawned) => raised.join() === "50" && spawned.length === 0
                 && root.asked.some(one => one.slice(1).join(" ") === "--to 9001 LATELYSHOWN") },
+        { address: "LATELYSHOWN",
+            path: "that cell again, the focus moved before its ostiole answered",
+            then: () => root.keys(52, 52),
+            clears: () => root.keys(null, null),
+            ends: (raised, spawned) => raised.length === 0 && spawned.length === 0
+                && root.journal("LATELYSHOWN").endsWith("|left the ostiole already on LATELYSHOWN "
+                + "where it is, window 50: the focus moved since the press") },
         { address: "NAPSHOWN", path: "a cell parked here, woken by the press", wakes: true,
             sets: () => {
                 root.slept("s-napped");
@@ -298,6 +306,14 @@ ShellRoot {
             refused: "unhosted UNVIEWED hosted" },
         { address: "HELDNONE", path: "a cell held here that no ostiole answered for",
             ends: (raised, spawned, named) => root.opened("HELDNONE", raised, spawned, named) },
+        { address: "MOVEDNONE",
+            path: "a cell held here that no ostiole answered for, the focus moved before that",
+            then: () => root.keys(52, 52),
+            clears: () => root.keys(null, null),
+            ends: (raised, spawned, named) => root.opened("MOVEDNONE", raised, spawned, named)
+                && root.behind(spawned, named)
+                && root.journal("MOVEDNONE") === "opened an ostiole on MOVEDNONE, held here, "
+                + "left where it opened: the focus moved since the press" },
         { address: "HOSTREFUSED", path: "a cell pi's host runs here that the ostiole refused",
             ends: (raised, spawned, named) =>
                 root.opened("HOSTREFUSED", raised, spawned, named) },
@@ -439,11 +455,11 @@ ShellRoot {
                 + "taking the keys before the answer",
             wakes: true,
             sets: () => {
+                root.keys(null, null);
                 node.after = { NAPEMPTY: root.again("s-empty", "NAPEMPTY") };
             },
-            then: () => {
-                Sessions.layersTaken += 1;
-            },
+            then: () => Sessions.layerTook(),
+            clears: () => Sessions.layerLeft(),
             ends: (raised, spawned, named) => root.opened("NAPEMPTY", raised, spawned, named)
                 && root.behind(spawned, named)
                 && Sessions.parkedAs("NAPEMPTY")?.presence?.title === "again"
@@ -456,12 +472,17 @@ ShellRoot {
             wakes: true,
             sets: () => {
                 root.keys(null, 90);
+                Sessions.layerTook();
                 node.after = { NAPNEXT: root.again("s-next", "NAPNEXT") };
             },
             then: () => {
-                Sessions.layersTaken += 1;
+                Sessions.layerLeft();
+                Sessions.layerTook();
             },
-            clears: () => root.keys(null, null),
+            clears: () => {
+                Sessions.layerLeft();
+                root.keys(null, null);
+            },
             ends: (raised, spawned, named) => root.opened("NAPNEXT", raised, spawned, named)
                 && root.behind(spawned, named)
                 && Sessions.parkedAs("NAPNEXT")?.presence?.title === "again"
