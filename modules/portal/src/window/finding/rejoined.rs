@@ -79,6 +79,8 @@ use crate::cells::{self, Cell};
 use crate::modes::Mode;
 use crate::reach::Asked;
 
+mod kept;
+
 /// How long the session shown is waited for once its join has ended:
 /// half as long again as the slowest of the sessions timed beginning
 /// again took, which was near forty seconds. A fail safe: a session
@@ -160,6 +162,8 @@ struct Waited {
     /// Whether he asked for it, over a session that ended and is
     /// shown still: asked of the node once, and never turned from.
     asked: bool,
+    /// What he typed to it since, kept to send (`kept`).
+    typed: Vec<u8>,
 }
 
 /// The wait for the session shown to begin again, while there is one,
@@ -353,6 +357,7 @@ impl<Out: Write> Window<Out> {
             joined: false,
             lost,
             asked: false,
+            typed: Vec::new(),
         });
         None
     }
@@ -436,6 +441,7 @@ impl<Out: Write> Window<Out> {
             joined: false,
             lost: false,
             asked: true,
+            typed: Vec::new(),
         });
         true
     }
@@ -507,6 +513,7 @@ impl<Out: Write> Window<Out> {
         let lasted = at.saturating_duration_since(self.rejoins.made) >= lasts;
         // A join that shows nothing has joined nothing yet.
         if joined && self.joined.shows() {
+            self.sends_kept();
             if lasted {
                 self.rejoins.waited = None;
                 if asked {
@@ -561,7 +568,9 @@ impl<Out: Write> Window<Out> {
                 "didn't begin again"
             };
             self.journal.rejoined(&self.cell, &after(how, took));
-            return self.outlives(waited.went, waited.fell);
+            let ended = self.outlives(waited.went, waited.fell);
+            self.says_unsent(&waited.typed);
+            return ended;
         }
         // A cell the node holds no more has nothing to be joined by
         // now, and may have once it's held again.
