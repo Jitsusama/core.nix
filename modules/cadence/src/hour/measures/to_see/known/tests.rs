@@ -1,64 +1,155 @@
 //! The cases of what the machine knows of the landings: how core's
 //! merges and his looks are read, from git itself and a look's file as
-//! the harness writes one, and what an unread source leaves unknown.
+//! the harness writes one, what is asked of when a change reached him,
+//! and what an unread source leaves unknown.
 
 use std::fs;
+use std::path::PathBuf;
 
-use super::super::tests::{TEN, landing};
+use super::super::tests::{TEN, landing, unsaid};
 use super::*;
-use crate::axes::landings::mirror::tests::merged as repository;
+use crate::axes::landings::mirror::tests::{git, look};
 
-/// The files known as moved, by change.
-fn moved(known: &Known) -> Vec<(&str, Vec<&str>)> {
-    known
-        .moved
+/// Ten, in seconds, and so many hours after it.
+fn ten(hours: i64) -> i64 {
+    TEN / 1000 + hours * 3600
+}
+
+/// A repository in `root` standing in for core's mirror: a first commit,
+/// then three changes merged in turn as pull requests. The first is two
+/// commits, one rewriting a file main held and one adding two, named
+/// with a space and with a letter git would quote; the second rewrites
+/// the same file and moves another; the third moves nothing. The hour's
+/// own case reads it too.
+pub(crate) fn mirror(root: &Path) -> PathBuf {
+    let dir = root.join("core.git");
+    let write = |file: &str, text: &str| {
+        let at = dir.join(file);
+        fs::create_dir_all(at.parent().expect("a folder")).expect("a folder made");
+        fs::write(at, text).expect("a file written");
+        git(&dir, &["add", file]);
+    };
+    let merge = |number: u32, change: &dyn Fn()| {
+        let branch = format!("b{number}");
+        let subject = format!("Merge pull request #{number} from J/{branch}");
+        git(&dir, &["checkout", "-q", "-b", &branch, "main"]);
+        change();
+        git(&dir, &["checkout", "-q", "main"]);
+        git(&dir, &["merge", "-q", "--no-ff", "-m", &subject, &branch]);
+    };
+    fs::create_dir_all(&dir).expect("a repository folder");
+    git(&dir, &["init", "-q", "-b", "main"]);
+    write("x/a.rs", "as it was");
+    write("old/name.rs", "a file to move");
+    git(&dir, &["commit", "-q", "-m", "the first"]);
+    merge(1, &|| {
+        write("x/a.rs", "rewritten");
+        git(&dir, &["commit", "-q", "-m", "one of its two"]);
+        write("y/b c.rs", "added");
+        write("y/é.rs", "added");
+        git(&dir, &["commit", "-q", "-m", "the other"]);
+    });
+    merge(2, &|| {
+        write("x/a.rs", "rewritten again");
+        git(&dir, &["mv", "old/name.rs", "x/name.rs"]);
+        git(&dir, &["commit", "-q", "-m", "moved"]);
+    });
+    merge(3, &|| {
+        git(&dir, &["commit", "-q", "--allow-empty", "-m", "nothing"]);
+    });
+    dir
+}
+
+/// The files each change of `main` moved, by change.
+fn moved(main: &Main) -> Vec<(&str, Vec<&str>)> {
+    main.merged
         .iter()
-        .map(|(change, files)| (change.as_str(), files.iter().map(String::as_str).collect()))
+        .map(|(change, merge)| {
+            (
+                change.as_str(),
+                merge.files.iter().map(String::as_str).collect(),
+            )
+        })
         .collect()
 }
 
 #[test]
 fn each_merge_of_cores_main_is_read_with_the_files_it_moved() {
     let root = tempfile::tempdir().expect("a scratch folder");
-    // The first rewrites a file main held, the second adds two, one with
-    // a space in its name, and the third moves nothing.
-    let changes: [&[&str]; 3] = [&["x/a.rs"], &["x/b.rs", "y/b c.rs"], &[]];
-    repository(
-        root.path(),
-        "core.git",
-        &[("x/a.rs", "as it was")],
-        &changes,
-    );
-    let landed = [landing(0, "WRITER1", "core.nix#1", None)];
+    let dir = mirror(root.path());
     let now = crate::now_ms() / 1000;
-    let known = read(root.path(), root.path(), now, &landed);
+    let main = main_read(&dir, now);
     assert_eq!(
-        moved(&known),
+        moved(&main),
         [
-            ("core.nix#1", vec!["x/a.rs"]),
-            ("core.nix#2", vec!["x/b.rs", "y/b c.rs"]),
+            ("core.nix#1", vec!["x/a.rs", "y/b c.rs", "y/é.rs"]),
+            ("core.nix#2", vec!["old/name.rs", "x/a.rs", "x/name.rs"]),
             ("core.nix#3", vec![]),
         ],
-        "git's log of a main wasn't read as each merge and its files"
+        "a merge wasn't read with every file its branch moved against main, each by its \
+         name as it is, or a file moved wasn't read at both its places"
+    );
+    assert_eq!(
+        main.commits.len(),
+        4,
+        "main's commits weren't its first parents alone, newest first: {:?}",
+        main.commits
+    );
+    let newest = git(&dir, &["rev-parse", "main"]);
+    assert_eq!(
+        (main.commits.first(), &main.merged["core.nix#3"].sha),
+        (Some(&newest), &newest),
+        "the newest merge wasn't first, or wasn't its change's"
     );
     assert!(
-        known.reached.is_empty() && known.opened.is_empty(),
-        "with no look opened something reached him, or a look was read from nowhere"
+        main.merged
+            .values()
+            .all(|merge| (now - 3600..=now + 60).contains(&merge.at)),
+        "a merge wasn't read with when it was made"
+    );
+    // Read from two days and an hour on, the merges are before the days read.
+    assert_eq!(
+        main_read(&dir, now + READ + SLACK + 120),
+        Main::default(),
+        "a merge from before the days the landings are read from was read"
     );
 }
 
 #[test]
 fn a_log_is_read_by_its_records_whatever_blank_lines_git_lays_between() {
-    let log = "\u{1}aaa Merge pull request #7 from J/b\n\nx/a.rs\nx/b.rs\n\n\u{1}bbb A squash \
-               (#8)\n\ny/c.rs\n\u{1}ccc the first\n\nz\n\u{1}ddd Merge pull request #7 from \
-               J/older\n\nw\n";
-    let merged = merged(log);
-    let files =
-        |change: &str| -> Vec<&str> { merged[change].1.iter().map(String::as_str).collect() };
-    assert_eq!(merged.len(), 2, "a commit that merged no change was kept");
+    let (a, b, c, d) = (
+        "a".repeat(40),
+        "b".repeat(40),
+        "c".repeat(40),
+        "d".repeat(40),
+    );
+    let log = format!(
+        "\u{1}{a} 400 Merge pull request #7 from J/b\n\nx/a.rs\nx/b.rs\n\n\u{1}{b} 300 A squash \
+         (#8)\n\ny/c.rs\n\u{1}{c} 200 the first\n\nz\n\u{1}{d} 100 Merge pull request #7 from \
+         J/older\n\nw\n\u{1}no commit's name 50 Merge pull request #9 from J/b\n\nv\n"
+    );
+    let main = main(&log);
+    let files = |change: &str| -> Vec<&str> {
+        main.merged[change]
+            .files
+            .iter()
+            .map(String::as_str)
+            .collect()
+    };
     assert_eq!(
-        merged["core.nix#7"].0, "aaa",
-        "an older merge of a change won"
+        main.commits,
+        [a.clone(), b, c, d],
+        "main's commits weren't every record that names one, in the log's order"
+    );
+    assert_eq!(
+        main.merged.keys().collect::<Vec<_>>(),
+        ["core.nix#7", "core.nix#8"],
+        "a commit that merged no change was kept as one, or a record naming no commit was"
+    );
+    assert_eq!(
+        (&main.merged["core.nix#7"].sha, main.merged["core.nix#7"].at),
+        (&a, 400),
+        "an older merge of a change won over its newest"
     );
     assert_eq!(
         (files("core.nix#7"), files("core.nix#8")),
@@ -68,28 +159,113 @@ fn a_log_is_read_by_its_records_whatever_blank_lines_git_lays_between() {
 }
 
 #[test]
-fn a_look_he_opened_is_read_with_whose_it_was_and_when() {
+fn a_look_he_opened_himself_in_the_days_read_is_one_with_whose_it_was_and_when() {
     let look = |address: &str, more: &str| {
         format!(
             r#"{{"v":1,"id":"a","at":"2026-12-06T09:00:00.000Z","session":"s",
                 "address":"{address}","state":"opened"{more}}}"#
         )
     };
+    let at_ten = r#","openedAt":"2026-12-06T10:00:00.000Z""#;
     let texts = [
-        look("WRITER1", r#","openedAt":"2026-12-06T10:00:00.000Z""#),
+        look("WRITER1", at_ten),
         look("WRITER1", ""),
-        look("OTHER01", r#","openedAt":"2026-12-06T10:00:00.000Z""#),
+        look("OTHER01", at_ten),
         look("WRITER1", r#","openedAt":"ten""#),
+        look("WRITER1", &format!(r#"{at_ten},"openedBy":"word""#)),
         "not a look".to_owned(),
     ];
     let sessions = BTreeSet::from(["WRITER1"]);
+    let one = [Opened {
+        by: "WRITER1".to_owned(),
+        at: ten(0),
+    }];
     assert_eq!(
-        opened(&texts, &sessions),
-        [Opened {
-            by: "WRITER1".to_owned(),
-            at: TEN / 1000,
-        }],
-        "only the look he opened, of a session asked of, with a time that reads, is one"
+        opened(&texts, &sessions, ten(1)),
+        one,
+        "only the look he opened himself, of a session asked of, with a time that reads, \
+         is one"
+    );
+    assert_eq!(
+        [
+            opened(&texts, &sessions, ten(0)).len(),
+            opened(&texts, &sessions, ten(0) - 1).len(),
+            opened(&texts, &sessions, ten(0) + READ + SLACK).len(),
+            opened(&texts, &sessions, ten(0) + READ + SLACK + 1).len(),
+        ],
+        [1, 0, 1, 0],
+        "a look dated ahead of the hour was his, or one from before the days read was"
+    );
+}
+
+/// A main of three merges at 100, 200 and 300 seconds, newest first:
+/// the first to a module, the second to the harness, the third to both.
+fn three() -> Main {
+    let merge = |n: usize, files: &[&str]| {
+        let merge = Merge {
+            sha: n.to_string().repeat(40),
+            at: 100 * i64::try_from(n).expect("a small number"),
+            files: files.iter().map(|file| (*file).to_owned()).collect(),
+        };
+        (format!("core.nix#{n}"), merge)
+    };
+    let merged = BTreeMap::from([
+        merge(1, &["modules/a/a.rs"]),
+        merge(2, &["harness/lib/b.ts"]),
+        merge(3, &["harness/lib/b.ts", "modules/a/a.rs"]),
+    ]);
+    Main {
+        commits: (1..=3)
+            .rev()
+            .map(|n: usize| n.to_string().repeat(40))
+            .collect(),
+        merged,
+    }
+}
+
+#[test]
+fn when_a_change_reached_him_is_asked_only_of_a_session_with_a_look_he_opened() {
+    let main = three();
+    let landed = [
+        landing(0, "WRITER1", "core.nix#1", None),
+        landing(1, "OTHER01", "core.nix#2", None),
+        landing(2, "WRITER1", "core.nix#3", None),
+        landing(3, "WRITER1", "world#4", None),
+        landing(4, "WRITER1", "core.nix#2", Some("a page")),
+        unsaid(5, "WRITER1", "core.nix#2"),
+    ];
+    let by = |session: &str| {
+        vec![Opened {
+            by: session.to_owned(),
+            at: ten(1),
+        }]
+    };
+    let never = |_: i64| -> Reach { panic!("the machine was read with nothing to ask of it") };
+    assert!(
+        reached(&landed, &main, &[], never).is_empty()
+            && reached(&landed, &main, &by("THIRD01"), never).is_empty()
+            && reached(&landed[3..], &main, &by("WRITER1"), never).is_empty(),
+        "something reached him with no look opened, or none of a session with a landing, \
+         or of a change core's main doesn't hold or one that didn't give him nothing"
+    );
+    // An update built the newest at 5000; his install is at the second.
+    let reach = |since: i64| {
+        assert_eq!(
+            since, 100,
+            "the journals weren't read from the oldest merge asked of"
+        );
+        Reach {
+            main: main.commits.clone(),
+            updates: vec![look(5000, &main.commits[0])],
+            moves: vec![look(6000, &main.commits[1][..8])],
+        }
+    };
+    assert_eq!(
+        reached(&landed, &main, &by("WRITER1"), reach),
+        BTreeMap::from([("core.nix#1".to_owned(), 5000)]),
+        "a quiet change of the session he looked at wasn't asked of by its merge and \
+         its files, or another session's was, or one to the harness reached him with \
+         his install behind it"
     );
 }
 
@@ -98,12 +274,10 @@ fn a_machine_that_reads_nothing_knows_nothing_and_says_no_piece_seen() {
     let root = tempfile::tempdir().expect("a scratch folder");
     let landed = [landing(0, "WRITER1", "core.nix#1", None)];
     assert_eq!(
-        read(root.path(), root.path(), TEN / 1000, &landed),
+        read(root.path(), root.path(), ten(0), &landed),
         Known::default(),
         "with no mirror and no looks something was known"
     );
-    // A day whose landings each gave him something asks nothing of the
-    // machine, so a look laid there is never read.
     let looks = root.path().join("pi/agentic-harness.pi/looks");
     fs::create_dir_all(&looks).expect("a folder of looks");
     fs::write(
@@ -111,18 +285,34 @@ fn a_machine_that_reads_nothing_knows_nothing_and_says_no_piece_seen() {
         r#"{"id":"a","address":"WRITER1","openedAt":"2026-12-06T10:00:00Z"}"#,
     )
     .expect("a look written");
-    let gave = [landing(0, "WRITER1", "core.nix#1", Some("a page"))];
     assert_eq!(
-        read(root.path(), root.path(), TEN / 1000, &gave),
-        Known::default(),
-        "a day with no quiet landing read the machine all the same"
-    );
-    assert_eq!(
-        read(root.path(), root.path(), TEN / 1000, &landed).opened,
+        read(root.path(), root.path(), ten(0), &landed).opened,
         [Opened {
             by: "WRITER1".to_owned(),
-            at: TEN / 1000,
+            at: ten(0),
         }],
         "a look in the folder wasn't read for a session with a quiet landing"
+    );
+}
+
+#[test]
+fn a_day_with_no_quiet_landing_asks_nothing_of_the_machine() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    mirror(root.path());
+    let now = crate::now_ms() / 1000;
+    let quiet = [landing(0, "WRITER1", "core.nix#1", None)];
+    assert_eq!(
+        read(root.path(), root.path(), now, &quiet).moved.len(),
+        3,
+        "the mirror wasn't read for a day with a quiet landing"
+    );
+    let gave = [
+        landing(0, "WRITER1", "core.nix#1", Some("a page")),
+        unsaid(1, "WRITER1", "core.nix#2"),
+    ];
+    assert_eq!(
+        read(root.path(), root.path(), now, &gave),
+        Known::default(),
+        "a day whose landings each gave him something, or didn't say, read the mirror"
     );
 }

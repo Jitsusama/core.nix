@@ -2854,6 +2854,53 @@ mod tests {
         );
     }
 
+    /// The hour hands the landings' count what its own machine knows of
+    /// them, from core's mirror in cadence's folder under the state
+    /// folder: two quiet landings whose merges moved one file are one
+    /// piece there, and two with no mirror to read.
+    #[test]
+    fn the_hour_tells_the_landings_pieces_by_cores_mirror_in_cadences_folder() {
+        use measures::to_see::{self, known::tests::mirror, tests::mesh, tests::put};
+        let in_a_row = |mirrored: bool| {
+            let scratch = tempfile::tempdir().expect("a scratch folder");
+            if mirrored {
+                mirror(&scratch.path().join("cadence"));
+            }
+            let root = scratch.path().join("pi/agentic-harness.pi");
+            let at = crate::now_ms();
+            for (ago, change) in [(120_000, "core.nix#1"), (60_000, "core.nix#2")] {
+                put(
+                    &root,
+                    "",
+                    at - ago,
+                    "WRITER1",
+                    &mesh("WRITER1", change, Some("none"), false),
+                );
+            }
+            let untold = measures::uncarried::Source::Untold;
+            let mut measures = Vec::new();
+            let now = at / 1000;
+            read_apart(
+                &mut measures,
+                scratch.path(),
+                &untold,
+                None,
+                (now, now),
+                |_| None,
+            );
+            measures
+                .iter()
+                .find(|m| m.key == to_see::KEY)
+                .map(|m| m.now)
+        };
+        assert_eq!(
+            [in_a_row(true), in_a_row(false)],
+            [Some(1.0), Some(2.0)],
+            "the hour didn't read core's merges for the landings' pieces from its own \
+             folder, or told a piece with no mirror to read"
+        );
+    }
+
     /// Whether the hour sends reaches the counts' read: an hour that
     /// sends, handed nothing of their file, makes the one line that keeps
     /// an ask of a stopped sweep open, and a look handed nothing makes

@@ -154,21 +154,25 @@ fn commits(log: &str) -> BTreeSet<String> {
 /// pi-packages' journal of the moves of his install over the days read
 /// to `now`, as [`moves`] reads it.
 fn moved(now: i64) -> String {
-    let since = format!("--since=@{}", now - DAYS * DAY);
+    moved_since(now - DAYS * DAY).unwrap_or_default()
+}
+
+/// pi-packages' journal of the moves of his install since `since`, in
+/// seconds, as [`moves`] reads it.
+pub(super) fn moved_since(since: i64) -> std::io::Result<String> {
     command(
         "journalctl",
         &[
             "--user",
             "-t",
             "pi-packages",
-            &since,
+            &format!("--since=@{since}"),
             "-o",
             "short-unix",
             "--no-pager",
             "--grep=agentic-harness.pi: moved from",
         ],
     )
-    .unwrap_or_default()
 }
 
 /// The merges that moved the harness's folder and the rest of core too:
@@ -260,7 +264,7 @@ fn gathered(mirror: &Path, now: i64) -> Sources {
 
 /// pi-packages's moves of the harness install, "<at> ... moved from <sha>
 /// to <sha>", each as a look at the commit it moved to.
-fn moves(journal: &str) -> Vec<Look> {
+pub(super) fn moves(journal: &str) -> Vec<Look> {
     journal
         .lines()
         .filter(|line| line.contains("agentic-harness.pi: moved from "))

@@ -1,67 +1,121 @@
 //! When one merge of core's reached the laptop, asked a merge at a time,
-//! for the hour's count of the pieces Joel has seen. It is the reading
-//! the bill for each change rests on, from the same sources: a change
-//! reached him when the first update that built a core holding it
-//! ended, and one that moved the harness's folder alone when his install
-//! first moved to a commit holding it.
+//! for the hour's count of the pieces Joel has seen. What a merge moved
+//! outside the harness's folder reached him when the first update that
+//! built a core holding it ended, and what it moved inside the folder
+//! when his install first moved to a commit holding it: a merge that
+//! moved both reached him at the later of the two, and one whose way
+//! didn't read hasn't. That is stricter than the days' count of what
+//! reached him ([`super::reached`]), which counts each change once, by
+//! the first way it came: here a piece read as on his machine too soon
+//! is a piece read as seen, and a session's run dropped from the card.
+//!
+//! The hour reads no journal for its mains, since ten days of the two
+//! journals filled its memory (`axes/repository.rs`). These are read one
+//! after the other, each once, from no earlier than the oldest merge
+//! asked of, and only in an hour with something to ask.
 
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::io;
 
-use super::{Sources, built, gather_both, merges};
+use super::mirror::{self, IN_CORE};
+use super::{built, updates_since};
+use crate::records::{self, Look};
 
-/// Core's sources and the harness's, as read from the machine once.
+/// What says when a merge of core's main reached the laptop.
 #[derive(Debug, Default)]
 pub struct Reach {
-    core: Sources,
-    harness: Sources,
+    /// The commits of core's main over the days asked of, newest first.
+    pub(crate) main: Vec<String>,
+    /// Each update's look at main, as the commit of core it built.
+    pub(crate) updates: Vec<Look>,
+    /// Each move of his install, as the commit it moved to.
+    pub(crate) moves: Vec<Look>,
 }
 
-impl Reach {
-    /// Reads both from the machine, as [`gather_both`] does: nothing is
-    /// fetched, and a source that doesn't read holds nothing, so none of
-    /// its merges reads as reached.
-    #[must_use]
-    pub fn read(folder: &Path, now: i64) -> Self {
-        let runtime = super::super::readings::runtime_dir();
-        let (core, harness) = gather_both(folder, &runtime, now);
-        Reach { core, harness }
-    }
-
-    /// When the merge `sha` of core's main reached the laptop, in
-    /// seconds; none where it hasn't, or the days read don't hold it.
-    #[must_use]
-    pub fn at(&self, sha: &str) -> Option<i64> {
-        if self.core.beside.contains(sha) {
-            first_built(&self.harness, sha)
-        } else {
-            first_built(&self.core, sha)
+/// The looks `journal` holds as `read` reads them; none, said why, where
+/// it gave nothing. journalctl fails the same way where it finds no
+/// line as where it can't read, so the two are said as one.
+fn looks(what: &str, journal: io::Result<String>, read: impl Fn(&str) -> Vec<Look>) -> Vec<Look> {
+    match journal {
+        Ok(journal) => read(&journal),
+        Err(error) => {
+            eprintln!(
+                "cadence: {what} gave nothing, unread or holding none since the oldest merge \
+                 asked of, so no piece that waits on one is read as seen this hour: {error}"
+            );
+            Vec::new()
         }
     }
 }
 
-/// When the first of `s`'s looks to build the merge `sha`, or a later
-/// commit of its main, ended. A look at a commit the main read doesn't
-/// hold, as one built from a branch, says nothing of it.
-fn first_built(s: &Sources, sha: &str) -> Option<i64> {
-    // Newest first, so a commit holds every one at or after its place.
-    let merges = merges(&s.main);
-    let place = merges.iter().position(|(one, _, _)| *one == sha)?;
-    s.looks
-        .iter()
-        .filter(|look| {
-            merges
-                .iter()
-                .position(|(one, _, _)| built(look, one))
-                .is_some_and(|held| held <= place)
-        })
-        .map(|look| look.at)
-        .min()
+impl Reach {
+    /// Reads from the machine each update and each move of his install
+    /// since `since`, in seconds, to be asked of the commits of `main`,
+    /// newest first. Nothing is fetched, and a journal that doesn't read
+    /// holds nothing, so none of what waits on it reads as reached.
+    #[must_use]
+    pub fn read(main: Vec<String>, since: i64) -> Self {
+        Reach {
+            main,
+            updates: looks(
+                "update-to-main's journal",
+                updates_since(since),
+                records::parse_looks,
+            ),
+            moves: looks(
+                "pi-packages' journal of his install's moves",
+                mirror::moved_since(since),
+                mirror::moves,
+            ),
+        }
+    }
+
+    /// When the merge `sha` of core's main, which moved `files`, reached
+    /// the laptop, in seconds; none where a part of it hasn't, or the
+    /// commits read don't hold it. A merge that moved no file is an
+    /// update's, as one whose files aren't known would be.
+    #[must_use]
+    pub fn at(&self, sha: &str, files: &BTreeSet<String>) -> Option<i64> {
+        let installed = |file: &String| {
+            file.strip_prefix(IN_CORE)
+                .is_some_and(|below| below.starts_with('/'))
+        };
+        let update = if files.is_empty() || !files.iter().all(installed) {
+            Some(self.first_built(&self.updates, sha)?)
+        } else {
+            None
+        };
+        let install = if files.iter().any(installed) {
+            Some(self.first_built(&self.moves, sha)?)
+        } else {
+            None
+        };
+        // One of the two is asked of every merge, and the later is when
+        // the last of it came.
+        update.max(install)
+    }
+
+    /// When the first of `looks` to build the merge `sha`, or a later
+    /// commit of main, ended. A look at a commit the main read doesn't
+    /// hold, as one built from a branch, says nothing of it.
+    fn first_built(&self, looks: &[Look], sha: &str) -> Option<i64> {
+        // Newest first, so a commit holds every one at or after its place.
+        let place = self.main.iter().position(|one| one == sha)?;
+        looks
+            .iter()
+            .filter(|look| {
+                self.main
+                    .iter()
+                    .position(|one| built(look, one))
+                    .is_some_and(|held| held <= place)
+            })
+            .map(|look| look.at)
+            .min()
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
-
     use super::super::mirror::tests::look;
     use super::*;
 
@@ -70,91 +124,103 @@ mod tests {
         format!("{n:x}").repeat(40)
     }
 
-    /// A main of so many merges, numbered from 1, oldest first, as its
-    /// log gives them, newest first.
-    fn main(merges: u8) -> String {
-        let mut lines: Vec<String> = (1..=merges)
-            .map(|n| {
-                format!(
-                    "{} {} Merge pull request #{n} from a/b",
-                    sha(n),
-                    1000 + i64::from(n)
-                )
-            })
-            .collect();
-        lines.reverse();
-        lines.join("\n")
+    /// A main of so many commits, numbered from 1, newest first.
+    fn main(commits: u8) -> Vec<String> {
+        (1..=commits).rev().map(sha).collect()
+    }
+
+    fn files(moved: &[&str]) -> BTreeSet<String> {
+        moved.iter().map(|file| (*file).to_owned()).collect()
     }
 
     #[test]
-    fn a_merge_reached_him_at_the_first_look_that_built_it_or_a_later_one() {
+    fn a_merge_reached_him_at_the_first_update_that_built_it_or_a_later_one() {
         let reach = Reach {
-            core: Sources {
-                main: main(4),
-                looks: vec![
-                    look(9000, &sha(4)),
-                    look(5000, &sha(1)),
-                    look(7000, &sha(3)),
-                    // Built from a branch: no commit of main's.
-                    look(6000, &sha(9)),
-                ],
-                ..Sources::default()
-            },
-            harness: Sources::default(),
+            main: main(4),
+            updates: vec![
+                look(9000, &sha(4)),
+                look(5000, &sha(1)),
+                look(7000, &sha(3)),
+                // Built from a branch: no commit of main's.
+                look(6000, &sha(9)),
+            ],
+            moves: Vec::new(),
         };
-        assert_eq!(reach.at(&sha(1)), Some(5000), "the look that built it");
-        assert_eq!(reach.at(&sha(2)), Some(7000), "the first look past it");
-        assert_eq!(reach.at(&sha(3)), Some(7000), "its own look, not a later");
-        assert_eq!(reach.at(&sha(4)), Some(9000), "the newest, built last");
-        assert_eq!(reach.at(&sha(9)), None, "a commit main doesn't hold");
-    }
-
-    #[test]
-    fn a_merge_no_look_has_built_hasnt_reached_him() {
-        let reach = Reach {
-            core: Sources {
-                main: main(3),
-                looks: vec![look(5000, &sha(1))],
-                ..Sources::default()
-            },
-            harness: Sources::default(),
-        };
+        let at = |n: u8| reach.at(&sha(n), &files(&["modules/a/a.rs"]));
+        assert_eq!(at(1), Some(5000), "the update that built it");
+        assert_eq!(at(2), Some(7000), "the first update past it");
+        assert_eq!(at(3), Some(7000), "its own update, not a later");
+        assert_eq!(at(4), Some(9000), "the newest, built last");
+        assert_eq!(at(9), None, "a commit main doesn't hold");
         assert_eq!(
-            reach.at(&sha(2)),
+            reach.at(&sha(2), &BTreeSet::new()),
+            Some(7000),
+            "a merge that moved no file wasn't an update's"
+        );
+    }
+
+    #[test]
+    fn a_merge_no_update_has_built_hasnt_reached_him() {
+        let reach = Reach {
+            main: main(3),
+            updates: vec![look(5000, &sha(1))],
+            moves: Vec::new(),
+        };
+        let moved = files(&["modules/a/a.rs"]);
+        assert_eq!(
+            reach.at(&sha(2), &moved),
             None,
-            "a look at an older commit built it"
+            "an update at an older commit built it"
         );
-        assert_eq!(Reach::default().at(&sha(1)), None, "nothing read");
+        assert_eq!(
+            Reach::default().at(&sha(1), &moved),
+            None,
+            "a merge reached him with nothing read"
+        );
     }
 
     #[test]
-    fn a_merge_his_install_alone_brings_reached_him_when_the_install_moved() {
-        // The second merge moved the harness's folder alone: an update
-        // built past it at 5000, and his install moved to it at 8000,
-        // named short as pi-packages names a version.
+    fn what_a_merge_moved_in_the_harness_reached_him_when_his_install_moved() {
+        // An update built past the second merge at 5000, and his install
+        // moved to it at 8000, named short as pi-packages names a version.
         let reach = Reach {
-            core: Sources {
-                main: main(3),
-                beside: BTreeSet::from([sha(2)]),
-                looks: vec![look(5000, &sha(3))],
-                ..Sources::default()
-            },
-            harness: Sources {
-                main: format!("{} 1002 Merge pull request #2 from a/b", sha(2)),
-                looks: vec![look(8000, &sha(2)[..8])],
-                ..Sources::default()
-            },
+            main: main(3),
+            updates: vec![look(5000, &sha(3))],
+            moves: vec![look(8000, &sha(2)[..8])],
         };
+        let harness = files(&["harness/extensions/a.ts", "harness/lib/b.ts"]);
+        let both = files(&["harness/lib/b.ts", "modules/a/a.rs"]);
+        let beside = files(&["harness.nix", "harnesses/a.rs"]);
         assert_eq!(
-            reach.at(&sha(2)),
+            reach.at(&sha(2), &harness),
             Some(8000),
-            "by the install, not the update"
+            "a merge to the harness alone reached him by an update, not his install"
         );
-        assert_eq!(reach.at(&sha(3)), Some(5000), "a merge an update brings");
-        let unmoved = Reach {
-            harness: Sources::default(),
+        assert_eq!(
+            reach.at(&sha(2), &both),
+            Some(8000),
+            "a merge to both reached him before the later of the two"
+        );
+        assert_eq!(
+            reach.at(&sha(2), &beside),
+            Some(5000),
+            "a file named like the harness's folder was read as within it"
+        );
+        assert_eq!(
+            reach.at(&sha(3), &harness),
+            None,
+            "a merge to the harness reached him with his install still behind it"
+        );
+        // The harness's side unread: no move is known, and an update
+        // alone brings none of the folder.
+        let unread = Reach {
+            moves: Vec::new(),
             ..reach
         };
-        assert_eq!(unmoved.at(&sha(2)), None, "an install that hasn't moved");
+        assert_eq!(
+            (unread.at(&sha(2), &harness), unread.at(&sha(2), &both)),
+            (None, None),
+            "with his install's moves unread a merge to the harness reached him"
+        );
     }
 }

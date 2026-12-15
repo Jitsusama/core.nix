@@ -131,21 +131,7 @@ fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
                 "main",
             ])
         },
-        || {
-            command(
-                "journalctl",
-                &[
-                    "-u",
-                    "update-to-main.service",
-                    &since,
-                    "-o",
-                    "short-unix",
-                    "--no-pager",
-                    "--grep=\"step\":\"(done|unchanged)\"",
-                ],
-            )
-            .unwrap_or_default()
-        },
+        || updates_since(now - DAYS * DAY).unwrap_or_default(),
     );
     Sources {
         main,
@@ -154,6 +140,23 @@ fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
         looks: records::parse_looks(&journal),
         bills: fs::read_to_string(runtime.join("spend-watch/collection.json")).unwrap_or_default(),
     }
+}
+
+/// update-to-main's journal of each update's end since `since`, in
+/// seconds, as [`records::parse_looks`] reads it.
+fn updates_since(since: i64) -> std::io::Result<String> {
+    command(
+        "journalctl",
+        &[
+            "-u",
+            "update-to-main.service",
+            &format!("--since=@{since}"),
+            "-o",
+            "short-unix",
+            "--no-pager",
+            "--grep=\"step\":\"(done|unchanged)\"",
+        ],
+    )
 }
 
 /// Runs a source's three commands at once, since each waits on the disk

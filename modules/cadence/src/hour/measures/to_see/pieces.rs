@@ -7,32 +7,54 @@
 //! chain of heads on one piece is one landing, seen once the piece is
 //! on his machine and something of his opens it.
 //!
-//! Two landings in a row by one session are one piece where their
-//! merges moved a file in common, the files unlike changes share left
-//! out (`shared`). On the day to 06:22Z on 15 December that folded the
-//! fifteen to two pieces and another session's eight mends of one probe
-//! to one, and left a session's eleven unlike changes at seven. It tells
-//! a piece by its place, not by what was meant: a session that lands
-//! unlike things in one file reads as one piece, so each piece is said
-//! with how many landings it holds and when it began, and one that
-//! never leaves a file is seen on its line. A landing whose merge isn't
-//! known, as one outside core's main, is a piece of its own.
+//! Two landings in a row by one session that gave him nothing are one
+//! piece where their merges moved a file in common, the files unlike
+//! changes share left out (`shared`). On the day to 06:47Z on 15
+//! December that folded the fifteen, by then fourteen in the day, to
+//! two pieces and another session's eight mends of one probe to one. It
+//! tells a piece by its place, not by what was meant, so a session that
+//! lands unlike things in one file reads as one piece. Two things keep
+//! such a session in sight. A piece holds no more than [`PIECE_HOLDS`]
+//! landings, the next beginning another, so no session lands without
+//! end in one place and is counted once. And each piece is said with
+//! how many landings it holds and when it began, on the card for a run
+//! past his rule and in `cadence landed` for every run. A landing whose
+//! merge isn't known, as one outside core's main, is a piece of its
+//! own.
 //!
-//! A piece gave him something where one of its landings says what, as
-//! a landing does. It is seen, too, once every landing of it has
-//! reached his machine and he has opened, after that, a look its
-//! session laid on his list: the one record there is of his opening
+//! A landing that says what it gave him is a piece of its own and ends
+//! the run, as it always did: the quiet landings after it join none of
+//! it, however they chain to it by file, or one page said once would
+//! clear every mend after it and the session's run with them. Mends of
+//! a page he was given are one piece in a row, not none.
+//!
+//! A quiet piece ends the run too once he has seen it: every landing of
+//! it has reached his machine, and he has opened, after that, a look
+//! its session laid on his list, the one record there is of his opening
 //! anything. It is held to when the look was opened and not when it was
 //! laid, since a look pointed at again keeps the time of its first
 //! laying; so a look laid before the piece reached him, on whatever it
-//! was, sees the piece if he opens it after. A page he opens by a press
-//! leaves no record yet, so such a piece is seen only by its landing's
-//! words.
+//! was, sees the piece if he opens it after. The launcher marks a look
+//! opened without saying when, and the harness stamps the time within
+//! its next minute, so a look he opened in the minute before a piece's
+//! last change reached him can read as opened after. A look pointed at again
+//! stands unopened, and a look's file goes with its quest, so a piece
+//! seen one hour can count again a later one: the count errs towards
+//! counting. A page he opens by a press leaves no record yet, so such a
+//! piece is seen only by its landing's words.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use super::{ITS_CHANGES, Landing};
+use crate::hour::measures::misses::PACKAGES;
 use crate::hour::measures::queues::span;
+
+/// The most landings one piece holds: the length of the chain his
+/// rule's steerer ruled one piece on 15 December, fifteen heads of one
+/// page. A session past it in one place begins another piece, so its
+/// thirty-first quiet landing in a day is a third piece, past his rule.
+pub const PIECE_HOLDS: usize = 15;
 
 /// How many changes a piece names before counting the rest.
 const CHANGES_NAMED: usize = 2;
@@ -64,18 +86,28 @@ pub struct Known {
 
 /// Whether `file` is one unlike changes move, which makes no two of
 /// them one piece: a folder's list of checks and a check's description,
-/// a guide, a lock or the flake, and the documents.
+/// a guide, the flake, a program's list of what it builds on and any
+/// lock of one, and the documents, the tree's and a folder's own. A
+/// file many unlike changes move that is none of these, as a program's
+/// one long source file, still joins them: no list names those, which
+/// is why a piece is said with its landings.
 fn shared(file: &str) -> bool {
-    let name = file.rsplit('/').next().unwrap_or(file);
+    let (folders, name) = file.rsplit_once('/').unwrap_or(("", file));
     let listed = [
         "checks.nix",
         "AGENTS.md",
         "README.md",
         "flake.nix",
-        "flake.lock",
-        "Cargo.lock",
+        "Cargo.toml",
     ];
-    listed.contains(&name) || file.starts_with("docs/") || file.starts_with("check-descriptions/")
+    let lock = Path::new(name)
+        .extension()
+        .is_some_and(|kind| kind.eq_ignore_ascii_case("lock"));
+    let apart = ["docs", "check-descriptions"];
+    listed.contains(&name)
+        || PACKAGES.contains(&name)
+        || lock
+        || folders.split('/').any(|folder| apart.contains(&folder))
 }
 
 impl Known {
@@ -109,7 +141,8 @@ pub struct Piece {
     pub newest: i64,
     /// When the note that landed its oldest was sent, in milliseconds.
     pub oldest: i64,
-    /// Whether one of its landings says what it gave him.
+    /// Whether it is a landing that says what it gave him, which is a
+    /// piece alone.
     gave: bool,
 }
 
@@ -126,7 +159,16 @@ impl Piece {
     fn take(&mut self, older: &Landing) {
         self.changes.push(older.change.clone());
         self.oldest = older.at;
-        self.gave |= older.gave.words().is_some();
+    }
+
+    /// Whether `older`, which landed straight before its oldest,
+    /// `newer`, is of this piece by what is `known`: both gave him
+    /// nothing, it has room, and their merges moved a file in common.
+    fn holds(&self, newer: &Landing, older: &Landing, known: &Known) -> bool {
+        !self.gave
+            && older.gave.words().is_none()
+            && self.changes.len() < PIECE_HOLDS
+            && known.one_piece(&newer.change, &older.change)
     }
 
     /// Whether Joel has seen it: every landing of it has reached his
@@ -212,7 +254,7 @@ fn pieces(said: &[&Landing], known: &Known) -> Vec<Piece> {
     let mut last: Option<&Landing> = None;
     for landing in said {
         match (pieces.last_mut(), last) {
-            (Some(piece), Some(newer)) if known.one_piece(&newer.change, &landing.change) => {
+            (Some(piece), Some(newer)) if piece.holds(newer, landing, known) => {
                 piece.take(landing);
             }
             _ => pieces.push(Piece::of(landing)),

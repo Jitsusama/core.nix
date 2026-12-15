@@ -28,6 +28,7 @@ mod tested;
 
 pub use held::{BLIND, HELD, held};
 use running::LASTING;
+pub(super) use running::PACKAGES;
 pub use running::{UNRUN, UNSEEN, hosts_resumed, hosts_started};
 pub use symbiosis::{Findings, KEY as FINDINGS, findings, held_for_good, held_unseen};
 pub use tested::{UNTESTED, untested};

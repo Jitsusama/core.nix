@@ -109,7 +109,12 @@ fn a_file_unlike_changes_share_makes_no_piece() {
         "flake.lock",
         "modules/a/Cargo.lock",
         "docs/glossary.md",
+        "harness/docs/a-guide.md",
         "check-descriptions/a-holds.nix",
+        "modules/a/check-descriptions/a-holds.nix",
+        "harness/pnpm-lock.yaml",
+        "harness/package.json",
+        "modules/a/Cargo.toml",
     ] {
         let landed = [
             landing(0, "WRITER1", "core.nix#1", None),
@@ -148,29 +153,67 @@ fn a_piece_is_told_by_the_landing_before_it_and_not_by_one_further_back() {
 }
 
 #[test]
-fn a_piece_one_of_whose_landings_gave_him_something_ends_the_run() {
-    // A page landed with words, then two mends of it that say nothing:
-    // one piece, which gave him the page.
-    let mended = [
-        landing(0, "WRITER1", "core.nix#1", Some("a new page")),
-        landing(1, "WRITER1", "core.nix#2", None),
-        landing(2, "WRITER1", "core.nix#3", None),
-    ];
+fn a_landing_that_gave_him_something_is_a_piece_alone_and_ends_the_run() {
     let known = moving(&[
         ("core.nix#1", &["page.qml"]),
         ("core.nix#2", &["page.qml"]),
         ("core.nix#3", &["page.qml"]),
     ]);
-    assert!(
-        rows(&mended, &known).is_empty(),
-        "mends of a page he was given were a run that gave him nothing"
+    // A page landed with words, then two mends of it that say nothing:
+    // the mends are one piece in a row, and not the page's.
+    let mended = [
+        landing(0, "WRITER1", "core.nix#1", Some("a new page")),
+        landing(1, "WRITER1", "core.nix#2", None),
+        landing(2, "WRITER1", "core.nix#3", None),
+    ];
+    assert_eq!(
+        held(&rows(&mended, &known)),
+        [2],
+        "mends after a page he was given joined the page, so one page said once \
+         cleared them, or weren't one piece together"
     );
-    // The same three, the mends somewhere else: two pieces after the
-    // page, as before pieces were told.
     assert_eq!(
         held(&rows(&mended, &Known::default())),
         [1, 1],
-        "mends not known to be of the page weren't a run of their own"
+        "mends not known to be of one place weren't a piece each"
+    );
+    // Two quiet landings to the page, then the page said: none in a row.
+    let given = [
+        landing(0, "WRITER1", "core.nix#1", None),
+        landing(1, "WRITER1", "core.nix#2", None),
+        landing(2, "WRITER1", "core.nix#3", Some("a new page")),
+    ];
+    assert!(
+        rows(&given, &known).is_empty(),
+        "a session whose newest landing gave him something had a run"
+    );
+}
+
+#[test]
+fn a_piece_holds_only_so_many_landings_and_the_next_begins_another() {
+    let changes: Vec<String> = (1..=31).map(|n| format!("core.nix#{n}")).collect();
+    let landed: Vec<Landing> = changes
+        .iter()
+        .zip(0..)
+        .map(|(change, minutes)| landing(minutes, "WRITER1", change, None))
+        .collect();
+    let moved: Vec<(&str, &[&str])> = changes
+        .iter()
+        .map(|change| (change.as_str(), &["a.rs"][..]))
+        .collect();
+    let rows = rows(&landed, &moving(&moved));
+    assert_eq!(
+        held(&rows),
+        [PIECE_HOLDS, PIECE_HOLDS, 1],
+        "a session that never left one file was counted once however much it landed"
+    );
+    assert_eq!(
+        (
+            rows[0].pieces[0].changes[0].as_str(),
+            rows[0].pieces[2].changes[0].as_str()
+        ),
+        ("core.nix#31", "core.nix#1"),
+        "the pieces weren't filled from the newest landing back"
     );
 }
 

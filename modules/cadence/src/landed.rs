@@ -1,9 +1,10 @@
 //! `cadence landed`: what landed in the last day, what each change gave
 //! Joel to see, and each session's run of pieces that gave him nothing,
 //! so he can see for himself whether plumbing comes mixed with things he
-//! can work with, as he asked on 6 December. A piece is a session's
-//! landings in a row whose merges moved a file in common, so a chain of
-//! changes to one place is one. A landing no line says anything of is
+//! can work with, as he asked on 6 December. A piece is one landing, or
+//! a session's quiet landings in a row whose merges moved a file in
+//! common, so a chain of changes to one place is one. A landing no line
+//! says anything of is
 //! counted apart, as it is in no run. A look: it keeps nothing.
 //! The hour holds the longest run to his rule (`hour/measures/to_see.rs`),
 //! and this reads the same landings by the same rule, with what this
@@ -102,8 +103,10 @@ impl Answer<'_> {
     /// The landings and runs for a script, as they were read: when, each
     /// landing with when the note that landed it was sent, each run, and
     /// each session's landings that didn't say, which are in no run.
-    /// A run's `changes` are every landing of it, as they were before
-    /// pieces were told, and its `pieces` are what the rule counts.
+    /// A run's `pieces` are what the rule counts, and its `changes` are
+    /// every landing of them, newest first. The schema is its second:
+    /// under the first a run was landings in a row, each counted, and
+    /// a script that counted a run's `changes` now counts its `pieces`.
     /// A landing's `gave` is null both where it gave him nothing and
     /// where no line says, which `said` tells apart.
     fn json(&self) -> Value {
@@ -141,7 +144,7 @@ impl Answer<'_> {
             .map(|run| json!({"by": run.by, "changes": run.changes}))
             .collect();
         json!({
-            "schema": "cadence.landed/1",
+            "schema": "cadence.landed/2",
             "at": stamp(self.now * 1000),
             "since_s": to_see::SINCE,
             "in_a_row_at_most": IN_A_ROW,
