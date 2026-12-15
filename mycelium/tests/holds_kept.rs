@@ -68,7 +68,7 @@ fn open_to_others(folder: &Path) -> Option<u32> {
     found.is_dir().then(|| found.permissions().mode() & 0o077)
 }
 
-// On a room the node's state is on the boot disk, which an image swap
+// On a worker the node's state is on the boot disk, which an image swap
 // replaces, so the lines kept there go with it. A node told a folder
 // on a disk that is kept keeps them there.
 #[test]
@@ -182,7 +182,7 @@ fn a_flag_names_the_folder_over_what_the_unit_says() {
 }
 
 // What a boot would bring back was read by nobody but the node: on a
-// room the folder is its account's alone. `holds kept` asks the node
+// worker the folder is its account's alone. `holds kept` asks the node
 // and prints a line for each session it keeps, with how it stands.
 // The line laid here says its session was refused for good in this
 // boot, so the node under test begins nothing by it.

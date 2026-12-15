@@ -4,11 +4,12 @@
 # its own under checks/, so two places' changes never share a file: a check
 # goes with the one place whose QML it copies, and one copying several
 # places', or the launcher's own machinery, goes in checks/core.nix. What
-# more than one uses is in checks/helpers.nix, given to each beside the
-# folder's own arguments. A new place adds its file to the list below.
+# more than one uses is in checks/helpers.nix, and the cases' throw guard in
+# checks/judged.nix, each given to every place beside the folder's own
+# arguments. A new place adds its file to the list below.
 args@{ lib, onLinux, ... }:
 let
-  given = args // import ./checks/helpers.nix args;
+  given = args // import ./checks/helpers.nix args // import ./checks/judged.nix args;
   files = [
     ./checks/accessories.nix
     ./checks/agents.nix

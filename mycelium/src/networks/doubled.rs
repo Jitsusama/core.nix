@@ -2,7 +2,7 @@
 //! living session works on one quest, each of their cells names the
 //! others, flagged and never refused. A node judges by the sessions it
 //! holds, so home, which holds every session of the realm, says every
-//! double in it, and a room that hears no room beside it says fewer.
+//! double in it, and a worker that hears no worker beside it says fewer.
 
 use std::collections::HashMap;
 

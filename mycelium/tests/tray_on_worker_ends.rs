@@ -1,5 +1,5 @@
 //! `mycelium receptors wants`, `mycelium receptors found` and
-//! `mycelium sensed` run as a room's process whose node goes, says
+//! `mycelium sensed` run as a worker's process whose node goes, says
 //! nothing, says more than it may or refuses unread: how each ends,
 //! what it says was taken, and that none waits without end.
 
@@ -395,7 +395,7 @@ fn a_lane_whose_node_goes_or_says_nothing_ends_69() {
     );
 }
 
-// A cover is read no further than a room's could run: a node, or
+// A cover is read no further than a worker's could run: a node, or
 // whatever answers where one should, that says more in one line is
 // given up on by name, with nothing read as wanted.
 #[test]
@@ -495,7 +495,7 @@ impl Drop for Running {
 }
 
 // A real node's worker socket, started to take and say what its cells
-// sense there, answers a room's reader and lane as the stand-ins do:
+// sense there, answers a worker's reader and lane as the stand-ins do:
 // the cover of no cells is none, a lane in no hold of it is refused,
 // and what was found of a unit no cell senses is dropped. A line
 // nested deeper than any source's is refused here and the rest still

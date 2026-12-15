@@ -97,13 +97,23 @@ const QUICKEST = 125;
 
 // Its plays in place, for while he's paused and reading (VKCF3Z,
 // eb64260b): the sitting cat's own small moves, each a pose and how long
-// it's held, sitting between them, and none over two and a half seconds. Grooming
-// licks its paw, lowering it and raising it again, its tongue out on it;
-// washing draws the paw over its face; scratching goes at the back of its
-// ear with a hind leg, quick strokes; and a yawn is one wide one, and a
-// stretch after (Joel, 2026-12-14: "licking herself, scratching"). None
-// of those four holds a pose a glance is (GLANCES), so while he types a
-// glance is still told from a play by its pose alone.
+// it's held, and none over two and a half seconds. Grooming licks its paw,
+// its head down to it and its tongue out on it; washing wets the paw and
+// draws it down over its face from its ear, twice, a lick between, and
+// once more; scratching goes at its cheek with a hind leg, quick strokes;
+// and a yawn is one wide one, and a stretch after (Joel, 2026-12-14:
+// "licking herself, scratching"). None of those four holds a pose a glance
+// is (GLANCES), so while he types a glance is still told from a play by
+// its pose alone.
+// A paw she plays with is lifted and set down, never there and gone: a
+// lick, a wash and a bat each open and close on her fore paw raised in
+// front of her chest (RAISED), a scratch on her hind leg half way up
+// (HIND), and washing lifts her head by way of grooming's, so no
+// drawing is more than a pixel or two of her head from the last
+// (Joel, 2026-12-15: "the self cleaning looks bizarre, the batting does
+// not look like her paw is attached to her"). A bat is a swipe: her paw
+// up by her cheek, down through the middle and out low, and back up the
+// way it went for the next.
 // A stretch is gone into and come out of, never one pose snapped to and
 // from (Joel, 2026-12-14: "the current cat will sometimes go into a cat
 // stretch and it looks very unnatural"): she stands, her fore paws step
@@ -113,21 +123,24 @@ const QUICKEST = 125;
 // and her stand (MarginCatPosed.js), so neither is snapped to. By itself
 // she pushes a little deeper before she rises; after a yawn and as the
 // screen unlocks (UNLOCKS) she's down and up.
+const RAISED = ["pawRaised", 170];
+const HIND = ["hindRaised", 170];
 const STROKE = [["scratchingA", 140], ["scratchingB", 140]];
+const LICK = [["grooming", 230], ["licking", 230]];
+const WIPE = [["washingUp", 170], ["washing", 190]];
+const SWIPE = [["batting", 220], ["battingMid", 125], ["battingLeft", 200]];
 const BOWS = [["halfTurned", 125], ["standing", 125], ["stretchingA", 125], ["stretchingB", 125]];
 const RISES = BOWS.slice().reverse();
 const UNLOCKS = [...BOWS, ["stretching", 300], ...RISES];
 const IN_PLACE = {
     tailFlick: [["tailSwish", 300], ["sitting", 220], ["tailSwish", 300]],
-    batting: [["batting", 260], ["sitting", 200], ["batting", 220], ["sitting", 240],
-        ["batting", 260]],
+    batting: [RAISED, ...SWIPE, ["battingMid", 125], ...SWIPE, RAISED],
     stretch: [...BOWS, ["stretching", 380], ["stretchingDeep", 320], ...RISES],
     lookingAbout: [["lookingAbout", 600], ["sitting", 350], ["lookingAbout", 450]],
-    grooming: [["grooming", 300], ["licking", 260], ["grooming", 300], ["licking", 260],
-        ["grooming", 300]],
-    washing: [["washing", 400], ["sitting", 180], ["washing", 400], ["sitting", 180],
-        ["washing", 380]],
-    scratching: [...STROKE, ...STROKE, ...STROKE, ...STROKE, ...STROKE],
+    grooming: [RAISED, ...LICK, ...LICK, ...LICK, RAISED],
+    washing: [RAISED, ["licking", 200], ...WIPE, ...WIPE, ["licking", 200], ...WIPE,
+        ["grooming", 170], RAISED],
+    scratching: [HIND, ...STROKE, ...STROKE, ...STROKE, ...STROKE, ...STROKE, HIND],
     yawn: [["yawning", 520], ...UNLOCKS]
 };
 
@@ -226,10 +239,14 @@ function scene(lively, draw, last, more) {
         pose,
         ms: Math.max(QUICKEST, Math.round(ms * (1 - VARIES + 2 * VARIES * draw())))
     });
-    const inPlace = play => ({
-        name: play,
-        beats: IN_PLACE[play].map(([pose, ms]) => held(pose, ms))
-    });
+    // A play in place keeps one pace from its first drawing to its last, drawn
+    // once for all of it, so a lick or a stroke is as long as the one before
+    // (Joel, 2026-12-15: "consistent animation speeds").
+    const inPlace = play => {
+        const pace = 1 - VARIES + 2 * VARIES * draw();
+        return { name: play, beats: IN_PLACE[play].map(([pose, ms]) =>
+            ({ pose, ms: Math.max(QUICKEST, Math.round(ms * pace)) })) };
+    };
     // A wander's beats, or a trip next door's, whose cells are how far onto
     // the top beside its own it goes: next door where `trips` says so, or
     // where it's left to the draw (null), by the draw of its way.

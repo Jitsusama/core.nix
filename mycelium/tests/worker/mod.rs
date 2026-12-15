@@ -1,4 +1,4 @@
-//! What the tests that run `mycelium` as a room's process share: the
+//! What the tests that run `mycelium` as a worker's process share: the
 //! command run with no node's socket of its own, told a worker socket
 //! and the realm it is held in.
 
@@ -8,7 +8,7 @@ use std::process::{Command, Output, Stdio};
 
 /// Runs `mycelium --realm work` and `words` with `input` on its input,
 /// told the worker socket `worker` and that it is held in the realm
-/// `told`, as a room's lanes and its reader are, or told no realm
+/// `told`, as a worker's lanes and its reader are, or told no realm
 /// where `told` is empty. The only node's
 /// socket in its reach is one standing in `dir`: where the tests
 /// themselves run in a session, that session's own is named to it by

@@ -20,8 +20,9 @@ pub struct Rented {
     /// of disk it holds, running or not. A reader may then withhold a
     /// sum of the rows. Left out where the table prices all of it; a
     /// stopped machine's shape costs nothing and marks nothing. A disk
-    /// whose size is out of bounds counts as nothing too and is not
-    /// marked: that is a line gone wrong, not the table's lack.
+    /// of no GB marks nothing either, whatever its kind: nothing is
+    /// taken from the rate there. One dropped for a size out of
+    /// bounds marks its row, of a kind with a rate or without.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub unpriced: bool,
     /// Who asked for it, where its name says.

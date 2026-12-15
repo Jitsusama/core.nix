@@ -68,10 +68,15 @@ pub struct Report {
     /// kept it, restarts and boots included; `None` before it ever has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answered_at: Option<u64>,
-    /// The first round of this state, where it isn't answering, kept as
-    /// `answered_at` is; a reader older than this gives neither.
+    /// The first round of this state, where it isn't answering, kept across
+    /// restarts and boots too; a reader older than this gives none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub since: Option<u64>,
+    /// How long of it, in seconds, the reader heard the switch's pages
+    /// unanswered, a suspend or a stop left out; a reader older than this
+    /// gives none, and its silence is never said as the switch's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silent_for: Option<u64>,
     /// The hardware address the reader keeps as the switch's, and the
     /// address it reads, so net can say where eero lists the switch when
     /// it's taken another (`moved`); a reader older than these gives neither.
@@ -388,6 +393,8 @@ pub fn read(
     let what = "the switch's status pages, read by its own reader".to_owned();
     let report = report.and_then(|report| refused(&report, age).map_or(Ok(report), Err));
     match report {
+        // An answer read ahead of the clock, as one stepped back leaves it,
+        // is said as read now rather than from the future.
         Ok(Report {
             read_at,
             state: SourceState::Answering,
@@ -398,12 +405,12 @@ pub fn read(
                 name: NAME.into(),
                 what,
                 state: SourceState::Answering,
-                read_at: Some(read_at),
+                read_at: Some(read_at.min(now)),
                 since: None,
                 reason: None,
                 carrying: false,
             },
-            Some(device(&status, read_at)),
+            Some(device(&status, read_at.min(now))),
         ),
         Ok(report) => (
             Source {
@@ -533,6 +540,7 @@ mod tests {
             status: Some(status),
             answered_at: Some(1_794_700_000),
             since: None,
+            silent_for: None,
             hardware: Some("02:00:00:00:00:30".into()),
             address: Some("10.0.0.30".into()),
         }
@@ -680,6 +688,18 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_read_ahead_of_the_clock_is_said_as_read_now() {
+        let status = parse(&contract()).expect("the contract reads");
+        let (ahead, device) = read(Ok(answering(status)), 1_794_699_990, Some(0));
+        let device = device.expect("a switch");
+        assert_eq!(
+            (ahead.read_at, device.read_at),
+            (Some(1_794_699_990), Some(1_794_699_990)),
+            "an answer was said from the future"
+        );
+    }
+
+    #[test]
     fn a_report_long_unwritten_says_the_reader_stopped() {
         let status = parse(&contract()).expect("the contract reads");
         let (fresh, _) = read(
@@ -733,6 +753,7 @@ mod tests {
             status: None,
             answered_at: None,
             since: None,
+            silent_for: None,
             hardware: None,
             address: None,
         };

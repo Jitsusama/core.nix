@@ -1929,6 +1929,22 @@ and through an end too old to carry it. A reader takes 0 as none, and
 believes a time more than a day after its own clock in nothing: no
 take lets such a build in.
 
+Its `built_from` is the commit of the repository its system was built
+from and since when, where `revision` is the node's own build and may
+be of another commit: `commit`, its forty letters whole, and `since`,
+the second the switch that first brought that commit ran, in whole
+seconds since 1970 began. Whatever measures the machine reads them
+then, the commit from `/etc/mycelium/system.json` and the second from
+`/var/lib/mycelium-system/since`, since a node outlives the switch
+that brings a new system. `since` is absent where the second file
+stands for no commit or another's. `built_from` itself is absent
+where the system lays no commit, as one built from a tree with
+changes no commit holds; where the file names no commit whole, which
+the node's log is told, each such line once an hour; from a node
+built before the word; and where a node hears a word that names no
+commit whole. A reader takes its absence as not known, never as not
+running that commit.
+
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the
 whole machine's word, `health`, and `parts`, each part's word by its

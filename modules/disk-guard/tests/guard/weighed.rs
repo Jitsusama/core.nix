@@ -5,11 +5,15 @@
 use crate::daemon::{CALM, Home, tick, wall};
 use crate::giving_way_steps::{resting, room};
 use crate::surveying::after;
-use crate::unmeasured::{held, watching};
+use crate::unmeasured::{held, measures_said, watching};
 use disk_guard::daemon::Guard;
+use std::fs;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
+
+/// Set in the process whose lines a case reads.
+const SAYING: &str = "DISK_GUARD_TEST_WEIGHED_SAYS";
 
 /// A beat for a measure to run, as one comes in the midst of a pass,
 /// and whether the disk fails its measures, as it does while that
@@ -49,34 +53,45 @@ impl Within {
 /// nearly full disk, where a beat couldn't measure the disk in the
 /// midst of the pass, once the entry went, and the pass's measure
 /// right after that beat found `closing` MiB free, or failed too;
-/// with when the entry was found gone. The step's own measure finds
-/// 10 MiB free and the pass's first 12. Where `early`, a beat
-/// couldn't measure the disk just before that one, and a second
-/// couldn't once the entry went, with when the first of those two
-/// had failed. A beat of
+/// with since when the status that beat wrote said the disk
+/// unmeasured. The step's own measure finds 10 MiB free and the
+/// pass's first 12. Where `early`, a beat couldn't measure the disk
+/// just before that one, and a second couldn't once the entry went
+/// and that first beat was made, with since when the early beat's
+/// status said the disk unmeasured before the other. A beat of
 /// the pass's own pacer that comes first once the entry went, as
 /// one is due ten seconds into a pass, can't measure the disk
 /// either: a beat made within it gives way, and is made again
 /// within the pass's measure.
-fn beaten_as_its_pass_closes(early: bool, closing: Option<u64>) -> (serde_json::Value, [f64; 2]) {
-    let (home, _, gone) = stepped_as_its_pass_closes(early, closing);
-    (home.status(), gone)
+fn beaten_as_its_pass_closes(early: bool, closing: Option<u64>) -> (serde_json::Value, Since) {
+    let (home, _, since) = stepped_as_its_pass_closes(early, closing);
+    (home.status(), since)
 }
 
+/// Since when a status said its disk unmeasured as each of two
+/// beats had written it.
+type Since = [Option<f64>; 2];
+
 /// The home and the guard of `beaten_as_its_pass_closes`, as its
-/// step ends, with when the entry was found gone and when the first
-/// beat after had failed. Every measure the guard makes after fails
-/// where the pass's last did.
+/// step ends, with since when the status said the disk unmeasured
+/// after the early beat and after the first once the entry went.
+/// Every measure the guard makes after fails where the pass's last
+/// did.
 pub(crate) fn stepped_as_its_pass_closes(
     early: bool,
     closing: Option<u64>,
-) -> (Home, Guard, [f64; 2]) {
+) -> (Home, Guard, Since) {
     let home = Home::new();
     let out = home.cold_scratch("one").join("out");
     let mut guard = home.guard(resting(&home));
     let (within, made) = (Arc::new(Within::default()), AtomicU64::new(0));
-    let (beats, gone) = (Arc::clone(&within), Arc::new(Mutex::new([None; 2])));
-    let found = Arc::clone(&gone);
+    let (beats, since) = (Arc::clone(&within), Arc::new(Mutex::new([None; 2])));
+    let (found, written) = (Arc::clone(&since), home.root.join("status.json"));
+    // Since when the status a beat just wrote says the disk unmeasured.
+    let said = move || {
+        let status = fs::read_to_string(&written).unwrap();
+        held(&serde_json::from_str(&status).unwrap()).1
+    };
     guard.measure_with(Arc::new(move |_| {
         let failed = || Err(std::io::Error::other("no room read"));
         if beats.fails() {
@@ -90,24 +105,28 @@ pub(crate) fn stepped_as_its_pass_closes(
                     "the beat before the pass's first measure asked no measure of the \
                      disk, so the outage holds one failure and not the two of the case"
                 );
+                found.lock().unwrap()[0] = said();
             }
             return Ok(room(if nth == 0 { 10 } else { 12 }));
         }
-        found.lock().unwrap()[0].get_or_insert_with(wall);
         if !beats.beats() {
             return failed();
         }
+        found.lock().unwrap()[1] = said();
         if early {
-            found.lock().unwrap()[1] = Some(wall());
-            beats.beats();
+            assert!(
+                beats.beats(),
+                "the second beat once the entry went asked no measure of the disk, so \
+                 one failure follows the pass's read and not the two of the case"
+            );
         }
         beats.beat.lock().unwrap().take();
         closing.map_or_else(failed, |free| Ok(room(free)))
     }));
     *within.beat.lock().unwrap() = Some(guard.beating());
     guard.step(&tick(), &CALM).unwrap();
-    let gone = gone.lock().unwrap().map(Option::unwrap_or_default);
-    (home, guard, gone)
+    let since = *since.lock().unwrap();
+    (home, guard, since)
 }
 
 // A step writes again as its pass ends, hours after it measured: by
@@ -119,7 +138,7 @@ pub(crate) fn stepped_as_its_pass_closes(
 // the pass read last, newer than the one the beats held.
 #[test]
 fn a_pass_that_ends_on_a_measure_that_fails_keeps_the_beats_word_over_its_own_room() {
-    let (status, _) = beaten_as_its_pass_closes(false, None);
+    let (status, [_, beaten]) = beaten_as_its_pass_closes(false, None);
     let (free, since, why) = held(&status);
     assert_eq!(
         (
@@ -127,13 +146,13 @@ fn a_pass_that_ends_on_a_measure_that_fails_keeps_the_beats_word_over_its_own_ro
                 .as_str()
                 .map(|end| end.starts_with("failed")),
             free,
-            since.is_some(),
+            since.is_some() && since == beaten,
             why.as_deref()
         ),
         (Some(true), Some(room(12).free), true, Some("no room read")),
         "a pass that read its disk, and ended on a measure that failed after a beat's \
-         did, didn't leave the disk unmeasured as the beat said, with the room the \
-         pass read last: {status}"
+         did, didn't leave the disk unmeasured since the beat said so, {beaten:?}, \
+         with the room the pass read last: {status}"
     );
     // The row is said whole as the room it holds, and the machine's
     // sentence after it.
@@ -251,28 +270,32 @@ fn a_step_that_fails_after_a_beat_read_dates_its_outage_from_that_failure() {
 // last failure.
 #[test]
 fn a_pass_that_read_between_beats_that_couldnt_dates_the_outage_from_the_first_after() {
-    let (status, [gone, failed]) = beaten_as_its_pass_closes(true, None);
+    let (status, [early, after]) = beaten_as_its_pass_closes(true, None);
     let (free, since, why) = held(&status);
     assert_eq!(
         (
             free,
-            since.is_some_and(|since| since >= gone && since <= failed),
+            since.is_some() && since == after && since != early,
             why.as_deref()
         ),
         (Some(room(12).free), true, Some("no room read")),
         "a disk a beat couldn't measure before its pass read it, and two after, isn't \
-         said unmeasured since the first of those two, between the entry gone at \
-         {gone} and {failed}, with the room the pass read: {status}"
+         said unmeasured since the first of those two, as that beat's status said it, \
+         {after:?}, and not since the early beat's {early:?}, with the room the pass \
+         read: {status}"
     );
 }
 
 // A pass's measure that fails is a word as a beat's is. The step
 // that ends on it writes the disk unmeasured with no beat having
 // said so: written from the pass's last read, it was said measured
-// until the step after.
+// until the step after. It is counted with the beats the journal is
+// told of: uncounted, the status said a disk unmeasured that the
+// journal held no line of.
 #[test]
 fn a_pass_whose_measure_fails_with_no_beat_since_says_the_disk_unmeasured() {
-    let home = Home::new();
+    let name = "weighed::a_pass_whose_measure_fails_with_no_beat_since_says_the_disk_unmeasured";
+    let (home, before) = (Home::new(), wall());
     let out = home.cold_scratch("one").join("out");
     let mut guard = home.guard(resting(&home));
     let made = AtomicU64::new(0);
@@ -286,11 +309,22 @@ fn a_pass_whose_measure_fails_with_no_beat_since_says_the_disk_unmeasured() {
     guard.step(&tick(), &CALM).unwrap();
     let status = home.status();
     let (free, since, why) = held(&status);
+    let within = since.is_some_and(|since| before <= since && since <= wall());
     assert_eq!(
-        (free, since.is_some(), why.as_deref()),
+        (free, within, why.as_deref()),
         (Some(room(12).free), true, Some("no room read")),
         "a pass whose last measure failed, with no beat since its last read, left the \
-         disk said measured, or not with the room the pass read last: {status}"
+         disk said measured, or not since within its step, or not with the room the \
+         pass read last: {status}"
+    );
+    if std::env::var_os(SAYING).is_some() {
+        return;
+    }
+    let said = measures_said(&crate::said_in(name, SAYING, "1"));
+    assert!(
+        said.len() == 1 && said[0].0 && said[0].1.contains(" went unread, "),
+        "a pass's measure that failed with no beat since wasn't told to the journal \
+         once, as a warning, counted with what the beats missed: {said:?}"
     );
 }
 

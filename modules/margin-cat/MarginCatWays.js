@@ -13,9 +13,13 @@ const GRAVITY = 400;
 const FALLS_AT_MOST = 54;
 // The shortest a leap may last, so even a small one is seen.
 const LEAPS_AT_LEAST = 160;
-// A leap across a gap: the fewest cells it rises, and the least and most it lasts in ms, so it
-// shows in seven frames at 60 Hz and still reads as a leap (VKCF3Z, 69bb37d0).
-const ACROSS = { rises: 2, ms: [120, 160] };
+// A leap across a gap: the fewest cells it rises, and the fastest it flies over the ground, in
+// its cells a second, a run's pace, so one a window over it holds low lasts as one with room to
+// rise does and is never a dart (Joel, 2026-12-15: "her hop across window boundaries looks
+// choppy and weird and not very natural. the speed is also off").
+const ACROSS = { rises: 2, flies: 120 };
+// The least each drawing she goes through onto or off a side is shown, in ms (Posed.rounds).
+const ROUNDS = 110;
 // The shortest a pose may show, in ms: two frames at 60 Hz, so no drawing flashes for one.
 const SHOWN = 33;
 // How far over the screen's top a leap may carry her square, in her cells: her leap's three
@@ -118,16 +122,15 @@ function leap(way, to, rises, name) {
 // A leap across a gap to `to`, a beat named `name` or leaps: as high as a third of the ground
 // it crosses and never under ACROSS.rises cells, held to the screen as every leap is and to
 // the `ceiling`, the bottom of any window over it, so on a ledge under a row it never rises
-// into the row above; and quick, ACROSS.ms long. It goes by thirds, as a cat in flight holds
-// its pose and only its arc moves: up in its stretched drawing, slowing; held at the top
-// tucked; and down reaching, gathering speed (VKCF3Z, 69bb37d0: "a cat in flight holds its
-// pose ... what has to read is the arc").
+// into the row above. It's an arc as a thing thrown makes, as long as falling its height
+// takes: stretched as it rises, tucked over the top and reaching as it comes down
+// (Posed.aloft), and never faster over the ground than ACROSS.flies.
 function across(way, to, name, ceiling) {
     const crossed = Math.abs(to.x - way.x) / way.at.cell;
     leap(way, to, Math.max(ACROSS.rises, crossed / 3), name);
     const one = way.legs[way.legs.length - 1];
     one.apex = Math.min(Math.max(one.apex, ceiling ?? -Infinity), Math.min(one.from.y, to.y));
-    one.thirds = true;
+    one.crossed = crossed;
 }
 
 // Straight down to `to`, gathering speed as a thing dropped does, up to
@@ -249,8 +252,8 @@ function lasts(one, pace, at) {
     if (one.kind === "leaps") {
         const fall = from => Math.sqrt((2 * Math.max(0, from - one.apex)) / at.cell / GRAVITY);
         const ms = (fall(one.from.y) + fall(one.to.y)) * MarginCat.MS;
-        return one.thirds ? Math.min(ACROSS.ms[1], Math.max(ACROSS.ms[0], ms))
-            : Math.max(LEAPS_AT_LEAST, ms);
+        return Math.max(LEAPS_AT_LEAST, ms, ((one.crossed ?? 0) / ACROSS.flies) * MarginCat.MS,
+            (one.stages?.length ?? 0) * ROUNDS);
     }
     const ground = Math.abs(one.to.x - one.from.x) + Math.abs(one.to.y - one.from.y);
     return (ground / at.cell / pace) * MarginCat.MS;
@@ -398,9 +401,12 @@ function frame(route, t) {
     const walk = strides && { shown: SHOWN, last, since: beat.since, joins: beat.joins,
         stops: HOLDS.turns, stand: strides.includes(before) ? before : HOLDS.turns,
         count: time => (time === t && counted !== null ? counted : strodeBy(route, beat, time)) };
+    // Onto a side or off one, it's in each of the drawings that round the corner in turn.
+    const stage = beat.stages?.[Math.min(beat.stages.length - 1,
+        Math.floor(Math.max(0, spot.p) * beat.stages.length))];
     const pose = strides
         ? beat.held ?? Posed.striding(strides, walk, t)
-        : spot.leaps ?? beat.posed?.(t - beat.begins) ?? beat.pose ?? null;
+        : stage?.pose ?? spot.leaps ?? beat.posed?.(t - beat.begins) ?? beat.pose ?? null;
     const ramps = beat.ramps ?? [0, 0];
     const half = (1 + ramps[0] + ramps[1]) / 2;
     // A stride held on the spot counts as a whole one walked once seen SHOWN, so a walk set off
@@ -414,9 +420,9 @@ function frame(route, t) {
     const stands = !strides && pose === HOLDS.turns && beat.kept !== pose;
     const stood = stands ? STAND : strides && !beat.held ? Posed.stepsOn(pose, drawn) : pose;
     const drawing = Posed.turning(route, beat, t, SHOWN) ?? stood;
-    return { x: spot.x, y: spot.y, pose, drawing, turn: beat.turn, facing: beat.facing,
-        beat: beat.name, aboard: beat.aboard === true, done: false, into: drawn ?? kept,
-        clears: beat.clears === true,
+    return { x: spot.x, y: spot.y, pose, drawing, turn: stage?.turn ?? beat.turn,
+        facing: stage?.facing ?? beat.facing, beat: beat.name, aboard: beat.aboard === true,
+        done: false, into: drawn ?? kept, clears: beat.clears === true,
         past: strides ? spot.past : 0,
         atPace: Boolean(strides) && spot.p >= ramps[0] / half && spot.p <= 1 - ramps[1] / half };
 }
@@ -473,15 +479,7 @@ function placed(route, beat, t) {
     const x = from.x + (to.x - from.x) * s;
     let y = from.y + (to.y - from.y) * s;
     let leaps = null;
-    if (beat.kind === "leaps" && beat.thirds) {
-        // Up to its apex over the first third, slowing as a thing thrown
-        // does, held there through the second, and down over the last.
-        const third = Math.min(2, Math.floor(p * 3));
-        const q = p * 3 - third;
-        y = third === 0 ? from.y - (from.y - beat.apex) * (1 - (1 - q) * (1 - q))
-            : third === 1 ? beat.apex : beat.apex + (to.y - beat.apex) * q * q;
-        leaps = ["leaping", "tucked", "falling"][third];
-    } else if (beat.kind === "leaps") {
+    if (beat.kind === "leaps") {
         // A parabola through both ends and its apex, as a thing thrown.
         const rise = Math.sqrt(Math.max(0, from.y - beat.apex));
         const fall = Math.sqrt(Math.max(0, to.y - beat.apex));

@@ -1203,10 +1203,13 @@ in
     means = "the margin's cat, in one of its own poses";
     pixels = animals.falling;
   };
-  # The sitting cat with a forepaw raised beside its head, batting at its
-  # yarn, on its tail's side; battingLeft is the same paw on its other
-  # side, in the two columns sitting keeps clear, so only the paw moves
-  # whichever way it swats.
+  # The sitting cat batting, its left fore paw off the ground and joined to
+  # it at its shoulder in each, so it's its own leg that swings (Joel,
+  # 2026-12-15: "the batting does not look like her paw is attached to
+  # her"): batting, the paw up beside its cheek on the side away from its
+  # tail; battingMid, half way down; battingLeft, out low from its chest,
+  # which is also how it bats its yarn; and battingRight, its right fore
+  # paw up beside its other cheek, for a swat toward its tail.
   batting = {
     glyph = nerd "f03e9";
     console = "m";
@@ -1218,6 +1221,18 @@ in
     console = "m";
     means = "the margin's cat, in one of its own poses";
     pixels = animals.battingLeft;
+  };
+  battingMid = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.battingMid;
+  };
+  battingRight = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.battingRight;
   };
   # Held up by the scruff in Joel's hand, facing him as sitting does: its
   # head at the top, the body hanging loose and a little wider below it,
@@ -1268,8 +1283,8 @@ in
   # and tail as sitting's so it never shifts: looking about, its eyes and
   # nose a pixel away from its tail, a glance rather than a turned head,
   # which at this size keeps its face; and grooming, its head dipped a
-  # pixel and eyes shut, a forepaw raised to its mouth, which blinking
-  # between two lowers as it licks.
+  # pixel and eyes shut, its left fore paw off the ground and under its
+  # mouth, joined to it at its side.
   lookingAbout = {
     glyph = nerd "f03e9";
     console = "m";
@@ -1292,12 +1307,24 @@ in
     pixels = animals.grooming;
   };
   # More of the sitting cat's own doings (Joel, 2026-12-14: "licking
-  # herself, scratching"), its body and tail still sitting's: licking, the
-  # paw a little lower and its tongue out on it, which grooming's raised
-  # paw alternates with; washing, the paw drawn up over its cheek and eye;
-  # scratching, a hind leg brought up behind its ear, high (A) and a stroke
-  # lower (B), its head tipped into it and its eyes shut in pleasure; and
-  # yawning, its eyes shut and its mouth wide.
+  # herself, scratching"), its body and tail still sitting's, and the limb
+  # it lifts off the ground and joined to it in each (Joel, 2026-12-15:
+  # "the self cleaning looks bizarre"): pawRaised, its left fore paw up in
+  # front of its chest, which every one of these is gone into and come out
+  # of by; licking, its head a pixel lower than grooming's and its tongue
+  # out on the paw; washing, its head lower again and the paw drawn over
+  # its eye, and washingUp, the paw at the top of that stroke, by its ear;
+  # scratching, its left hind leg brought up its side to its cheek, high
+  # (A) and a stroke lower (B), its head tipped into it and its eyes shut
+  # in pleasure, and hindRaised, that leg half way up, its head still up
+  # and its eyes open, which a scratch is gone into and come out of by;
+  # and yawning, its eyes shut and its mouth wide.
+  pawRaised = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.pawRaised;
+  };
   licking = {
     glyph = nerd "f03e9";
     console = "m";
@@ -1310,6 +1337,12 @@ in
     means = "the margin's cat, in one of its own poses";
     pixels = animals.washing;
   };
+  washingUp = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.washingUp;
+  };
   scratchingA = {
     glyph = nerd "f03e9";
     console = "m";
@@ -1321,6 +1354,12 @@ in
     console = "m";
     means = "the margin's cat, in one of its own poses";
     pixels = animals.scratchingB;
+  };
+  hindRaised = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.hindRaised;
   };
   yawning = {
     glyph = nerd "f03e9";
@@ -1387,9 +1426,12 @@ in
   # she runs after and never catches (Joel, 2026-12-14: "chasing
   # string"; and of the string that was drawn for it, a line lying in
   # waves: "there was also something that looked like a snake or
-  # something? not a fan of that"). Seen from behind, its wings spread
-  # as it rests on the ground line, pale against her, its body and its
-  # feelers the darkest, thirteen pixels across, under half her height.
+  # something? not a fan of that"). Seen from above as it rests on the
+  # ground line, its four wings open, the upper pair wide and swept up
+  # and the lower pair small, with the notch between them that a
+  # butterfly is known by (Joel, 2026-12-15: "the butterflies resting
+  # state look like a beetle"), pale against her, its body the darkest,
+  # fifteen pixels across, under half her height.
   butterfly = {
     glyph = nerd "f1589";
     console = "%";
