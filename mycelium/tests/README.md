@@ -188,6 +188,8 @@ reader.
   ending by who is told of it
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
+- `homes/`: a temporary home short enough for the sockets a test's
+  processes bind under it, that `entered_as.rs` makes its own with
 - `hours.rs`: `balance --hours` saying, from the readings `--follow`
   kept and with no node asked, what the machines that cost money
   carried over the last hour, as one JSON line and as a line a person
@@ -471,6 +473,17 @@ reader.
   node cut it at, with no count of the last, for all that follows,
   and for its page again, the count with it, where an answer said
   quiet passed no entry
+- `entered_as.rs`: a session's entries asked as a session over a
+  link, of a node and a link's end that each run as a process of
+  their own, the test playing the far end: the node's refusal of a
+  session it saw begin in no hold crosses back as it said it; and
+  an ask the hold and the book of starts allow comes to the gate
+  that answers its maker's link alone and is refused there, the
+  link's end being a session's own process by its claim, though
+  which of the gate's causes refused is not held; each holds,
+  before its ask and after its answer, that the node reads the far
+  end's machine as its maker; no answer crosses here, which is a
+  test of two machines
 - `rests.rs`: `mycelium rests` asking the node, by a word of its
   own, which links it would let rest, and printing its answer as one
   line; and failing, printing no machine, at a node started before
@@ -631,8 +644,8 @@ reader.
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly
 - `standing/`: what a machine declares of itself to the node a test
-  starts under a home of its own, a worker's, that `siblings.rs` and
-  `ways.rs` share
+  starts under a home of its own, a worker's, that `entered_as.rs`,
+  `siblings.rs` and `ways.rs` share
 - `stands.rs`: `mycelium stands` asking how sessions stand by their
   ids, of the node's own socket and of the worker socket a room's
   session was told, by one line: a line printed for each in the order
