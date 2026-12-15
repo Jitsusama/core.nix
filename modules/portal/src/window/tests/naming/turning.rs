@@ -161,7 +161,8 @@ fn a_node_that_stops_answering_in_a_turn_strikes_no_buffer_and_is_asked_again() 
     let second = Duration::from_secs(1);
     let apart = before + second <= next && next <= after + second;
     assert!(apart, "its next ask isn't a second on");
-    let early = next - Duration::from_millis(1);
+    let early = next.checked_sub(Duration::from_millis(1));
+    let early = early.expect("an instant before its second");
     assert_eq!(woken_at(&mut opened, early), None, "a wake ended it");
     assert_eq!(opened.asked(), [""; 0], "asked again inside a second");
     assert_eq!(woken_at(&mut opened, next), None, "a wake ended it");
@@ -236,6 +237,25 @@ fn a_turn_held_whose_buffer_is_asked_for_from_outside_asks_for_it_once() {
     let later = Instant::now() + Duration::from_secs(2);
     assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
     assert_eq!(opened.asked(), [""; 0], "asked over the ask from outside");
+}
+
+// An answer for the buffer held that comes while the hold waits
+// its second, as one to an ask sent before the hold does, ends
+// the hold: the buffer it opened is asked for no more.
+#[test]
+fn a_turn_held_whose_buffer_is_answered_for_asks_for_it_no_more() {
+    let mut opened = turning_to_the_gate();
+    let silent = unanswered(&opened, "GATE01");
+    let ended = opened.window.hear(silent).expect("it hears");
+    assert_eq!(ended, None, "a silent node ended the window");
+    opened.hears_joined("GATE01", "echo at the gate; sleep 30");
+    let (_, ended) = opened.until("at the gate");
+    assert_eq!(ended, None, "the gate ended the window as it came");
+    let wakes = opened.window.rejoins.wakes();
+    assert_eq!(wakes, None, "a wake is asked for a buffer shown");
+    let later = Instant::now() + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
+    assert_eq!(opened.asked(), [""; 0], "a buffer shown was asked for");
 }
 
 // The node's answer that a buffer's machine is out of reach comes

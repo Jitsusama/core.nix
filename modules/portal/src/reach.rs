@@ -511,6 +511,22 @@ mod tests {
         }
     }
 
+    // The window's ask took a node that said nothing for an answer
+    // about the cell, as it takes a machine out of reach: a turn
+    // can be held for the first only where the two come apart.
+    #[test]
+    fn a_join_asked_of_no_node_is_answered_as_its_silence_and_not_as_the_cell_s() {
+        let nowhere = format!("portal-no-node-{}.sock", std::process::id());
+        let node = Node {
+            socket: std::env::temp_dir().join(nowhere),
+            realm: None,
+        };
+        let reach = Reach { node, socket: None };
+        let answered = answered(&reach, Asked::Join(cell("GATE01")));
+        let silent = matches!(&answered, Answered::Silent(cell, _) if cell.address == "GATE01");
+        assert!(silent, "a node that isn't there answered: {answered:?}");
+    }
+
     #[test]
     fn a_node_that_didn_t_answer_is_told_apart_from_a_session_it_doesn_t_hold() {
         let silent = Failure::new(Exit::Unavailable, "the node isn't answering");
