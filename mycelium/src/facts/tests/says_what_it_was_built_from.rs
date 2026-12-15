@@ -392,6 +392,25 @@ fn a_link_that_leads_to_no_file_is_told_to_the_log_where_no_file_is_not() {
     assert_eq!(told, [""; 0], "and its log is told nothing");
 }
 
+// A file far past the bytes read of one is told to the log by the
+// bound these files are read within, 4096 bytes, and not by the
+// bound every plain file is held to: the reader gives its own.
+#[test]
+fn a_file_far_past_the_bytes_read_is_told_by_the_bound_these_files_are_read_within() {
+    let home = tempfile::tempdir().expect("a folder");
+    let laid = std::fs::File::create(names(home.path())).expect("the file is made");
+    laid.set_len(16 * 1024 * 1024 + 1)
+        .expect("it is made a byte past the bound of all");
+    let (says, told) = measured(home.path(), 1);
+    assert_eq!(says, Value::Null, "a file that long names no commit");
+    let line = format!(
+        "{} holds more than 4096 bytes, so this machine says nothing of the commit its \
+         system was built from",
+        names(home.path()).display()
+    );
+    assert_eq!(told, [line], "in the words of these files' own bound");
+}
+
 // A moment later than the last a calendar holds is no moment, so no
 // reader is handed a second it can show as no day. Laid in the file
 // it is left out and the log is told; said by another node it is

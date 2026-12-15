@@ -245,6 +245,31 @@ mod tests {
         );
     }
 
+    // A file that holds more than it says costs its reader a byte
+    // past the bound it gave and no more, read through the reader a
+    // caller asks: the kernel's word of a process says it holds
+    // nothing and holds hundreds of bytes. Held to Linux, where
+    // that file stands and the kernel counts what a thread reads.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_file_that_holds_more_than_it_says_costs_a_reader_the_bound_it_gave() {
+        let file = Path::new("/proc/self/status");
+        let whole = read(file).expect("the kernel's word is read").len();
+        assert!(whole >= 512, "it holds hundreds of bytes: {whole}");
+        let before = read_by_this_thread();
+        let held = read_within(file, 16).expect("a plain file is opened");
+        let taken = read_by_this_thread() - before;
+        assert_eq!(
+            held.map(|held| held.len()),
+            None,
+            "it holds more than the bound given"
+        );
+        assert!(
+            taken < 512,
+            "a byte past the bound given is taken and no more: {taken} bytes were"
+        );
+    }
+
     // A bound given past the bound every reader is held to is held
     // to that one: a file a byte past sixteen mebibytes is none,
     // whatever bound its reader gives.
