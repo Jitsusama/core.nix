@@ -75,9 +75,9 @@ proposal that had passed every probe here reached him, and he said "i
 have tried reading that site and it is written and presented so poorly,
 I have no clue what it is trying to say", and that this skill must hold
 "effective communication in writing, hierarchy, flow and so forth". So
-next, in `message.md` with the page's source, never served, write three
-sentences, each thirty words at most, for a reader who knows nothing of
-the session:
+in `message.md` with the page's source, never served, write three
+sentences, each one point, thirty words at most, for a reader who knows
+nothing of the session:
 
 - **Says:** the claim, one that reader could disagree with, never what
   kind of page it is or what it holds.

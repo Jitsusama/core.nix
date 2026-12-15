@@ -74,6 +74,44 @@ passed_over "a command out whose words hold an escape" "it has a command out: a 
 if grep -q $'[\x1b\x07]' "$WORK/out"; then
 	fail "a command out whose words hold an escape: the escape is said as it came"
 fi
+# One with a question, an approval or a block standing to the person
+# is passed over, named or not: a carry is not held to bring it across
+# as the one it was, and the person would be rung for it a second
+# time. No word of this program asks past it. What is standing to
+# nobody, or to another than the person, keeps no session.
+for kind in question:"a question" approval:"an approval" blocked:"a block"; do
+	passed_over "${kind#*:} standing" "it has ${kind#*:} standing to the person" \
+		"{\"presence\":{\"wanting\":[{\"kind\":\"note\",\"forPerson\":true},
+			{\"kind\":\"${kind%%:*}\",\"forPerson\":true,\"said\":\"which?\"}]}}"
+done
+passed_over "what stands that is no list" \
+	"what it has standing to the person can't be read" \
+	'{"presence":{"wanting":{"kind":"question","forPerson":true}}}'
+passed_over "what stands that holds no object" \
+	"what it has standing to the person can't be read" '{"presence":{"wanting":["question"]}}'
+fresh
+asking=$(session skiff kestrel Q-ONE \
+	'{"presence":{"wanting":[{"kind":"question","forPerson":true}]}}')
+listing "$asking"
+run --all --with-waits
+ends 0 "a question standing, with waits asked for"
+says "passes over skiff: it has a question standing to the person" \
+	"a question standing, with waits asked for"
+asked_nothing "a question standing, with waits asked for"
+fresh
+wants='[{"kind":"question","forPerson":false},{"kind":"question"},
+	{"kind":"note","forPerson":true}]'
+free=$(session skiff kestrel Q-ONE "{\"presence\":{\"wanting\":$wants}}")
+listing "$free"
+run --all
+ends 0 "nothing standing to the person"
+says "moved skiff to osprey" "nothing standing to the person"
+fresh
+free=$(session skiff kestrel Q-ONE '{"presence":{"wanting":[]}}')
+listing "$free"
+run --all
+ends 0 "an empty list of what stands"
+says "moved skiff to osprey" "an empty list of what stands"
 passed_over "no quest" "it has no quest" '{}' -
 passed_over "a second of its quest beside it" \
 	"its quest has another session on this machine" '{}' Q-ONE "$beside"
@@ -140,7 +178,7 @@ unfit() {
 }
 left_be="nothing is moved, and kestrel is left as it is:"
 takes_none="nothing is moved: osprey takes no arrival now:"
-older="it doesn't say \`arrives_fenced\`; lay a build that says it there first"
+older="its system doesn't declare \`arrives_fenced\`; switch it to a system that does first"
 unfit "the machine left stopping" \
 	"$left_be it is stopping, not ready; ask again once \`mycelium machines\` says it is" \
 	kestrel '{"state":"stopping"}'

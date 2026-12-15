@@ -148,6 +148,30 @@ impl Asked {
     }
 }
 
+/// The most names a refusal lists of what its node was given.
+const LISTED_MOST: usize = 4;
+
+/// The most letters a refusal that lists names runs to.
+const LISTED_LETTERS: usize = 240;
+
+/// `opening`, then the first of `names`, four or as many fewer as keep
+/// it within [`LISTED_LETTERS`], and how many more there are past
+/// those. At least one is named, which every opening leaves room for:
+/// a machine of 64 letters, a daemon and a kind of 32 and a name of 32
+/// come to 222.
+fn listing(opening: &str, names: &[&str]) -> String {
+    let said = |first: usize| match names.len() - first {
+        0 => format!("{opening}{}", names.join(", ")),
+        more => format!("{opening}{} and {more} more", names[..first].join(", ")),
+    };
+    let most = names.len().min(LISTED_MOST);
+    (1..=most)
+        .rev()
+        .map(said)
+        .find(|one| one.len() <= LISTED_LETTERS)
+        .unwrap_or_else(|| said(most.min(1)))
+}
+
 /// The kind of reason a glimpse is refused for, which paces what its
 /// log says of it, beside the daemon where the node was given it: a
 /// name the asker chose is never part of what the log keeps.
@@ -237,23 +261,21 @@ impl Glimpses {
                     ),
                 ));
             }
-            let given = self.daemons.iter().map(|daemon| daemon.name.as_str());
-            return Err((
-                Refusal::Daemon,
-                format!(
-                    "{machine}'s node was given no daemon named {of} to glimpse; it was given: {}",
-                    given.collect::<Vec<_>>().join(", ")
-                ),
-            ));
+            let given: Vec<&str> = self
+                .daemons
+                .iter()
+                .map(|daemon| daemon.name.as_str())
+                .collect();
+            let opening = format!(
+                "{machine}'s node was given no daemon named {of} to glimpse; it was given: "
+            );
+            return Err((Refusal::Daemon, listing(&opening, &given)));
         };
         if let Some(kind) = kinds.iter().find(|kind| !daemon.kinds.contains(kind)) {
-            return Err((
-                Refusal::Kind,
-                format!(
-                    "{machine}'s node reads no {kind} of its daemon {of}; it reads of it: {}",
-                    daemon.kinds.join(", ")
-                ),
-            ));
+            let read: Vec<&str> = daemon.kinds.iter().map(String::as_str).collect();
+            let opening =
+                format!("{machine}'s node reads no {kind} of its daemon {of}; it reads of it: ");
+            return Err((Refusal::Kind, listing(&opening, &read)));
         }
         Ok(daemon)
     }

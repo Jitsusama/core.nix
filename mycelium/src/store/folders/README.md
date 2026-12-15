@@ -18,6 +18,11 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   that says no more than a worker's session may. What is refused is
   remembered up to a bound, and the copies go with their messages.
   Its own parts are in `laid/`, whose note says each.
+- `links.rs`: how each machine's links fared, read from the claims
+  folder: when each ended, from the machine's `.ended` file, and when
+  the refusal its `.refused` file keeps was written, which is the
+  time, in whole seconds dropped downward, of the file a why is
+  read from, and none of a file no why is read from.
 - `listed.rs`: the one listing of `messages/` that the links share
   while the store's watch stands. The watch adds each message it
   tells of and the store each it writes, so it names a new message as

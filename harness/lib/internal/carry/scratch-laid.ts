@@ -56,7 +56,9 @@ import { messageOf } from "./message.ts";
 import {
 	BOUNDS,
 	type Bounds,
+	packedSaidIn,
 	type Stayed,
+	type StayedNames,
 	type StayedSaid,
 	saidOf,
 	WHY,
@@ -77,6 +79,12 @@ export interface ScratchLaid extends StayedSaid {
 	/** How many files stand as they came, and their bytes. */
 	readonly files: number;
 	readonly bytes: number;
+	/**
+	 * What its done file says stayed where the scratch was packed, on
+	 * the machine it left ({@link withPacked}); `stayedNeeded` then
+	 * counts the needed of both.
+	 */
+	readonly packed?: StayedNames;
 }
 
 /** What laying an archive needs. */
@@ -102,6 +110,19 @@ export function archiveNamedIn(handover: Handover): string | undefined {
 	return scratch.file === scratchArchiveOf(handover.session)
 		? scratch.file
 		: undefined;
+}
+
+/**
+ * `laid` with what `handover` says stayed where its scratch was
+ * packed, where it says any: whoever turns the machine it left down
+ * reads the arrival's word alone, and what the packing left is only
+ * there. Its needed are counted with those the laying left.
+ */
+export function withPacked(laid: ScratchLaid, handover: Handover): ScratchLaid {
+	const said = packedSaidIn(handover.scratch);
+	if (said === undefined) return laid;
+	const { stayedNeeded, ...packed } = said;
+	return { ...laid, stayedNeeded: laid.stayedNeeded + stayedNeeded, packed };
 }
 
 /**

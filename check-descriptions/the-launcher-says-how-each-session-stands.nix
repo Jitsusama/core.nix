@@ -17,5 +17,6 @@
   session as a talk, by the one table of cases the agents daemon's reading is held to too;
   and the view's own source hears a collection by the name it is turned on under among the
   launcher's sources, and a closed orchestrator's talks, served and his own, to make again
-  the rows that wait on them
+  the rows that wait on them, reading a quest's row and a repository's from the served rows
+  Quests and Code each name so
 ''

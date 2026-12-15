@@ -482,6 +482,35 @@ fn a_tvs_apps_open_by_return_and_the_one_on_screen_closes_too() {
     );
 }
 
+/// The act refuses an app id that isn't plain, so a record written by
+/// hand with one gets no row offering to open it; the plain ones beside
+/// it keep theirs.
+#[test]
+fn an_app_the_act_would_refuse_gets_no_row() {
+    let mut network = with_apps(true);
+    for device in &mut network.devices {
+        if let Some(television) = device.television.as_mut() {
+            for id in ["../api/v2", "a:b"] {
+                television.apps.push(ScreenApp {
+                    id: id.to_owned(),
+                    name: "Odd".to_owned(),
+                });
+            }
+        }
+    }
+    let rows = rows_of(&network);
+    let named: Vec<&str> = rows
+        .iter()
+        .filter(|one| one["kind"] == "app")
+        .filter_map(|one| one["name"].as_str())
+        .collect();
+    assert_eq!(
+        named,
+        ["Netflix", "YouTube"],
+        "an app the act refuses was offered"
+    );
+}
+
 /// The launcher keys each row it makes by its thing, so a house of two
 /// thermostats, its TV's apps and keys among it, holds no thing twice;
 /// what's done leads with its verb and what's read with the place.

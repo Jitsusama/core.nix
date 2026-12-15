@@ -682,14 +682,17 @@ mod tests {
             let named = refused
                 .as_ref()
                 .map(|why| why.contains(&crate::quoted(folder)));
-            (named, refused.is_some_and(|why| why.contains('\n')))
+            let broken = refused.as_ref().is_some_and(|why| why.contains('\n'));
+            let storeless = refused.is_some_and(|why| why.starts_with("no garbage"));
+            (named, broken, storeless)
         });
         assert_eq!(
             refused,
-            [(Some(true), false); 2],
-            "a collect for a folder that holds no store, or for one that isn't \
-             there, wasn't refused; or its refusal named a folder whose name holds \
-             a line break as it is, the break with it"
+            [(Some(true), false, true), (Some(true), false, false)],
+            "a collect for a folder that holds no store wasn't refused as one, or \
+             one for a folder that isn't there wasn't refused for its lookup; or a \
+             refusal named a folder whose name holds a line break as it is, the \
+             break with it"
         );
     }
 }

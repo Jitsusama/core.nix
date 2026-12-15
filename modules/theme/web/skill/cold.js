@@ -8,7 +8,7 @@
 // what a reader would take from it, and the readers this skill then asked
 // for were handed a page a part at a time by the session that wrote it.
 //
-// So this one judges nothing. It reads from the page as drawn what three
+// So this one judges nothing. It reads from the page as drawn what the
 // readers who know nothing of it are each given, so no builder chooses
 // what a reader sees, and hands each back as a file the browser saves,
 // since a page's words run past what an eval may answer. Each is named
@@ -20,15 +20,15 @@
 // at `/reviews/` read at a desk's window:
 //
 // - `cold-reviews-first-1440-<stamp>.txt`: the words drawn in the window
-//   before any scroll, a line for each block, in order. The first reader
-//   gets these at both windows, with each window's picture, and nothing
-//   else.
+//   before any scroll, a line for each block, in order. Each of the
+//   first screen's readers gets these at both windows, with each
+//   window's picture, and nothing else.
 // - `cold-reviews-headings-1440-<stamp>.txt`: the title and every heading
-//   under it, in order. The second reader gets these alone.
+//   under it, in order. The headings' reader gets these alone.
 // - `cold-reviews-whole-1440-<stamp>.txt`: every word drawn on the page,
 //   in order, a heading marked as Markdown marks one and a drawing by
-//   `[drawing]`. The third reader gets these and the whole page's
-//   pictures.
+//   `[drawing]`. The whole page's reader gets these and the whole
+//   page's pictures.
 // - `cold-reviews-openers-1440-<stamp>.txt`: each part's heading with the
 //   first sentence under it, for the builder to hold against "a part's
 //   first sentence is its point". No reader is given it.

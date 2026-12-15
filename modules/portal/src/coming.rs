@@ -244,7 +244,8 @@ fn coming(
 /// says a session of the name may be refused. A show asked of it
 /// from outside in that wait is none of this thread's: [`Wait`]
 /// answers it where it is heard. Anything else asked of it from
-/// outside is, and `tells` hears what came of it (outside.rs).
+/// outside is, a node that isn't answering or no, and `tells`
+/// hears what came of it (outside.rs).
 ///
 /// # Errors
 ///
@@ -273,7 +274,12 @@ pub fn held(
                 if std::mem::take(&mut unsaid) {
                     says("the node isn't answering yet: waiting for it · Ctrl+C leaves");
                 }
+                // A caller's line waits on no node: it is said on
+                // either side of the pause, well inside the while
+                // its caller waits.
+                outside::so_far(told, &mut says, &tells);
                 pause();
+                outside::so_far(told, &mut says, &tells);
             }
             answered => break answered?,
         }

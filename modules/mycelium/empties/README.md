@@ -6,19 +6,27 @@ stops machines may stop it. It runs on the machine that made both, in the
 person's login or a unit of theirs, and asks the first `mycelium` on its
 path.
 
-| File           | What it holds                                             |
-| -------------- | --------------------------------------------------------- |
-| `a-machine.sh` | the program: which sessions it asks, in what order, what  |
-|                | it reads back before the next, and where it stops         |
-| `checks.nix`   | the check that runs the program's cases                   |
-| `package.nix`  | the program built as a command, with what it runs         |
+| File            | What it holds                                            |
+| --------------- | -------------------------------------------------------- |
+| `a-machine.sh`  | the program: what it is asked, the order it asks in and  |
+|                 | where it stops; it reads the two parts below from its    |
+|                 | own folder, and ends 69 naming one it can't read         |
+| `judges.sh`     | its part that says which machine is fit and which        |
+|                 | session is asked, from the node's lists                  |
+| `reads-back.sh` | its part that reads one carry back: where the session    |
+|                 | stands, what it says of its carry, its arrival's file    |
+| `checks.nix`    | the check that runs the program's cases                  |
+| `package.nix`   | the program built as a command, with what it runs        |
 
 `../tests/empties-a-machine.sh` holds the program to how a session is
-moved and `../tests/empties-a-machine-asks.sh` to whom it asks and where it
-lands them, both on `../tests/empties-a-machine-kit.sh` with a stand-in
-`mycelium`, `../tests/a-node-an-emptying-asks.sh`, and
+moved, `../tests/empties-a-machine-asks.sh` to whom it asks and where it
+lands them and `../tests/empties-a-machine-brings.sh` to what it says a
+carry brought of a session's scratch, each on
+`../tests/empties-a-machine-kit.sh` with a stand-in `mycelium`,
+`../tests/a-node-an-emptying-asks.sh`, and
 `../callers.nix` holds each call it makes to what the locked program takes.
-No machine's configuration takes the command: whoever runs it builds `package.nix` or runs the file.
+No machine's configuration takes the command: whoever runs it builds
+`package.nix` or runs `a-machine.sh` from this folder, taken whole.
 
 ## What It Asks, and of Whom
 
@@ -28,11 +36,20 @@ carry QUEST --to MACHINE --why WORDS` asks the carry, which costs the
 session no turn, and `mycelium sessions -o json` is read each five seconds
 until the session stands on the landing machine and on no other. Where a
 folder of arrivals is named, the arrival's file must say it came whole, in a
-file written since the carry was asked. Only then is the next asked. Its
+file written since the carry was asked, and what it says of the quest's
+scratch (`scratch`) is said under the move: the files and bytes that came,
+and each path that stayed on the machine left with its why, sixteen named
+at the most and the rest counted. A scratch the file says wasn't laid where
+the session landed, or says in a way that doesn't read, stops the run at 1
+as a carry not read back does; a file that says nothing of a scratch is
+said so, and the move stands. Only then is the next asked. Its
 last lines count the sessions moved, those read back whole by an arrival's
-file apart from those read back by the list alone. A list of the node's
-that can't be read, or that it answers with no list in it, ends the run at
-69, and the count is said there too.
+file apart from those read back by the list alone, and of those read
+back by a file how many brought their scratch, of how many the file
+says nothing of one, and how many paths stayed on the machine left, so
+that every session moved isn't read as nothing of theirs left there. A
+list of the node's that can't be read, or that it answers with no list
+in it, ends the run at 69, and the count is said there too.
 
 ## What It Never Does
 
@@ -44,6 +61,13 @@ that can't be read, or that it answers with no list in it, ends the run at
   on the machine or on another, is passed over with a line saying why. A
   lease a session holds is in no list: its carry is refused by the session
   itself, and nothing moves.
+- **It moves no session with something standing to the person.** One
+  whose presence lists a question, an approval or a block for them
+  (an entry of `presence.wanting` with `forPerson: true` and that `kind`)
+  is passed over, named or not, and no word asks past it: a carry is not
+  held to bring it across as the one it was, so they would be rung for it
+  a second time. A `wanting` that is no list, or holds what is no object,
+  is passed over as one that can't be read.
 - **It judges each session three times.** From the list the run first
   reads, from a list read just before the session's own asking, since a
   carry takes minutes and a session may take up work, or the person sit down

@@ -93,13 +93,15 @@ impl Out {
     /// more until its measure answers.
     pub(super) fn unanswered(&mut self, now: f64) -> Option<String> {
         self.found = self.found.saturating_add(1);
-        let (path, lasted) = (crate::said(&self.path), span(now - self.since));
         let asked = self.asking.words().0;
         let waits = match self.by {
             By::Step => "the guard's steps wait on it, and its status goes unstamped",
             By::Heartbeat => "no beat measures it",
         };
+        // Its path is worked out for a line alone, here and where it
+        // returns: nearly every asking is said nothing of.
         (self.found == 2).then(|| {
+            let (path, lasted) = (crate::said(&self.path), span(now - self.since));
             format!(
                 "{WARNING_LEVEL}disk-guard: {path} hasn't answered a {asked} for \
                  {lasted}; until it does {waits}"
@@ -146,13 +148,16 @@ impl Out {
     /// often than on a read, and said to have answered, its outage
     /// read as over.
     pub(super) fn answered(self, now: f64, failed: Option<&io::Error>) -> Option<String> {
-        let (path, lasted) = (crate::said(&self.path), span(now - self.since));
         let asked = self.asking.words().0;
-        (self.found >= 2).then(|| match failed {
-            None => format!("disk-guard: {path} answered its {asked} after {lasted}"),
-            Some(why) => format!(
-                "{WARNING_LEVEL}disk-guard: {path} failed its {asked} after {lasted}: {why}"
-            ),
+        (self.found >= 2).then(|| {
+            let (path, lasted) = (crate::said(&self.path), span(now - self.since));
+            match failed {
+                None => format!("disk-guard: {path} answered its {asked} after {lasted}"),
+                Some(why) => format!(
+                    "{WARNING_LEVEL}disk-guard: {path} failed its {asked} after {lasted}: \
+                     {why}"
+                ),
+            }
         })
     }
 
@@ -161,9 +166,9 @@ impl Out {
     /// it, and not that the write answered, since a keeper says
     /// its own failure and hands none back.
     pub(super) fn back(self, now: f64) -> Option<String> {
-        let (path, lasted) = (crate::said(&self.path), span(now - self.since));
         let asked = self.asking.words().2;
         (self.found >= 2).then(|| {
+            let (path, lasted) = (crate::said(&self.path), span(now - self.since));
             format!(
                 "disk-guard: the heartbeat's thread is back from its {asked} {path} after \
                  {lasted}"
@@ -203,10 +208,10 @@ impl Out {
             Asking::Room => self.path == path,
             Asking::Place | Asking::Write => path.starts_with(&self.path),
         };
-        let said = |&(asked, of_it, warned): &(Asking, bool, bool)| {
+        let told = |&(asked, of_it, warned): &(Asking, bool, bool)| {
             (warned && !warns) || (asked == asking && warned == warns && (of_it || !onto))
         };
-        if self.followed.iter().any(said) {
+        if self.followed.iter().any(told) {
             return None;
         }
         self.followed.push((asking, onto, warns));

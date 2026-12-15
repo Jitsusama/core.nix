@@ -28,7 +28,10 @@ pub fn quoted(path: &std::path::Path) -> String {
 /// backslash, so a name another process chose can't break the line
 /// it is said on, nor turn it about. Held to what `quoted` escapes
 /// and not to control characters alone: a line separator and a
-/// mark that turns the text's direction are neither.
+/// mark that turns the text's direction are neither. It errs to
+/// quoting: a space that isn't the plain one and a joiner between
+/// two letters or two pictures are escaped as well, each looking
+/// on a line like what it isn't, or like nothing.
 pub fn sayable(path: &std::path::Path) -> bool {
     path.to_str().is_some_and(|name| {
         let plain = name.replace(['\'', '"', '\\'], "");
@@ -188,6 +191,10 @@ mod tests {
         let names = [
             ("/data/Joel's \"files\" \\ here", None),
             ("/data/cafe\u{301}", None),
+            ("/data/写真 一", None),
+            ("/data/写真\u{3000}一", Some(r#""/data/写真\u{3000}一""#)),
+            ("/data/a\u{a0}b", Some(r#""/data/a\u{a0}b""#)),
+            ("/data/a\u{200d}b", Some(r#""/data/a\u{200d}b""#)),
             ("/data/one\ntwo", Some(r#""/data/one\ntwo""#)),
             ("/data/one\u{7f}two", Some(r#""/data/one\u{7f}two""#)),
             ("/data/one\u{2028}two", Some(r#""/data/one\u{2028}two""#)),
@@ -199,9 +206,11 @@ mod tests {
         assert_eq!(
             (read, sayable(odd), said(odd)),
             (meant, false, "\"/data/caf\u{fffd}\"".to_owned()),
-            "a name of quotes, a backslash or an accent set on its letter wasn't said \
-             as it is; or one holding a line break, a delete, a line separator or a \
-             mark that turns the text about was; or one that isn't UTF-8 was"
+            "a name of quotes, a backslash, an accent set on its letter or letters \
+             of another script about a plain space wasn't said as it is; or one \
+             holding a wide space, a space that doesn't break, a joiner, a line \
+             break, a delete, a line separator or a mark that turns the text about \
+             was; or one that isn't UTF-8 was"
         );
     }
 }

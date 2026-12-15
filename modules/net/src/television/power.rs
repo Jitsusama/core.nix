@@ -35,18 +35,24 @@ pub fn power(
 ) -> Result<(), Failure> {
     let on_now = || address(device).is_some_and(|at| awake(at, ASKED));
     let name = terminal_kit::layout::spaced(&device.name);
-    let (sent, line) = match step(to, on_now).ok_or_else(|| unknown(device, to))? {
-        Step::Wake => (true, woken_line(device, woken(context, network, device)?)),
+    let (sent, heard, line) = match step(to, on_now).ok_or_else(|| unknown(device, to))? {
+        Step::Wake => {
+            let heard = woken(context, network, device)?;
+            (true, heard, woken_line(device, heard))
+        }
+        // A key is pressed only once the TV took its connection, so it
+        // was heard.
         Step::Press => {
             pressed(context, network, device, "power")?;
-            (true, format!("{name} went to standby.\n"))
+            (true, true, format!("{name} went to standby.\n"))
         }
         Step::Leave => (
+            false,
             false,
             format!("{name} isn't on, so it's left in standby; nothing was pressed.\n"),
         ),
     };
-    said(context, &powered_answer(device, to, sent), &line)
+    said(context, &powered_answer(device, to, sent, heard), &line)
 }
 
 /// What setting a TV's power to `to` comes to, asking `on_now` whether it
@@ -69,10 +75,15 @@ fn unknown(device: &Device, to: &str) -> Failure {
     .try_this(format!("home devices {} power standby", word_for(device)))
 }
 
-/// `net.powered/1`: which TV's power was set to what, and whether
-/// anything was sent to it: nothing is to a TV in standby already.
-fn powered_answer(device: &Device, to: &str, sent: bool) -> Value {
-    json!({"schema": "net.powered/1", "device": device.id, "power": to, "sent": sent})
+/// `net.powered/1`: which TV's power was set to what, whether anything
+/// was sent to it (nothing is to a TV in standby already), and whether
+/// the TV was heard taking it: a wake sent to a TV eero gives no address
+/// can't be.
+fn powered_answer(device: &Device, to: &str, sent: bool, heard: bool) -> Value {
+    json!({
+        "schema": "net.powered/1", "device": device.id, "power": to,
+        "sent": sent, "heard": heard,
+    })
 }
 
 #[cfg(test)]

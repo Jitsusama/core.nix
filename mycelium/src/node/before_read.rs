@@ -327,3 +327,15 @@ impl Drop for Read {
         }
     }
 }
+
+/// Says how the read of the messages the store held at start `ended`
+/// where it failed, and that each ask from then on reads the part of
+/// them the node held by then, as the asks that waited for it do.
+pub(super) fn read_ended(ended: &Result<(), tokio::task::JoinError>) {
+    if let Err(error) = ended {
+        said!(
+            "the messages the store holds couldn't all be read, so what asks of them from \
+             here on reads the part that was: {error}"
+        );
+    }
+}

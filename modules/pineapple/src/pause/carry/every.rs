@@ -464,9 +464,10 @@ impl Carrier {
         let mut gone = BTreeSet::new();
         let mut held = None;
         for one in &owed {
-            // Read before the ask, which names it as asked: one named
-            // so already may hold the stop from an ask before.
-            let before = later::asked_before(here.state, name, one);
+            // What the record said of the machine before this ask,
+            // which names it as asked, comes back with how the ask
+            // went: one named so already may hold the stop from an
+            // ask before.
             let asked = later::asked(here.plan, here.state, name, one, runs);
             let answered = answered_at(here, runs);
             let (failed, may) = match asked {
@@ -477,14 +478,18 @@ impl Carrier {
                 }
                 Err(Unasked::Shut(why)) => {
                     // Nothing was sent, so only an ask before may
-                    // have landed. Each machine after this one meets
-                    // the lock itself, and is told with what the
-                    // record says of it.
+                    // have landed: the record is read with no lock,
+                    // none being had. Each machine after this one
+                    // meets the lock itself, and is told with what
+                    // the record says of it; one that finds it held
+                    // by another by then has the look counted as one
+                    // that left the stop alone under a held lock.
                     self.hold_alone(one.place(), name, answered);
                     let shut = format!("{SHUT}: {why}");
+                    let before = later::asked_before(here.state, name, one);
                     (Some(shut), Landed::may(false, before))
                 }
-                Err(Unasked::Unsent(why)) => {
+                Err(Unasked::Unsent(why, before)) => {
                     self.hold_alone(one.place(), name, answered);
                     (Some(why), Landed::may(false, before))
                 }
@@ -493,6 +498,7 @@ impl Carrier {
                     fell,
                     unsure: unnoted,
                     landed,
+                    before,
                 }) => {
                     let away = fell
                         .as_ref()
