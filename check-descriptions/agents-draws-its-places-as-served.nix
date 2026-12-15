@@ -9,7 +9,8 @@
   once the launcher says the selection rests on its row, by the ask a step's watch is and
   once, kept through the step's own move of the selection, never for a row only selected,
   one of the launcher's own, nor while the launcher is shut or opened and not yet rested,
-  nor at home where no step holds Agents,
+  nor at home where no step holds Agents, though from the keyless step of Agents opened
+  straight into,
   holding records that make no row and tell no change until a step holds the place, Cells
   rested on with no search standing among them, so the step finds its rows as it's taken, a
   row unread seconds before saying its mark at once, and

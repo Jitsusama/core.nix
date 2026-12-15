@@ -464,7 +464,7 @@ Scope {
     // begins no watch, and lets go the one a rest inside Agents left standing.
     property string ahead: ""
     readonly property bool inside: open
-        && Mycelium.within((maker.launcher?.held ?? []).map(step => step.row))
+        && Mycelium.within((maker.launcher?.held ?? []).map(step => step.row), maker)
     readonly property var restsOn: open ? maker.launcher?.restsOn ?? null : null
     onRestsOnChanged: {
         const rests = inside ? Mycelium.rested(restsOn) : "";

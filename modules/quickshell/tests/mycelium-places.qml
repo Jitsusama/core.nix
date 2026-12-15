@@ -1518,7 +1518,10 @@ ShellRoot {
         // Machines' rows is unread in its place's whole answer, its figure never coming.
         saidAt["row:machines:machine:tern"] = ["\u2026", ""];
         root.waiting = "a row only passed";
-        theLauncher.held = [{ row: { key: "collection:agents" } }];
+        // The top is held as Agents opened straight into holds it, by a row with no key
+        // (Launcher.qml's placeStep): read by home's key alone, Agents opened by its chord
+        // watched nothing ahead (the nested case of Networks, 2026-12-15).
+        theLauncher.held = [{ row: { key: "", name: "agents", from: theAgents } }];
         theLauncher.selected = named(places.rows(), "Footprint");
         root.restedAt = Date.now();
     }

@@ -94,7 +94,7 @@ function ofPage(parts) {
 // day's carries, which Health's check of them steps to.
 const ALONE = ["mycelium", "cells", "carried"];
 
-// Agents' own row at home, which the first step into Agents holds.
+// Agents' own row at home, which the first step into Agents from there holds.
 const OWN_ROW = "collection:agents";
 
 // Whether the agents daemon serves `place`, so a step to it is a watch of
@@ -337,13 +337,17 @@ function rested(row) {
 }
 
 // Whether a step holds Agents, from the rows the steps hold: its own row
-// from home, or a row that leads to a place of its. Only then is a place
-// watched ahead. At home each letter he types is answered between the
-// daemon's servings, and a rest on a cell found there would begin a page's
-// watch and end the last one's ahead of the next letter's finds, where
-// typing is his commonest path by far (B3QV1X, 029167ce).
-function within(rows) {
-    return (rows ?? []).some(row => row?.key === OWN_ROW || rested(row) !== "");
+// from home, a row of `maker`, its provider, as the step of Agents opened
+// straight into is, with no key (Launcher.qml's placeStep), or a row that
+// leads to a place of its. Only then is a place watched ahead. Read by the
+// key alone, Agents opened by its chord watched nothing ahead, and every
+// step from its top filled late. At home each letter he types is answered
+// between the daemon's servings, and a rest on a cell found there would
+// begin a page's watch and end the last one's ahead of the next letter's
+// finds, where typing is his commonest path by far (B3QV1X, 029167ce).
+function within(rows, maker) {
+    const own = row => row?.key === OWN_ROW || (maker !== null && row?.from === maker);
+    return (rows ?? []).some(row => own(row) || rested(row) !== "");
 }
 
 // The places watched: those the steps hold, in the order held, then the one

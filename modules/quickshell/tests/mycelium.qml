@@ -193,14 +193,20 @@ QtObject {
                 { watches: "cell/TIDE01", returnsFirst: true }, { name: "Landed" }, null,
                 undefined].map(row => Mycelium.rested(row)),
             ["machines", "cell/TIDE01", "cell/TIDE01", "", "", ""]);
+        const ours = { name: "agents" };
+        const theirs = { name: "sessions" };
         Expect.same("a place is watched ahead only while a step holds Agents, by its own row"
-            + " from home or a row leading to a place of its, never at home nor in another"
-            + " collection, where a rest on a row his typing found would begin a watch",
-            [[{ key: "collection:agents" }], [{ key: "cell", watches: "cell/TIDE01" }],
+            + " from home, the keyless row of Agents opened straight into, or a row leading"
+            + " to a place of its, never at home nor in another collection, where a rest on"
+            + " a row his typing found would begin a watch",
+            [[{ key: "collection:agents" }], [{ key: "", from: ours }],
+                [{ key: "cell", watches: "cell/TIDE01" }],
                 [{ key: "collection:agents" }, { key: "machines", watches: "machines" }], [],
-                [{ key: "collection:sessions" }], [null], undefined]
-                .map(rows => Mycelium.within(rows)),
-            [true, true, true, false, false, false, false]);
+                [{ key: "collection:sessions", from: theirs }], [{ key: "", from: theirs }],
+                [null], undefined].map(rows => Mycelium.within(rows, ours)),
+            [true, true, true, true, false, false, false, false, false]);
+        Expect.same("with no provider said, a keyless row holds Agents for nobody",
+            Mycelium.within([{ key: "" }], null), false);
         Expect.same("the places watched are the steps', then the one rested on, once",
             [[""], ["networks"], ["machines"], ["mycelium"]]
                 .map(([ahead]) => Mycelium.watchedWith(["mycelium", "networks"], ahead)),
