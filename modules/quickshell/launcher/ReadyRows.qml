@@ -77,7 +77,11 @@ Scope {
     // Whether those drawers are asked while it's live: not of a place watched only ahead of
     // a step into it, which draws no row yet (MyceliumPlaces.qml). The daemon makes every
     // key held again at each of its turns, so nothing is asked that the step's first frame
-    // doesn't draw. The list is kept, and asked again once a step holds the place.
+    // doesn't draw. The list is kept, and asked again once a step holds the place: so are
+    // the drawers held of it, which the watch's whole answer, naming none, speaks for no
+    // more than it asks them. Let go there, a step back into a place he had been in drew
+    // its drawer a round trip after its rows where it drew with them (a council,
+    // 2026-12-15).
     property bool drawersToo: true
     // Whether it's watched: false where there's no runtime folder, as in
     // a test with no session, so nothing is asked of a socket never made.
@@ -175,7 +179,9 @@ Scope {
             kind: ["row"].concat(ready.beside)
             watching: Object.assign({ place: ready.place }, ready.watching)
             settings: ready.settings
-            answersWhole: true
+            answersWhole: ready.drawersToo
+            answersWholeFor: ready.drawersToo ? null
+                : key => !ready.drawersAhead.includes(key)
             keptThroughGap: ready.keptThroughGap
             live: ready.live
             paced: ready.paced
