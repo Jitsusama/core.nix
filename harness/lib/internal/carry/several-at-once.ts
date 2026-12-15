@@ -18,20 +18,16 @@ export interface Piece<T> {
 	 * starts until it has.
 	 */
 	readonly together: boolean;
-	/**
-	 * What it shares with every other piece that names the same: two
-	 * such never go together, the later waiting for the earlier.
-	 */
-	readonly shares: string;
 	readonly work: () => Promise<T>;
 }
 
 /**
  * Does each of `pieces`, at most `most` together, and hands `heard`
  * each one's answer in the order the pieces were given, as soon as
- * every piece before it has answered. Where one throws, or `heard`
- * does, none is started after it, those going are waited for, and the
- * first throw goes on.
+ * every piece before it has answered. Where a piece throws, those
+ * given before it are still heard and none from it on; where `heard`
+ * throws, it hears no more. Either way none is started after, those
+ * going are waited for, and the first throw goes on.
  */
 export function severalAtOnce<T>(
 	pieces: readonly Piece<T>[],
@@ -40,22 +36,28 @@ export function severalAtOnce<T>(
 ): Promise<void> {
 	const answers: ({ readonly answer: T } | undefined)[] = [];
 	const waiting = [...pieces.entries()];
-	const shared = new Set<string>();
 	let going = 0;
 	let alone = false;
 	let told = 0;
+	let deaf = false;
 	let thrown: { readonly error: unknown } | undefined;
 	const tell = (): void => {
-		for (let got = answers[told]; got !== undefined; got = answers[told]) {
+		while (!deaf) {
+			const got = answers[told];
+			if (got === undefined) return;
 			told += 1;
-			heard(got.answer, told - 1);
+			try {
+				heard(got.answer, told - 1);
+			} catch (error) {
+				deaf = true;
+				throw error;
+			}
 		}
 	};
 	return new Promise((resolve, reject) => {
 		const go = async (index: number, piece: Piece<T>): Promise<void> => {
 			going += 1;
 			alone = !piece.together;
-			shared.add(piece.shares);
 			try {
 				answers[index] = { answer: await piece.work() };
 				tell();
@@ -64,22 +66,16 @@ export function severalAtOnce<T>(
 			}
 			going -= 1;
 			alone = false;
-			shared.delete(piece.shares);
 			start();
 		};
 		const start = (): void => {
 			if (thrown !== undefined) waiting.length = 0;
-			let at = 0;
 			while (!alone && going < most) {
-				const next = waiting[at];
+				const [next] = waiting;
 				if (next === undefined) break;
 				const [index, piece] = next;
 				if (!piece.together && going > 0) break;
-				if (shared.has(piece.shares)) {
-					at += 1;
-					continue;
-				}
-				waiting.splice(at, 1);
+				waiting.shift();
 				void go(index, piece);
 			}
 			if (going > 0) return;
@@ -101,5 +97,22 @@ export function oneAfterAnother(): <T>(work: () => Promise<T>) => Promise<T> {
 		const mine = last.then(work, work);
 		last = mine;
 		return mine;
+	};
+}
+
+/** Does `work` in its turn among the work asked under `name`. */
+export type InTurn = <T>(name: string, work: () => Promise<T>) => Promise<T>;
+
+/**
+ * A way to do the pieces of work asked under one name one after
+ * another ({@link oneAfterAnother}), while work under another name
+ * waits for none of them.
+ */
+export function inTurnByName(): InTurn {
+	const turns = new Map<string, ReturnType<typeof oneAfterAnother>>();
+	return (name, work) => {
+		const turn = turns.get(name) ?? oneAfterAnother();
+		turns.set(name, turn);
+		return turn(work);
 	};
 }

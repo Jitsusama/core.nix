@@ -79,6 +79,7 @@ import {
 	storeOf,
 } from "./room-store.ts";
 import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
+import type { InTurn } from "./several-at-once.ts";
 import { standSparse } from "./sparse.ts";
 import { standsAs } from "./stands-as.ts";
 import { cloneMadeAt } from "./twin.ts";
@@ -193,6 +194,7 @@ export async function roomTree(
 	left: () => number,
 	astray: () => string | undefined,
 	notOwn?: (seen: string | undefined, builtOn: boolean) => string | undefined,
+	inTurn: InTurn = (_name, work) => work(),
 ): Promise<Made> {
 	const standing = () => notAsCarried(exec, tree, from, path, room);
 	// Why what stands there stays; nothing where it is put aside.
@@ -237,7 +239,7 @@ export async function roomTree(
 		(tree.sparse === undefined
 			? undefined
 			: await standSparse(git.run, tree.sparse)) ??
-		(await settled(exec, git, tree, from, store, left));
+		(await settled(exec, git, tree, from, store, left, inTurn));
 	if (typeof settling === "string") return no(settling);
 	// The folder judged the session's own to put aside, by the disk's
 	// number for it, looked at before it is read: only that one is moved.
@@ -536,6 +538,7 @@ async function settled(
 	from: string,
 	store: Store,
 	left: () => number,
+	inTurn: InTurn,
 ): Promise<string | Settled> {
 	const has = ({ commit, on }: HandedTree["needs"][number]) =>
 		holdsWhole(exec, store, commit, on === undefined ? on : branchOf(on));
@@ -552,8 +555,17 @@ async function settled(
 			return `${lacks}, and its done file names no branch of origin to ask for it, ${ONCE_CAUGHT_UP}`;
 		}
 		// What its one fetch said stands for each commit of the branch.
+		// In its turn among the trees made with it, and only where the
+		// commit still isn't held: the tree before it may have brought it.
 		const before = asked.get(branch);
-		const went = before ?? (await askedOfOrigin(exec, store, branch, left));
+		const went =
+			before ??
+			(await inTurn(`${store.at} ${branch}`, async () =>
+				(await has(need))
+					? undefined
+					: askedOfOrigin(exec, store, branch, left),
+			));
+		if (went === undefined) continue;
 		asked.set(branch, went);
 		if (before === undefined && "as" in went) {
 			fetched.push(

@@ -38,6 +38,7 @@ import {
 } from "./origin-view.ts";
 import { type Room, roomTree } from "./room-tree.ts";
 import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
+import type { InTurn } from "./several-at-once.ts";
 import { standSparse } from "./sparse.ts";
 import { cloningAt, guardedCheckoutOf, twinOf } from "./twin.ts";
 
@@ -111,6 +112,8 @@ interface Here {
 	readonly left: () => number;
 	/** On a room, the trees its sessions share and the store they borrow. */
 	readonly room?: Room;
+	/** How trees made together take turns at the store; at once, left out. */
+	readonly inTurn?: InTurn;
 	/**
 	 * Why the tree the records name `named`, standing at `at` in a
 	 * room's shared trees, isn't the arriving session's own to put
@@ -205,6 +208,7 @@ export async function arriveTree(
 			notOwn === undefined
 				? undefined
 				: (seen, builtOn) => notOwn(path, placed.at, seen, builtOn),
+			here.inTurn,
 		);
 		return { ...line, ...made };
 	}

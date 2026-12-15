@@ -23,7 +23,7 @@ import {
 	folder,
 	removeAll,
 } from "./support/machines.ts";
-import { arriveOn, roomOf, TREES } from "./support/room.ts";
+import { arriveOn, roomOf, type TestRoom, TREES } from "./support/room.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -31,8 +31,15 @@ afterEach(() => removeAll(made));
 /** How many of a session's trees a worker machine makes together. */
 const AT_ONCE = 8;
 
-/** How long the first tree is held for the others to come, at most. */
-const HELD_MS = 3000;
+/**
+ * How long the first tree is held for the others to come, at most: far
+ * past what eight take on a busy machine, and waited out only where
+ * they never come.
+ */
+const HELD_MS = 20_000;
+
+/** How long the first fetch into the store is held for a second to be asked. */
+const SECOND_FETCH_MS = 1000;
 
 /** How long is waited, once enough came, for one too many. */
 const ONE_MORE_MS = 250;
@@ -58,9 +65,19 @@ async function carriedSeveral(
 	lying = inShared,
 ): Promise<string> {
 	const leaving = folder(made, "leaving");
-	const trees = await Promise.all(
-		called.map((name) => cloneAhead(origin, lying(leaving, name), name)),
+	return carried(
+		leaving,
+		await Promise.all(
+			called.map((name) => cloneAhead(origin, lying(leaving, name), name)),
+		),
 	);
+}
+
+/**
+ * Carries `trees` from the home `leaving` as one session's; answers
+ * the handover folder.
+ */
+async function carried(leaving: string, trees: string[]): Promise<string> {
 	const [first] = trees;
 	if (first === undefined) throw new Error("no tree was made");
 	const from = join(folder(made, "scratch"), QUEST, "handover", "desk");
@@ -130,19 +147,24 @@ describe("a session's trees arriving in a worker machine's shared trees", () => 
 		const [first, ...rest] = names(4);
 		// The tree named first is made last: the first git call that names
 		// its branch waits until the other three stand at their places.
-		let held = false;
+		let stood: boolean | undefined;
 		const before = async (args: readonly string[]): Promise<void> => {
-			if (held || !args.some((arg) => arg.includes(`topic-${first}`))) return;
-			held = true;
+			if (
+				stood !== undefined ||
+				!args.some((arg) => arg.includes(`topic-${first}`))
+			)
+				return;
+			stood = false;
 			const until = Date.now() + HELD_MS;
 			const stand = () =>
 				rest.every((name) => existsSync(join(room.trees, name, "src")));
 			while (!stand() && Date.now() < until) await later(5);
+			stood = stand();
 		};
 
 		const arrived = await arriveOn(made, room, from, { before });
 
-		expect(held, "the first tree was held").toBe(true);
+		expect(stood, "the others stood before the first went on").toBe(true);
 		expect(
 			arrived.said.flatMap((line) =>
 				line.kind === "tree" ? [`${line.did} ${line.path}`] : [],
@@ -176,45 +198,76 @@ describe("a session's trees that are no repositories of their own", () => {
 	}, 60_000);
 });
 
+/**
+ * A machine and, under a home leaving for it, two clones of its
+ * origin: the first on `topic` with a commit pushed there since the
+ * machine's store was made, the second made after the push.
+ */
+async function twoPastTheStore() {
+	const origin = await bareOrigin(made);
+	const room = await roomOf(made, origin);
+	const leaving = folder(made, "leaving");
+	const one = await cloneAt(origin, inShared(leaving, "one"));
+	await git(one, "checkout", "-q", "-b", "topic");
+	await commit(one, "work.txt", "pushed\n");
+	await git(one, "push", "-q", "-u", "origin", "topic");
+	const two = await cloneAt(origin, inShared(leaving, "two"));
+	return { room, leaving, one, two };
+}
+
+/**
+ * Arrives on `room`, holding the first fetch into its store until a
+ * second is asked for or a moment has passed, as a tree going beside
+ * the first would ask; answers whether everything came and how many
+ * fetches into the store were asked for.
+ */
+async function arrivedFetching(room: TestRoom, from: string) {
+	let fetches = 0;
+	const before = async (args: readonly string[]): Promise<void> => {
+		if (!args.includes("fetch") || !args.includes(`--git-dir=${room.store}`))
+			return;
+		fetches += 1;
+		if (fetches > 1) return;
+		const until = Date.now() + SECOND_FETCH_MS;
+		while (fetches < 2 && Date.now() < until) await later(5);
+	};
+	const arrived = await arriveOn(made, room, from, {
+		before,
+		reaches: "origin",
+	});
+	return { whole: arrived.whole, fetches };
+}
+
 describe("two trees on one branch of one origin, arriving on a worker machine", () => {
 	it("have the machine's store fetch that branch once, the second waiting for the first", async () => {
-		const origin = await bareOrigin(made);
-		const room = await roomOf(made, origin);
-		const leaving = folder(made, "leaving");
-		const place = (name: string) =>
-			join(leaving, "world", "trees", name, "src");
-		const one = await cloneAt(origin, place("one"));
-		await git(one, "checkout", "-q", "-b", "topic");
-		await commit(one, "work.txt", "pushed\n");
-		await git(one, "push", "-q", "-u", "origin", "topic");
-		const two = await cloneAt(origin, place("two"));
+		const { room, leaving, one, two } = await twoPastTheStore();
 		await git(two, "checkout", "-q", "topic");
-		const from = join(folder(made, "scratch"), QUEST, "handover", "desk");
-		await carryAway({
-			exec,
-			into: from,
-			home: leaving,
-			quest: QUEST,
-			session: { id: SESSION, cwd: one },
-			trees: [one, two],
-		});
-		// The first fetch is held a moment, in which a second tree going
-		// beside it would ask for the branch too.
-		let fetches = 0;
-		const before = async (args: readonly string[]): Promise<void> => {
-			if (!args.includes("fetch") || !args.includes(`--git-dir=${room.store}`))
-				return;
-			fetches += 1;
-			if (fetches === 1) await later(ONE_MORE_MS);
-		};
+		const from = await carried(leaving, [one, two]);
 
-		const arrived = await arriveOn(made, room, from, {
-			before,
-			reaches: "origin",
-		});
+		const arrived = await arrivedFetching(room, from);
 
-		expect(arrived.whole, "everything came").toBe(true);
-		expect(fetches, "fetches of the branch into the store").toBe(1);
+		expect(arrived, "everything came, by one fetch into the store").toEqual({
+			whole: true,
+			fetches: 1,
+		});
+	}, 60_000);
+});
+
+describe("two trees on branches of their own that stand on one branch of origin", () => {
+	it("have the machine's store fetch that branch once, the second finding it brought", async () => {
+		const { room, leaving, one, two } = await twoPastTheStore();
+		await git(one, "checkout", "-q", "-b", "topic-one");
+		await commit(one, "one.txt", "made in one\n");
+		await git(two, "checkout", "-q", "-b", "topic-two", "origin/topic");
+		await commit(two, "two.txt", "made in two\n");
+		const from = await carried(leaving, [one, two]);
+
+		const arrived = await arrivedFetching(room, from);
+
+		expect(arrived, "everything came, by one fetch into the store").toEqual({
+			whole: true,
+			fetches: 1,
+		});
 	}, 60_000);
 });
 
@@ -234,51 +287,4 @@ describe("whether a tree arrives as a repository of its own", () => {
 			"in the shared trees, in the work tool's, and on a machine with none",
 		).toEqual([true, false, false]);
 	});
-});
-
-describe("two trees on branches of their own that stand on one branch of origin", () => {
-	it("have the machine's store fetch that branch once, the second finding it brought", async () => {
-		const origin = await bareOrigin(made);
-		const room = await roomOf(made, origin);
-		const leaving = folder(made, "leaving");
-		const one = await cloneAt(origin, inShared(leaving, "one"));
-		await git(one, "checkout", "-q", "-b", "topic");
-		await commit(one, "work.txt", "pushed\n");
-		await git(one, "push", "-q", "-u", "origin", "topic");
-		const two = await cloneAt(origin, inShared(leaving, "two"));
-		await git(one, "checkout", "-q", "-b", "topic-one");
-		await commit(one, "one.txt", "made in one\n");
-		await git(two, "checkout", "-q", "-b", "topic-two", "origin/topic");
-		await commit(two, "two.txt", "made in two\n");
-		const from = join(folder(made, "scratch"), QUEST, "handover", "desk");
-		await carryAway({
-			exec,
-			into: from,
-			home: leaving,
-			quest: QUEST,
-			session: { id: SESSION, cwd: one },
-			trees: [one, two],
-		});
-		// The first fetch into the store is held until a second is asked
-		// for, as a tree going beside the first would, or a second passes.
-		let fetches = 0;
-		const before = async (args: readonly string[]): Promise<void> => {
-			if (!args.includes("fetch") || !args.includes(`--git-dir=${room.store}`))
-				return;
-			fetches += 1;
-			if (fetches > 1) return;
-			const until = Date.now() + 1000;
-			while (fetches < 2 && Date.now() < until) await later(5);
-		};
-
-		const arrived = await arriveOn(made, room, from, {
-			before,
-			reaches: "origin",
-		});
-
-		expect(
-			{ whole: arrived.whole, fetches },
-			"everything came, by one fetch into the store",
-		).toEqual({ whole: true, fetches: 1 });
-	}, 60_000);
 });

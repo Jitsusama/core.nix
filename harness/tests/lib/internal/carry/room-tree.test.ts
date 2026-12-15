@@ -592,6 +592,25 @@ describe("a tree a room's shared trees don't take", () => {
 			).toEqual([theirs]);
 		});
 
+		it("is refused, naming the last name tried, where 65 names in a row are taken", async () => {
+			const carried = await carriedToRoom();
+			const { room } = carried;
+			vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
+			const names = Array.from({ length: 65 }, (_, later) =>
+				cloningAt(join(room.making, "src"), Date.now() + later),
+			);
+			for (const name of names) mkdirSync(name, { recursive: true });
+
+			const came = await put(carried, () => undefined);
+
+			expect(came).toMatchObject({
+				did: "refused",
+				why: expect.stringContaining(
+					`Its clone couldn't be made at ${names.at(-1)}`,
+				),
+			});
+		});
+
 		// Another arrival of the same carry won the rename.
 		it("takes the tree as carried that came to stand at its place after the last look, letting its own clone go", async () => {
 			const carried = await carriedToRoom();

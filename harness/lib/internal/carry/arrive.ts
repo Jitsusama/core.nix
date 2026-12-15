@@ -58,7 +58,11 @@ import {
 import { isReadForm, type Placing, placeSession } from "./place-session.ts";
 import type { Room } from "./room-tree.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
-import { oneAfterAnother, severalAtOnce } from "./several-at-once.ts";
+import {
+	inTurnByName,
+	oneAfterAnother,
+	severalAtOnce,
+} from "./several-at-once.ts";
 import { type Stopwatch, type Timed, timedAct } from "./timings.ts";
 
 /**
@@ -316,11 +320,15 @@ async function arriveTimed(
 					// only the records that changed since the last.
 					memory: arrivalMemory(records, handover.session),
 				};
-	const here = { home, trees, room: arriving.room };
+	// Trees made together ask the machine's store for a branch of
+	// origin in turn: two fetches of one name into it refuse.
+	const here = { home, trees, room: arriving.room, inTurn: inTurnByName() };
 	// One record is written at a time, however many trees are made
 	// together: each writing opens the records the one before it wrote.
 	const written = oneAfterAnother();
 	const bring = (tree: HandedTree) => async (): Promise<Brought> => {
+		// Timed since the step before it ended, as every step is: for
+		// trees made together that is the tree before, not its own start.
 		const line = await watch.step("tree", async () => {
 			const { stood, ...came } = await arriveTree(arriving.exec, tree, from, {
 				...here,
@@ -361,10 +369,6 @@ async function arriveTimed(
 	await severalAtOnce(
 		handover.trees.map((tree) => ({
 			together: ownInRoom(tree, here),
-			// Two trees on one branch of one origin may each have the
-			// machine's store fetch that branch, and two fetches of one name
-			// refuse.
-			shares: `${tree.origin} ${tree.branch}`,
 			work: bring(tree),
 		})),
 		TREES_AT_ONCE,

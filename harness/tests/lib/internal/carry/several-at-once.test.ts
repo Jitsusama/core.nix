@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	inTurnByName,
 	oneAfterAnother,
 	type Piece,
 	severalAtOnce,
@@ -18,10 +19,9 @@ interface Held {
 	readonly fail: (error: Error) => void;
 }
 
-/** How a piece is shaped; one left bare goes with any and shares nothing. */
+/** How a piece is shaped; one left bare goes with any. */
 interface Shape {
 	readonly together?: boolean;
-	readonly shares?: string;
 }
 
 /** Resolves once everything the last end set off has run. */
@@ -32,8 +32,9 @@ function settled(): Promise<void> {
 /**
  * Pieces shaped as `shapes` say, done at most `most` together: which
  * began, in the order they did, what was heard, and how it all ended.
+ * The answer of the piece `deafAt` names throws as it is heard.
  */
-function doing(shapes: readonly Shape[], most: number) {
+function doing(shapes: readonly Shape[], most: number, deafAt?: number) {
 	const began: number[] = [];
 	const heard: string[] = [];
 	const held = shapes.map((shape, index): Held => {
@@ -46,7 +47,6 @@ function doing(shapes: readonly Shape[], most: number) {
 		return {
 			piece: {
 				together: shape.together ?? true,
-				shares: shape.shares ?? `own ${index}`,
 				work: () => {
 					began.push(index);
 					return ended;
@@ -59,7 +59,10 @@ function doing(shapes: readonly Shape[], most: number) {
 	const done = severalAtOnce(
 		held.map((one) => one.piece),
 		most,
-		(answer, index) => heard.push(`${index} ${answer}`),
+		(answer, index) => {
+			if (index === deafAt) throw new Error(`no line for ${index}`);
+			heard.push(`${index} ${answer}`);
+		},
 	);
 	const at = (index: number): Held => {
 		const one = held[index];
@@ -142,17 +145,28 @@ describe("pieces of work done several at a time", () => {
 		expect(work.heard).toEqual(["0 ok", "1 ok", "2 ok"]);
 	});
 
-	it("never does two pieces that share one thing together, and goes on with the next meanwhile", async () => {
-		const shares = "one branch";
-		const work = doing([{ shares }, { shares }, {}], 3);
-		await settled();
-		expect(work.began, "begun at first").toEqual([0, 2]);
+	it("still hands on the answers given before one that threw, and none from it on", async () => {
+		const work = doing([{}, {}, {}], 3);
+		const done = work.done.catch(String);
 
-		await work.end(0);
-		expect(work.began, "begun once the first ended").toEqual([0, 2, 1]);
-		await work.end(1);
-		await work.end(2);
-		await work.done;
+		await work.fail(1, "the disk is full");
+		await work.end(2, "last");
+		await work.end(0, "first");
+
+		expect(await done).toBe("Error: the disk is full");
+		expect(work.heard).toEqual(["0 first"]);
+	});
+
+	it("hands on nothing more once hearing an answer threw, and throws what that threw", async () => {
+		const work = doing([{}, {}, {}], 3, 0);
+		const done = work.done.catch(String);
+
+		await work.end(1, "middle");
+		await work.end(0, "first");
+		await work.end(2, "last");
+
+		expect(await done).toBe("Error: no line for 0");
+		expect(work.heard).toEqual([]);
 	});
 
 	it("starts none after one that threw, waits for those going, and throws what it threw", async () => {
@@ -210,5 +224,34 @@ describe("work done one after another", () => {
 		await expect(first).rejects.toThrow("the first failed");
 		await expect(second).resolves.toBe("second");
 		expect(went).toEqual(["first began", "second began"]);
+	});
+});
+
+describe("work done in turn by name", () => {
+	it("starts work under one name once the one asked before it under that name ended, and work under another at once", async () => {
+		const inTurn = inTurnByName();
+		const went: string[] = [];
+		let end: () => void = () => {};
+		const first = inTurn(
+			"main",
+			() =>
+				new Promise<void>((resolve) => {
+					went.push("first");
+					end = resolve;
+				}),
+		);
+		const second = inTurn("main", async () => {
+			went.push("second");
+		});
+		const other = inTurn("topic", async () => {
+			went.push("other");
+		});
+		await settled();
+		expect(went, "begun with the first going").toEqual(["first", "other"]);
+
+		end();
+		await Promise.all([first, second, other]);
+
+		expect(went).toEqual(["first", "other", "second"]);
 	});
 });
