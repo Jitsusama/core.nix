@@ -9,6 +9,7 @@
 
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hearFromAway } from "../../../extensions/away-workflow/from-away.ts";
 import { hereWants } from "../../../extensions/away-workflow/here.ts";
 import { keptWants } from "../../../extensions/away-workflow/kept-wants.ts";
 import {
@@ -19,11 +20,13 @@ import {
 	raiseStanding,
 } from "../../../extensions/mesh-workflow/look-want.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
+import { PERSON_ANSWERED } from "../../../lib/internal/priority/typed.ts";
 import type { KeptWant } from "../../../lib/internal/session/kept-wants.ts";
 import {
 	createOwnWants,
 	forgetWants,
 	onWants,
+	SEEN,
 	sessionWants,
 	type WantEvent,
 	wantId,
@@ -64,14 +67,16 @@ afterEach(() => {
  * `known` is whether anything says which session to keep it for.
  */
 function session<T>(name: string, body: (at: Session) => T, known = true): T {
-	return withSession(`look-asks-question-${name}`, () => {
+	const key = `look-asks-question-${name}`;
+	return withSession(key, () => {
 		const bus = createEventBus();
 		const heard: WantEvent[] = [];
 		onWants(bus, (want) => heard.push(want));
 		let file: readonly KeptWant[] = [];
+		let writable = true;
 		let runs = false;
 		const ctx = {
-			sessionManager: { getSessionId: () => name },
+			sessionManager: { getSessionId: () => key },
 			isIdle: () => !runs,
 		};
 		/** A process's own copy of the session: its wants, and what it keeps. */
@@ -84,12 +89,20 @@ function session<T>(name: string, body: (at: Session) => T, known = true): T {
 				load: () => file,
 				taken: () => undefined,
 				save: (_session, standing) => {
+					if (!writable) throw new Error("the state folder is full");
 					file = [...standing];
 				},
 			});
 			return { wants, kept, here: hereWants(kept) };
 		};
 		let now = started();
+		// His answer to a look is said on the bus too, as the mesh says it.
+		const deaf = hearFromAway(bus, {
+			session: () => ctx as never,
+			typed: () => undefined,
+			here: { wrote: (...given) => now.here.wrote(...given) },
+			withdraw: () => undefined,
+		});
 		const look = (
 			at: number,
 			page: string,
@@ -126,6 +139,10 @@ function session<T>(name: string, body: (at: Session) => T, known = true): T {
 				},
 				answers: (page = PAGE) => {
 					lowerLook("page", page, now.wants, undefined, true);
+					bus.emit(PERSON_ANSWERED, { at: new Date().toISOString() });
+				},
+				unwritable: () => {
+					writable = false;
 				},
 				gated: () => now.wants.end("approval"),
 				reloads: (at) => {
@@ -139,8 +156,9 @@ function session<T>(name: string, body: (at: Session) => T, known = true): T {
 					now = started();
 					const { wants, kept } = now;
 					kept.restore((kind) => wants.stands?.(kind) ?? false);
-					if (dated === undefined) return;
-					raiseStanding([look(dated, PAGE, {})], () => undefined, wants);
+					// A start raises those of its looks that stand: here one or none.
+					const stand = dated === undefined ? [] : [look(dated, PAGE, {})];
+					raiseStanding(stand, () => undefined, wants);
 				},
 				picks: (label) => {
 					const said = heard.filter((one) => one.kind === "approval").at(-1);
@@ -150,6 +168,10 @@ function session<T>(name: string, body: (at: Session) => T, known = true): T {
 				},
 				asksStill: () => now.here.asksStill(),
 				kept: () => file,
+				began: () =>
+					heard.flatMap((one) =>
+						one.kind === "question" && one.said !== null ? [one.since] : [],
+					),
 				rang: () =>
 					heard.flatMap((one) =>
 						one.said === null ? [] : [`${one.kind}: ${one.said}`],
@@ -158,6 +180,7 @@ function session<T>(name: string, body: (at: Session) => T, known = true): T {
 					heard.flatMap((one) => (one.said === null ? [one.kind] : [])),
 			});
 		} finally {
+			deaf();
 			now.wants.end("approval");
 			now.wants.end("question");
 			now.wants.unbind(bus);
@@ -180,16 +203,21 @@ interface Session {
 	takesBack(): void;
 	/** The look at `page` leaves unanswered, at rest or with a run `running`. */
 	leaves(running?: boolean, page?: string): void;
-	/** He answers the look at `page` by its id, away from its want. */
+	/**
+	 * He answers the look at `page` by its id, away from its want: the
+	 * look is lowered as answered, then his answer is said on the bus.
+	 */
 	answers(page?: string): void;
+	/** The session's file can be written no more. */
+	unwritable(): void;
 	/** His answer to a gate ends every approval the session asks. */
 	gated(): void;
 	/** The harness is loaded again at `at`. */
 	reloads(at: number): void;
 	/**
 	 * The session parks and wakes at `at` in a process of its own: what
-	 * its file keeps is said again, and its look, where its record
-	 * still stands dated `dated`, is raised again.
+	 * its file keeps is said again, and its looks that stand are raised
+	 * again: one, where its record still stands dated `dated`.
 	 */
 	wakes(at: number, dated?: number): void;
 	/** He picks `label` on the look that stands. */
@@ -198,6 +226,8 @@ interface Session {
 	asksStill(): boolean;
 	/** What the session's file keeps. */
 	kept(): readonly KeptWant[];
+	/** When each question said to the launcher began, in order. */
+	began(): string[];
 	/** Each want said to the launcher, in order: its kind and its line. */
 	rang(): string[];
 	/** Each kind that ended, in order. */
@@ -396,16 +426,70 @@ describe("a question a look asks", () => {
 		});
 	});
 
-	it("is said at the first run's end where the look went while it was parked", () => {
+	it("is said as the session wakes where the look went while it was parked", () => {
 		session("parked-gone", ({ lays, ends, wakes, rang }) => {
 			lays(second(38));
 			ends(ASKED, second(67));
 			wakes(second(600));
-			const woke = rang();
-			ends(PLAIN, second(660));
 
-			expect(woke).toEqual([LOOK]);
 			expect(rang()).toEqual([LOOK, ask(PICK)]);
+		});
+	});
+
+	it("is said from when it was kept, so its file and its want say one start", () => {
+		session("left-dated", ({ lays, ends, leaves, began, kept }) => {
+			const at = new Date(second(67)).toISOString();
+			lays(second(38));
+			ends(ASKED, second(67));
+			vi.setSystemTime(second(100));
+			leaves();
+
+			expect(began()).toEqual([at]);
+			expect(kept().map((one) => one.since)).toEqual([at]);
+		});
+	});
+
+	it("keeps the words of the reply that first said it, whatever run ends on it", () => {
+		session("first-words", ({ lays, ends, kept }) => {
+			lays(second(38));
+			ends(ASKED, second(67));
+			ends(`A peer wrote again.\n\n${PICK}`, second(120));
+
+			expect(kept().map((one) => one.asked)).toEqual([
+				expect.stringContaining("The look says the rest."),
+			]);
+		});
+	});
+
+	it("is kept by the newest of the looks a run lays, the one his list shows", () => {
+		session("newest", ({ lays, ends, kept }) => {
+			lays(second(38), {}, OTHER_PAGE);
+			lays(second(40));
+			ends(ASKED, second(67));
+
+			expect(kept().map((one) => one.look?.target)).toEqual([PAGE]);
+		});
+	});
+
+	it("is said beside the look where its file can't be written", () => {
+		session("unwritten", ({ unwritable, lays, ends, rang }) => {
+			unwritable();
+			lays(second(38));
+			ends(ASKED, second(67));
+
+			expect(rang()).toEqual([LOOK, ask(PICK)]);
+		});
+	});
+
+	it("is said where he only saw a look laid in its look's place", () => {
+		session("only-seen", ({ lays, ends, picks, rang }) => {
+			lays(second(38));
+			ends(ASKED, second(67));
+			lays(second(100), { choices: [] });
+			picks(SEEN);
+			ends(PLAIN, second(130));
+
+			expect(rang()).toContain(ask(PICK));
 		});
 	});
 

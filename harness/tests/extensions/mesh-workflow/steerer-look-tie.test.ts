@@ -141,12 +141,13 @@ function answered(
 	look: Look,
 	given: GivenAnswer,
 	raised = look.raised,
+	from = "joel",
 ): void {
 	createSteerer(one.m).answerFromAway(
 		{
 			text: "",
 			act: "answer",
-			from: "joel",
+			from,
 			look: look.id,
 			given,
 			...(raised === undefined ? {} : { raised }),
@@ -187,6 +188,23 @@ describe("an answer from away that names a look also said as a want", () => {
 		answered(sessionHolding(looks), look, { value: "Keep It" });
 
 		expect(told).toEqual([`${asking.target}: answered`]);
+	});
+
+	it("tells a look a peer answered as left: no word of his ended it", () => {
+		const looks = folder();
+		const look = pointAt(looks, asking, { session: SESSION });
+		raisedAsWant(look);
+		const told = lowerings();
+
+		answered(
+			sessionHolding(looks),
+			look,
+			{ value: "Keep It" },
+			look.raised,
+			"P9R1KI",
+		);
+
+		expect(told).toEqual([`${asking.target}: left`]);
 	});
 
 	it("tells a look that ended beside the one he answered as left", () => {
