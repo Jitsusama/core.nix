@@ -759,8 +759,10 @@ fn a_start_left_beside_a_try_its_stops_record_notes_is_not_said_tried_each_minut
          beside one left for want of a mycelium is said to wait for that try, never as \
          tried each minute"
     );
-    assert!(
-        line.contains(UNTIL_NOTED),
-        "and it is said by the words the noted try is said by wherever it holds"
+    assert_eq!(
+        line.matches(UNTIL_NOTED).count(),
+        2,
+        "and each stop's part says it by the words the noted try is said by wherever \
+         it holds, the one that says the plan whole and the one that points back to it"
     );
 }

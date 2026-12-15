@@ -352,7 +352,8 @@ pub fn named(names: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        CUT, NAMED_MOST, SAID_MOST, both, couldnt, followed, named, one_line, unsequenced,
+        CUT, NAMED_MOST, SAID_MOST, both, couldnt, followed, named, noncharacter, one_line,
+        unsequenced,
     };
 
     #[test]
@@ -670,6 +671,17 @@ mod tests {
             "journalctl shows a line holding a control character but a tab, or one \
              Unicode sets aside as no character, as blob data, so each breaks what \
              another machine says as a line's end does; these were kept: {kept:?}"
+        );
+        let aside = |code: &u32| (0xFDD0..0xFDF0).contains(code) || code % 0x1_0000 >= 0xFFFE;
+        let differ: Vec<u32> = (0..=0x0010_FFFF)
+            .filter(|code| {
+                char::from_u32(*code).is_some_and(|one| noncharacter(one) != aside(code))
+            })
+            .collect();
+        assert!(
+            differ.is_empty(),
+            "what is taken for one Unicode sets aside is each of those and no other, so \
+             no character beside them is broken out of a name: {differ:x?}"
         );
         for beside in [
             '\u{fdcf}',

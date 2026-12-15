@@ -430,8 +430,8 @@ impl Carrier {
     /// asked again, where the stop may have landed as where it can't
     /// have, until it answers that it holds the stop: a minute on, or
     /// longer where its run keeps failing ([`Carrier::slowed`]), a
-    /// wait that a look finding the machine out of reach in that
-    /// realm ends, since what its runs did before says nothing of
+    /// wait that this road's own ask finding the machine out of
+    /// reach in that realm ends, since what its runs did before says nothing of
     /// them once it is back; what its name answers in another realm
     /// says nothing of this one.
     /// Answers each it asked, but one whose stop stood no longer
@@ -476,17 +476,16 @@ impl Carrier {
                     held = Some(answered);
                     continue;
                 }
-                Err(Unasked::Shut(why)) => {
+                Err(Unasked::Shut(why, before)) => {
                     // Nothing was sent, so only an ask before may
-                    // have landed: the record is read with no lock,
-                    // none being had. Each machine after this one
+                    // have landed: the ask read the record with no
+                    // lock, none being had. Each machine after this one
                     // meets the lock itself, and is told with what
                     // the record says of it; one that finds it held
                     // by another by then has the look counted as one
                     // that left the stop alone under a held lock.
                     self.hold_alone(one.place(), name, answered);
                     let shut = format!("{SHUT}: {why}");
-                    let before = later::asked_before(here.state, name, one);
                     (Some(shut), Landed::may(false, before))
                 }
                 Err(Unasked::Unsent(why, before)) => {
@@ -634,7 +633,9 @@ impl Carrier {
     /// once its node had answered that the
     /// act isn't for it: a minute the first time, and twice as long
     /// after each look it fails in again, up to an hour, until a run
-    /// there lands or a look finds the machine out of reach. A
+    /// there lands or this road's own ask finds the machine out of
+    /// reach: a give of another stop that finds it so ends no such
+    /// wait, and the road asks nothing while one holds. A
     /// machine listed in two realms waits so in each by itself, a
     /// look asking it once in each: a look lists a machine once in a
     /// realm (`reach::others`), which is what has a wait grow once a

@@ -492,6 +492,15 @@ function withinBytes(
 }
 
 /**
+ * The mode the archive is opened with: a done file's, which the umask
+ * then narrows for both, so whoever reads a handover's done file reads
+ * the archive beside it. A machine's node may run as another account
+ * of the handover folder's group, and its share passes over a file it
+ * may not read, which leaves the arrival waiting for the archive.
+ */
+const AS_A_DONE_FILE = 0o666;
+
+/**
  * Writes `going` as the archive at `file`, which must not stand yet,
  * naming in `stayed` each file that can't be read, outgrew a bound or
  * lies elsewhere since it was walked; answers the files written and
@@ -504,7 +513,7 @@ async function written(
 	held: Holding,
 ): Promise<{ readonly files: number; readonly bytes: number }> {
 	const { bounds } = held;
-	const archive = await open(file, "wx", 0o600);
+	const archive = await open(file, "wx", AS_A_DONE_FILE);
 	let files = 0;
 	let bytes = 0;
 	let size = 2 * BLOCK;

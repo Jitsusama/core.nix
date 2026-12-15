@@ -289,3 +289,35 @@ fn only_the_look_that_first_says_a_quest_gives_its_files_to_their_group() {
         "wanted the look that first says the quest on a link made anew to give the file"
     );
 }
+
+// A named folder of the scratch that is a link shares nothing under
+// it, and no file says why: the log is told once, naming the folder
+// and the way to mend it, and no link's first look after says it
+// again while the program runs.
+#[test]
+fn the_log_says_once_that_a_named_scratch_folder_is_a_link() {
+    const NAMED: &str = "linked-notes";
+    let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+    shared(&skiff, FIRST, "# Shared\n");
+    let named = skiff.places.scratch.join(FIRST).join(NAMED);
+    fs::create_dir_all(&named).expect("the folder made");
+    skiff.places.name_scratch(FIRST, NAMED).expect("named");
+    fs::remove_dir(&named).expect("the folder taken away");
+    let elsewhere = skiff.places.home.join("elsewhere");
+    fs::create_dir_all(&elsewhere).expect("somewhere outside the quest");
+    fs::write(elsewhere.join("note.md"), "a note\n").expect("a note laid");
+    std::os::unix::fs::symlink(&elsewhere, &named).expect("a link in the folder's place");
+    for _ in 0..2 {
+        let mut near = skiff.exchange(&kestrel);
+        near.look().expect("the look stands");
+    }
+    let line = format!(
+        "{FIRST}'s scratch folder {NAMED} is a link, so nothing under it is shared or \
+         given to its group; lay it as a folder"
+    );
+    assert_eq!(
+        crate::lines::said_holding("is a link"),
+        [line.as_str()],
+        "wanted the log told once, over two links' first looks, of the folder that is a link"
+    );
+}

@@ -37,6 +37,7 @@ use crate::joels::{self, JoelCan};
 use crate::receipts;
 use crate::session::{Lives, Session};
 
+pub mod kept;
 mod summed;
 
 /// The kind of a session's want record.
@@ -102,6 +103,46 @@ impl Wants {
             (Ok(_), None) => json!({"error": {"code": "unsteered",
                 "message": "this machine runs no node to steer it through"}}),
         })
+    }
+
+    /// His answer to what a session asks while it is unheard, as
+    /// `{ want, value | other }`, with that session's address: kept
+    /// for when it says the ask again (kept.rs), never steered at a
+    /// session nothing hears. Refused as an answer to any want is
+    /// (`answer_of`), and where it answers a thing asked beside the
+    /// first, since what is kept holds his answer to the first alone;
+    /// None for any other ask, and for an answer to a session that is
+    /// heard, which is steered (`answer_by`).
+    pub fn kept_answer(
+        &self,
+        said: &Value,
+        now_ms: u128,
+    ) -> Option<Result<(String, Value), String>> {
+        let address = asked_by("answer", &said["address"]).ok()?;
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let record = held.records.iter().find(|one| {
+            one["unheard"] == true
+                && one["address"]
+                    .as_str()
+                    .is_some_and(|own| capitals(own) == address)
+        })?;
+        let steer = answer_of(said, std::slice::from_ref(record), now_ms)?;
+        let first = |ask: &Value| ask["steer"]["want"] == record["answers"]["want"];
+        if steer.as_ref().is_ok_and(|ask| !first(ask)) {
+            return Some(Err(format!(
+                "{address} isn't heard now, and only the first thing it asks is answered \
+                 from here until it is"
+            )));
+        }
+        Some(steer.map(|ask| {
+            let mut answer = json!({});
+            for field in ["want", "value", "other"] {
+                if ask["steer"][field].is_string() {
+                    answer[field] = ask["steer"][field].clone();
+                }
+            }
+            (address, answer)
+        }))
     }
 
     /// Who the want `{ "ask": "not-now", "address", "known" }` names is
@@ -4111,6 +4152,56 @@ mod tests {
             answer_of(&json!({"ask": "talk"}), &wants, 0),
             None,
             "another ask is none of this"
+        );
+    }
+
+    /// His answer to what a session asks is kept only while the record
+    /// held of it says its session unheard, and is held to the ask as
+    /// a steered one is: steered at a session nothing hears, the node
+    /// refused it and his words were lost (kept.rs).
+    #[test]
+    fn an_answer_is_kept_only_for_an_ask_whose_session_is_unheard() {
+        let want = "question@2026-11-13T05:00:00.000Z";
+        let said = |value: Value| {
+            json!({"ask": "answer", "address": "skiff", "value": value, "want": want,
+                "talk": "answer-1796800000000-1"})
+        };
+        let heard = Wants::default();
+        let _ = heard.hold(skiff_asks().iter(), 0);
+        assert_eq!(
+            heard.kept_answer(&said(json!("high")), 0),
+            None,
+            "an answer to a session that is heard was kept, not steered"
+        );
+        let mut unheard = skiff_asks();
+        unheard[0]["unheard"] = json!(true);
+        let held = Wants::default();
+        let _ = held.hold(unheard.iter(), 0);
+        assert_eq!(
+            held.kept_answer(&said(json!("high")), 0),
+            Some(Ok((
+                "SKIFF".to_owned(),
+                json!({"want": want, "value": "high"})
+            ))),
+            "his answer to an ask whose session is unheard wasn't kept as the want and \
+             the value he chose, by its address in capitals"
+        );
+        assert_eq!(
+            held.kept_answer(&said(json!("")), 0),
+            Some(Err("an answer needs a value or Joel's own words".to_owned())),
+            "an answer with no words was kept for an unheard session"
+        );
+        let other = json!({"ask": "answer", "address": "SKIFF", "value": "high",
+            "want": "approval@2026-11-13T05:00:00.000Z"});
+        assert_eq!(
+            held.kept_answer(&other, 0),
+            Some(Err("SKIFF asks something else now".to_owned())),
+            "an answer naming another want than the one kept was kept all the same"
+        );
+        assert_eq!(
+            held.kept_answer(&json!({"ask": "not-now", "address": "SKIFF"}), 0),
+            None,
+            "another ask of an unheard session was read as an answer"
         );
     }
 
