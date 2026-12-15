@@ -4,8 +4,9 @@
 // those records mustn't clear what was lost from them. Only a whole answer
 // makes the watch's records complete again (the kit's records.ts), so only
 // one in a later turn clears it, as the network page's hearing.ts does for
-// each of its watches. Nothing here touches the page, so each case is
-// proven in node.
+// each of its watches. Where a device is kept open though its row isn't
+// drawn, the cursor goes back to it once it is. Nothing here touches the
+// page, so each case is proven in node.
 
 import { STRAY, type Standing } from "../../local-sites/kit/feed.ts";
 import type { Record } from "../../local-sites/kit/records.ts";
@@ -137,4 +138,46 @@ class Away {
   }
 }
 
-export { Away, Heard };
+/** The cursor as a walk keeps it: on a row by its id, and whether a hand put it there. */
+interface Cursor {
+  readonly cursor: string | null;
+  readonly put: boolean;
+  putOn(id: string): void;
+}
+
+/**
+ * The row the reader's cursor goes back to once a device kept open is drawn again. While its row
+ * isn't drawn the walk moves the cursor to a row that is, which would leave it there when the
+ * device comes back open, so Return would open that row and shut the device. The network page
+ * keeps its cursor through a gap the same way (its arrival.ts).
+ */
+class Kept {
+  // The row the cursor goes back to, or none while nothing is kept or the reader moved it.
+  #waits: string | null = null;
+  // Where the walk left the cursor while it waited, to tell a move of the reader's from it.
+  #left: string | null = null;
+
+  /**
+   * Before the walk is drawn again: notes the cursor's row as `held` begins, the device open
+   * being kept while its row isn't drawn, and puts the cursor back on it once that ends. A
+   * cursor the reader moved meanwhile stays where they put it.
+   */
+  keep(walk: Cursor, held: boolean): void {
+    if (this.#waits !== null && walk.cursor !== this.#left) {
+      this.#waits = null;
+    }
+    if (held) {
+      this.#waits ??= walk.put ? walk.cursor : null;
+    } else if (this.#waits !== null) {
+      walk.putOn(this.#waits);
+      this.#waits = null;
+    }
+  }
+
+  /** After the walk is drawn again: where it left the cursor while one waits to go back. */
+  settled(walk: Cursor): void {
+    this.#left = this.#waits === null ? null : walk.cursor;
+  }
+}
+
+export { Away, Heard, Kept };
