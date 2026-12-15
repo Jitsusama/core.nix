@@ -1484,6 +1484,20 @@ QtObject {
             "const by = fillTurning; fillTurning = \"\"; if (by !== \"\") fillDue(by); }",
             "fillPresented = false; fillUnpresented.stop(); fillTurning = \"\";"
             + " fillTurnsWaited = 0; fillTurn.stop();"];
+        // A walk's step says each part of its work to an opening's stall by
+        // a name of its own, and a step that is no walk's reads no clock.
+        const walked = ["const walking = walk?.begun ? KeyTimes.now() : -1;",
+            "const into = inside(row, things, spent);"
+            + " const walkMade = walkSpan(\"a walk's rows\", walking);",
+            "const pushed = Date.now();"
+            + " const walkHeld = walkSpan(\"a walk's step\", walkMade);",
+            "const walkOpened = walkSpan(\"a walk's place opening\", walkHeld);",
+            "listedAsStep(() => listStepped(row)); walkSpan(\"a walk's search\", walkOpened);",
+            "function walkSpan(name, from) { if (from < 0) return -1; feltSpan(name, from);"
+            + " return KeyTimes.now(); }"];
+        check(failures, "a walk's step is felt as its rows, its step, its place opening and"
+            + " its search, and a step that is no walk's says none",
+            walked.filter(line => !view.includes(line)).join(" | "), "");
         check(failures, "the launcher asks that rule of each fill a frame brings and again of"
             + " one that waited, only while a fill is still due, gives one that waits a turn"
             + " of the loop's own clock, and lets none over to the next opening",
