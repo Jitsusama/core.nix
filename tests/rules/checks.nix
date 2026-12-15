@@ -410,6 +410,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
             { };
+        mycelium-says-needed = script "mycelium-says-needed" ../../modules/mycelium/tells/needed.sh { };
         mycelium-tells-paid = script "mycelium-tells-paid" ../../modules/mycelium/tells/paid.sh { };
         mycelium-tells-unneeded =
           script "mycelium-tells-unneeded" ../../modules/mycelium/tells/unneeded.sh
