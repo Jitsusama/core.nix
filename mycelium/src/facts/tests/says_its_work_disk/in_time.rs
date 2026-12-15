@@ -27,7 +27,9 @@ const ANSWERS: Duration = Duration::from_secs(30);
 /// A way to open a data home that answers only once what it gives
 /// beside is dropped, as a case does when it ends and as it fails,
 /// and then opens it as a folder. Each read that reaches it is
-/// counted in `begun`.
+/// counted in `begun`. A read that reaches it on the thread that
+/// asked for this way is refused aloud, since it would hold that
+/// thread, the case's own, for good.
 fn held(
     begun: &Arc<AtomicUsize>,
 ) -> (
@@ -35,9 +37,14 @@ fn held(
     impl FnOnce(&Path) -> rustix::io::Result<File> + Send + 'static,
 ) {
     let (free, freed) = mpsc::channel::<()>();
-    let begun = Arc::clone(begun);
+    let (begun, asker) = (Arc::clone(begun), std::thread::current().id());
     let open = move |name: &Path| {
         begun.fetch_add(1, Ordering::SeqCst);
+        assert_ne!(
+            std::thread::current().id(),
+            asker,
+            "a read is made on a thread of its own, never on its measure's"
+        );
         // Nothing is sent: it is freed as what frees it is dropped.
         let _ = freed.recv();
         rustix::fs::open(name, OFlags::RDONLY | OFlags::DIRECTORY, Mode::empty()).map(File::from)
