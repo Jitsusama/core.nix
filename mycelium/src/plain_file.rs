@@ -48,8 +48,10 @@ pub(crate) fn read(file: &Path) -> io::Result<Vec<u8>> {
 /// bytes, and none where it holds more: unread where it says so
 /// itself, and with no more of it taken than a byte past `most` where
 /// it holds more than it says. In all else it is read as [`read`]
-/// reads one.
+/// reads one: the lesser of `most` and [`MOST`] is what is held, so
+/// a caller's bound never passes the bound of all.
 pub(crate) fn read_within(file: &Path, most: u64) -> io::Result<Option<Vec<u8>>> {
+    let most = most.min(MOST);
     let (opened, says) = plain(file)?;
     if says > most {
         return Ok(None);
