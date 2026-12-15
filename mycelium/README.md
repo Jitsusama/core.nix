@@ -342,7 +342,27 @@ The harness mesh's messages and presence, carried between machines:
   minute its verdict isn't said. It knows nothing of what is under
   way either: a machine being made isn't weighed until it is ready,
   so `one_more` stays held while it starts, and each figure is the
-  machines' own word. A
+  machines' own word.
+  Beside `held`, the pack's `would` says what the follower's watch
+  would do by it, as `{"act": "stop", "machine": "skiff", "since":
+  "2026-12-15T12:00:00Z"}`, and nothing is done by it: it is the
+  stopping and starting of machines by demand run dry, so a day of
+  kept lines says what that would have done. Its `act` is `start`
+  as soon as `one_more` is held, and names no machine. It is `stop`
+  or `empty` only once `one_fewer` has been held of the same machine
+  in every line since one read twenty minutes before or earlier:
+  `stop` where the pack's emptiest, that machine, holds no session
+  in each of those lines, and `empty` where it holds some in each,
+  which would move first. Its
+  `since` is the `at` of the first of those lines. A line that holds
+  nothing, holds `as_is`, names another machine, says no time or is
+  dated before the one it follows begins the twenty minutes again,
+  and so does one in which the machine holds sessions where it held
+  none, or none where it held some, so a machine just emptied is
+  quiet for twenty minutes before it would stop; until they pass,
+  as in a line with no `held`, there is no
+  `would`. One with a part this build doesn't know reads as none.
+  A
   `pack` this build can't read, as one a later build wrote, reads as
   none, and the rest of its line stands.
   `--follow` reads
