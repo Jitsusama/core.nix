@@ -289,10 +289,10 @@ pub(crate) fn refused(code: &str, message: &str) -> Value {
 }
 
 /// Whether `address` reads as a cell's, as a window takes one: letters,
-/// figures, `-` and `_`.
+/// figures, `-` and `_`, and no more than [`LETTERS`] of them.
 fn plain(address: &str) -> bool {
     let plain = |letter: char| letter.is_ascii_alphanumeric() || "-_".contains(letter);
-    !address.is_empty() && address.chars().all(plain)
+    !address.is_empty() && address.len() <= LETTERS && address.chars().all(plain)
 }
 
 /// A word of the ask as a refusal says it back, or none where it
