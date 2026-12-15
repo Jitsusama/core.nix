@@ -2737,11 +2737,19 @@ or launchd, and [`home.nix`][2] the account's.
   A measure a pacer's second beat has named is said by the step
   all the same. While the step is out the heartbeat's thread
   keeps nothing either: no day's least, no swap's most, none of
-  what the disks have written. What those keepers write, and
-  what a resting pass syncs, is held as out by nothing: a state
+  what the disks have written. What those keepers write lies
+  in the guard's state, and for as long as they keep, that
+  thread is held as out on the state, said as a write: a state
   folder that stops taking writes once its disk's measure has
-  answered holds the thread that writes there, and one that
-  then goes out behind it says no line. A step
+  answered holds the thread there, and a step that goes out
+  behind it says so as it goes, as behind a measure. What a
+  pass at rest syncs there, and the opening of that probe, is
+  the step's own asking, held as out as its measures are: the
+  heartbeat's thread names a state that takes no write at its
+  second beat, and keeps nothing meanwhile. Every other write
+  the step's thread makes into the state, its memory, marks,
+  listing, sizes and journal among them, is held as out by
+  nothing. A step
   looks for the disk each folder lies on before it measures
   any, and each look is held as out as a measure is, said as a
   lookup of the folder: one that won't be looked up holds the
@@ -3615,6 +3623,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/status/beaten.rs` | the status the beats keep between a step's writes, and what is told to it |
+| `src/daemon/status/beaten/kept.rs` | what the heartbeat's thread keeps beside the status, held as out on the guard's state |
 | `src/daemon/status/out.rs` | a disk a measure is out on, and what is said of it as it is found so, followed out and answered |
 | `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |
 | `src/daemon/status/weighed.rs` | its cases of a step's word of a disk weighed with the beats' |

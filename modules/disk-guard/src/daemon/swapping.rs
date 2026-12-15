@@ -68,6 +68,7 @@ impl Guard {
     /// The beat `beat_always`'s thread makes every `HEARTBEAT_EVERY`.
     pub fn beats(&self) -> Box<dyn FnMut() + Send> {
         let (beaten, read) = (Arc::clone(&self.beaten), Read::default());
+        let state = self.state().to_owned();
         let measure = reading(Arc::clone(&self.measure), Arc::clone(&read));
         let mut beat = self.beating_by(measure, By::Heartbeat);
         // The machine's is for every account to read; an account's
@@ -90,14 +91,12 @@ impl Guard {
             // first and kept as this beat's day.
             (read.lock().unwrap_or_else(PoisonError::into_inner)).clear();
             beat();
-            // The step out on a measure, nothing is kept either:
-            // what the keepers write lies in the guard's state, on a
-            // disk it watches and as likely the one that holds the
-            // step, and out on that here this thread made no second
-            // beat to name the disk.
-            if (beaten.lock().unwrap_or_else(PoisonError::into_inner)).waits() {
+            // The step out, nothing is kept either; and what is
+            // kept is held as out on the guard's state until the
+            // last keeper has written.
+            let Some(_kept) = Beaten::keeps(&beaten, &state) else {
                 return;
-            }
+            };
             // A place is asked which disk it is on with the status let
             // go, about the beat's own measure of it. One that won't
             // say, or that the beat left to another's measure, has no

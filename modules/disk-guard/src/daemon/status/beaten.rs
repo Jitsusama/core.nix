@@ -12,6 +12,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
+mod kept;
+
 /// The status a step last wrote, none until this guard has written
 /// one, which each beat writes again fresh; what those beats
 /// couldn't measure since, for the next step's write to tell; and
@@ -254,8 +256,9 @@ impl Drop for Asked<'_> {
 }
 
 /// Asks the disk at `path` what the step's own thread asks of it,
-/// its room or which disk a folder lies on, held as out for as
-/// long as it is asked, as a pacer's beat is. A step waits on what
+/// its room, which disk a folder lies on or a write into the
+/// guard's state, held as out for as long as it is asked, as a
+/// pacer's beat is. A step waits on what
 /// it asks with nothing else to do, so while one is out the
 /// heartbeat's thread writes no status, asks no disk and names
 /// that one at its second beat to find it so. Held as out by

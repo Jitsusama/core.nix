@@ -16,22 +16,28 @@ pub(in crate::daemon) enum By {
     Heartbeat,
 }
 
-/// What a disk is asked: its room, or which disk a folder lies
-/// on, which a step looks up of each folder before it measures
-/// any. A line names which, so that a folder that won't be looked
-/// up isn't said to wait on a measure nobody made.
+/// What a disk is asked: its room; which disk a folder lies on,
+/// which a step looks up of each folder before it measures any; or
+/// to take a write into the guard's state, a keeper's of the
+/// heartbeat's thread or a resting pass's probe. A line names
+/// which, so that a folder that won't be looked up, or a state
+/// that takes no write, isn't said to wait on a measure nobody
+/// made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::daemon) enum Asking {
     Room,
     Place,
+    Write,
 }
 
 impl Asking {
-    /// What was asked, and what the step does as it asks it.
-    fn words(self) -> (&'static str, &'static str) {
+    /// What was asked, what the step does as it asks it, and what
+    /// was asked with how it bears on its path.
+    fn words(self) -> (&'static str, &'static str, &'static str) {
         match self {
-            Asking::Room => ("measure", "measures"),
-            Asking::Place => ("lookup", "looks up"),
+            Asking::Room => ("measure", "measures", "measure of"),
+            Asking::Place => ("lookup", "looks up", "lookup of"),
+            Asking::Write => ("write", "writes into", "write into"),
         }
     }
 }
@@ -113,11 +119,11 @@ impl Out {
             return None;
         }
         let (path, lasted) = (self.path.display(), span(now - self.since));
-        let asked = self.asking.words().0;
+        let asked = self.asking.words().2;
         Some(format!(
             "{WARNING_LEVEL}disk-guard: the heartbeat's thread found the step out at \
              {beats} beats running, over {}, with the guard's status unstamped between \
-             them: it is out now on a {asked} of {path}, for {lasted}",
+             them: it is out now on a {asked} {path}, for {lasted}",
             span(now - since)
         ))
     }
@@ -164,7 +170,7 @@ impl Out {
     pub(super) fn followed(&mut self, (path, asking): (&Path, Asking), now: f64) -> Option<String> {
         let warns = now - self.since >= MET;
         let onto = match asking {
-            Asking::Room => self.path == path,
+            Asking::Room | Asking::Write => self.path == path,
             Asking::Place => path.starts_with(&self.path),
         };
         let said = |&(asked, of_it, warned): &(Asking, bool, bool)| {
@@ -175,27 +181,27 @@ impl Out {
         }
         self.followed.push((asking, onto, warns));
         let (silent, asked) = (self.path.display(), path.display());
-        let asks = asking.words().1;
+        let (asks, (its, _, its_of)) = (asking.words().1, self.asking.words());
         let idle = "the guard does nothing, and its status goes unstamped";
         // A folder is named whichever it is: only the disk's room
-        // is asked of it "too".
+        // or a write is asked of it "too".
         let whom = match (onto, asking) {
             (false, _) => asked.to_string(),
-            (true, Asking::Room) => "it too".to_owned(),
+            (true, Asking::Room | Asking::Write) => "it too".to_owned(),
             (true, Asking::Place) if self.path == path => format!("{asked} itself"),
             (true, Asking::Place) => format!("{asked} under it"),
         };
         if !warns {
             let should = ["should neither answer", "should it not answer"][usize::from(onto)];
             return Some(format!(
-                "disk-guard: the heartbeat's measure of {silent} is out as the step \
+                "disk-guard: the heartbeat's {its_of} {silent} is out as the step \
                  {asks} {whom}: {should}, {idle}"
             ));
         }
         self.found = self.found.max(2);
         let until = ["while neither answers", "until it answers"][usize::from(onto)];
         Some(format!(
-            "{WARNING_LEVEL}disk-guard: {silent} hasn't answered the heartbeat's measure \
+            "{WARNING_LEVEL}disk-guard: {silent} hasn't answered the heartbeat's {its} \
              for {}, and the step now {asks} {whom}: {until} {idle}",
             span(now - self.since)
         ))
