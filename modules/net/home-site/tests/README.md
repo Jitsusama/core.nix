@@ -7,7 +7,7 @@ in a browser, `home-site-reads-live`, for what only a browser shows.
 | File              | Proves                                                     |
 | ----------------- | ---------------------------------------------------------- |
 | `model.test.ts`   | net's device records read into the house, the unread counted |
-| `heard.test.ts`   | what each watch couldn't read, and when consoles away draw |
+| `heard.test.ts`   | what each watch couldn't read, when consoles away draw and an address lands |
 | `words.test.ts`   | figures, ages, a shell's quoting, the word naming a device |
 | `outline.test.ts` | each row's phrase, and each control's values and lines     |
 | `draw.test.ts`    | the outline's markup opened in place, and the drawings     |
