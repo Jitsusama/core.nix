@@ -262,6 +262,16 @@ allow the new value beside the old, then the one that sets it. The
 rule's header says what it leaves free: `paths`, the TypeScript the
 lock pins, pnpm's own settings, and the script that runs the type
 check, of which the gate runs the head's own copy.
+Biome's config is held the same way, since Biome judges a head by the
+head's own `biome.jsonc`
+(`tests/package/code/lint-rules-stay-on.test.ts`): the preset that
+runs every rule, the plugins, the formatter's settings and the files
+Biome reads are written in the rule, and each lint rule set to a
+level that doesn't fail the lint is a line of `lint-rules-off.txt`
+beside it, which only shrinks. So a head can turn a rule back on, its
+line taken off, and can't turn one off, drop the preset or a plugin,
+or keep files from Biome. What a plugin's own file says, and a rule's
+options, it leaves free.
 A test file that merge would take out of main is refused too, unless a
 commit of the head owns up to it by a line of its message, `Test-Gone:`
 and the file's path from the package's top, which the gate then says in

@@ -34,6 +34,7 @@ export const COUNT_RULES = [
 	"every-long-file-says-why.test.ts",
 	"linters-stay-on.test.ts",
 	"tests-stay-on.test.ts",
+	"lint-rules-stay-on.test.ts",
 	"the-type-check-stays-strict.test.ts",
 	"package-files.ts",
 ];
@@ -133,6 +134,7 @@ export function judgedOnMain(): Record<string, string> {
 		".gitignore": "node_modules\n",
 		[LONG_LIST]: "# Nothing waits.\n",
 		[SKIP_LIST]: "# Nothing waits.\n",
+		[LINT_LIST]: LINT_LISTED,
 		[SUPPRESSION_LIST]: suppressionList(`${OLD} 1`),
 		[OLD]: LOOSE,
 	};
