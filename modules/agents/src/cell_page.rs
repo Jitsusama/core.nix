@@ -91,6 +91,16 @@ impl Says {
     fn words(said: impl Into<String>) -> Self {
         Self::Words(said.into())
     }
+
+    /// What spend-watch says of a span: its words, none where it says
+    /// it in no words, unread, and nothing at all while shared.
+    fn of(span: Span) -> Self {
+        match span {
+            Span::Hidden => Self::Unsaid,
+            Span::Unread => Self::Unread,
+            Span::Said(said, _) => Self::words(said),
+        }
+    }
 }
 
 /// A page being made: the realm, the cell and the place's name.
@@ -244,6 +254,9 @@ impl<'a> Page<'_, 'a> {
             .filter_map(Value::as_str)
             .collect();
         let figure = |id: &str, word: &str, says: Says| self.figure(Some(PART), id, word, says);
+        let inputs = self.realm.inputs;
+        let rebuilt =
+            cell_spend::rebuilt(inputs.spend.as_ref(), inputs.sharing, self.session().id());
         let mut context = figure("context", "context", Says::words(self.usage("context")));
         if let Some(graph) = part.get("graph") {
             context["graph"] = graph.clone();
@@ -256,7 +269,7 @@ impl<'a> Page<'_, 'a> {
             figure("last-turn", "last-turn", last),
             figure("turns", "turns", Says::words(self.usage("turns"))),
             context,
-            figure("rebuilt", "rebuilt", Says::Unread),
+            figure("rebuilt", "rebuilt", Says::of(rebuilt)),
             figure("model", "model", Says::words(self.usage("model"))),
             figure("hears", "hears", Says::words(hears.join(" \u{b7} "))),
             figure("since", "since", Says::Unread),
@@ -673,11 +686,7 @@ impl<'a> Page<'_, 'a> {
         };
         // The watch says a span under a cent as no words, which the
         // figure then says as none.
-        let over = |period: &str| match cell_spend::span(inputs, id, period) {
-            Span::Hidden => Says::Unsaid,
-            Span::Unread => Says::Unread,
-            Span::Said(said, _) => Says::words(said),
-        };
+        let over = |period: &str| Says::of(cell_spend::span(inputs, id, period));
         let (today, hour) = (over("today"), over("hour"));
         // The row says what its Today under it does, never one unread
         // over the other read.
