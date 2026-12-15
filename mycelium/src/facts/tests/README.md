@@ -32,6 +32,14 @@ The tests of what a machine says of itself past those in
   a flattened field and an enum tagged from within. A word a reader
   hands in pieces is read as the word it is.
   One past reading costs a line held whole before it is read.
+- `says_what_it_starts_under.rs`: what a machine says the harness
+  its sessions start under was built from. A measure says the commit
+  the build its profile names says and the second the profile was
+  pointed at it, by the link's own time; a profile pointed at another
+  build says that build's. A file that names no commit whole is no
+  fact and the log is told why. A record keeps such a word another
+  node said and reads any other as none said, through a plain read
+  and through each reader that holds the record whole first.
 - `reads_the_mark.rs`: how the mark of the person, here or away, is
   read off its file. A file met empty as it is written is read once
   more, by the clock and the wait a case hands the reading and,

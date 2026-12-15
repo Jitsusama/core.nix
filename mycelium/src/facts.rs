@@ -2265,6 +2265,7 @@ mod tests {
     mod says_its_boot;
 
     // The commit a machine's system was built from, and since when.
+    mod says_what_it_starts_under;
     mod says_what_it_was_built_from;
 
     // How the mark of the person, here or away, is read off its
