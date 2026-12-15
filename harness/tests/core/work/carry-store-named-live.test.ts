@@ -46,6 +46,10 @@ const walks = (asks: readonly (readonly string[])[]): (readonly string[])[] =>
 		);
 	});
 
+/** The tree at `tree` bundled through `through`, told its store. */
+const bundled = (through: typeof exec, tree: string, store: string) =>
+	bundleTree(through, tree, folder("handover"), "topic-tree", store);
+
 describe("naming what a bundle needs by its machine's store", () => {
 	it("asks of the store's own branch, and of what stands at the need, where that branch holds it", async () => {
 		const { store, tree, main } = await borrowing();
@@ -55,13 +59,7 @@ describe("naming what a bundle needs by its machine's store", () => {
 		await commit(tree, "work");
 		const { asks, through } = kept();
 
-		const outcome = await bundleTree(
-			through,
-			tree,
-			folder("handover"),
-			"topic-tree",
-			store,
-		);
+		const outcome = await bundled(through, tree, store);
 
 		expect(outcome, "the store's own branch names the need").toMatchObject({
 			kind: "bundled",
@@ -82,13 +80,7 @@ describe("naming what a bundle needs by its machine's store", () => {
 		await commit(tree, "work");
 		const { asks, through } = kept();
 
-		const outcome = await bundleTree(
-			through,
-			tree,
-			folder("handover"),
-			"topic-tree",
-			store,
-		);
+		const outcome = await bundled(through, tree, store);
 
 		expect(outcome, "the store's own branch names the need").toMatchObject({
 			kind: "bundled",
@@ -108,13 +100,7 @@ describe("naming what a bundle needs by its machine's store", () => {
 		await commit(tree, "work");
 		const { asks, through } = kept();
 
-		const outcome = await bundleTree(
-			through,
-			tree,
-			folder("handover"),
-			"topic-tree",
-			store,
-		);
+		const outcome = await bundled(through, tree, store);
 
 		expect(outcome, "the branch standing there names the need").toMatchObject({
 			kind: "bundled",
@@ -136,13 +122,7 @@ describe("naming what a bundle needs by its machine's store", () => {
 		await commit(tree, "work");
 		const { asks, through } = kept();
 
-		const outcome = await bundleTree(
-			through,
-			tree,
-			folder("handover"),
-			"topic-tree",
-			store,
-		);
+		const outcome = await bundled(through, tree, store);
 
 		expect(outcome, "the branch that moved past it names it").toMatchObject({
 			kind: "bundled",
@@ -174,13 +154,7 @@ describe("naming what a bundle needs by its machine's store", () => {
 		);
 		const { asks, through } = kept();
 
-		const outcome = await bundleTree(
-			through,
-			tree,
-			folder("handover"),
-			"topic-tree",
-			store,
-		);
+		const outcome = await bundled(through, tree, store);
 
 		expect(outcome, "the store's own branch names the need").toMatchObject({
 			kind: "bundled",
@@ -206,13 +180,7 @@ describe("naming what a bundle needs by its machine's store", () => {
 			return exec(command, args);
 		};
 
-		const outcome = await bundleTree(
-			through,
-			tree,
-			folder("handover"),
-			"topic-tree",
-			store,
-		);
+		const outcome = await bundled(through, tree, store);
 
 		expect(outcome, "a view at another address names nothing").toEqual({
 			kind: "refused",
