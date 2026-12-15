@@ -83,7 +83,7 @@ fn torn_with_the_road_refused(name: &str, before: &[u64], after: &[u64]) -> Vec<
 }
 
 #[test]
-fn a_machine_the_presss_road_asks_in_vain_is_noted_as_its_node_is_asked_and_the_note_goes() {
+fn the_unread_note_goes_as_the_node_of_a_machine_the_presss_road_asks_in_vain_is_asked() {
     let (first, hour) = (1_000, AGAIN_MOST_MS);
     let minute = first + AGAIN_MS;
     let at_once = torn_with_the_road_refused("node-later-torn-first", &[], &[first, minute]);
@@ -98,11 +98,12 @@ fn a_machine_the_presss_road_asks_in_vain_is_noted_as_its_node_is_asked_and_the_
             vec![(1, false), (0, false)],
             vec![(1, true), (0, false), (0, false)]
         ),
-        "a machine its press doesn't hold is noted for the stop as its node is \
-         asked, at the first look and again an hour after it was left to the \
-         road, whose run still fails: the unread note is written anew, and then \
-         forgotten as the node answers that the act isn't for the machine, so \
-         its line, told while it read as none, ends with it"
+        "the unread note is gone after the look in which the node of a machine \
+         its press doesn't hold is asked, the first look and the one an hour after \
+         it was left to the road, whose run still fails: its line, told while it \
+         read as none, ends with it. The machine is noted for the stop to be asked, \
+         which writes the note anew, as the room's case below shows, and the note \
+         is forgotten as the node answers that the act isn't for the machine"
     );
 }
 

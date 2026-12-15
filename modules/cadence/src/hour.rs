@@ -1352,23 +1352,21 @@ fn spent_beside_landed(state_home: &Path, now: i64) -> Measure {
 /// What spend-watch's collection says of budgets as it's read: those billed under what they
 /// logged, and those sessions couldn't draw on. It rewrites it only as its text changes, so its
 /// heartbeat says if it's current, by the clock at the read: an hour may be 17 minutes old here.
-fn spend_watch_measures() -> [Measure; 2] {
-    let now = now_ms() / 1000;
+/// And whether the list of rented machines it prices rent from is over an hour old.
+fn spend_watch_measures() -> [Measure; 3] {
     let collection = spend_watch_file("collection.json");
     let status = spend_watch_file("status.json");
+    spend_watch_judged(collection.as_deref(), status.as_deref(), now_ms() / 1000)
+}
+
+/// The measures the hour makes of spend-watch's `collection` and `status` as read at `now`,
+/// in seconds, each the orchestrator's until an owner line lays it elsewhere.
+fn spend_watch_judged(collection: Option<&str>, status: Option<&str>, now: i64) -> [Measure; 3] {
+    let owner = measures::ORCHESTRATOR;
     [
-        measures::unbilled::unbilled(
-            collection.as_deref(),
-            status.as_deref(),
-            now,
-            measures::ORCHESTRATOR,
-        ),
-        measures::unresolved::unresolved(
-            collection.as_deref(),
-            status.as_deref(),
-            now,
-            measures::ORCHESTRATOR,
-        ),
+        measures::unbilled::unbilled(collection, status, now, owner),
+        measures::unresolved::unresolved(collection, status, now, owner),
+        measures::listed::listed(collection, status, now, owner),
     ]
 }
 
@@ -1723,6 +1721,25 @@ fn landed(core: &str, harness: &str, machine: &str, now: i64) -> Measure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // On 15 December the rented machines went unlisted for five hours
+    // and 43 minutes and no measure of the hour's read it.
+    #[test]
+    fn the_hour_judges_the_list_of_rented_machines_beside_the_budgets() {
+        let now = 1_795_089_600;
+        let status = format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, now - 30);
+        let collection = r#"{"findings": [], "rent": {"rate": null, "seen": ""}}"#;
+        let judged = spend_watch_judged(Some(collection), Some(&status), now);
+        assert_eq!(
+            judged.each_ref().map(|m| (m.key.as_str(), m.now)),
+            [
+                (measures::unbilled::KEY, 0.0),
+                (measures::unresolved::KEY, 0.0),
+                (measures::listed::KEY, 1.0),
+            ],
+            "the hour didn't judge the budgets and the machines' list from one read"
+        );
+    }
 
     #[test]
     fn a_core_merge_to_the_harness_lands_once() {

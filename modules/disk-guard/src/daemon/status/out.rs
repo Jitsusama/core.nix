@@ -16,22 +16,28 @@ pub(in crate::daemon) enum By {
     Heartbeat,
 }
 
-/// What a disk is asked: its room, or which disk a folder lies
-/// on, which a step looks up of each folder before it measures
-/// any. A line names which, so that a folder that won't be looked
-/// up isn't said to wait on a measure nobody made.
+/// What a disk is asked: its room; which disk a folder lies on,
+/// which a step looks up of each folder before it measures any; or
+/// to take a write into the guard's state, a keeper's of the
+/// heartbeat's thread or a resting pass's probe. A line names
+/// which, so that a folder that won't be looked up, or a state
+/// that takes no write, isn't said to wait on a measure nobody
+/// made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::daemon) enum Asking {
     Room,
     Place,
+    Write,
 }
 
 impl Asking {
-    /// What was asked, and what the step does as it asks it.
-    fn words(self) -> (&'static str, &'static str) {
+    /// What was asked, what the step does as it asks it, and what
+    /// was asked with how it bears on its path.
+    fn words(self) -> (&'static str, &'static str, &'static str) {
         match self {
-            Asking::Room => ("measure", "measures"),
-            Asking::Place => ("lookup", "looks up"),
+            Asking::Room => ("measure", "measures", "measure of"),
+            Asking::Place => ("lookup", "looks up", "lookup of"),
+            Asking::Write => ("write", "writes into", "write into"),
         }
     }
 }
@@ -99,25 +105,28 @@ impl Out {
         })
     }
 
-    /// What a beat of the heartbeat's that names a run (`Run`) of
-    /// `beats` begun at `since` says at `now`, where this asking
-    /// is another than the beat before found: each asking is out
+    /// What a beat of the heartbeat's that names a run (`Run`),
+    /// `out` of whose `beats` found the step out since `since`,
+    /// says at `now`, where this asking is another than the beat
+    /// before found: each asking is out
     /// by itself, and a step whose folders took seconds each to
-    /// look up was found out at every beat on another, no step
-    /// ended for as long and no line of any. Said of the run
+    /// look up was found out at every beat on another, its
+    /// status reached at none and no line of any. Said of the run
     /// and not of this asking, whose answer ends nothing: said to
     /// have answered, the run read as over with the step out
     /// still.
-    pub(super) fn found_running(&self, now: f64, (beats, since): (u32, f64)) -> Option<String> {
+    pub(super) fn found_in_run(&self, now: f64, run: (u32, u32, f64)) -> Option<String> {
         if self.found != 1 {
             return None;
         }
+        let (out, beats, since) = run;
         let (path, lasted) = (self.path.display(), span(now - self.since));
-        let asked = self.asking.words().0;
+        let asked = self.asking.words().2;
         Some(format!(
             "{WARNING_LEVEL}disk-guard: the heartbeat's thread found the step out at \
-             {beats} beats running, over {}, with no step ended nor beat of a pass made \
-             between them: it is out now on a {asked} of {path}, for {lasted}",
+             {out} of its last {beats} beats, over {}, the step's thread reaching \
+             neither its status nor a beat of a pass between them: it is out now on a \
+             {asked} {path}, for {lasted}",
             span(now - since)
         ))
     }
@@ -138,6 +147,21 @@ impl Out {
         })
     }
 
+    /// What is said as the heartbeat's thread is done keeping at
+    /// `now`, where its write was said out: that it is back from
+    /// it, and not that the write answered, since a keeper says
+    /// its own failure and hands none back.
+    pub(super) fn back(self, now: f64) -> Option<String> {
+        let (path, lasted) = (self.path.display(), span(now - self.since));
+        let asked = self.asking.words().2;
+        (self.found >= 2).then(|| {
+            format!(
+                "disk-guard: the heartbeat's thread is back from its {asked} {path} after \
+                 {lasted}"
+            )
+        })
+    }
+
     /// What the step says as it goes out `asking` the disk at `path`
     /// at `now` behind this measure, the heartbeat's: the step gives
     /// up no measure, so where neither answers no beat is left to
@@ -151,8 +175,11 @@ impl Out {
     /// disk: its measure, and the first folder it looks up at or
     /// under that disk's path, as likely on it and so the one the
     /// step is held at. After either, none beside it is named of
-    /// that kind: eight lines at the most of one measure, however
-    /// many folders and disks a step asks. Said of each, a disk
+    /// that kind: four lines at the most of each kind of asking,
+    /// however many folders and disks a step asks, and no plain
+    /// line once any was a warning. A write into the state is
+    /// under the silent disk as a folder is, by its path. Said
+    /// of each, a disk
     /// slow at one measure was warned of once for every folder
     /// the guard watches, each line naming a folder that answered.
     /// So the last word names the silent disk, and what the step
@@ -165,63 +192,79 @@ impl Out {
         let warns = now - self.since >= MET;
         let onto = match asking {
             Asking::Room => self.path == path,
-            Asking::Place => path.starts_with(&self.path),
+            Asking::Place | Asking::Write => path.starts_with(&self.path),
         };
         let said = |&(asked, of_it, warned): &(Asking, bool, bool)| {
-            asked == asking && ((warned && !warns) || (warned == warns && (of_it || !onto)))
+            (warned && !warns) || (asked == asking && warned == warns && (of_it || !onto))
         };
         if self.followed.iter().any(said) {
             return None;
         }
         self.followed.push((asking, onto, warns));
         let (silent, asked) = (self.path.display(), path.display());
-        let asks = asking.words().1;
+        let (asks, (its, _, its_of)) = (asking.words().1, self.asking.words());
         let idle = "the guard does nothing, and its status goes unstamped";
-        // A folder is named whichever it is: only the disk's room
-        // is asked of it "too".
-        let whom = match (onto, asking) {
+        // A folder or a state is named whichever it is: only what
+        // the heartbeat's thread asks of its path, the disk's room
+        // or a write into the state, is asked of it "too".
+        let whom = match (onto, self.path == path) {
             (false, _) => asked.to_string(),
-            (true, Asking::Room) => "it too".to_owned(),
-            (true, Asking::Place) if self.path == path => format!("{asked} itself"),
-            (true, Asking::Place) => format!("{asked} under it"),
+            (true, true) if self.asking == asking => "it too".to_owned(),
+            (true, true) => format!("{asked} itself"),
+            (true, false) => format!("{asked} under it"),
         };
         if !warns {
             let should = ["should neither answer", "should it not answer"][usize::from(onto)];
             return Some(format!(
-                "disk-guard: the heartbeat's measure of {silent} is out as the step \
+                "disk-guard: the heartbeat's {its_of} {silent} is out as the step \
                  {asks} {whom}: {should}, {idle}"
             ));
         }
         self.found = self.found.max(2);
         let until = ["while neither answers", "until it answers"][usize::from(onto)];
         Some(format!(
-            "{WARNING_LEVEL}disk-guard: {silent} hasn't answered the heartbeat's measure \
+            "{WARNING_LEVEL}disk-guard: {silent} hasn't answered the heartbeat's {its} \
              for {}, and the step now {asks} {whom}: {until} {idle}",
             span(now - self.since)
         ))
     }
 }
 
-/// The heartbeat's beats running that found the step out with
-/// nothing ended by the step's thread since the first: how many,
-/// when the first was, whether a beat has named the run, and how
-/// many things that thread has ended, with how many it had by the
-/// first beat. It ends a step as it comes to write the status,
-/// whether it writes or finds no news to, and a beat of a pass
-/// as its pacer makes one (`worked`). Either ends the run, and
-/// nothing else: a guard at work whose askings two beats only
-/// met is no run, where one counted by the beats alone was
-/// warned of as held. Nor is it counted by the status's stamp: a
-/// step with no news stamps none for half a minute, so two beats
-/// that each met an asking of a working guard had none between
-/// them; and the heartbeat's own measure stamps it in memory, so
-/// a run ended with the file unstamped. A beat that finds the
-/// step in ends none: the step is between two askings there,
-/// and has ended nothing.
+/// The heartbeat's beats from the first that found the step out,
+/// the step's thread reaching neither its status nor a beat of a
+/// pass since: how many found it out, how many there were, when
+/// the first was, how many are to have found it out before a run
+/// is named next, whether a beat has named one, and how many
+/// times that thread has reached either, with how many it had
+/// by the first beat. It reaches its status as
+/// it comes to write it, whether it then writes or finds no news
+/// to, part way through a step as at its end, and a beat of a
+/// pass as its pacer begins one (`worked`). Either ends it all,
+/// and a named run's end is said then. A beat that finds the
+/// step in is one of the beats and says nothing, the step's
+/// thread having reached nothing: in at a beat, the step is
+/// between two askings, or at a write nothing holds as out, and
+/// said in, a held guard read as over its outage. It ends no
+/// count: a step that crawls, in at one beat of three, was
+/// warned of at two beats every minute and a half where such a
+/// beat began the run anew, and once in all where the beats that
+/// found it out had to run on to be named again. So a line says
+/// how many of the beats found the step out, and not that they
+/// ran: two beats minutes apart that each met an asking of a
+/// guard at work, in a survey that reaches no status for as
+/// long, are two of many, and said so. Nor is any of it counted by the
+/// status's stamp: a step with no news stamps none for half a
+/// minute, so two beats that each met an asking of a working
+/// guard had none between them; and the heartbeat's own measure
+/// stamps it in memory, so a run ended with the file unstamped.
+/// A step that fails before it reaches its status counts
+/// nothing.
 #[derive(Default)]
 pub(super) struct Run {
+    out: u32,
     beats: u32,
-    since: f64,
+    first: f64,
+    next: u32,
     named: bool,
     ended: u64,
     seen: u64,
@@ -230,21 +273,29 @@ pub(super) struct Run {
 impl Run {
     /// Takes a beat of the heartbeat's made at `now`, which found
     /// the step `out` or in, and answers the run where this beat
-    /// is to name it (`Out::found_running`), and what is said of
-    /// a named run that the step's thread has ended since. A run
-    /// is named at its second beat and at each that doubles its
-    /// length after: named once, a step that crawled for an hour
-    /// left one line a minute in. Its end is said as the beat
-    /// finds it, and timed to that beat: when the step's thread
-    /// ended what it did is kept nowhere.
-    pub(super) fn beats(&mut self, out: bool, now: f64) -> (Option<(u32, f64)>, Option<String>) {
+    /// may name it (`Out::found_in_run`): how many beats found
+    /// the step out, of how many, and since when; and what is
+    /// said of a named run this beat finds over. A run is named
+    /// at the second beat to find the step out, and after at
+    /// twice as many as a line was last said at (`named`): named
+    /// once, a step that crawled for an hour left one line a
+    /// minute in. Its end is said by the beat that
+    /// finds the step's thread reached what ends it, and timed to
+    /// that beat from the first of all that found the step out:
+    /// when that thread reached it is kept nowhere.
+    pub(super) fn beats(
+        &mut self,
+        out: bool,
+        now: f64,
+    ) -> (Option<(u32, u32, f64)>, Option<String>) {
         let mut ended = None;
         if self.seen != self.ended {
-            let lasted = span(now - self.since);
+            let lasted = span(now - self.first);
             ended = self.named.then(|| {
                 format!(
-                    "disk-guard: the heartbeat's thread finds a step ended or a beat of a \
-                     pass made again, {lasted} after it first found the step out"
+                    "disk-guard: the heartbeat's thread finds the step's thread reached \
+                     its status or a beat of a pass again, {lasted} after it first found \
+                     the step out"
                 )
             });
             *self = Run {
@@ -253,23 +304,34 @@ impl Run {
                 ..Run::default()
             };
         }
+        if out && self.next == 0 {
+            (self.first, self.next) = (now, 2);
+        }
+        if self.next == 0 {
+            return (None, ended);
+        }
+        self.beats = self.beats.saturating_add(1);
         if !out {
             return (None, ended);
         }
-        if self.beats == 0 {
-            self.since = now;
-        }
-        self.beats = self.beats.saturating_add(1);
-        let names = self.beats >= 2 && self.beats.is_power_of_two();
-        (names.then_some((self.beats, self.since)), ended)
+        self.out = self.out.saturating_add(1);
+        let names = self.out >= self.next;
+        (names.then_some((self.out, self.beats, self.first)), ended)
     }
 
-    /// Holds the run as named, so that its end is said.
+    /// Holds the run as named, so that its end is said, and its
+    /// next naming as at twice as many beats that found the step
+    /// out. Counted from a line said and not from a beat that
+    /// could have said one: an asking out through eight beats is
+    /// named as itself, and with each of them doubling it, the
+    /// crawl after it was first named eight minutes in.
     pub(super) fn named(&mut self) {
         self.named = true;
+        self.next = self.out.saturating_mul(2);
     }
 
-    /// Counts a step ended, or a beat of a pass made.
+    /// Counts the step's thread reaching its status, or a beat of
+    /// a pass.
     pub(super) fn worked(&mut self) {
         self.ended = self.ended.wrapping_add(1);
     }
@@ -277,7 +339,7 @@ impl Run {
 
 #[cfg(test)]
 mod tests {
-    use super::{Asking, By, Out};
+    use super::{Asking, By, Out, Run};
     use std::io;
     use std::path::Path;
 
@@ -446,8 +508,8 @@ mod tests {
     // kind: named, the line of the silent disk was the last no
     // longer. And once it has warned of one beside, a clock set
     // back has it say nothing plainly, of one beside or of the
-    // silent disk: said, a plain line followed a warning, and the
-    // measure's answer a plain line.
+    // silent disk, measured or looked up: said, a plain line
+    // followed a warning, and the measure's answer a plain line.
     #[test]
     fn a_step_names_none_beside_the_silent_disk_after_it_nor_plainly_after_a_warning() {
         let (silent, beside) = (Path::new("/data"), Path::new("/home"));
@@ -458,12 +520,154 @@ mod tests {
         let mut warned = Out::asked(silent, 100.0, By::Heartbeat);
         let set_back = [(beside, 125.0), (beside, 100.5), (silent, 100.6)]
             .map(|(path, now)| warned.followed((path, room), now).is_some());
+        let looked_up = warned.followed((beside, Asking::Place), 100.7).is_some();
         assert_eq!(
-            (onto_first, set_back),
-            ([true, false], [true, false, false]),
+            (onto_first, set_back, looked_up),
+            ([true, false], [true, false, false], false),
             "a step that asked the silent disk first named one beside it after; or one \
              that had warned of a disk beside said plainly, its clock set back, that \
-             the two met, or that it measured the silent disk too"
+             the two met, that it measured the silent disk too, or that it looked a \
+             folder up"
+        );
+    }
+
+    // A write into the guard's state is asked of no disk's room
+    // and looked up nowhere. Said as a measure, a state that takes
+    // no write read as a disk nobody could measure. A step's is
+    // said under the silent disk where the state lies under its
+    // path, and of the very state the heartbeat's thread writes
+    // as of it too; and that thread is said back from its write,
+    // not answered, since a keeper hands back no failure.
+    #[test]
+    fn a_write_into_the_state_is_said_as_a_write_and_not_as_a_measure() {
+        let (state, silent) = (Path::new("/data/state"), Path::new("/data"));
+        let write = Asking::Write;
+        let mut probe = Out::asked(state, 100.0, By::Step).of(write);
+        let unanswered = [probe.unanswered(110.0), probe.unanswered(140.0)];
+        let answered = probe.answered(150.0, None);
+        let mut measure = Out::asked(silent, 100.0, By::Heartbeat);
+        let under = [100.5, 103.0].map(|now| measure.followed((state, write), now));
+        let mut keeps = Out::asked(state, 100.0, By::Heartbeat).of(write);
+        let onto = [(state, write, 100.5), (silent, Asking::Room, 103.0)]
+            .map(|(path, asking, now)| keeps.followed((path, asking), now));
+        let back = keeps.back(104.0);
+        let warns = crate::WARNING_LEVEL;
+        let idle = "the guard does nothing, and its status goes unstamped";
+        let said = [
+            format!(
+                "{warns}disk-guard: /data/state hasn't answered a write for 40 s; until it \
+                 does the guard's steps wait on it, and its status goes unstamped"
+            ),
+            "disk-guard: /data/state answered its write after 50 s".to_owned(),
+            format!(
+                "disk-guard: the heartbeat's measure of /data is out as the step writes \
+                 into /data/state under it: should it not answer, {idle}"
+            ),
+            format!(
+                "{warns}disk-guard: /data hasn't answered the heartbeat's measure for 3 s, \
+                 and the step now writes into /data/state under it: until it answers {idle}"
+            ),
+            format!(
+                "disk-guard: the heartbeat's write into /data/state is out as the step \
+                 writes into it too: should it not answer, {idle}"
+            ),
+            format!(
+                "{warns}disk-guard: /data/state hasn't answered the heartbeat's write for \
+                 3 s, and the step now measures /data: while neither answers {idle}"
+            ),
+            "disk-guard: the heartbeat's thread is back from its write into /data/state \
+             after 4 s"
+                .to_owned(),
+        ];
+        let [first, second] = unanswered;
+        let ([third, fourth], [fifth, sixth]) = (under, onto);
+        assert_eq!(
+            (first, [second, answered, third, fourth, fifth, sixth, back]),
+            (None, said.map(Some)),
+            "a write into the state the step is out on isn't named as a write at the \
+             second beat to find it, or its answer isn't; or a step that writes there \
+             behind the heartbeat's measure, or behind that thread's own write, or \
+             measures behind that write, says another thing than which; or the \
+             heartbeat's thread isn't said back from a write it was warned of"
+        );
+    }
+
+    // Only what the heartbeat's thread asks of its path is asked
+    // of it "too". A state that is a watched disk's own path is
+    // written into behind a measure of it, and measured behind a
+    // write into it: said as "it too", a line told of a second
+    // write, or a second measure, that nobody made.
+    #[test]
+    fn another_asking_of_the_silent_path_is_not_said_as_asked_of_it_too() {
+        let path = Path::new("/data");
+        let asked = || Out::asked(path, 100.0, By::Heartbeat);
+        let (mut measure, mut write) = (asked(), asked().of(Asking::Write));
+        let written = measure.followed((path, Asking::Write), 100.5);
+        let measured = write.followed((path, Asking::Room), 100.5);
+        let said = [
+            "the heartbeat's measure of /data is out as the step writes into /data itself",
+            "the heartbeat's write into /data is out as the step measures /data itself",
+        ]
+        .map(|said| {
+            Some(format!(
+                "disk-guard: {said}: should it not answer, the guard does nothing, and \
+                 its status goes unstamped"
+            ))
+        });
+        assert_eq!(
+            [written, measured],
+            said,
+            "a write into the very path the heartbeat's thread measures, or a measure \
+             of the one it writes into, was said as asked of it too"
+        );
+    }
+
+    // The heartbeat's thread is said back from a write only where
+    // a step warned of it: said of every keeping, a guard at work
+    // wrote the line at every beat.
+    #[test]
+    fn the_heartbeats_thread_is_said_back_from_no_write_a_step_only_met() {
+        let path = Path::new("/data");
+        let asked = || Out::asked(path, 100.0, By::Heartbeat).of(Asking::Write);
+        let mut met = asked();
+        met.followed((path, Asking::Room), 100.5);
+        assert_eq!(
+            [met.back(101.0), asked().back(101.0)],
+            [None, None],
+            "the heartbeat's thread was said back from a write that a step only met, \
+             or that met nobody"
+        );
+    }
+
+    // A run is named again at twice as many beats that found the
+    // step out as a line was last said at, whether they ran on or
+    // not. Doubled at a beat that could have named it and said
+    // no line, the crawl behind an asking named as itself went
+    // minutes unnamed; begun anew, or its beats made to run on,
+    // at a beat that found the step in, a step in at one beat of
+    // three was warned of every minute and a half, or once.
+    #[test]
+    fn a_run_is_named_again_at_twice_the_beats_a_line_was_last_said_at() {
+        let mut run = Run::default();
+        let mut beat = 0_u32;
+        let mut beats = |run: &mut Run, out: bool| {
+            beat += 1;
+            run.beats(out, f64::from(beat) * 30.0).0
+        };
+        let unsaid = [false, true, true, true, true].map(|out| beats(&mut run, out));
+        run.named();
+        let crawled = [false, true, true, false, true, true].map(|out| beats(&mut run, out));
+        let named = |out, of| Some((out, of, 60.0));
+        assert_eq!(
+            (unsaid, crawled),
+            (
+                [None, None, named(2, 2), named(3, 3), named(4, 4)],
+                [None, None, None, None, None, named(8, 10)],
+            ),
+            "a beat that found the step in began a run; or a run of which no line was \
+             said wasn't held out to be named at each beat after its second; or one \
+             named at four beats wasn't named next at the eighth to find the step \
+             out, of ten, with it in at two between"
         );
     }
 

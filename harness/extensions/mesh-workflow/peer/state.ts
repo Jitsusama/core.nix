@@ -571,6 +571,7 @@ export function createState(
 		carryOn: (text) => pi.sendUserMessage(text),
 		...carryJobs(pi.events, waitingCalls, sessionOf),
 		note: carryNoteBy(pi),
+		stands: (carry) => m.peer?.setCarry(carry),
 	});
 	// The hold this window's moves keep on a session's reload, which knows
 	// the session it holds, so a stop lets go of that one after its peer

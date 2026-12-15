@@ -269,8 +269,9 @@ fn followed_out(
     // warning, and after no plain line; what the thread asks
     // first, which its first line says; and that a level says a
     // lookup or a measure once of the silent disk and once
-    // beside it, eight lines at the most, however many folders
-    // and disks the thread asks.
+    // beside it, four lines at the most of each, however many
+    // folders and disks the thread asks; it writes into no state
+    // here, which is said as a third kind.
     let plain = format!("disk-guard: the heartbeat's measure of {disk} is out as the step ");
     let warns = format!(
         "{}disk-guard: {disk} hasn't answered the heartbeat's measure for ",

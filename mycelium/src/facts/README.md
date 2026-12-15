@@ -25,3 +25,7 @@ What `../facts.rs` keeps apart from itself for its length:
   word.
 - `talked.rs`: how much a machine's cells talked, as another
   machine's node reads it.
+- `work_disk.rs`: the disk of the data home a machine's node shares
+  with another account, said where it is another than its home's;
+  how the size of a disk and what is free of it are read, its home's
+  too; and how such a disk another machine's node said is read.

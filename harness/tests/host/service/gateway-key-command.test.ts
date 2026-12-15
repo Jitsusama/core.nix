@@ -19,6 +19,7 @@ import {
 	commandToldLate,
 	hostStart,
 	keyFailedLate,
+	keyGaveNone,
 	keyRefusedLate,
 	noneToldLate,
 } from "../../../host/service/settings.ts";
@@ -529,12 +530,18 @@ describe("the host's key, resolved by the launcher's command", () => {
 		// A command said since a refusal ends what the refusal let go:
 		// the one let go, named again after another, is said plainly.
 		key.refused();
+		// A failing command's own line reaches its request and never
+		// the journal, though it names a word of the command or a key.
+		const saying =
+			'console.error("tern-key is spent, run print-key.mjs");\nprocess.exit(3);\n';
 		const failing = join(dir, "print-none.mjs");
-		await writeFile(failing, "process.exit(3);\n");
+		await writeFile(failing, saying);
 		await written([process.execPath, failing]);
+		expect(await failureOf(key)).toContain("said: tern-key is spent, run");
 		await failureOf(key);
-		// That one was never kept, and none told after it is said all
-		// the same: the journal would end on a command no longer named.
+		// That one was never kept, so its giving no key is said once,
+		// and none told after it is said all the same: the journal
+		// would end on a command no longer named.
 		await written();
 		await failureOf(key);
 		await failureOf(key);
@@ -542,13 +549,13 @@ describe("the host's key, resolved by the launcher's command", () => {
 		expect(await key.current()).toBe("the-key");
 		// A kept command that fails is said let go, and read back
 		// unchanged is said so, by what let it go.
-		await writeFile(program, "process.exit(3);\n");
-		const why = await failureOf(key);
+		await writeFile(program, saying);
+		expect(await failureOf(key)).toContain("said: tern-key is spent, run");
 		await writeFile(program, 'console.log("the-key");\n');
 		expect(await key.current()).toBe("the-key");
 		// One let go where the config tells none by then is said once,
 		// however many requests fail on it.
-		await writeFile(program, "process.exit(3);\n");
+		await writeFile(program, saying);
 		await failureOf(key);
 		await written();
 		await failureOf(key);
@@ -567,13 +574,22 @@ describe("the host's key, resolved by the launcher's command", () => {
 			}),
 		);
 		await failureOf(key);
+		// Why none is told changes with none told still: said too.
+		await written();
+		await failureOf(key);
+		await failureOf(key);
 
 		const late = commandToldLate(process.execPath, 1, path);
 		const same = commandToldLate(process.execPath, 1, path, "refusal");
 		const sameFailed = commandToldLate(process.execPath, 1, path, "failure");
 		const refused = keyRefusedLate(path);
+		const why = `Gateway key could not be resolved: the launcher's command (${process.execPath}), which tokenCommand in the workplace section of this machine's package config names, ended 3 and said a last line, which a request's failure carries where it may and this journal never does; it is for the person to run by hand, as the host's user, to see why`;
 		const failed = keyFailedLate(path, why);
 		const none = noneToldLate(path);
+		const gaveNone = keyGaveNone(path, why, true);
+		expect(gaveNone).toBe(
+			`The launcher's command ${path} names gave no key at a request: ${why}. The host started told none, so it reads ${path} again at its next request, and a command named wrongly is mended there with no restart. This is said once for each command, until it prints a key.`,
+		);
 		const misshapen = noneToldLate(path, whyNoTokenCommand("shape"));
 		expect(said.slice(2)).toEqual([
 			late,
@@ -583,6 +599,7 @@ describe("the host's key, resolved by the launcher's command", () => {
 			same,
 			refused,
 			late,
+			gaveNone,
 			none,
 			late,
 			failed,
@@ -592,7 +609,11 @@ describe("the host's key, resolved by the launcher's command", () => {
 			late,
 			refused,
 			misshapen,
+			noneToldLate(path, undefined, true),
 		]);
+		expect(said.at(-1)).toContain(
+			"told no launcher's command still, and why has changed: this machine's package config names no tokenCommand in its workplace section",
+		);
 		expect(misshapen).toContain(
 			"told no launcher's command now: the workplace section of this machine's package config isn't in the shape read,",
 		);
@@ -603,7 +624,7 @@ describe("the host's key, resolved by the launcher's command", () => {
 			"and 1 word after it, word for word the command its failure let go. The host started told none",
 		);
 		expect(failed).toBe(
-			`The launcher's command ${path} names, which the host was told after it started and had kept, gave no key at a request, which failed saying: Gateway key could not be resolved: the launcher's command (${process.execPath}), which tokenCommand in the workplace section of this machine's package config names, ended 3 and said nothing of why; it is for the person to run by hand, as the host's user, to see why. The host lets that command go and reads ${path} again at its next request: a command named wrongly is mended there with no restart, and one named rightly is kept again once it prints a key.`,
+			`The launcher's command ${path} names, which the host was told after it started and had kept, gave no key at a request: ${why}. The host lets that command go and reads ${path} again at its next request: a command named wrongly is mended there with no restart, and one named rightly is kept again once it prints a key.`,
 		);
 		expect(none).toBe(
 			`The host is told no launcher's command now: this machine's package config names no tokenCommand in its workplace section (${path}). The command it was told after it started is run no more, so each request fails until tokenCommand there names the launcher's command that prints the key, as the list of its words; the host reads it at its next request and needs no restart.`,
@@ -612,9 +633,40 @@ describe("the host's key, resolved by the launcher's command", () => {
 		expect(refused).toBe(
 			`A request's error named a 401, which the host reads as the gateway refusing the key the launcher's command ${path} names printed. The host started told none, so it lets that command go and reads ${path} again at its next request: a command named wrongly is mended there with no restart, and one named rightly is kept again once it prints a key. A request still out with an older key may say this once more, where a command was kept again before its own refusal comes.`,
 		);
-		expect(said.join("\n")).not.toContain("print-");
+		expect(said.join("\n")).not.toMatch(/print-|tern-key/u);
 		// Nine commands are started, each a node of its own.
 	}, 30_000);
+
+	// A command the host hasn't kept fails at its requests alone, so
+	// the first of a run of failures is told for the journal, and the
+	// next only once the command has printed a key since.
+	it("tells once that a command told as the host started gave no key, and again once it has printed one since", async () => {
+		const program = join(dir, "print-key.mjs");
+		await writeFile(program, "process.exit(3);\n");
+		const told: [string, boolean][] = [];
+		const key = gatewayKey({
+			env: {},
+			tokenCommand: [process.execPath, program],
+			stampFile: join(dir, "expires_at"),
+			gaveNone: (why, late) => told.push([why, late]),
+		});
+
+		const first = await failureOf(key);
+		await failureOf(key);
+		await writeFile(program, 'console.log("the-key");\n');
+		expect(await key.current()).toBe("the-key");
+		await writeFile(program, "process.exit(3);\n");
+		const again = await failureOf(key);
+
+		expect(first).toContain("ended 3 and said nothing of why");
+		expect(told).toEqual([
+			[first, false],
+			[again, false],
+		]);
+		expect(keyGaveNone("the config", "why", false)).toBe(
+			"The launcher's command the config names gave no key at a request: why. The host was told that command as it started, so it runs it again at each request, and a command named wrongly is mended there and by a restart of the host. This is said once for each command, until it prints a key.",
+		);
+	});
 
 	it("says a command told as the host started and not found waits for a restart", async () => {
 		const key = gatewayKey({
@@ -686,7 +738,12 @@ describe("the host's key, resolved by the launcher's command", () => {
 
 		const longer = await keyBy('console.log("x".repeat(4097));\n');
 		const failed = await failureOf(longer);
-		expect(failed).toContain("names, printed more than a key,");
+		expect(
+			failed,
+			"run by hand it looks a key, so its length is said",
+		).toContain(
+			"names, printed one word of 4097 characters, which is longer than a key, 4096 at most, and said nothing of why;",
+		);
 		expect(failed).not.toContain("xxxxxxxx");
 	});
 
