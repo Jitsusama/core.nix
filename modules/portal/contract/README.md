@@ -101,8 +101,9 @@ is owed before it.
 An address is letters, figures, `-` and `_`, 64 at the most. A window
 holds eight shows unanswered at once, whoever asked each, and refuses one
 more `busy` at once. An ask the window lets go unheard, as one that is
-ending or has no cell open yet does, is refused `no-answer` at once, and
-never after five seconds as a slow one is.
+ending does, or one whose wait for its cell ended with nothing to open,
+is refused `no-answer` at once, and never after five seconds as a slow
+one is.
 
 A refusal is the interface's error, a `code` and a `message`. Nothing is
 moved by an ask that is refused, but one refused `too-slow`: the window
@@ -119,7 +120,7 @@ lets the ask go and `too-slow` where it says nothing.
 | `busy`            | the window holds eight shows unanswered already: nothing is moved, and the ask is good again in a moment |
 | `no-cell`         | the window's node holds no cell at the address         |
 | `node-silent`     | its node isn't answering, and the window holds no cell at the address |
-| `no-answer`       | the window let the ask go unheard, as one that is ending or has no cell open yet does: nothing is moved |
+| `no-answer`       | the window let the ask go unheard, as one that is ending does: nothing is moved |
 | `too-slow`        | the window said nothing in five seconds: no word on the cell, which may yet come up there |
 | `not-the-persons` | the ask isn't a press of his own (below)               |
 | `no-window`       | from the one address alone: no window is open, or the one named isn't |
