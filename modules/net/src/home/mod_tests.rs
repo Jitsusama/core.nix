@@ -359,8 +359,9 @@ fn an_empty_house_says_so_and_how_a_device_joins_it_in_lines_that_end() {
         assert!(
             words.contains("No device in the house is known yet.")
                 && words.contains("A thermostat joins once paired, and a TV once it answers.")
+                && words.contains("A game console joins once eero lists it as one.")
                 && text.ends_with('\n'),
-            "the empty house wasn't said as two whole lines: {text:?}"
+            "the empty house wasn't said as three whole lines: {text:?}"
         );
     }
 }
@@ -534,31 +535,27 @@ fn a_console_on_the_network_is_on_with_no_control_and_says_what_it_is() {
 fn a_console_away_says_when_it_was_last_on_and_holds_no_address() {
     let network = network();
     let answer = devices_json(&network);
-    let gone = answer["devices"]
+    let listed = answer["devices"]
         .as_array()
-        .and_then(|listed| listed.last())
-        .cloned()
-        .unwrap_or_default();
+        .expect("the answer lists devices");
+    // Whole, so a null `network` is told from a missing one, and no key
+    // beyond the place's own, its figures and its entry can carry an
+    // address; its time is RFC 3339, as every time in an answer is.
     assert_eq!(
-        (
-            &gone["name"],
-            &gone["away"],
-            &gone["answering"],
-            &gone["network"],
-            &gone["figures"]["model"]
-        ),
-        (
-            &json!("game console 2"),
-            &json!(true),
-            &json!(false),
-            &Value::Null,
-            &json!("Steam Deck")
-        ),
-        "the console away isn't listed last, away, with its model and no entry"
-    );
-    assert_eq!(
-        gone["last_on"], 1_794_087_507_u64,
-        "it doesn't say when it was last on"
+        listed.last(),
+        Some(&json!({
+            "device": "mac:02:00:00:00:00:18",
+            "name": "game console 2",
+            "kind": "game-console",
+            "answering": false,
+            "read_at": null,
+            "controls": [],
+            "away": true,
+            "last_on": "2026-11-07T21:38:27Z",
+            "figures": {"vendor": "AzureWave Technology Inc.", "model": "Steam Deck"},
+            "network": null,
+        })),
+        "the console away isn't listed last, whole and as itself"
     );
     for (text, words) in set(|room| devices(&network, now(&network), &Pen::plain(), room)) {
         assert!(
@@ -573,8 +570,60 @@ fn a_console_away_says_when_it_was_last_on_and_holds_no_address() {
             && words.contains("game console 2 game console away last on 7 d 2 h ago"),
         "a console isn't said on, or away and when it was last on: {wide}"
     );
-    assert!(
-        !wide.contains("10.0.0."),
-        "the house's table gave an address: {wide}"
+}
+
+#[test]
+fn a_console_is_away_once_and_never_while_a_device_on_the_network_holds_it() {
+    let mut network = network();
+    let gone = network.offline[0].clone();
+    let off = |id: &str, mac: &str, role: Role| Offline {
+        id: id.to_owned(),
+        macs: vec![mac.to_owned()],
+        roles: vec![role],
+        ..gone.clone()
+    };
+    network.offline.extend([
+        // The console on, by its id, and by a hardware address it holds.
+        off(
+            "mac:02:00:00:00:00:0f",
+            "02:00:00:00:00:0f",
+            Role::GameConsole,
+        ),
+        off(
+            "mac:02:00:00:00:00:1f",
+            "02:00:00:00:00:0f",
+            Role::GameConsole,
+        ),
+        // The console away, listed again.
+        gone.clone(),
+        // A device off with no console's role.
+        off(
+            "mac:02:00:00:00:00:2f",
+            "02:00:00:00:00:2f",
+            Role::Television,
+        ),
+    ]);
+    let listed: Vec<&str> = away(&network)
+        .iter()
+        .map(|(place, _)| place.device)
+        .collect();
+    assert_eq!(
+        listed,
+        ["mac:02:00:00:00:00:18"],
+        "a console on, one listed twice or a device that's no console was listed away"
+    );
+    let answer = devices_json(&network);
+    let ids: Vec<&Value> = answer["devices"]
+        .as_array()
+        .expect("the answer lists devices")
+        .iter()
+        .map(|place| &place["device"])
+        .collect();
+    assert_eq!(
+        ids.iter()
+            .filter(|id| **id == "mac:02:00:00:00:00:0f")
+            .count(),
+        1,
+        "the console on was answered twice: {ids:?}"
     );
 }

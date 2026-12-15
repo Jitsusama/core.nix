@@ -141,6 +141,7 @@ pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
         return layout::joined(vec![vec![
             pen.voice("No device in the house is known yet."),
             pen.voice("A thermostat joins once paired, and a TV once it answers."),
+            pen.voice("A game console joins once eero lists it as one."),
         ]]);
     }
     layout::joined(vec![layout::table_in(
