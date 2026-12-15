@@ -3911,6 +3911,7 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
             name: "cc".to_owned(),
             path: crate::odd(b"/mnt/d\xe9"),
             at: 3.0,
+            unrecorded: false,
         }],
         ..blank(2.0)
     };
@@ -6762,39 +6763,41 @@ fn a_writer_let_go_on_a_disk_nothing_has_measured_is_journalled_as_on_a_full_one
             thawed_in(&journal),
             home.status()["filesystems"].as_array().map(Vec::len)
         ),
-        (vec![Some("critically-full")], Some(0)),
+        (vec![(Some("critically-full"), false)], Some(0)),
         "a writer somebody thawed, on a disk the guard has never measured, isn't let \
          go once, journalled as on a critically full disk: {journal:?}"
     );
 }
 
 // A disk the guard watches no longer is nobody's to fill: a writer
-// let go that was held for one is journalled as on a healthy disk,
-// and not as on the full one an unmeasured disk is held as.
+// held for one is thawed by the guard itself, whoever thawed it
+// before, and journalled as on a healthy disk, not as on the full
+// one an unmeasured disk is held as.
 #[test]
-fn a_writer_let_go_on_a_disk_watched_no_longer_is_journalled_as_on_a_healthy_one() {
+fn a_writer_held_for_a_disk_watched_no_longer_is_thawed_and_journalled_as_on_a_healthy_one() {
     let (_, journal) = let_go_unmeasured(|saved| {
         saved["frozen"][0]["path"] = serde_json::json!("/watched/no/longer");
     });
     assert_eq!(
         thawed_in(&journal),
-        [Some("healthy")],
-        "a writer somebody thawed, held for a disk the guard watches no longer, isn't \
-         let go once, journalled as on a healthy disk: {journal:?}"
+        [(Some("healthy"), true)],
+        "a writer held for a disk the guard watches no longer isn't thawed once by the \
+         guard, journalled as on a healthy disk: {journal:?}"
     );
 }
 
-/// The band each thaw in `journal` was journalled in.
-fn thawed_in(journal: &[serde_json::Value]) -> Vec<Option<&str>> {
+/// The band each thaw in `journal` was journalled in, and whether
+/// the guard made it, rather than letting go a writer thawed already.
+fn thawed_in(journal: &[serde_json::Value]) -> Vec<(Option<&str>, bool)> {
     (journal.iter())
         .filter(|line| line["kind"] == "thaw")
-        .map(|line| line["band"].as_str())
+        .map(|line| (line["band"].as_str(), line["outcome"] == "reclaimed"))
         .collect()
 }
 
 /// The home and the journal of a guard that froze a writer, whose
 /// memory `kept` then rewrote, after the next guard, which can
-/// measure nothing, stepped and found the writer thawed already.
+/// measure nothing, stepped with the writer thawed by somebody.
 fn let_go_unmeasured(kept: impl FnOnce(&mut serde_json::Value)) -> (Home, Vec<serde_json::Value>) {
     let home = Home::new();
     let manager = Manager::default();

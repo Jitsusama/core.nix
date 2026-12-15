@@ -4,7 +4,8 @@
 
 use super::Watched;
 use super::outage::{Outage, Told, lasted};
-use super::runaways::{REFREEZE_AFTER, taken_as_frozen};
+use super::runaways::REFREEZE_AFTER;
+use super::unrecorded::taken_as_frozen;
 use crate::WARNING_LEVEL;
 use crate::clock::Tick;
 use crate::state::Memory;

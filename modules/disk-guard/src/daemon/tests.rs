@@ -289,7 +289,7 @@ fn a_pass_heeds_a_hold_begun_since_where_one_that_stood_kept_it_from_starting() 
 
 /// The disk at `path` as a step measured it in `band` with `space`,
 /// with no pass ended on it since.
-fn watched_at(path: &str, band: Band, space: Option<Space>) -> Watched {
+pub(super) fn watched_at(path: &str, band: Band, space: Option<Space>) -> Watched {
     Watched {
         path: PathBuf::from(path),
         band,
@@ -500,78 +500,5 @@ fn a_step_that_cant_measure_a_disk_takes_the_band_its_pass_left_worse_too() {
         (Band::CriticallyFull, Some(Band::CriticallyFull), None),
         "a step that couldn't measure a disk its pass left critically full didn't take \
          that band for its own, or kept a room"
-    );
-}
-
-// A writer found frozen with no record is held for the fullest disk
-// it writes on. A disk nothing has measured starts as healthy, which
-// stands for no measure: ranked by that it lost to a roomy disk
-// beside it, and the writer was thawed at once, onto a disk that may
-// be full. The guard freezes for a critically full disk alone, so
-// only one known to be that is the stronger word: held for a disk
-// known nearly full, the writer was thawed as that one eased, onto
-// the unmeasured disk it was most likely frozen for.
-#[cfg(target_os = "linux")]
-#[test]
-fn a_writer_taken_as_frozen_is_held_for_an_unmeasured_disk_under_a_critically_full_one_alone() {
-    use std::path::Path;
-    // This process holds a file open on each of two filesystems.
-    let mine = std::process::id();
-    let open = (
-        tempfile::NamedTempFile::new().unwrap(),
-        std::fs::File::open("/proc/self/stat").unwrap(),
-    );
-    let device = |path: &Path| crate::pool::pool(path).unwrap();
-    let devices = (device(open.0.path()), device(Path::new("/proc/self/stat")));
-    let room = Space {
-        total: 1000,
-        free: 200,
-        btrfs: None,
-    };
-    let sample = crate::writers::Sample {
-        pid: mine,
-        start: 0,
-        parent: 0,
-        uid: 0,
-        name: "dd".to_owned(),
-        written: 0,
-        cgroup: None,
-    };
-    // Each disk in a band, or measured by nothing; whether the writer
-    // is held for the first of the two.
-    let first_of = |first: Option<Band>, second: Option<Band>| {
-        let disk = |path: &str, band: Option<Band>| {
-            watched_at(path, band.unwrap_or(Band::Healthy), band.map(|_| room))
-        };
-        let watched = BTreeMap::from([
-            (devices.0, disk("/first", first)),
-            (devices.1, disk("/second", second)),
-        ]);
-        let unit = "disk-guard-freeze-1.scope".to_owned();
-        let held =
-            super::runaways::taken_as_frozen(Path::new("/proc"), &watched, unit, &sample, 0.0);
-        held.path == Path::new("/first")
-    };
-    // Each pair both ways round, since equals fall to the device's number.
-    let (critical, nearly) = (Some(Band::CriticallyFull), Some(Band::NearlyFull));
-    let (filling, healthy) = (Some(Band::Filling), Some(Band::Healthy));
-    let pairs = [
-        (critical, None),
-        (None, nearly),
-        (None, filling),
-        (None, healthy),
-        (critical, nearly),
-        (nearly, filling),
-        (filling, healthy),
-    ];
-    let held = pairs.map(|(fuller, other)| (first_of(fuller, other), first_of(other, fuller)));
-    drop(open);
-    assert_eq!(
-        held,
-        [(true, false); 7],
-        "a writer with files open on two disks isn't held for the one known critically \
-         full over the one nothing has measured, or for that one over one nearly full, \
-         filling or healthy, or for the fuller of two that were measured, whichever \
-         of each pair has the lower number"
     );
 }

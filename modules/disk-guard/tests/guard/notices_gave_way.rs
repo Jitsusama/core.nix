@@ -246,6 +246,7 @@ fn a_writer_whose_thaw_a_pass_gave_way_to_is_named_as_a_notice_names_any() {
             name: name.to_owned(),
             path: PathBuf::from("/builds"),
             at: 0.0,
+            unrecorded: false,
         };
         let watched = [(PathBuf::from("/builds"), BANDS, Band::NearlyFull)];
         let thaw = GivingWay::new(Band::Healthy, beside(watched, &[frozen]))
@@ -439,6 +440,7 @@ fn a_failing_on_a_disk_gone_or_healthy_again_is_told_no_more_and_goes() {
             name: "dd".to_owned(),
             path: PathBuf::from("/"),
             at: 0.0,
+            unrecorded: false,
         }],
         ..status.clone()
     };
@@ -465,6 +467,7 @@ fn a_newer_change_takes_a_missed_notices_place_but_for_a_writer_still_frozen() {
             name: "dd".to_owned(),
             path: PathBuf::from("/"),
             at: 0.0,
+            unrecorded: false,
         }],
         ..short.clone()
     };
