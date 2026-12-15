@@ -107,6 +107,10 @@ export const KEY_SAID_BACK = "(the key it was sent, kept from here)";
 export const CUT_OFF =
 	"(its refusal's words were cut off before their end, and none is kept)";
 
+/** What stands where an upstream's answer ended before its stream did. */
+export const ANSWER_CUT_OFF =
+	"(its answer was cut off before its end, and pi's side was cut with it)";
+
 /**
  * The fewest characters of a key, in a row, that are kept from a
  * refusal: a gateway quotes a key by its opening or its end as often
@@ -114,68 +118,103 @@ export const CUT_OFF =
  */
 const PART_AT_LEAST = 8;
 
-/** One character of a refusal as it reads, and where its spelling lies. */
-interface Read {
+/**
+ * The most of a refusal's words that are read for a key and handed
+ * on. No API's refusal is as long, and a gateway's error page that
+ * is longer would hold the soak's one loop while each of its
+ * characters is weighed against the key's.
+ */
+export const READ_CHARACTERS = 32_768;
+
+/** A character a refusal may hold at one place, and where the next begins. */
+interface Reading {
 	readonly character: string;
-	readonly from: number;
-	readonly to: number;
+	readonly next: number;
+}
+
+/** A row of a key's characters a refusal holds: how many, and where it ends. */
+interface Row {
+	readonly length: number;
+	readonly end: number;
 }
 
 /** A character spelt by its code, as JSON and a URL each do. */
 const SPELT = /\\u([0-9a-f]{4})|%([0-9a-f]{2})|\\(.)/iuy;
 
 /**
- * `said` a character at a time: each as it stands, or, where
- * `decoded`, as its escape reads: `\u003c`, `%3C` and `\/` are each
- * one character, in either case of their digits.
+ * What `said` may read as at `at`: the character that stands there,
+ * and, where an escape begins there, the one it spells: `\u003c`,
+ * `%3C` and `\/` are each one character, in either case of their
+ * digits.
  */
-function readOf(said: string, decoded: boolean): Read[] {
-	const read: Read[] = [];
-	let at = 0;
-	while (at < said.length) {
-		SPELT.lastIndex = at;
-		const spelt = decoded ? SPELT.exec(said) : null;
-		const code = spelt?.[1] ?? spelt?.[2];
-		const character =
-			code === undefined
-				? (spelt?.[3] ?? said.charAt(at))
-				: String.fromCharCode(Number.parseInt(code, 16));
-		const to = at + (spelt?.[0].length ?? 1);
-		read.push({ character, from: at, to });
-		at = to;
-	}
-	return read;
+function readingsAt(said: string, at: number): Reading[] {
+	const readings = [{ character: said.charAt(at), next: at + 1 }];
+	SPELT.lastIndex = at;
+	const spelt = SPELT.exec(said);
+	if (spelt === null) return readings;
+	const code = spelt[1] ?? spelt[2];
+	const character =
+		code === undefined
+			? (spelt[3] ?? "")
+			: String.fromCharCode(Number.parseInt(code, 16));
+	readings.push({ character, next: at + spelt[0].length });
+	return readings;
 }
 
-/** How many characters of `read` from `at` on are a row of `key`'s, at most. */
-function rowAt(read: readonly Read[], at: number, key: string): number {
-	let longest = 0;
-	for (let from = 0; from < key.length; from++) {
-		let row = 0;
-		while (
-			from + row < key.length &&
-			read[at + row]?.character === key.charAt(from + row)
-		)
-			row++;
-		longest = Math.max(longest, row);
+/** Where each of `key`'s characters stands in it. */
+function placesOf(key: string): Map<string, number[]> {
+	const places = new Map<string, number[]>();
+	for (let at = 0; at < key.length; at++) {
+		const character = key.charAt(at);
+		places.set(character, [...(places.get(character) ?? []), at]);
+	}
+	return places;
+}
+
+/** Where `said` stands after `wanted`, read either way from each of `from`. */
+function after(
+	said: string,
+	from: readonly number[],
+	wanted: string,
+): number[] {
+	const next = new Set<number>();
+	for (const at of from) {
+		for (const reading of readingsAt(said, at)) {
+			if (reading.character === wanted) next.add(reading.next);
+		}
+	}
+	return [...next];
+}
+
+/**
+ * The longest row of `key`'s characters `said` holds from `at`, each
+ * character read either way: a key said in JSON has some of its
+ * characters behind escapes and the rest as they stand, and its own
+ * characters may spell an escape.
+ */
+function rowAt(
+	said: string,
+	at: number,
+	key: string,
+	places: ReadonlyMap<string, readonly number[]>,
+): Row {
+	let longest: Row = { length: 0, end: at };
+	const starts = readingsAt(said, at).flatMap(
+		({ character }) => places.get(character) ?? [],
+	);
+	for (const start of new Set(starts)) {
+		let reached = [at];
+		let length = 0;
+		while (start + length < key.length) {
+			const next = after(said, reached, key.charAt(start + length));
+			if (next.length === 0) break;
+			reached = next;
+			length++;
+		}
+		if (length > longest.length)
+			longest = { length, end: Math.max(...reached) };
 	}
 	return longest;
-}
-
-/** `said` with fixed words in place of each row of `key`'s characters its reading holds. */
-function rowsKept(said: string, key: string, decoded: boolean): string {
-	const read = readOf(said, decoded);
-	const atLeast = Math.min(PART_AT_LEAST, key.length);
-	let kept = "";
-	let at = 0;
-	while (at < read.length) {
-		const row = rowAt(read, at, key);
-		const one = read[at];
-		if (row >= atLeast) kept += KEY_SAID_BACK;
-		else if (one) kept += said.slice(one.from, one.to);
-		at += row >= atLeast ? row : 1;
-	}
-	return kept;
 }
 
 /**
@@ -185,15 +224,28 @@ function rowsKept(said: string, key: string, decoded: boolean): string {
  * that says back the key it refused would otherwise put it in the
  * slice's log, its report and the conversation pi keeps, and one
  * that answers in JSON escapes a quote, a backslash or a slash of
- * it. It is read by its escapes first, since that is how pi reads
- * a refusal in JSON, and then as it stands, for a key whose own
- * characters spell an escape. Not caught: fewer than eight of its
- * characters, a key encoded twice over, and one said in another
- * form altogether, as base64.
+ * it. Each character of a row is read either way, as its escape
+ * spells it or as it stands, so a key whose own characters spell an
+ * escape is caught whole however the rest of it is said. Not caught:
+ * fewer than eight of its characters, a key encoded twice over, and
+ * one said in another form altogether, as base64. Taking a part out
+ * tells whoever reads the result that the part is the key's: a
+ * refusal that says back words its asker chose would answer a guess
+ * at eight characters, which the soak's scripted requests don't give.
  */
 export function keyless(said: string, key: string): string {
 	if (key === "") return said;
-	return rowsKept(rowsKept(said, key, true), key, false);
+	const places = placesOf(key);
+	const atLeast = Math.min(PART_AT_LEAST, key.length);
+	let kept = "";
+	let at = 0;
+	while (at < said.length) {
+		const row = rowAt(said, at, key, places);
+		const whole = row.length >= atLeast;
+		kept += whole ? KEY_SAID_BACK : said.charAt(at);
+		at = whole ? row.end : at + 1;
+	}
+	return kept;
 }
 
 /** What stands in for a cause that says nothing of itself. */
@@ -233,7 +285,8 @@ export function whyUnsent(error: unknown): string {
 /**
  * Send `body` on to `upstream` and stream its answer back on `response`,
  * as it came, until the soak's side goes. Resolves with the refusal when
- * the upstream refused it or couldn't be reached, nothing otherwise.
+ * the upstream refused it, couldn't be reached or hung up mid-answer,
+ * nothing otherwise.
  */
 export async function passOn(
 	body: Readonly<Record<string, unknown>>,
@@ -276,8 +329,9 @@ export async function passOn(
 			// not the end of a paid run. What it had said is in no hand.
 			words = CUT_OFF;
 		}
-		// Before the cut, so no key lying across it is left in part.
-		const said = keyless(words, upstream.key);
+		// Before the cut to its start, so no key lying across that cut is
+		// left in part; after the cut to what is read at all.
+		const said = keyless(words.slice(0, READ_CHARACTERS), upstream.key);
 		response.end(said);
 		return {
 			tag,
@@ -291,10 +345,14 @@ export async function passOn(
 			if (response.destroyed) return undefined;
 			response.write(chunk);
 		}
-	} catch (error) {
+	} catch {
 		// The fetch ends with an abort when the soak's side goes: no refusal.
 		if (gone.signal.aborted) return undefined;
-		throw error;
+		// An upstream that hung up mid-answer: a fault to count, and not
+		// the end of a paid run. pi's side is cut as the upstream's was,
+		// since an answer ended cleanly there would read as a whole one.
+		response.destroy();
+		return { tag, status: answer.status, said: ANSWER_CUT_OFF };
 	}
 	response.end();
 	return undefined;
