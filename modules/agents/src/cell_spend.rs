@@ -6,11 +6,102 @@
 //! book of spans, or for today its book of days where that names a
 //! session the spans don't.
 
+use std::collections::HashSet;
+
 use serde_json::Value;
 
+use crate::clock;
 use crate::inputs::Inputs;
+use crate::realm::Realm;
+use crate::session::Session;
 use crate::survey::SpendSeen;
 use crate::surveyed::spend_seen;
+
+/// What a book says it names the spenders of, for a cell it leaves out
+/// to have spent nothing: the month, which a watch from before
+/// 15 December doesn't say, and whose book named only the last seven
+/// days' spenders.
+const NAMED: &str = "month";
+
+/// How long ago a cell must have begun for a book that doesn't name it
+/// to say it spent nothing: past the oldest a collection can be under
+/// a heartbeat that vouches for it. The watch beats no more once a
+/// pass is at work eleven minutes after the last that worked, and is
+/// taken as running for two minutes after its last beat
+/// (`spend_beat.rs`), so the last pass that worked began within
+/// thirteen; two more are a pass's own length.
+const SETTLED_MS: i64 = 15 * 60 * 1000;
+
+/// When the cell of `presence` began, as its harness stamps it: a
+/// conversation held in pi's host by when the host opened it, since
+/// its owner is the host, which began long before; any other by its
+/// own process's start.
+fn began(presence: &Value) -> &Value {
+    let hosted = &presence["hosted"];
+    if matches!(hosted, Value::Null | Value::Bool(false)) {
+        &presence["owner"]["startedAt"]
+    } else {
+        &hosted["openedAt"]
+    }
+}
+
+/// What lets a cell the book leaves out be taken as having spent
+/// nothing this month, where anything does: the book says it names
+/// the month's spenders and a heartbeat vouches for its watch.
+#[derive(Debug, Clone, Copy)]
+struct Trust<'a> {
+    /// The machine the watch runs on, as the node names it: the one
+    /// whose logs it surely reads.
+    here: &'a str,
+    /// The moment a cell's start is weighed against.
+    now_ms: i64,
+}
+
+impl<'a> Trust<'a> {
+    /// The trust `realm`'s collection earns, none where it earns none.
+    fn of(realm: &Realm<'a>) -> Option<Self> {
+        let inputs = realm.inputs;
+        let named = inputs.spend.as_ref()?["sessionsOverNames"] == NAMED;
+        let here = inputs.measured.here()?["name"].as_str()?;
+        let now_ms = realm.now_ms;
+        (named && inputs.spend_watch.vouched()).then_some(Self { here, now_ms })
+    }
+
+    /// Whether `session`, which the book doesn't name, is one whose log
+    /// the watch has surely read: it runs on the watch's own machine
+    /// and began long enough ago. A session carried in brings its file
+    /// (`mycelium/protocol/carrying-a-quest.md`), so the watch reads
+    /// its month from the start.
+    fn read(&self, session: Session) -> bool {
+        let settled = |began: &Value| {
+            let age = self.now_ms.checked_sub(clock::ms_of(began)?)?;
+            (age >= SETTLED_MS).then_some(())
+        };
+        let long = session.presence().map(began).and_then(settled).is_some();
+        long && self.here == session.machine()
+    }
+}
+
+/// The sessions of `realm` its collection is trusted to have left out
+/// for having spent nothing this month, by pi's id for each, which is
+/// what the book names a session by: an id every record that says it
+/// earns the trust for, so one a cell elsewhere or a cell just begun
+/// says too is trusted of nothing, nor is no id at all. It is the one
+/// set a cell's own page and a month's sum over the cell both read, so
+/// the two never say different things of one cell's month.
+#[must_use]
+pub fn quiet<'a>(realm: &Realm<'a>) -> HashSet<&'a str> {
+    let Some(trust) = Trust::of(realm) else {
+        return HashSet::new();
+    };
+    let sessions = || realm.cells().iter().map(|cell| cell.session);
+    let mut quiet: HashSet<&str> = sessions().map(Session::id).collect();
+    for unread in sessions().filter(|session| !trust.read(*session)) {
+        quiet.remove(unread.id());
+    }
+    quiet.remove("");
+    quiet
+}
 
 /// What a span of a cell's spend says, or what rebuilding its context
 /// cost today (`rebuilt`), which is said the same three ways.
@@ -22,7 +113,7 @@ pub enum Span<'a> {
     /// session. Its spans hold only sessions that spent, this month or
     /// in the last seven days, on the machines whose logs it is brought,
     /// so nothing in it tells a cell that spent none from one it never
-    /// read.
+    /// read; what does is `quiet`, and a cell among them says none.
     Unread,
     /// As the watch words it, with no words for a span under a cent,
     /// and how much, to order by: the amount the book that said the
@@ -44,8 +135,24 @@ pub fn seen(spend: Option<&Value>, sharing: bool) -> Option<&Value> {
 
 /// What the watch says `session` spent over `period`, one of its spans'
 /// names: `hour`, `today`, `week`, `month`.
-pub fn span<'a>(inputs: &'a Inputs, session: &str, period: &str) -> Span<'a> {
+fn span<'a>(inputs: &'a Inputs, session: &str, period: &str) -> Span<'a> {
     span_of(inputs.spend.as_ref(), inputs.sharing, session, period)
+}
+
+/// What `session` spent over `period`, as its own page says it: what
+/// the watch says, and none, in no words, of a session neither of its
+/// books names that is `quiet`, among those a month's sum counts as
+/// nothing. One the day's book names spent today, so a book of spans
+/// that leaves it out is trusted of nothing about it.
+pub fn over<'a>(inputs: &'a Inputs, quiet: bool, session: &str, period: &str) -> Span<'a> {
+    let named = |watch: &Value| {
+        watch["sessionsOver"][session].is_object() || !watch["sessions"][session].is_null()
+    };
+    let unnamed = || read(inputs).is_some_and(|watch| !named(watch));
+    if quiet && unnamed() {
+        return Span::Said("", 0.0);
+    }
+    span(inputs, session, period)
 }
 
 /// What `session` spent today where the watch says an amount of it, in

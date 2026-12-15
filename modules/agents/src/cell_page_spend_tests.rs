@@ -108,6 +108,97 @@ fn a_cells_spend_says_its_amounts_of_a_day_read_and_none_only_of_a_span_under_a_
     );
 }
 
+// Two places never say different things of one reading: a cell its
+// machine's Month counts as having spent nothing says none on its own
+// page, and one that leaves the sum unread is unread there too.
+#[test]
+fn a_cell_its_machines_month_counts_as_nothing_says_none_on_its_own_page() {
+    let now = contract::now_ms();
+    let mut inputs = contract::inputs_but(|realm| {
+        realm["spend"]["sessionsOverNames"] = json!("month");
+        for id in [
+            "s-void01", "s-chan01", "s-skif01", "s-hlog01", "s-dory01", "s-oldc01",
+        ] {
+            realm["session"][id]["presence"]["owner"]["startedAt"] = json!(now - 3_600_000);
+        }
+    });
+    let month = |inputs: &Inputs, machine: &str| {
+        let place = format!("machine/{machine}");
+        let made = contract::made_of(inputs, &place, &[]);
+        made[&format!("row:{place}:spend:month")]["row"]["side"][0]["said"].clone()
+    };
+    let (none, unread) = (every(&json!(["none"])), every(&json!(["\u{2026}"])));
+    assert_eq!(
+        (month(&inputs, "harbour"), spend(&inputs, "SKIF01")),
+        (json!("\u{2026}"), unread.clone()),
+        "with no heartbeat to vouch for the watch the machine's month is unread, and \
+         so is each span of a cell its book leaves out"
+    );
+    contract::vouching(&mut inputs);
+    assert_eq!(
+        (month(&inputs, "harbour"), spend(&inputs, "SKIF01")),
+        (json!("$95"), none),
+        "vouched for, the watch's own machine sums its month with SKIF01 as nothing, \
+         and SKIF01's own page says none of each span and of its runs"
+    );
+    assert_eq!(
+        spend(&inputs, "OLDC01"),
+        every(&json!(["none"])),
+        "an ended cell there says none too: the watch read its log as it did the rest"
+    );
+    inputs.sharing = true;
+    assert_eq!(
+        spend(&inputs, "SKIF01"),
+        every(&json!([])),
+        "and nothing at all while the screen is shared"
+    );
+    inputs.sharing = false;
+    assert_eq!(
+        (month(&inputs, "dory"), spend(&inputs, "DORY01")),
+        (json!("\u{2026}"), unread),
+        "a cell on another machine leaves that machine's month unread, and its own \
+         spans too"
+    );
+    let mut partly = contract::inputs_but(|realm| {
+        realm["spend"]["sessionsOverNames"] = json!("month");
+        realm["spend"]["sessionsOver"]["s-skif01"] = json!({"month": {"said": "$40"}});
+        realm["session"]["s-skif01"]["presence"]["owner"]["startedAt"] = json!(now - 3_600_000);
+    });
+    contract::vouching(&mut partly);
+    let dots = json!(["\u{2026}"]);
+    assert_eq!(
+        spend(&partly, "SKIF01"),
+        [&dots, &dots, &dots, &json!(["$40"]), &dots].map(Clone::clone),
+        "a cell the book names says what the book says of it: a span it leaves out \
+         is unread, since the trust is only of a cell it doesn't name"
+    );
+    let mut today = contract::inputs_but(|realm| {
+        realm["spend"]["sessionsOverNames"] = json!("month");
+        realm["spend"]["sessions"]["s-skif01"] = json!("$3.00");
+        realm["session"]["s-skif01"]["presence"]["owner"]["startedAt"] = json!(now - 3_600_000);
+    });
+    contract::vouching(&mut today);
+    let day = [json!(["$3.00 today"]), json!(["$3.00"])];
+    assert_eq!(
+        spend(&today, "SKIF01"),
+        [&day[0], &day[1], &dots, &dots, &json!(["none"])].map(Clone::clone),
+        "a cell only the day's book names says its day, and its week and month are \
+         unread: a book of spans that leaves out one that spent today is trusted of \
+         nothing about it"
+    );
+    let mut held = contract::inputs_but(|realm| {
+        realm["spend"]["sessionsOverNames"] = json!("month");
+        realm["spend"]["hold"] = json!(true);
+        realm["session"]["s-skif01"]["presence"]["owner"]["startedAt"] = json!(now - 3_600_000);
+    });
+    contract::vouching(&mut held);
+    assert_eq!(
+        spend(&held, "SKIF01"),
+        every(&dots),
+        "and of a day the watch read none of, as one on hold, nothing is trusted"
+    );
+}
+
 #[test]
 fn a_cells_spend_is_unsaid_while_shared_and_unread_of_a_day_nothing_read() {
     let (unread, unsaid) = (json!(["\u{2026}"]), json!([]));
