@@ -142,7 +142,9 @@
   and never bare, a machine's with a note under it saying why,
   the idle's summed over those still running and said as unread short of a lent
   one rent doesn't list or any it lists as stopped or unpriced, and of a lent one
-  or one rent last listed or any at all where it lists none while rent is unread, a
+  or one rent last listed or any at all where rent says nothing of which are rented,
+  a stale list of none still ruling out his own, a machine's own page saying its
+  rent unread wherever Idle withholds over it, a
   machine rent lists never said to cost none on its own page, its notes only in
   Machines'
   drawer,
@@ -168,8 +170,9 @@
   never as the sum, no all well said while a cadence on this machine hasn't said
   both its headlines or while a source of Asked For is here and unread or the node
   has yet to answer its cells or its carries or its receptors or how its starts
-  stand, a network's own Health held to the cells' watch the same, a list unread
-  after records that don't each say a key, a wait that
+  stand, a network's own Health held to the cells' watch the same and keeping its
+  last word through a node away only of a list that read, a list unread
+  after records that don't each say a key, the receptors' too, a wait that
   only both headlines read or its ten seconds end and that a machine without
   cadence never begins, one whose source is
   silent or too old or that a node away last said saying so in its row, all well

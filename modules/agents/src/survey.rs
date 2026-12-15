@@ -103,8 +103,9 @@ pub struct Survey<'a> {
     pub rent_lapsed: Option<Vec<String>>,
     /// The machines the rent spend-watch holds lists, a reading of now
     /// or not: one it last listed was rented, which Idle minds while
-    /// the figures can't be read.
-    pub rent_listed: Vec<&'a str>,
+    /// the figures can't be read. None where it says nothing of which
+    /// are rented (rent.rs's `listed`).
+    pub rent_listed: Option<Vec<&'a str>>,
     /// How spend-watch's collection stands, which says what a thing
     /// with no figure of its own says of what it spent.
     pub spend_seen: SpendSeen,
@@ -223,6 +224,18 @@ impl<'a> Survey<'a> {
         let reached = || self.machines.iter().copied().filter(|one| reached(one));
         let (busy, share) = busy_among(reached())?;
         Some((busy, share, reached().map(cores).sum()))
+    }
+
+    /// Whether `machine` may be rented, by all that is held of rent: the
+    /// node says it lent, rent lists or last listed it whatever the
+    /// node's record says, or rent says nothing of which machines are
+    /// rented, when none is ruled out. Idle's amount and a machine's own
+    /// page both ask this, so the two never say otherwise of one
+    /// machine.
+    #[must_use]
+    pub fn rentable(&self, machine: &Value) -> bool {
+        let listed = self.rent_listed.as_ref();
+        lent(machine) || listed.is_none_or(|listed| listed.contains(&name_of(machine)))
     }
 
     /// The networks listed: every one but the machines' own, which is

@@ -131,10 +131,19 @@ fn a_cells_spend_is_unsaid_while_shared_and_unread_of_a_day_nothing_read() {
         "nor does Return copy an amount while shared, or the row draw its hours"
     );
     // A hold writes its books empty; one that kept a day would still
-    // have read none.
-    let mut held = contract::inputs();
+    // have read none, by its finding as an older build says it or by
+    // the key alone.
     let kept = json!({"s-tide01": "$9.00"});
-    held.spend = Some(json!({"v": 2, "findings": [{"key": "held"}], "sessions": kept}));
+    let book = json!({"v": 2, "sessionsOver": {}, "sessions": kept});
+    let (mut held, mut held_by_key) = (contract::inputs(), contract::inputs());
+    held.spend = Some(book.clone());
+    held_by_key.spend = Some(book);
+    if let Some(spend) = held.spend.as_mut() {
+        spend["findings"] = json!([{"key": "held"}]);
+    }
+    if let Some(spend) = held_by_key.spend.as_mut() {
+        spend["hold"] = json!(true);
+    }
     let mut absent = contract::inputs();
     absent.spend = None;
     // A file with no cut by session is no day read, whatever else it
@@ -143,6 +152,7 @@ fn a_cells_spend_is_unsaid_while_shared_and_unread_of_a_day_nothing_read() {
     bookless.spend = Some(json!({"today": "$3 today", "sessions": {"s-tide01": "$9.00"}}));
     for (state, inputs) in [
         ("on hold", &held),
+        ("on hold by its key", &held_by_key),
         ("absent", &absent),
         ("no book", &bookless),
     ] {

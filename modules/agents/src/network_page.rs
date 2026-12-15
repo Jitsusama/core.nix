@@ -295,12 +295,14 @@ impl<'s, 'a> Page<'s, 'a> {
             // (health.rs): where the network names any and that watch
             // has yet to answer, or is away beside a node that answers,
             // none it names is ruled out stuck. Only that list tells a
-            // cell it names from a receptor.
-            let signs = self.survey.signs;
+            // cell it names from a receptor. With the node away the
+            // list counts as read where it was a reading as its watch
+            // went (surveyed.rs), so a list never answered has no last
+            // word to keep.
             let named = self.stood.network["cells"]
                 .as_array()
                 .is_some_and(|cells| !cells.is_empty());
-            let unlisted = named && !signs.cells_read && !signs.node_away;
+            let unlisted = named && !self.survey.signs.cells_read;
             let unsaid = !runs_on.is_empty() && self.survey.machines.is_empty();
             let unread = unsaid || unlisted;
             side.push(said(if unread {
@@ -493,12 +495,19 @@ mod tests {
             [
                 health(false, false),
                 health(true, false),
+                health(true, true),
                 health(false, true)
             ],
-            [json!("\u{2026}"), json!("all well"), json!("all well")],
+            [
+                json!("\u{2026}"),
+                json!("all well"),
+                json!("all well"),
+                json!("\u{2026}")
+            ],
             "the sessions' watch yet to answer, what the network names is not ruled out \
              stuck; answered, it names a receptor and no cell, so none is; the node \
-             away, the row keeps what it last said and the head says so"
+             away, the row keeps what it last said of a list that read, and of one \
+             never read there is no last word to keep"
         );
     }
 

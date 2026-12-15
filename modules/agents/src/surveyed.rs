@@ -220,7 +220,12 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     let signs = Signs {
         node_away: measured.away.is_some(),
         starts_stopped: crate::starts_stopped::said(inputs).map(|stood| stood.stopped),
-        cells_read: inputs.answered.sessions,
+        // While the node is away its places keep what they last said,
+        // and of its sessions that is the list as its watch left it,
+        // where that was a reading; Health's own Cells reads nothing of
+        // a node away whatever this says (health.rs).
+        cells_read: inputs.answered.sessions
+            || (measured.away.is_some() && inputs.answered.sessions_left),
         carries: inputs.answered.carries.then_some(&carries),
         receptors,
         budgets,
@@ -573,6 +578,33 @@ mod tests {
             stepped_in["row:health:receptors"]["row"]["held"],
             json!({"health": "unread"}),
             "nor its receptors: how each stood when it went is no reading of now"
+        );
+    }
+
+    // A place keeps its last rows while the node is away, and of a
+    // network's Health that is what the sessions' list last read: one
+    // never answered said nothing to keep.
+    #[test]
+    fn a_node_away_keeps_a_networks_health_only_of_cells_read_as_their_watch_went() {
+        let mut inputs = contract::inputs();
+        let away = Told::Stands(Stood::Away("ended: the daemon hung up".to_owned()), 0);
+        inputs.measured.hear(away, Instant::now());
+        let mut health = |sessions: bool, sessions_left: bool| {
+            inputs.answered.sessions = sessions;
+            inputs.answered.sessions_left = sessions_left;
+            let records = made(&inputs, &["network/outside.mail"]);
+            let row = keyed(&records, "row:network/outside.mail:health");
+            row["row"]["side"][0]["said"].clone()
+        };
+        assert_eq!(
+            [
+                health(false, true),
+                health(false, false),
+                health(true, false)
+            ],
+            [json!("all well"), json!("\u{2026}"), json!("all well")],
+            "read as its watch went, the row keeps all well; never read, there is no \
+             last word; and a watch that still answers beside a node away is read"
         );
     }
 
@@ -1099,17 +1131,42 @@ mod tests {
              and nothing ill is not all well"
         );
         inputs.stood = stood;
+        assert_eq!(
+            fact(&inputs),
+            json!("all well"),
+            "and said again, all is well again"
+        );
         let receptors = inputs.measured.receptors.take();
         assert_eq!(
             fact(&inputs),
             json!("\u{2026}"),
             "the node's watch of its receptors yet to answer, one failing is not ruled out"
         );
-        inputs.measured.receptors = Some(daemon_serve::watch::Held::default());
+        let mut hear = |records: Value| {
+            let told = Told::Receptors(records);
+            inputs.measured.hear(told, Instant::now());
+            fact(&inputs)
+        };
+        let keyless = json!({"records": [{"key": "receptor:mail"}, {"state": "failing"}]});
         assert_eq!(
-            fact(&inputs),
+            [hear(json!({"changed": []})), hear(keyless)],
+            [json!("\u{2026}"), json!("\u{2026}")],
+            "nor is it by an answer that says no records, or records that don't each say \
+             a key: neither is a reading of the list"
+        );
+        assert_eq!(
+            hear(json!({"records": []})),
             json!("all well"),
             "answered with no receptor, Receptors is unread and holds nothing back"
+        );
+        let mail = json!({"key": "receptor:mail", "kind": "receptor", "state": "reading"});
+        assert_eq!(
+            [
+                hear(json!({"records": [mail]})),
+                hear(json!({"records": [{"state": "off"}]}))
+            ],
+            [json!("all well"), json!("\u{2026}")],
+            "and a list read is no reading once keyless records empty it"
         );
         inputs.measured.receptors = receptors;
         inputs
@@ -1430,20 +1487,20 @@ mod tests {
             "findings": [{"key": "held", "name": "Watch on hold"}], "sessionsOver": {},
         });
         let by_key = json!({"hold": true, "findings": [], "sessionsOver": {}});
+        let unread = json!([{"said": "\u{2026}"}]);
+        // A hold that doesn't say it rents nothing says nothing of which
+        // machines are rented, so his own isn't ruled out: its rent is
+        // the figure unread there, a word of rent's own.
+        let rent_unread = json!([{"said": "\u{2026}", "keep": 3}]);
         let held = [
-            written(HOLD_RENTING),
-            written(HOLD_RENTING_NOTHING),
-            older,
-            by_key,
+            (written(HOLD_RENTING), &rent_unread),
+            (written(HOLD_RENTING_NOTHING), &unread),
+            (older, &rent_unread),
+            (by_key, &rent_unread),
         ];
-        let held = held.map(|held| {
-            let why = "a watch on hold read no day, so none would be a figure made up";
-            (Some(held), why)
-        });
         let shapeless = json!({"today": "$0", "findings": []});
         let null = json!({"today": "$0", "findings": [], "sessionsOver": null});
         let listed = json!({"today": "$0", "findings": [], "sessionsOver": []});
-        let unread = json!([{"said": "\u{2026}"}]);
         let mut inputs = contract::inputs();
         inputs.spend = Some(quiet.clone());
         assert_eq!(
@@ -1466,11 +1523,20 @@ mod tests {
             ),
             (None, "nor did one whose collection isn't there"),
         ];
-        let unseen: Vec<_> = held.into_iter().chain(unseen).collect();
+        for (spend, machines) in &held {
+            inputs.spend = Some(spend.clone());
+            assert_eq!(
+                sides(&inputs),
+                [unread.clone(), (*machines).clone()],
+                "a watch on hold read no day, so none would be a figure made up"
+            );
+        }
         for (spend, why) in &unseen {
             inputs.spend.clone_from(spend);
             assert_eq!(sides(&inputs), [unread.clone(), unread.clone()], "{why}");
         }
+        let held = held.into_iter().map(|(spend, _)| (Some(spend), ""));
+        let unseen: Vec<_> = held.chain(unseen).collect();
         inputs.sharing = true;
         for (spend, _) in unseen.into_iter().chain([(Some(quiet), "")]) {
             inputs.spend = spend;
@@ -1623,6 +1689,21 @@ mod tests {
         );
     }
 
+    /// Hears the files of `inputs`' spend-watch as one that stopped
+    /// left them: the collection, and beside it a status whose
+    /// heartbeat was stamped long before this daemon first read it.
+    /// Says whether the collection shown moved by it.
+    fn stop_spend_watch(inputs: &mut crate::inputs::Inputs) -> bool {
+        let now = Instant::now();
+        let collection = inputs.spend.clone();
+        inputs.spend_watch.collected(collection);
+        let long_ago = json!({"heartbeat": contract::now_ms() / 1000 - 3_600});
+        inputs
+            .spend_watch
+            .beat(Some(&long_ago), true, (now, contract::now_ms()));
+        inputs.spend_watch.show(&mut inputs.spend, now)
+    }
+
     // Held back at the source, a stopped watch's collection read as
     // one never written, and Rent left Machines as on an account that
     // rents nothing, at the moment the rent was least watched.
@@ -1641,18 +1722,8 @@ mod tests {
             (drawer["facts"][1].clone(), notes, spend)
         };
         let running = machines(&inputs);
-        // As the files are heard: the collection, and beside it a
-        // status whose heartbeat was stamped long before this daemon
-        // first read it.
-        let now = Instant::now();
-        let collection = inputs.spend.clone();
-        inputs.spend_watch.collected(collection);
-        let long_ago = json!({"heartbeat": contract::now_ms() / 1000 - 3_600});
-        inputs
-            .spend_watch
-            .beat(Some(&long_ago), true, (now, contract::now_ms()));
         assert!(
-            inputs.spend_watch.show(&mut inputs.spend, now) && inputs.spend.is_none(),
+            stop_spend_watch(&mut inputs) && inputs.spend.is_none(),
             "the watch stopped, its collection is held back"
         );
         let unread = json!("\u{2026}");
@@ -1684,26 +1755,37 @@ mod tests {
     // survey the list ready made.
     #[test]
     fn idle_reads_what_rent_last_listed_from_the_collection_itself() {
-        let idle = |listed: bool| {
-            let inputs = contract::inputs_but(|realm| {
+        let idle = |listed: bool, stopped: bool| {
+            let mut inputs = contract::inputs_but(|realm| {
                 let machines = realm["machine"].as_object_mut().expect("machines");
                 machines.retain(|name, _| name == "harbour");
                 let own = json!({"name": "shag", "state": "ready", "worker": false,
                     "cpu": {"cores": 8, "busy": 0.0}});
                 machines.insert("shag".to_owned(), own);
-                realm["spend"]["rent"]["seen"] = json!("2026-12-14T10:59:59Z");
+                if !stopped {
+                    realm["spend"]["rent"]["seen"] = json!("2026-12-14T10:59:59Z");
+                }
                 if listed {
                     realm["spend"]["rent"]["machines"]["shag"] = json!({"rate": 0.02});
                 }
             });
+            // Rent sampled lately, left by a watch that has stopped.
+            if stopped {
+                stop_spend_watch(&mut inputs);
+            }
             let records = made(&inputs, &["machines"]);
             keyed(&records, "row:machines:fold:idle")["row"]["side"][2].clone()
         };
         assert_eq!(
-            [idle(true), idle(false)],
+            [idle(true, false), idle(false, false)],
             [json!({"said": "\u{2026}", "keep": 0}), Value::Null],
             "rent gone stale, a machine of his own by the node's word that rent last \
              listed costs what can't be said; one it never listed costs none to say"
+        );
+        assert_eq!(
+            [idle(true, true), idle(false, true)],
+            [json!({"said": "\u{2026}", "keep": 0}), Value::Null],
+            "and the same of what a stopped watch left, whose list is the one held back"
         );
     }
 
@@ -1781,10 +1863,11 @@ mod tests {
         }
         // Shared, rent that is no reading of now is no word either: its
         // unread fact and spend-watch's notes would say what is rented.
-        // Unshared with no rent, AI Spend's own amounts still stand.
+        // Unshared with no rent, AI Spend's own amounts still stand;
+        // a hold read no day, so it has none to say.
         let cases = [
             ("absent", &absent, 1),
-            ("on hold and renting nothing", &held_bare, 1),
+            ("on hold and renting nothing", &held_bare, 0),
             ("shared", &shared, 0),
             ("shared and stale", &shared_stale, 0),
             ("shared and on hold", &shared_on_hold, 0),
