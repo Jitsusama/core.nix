@@ -96,7 +96,8 @@ fn a_device_that_isnt_a_tv_is_refused_before_anything_is_asked_of_it() {
     }
     let failure = asked(&hall, "off", |_| panic!("off asked after a TV")).expect_err("off went");
     assert_eq!(failure.exit, Exit::Usage, "a word that isn't a power");
-    let (power, mac) = asked(&living(), "standby", |_| false).expect("the TV was refused");
+    let set = living();
+    let (power, mac) = asked(&set, "standby", |_| false).expect("the TV was refused");
     assert_eq!((power, mac), (Power::Standby, tv::MAC));
 }
 
