@@ -272,6 +272,69 @@ fn a_tv_in_standby_already_is_left_as_it_is() {
     );
 }
 
+#[test]
+fn a_rows_power_runs_the_power_line_but_a_standby_the_act_before_left() {
+    let mut house = golden();
+    let television = house
+        .devices
+        .iter_mut()
+        .find(|device| device.id == TELEVISION)
+        .expect("the golden record holds its TV");
+    let mut runs = |power: Option<&str>| {
+        if let Some(said) = television.television.as_mut() {
+            said.power = power.map(str::to_owned);
+        }
+        ["on", "standby"].map(|to| power_line(television, to).map(|line| line.join(" ")))
+    };
+    let line = |to: &str| Some(format!("devices {TELEVISION} power {to}"));
+    // What the record last said is never what presses the key: the line
+    // asks the TV now. Only a standby the act before left holds it back.
+    assert_eq!(
+        runs(Some("on")),
+        [line("on"), line("standby")],
+        "a TV the record says is on didn't run the power line as asked"
+    );
+    assert_eq!(
+        runs(None),
+        [line("on"), line("standby")],
+        "a TV the record says nothing of didn't run the power line as asked"
+    );
+    assert_eq!(
+        runs(Some("standby")),
+        [line("on"), None],
+        "a TV left in standby wasn't left alone, or wasn't woken"
+    );
+}
+
+#[test]
+fn what_the_power_line_sent_is_read_from_its_answer_alone() {
+    let answer = |sent: bool| {
+        json!({"schema": "net.powered/1", "device": TELEVISION, "power": "standby", "sent": sent})
+            .to_string()
+    };
+    assert_eq!(
+        (sent(&answer(true)), sent(&answer(false))),
+        (Ok(true), Ok(false)),
+        "what the power line sent wasn't read from its answer"
+    );
+    let unread = Err((
+        "failed",
+        "net couldn't read what its power line said".to_owned(),
+    ));
+    for said in [
+        String::new(),
+        "Living Room went to standby.\n".to_owned(),
+        json!({"schema": "net.woken/1", "sent": true}).to_string(),
+        json!({"schema": "net.powered/1"}).to_string(),
+    ] {
+        assert_eq!(
+            sent(&said),
+            unread,
+            "{said:?} was read as the power line's answer"
+        );
+    }
+}
+
 /// The TV's power set to `to`.
 fn set_power(to: &str) -> Value {
     json!({

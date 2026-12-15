@@ -17,6 +17,7 @@ use crate::pass::End;
 use crate::units::Size;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 
 #[test]
 fn only_an_ask_whose_resting_garbage_its_pass_took_none_of_ends_waiting() {
@@ -307,6 +308,23 @@ pub(super) fn watching(home: &std::path::Path) -> super::Guard {
         running: Vec::new(),
     };
     super::Guard::new(crate::config::Config::parse(&config).unwrap(), &places).unwrap()
+}
+
+/// What a guard looks up, in order: each folder it asks the disk
+/// of, and whether the step was held as out as it asked.
+pub(super) type Looks = Arc<Mutex<Vec<(PathBuf, bool)>>>;
+
+/// Has `guard` note each look it makes from here on, and answers
+/// where they are noted. Each is answered as the machine does.
+pub(super) fn looks_of(guard: &mut super::Guard) -> Looks {
+    let looks = Looks::default();
+    let (looked, beaten) = (Arc::clone(&looks), Arc::clone(&guard.beaten));
+    guard.lookup_with(Arc::new(move |path| {
+        let held = beaten.lock().unwrap().waits();
+        looked.lock().unwrap().push((path.to_owned(), held));
+        crate::pool::pool(path)
+    }));
+    looks
 }
 
 /// The disk at `path` as a step measured it in `band` with `space`,
