@@ -3,7 +3,8 @@ pragma ComponentBehavior: Bound
 // through Quickshell itself, over a stand-in for net's daemon serving the
 // house's rows ready, as modules/net's src/home/rows.rs makes them: a
 // thermostat with its Mode and its Heat To inside it, Mode's values and
-// two of Heat To's levels inside those, and a television not answering.
+// two of Heat To's levels inside those, and a television not answering
+// with its Volume Up inside it.
 // Home watches the place home on net's socket, lists each device in the
 // daemon's order saying what it does, steps from the thermostat into its
 // controls and from Mode into its values, and finds a value by its
@@ -11,8 +12,9 @@ pragma ComponentBehavior: Bound
 // no Return is pressed, since Launcher.qml isn't here: first refused, its
 // Mode drawn as it would stand and put back with the daemon's words; then
 // done, its Mode drawn at once, before the daemon tells the change, and
-// then as told. It exits 0 once every case holds, and otherwise 1, saying
-// which didn't.
+// then as told. Last, the television's Volume Up, found by "volume up"
+// and saying whose it is, asks its key pressed. It exits 0 once every
+// case holds, and otherwise 1, saying which didn't.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -115,14 +117,28 @@ ShellRoot {
                     becomes: becomes }]
         });
     }
-    readonly property var television: served("row:home:mac:02:00:00:00:00:90", {
+    readonly property string tv: "row:home:mac:02:00:00:00:00:90"
+    readonly property var television: served(tv, {
             thing: "home:television",
             kind: "television",
             order: 8192,
             name: "Living Room",
             glyph: "television",
             side: [{ said: "not answering", hue: "warning" }, { said: "on" }],
-            acts: [{ key: "verb:details", step: "drawer" }]
+            acts: [{ key: "verb:more", step: "rows" }, { key: "verb:details", step: "drawer" }]
+        })
+    readonly property var louder: served(`${tv}:volume-up`, {
+            thing: "verb:home-louder",
+            kind: "press",
+            order: 9216,
+            name: "Volume Up",
+            hue: "action",
+            parent: tv,
+            depth: 1,
+            note: [{ said: "Living Room" }, { said: "Volume" }],
+            held: { keywords: "volume volume up" },
+            acts: [{ key: "verb:home-louder", ask: { ask: "home", do: "press",
+                        device: "mac:02:00:00:00:00:90", key: "volume-up" } }]
         })
     function house(standing) {
         const heatAt = said => control(heat, "Heat To", 4096, said);
@@ -161,7 +177,7 @@ ShellRoot {
                         root.watch = { socket: socket, id: ask.id };
                         root.watched = ask;
                         answer = { id: ask.id,
-                            records: root.house("heat").concat([root.television]) };
+                            records: root.house("heat").concat([root.television, root.louder]) };
                     } else if (ask.ask === "home" && root.refuseNext) {
                         root.asked = root.asked.concat([ask]);
                         root.refuseNext = false;
@@ -169,7 +185,7 @@ ShellRoot {
                                 message: root.refusal, said: root.refusal } };
                     } else if (ask.ask === "home") {
                         root.asked = root.asked.concat([ask]);
-                        root.toTell = ask.to;
+                        root.toTell = ask.to ?? "";
                         answer = { id: ask.id, done: true };
                     } else {
                         answer = { id: ask.id, ok: true };
@@ -203,6 +219,8 @@ ShellRoot {
                     root.drawn();
                 else if (root.waiting === "the change told")
                     root.changed();
+                else if (root.waiting === "the key pressed")
+                    root.pressed();
             } catch (error) {
                 root.waiting = "a failure";
                 Expect.fail(error.message);
@@ -300,18 +318,38 @@ ShellRoot {
     }
 
     // The daemon told the thermostat cooling to 25.0 °C: its row and its
-    // Mode say so, after the two asks, the refused and the done.
+    // Mode say so, after the two asks, the refused and the done. Then the
+    // television's Volume Up, a step in and found from outside, is run.
     function changed() {
         const devices = home.everything();
         if (!devices[0]?.side.includes("25.0"))
             return;
-        root.waiting = "the end";
         Expect.expect("Cool's act asked net's daemon to set the mode to cool, twice",
             JSON.stringify(root.asked.map(ask => [ask.do, ask.device, ask.control, ask.to]))
             === JSON.stringify([["set", device, "mode", "cool"], ["set", device, "mode", "cool"]]),
             JSON.stringify(root.asked));
         Expect.expect("the thermostat's Mode now stands at Cool",
             devices[0].verbs()[0]?.side === "Cool", devices[0].verbs()[0]?.side);
+        root.waiting = "the key pressed";
+        const keys = devices[1].verbs();
+        Expect.expect("the television holds Volume Up a step in",
+            keys.map(row => row.name).join() === "Volume Up", keys.map(row => row.name));
+        const found = home.search("volume up").rows;
+        Expect.expect("\"volume up\" finds Volume Up, saying whose it is",
+            found[0]?.name === "Volume Up" && found[0]?.note === "Living Room \u00b7 Volume",
+            found.map(row => `${row.name} ${row.note}`));
+        keys[0].run();
+    }
+
+    // Volume Up's act asked net's daemon to press the television's key.
+    function pressed() {
+        if (root.asked.length < 3)
+            return;
+        root.waiting = "the end";
+        const last = root.asked[2];
+        Expect.expect("Volume Up asked the television's volume-up pressed",
+            JSON.stringify([last.do, last.device, last.key])
+            === '["press","mac:02:00:00:00:00:90","volume-up"]', JSON.stringify(last));
         Qt.callLater(() => Qt.exit(0));
     }
 }

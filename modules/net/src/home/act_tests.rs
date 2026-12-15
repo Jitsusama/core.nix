@@ -88,7 +88,7 @@ fn only_homes_asks_are_answered_and_each_says_why_it_was_refused() {
 }
 
 #[test]
-fn a_device_that_is_no_thermostat_is_refused_before_anything_is_sent() {
+fn a_device_of_another_kind_or_a_power_word_unknown_is_refused_before_anything_is_sent() {
     let folder = std::env::temp_dir().join(format!("net-home-act-tv-{}", std::process::id()));
     fs::create_dir_all(&folder).expect("a folder for the record");
     let record = folder.join("network.json");

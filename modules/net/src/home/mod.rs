@@ -2,13 +2,14 @@
 //! for it and the figures it gives, drawn from net's record alone, as the
 //! network's views are (../views). The network keeps what is about the
 //! network: links, addresses and traffic. Home keeps what a device is for:
-//! a thermostat's mode and set points, a TV's power and apps. Each place
+//! a thermostat's mode and set points, a TV's power, keys and apps. Each place
 //! names its device's id, its entry on the network, so the two link both
 //! ways.
 //!
-//! A control is declared rather than drawn by hand: its kind, its bounds
-//! or its choices, and where it stands now, so the command line, the
-//! launcher and the page each draw it alike from the one declaration.
+//! A control is declared rather than drawn by hand: its kind, its bounds,
+//! its choices or the keys it presses, and where it stands now, so the
+//! command line, the launcher and the page each draw it alike from the one
+//! declaration.
 //!
 //! ```text
 //! home devices [NAME]              each device in the house, or one in full
@@ -25,8 +26,8 @@
 //! here, and as `home`, the name net is installed under beside its own.
 //!
 //! The daemon serves the house to the launcher as ready rows too
-//! (`rows.rs`), each control's values a row whose ask it takes (`act.rs`),
-//! in the launcher's own words (`words.rs`).
+//! (`rows.rs`), each control's values and a TV's keys a row whose ask it
+//! takes (`act.rs`), in the launcher's own words (`words.rs`).
 
 pub mod act;
 mod commands;
