@@ -5,6 +5,8 @@
 //! socket is asked too, by processes standing in for his press and
 //! for a pi session's command (../daemon-client's asker.rs).
 
+#[path = "support/kept.rs"]
+mod kept;
 mod support;
 
 use std::io::{BufRead, BufReader, Write};
@@ -428,11 +430,19 @@ fn waiting_for_the_gate() -> (Joined, support::StandIn, Folder, PathBuf) {
     let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
         "attach": ["sh", "-c", "echo the held cell; cat"]});
     let node = start(json!([]), session);
+    let (portal, home, runtime) = waiting_at(&node.socket);
+    (portal, node, home, runtime)
+}
+
+/// A portal begun to wait for the gate against the node at
+/// `socket`, in a home of the test's own: the portal, that home
+/// and its runtime folder.
+fn waiting_at(socket: &Path) -> (Joined, Folder, PathBuf) {
     let home = Folder::new();
     let runtime = home.0.join("run");
     std::fs::create_dir(&runtime).expect("a runtime folder");
-    let portal = begun(&home, &node.socket, &["--wait"]);
-    (portal, node, home, runtime)
+    let portal = begun(&home, socket, &["--wait"]);
+    (portal, home, runtime)
 }
 
 /// How long an idle host may take to ask a waiting portal's door
@@ -493,7 +503,8 @@ fn a_portal_that_waited_shows_the_cell_its_door_is_asked_for_once_its_own_is_the
     // Its node holds no cell yet, so it waits, and its wait lets a
     // show of another cell go.
     let (_, code, said) = asks(&runtime, &["--to", &door, "MIRROR"], None);
-    assert_eq!(code, Some(69), "a cell asked for as it waited: {said}");
+    let let_go = said.contains("let the ask go unheard");
+    assert!(let_go, "a show in its wait ended {code:?} and said: {said}");
     // Then both cells come to its node, and its wait's watch is told.
     node.say
         .send(json!({"changed": [gate, mirror]}))
@@ -522,15 +533,19 @@ fn a_portal_that_waited_shows_the_cell_its_door_is_asked_for_once_its_own_is_the
 #[test]
 fn a_portal_that_waited_answers_a_show_itself_until_its_window_runs() {
     let gate = cell("GATE01", "\u{3c0} - Gate on a Room - core.nix", "moving");
-    let (_portal, node, _home, runtime) = waiting_for_the_gate();
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "echo the held cell; cat"]});
+    let node = start(json!([]), session);
+    // What stands before its node keeps to itself how the gate is
+    // joined, as a node slow to say a session does.
+    let slow = kept::Kept::before(&node.socket);
+    let (_portal, _home, runtime) = waiting_at(&slow.socket);
     let door = door_of_one_that_waits(&runtime);
-    // Its node says the gate, and keeps to itself how it is joined.
-    node.keeps_gets();
     node.say
         .send(json!({"changed": [gate]}))
         .expect("the stand-in hears");
     let came = Timed::start();
-    while node.gets() == 0 {
+    while slow.gets() == 0 {
         assert!(
             came.within(PATIENCE),
             "a portal whose cell came never asked how it is joined: it {}",
@@ -546,7 +561,7 @@ fn a_portal_that_waited_answers_a_show_itself_until_its_window_runs() {
     );
     let (_, code, said) = asks(&runtime, &["--to", &door, "GATE01"], None);
     assert_eq!(code, Some(0), "the cell it is joining: {said}");
-    node.gives_gets();
+    slow.gives();
     // Once its window runs a show is the window's to answer: its
     // node holds no mirror, and it says so.
     let asked = Timed::start();
