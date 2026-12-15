@@ -61,8 +61,24 @@ export const suppressionList = (...lines: string[]): string =>
 export const PINNED = biomePin(
 	readFileSync(join(ROOT, "package.json"), "utf8"),
 );
-/** A config judging as the harness does: tabs, and the recommended rules. */
-export const CONFIG = `{ "formatter": { "indentStyle": "tab" } }\n`;
+/** Biome's config as this harness holds it, whole. */
+export const CONFIG = readFileSync(join(ROOT, "biome.jsonc"), "utf8");
+/** The plugin that config loads, from the package's top. */
+export const PLUGIN = "lib/internal/files/recursive-delete.grit";
+/** The line of that config whose preset runs every rule. */
+export const PRESET = '\t\t\t"preset": "all",\n';
+/** The line of it that turns a rule off for every file. */
+export const RULE_OFF = '\t\t\t\t"useArrayFind": "off",\n';
+/** A line that would turn off a rule it leaves on, in RULE_OFF's group. */
+const ALSO_OFF = '\t\t\t\t"noBannedTypes": "off",\n';
+/** The config with that rule turned off too, and its line of the list. */
+export const LOOSER_CONFIG = CONFIG.replace(RULE_OFF, RULE_OFF + ALSO_OFF);
+export const LOOSER_LINE = "all complexity/noBannedTypes off";
+/** RULE_OFF's line of the lint rule's list. */
+export const RULE_OFF_LINE = "all complexity/useArrayFind off";
+/** The lint rule's list, and what it holds on main: this harness's own. */
+export const LINT_LIST = `${CODE_RULES}/lint-rules-off.txt`;
+export const LINT_LISTED = readFileSync(join(ROOT, LINT_LIST), "utf8");
 
 /** The type check's settings as this harness holds them, whole. */
 export const TSCONFIG = readFileSync(join(ROOT, "tsconfig.json"), "utf8");
@@ -111,6 +127,7 @@ export function packageJson(version: string, typecheck = TYPECHECK): string {
 export function judgedOnMain(): Record<string, string> {
 	const files: Record<string, string> = {
 		"biome.jsonc": CONFIG,
+		[PLUGIN]: readFileSync(join(ROOT, PLUGIN), "utf8"),
 		"package.json": packageJson(PINNED),
 		"tsconfig.json": TSCONFIG,
 		".gitignore": "node_modules\n",

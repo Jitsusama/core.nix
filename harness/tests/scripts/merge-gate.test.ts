@@ -51,12 +51,19 @@ import {
 	judgedOnMain,
 	KEPT_TEST,
 	keptTest,
+	LINT_LIST,
+	LINT_LISTED,
 	LISTLESS_RULES,
 	LONG_LIST,
 	LOOSE,
+	LOOSER_CONFIG,
+	LOOSER_LINE,
 	OLD,
 	PINNED,
+	PRESET,
 	packageJson,
+	RULE_OFF,
+	RULE_OFF_LINE,
 	SKIP_LIST,
 	STRICT,
 	SUPPRESSION_LIST,
@@ -1066,7 +1073,13 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 
 	it("names what a change lets through by main's root biome.json, as by a biome.jsonc", async () => {
 		const checkout = await harness();
-		await git(checkout, "mv", "biome.jsonc", "biome.json");
+		// Plain JSON takes no comment, and the harness's own config holds some.
+		await git(checkout, "rm", "-q", "biome.jsonc");
+		writeFileSync(
+			join(checkout, "biome.json"),
+			`{ "formatter": { "indentStyle": "tab" } }\n`,
+		);
+		await git(checkout, "add", "biome.json");
 		await git(checkout, "commit", "-q", "-m", "plain json");
 		await git(checkout, "push", "-q", "origin", "HEAD:main");
 		const sha = await change(checkout, {
@@ -2694,6 +2707,58 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 				STRICT,
 				`${STRICT},\n\t\t"exactOptionalPropertyTypes": true`,
 			),
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(0);
+	});
+
+	// The rule's own cases try each setting it holds; these show the gate
+	// runs it over the config, and compares its list with main's.
+	it.each([
+		["turns a lint rule off", { "biome.jsonc": LOOSER_CONFIG }, LOOSER_LINE],
+		[
+			"turns a lint rule off and lists it",
+			{
+				"biome.jsonc": LOOSER_CONFIG,
+				[LINT_LIST]: `${LINT_LISTED}${LOOSER_LINE}\n`,
+			},
+			"raises a list that only shrinks",
+		],
+		[
+			"drops the preset that runs every lint rule",
+			{ "biome.jsonc": CONFIG.replace(PRESET, "") },
+			'linter.rules.preset is no longer "all"',
+		],
+		[
+			"turns a lint rule off and rewrites the rule to allow it",
+			{
+				"biome.jsonc": LOOSER_CONFIG,
+				[`${CODE_RULES}/lint-rules-stay-on.test.ts`]:
+					'import { it } from "vitest";\n\nit("passes", () => {});\n',
+			},
+			LOOSER_LINE,
+		],
+	])("refuses a change that %s", async (_, files, named) => {
+		expect(CONFIG, "the config no longer writes these so").toContain(RULE_OFF);
+		expect(CONFIG).toContain(PRESET);
+		const checkout = await harness();
+		const sha = await change(checkout, files);
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(named);
+		expect(answered.said).not.toContain("host-gate:");
+	});
+
+	it("lets a change through that turns a lint rule back on, its line taken off", async () => {
+		const checkout = await harness();
+		expect(LINT_LISTED).toContain(`${RULE_OFF_LINE}\n`);
+		const sha = await change(checkout, {
+			"biome.jsonc": CONFIG.replace(RULE_OFF, ""),
+			[LINT_LIST]: LINT_LISTED.replace(`${RULE_OFF_LINE}\n`, ""),
 		});
 
 		const answered = await gate(checkout, sha);
