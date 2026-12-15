@@ -370,7 +370,6 @@ passed_over "busy by its presence" "it is in a turn" '{"presence":{"busy":true}}
 passed_over "a terminal joined" "a terminal is joined to it" '{"window":"w1"}'
 passed_over "spoken to lately" "the person spoke to it inside a day" \
 	"{\"presence\":{\"spoken_at\":\"$lately\"}}"
-passed_over "a lease held" "it holds a lease" '{"presence":{"leases":{"heavy":"a build"}}}'
 passed_over "a command out" "it has a command out: a long build" \
 	'{"presence":{"waits":[{"label":"a long build"}]}}'
 passed_over "no presence listed" \
@@ -389,15 +388,22 @@ passed_over "a second of its quest beside it" \
 passed_over "a second of its quest elsewhere" \
 	"its quest has a session on a second machine" '{}' Q-ONE "$elsewhere"
 
-# One spoken to more than a day ago, one whose leases are all let go
-# and, with --with-waits, one with a command out are asked.
+# One spoken to more than a day ago and, with --with-waits, one with a
+# command out are asked. So is one whose harness says what it leases:
+# that is its word that each command it has out holds a lease, so the
+# commands it lists are all it is at, and no lease held.
 fresh
-free=$(session skiff kestrel Q-ONE \
-	"{\"presence\":{\"spoken_at\":\"$long_ago\",\"leases\":{\"heavy\":null}}}")
+free=$(session skiff kestrel Q-ONE "{\"presence\":{\"spoken_at\":\"$long_ago\"}}")
 listing "$free"
 run --all
 ends 0 "spoken to long ago"
 says "moved skiff to osprey" "spoken to long ago"
+fresh
+leasing=$(session skiff kestrel Q-ONE '{"presence":{"leases":{"background":true}}}')
+listing "$leasing"
+run --all
+ends 0 "a harness that says what it leases"
+says "moved skiff to osprey" "a harness that says what it leases"
 fresh
 waiting=$(session skiff kestrel Q-ONE '{"presence":{"waits":[{"label":"a long build"}]}}')
 listing "$waiting"
@@ -442,8 +448,8 @@ unwhole none "isn't there"
 unwhole scrawl "holds no record that reads"
 
 # Each session is judged again from a list read just before its
-# asking: one that took a lease, a terminal or a turn while the one
-# before it was carried, or that left the machine, is passed over and
+# asking: one that put a command out, took a terminal or began a turn
+# while the one before it was carried, or that left the machine, is passed over and
 # never asked, and so is the first where it changed since the run's
 # first read.
 # CASE and what it says of tern, then what the list lays over tern
@@ -460,9 +466,9 @@ judged_again() {
 	closes "moved 1, 1 read back whole by an arrival's file and 0 by the list alone; passed over 1" \
 		"$1"
 }
-judged_again "a lease taken since the run began" \
-	"it holds a lease: {\"heavy\":\"a build\"}, read again before its asking" \
-	'{"presence":{"leases":{"heavy":"a build"}}}'
+judged_again "a command put out since the run began" \
+	"it has a command out: a long build, read again before its asking" \
+	'{"presence":{"waits":[{"label":"a long build"}]}}'
 judged_again "a terminal joined since the run began" \
 	"a terminal is joined to it, read again before its asking" '{"window":"w1"}'
 judged_again "a turn begun since the run began" \
