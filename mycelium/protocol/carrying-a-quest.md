@@ -879,8 +879,8 @@ log says so once, as `<machine> has no folder <folder>, which the
 carry's line of the session "<id>" keeps as where it ran, so it is
 brought back at home, where its agent may ask of nobody whether to
 fork it`: a session standing dark there is found by that line.
-Where a hold here still names it, nothing is started and nothing
-tried again. A session
+Where a hold on that machine still names it, nothing is started and
+nothing tried again. A session
 back here is asked once, as a question from `mycelium@<machine>`,
 which starts its turn: that its carry failed at that step and why, to
 go on here, and
@@ -2073,23 +2073,24 @@ made machine's maker asks of its session. So inside that hour none of
 the three moves such a session, on a node that has run since those
 carries began; the node's own look is held by a count of its own, below.
 Each is refused before the session is told and with no carry kept,
-in words of its own. The count is read at each judging, and an ask
+in words of its own, where `NAME` is the machine the session was
+run again on. The count is read at each judging, and an ask
 is judged again once the made machine beside was asked what the first
 judging owed it. So where an agent asks, a made machine is asked only
 for a session the first judging found below its count, and the second
 refuses it for its count only where the return that brought it there
 was noted between the two, or the machine's clock was set back
 across the minute a wait ends. The
-session's own carry: `ADDRESS was closed and run again here by 3
+session's own carry: `ADDRESS was closed and run again on NAME by 3
 failed carries begun within the hour, so an agent's carry of it
-waits until HH:MMZ: ask it again then. Nothing asked from here lifts
-that wait: where it must move sooner, tell your orchestrator, as a
-finding`. An order: `ADDRESS was closed and run again here by 3
+waits until HH:MMZ: ask it again then. Nothing you ask lifts that
+wait: where it must move sooner, tell your orchestrator, as a
+finding`. An order: `ADDRESS was closed and run again on NAME by 3
 failed carries begun within the hour, so an agent's order to carry
 it waits until HH:MMZ: order it again then. Nothing an agent asks
 lifts that wait: where it must move sooner, a session that meets
 this tells its orchestrator, as a finding`. A program's: `ADDRESS
-was closed and run again here by 3 failed carries begun within the
+was closed and run again on NAME by 3 failed carries begun within the
 hour, so a program's carry of its seat waits until HH:MMZ: ask it
 again then. Nothing a program asks lifts that wait: where the seat
 must move sooner, a session that meets this tells its orchestrator,
@@ -2102,7 +2103,7 @@ for the session whose wait ends last, so a command that orders again
 at the minute it is told is let for every one; or in the words of a
 session's own carry, where the asker's start counts toward that
 session. The command says it as any refused look, `QUEST isn't
-carried to tern now: ADDRESS was closed and run again here by 3
+carried to tern now: ADDRESS was closed and run again on NAME by 3
 failed carries begun within the hour, ...`. So the command that
 carries a quest, which asks the look before it orders, tells none of
 the quest's sessions where one of them is at its count. The node
