@@ -195,6 +195,16 @@ describe("a quest the person asked for, closed by its own session", () => {
 		expect(state.questStatus).toBe("retired");
 	});
 
+	it("is held the same where a list of ids names it", async () => {
+		const { state, act, plans, row } = await quest();
+		await plans("- [ ] open item");
+
+		await act({ action: "conclude", id: `${state.questId ?? ""},` });
+
+		expect(state.questStatus).toBe("active");
+		expect(row(), "no row was raised").toBeDefined();
+	});
+
 	it("is theirs where it says no asker and has no quest above it", async () => {
 		const { state, plans, concludes, row } = await quest([]);
 		await plans("- [ ] open item");
@@ -213,6 +223,16 @@ describe("a quest the person asked for, closed by its own session", () => {
 
 		expect(state.questStatus).toBe("concluded");
 		expect(row(), "a row was raised with nothing open").toBeUndefined();
+	});
+
+	it("raises no row where its record is not whole, and is refused as before", async () => {
+		const { state, plans, concludes, row } = await quest();
+		await plans("- [ ] open item");
+		writeFileSync(join(state.questDir ?? "", "stray.txt"), "left here");
+
+		expect(refusal(await concludes())).toContain("record is not whole");
+
+		expect(row(), "a row was raised for a call that can't go").toBeUndefined();
 	});
 
 	it("concludes as before where nothing shows its rows to them", async () => {
