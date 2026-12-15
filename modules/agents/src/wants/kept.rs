@@ -1018,7 +1018,7 @@ mod tests {
     fn what_is_kept_is_read_back_as_it_was_written() {
         let folder = std::env::temp_dir().join(format!("wants-kept-{}", std::process::id()));
         let path = folder.join(FILE);
-        let kept = answered_unheard("aa");
+        let mut kept = answered_unheard("aa");
         kept.write(&path)
             .unwrap_or_else(|why| panic!("the asks weren't written: {why}"));
         let (read, lines) = Kept::read(&path);
