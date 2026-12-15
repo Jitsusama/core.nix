@@ -262,6 +262,7 @@ fn hours_that_cannot_be_summed_say_rent_unread_and_why() {
         rate: None,
         today: 0.0,
         month: 0.0,
+        uncounted: None,
         hours: Vec::new(),
         machines: BTreeMap::new(),
         loose: 0.0,
