@@ -1880,6 +1880,7 @@ pub(super) mod tests {
     use crate::room::{Limit, Pressure, Room, Takes};
 
     mod looser;
+    mod own_name;
 
     pub(in crate::carry) const NOW: &str = "2026-11-16T08:00:00Z";
 
@@ -3374,14 +3375,6 @@ pub(super) mod tests {
             carries(&chose(&realm, &[cell("s1")], &history)).is_some()
         };
         assert!(told(1) && !told(0), "having carried none, one more or none");
-        let mut unread = History::default();
-        unread.read("skiff", &reading(&realm, ago(11)));
-        unread.read("skiff", &reading(&realm, now()));
-        assert!(
-            why_not(&chose(&realm, &[cell("s1")], &unread))
-                .starts_with("the carries kept here haven't been read"),
-            "a node that hasn't read the record carries nothing"
-        );
         // One short of the day's within it, and the last `at` ago from
         // `from`.
         let with_last = |at: Timestamp, from: &str| {

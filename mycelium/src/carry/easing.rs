@@ -1348,6 +1348,7 @@ mod tests {
     use crate::room::{Limit, Pressure, Takes};
 
     mod refused;
+    mod unread;
 
     /// A room its node felt, at processor pressure `cpu`.
     fn felt(cpu: f64) -> Room {
@@ -2879,8 +2880,6 @@ mod tests {
             Err("unserved".to_owned())
         );
         fs::write(&orchestrations, "{").expect("kept");
-        fs::remove_file(&carries).expect("gone");
-        fs::create_dir(&carries).expect("a folder where the record was");
         let unread = records(&orchestrations, Ok(&[]), &carries, "skiff", now());
         assert!(
             unread.orchestrators.as_ref().is_err_and(
@@ -2888,14 +2887,6 @@ mod tests {
             ),
             "a record half kept tells nothing, saying why: {:?}",
             unread.orchestrators
-        );
-        assert!(
-            unread.kept_eases.as_ref().is_err_and(|why| {
-                why.starts_with("the carries kept here can't be read (")
-                    && why.ends_with("so how many skiff carried within the day can't be told")
-            }),
-            "{:?}",
-            unread.kept_eases
         );
     }
 
