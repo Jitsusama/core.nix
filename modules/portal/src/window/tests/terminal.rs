@@ -342,7 +342,6 @@ fn the_terminal_is_asked_for_the_mouse_and_for_drags_once_the_cell_asks_for_them
 fn normal_s_block_goes_over_the_cell_by_vim_s_keys_and_a_count_and_i_gives_it_up() {
     let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
     opened.until("five");
-    let rests = opened.window.frame().caret;
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
     let stands = |opened: &Opened| {
         let caret = opened.window.frame().caret.expect("a cursor is shown");
@@ -370,9 +369,15 @@ fn normal_s_block_goes_over_the_cell_by_vim_s_keys_and_a_count_and_i_gives_it_up
     opened.type_in("l");
     assert_eq!(stands(&opened), (8, 1), "3l went elsewhere");
     assert_eq!(under(&opened), "", "a count spent is said");
-    // The keys the cell's again, the cursor is the cell's own.
+    // The keys the cell's again, the cursor is the cell's own, after
+    // its last word and not where the block was left. Where it
+    // rested is no cursor read before the first key: that one is the
+    // window's, left wherever the cell's was as the window last
+    // heard it draw, which a frame can show a moment before.
     opened.type_in("i");
-    assert_eq!(opened.window.frame().caret, rests);
+    let caret = opened.window.frame().caret.expect("a cursor is shown");
+    let at = (caret.column, caret.row);
+    assert_eq!(at, (4, 2), "the cursor isn't the cell's own");
 }
 
 #[test]
