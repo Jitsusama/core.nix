@@ -11,7 +11,7 @@ use std::io::{BufRead as _, BufReader, Read as _, Seek as _, SeekFrom, Write as 
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -1593,8 +1593,14 @@ impl World for Real {
                 Sent::Here => {}
             }
         }
-        // Held until this build's every run here has ended.
-        let _place = BUILT_HERE.enter(HERE_MOST.load(Ordering::Relaxed));
+        // A round wider than its count builds no more here at once
+        // than that count (`elsewhere/gate.rs`); the place is held until
+        // this build's every run here has ended. A run a hold came for
+        // while it waited is not begun.
+        let unwanted = || dropped() || self.held().is_some();
+        let Ok(_place) = crate::elsewhere::gate::built(&unwanted) else {
+            return (!dropped()).then_some(crate::watch::UNSTARTED);
+        };
         let code = self.built(commit, check, &picked, log, &dropped)?;
         if picked.is_empty() || code == 0 {
             return Some(code);
@@ -1733,21 +1739,21 @@ impl World for Real {
     }
 
     fn sent_away(&self, check: &str) -> bool {
-        // The plan lists whole tests by name, so a narrowed one, which
-        // `build` never sends, is found in none.
-        crate::elsewhere::sends(&self.state, check)
+        // A narrowed test and a Mac's comparison are never sent
+        // (`build`), though an opening of the plan's `every` fits
+        // their names.
+        subtests::subtests_of(check).is_empty()
+            && crate::macs::base_of(check).is_none()
+            && crate::elsewhere::sends(&self.state, check)
     }
 
-    fn widen(&self, here: usize) -> usize {
+    fn widen(&self) -> usize {
         // No plan, and one that doesn't read, widen nothing: `build`
         // says once that a plan doesn't read.
-        let wide = match crate::elsewhere::plan_in(&self.state) {
+        match crate::elsewhere::plan_in(&self.state) {
             Some(Ok(plan)) => plan.wide(),
             _ => 0,
-        };
-        let most = if wide == 0 { 0 } else { here };
-        HERE_MOST.store(most, Ordering::Relaxed);
-        wide
+        }
     }
 
     fn failed_away(&self, commit: &str, check: &str) -> bool {
@@ -1765,14 +1771,6 @@ const SLOW_TO_NAME: u64 = 60;
 
 /// The runs this net has out on other machines, and has sent.
 static ELSEWHERE: crate::elsewhere::Counts = crate::elsewhere::Counts::new();
-
-/// The builds this net makes on its own machine now.
-static BUILT_HERE: crate::elsewhere::gate::Gate = crate::elsewhere::gate::Gate::new();
-
-/// The most builds made here at once, as the last round to begin said
-/// it (`widen`): nought where no round runs wider than its count, which
-/// holds nothing.
-static HERE_MOST: AtomicUsize = AtomicUsize::new(0);
 
 /// Whether a plan that doesn't read was said: once for a net, where
 /// every test of every round would say it again.
@@ -1877,8 +1875,15 @@ impl Real {
         let Some(quiet) = plan.quiet(check) else {
             return Sent::Here;
         };
+        // A wider round names no more derivations at once than its
+        // count, as it builds no more (`elsewhere/gate.rs`): each
+        // naming is an evaluation made here.
+        let Ok(place) = crate::elsewhere::gate::named(dropped) else {
+            return Sent::Dropped;
+        };
         let began = Instant::now();
         let named = self.drv(commit, check);
+        drop(place);
         let took = began.elapsed().as_secs();
         if took >= SLOW_TO_NAME {
             say(&format!(

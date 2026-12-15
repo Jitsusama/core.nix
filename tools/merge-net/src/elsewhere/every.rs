@@ -52,8 +52,10 @@ pub(super) fn quiet(openings: &BTreeMap<String, u64>, check: &str) -> Option<u64
 pub(super) fn alone(said: &Value) -> Result<Option<Vec<String>>, String> {
     let lines = match &said["alone"] {
         Value::Null => return Ok(None),
-        Value::Array(lines) => lines,
-        _ => return Err("`alone` isn't a list of comment lines".to_owned()),
+        // A list of none would count a failure where it was made and
+        // ask its second run of no machine to itself.
+        Value::Array(lines) if !lines.is_empty() => lines,
+        _ => return Err("`alone` isn't a list of one comment line or more".to_owned()),
     };
     lines
         .iter()

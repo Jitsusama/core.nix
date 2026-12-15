@@ -14,7 +14,11 @@
 //! Without `alone` a failure counts only as made here, as it always
 //! did. With it, a failure that was the other machine's own, a full
 //! disk or a builder lost, is counted as the test's: the second run,
-//! on another machine, is what tells the two apart.
+//! on another machine, is what tells the two apart. So a second
+//! failure from the machine that made the first is not counted, since
+//! it tells them apart no better than the first did, and the run is
+//! made here. Which machine takes a run is its keeper's to say, not
+//! the net's.
 
 use std::fs;
 use std::io::Write as _;
@@ -37,6 +41,16 @@ pub fn failed_at(state: &Path, commit: &str, check: &str) -> bool {
     // is made here, as every second run was.
     fs::read_to_string(note(state, commit, check))
         .is_ok_and(|kept| kept.lines().any(|line| line.starts_with(FAILED)))
+}
+
+/// The machine the first failure of `check` at `commit` counted on
+/// another machine was made on, by the notes kept under `state`.
+pub(super) fn failed_on(state: &Path, commit: &str, check: &str) -> Option<String> {
+    fs::read_to_string(note(state, commit, check))
+        .ok()?
+        .lines()
+        .find_map(|line| line.strip_prefix(FAILED))
+        .map(str::to_owned)
 }
 
 /// Keep that the run of `check` at `commit` failed on `machine` and was

@@ -77,6 +77,21 @@ pub(super) fn agreed(
     Ok((machine.to_owned(), exit))
 }
 
+/// Why a failure that ended with `exit` on another machine isn't the
+/// test's, where the plan counts a failure where it was made: none
+/// where it may be. An exit no process ends with is none, and the two
+/// a build ends with where no builder took it say the machine built
+/// nothing: the watch reads those of a build made here as one to send
+/// again, which a run that came back is not.
+pub(super) fn not_the_tests(exit: i32) -> Option<String> {
+    if !(1..=255).contains(&exit) {
+        return Some(format!("its exit, {exit}, is none a test ends with"));
+    }
+    crate::watch::untaken(Some(exit)).then(|| {
+        format!("its exit, {exit}, is what a build no builder took ends with, there as here")
+    })
+}
+
 /// Why a run that ended with `exit` on another machine isn't counted,
 /// where a failure counts only as made here.
 pub(super) fn failed_there(exit: i32) -> String {

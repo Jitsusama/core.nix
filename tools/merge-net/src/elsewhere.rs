@@ -207,9 +207,13 @@ pub fn plan(text: &str) -> Result<Plan, String> {
         .and_then(|count| usize::try_from(count).ok())
         .filter(|count| *count > 0)
         .ok_or("`at_once` isn't a count of one or more")?;
-    let tests = said["tests"]
-        .as_object()
-        .ok_or("`tests` isn't a table of tests and their quiet seconds")?
+    let listed = match &said["tests"] {
+        Value::Object(listed) => listed.clone(),
+        // A plan that sends every test of a kind need name none.
+        Value::Null if said["every"].is_object() => serde_json::Map::new(),
+        _ => return Err("`tests` isn't a table of tests and their quiet seconds".to_owned()),
+    };
+    let tests = listed
         .iter()
         .map(|(test, quiet)| {
             quiet
@@ -565,7 +569,11 @@ fn taken_back(
     let carried = out.join("log");
     let hash = (with.hash)(&carried);
     let (machine, exit) = if plan.alone.is_some() {
-        told::agreed(&end, &said, hash.as_deref(), asked, pinned)?
+        let (machine, exit) = told::agreed(&end, &said, hash.as_deref(), asked, pinned)?;
+        match (exit != 0).then(|| told::not_the_tests(exit)).flatten() {
+            Some(why) => return Err(why),
+            None => (machine, exit),
+        }
     } else {
         (counted(&end, &said, hash.as_deref(), asked, pinned)?, 0)
     };
@@ -668,6 +676,16 @@ fn came_back(
     };
     let ran_on = &back.machine;
     if back.exit != 0 {
+        let first = second::failed_on(state, asked.commit, check);
+        if laid.second && first.as_deref() == Some(ran_on.as_str()) {
+            (with.say)(&format!(
+                "{check} at {at} failed on {ran_on} as {tag}, with exit {}, in {waited} s, the \
+                 machine its first failure was made on, so it isn't counted as the second; it \
+                 runs here",
+                back.exit
+            ));
+            return Sent::Here;
+        }
         second::keep_failure(state, asked.commit, check, ran_on);
         let which = if laid.second {
             "the second of two, which make it red"

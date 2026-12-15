@@ -60,6 +60,29 @@ pub const UNREACHED: i32 = 69;
 /// exits with a negative code, so none is mistaken for it.
 pub const UNCOMPARED: i32 = -75;
 
+/// What a build is read as when a hold came while it waited its turn to
+/// be built here in a round wider than its count (`elsewhere/gate.rs`):
+/// nothing of it ran, so it is no outcome, as a test a held round never
+/// began is none. No process exits with a negative code.
+pub const UNSTARTED: i32 = -76;
+
+/// The moment a run begins, with nothing yet waited for a place to be
+/// built here.
+fn begun() -> std::time::Instant {
+    let _ = crate::elsewhere::gate::waited();
+    std::time::Instant::now()
+}
+
+/// The seconds a run that `began` then has gone, less what it waited
+/// for a place to be built here: a wait is none of how long a test
+/// takes.
+fn ran_for(began: std::time::Instant) -> u64 {
+    began
+        .elapsed()
+        .saturating_sub(crate::elsewhere::gate::waited())
+        .as_secs()
+}
+
 /// Whether a run that exited `code` was one no builder or evaluator took,
 /// so it checked nothing.
 pub fn untaken(code: Option<i32>) -> bool {
@@ -422,12 +445,12 @@ pub trait World: Sync {
     /// plan sends it (`elsewhere.rs`). A round starts such a test ahead
     /// of its longest (`longest_first`).
     fn sent_away(&self, check: &str) -> bool;
-    /// How many more tests a round runs at once than `here`, its own
-    /// count, since other machines take that many where the plan sends
-    /// every test of a kind (`elsewhere.rs`): none where it doesn't.
-    /// What is built here keeps to `here` all the same.
-    fn widen(&self, here: usize) -> usize {
-        let _ = here;
+    /// How many more tests a round runs at once than its own count,
+    /// since other machines take that many where the plan sends every
+    /// test of a kind (`elsewhere.rs`): none where it doesn't. What
+    /// such a round builds here keeps to its count all the same
+    /// (`attempt_all`).
+    fn widen(&self) -> usize {
         0
     }
     /// Whether the last failure of the whole of `check` at `commit` was
@@ -586,12 +609,13 @@ fn run_once(
     let log = state.log(commit, check, u32::try_from(run).unwrap_or(0));
     let mut sends = 0;
     let (code, took, wrote_from) = loop {
-        let began = std::time::Instant::now();
+        let began = begun();
         let wrote_from = built::length(&log);
         let code = world.build(commit, check, &log);
         // A run stopped because nothing needs it now is no outcome, and no
-        // stall: the test ran fine as far as it went.
-        if world.dropped(commit, check) {
+        // stall: the test ran fine as far as it went. Nor is one a hold
+        // kept from starting.
+        if world.dropped(commit, check) || code == Some(UNSTARTED) {
             return None;
         }
         if code == Some(UNCOMPARED) {
@@ -603,7 +627,7 @@ fn run_once(
             return None;
         }
         if code != Some(UNSENT) {
-            break (code, began.elapsed().as_secs(), wrote_from);
+            break (code, ran_for(began), wrote_from);
         }
         sends += 1;
         if sends >= SENDS {
@@ -670,9 +694,9 @@ fn confirmed_apart(world: &dyn World, state: &State, commit: &str, check: &str) 
     // The run is logged as the whole test's second, where a search reads
     // which subtests failed in both, and a whole run writes over it.
     let log = state.log(commit, check, 2);
-    let began = std::time::Instant::now();
+    let began = begun();
     let code = world.build(commit, &narrowed, &log);
-    if world.dropped(commit, check) {
+    if world.dropped(commit, check) || code == Some(UNSTARTED) {
         return None;
     }
     let lines: Vec<String> = crate::world::lines_of(&log).collect();
@@ -685,14 +709,8 @@ fn confirmed_apart(world: &dyn World, state: &State, commit: &str, check: &str) 
         // Kept as the subtests' pass, so a search on them needn't begin
         // where they already passed alone (`narrowed_at`).
         if code == Some(0)
-            && let Err(why) = state.record(
-                commit,
-                &narrowed,
-                Ran::Passed,
-                code,
-                &log,
-                began.elapsed().as_secs(),
-            )
+            && let Err(why) =
+                state.record(commit, &narrowed, Ran::Passed, code, &log, ran_for(began))
         {
             state.say(&why);
         }
@@ -703,7 +721,7 @@ fn confirmed_apart(world: &dyn World, state: &State, commit: &str, check: &str) 
         ));
         return Some(false);
     }
-    let took = began.elapsed().as_secs();
+    let took = ran_for(began);
     // Kept for the subtests too, so a search on them that blames this
     // commit needn't run them here again (`alone_at_head`).
     for kept in [check, narrowed.as_str()] {
@@ -855,12 +873,19 @@ pub fn attempt_all(
     let next = Mutex::new(0_usize);
     let order = longest_first(checks, &state.lasted(), &|check| world.sent_away(check));
     let outcomes = Mutex::new(vec![Outcome::Unsent; checks.len()]);
+    // As many more as other machines take at once: a test waiting on
+    // one of them costs this machine nothing. What such a round builds
+    // here keeps to its own count, by a gate made here and so the
+    // round's alone: nothing asked or read after these lines widens or
+    // narrows it, and no thread but the round's waits at it.
+    let wide = world.widen();
+    let held = (wide > 0).then(|| crate::elsewhere::gate::Round::of(state.at_once));
     std::thread::scope(|scope| {
-        // As many more as other machines take at once: a test waiting
-        // on one of them costs this machine nothing.
-        let width = state.at_once + world.widen(state.at_once);
-        for _ in 0..width.min(checks.len()) {
+        for _ in 0..(state.at_once + wide).min(checks.len()) {
             scope.spawn(|| {
+                if let Some(round) = &held {
+                    crate::elsewhere::gate::held_by(round);
+                }
                 loop {
                     let nth = {
                         let mut next = next
@@ -3043,9 +3068,14 @@ mod tests {
         /// The tests whose failure another machine made and the net
         /// counted.
         failed_away: Vec<String>,
-        /// The round's own count, each time it was asked how much wider
-        /// it runs.
-        widened: Mutex<Vec<usize>>,
+        /// How often it was asked how much wider a round runs.
+        widened: Mutex<usize>,
+        /// Whether only the first asking widens, as where the plan goes
+        /// while a round runs.
+        widens_once: bool,
+        /// Whether a build takes its place to be built here first, as
+        /// the net's own does (`elsewhere/gate.rs`).
+        built_here: bool,
         /// A pause that came since the stand-in was made.
         paused: Mutex<Option<String>>,
         /// The head main has moved to since the stand-in was made.
@@ -3308,6 +3338,9 @@ mod tests {
             Ok(format!("{commit}-{check}"))
         }
         fn build(&self, commit: &str, check: &str, log: &Path) -> Option<i32> {
+            let _place = self
+                .built_here
+                .then(|| crate::elsewhere::gate::built(&|| false));
             self.begin_late();
             // Counted before it's listed as begun, so every run `built`
             // holds is one `going` has counted already.
@@ -3468,9 +3501,14 @@ mod tests {
         fn sent_away(&self, check: &str) -> bool {
             self.sent_away.iter().any(|sent| sent == check)
         }
-        fn widen(&self, here: usize) -> usize {
-            self.widened.lock().unwrap().push(here);
-            self.wide
+        fn widen(&self) -> usize {
+            let mut asked = self.widened.lock().unwrap();
+            *asked += 1;
+            if self.widens_once && *asked > 1 {
+                0
+            } else {
+                self.wide
+            }
         }
         fn failed_away(&self, _commit: &str, check: &str) -> bool {
             self.failed_away.iter().any(|failed| failed == check)
@@ -4642,10 +4680,80 @@ mod tests {
             count + wide,
             "a round told {count}, and {wide} wider, ran {most} at once"
         );
+        assert_eq!(
+            *world.widened.lock().unwrap(),
+            1,
+            "a round asks how much wider it runs once, as it begins"
+        );
+    }
+
+    #[test]
+    fn a_wider_round_builds_no_more_here_at_once_than_its_own_count() {
+        // On a day no other machine takes a run, every test of the wider
+        // round is built here after all: its count holds them.
+        let (count, wide) = (3, 2);
+        let state = state("count-wide-here").at_once(count);
+        let tests: Vec<String> = (0..=2 * (count + wide))
+            .map(|n| format!("vm-{n}"))
+            .collect();
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed(&tests.join(" ")),
+            runs_for: Duration::from_millis(100),
+            wide,
+            built_here: true,
+            ..Stand::default()
+        };
+        round(&world, &state, "s").unwrap();
+        assert_eq!(world.built().len(), tests.len(), "every test ran once");
+        let most = world.going.lock().unwrap().1;
+        assert_eq!(
+            most, count,
+            "a round told {count}, and {wide} wider, built {most} here at once"
+        );
+    }
+
+    #[test]
+    fn a_rounds_count_holds_whatever_is_asked_or_read_after_it_began() {
+        // The plan can go while a wide round runs, and the quick look
+        // beside it then asks and is told nothing is wider. The round's
+        // builds keep to its count all the same, and the quick look's,
+        // which no wide round holds, to its own.
+        let (count, wide) = (3, 2);
+        let state = state("count-wide-kept").at_once(count);
+        let names = |opens: &str| -> Vec<String> {
+            (0..4 * (count + wide))
+                .map(|n| format!("{opens}-{n}"))
+                .collect()
+        };
+        let (round, beside) = (names("vm"), names("quick"));
+        let world = Stand {
+            head: "h".into(),
+            runs_for: Duration::from_millis(60),
+            wide,
+            widens_once: true,
+            built_here: true,
+            ..Stand::default()
+        };
+        std::thread::scope(|scope| {
+            scope.spawn(|| attempt_all(&world, &state, "h", &round, &|_, _| {}));
+            // Asked after the round, so the round is the one widened.
+            while *world.widened.lock().unwrap() == 0 {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            scope.spawn(|| attempt_all(&world, &state, "h", &beside, &|_, _| {}));
+        });
+        assert_eq!(
+            world.built().len(),
+            round.len() + beside.len(),
+            "every test of both ran once"
+        );
+        let most = world.going.lock().unwrap().1;
         assert!(
-            world.widened.lock().unwrap().contains(&count),
-            "the round's own count, which what is built here keeps to, wasn't said: {:?}",
-            world.widened.lock().unwrap()
+            most <= 2 * count,
+            "a round of {count}, {wide} wider, and a quick look of {count} beside it built \
+             {most} here at once"
         );
     }
 
