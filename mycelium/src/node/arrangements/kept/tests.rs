@@ -402,11 +402,13 @@ fn an_entry_that_reads_as_no_arrangement_is_left_out_and_the_rest_kept() {
     let good = arranged(TIDE, State::Stands, at("2026-12-14T15:00:00Z"));
     let whole = serde_json::to_string(&good).expect("it writes");
     // Each names another repository to a reader that lets it through: one
-    // that takes a field unknown, one that keeps the second of a field said twice.
+    // that takes a field unknown, one that keeps either of a field said twice.
     let oars = arranged(OARS, State::Stands, at("2026-12-14T15:00:00Z"));
     let more = serde_json::to_string(&oars).expect("it writes");
     let more = more.replacen('{', "{\"posts\":true,", 1);
-    let open = whole.strip_suffix('}').expect("an object");
+    let keel = arranged("harbour/keel", State::Stands, at("2026-12-14T15:00:00Z"));
+    let keel = serde_json::to_string(&keel).expect("it writes");
+    let open = keel.strip_suffix('}').expect("an object");
     let twice = format!("{open},\"repository\":\"harbour/sail\"}}");
     let text = format!("[7,{more},{twice},{whole}]");
     fs::write(dir.path().join("arrangements.json"), text).expect("a file");
@@ -452,17 +454,20 @@ fn an_arrangements_file_that_cant_be_opened_is_left_where_it_is_and_nothing_is_k
 
 #[test]
 fn of_two_entries_a_file_holds_by_one_key_the_one_that_replaces_stands() {
-    let earlier = arranged(TIDE, State::Stands, at("2026-12-14T15:00:00Z"));
-    let later = arranged(TIDE, State::Ended, at("2026-12-14T15:00:01Z"));
-    for listed in [[&earlier, &later], [&later, &earlier]] {
-        let dir = tempfile::tempdir().expect("a folder");
-        let bytes = serde_json::to_vec(&listed).expect("it writes");
-        fs::write(dir.path().join("arrangements.json"), bytes).expect("a file");
-        assert_eq!(
-            all(&arrangements(dir.path())),
-            std::slice::from_ref(&later),
-            "the later made isn't the one kept, wherever the file lists it"
-        );
+    for (first, second) in [(State::Stands, State::Ended), (State::Ended, State::Stands)] {
+        let earlier = arranged(TIDE, first, at("2026-12-14T15:00:00Z"));
+        let later = arranged(TIDE, second, at("2026-12-14T15:00:01Z"));
+        for listed in [[&earlier, &later], [&later, &earlier]] {
+            let dir = tempfile::tempdir().expect("a folder");
+            let bytes = serde_json::to_vec(&listed).expect("it writes");
+            fs::write(dir.path().join("arrangements.json"), bytes).expect("a file");
+            assert_eq!(
+                all(&arrangements(dir.path())),
+                std::slice::from_ref(&later),
+                "the later made isn't the one kept, wherever the file lists it and \
+                 whichever of the two is ended"
+            );
+        }
     }
 }
 
