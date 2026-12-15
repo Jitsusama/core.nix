@@ -10,3 +10,6 @@ run the script.
 - `repos-is-told-every-realms-owners.sh` reads the refresh's unit as
   home-manager writes it, for `repos-is-told-every-realms-owners`, and
   fails unless every realm's owners reach repos as one word.
+- `repos-is-told-the-declared-teams.sh` reads the refresh's unit, for
+  `repos-is-told-the-declared-teams`, and fails unless the declared teams
+  reach repos as one word.
