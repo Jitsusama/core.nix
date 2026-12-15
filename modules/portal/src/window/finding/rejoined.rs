@@ -54,7 +54,7 @@ use terminal_kit::layout::cut;
 
 use super::super::{Ended, Window, hears};
 use super::NAMED;
-use super::buffers::Looked;
+use super::buffers::{ESC, Looked};
 use crate::cell::Joined;
 use crate::cells::{self, Cell};
 use crate::modes::Mode;
@@ -438,7 +438,7 @@ impl<Out: Write> Window<Out> {
         let parts = [
             Some(SILENT),
             Some(opening.as_str()),
-            Some(self.esc()),
+            Some(ESC),
             Some(rest).filter(|rest| !rest.is_empty()),
             said["why"].as_str(),
         ];
@@ -452,8 +452,8 @@ impl<Out: Write> Window<Out> {
     /// Asks again, woken at `at`, for the buffer a held turn was
     /// opening, once its second has passed, and no more until that
     /// ask is answered. A turn whose buffer was asked or answered
-    /// for since is held no longer ([`Rejoins::lets_go`]), and one
-    /// he left by Escape has closed its window.
+    /// for since is held no longer ([`Rejoins::lets_go`]), nor is
+    /// one he left by Escape.
     fn asks_a_held_turn_again(&mut self, at: Instant) {
         let Some((cell, next)) = self.rejoins.stalled.take() else {
             return;

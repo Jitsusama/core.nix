@@ -266,7 +266,9 @@ impl<Out: Write> Window<Out> {
     /// nothing he'd find gone that he could see. A window that waits
     /// for its session stays: an update installs a newer portal and
     /// has sessions take up newer tools together, and the portal
-    /// begun in its place would join a session not yet there.
+    /// begun in its place would join a session not yet there. So
+    /// does one left on a session that ended, which the portal
+    /// begun in its place could not join, and would close on.
     pub(super) fn begins_again(&mut self, now: Instant) -> bool {
         if !self.focus.away(now) || !self.newer.stands() {
             return false;
@@ -277,7 +279,7 @@ impl<Out: Write> Window<Out> {
         let asked = self.opening.is_some() || self.buffers.wanted().is_some();
         let waits = self.rejoins.wakes().is_some();
         let coming = asked || waits || self.counts_on().is_some();
-        his && newest && !coming
+        his && newest && !coming && !self.rests_on_an_end()
     }
 
     /// Has a window that took another's place while he was away,

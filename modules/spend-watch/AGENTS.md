@@ -74,7 +74,16 @@ feed speaks.
   folder that is empty or stale is named all the same, and the names
   are the config's, which a reader must hold against its own name for
   a session's machine. A watch on hold, and an older one, leave the
-  key out. Spend is
+  key out. `logsReadAt` says when the last pass began whose read of
+  the logs passed over none, as an RFC 3339 instant by the wall's
+  clock: a session begun before it, on a machine `machinesRead`
+  names, that `sessionsOver` leaves unnamed had spent nothing by
+  then. A read that passes over a log leaves the last whole read's
+  instant standing, so it can be old and a reader weighs it against
+  its own clock. A log made in the moments before a pass, in a folder
+  the walks had settled, can wait a pass. The key is left out until a
+  read has been whole, by a watch on hold and by an older watch.
+  Spend is
   kept by the clock hour, so the last hour is this
   hour's whole and the part of the hour before that sixty minutes reach
   into, as though that hour were spent evenly, and is said as about. It

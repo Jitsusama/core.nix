@@ -52,10 +52,11 @@ fn rationed(line: &str, nth: usize) -> String {
     )
 }
 
-/// `over` as it is said where the hour's lines of `what` are spent.
+/// `over` as it is said, as a warning, where the hour's lines of `what`
+/// are spent.
 fn spent(over: &str, what: &str) -> String {
     format!(
-        "{over}, though the hour's 4 lines of {what} are spent, so more of it goes untold \
+        "<4>{over}, though the hour's 4 lines of {what} are spent, so more of it goes untold \
          until the oldest of them is an hour old"
     )
 }

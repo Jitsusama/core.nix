@@ -304,3 +304,39 @@ fn a_done_tv_change_is_served_at_once() {
         "the TV wasn't served in standby"
     );
 }
+
+/// The house page's made-up house (home-site/tests/house.json) holds its
+/// thermostat, its TV and its console away as net tells them: each read
+/// into net's own and told again is as written, so a field net doesn't
+/// serve, or says otherwise, fails here rather than on the page live.
+#[test]
+fn the_house_pages_made_up_devices_are_told_as_net_tells_them() {
+    let page: Value = serde_json::from_str(include_str!("../home-site/tests/house.json"))
+        .expect("the page's house reads");
+    let mut blocks = 0;
+    for device in page["devices"].as_array().expect("its devices") {
+        if let Some(said) = device.get("thermostat") {
+            let parsed: crate::model::Thermostat =
+                serde_json::from_value(said.clone()).expect("net reads the thermostat");
+            assert_eq!(&json!(parsed), said, "net tells the thermostat otherwise");
+            blocks += 1;
+        }
+        if let Some(said) = device.get("television") {
+            let parsed: Television =
+                serde_json::from_value(said.clone()).expect("net reads the TV");
+            assert_eq!(&json!(parsed), said, "net tells the TV otherwise");
+            blocks += 1;
+        }
+    }
+    assert_eq!(blocks, 2, "the page's house holds a thermostat and a TV");
+    for written in page["away"].as_array().expect("its consoles away") {
+        let parsed: crate::model::Offline =
+            serde_json::from_value(written.clone()).expect("net reads the console away");
+        let key = written["key"].as_str().expect("its key");
+        assert_eq!(
+            &record("away", key, &parsed),
+            written,
+            "net tells it otherwise"
+        );
+    }
+}

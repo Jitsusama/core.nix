@@ -32,6 +32,7 @@ use std::time::Instant;
 use terminal_kit::layout::cut;
 
 use super::NAMED;
+use super::buffers::ESC;
 use crate::cells::{self, Cell};
 use crate::door;
 use crate::window::{By, Window};
@@ -134,7 +135,7 @@ impl<Out: Write> Window<Out> {
             let words = format!("{cant} {address}; ask another window or open one");
             return Err(door::Refusal { code, words });
         }
-        self.modes.stand(&[&opening, ASKED, self.esc()]);
+        self.modes.stand(&[&opening, ASKED, ESC]);
         Ok(door::Came::Opening)
     }
 

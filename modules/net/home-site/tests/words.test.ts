@@ -128,3 +128,16 @@ it("names a device as the network page and net do, whatever console away shares 
   assert.equal(namedBy(alone, "#device=steam-deck")?.id, DECK);
   assert.equal(naming(alone, place(DECK, alone)), "'Steam Deck'");
 });
+
+// net keeps two consoles of one name as two (src/sources/eero_consoles.rs), so a house may hold
+// two away named alike, and one address mustn't name both.
+it("names two consoles away of one name each by its id, and neither by the name", () => {
+  const other = "mac:02:00:00:00:00:19";
+  const read = house(RECORDS, [...AWAY, { ...AWAY[0], key: `away:${other}`, id: other }]);
+  for (const id of [DECK, other]) {
+    assert.equal(fragmentOf(read, place(id, read)), id, `${id} took the name both hold`);
+    assert.equal(namedBy(read, `#device=${id}`)?.id, id, `${id}'s own address didn't land`);
+    assert.equal(naming(read, place(id, read)), id, `${id} was named by a word both answer`);
+  }
+  assert.equal(namedBy(read, "#device=steam-deck"), undefined, "the name both hold landed");
+});

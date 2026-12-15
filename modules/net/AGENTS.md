@@ -513,8 +513,11 @@ The house has a page of its own, [`home-site/`][home-site], served at
 `/home/` beside the network page and fed by the same `/feed/net`: each
 thermostat and TV drawn as itself, opened in place to its controls, each
 value showing the `home devices` line that sets it, which a press
-copies, and each game console on or away, from the record's consoles and
-its `away` records, with no control of its own. It changes nothing
+copies, and each game console on or away, on from the device records whose
+roles say `game-console` and away from the `away` records served of the
+record's `offline`, on a watch of their own, with no control of its own. Of
+one away the feed passes only its id, name and when it was last on. It
+changes nothing
 itself, and names each device in a line by the
 word net's finder takes back to it, as `home devices` does.
 

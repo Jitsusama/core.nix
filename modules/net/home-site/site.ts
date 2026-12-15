@@ -17,8 +17,8 @@ import { pointed, pressed } from "../../local-sites/kit/pressed.ts";
 import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { said, tell } from "../../local-sites/kit/status.ts";
 import { minus, Walk } from "../../local-sites/kit/walk.ts";
-import { outline, UNTOLD } from "./draw.ts";
-import { Away, Heard } from "./heard.ts";
+import { opens, outline, UNTOLD, unlinedSaid } from "./draw.ts";
+import { Away, Heard, Kept } from "./heard.ts";
 import { type House, houseOf } from "./model.ts";
 import { agesAgain, element, write } from "./page.ts";
 import { fragmentOf } from "./words.ts";
@@ -44,6 +44,8 @@ let walks = 0;
 const heard = new Heard();
 // How the watch of the consoles away stands, and what it couldn't read.
 const away = new Away();
+// The row the cursor goes back to once a device kept open is drawn again.
+const kept = new Kept();
 
 /**
  * Whether what is open is kept though its row isn't drawn. It is while the house holds no
@@ -139,17 +141,24 @@ function land(): boolean {
   }
   landing = "";
   if (device !== undefined && house.places.some((each) => each.id === device.id)) {
-    walk.path = [device.id];
+    walk.path = holdsNothing(device.id) ? [] : [device.id];
     walk.putOn(device.id);
     return true;
   }
   return false;
 }
 
-/** Draws the house again, the window moving only to a device the address opened. */
+/**
+ * Draws the house again, the window moving only to a device the address opened, and the cursor
+ * back to a device kept open once its row is drawn again.
+ */
 function draw(): void {
   const landed = land();
+  const [open] = walk.path;
+  const drawn = house?.places.some((each) => each.id === open) ?? false;
+  kept.keep(walk, open !== undefined && !drawn && hides());
   walk.redraw({ arriving: false, scroll: landed });
+  kept.settled(walk);
 }
 
 // ---- Pressing a row. ----
@@ -204,19 +213,23 @@ function press(id: string): void {
     copy(line);
   } else if (row?.classList.contains("value") === true) {
     sayDone(unlinedSaid(row.classList));
+  } else if (holdsNothing(id)) {
+    walk.putOn(id);
+    walk.mark({ arriving: false, scroll: false });
   } else {
     walk.toggle(id);
   }
 }
 
-/** What a press on a value with no line says, by why it has none. */
-function unlinedSaid(classes: DOMTokenList): string {
-  if (classes.contains("unnamed")) {
-    return "Net can't name that app in a line, as its id isn't one net takes.";
-  }
-  return classes.contains("chosen")
-    ? "It stands there already."
-    : "No line is sure to reach that now.";
+/**
+ * Whether `id` is a device that holds nothing to open, a console away never seen on, which a
+ * press or an address only puts the cursor on: opening it would shut what is open for nothing.
+ */
+function holdsNothing(id: string): boolean {
+  const place = house?.places.find((each) => each.id === id);
+  return (
+    house !== undefined && place !== undefined && !opens(house, place, Date.now() / MILLISECONDS)
+  );
 }
 
 /**
