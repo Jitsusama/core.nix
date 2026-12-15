@@ -2709,7 +2709,11 @@ to a share of its host does, which its `cpu`'s `cores` then says;
 `sessions_at_most`, how many sessions it holds at most, live (busy or
 idle) and placed there unshown counted alike, where its room would run
 short before its pressure showed it, as a small virtual machine with one
-worker home does; and
+worker home does;
+`lends_with_sessions`, the share of its cores it lends to runs while
+it holds sessions, a number from 0, none of them, to 1, all of them,
+read as no share in any other shape, which spoils nothing else
+declared, and a machine that says none lends all; and
 `agents`, by realm, the command an agent session starts with there, such
 as `{"personal": "pi-claude"}`, of which a realm hears only its own; and
 `leaves_at`, the time it leaves the realm, as a machine lent for a while
@@ -3430,7 +3434,14 @@ placing, as a start placed is counted; or after five minutes at most.
 Counted are the most cores the run needs, else the most it prefers
 that its machine was read to have free, so a run sent where the cores
 it prefers weren't counts none. Two runs placed on one machine at one
-instant are forgotten together, as either ends. The GiB of memory a
+instant are forgotten together, as either ends. Where a machine
+declares the share of its cores it lends to runs while it holds
+sessions (`lends_with_sessions`), the rest of its cores, the share
+rounded down, are read as taken too while a session runs there, where
+a run that names cores is sent first and counted. That only ranks the
+machine: a run that needs cores is never refused for them. A session
+parked there is not counted, so a machine whose sessions are all
+parked is ranked as lending all. The GiB of memory a
 run names are counted against its machine the same way and for as
 long (the `memory` of its `loads`), by the same rule: the most it
 needs, else the most it prefers that its machine was read to have
