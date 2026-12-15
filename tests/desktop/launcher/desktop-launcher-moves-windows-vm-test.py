@@ -1,7 +1,8 @@
 """The desktop test's launcher moves windows area.
 
 Here the launcher opens kitty, lists its repositories and machines, goes to one of its tabs,
-finds, frames and moves windows, goes back by Super+Tab, and shows each layer's shortcuts.
+finds, frames and moves windows, goes back by Super+Tab, shows each layer's shortcuts, and
+raises a cell's own window from its landing in Agents.
 
 tests/desktop/desktop.nix runs this through pytest inside the driver (tests/lib/vm_pytest.py), and
 its opening comment says what the test proves. Every test asks for the desktop, started once a run
@@ -20,6 +21,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 from desktop_session import (
     LAUNCHER_OPEN,
+    PI_WINDOW,
     STARTING,
     drawn_at,
     laid_out,
@@ -1212,6 +1214,45 @@ def test_what_is_picked_inside_a_programs_page_is_learned_there(desktop: Desktop
     found = kittys_new()
     assert found[:2] == ["New Window Below", "New Window"], found
     desktop.close_launcher()
+
+
+def test_go_to_the_session_under_a_landing_raises_its_cells_own_window(desktop: Desktop) -> None:
+    """Go To the Session, under a landing in Landed, raises its cell's own window and closes."""
+    # Landed lists the act only where the cell that landed has a window to go to (Agents.qml's
+    # windowedOf), which no check outside a machine gives a cell, so only here is it pressed:
+    # a landing's other acts are pressed on niri. The landing names no link, so nothing else
+    # leads its step, and it landed a minute ago, so Landed lists it among today's.
+    landed = "Moor the Skiff at the Quay"
+    at = (dt.datetime.now(dt.UTC) - dt.timedelta(minutes=1)).isoformat()
+    told = {"session": "01a1face-test", "addresses": ["TESTQA"], "state": "listening"}
+    desktop.pi_session()
+    try:
+        desktop.presence_says(
+            {**told, "landings": [{"at": at, "ref": "core.nix#2150", "what": landed}]}
+        )
+        # He is in another window, so the cell's is raised by the press and by nothing else.
+        other = desktop.window_titled("Elsewhere")["id"]
+        desktop.as_account(f"niri msg action focus-window --id {other}")
+        desktop.in_agents()
+        desktop.down_to("Landed")
+        desktop.step_in()
+        desktop.launcher_until(lambda shown: landed in shown["rows"])
+        desktop.down_to(landed)
+        desktop.follow()
+        desktop.launcher_until(lambda shown: "Go To the Session" in shown["rows"])
+        desktop.down_to("Go To the Session")
+        desktop.machine.send_key("ret")
+        desktop.launcher_until(lambda shown: not shown["open"])
+        retry(
+            lambda _: (
+                json.loads(desktop.as_account("niri msg --json focused-window"))["title"]
+                == PI_WINDOW
+            ),
+            timeout=dt.timedelta(seconds=30),
+        )
+    finally:
+        # The cell's record as every other test finds it, with no landing.
+        desktop.pi_session()
 
 
 # A binding that throws or assigns the wrong type only warns, and
