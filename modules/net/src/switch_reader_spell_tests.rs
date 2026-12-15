@@ -1,7 +1,7 @@
 //! The tests of the silence the switch's reader keeps: since when, how
 //! long of it the reader heard, and the one line the journal is told once
-//! that's long, replayed round by round, across sleeps, and through a real
-//! file across restarts.
+//! that's long, replayed round by round, across sleeps and trips away, and
+//! through a real file across restarts.
 
 use std::path::PathBuf;
 
@@ -39,13 +39,13 @@ fn minutely(from: u64, until: u64, made: impl Fn(u64) -> Report) -> Vec<Report> 
     (from..=until).step_by(60).map(made).collect()
 }
 
-/// The spell after each of `rounds` in turn, from `spell`, and every line
-/// the journal was told on the way.
+/// The spell after each of `rounds` in turn, from `spell`, all made at
+/// home, and every line the journal was told on the way.
 fn replayed(spell: Spell, rounds: &[Report]) -> (Spell, Vec<String>) {
     rounds
         .iter()
         .fold((spell, Vec::new()), |(spell, mut told), said| {
-            let (spell, line) = spell.after(said);
+            let (spell, line) = spell.after(said, true);
             told.extend(line);
             (spell, told)
         })
@@ -209,11 +209,114 @@ fn sittings_with_sleeps_between_are_told_once_their_rounds_make_an_hour() {
             minutely(from, from + 14 * 60, |at| round(Unreachable, at))
         })
         .collect();
-    let (spell, told) = replayed(Spell::default(), &sittings);
+    let (spell, told) =
+        sittings
+            .iter()
+            .fold((Spell::default(), Vec::new()), |(spell, mut told), said| {
+                let (spell, line) = spell.after(said, true);
+                told.extend(line.map(|_| said.read_at));
+                (spell, told)
+            });
+    // Each sitting hears fourteen minutes, so four of them and four minutes
+    // of the fifth make the hour.
     assert_eq!(
-        (spell.since, told.len()),
-        (Some(0), 1),
-        "sittings of fourteen minutes heard, slept between, weren't told once: {told:?}"
+        (spell.since, told),
+        (Some(0), vec![4 * 2 * HOUR + 4 * 60]),
+        "sittings of fourteen minutes heard, slept between, weren't told once, at their hour"
+    );
+}
+
+#[test]
+fn rounds_away_neither_add_to_the_count_nor_end_it() {
+    use SourceState::Unreachable;
+    let mut spelled = Spelled::read(None);
+    for at in (0..=20 * 60).step_by(60) {
+        taken(&mut spelled, Unreachable, at);
+    }
+    // Two hours awake away, its pages unanswered there as anywhere, and a
+    // box at its address on that network now and then.
+    let left = 21 * 60;
+    for at in (left..=left + 2 * HOUR).step_by(60) {
+        let mut said = if at % 600 == 0 {
+            stranger(at)
+        } else {
+            round(Unreachable, at)
+        };
+        let told = spelled.after(&mut said, false);
+        assert!(
+            said.silent_for.is_none() && told.is_empty(),
+            "a round away gave a count, or was told: {told:?}"
+        );
+    }
+    let home = left + 2 * HOUR + 60;
+    let (said, _) = taken(&mut spelled, Unreachable, home);
+    assert_eq!(
+        said.silent_for,
+        Some(20 * 60),
+        "rounds away were counted as heard, or ended the count"
+    );
+    assert_eq!(
+        switch::unanswered(Some(&said), true, &[], home + 30),
+        None,
+        "the first failed round home said rounds heard away as an hour's silence"
+    );
+    let told: Vec<u64> = (1..=45)
+        .filter(|minute| {
+            !taken(&mut spelled, Unreachable, home + minute * 60)
+                .1
+                .is_empty()
+        })
+        .collect();
+    assert_eq!(
+        told,
+        vec![40],
+        "the hour wasn't told once rounds at home made it"
+    );
+}
+
+#[test]
+fn a_round_made_as_the_network_comes_up_at_home_gives_net_no_count() {
+    use SourceState::Unreachable;
+    let mut spelled = Spelled::read(None);
+    for at in (0..=HOUR + 60).step_by(60) {
+        taken(&mut spelled, Unreachable, at);
+    }
+    let woke = 9 * HOUR;
+    let mut first = round(Unreachable, woke);
+    spelled.after(&mut first, false);
+    assert_eq!(
+        switch::unanswered(Some(&first), true, &[], woke + 30),
+        None,
+        "a round made before the network was up was said as the switch's silence"
+    );
+    // An hour heard at home, and its pages still unanswered there: the
+    // concern is as true as before the sleep.
+    let (home, _) = taken(&mut spelled, Unreachable, woke + 60);
+    assert!(
+        switch::unanswered(Some(&home), true, &[], woke + 90).is_some(),
+        "an hour heard at home went unsaid after a sleep"
+    );
+}
+
+#[test]
+fn a_change_of_state_ends_the_count_and_lets_the_next_silence_be_told() {
+    use SourceState::{SignedOut, Unreachable};
+    let mut rounds = minutely(0, HOUR, |at| round(Unreachable, at));
+    rounds.push(round(SignedOut, HOUR + 60));
+    let (spell, told) = replayed(Spell::default(), &rounds);
+    assert_eq!(
+        (spell.silent_for, spell.told, told.len()),
+        (0, false, 1),
+        "signing out left the count or its telling standing: {told:?}"
+    );
+    let (spell, told) = replayed(
+        spell,
+        &minutely(HOUR + 120, 2 * HOUR + 120, |at| round(Unreachable, at)),
+    );
+    assert_eq!(
+        (spell.silent_for, told.len()),
+        (HOUR, 1),
+        "a second silence after signing out wasn't counted from its start and told once"
     );
 }
 
@@ -255,20 +358,37 @@ fn one_round_of_a_stranger_neither_adds_nor_ends_the_count() {
         50 * 60,
         "a stranger's round was counted, or ended the count"
     );
-    let (spell, _) = replayed(
-        spell,
-        &minutely(51 * 60 + GAP + 60, 52 * 60 + GAP + 60, stranger),
-    );
+    let (back, _) = replayed(spell, &[round(Unreachable, 52 * 60)]);
     assert_eq!(
-        spell.silent_for, 0,
-        "a stranger there past a gap left the count standing"
+        back.silent_for,
+        50 * 60,
+        "the minutes a stranger stood were counted as the switch's silence"
+    );
+    let standing: Vec<(u64, u64)> = minutely(52 * 60, 57 * 60, stranger)
+        .iter()
+        .scan(spell, |spell, said| {
+            *spell = spell.after(said, true).0;
+            Some((said.read_at / 60, spell.silent_for))
+        })
+        .collect();
+    assert_eq!(
+        standing,
+        vec![
+            (52, 3000),
+            (53, 3000),
+            (54, 3000),
+            (55, 3000),
+            (56, 0),
+            (57, 0)
+        ],
+        "a stranger standing didn't end the count once five minutes past the last silent round"
     );
 }
 
 #[test]
 fn an_answer_hours_before_a_silence_isnt_said_from_ahead_of_the_clock() {
-    let (spell, _) = Spell::default().after(&round(SourceState::Answering, 5 * HOUR));
-    let (spell, _) = spell.after(&round(SourceState::Unreachable, HOUR));
+    let (spell, _) = Spell::default().after(&round(SourceState::Answering, 5 * HOUR), true);
+    let (spell, _) = spell.after(&round(SourceState::Unreachable, HOUR), true);
     assert_eq!(
         spell.answered_at, None,
         "an answer dated ahead of the clock was kept"
@@ -277,12 +397,17 @@ fn an_answer_hours_before_a_silence_isnt_said_from_ahead_of_the_clock() {
 
 #[test]
 fn a_silence_kept_from_ahead_of_the_clock_begins_anew() {
-    let (spell, _) = Spell::default().after(&round(SourceState::Unreachable, 5 * HOUR));
-    let (spell, told) = spell.after(&round(SourceState::Unreachable, HOUR));
+    let (spell, _) = replayed(
+        Spell::default(),
+        &minutely(5 * HOUR - 20 * 60, 5 * HOUR, |at| {
+            round(SourceState::Unreachable, at)
+        }),
+    );
+    let (spell, told) = spell.after(&round(SourceState::Unreachable, HOUR), true);
     assert_eq!(
-        spell.since,
-        Some(HOUR),
-        "a silence dated ahead of the clock was kept"
+        (spell.since, spell.silent_for),
+        (Some(HOUR), 20 * 60),
+        "a silence dated ahead of the clock was kept, or its count wasn't paused"
     );
     assert!(
         told.is_none(),
@@ -292,8 +417,8 @@ fn a_silence_kept_from_ahead_of_the_clock_begins_anew() {
 
 #[test]
 fn an_answering_round_says_no_silence() {
-    let (spell, _) = Spell::default().after(&round(SourceState::Unreachable, 10));
-    let (spell, told) = spell.after(&round(SourceState::Answering, 70));
+    let (spell, _) = Spell::default().after(&round(SourceState::Unreachable, 10), true);
+    let (spell, told) = spell.after(&round(SourceState::Answering, 70), true);
     assert_eq!(
         spell,
         Spell {
@@ -306,6 +431,69 @@ fn an_answering_round_says_no_silence() {
         told.is_none(),
         "an answer was journalled as a silence: {told:?}"
     );
+}
+
+/// The kernel's routes on a machine at home, on the switch's network, as
+/// a little-endian machine lists them: its own network reached directly,
+/// and the rest through the gateway at 10.0.0.1.
+const HOME_ROUTES: &str =
+    "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT
+wlan0\t00000000\t0100000A\t0003\t0\t0\t600\t00000000\t0\t0\t0
+wlan0\t0000000A\t00000000\t0001\t0\t0\t600\t00FFFFFF\t0\t0\t0
+";
+
+/// The same away, on a network of 10.9.8.0, through its gateway at
+/// 10.9.8.1.
+const AWAY_ROUTES: &str =
+    "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT
+wlan0\t00000000\t0108090A\t0003\t0\t0\t600\t00000000\t0\t0\t0
+wlan0\t0008090A\t00000000\t0001\t0\t0\t600\t00FFFFFF\t0\t0\t0
+";
+
+#[test]
+fn a_round_is_at_home_where_the_kernel_reaches_the_switch_with_no_gateway_between() {
+    let header = HOME_ROUTES.lines().next().expect("a header");
+    let host_through_a_gateway =
+        format!("{HOME_ROUTES}wg0\t1E00000A\t0100000A\t0007\t0\t0\t0\tFFFFFFFF\t0\t0\t0\n");
+    let down = HOME_ROUTES.replace("\t0001\t", "\t0000\t");
+    let cheaper_through_a_gateway =
+        format!("{HOME_ROUTES}eth0\t0000000A\t0100000A\t0003\t0\t0\t100\t00FFFFFF\t0\t0\t0\n");
+    for (case, table, address, home) in [
+        ("on its own network", HOME_ROUTES, "10.0.0.30", true),
+        ("read with a port", HOME_ROUTES, "10.0.0.30:8080", true),
+        ("away on another", AWAY_ROUTES, "10.0.0.30", false),
+        ("with no network at all", header, "10.0.0.30", false),
+        (
+            "where a narrower route goes through a gateway",
+            host_through_a_gateway.as_str(),
+            "10.0.0.30",
+            false,
+        ),
+        (
+            "where its own network's route is down",
+            down.as_str(),
+            "10.0.0.30",
+            false,
+        ),
+        (
+            "where a cheaper route as wide goes through a gateway",
+            cheaper_through_a_gateway.as_str(),
+            "10.0.0.30",
+            false,
+        ),
+        (
+            "read by a name, which tells nothing",
+            AWAY_ROUTES,
+            "switch.home",
+            true,
+        ),
+    ] {
+        assert_eq!(
+            on_link(table, address),
+            home,
+            "a round {case} wasn't told as made at home, or away, as it is"
+        );
+    }
 }
 
 #[test]
@@ -356,11 +544,11 @@ fn restarted(path: &std::path::Path) -> Spelled {
     Spelled::read(Some(Record::named(path.to_path_buf(), "it", "saying it")))
 }
 
-/// The reader's report after `spelled` takes a round at `read_at` that
-/// found the switch `state`, and what the journal was told.
+/// The reader's report after `spelled` takes a round at home at `read_at`
+/// that found the switch `state`, and what the journal was told.
 fn taken(spelled: &mut Spelled, state: SourceState, read_at: u64) -> (Report, Vec<String>) {
     let mut said = round(state, read_at);
-    let told = spelled.after(&mut said);
+    let told = spelled.after(&mut said, true);
     (said, told)
 }
 
@@ -404,7 +592,7 @@ fn a_restart_goes_on_with_the_silence_and_the_last_answer_within_the_hour() {
 }
 
 #[test]
-fn a_restart_goes_on_with_the_count_kept_a_minute_or_a_day_on() {
+fn a_restart_goes_on_with_all_the_count_a_minute_on_and_pauses_it_a_day_on() {
     use SourceState::Unreachable;
     let kept = file("gap");
     let path: PathBuf = kept.file().to_path_buf();
@@ -412,14 +600,55 @@ fn a_restart_goes_on_with_the_count_kept_a_minute_or_a_day_on() {
     for at in (0..=20 * 60).step_by(60) {
         taken(&mut spelled, Unreachable, at);
     }
-    for (case, at) in [("a minute", 21 * 60 + 7), ("a day", 21 * 60 + 24 * HOUR)] {
+    for (case, at, count) in [
+        ("a minute", 21 * 60 + 7, 21 * 60 + 7),
+        ("a day", 21 * 60 + 24 * HOUR, 20 * 60),
+    ] {
         let (said, _) = taken(&mut restarted(&path), Unreachable, at);
         assert_eq!(
             (said.since, said.silent_for),
-            (Some(0), Some(15 * 60)),
+            (Some(0), Some(count)),
             "a restart {case} on lost the silence or its count, or counted the time between"
         );
     }
+}
+
+#[test]
+fn a_reader_restarted_every_ten_minutes_tells_an_hour_of_its_rounds() {
+    use SourceState::Unreachable;
+    let path: PathBuf = file("often").file().to_path_buf();
+    let mut spelled = restarted(&path);
+    let mut told = Vec::new();
+    for minute in 0..=70 {
+        if minute > 0 && minute % 10 == 0 {
+            spelled = restarted(&path);
+        }
+        if !taken(&mut spelled, Unreachable, minute * 60).1.is_empty() {
+            told.push(minute);
+        }
+    }
+    assert_eq!(
+        told,
+        vec![60],
+        "a reader restarted often lost its count between runs"
+    );
+}
+
+#[test]
+fn a_signed_out_switch_writes_its_spell_once() {
+    let kept = file("signed-out");
+    let path: PathBuf = kept.file().to_path_buf();
+    let mut spelled = Spelled::read(Some(kept));
+    taken(&mut spelled, SourceState::SignedOut, 0);
+    let first = fs::read_to_string(&path).expect("a first round was written down");
+    for at in (60..=20 * 60).step_by(60) {
+        taken(&mut spelled, SourceState::SignedOut, at);
+    }
+    assert_eq!(
+        fs::read_to_string(&path).expect("the file is there"),
+        first,
+        "a switch signed out, whose spell doesn't move, was written down again"
+    );
 }
 
 #[test]
@@ -429,7 +658,10 @@ fn a_reader_rolled_out_over_one_that_counted_nothing_counts_anew_and_tells_no_mo
     let path: PathBuf = kept.file().to_path_buf();
     fs::write(
         &path,
-        r#"{"answered_at":100,"state":"unreachable","since":160,"told":true}"#,
+        concat!(
+            r#"{"answered_at":100,"state":"unreachable","quiet":true,"#,
+            r#""since":160,"round_at":10740,"told":true}"#
+        ),
     )
     .expect("a spell as the reader before kept it");
     let mut spelled = restarted(&path);
