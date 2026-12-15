@@ -91,7 +91,7 @@ pub fn drawer(spoken: &Spoken, record: &Value) -> Option<Value> {
     };
     let facts = [
         fact("agents:folder", &cwd)?,
-        fact("agents:start-folder", &quest)?,
+        fact("agents:starts-in", &quest)?,
     ];
     Some(json!({"facts": facts}))
 }
@@ -150,7 +150,7 @@ mod tests {
             (
                 &json!({"facts": [
                     {"name": "Folder", "said": "~/trees/moorings is gone"},
-                    {"name": "Start Folder", "said": "~/moorings is gone"},
+                    {"name": "Starts In", "said": "~/moorings is gone"},
                 ]}),
                 &json!([]),
                 &json!("~/trees/moorings is gone")
@@ -250,7 +250,7 @@ mod tests {
             made["drawer"]["facts"],
             json!([
                 {"name": "Folder", "said": "~/trees/moorings is gone"},
-                {"name": "Start Folder", "said": "~/moorings is gone"},
+                {"name": "Starts In", "said": "~/moorings is gone"},
             ]),
             "and its drawer says both gone, the start folder from its home too"
         );

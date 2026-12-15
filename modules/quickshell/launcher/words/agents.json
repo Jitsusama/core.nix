@@ -913,7 +913,7 @@
     { "id": "agents:talks-with", "in": "agents", "name": "Talks With" },
     { "id": "agents:started-by", "in": "agents", "name": "Started By" },
     { "id": "agents:folder", "in": "agents", "name": "Folder" },
-    { "id": "agents:start-folder", "in": "agents", "name": "Start Folder" },
+    { "id": "agents:starts-in", "in": "agents", "name": "Starts In" },
     { "id": "agents:name", "in": "agents", "name": "Name" },
     { "id": "agents:shape", "in": "agents", "name": "Shape" },
     {

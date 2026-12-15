@@ -1059,9 +1059,9 @@
       "name": "Folder"
     },
     {
-      "id": "agents:start-folder",
+      "id": "agents:starts-in",
       "in": "agents",
-      "name": "Start Folder"
+      "name": "Starts In"
     },
     {
       "command": "answer",

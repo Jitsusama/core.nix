@@ -857,7 +857,7 @@ with nowhere to start, which the shell gives no act of its own, names
 only the folder it ran in on its row. Where its quest named a start
 folder, another than that one, and it is gone too, the row serves a
 `drawer` of its own, in the row and with no act for it: two facts,
-Folder and Start Folder (`agents:folder`, `agents:start-folder`),
+Folder and Starts In (`agents:folder`, `agents:starts-in`),
 each saying its folder gone from home ("~/x is gone"), so which to
 put back is read where the cursor rests. Any other closed row has no
 drawer, which would say the row over again.
