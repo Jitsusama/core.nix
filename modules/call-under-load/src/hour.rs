@@ -19,6 +19,8 @@ const LAUNCHER: &str = "XY9H5C";
 /// How long the launcher takes until it's on screen, and until it can be
 /// used: its list drawn and its keys taken, the time his hands feel.
 const ON_SCREEN: &str = "launcher open ms p99";
+/// The most an opening may take until it is on screen, in ms.
+const SHOWN_WITHIN: f64 = 50.0;
 const USABLE: &str = "launcher usable ms p99";
 /// How many of the lines journalctl gave as an opening's the hour could
 /// take no time from, held to none: a count of the reader's own misses,
@@ -242,6 +244,9 @@ fn launcher(read: &Opened) -> [Measure; 4] {
             crate::launcher::LONGEST / 1000.0
         ));
     }
+    // Past the bar, the slowest is named, so its owner needn't look.
+    let slowest = read.slowest.as_ref().filter(|one| one.shown > SHOWN_WITHIN);
+    shown.extend(slowest.map(crate::launcher::slowest::Slowest::said));
     shown.extend(viewers_shown(read));
     shown.extend(frames_said(read));
     let shown = noted(shown);
@@ -254,7 +259,7 @@ fn launcher(read: &Opened) -> [Measure; 4] {
     [
         of(
             LAUNCHER,
-            measure(ON_SCREEN, p99(&on_screen), 50.0, true, shown),
+            measure(ON_SCREEN, p99(&on_screen), SHOWN_WITHIN, true, shown),
         ),
         of(
             LAUNCHER,
@@ -786,3 +791,7 @@ mod slow_tests;
 #[cfg(test)]
 #[path = "hour_viewer_tests.rs"]
 mod viewer_tests;
+
+#[cfg(test)]
+#[path = "hour_slowest_tests.rs"]
+mod slowest_tests;

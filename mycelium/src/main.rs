@@ -11359,9 +11359,9 @@ const HOLD_UNREAD: &str = "mycelium: the hold this runs in wasn't read of its no
 /// of the hold it runs in, asked of its node at `worker`
 /// (`{"HeldOwn": {}}`), since the folder of holds there is the node's
 /// alone, and after it each hold the session's own account holds in
-/// `realm`, as [`hold::listed::told`] lists them; or `only` that id's. A node that
-/// doesn't answer the ask, as one from before it, is said, and what
-/// the account holds itself is listed as it was. An id the account
+/// `realm`, as [`hold::listed::told_after`] lists them; or `only` that id's. A node that
+/// doesn't answer the ask, as one from before it, is said, and what the
+/// account holds itself is listed, or refused where it holds none. An id the account
 /// held that has ended says how it ended, as anywhere ([`not_held`]):
 /// only one of which nothing is kept here is said to be another's to
 /// read.
@@ -11372,7 +11372,7 @@ fn held_on_worker(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<
         .ok();
     let Some(id) = only else {
         own.iter().try_for_each(print_line)?;
-        return hold::listed::told(realm, &dir, Exit::Refused.code());
+        return hold::listed::told_after(realm, &dir, Exit::Refused.code(), own.is_some());
     };
     if let Some(own) = own.as_ref().filter(|own| own.id == id) {
         return print_line(own).map(|()| ExitCode::SUCCESS);

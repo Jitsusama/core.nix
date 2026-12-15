@@ -424,6 +424,25 @@
 # summed up by nothing, which only a daemon started again beside the
 # calls it wrote shows, its stand-in model and notices with it: VM
 # tests' lines rose by 39, and what is held by as many, to 49230.
+# Root making the call summarizer's room for an account that asks at a
+# socket is proven by no smaller test: who may connect, the tree's root
+# giving cache from its active list while a floored group's stays, a
+# round's rest, one making at a time, a flood of connections and the
+# asking ending with its caller are a kernel's cgroups, a socket's unit
+# and two accounts together: VM tests' lines rose by 248, and what is
+# held by as many, to 49478.
+# Which of two models' programs the daemon starts for a call, and that
+# it waits where both end short of memory, shows only with a daemon
+# running and programs to start, so the calls it owes a summary have a
+# test of their own, with no call held, that takes the case above too:
+# VM tests' lines rose by 119, and what is held by as many, to 49597.
+# A round of asks the larger model spent was followed by another for
+# the next call, and the smaller's own program ran in no test: a fifth
+# call, a stand-in that ends as either shortage does and says the cache
+# it was given show both: VM tests' lines rose by 45, to 49642. That
+# the smaller's program is told of no room root makes, the larger's by
+# its size, shows there too, and that a call waiting out a rest is
+# summed up once: by 9 more, to 49651.
 # On 15 December a node keeping a rolled session's senses gave each cell
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
@@ -444,7 +463,7 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49230;
+    vm-test-lines = 49651;
   };
   setOn = {
     duplicated-lines = "2026-12-15";

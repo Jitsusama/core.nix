@@ -5,7 +5,8 @@
 //! "app" }`, by its id.
 //! The device is found in the house the daemon serves now, and the act
 //! made as `home devices NAME ...` makes it: a thermostat's change through
-//! its `HomeKit` pairing, and a TV's by running that very line, so a row
+//! its `HomeKit` pairing, and a TV's by running that very line, or for
+//! its power that line's own step, whose answer the row reads, so a row
 //! does what the command does, word for word. The daemon answers each on
 //! a thread of its own, since a `HomeKit` write can wait seconds a step and
 //! a TV's wake fifteen, and takes one act of a device at a time, each
@@ -21,7 +22,7 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use daemon_serve::serve::Peered;
 use serde_json::{Value, json};
-use terminal_kit::{Environment, Exit, Failure};
+use terminal_kit::{Context, Environment, Exit, Failure};
 
 use super::{POWER, told};
 use crate::homekit;
@@ -29,6 +30,7 @@ use crate::homekit::heard::Reading;
 use crate::model::{Device, Network, ScreenApp, Television};
 use crate::serve::{Mend, Served};
 use crate::television::apps::plain_id;
+use crate::television::power::{self, Set};
 
 /// What a row's act asks by, the daemon's own ask.
 pub const ASK: &str = "home";
@@ -86,14 +88,35 @@ pub fn peered(served: Weak<Served>) -> Peered {
     })
 }
 
-/// One lock a device, so its acts are made one at a time.
-#[derive(Default)]
-struct Acting(Mutex<BTreeMap<String, Arc<Mutex<()>>>>);
+/// What sets a TV's power: the power line's step, or, in a case, a
+/// stand-in that reaches no TV.
+type Powering = Box<dyn Fn(&Network, &Device, &str) -> Result<Set, Refusal> + Send + Sync>;
+
+/// One lock a device, so its acts are made one at a time, and what sets
+/// a TV's power.
+struct Acting {
+    locks: Mutex<BTreeMap<String, Arc<Mutex<()>>>>,
+    power: Powering,
+}
+
+impl Default for Acting {
+    fn default() -> Self {
+        Self::powering(Box::new(ran_power))
+    }
+}
 
 impl Acting {
+    /// Acts whose TV's power `power` sets.
+    fn powering(power: Powering) -> Self {
+        Self {
+            locks: Mutex::default(),
+            power,
+        }
+    }
+
     /// The lock acts of `device` are made under.
     fn of(&self, device: &str) -> Arc<Mutex<()>> {
-        let mut locks = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut locks = self.locks.lock().unwrap_or_else(PoisonError::into_inner);
         Arc::clone(locks.entry(device.to_owned()).or_default())
     }
 }
@@ -158,8 +181,9 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
     let _turn = lock
         .as_deref()
         .map(|turn| turn.lock().unwrap_or_else(PoisonError::into_inner));
-    // Read under the turn, so an act decides on what the one before it
-    // left: a second standby finds the TV in standby and presses nothing.
+    // Read under the turn, so an act starts from what the one before it
+    // left. A TV's power is decided by the TV, asked now; this only
+    // finds it.
     let network = held_house(served)?;
     match act {
         Asked::Set {
@@ -168,8 +192,8 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
             to,
         } => {
             let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
-            if powered(television, to)? {
-                mended(served, television, |said| set_to(said, to));
+            if let Some(heard) = powered(to, || (acting.power)(&network, television, to))? {
+                mended(served, television, |said| set_to(said, to, heard));
             }
             Ok(())
         }
@@ -210,20 +234,21 @@ fn held_house(served: &Served) -> Result<Network, Refusal> {
         .ok_or_else(|| ("no-record", "net hasn't read the house yet".to_owned()))
 }
 
-/// A TV's figures once its power was set to `to` and it answered the act,
-/// so it's said to answer, as the launcher drew its row: one woken from a
-/// standby it doesn't answer in, left not answering, would serve no power.
-fn set_to(said: &mut Television, to: &str) {
+/// A TV's figures once its power was set to `to`. One `heard` taking it
+/// is said to answer, as the launcher drew its row: one woken from a
+/// standby it doesn't answer in, left not answering, would serve no
+/// power. One not heard, sent a wake with no address to hear it at,
+/// keeps what the round said, so its row claims no answer nobody heard.
+fn set_to(said: &mut Television, to: &str, heard: bool) {
     said.power = Some(if to == "on" { "on" } else { "standby" }.to_owned());
-    said.answering = true;
+    said.answering |= heard;
 }
 
-/// Serves `television` as `change` leaves its figures, where it has them.
+/// Serves `television` as `change` leaves its figures as served when the
+/// act ends, not as the act found them: a round served while it ran
+/// keeps what it read.
 fn mended(served: &Served, television: &Device, change: impl FnOnce(&mut Television)) {
-    if let Some(mut said) = television.television.clone() {
-        change(&mut said);
-        served.mended(&television.id, Mend::Television(said));
-    }
+    served.mended(&television.id, Mend::Television(Box::new(change)));
 }
 
 /// A TV's figures once `app` was opened, on its screen now, or closed,
@@ -255,41 +280,79 @@ fn found<'a>(
         .ok_or_else(|| ("no-device", format!("net knows no {kind} {id}")))
 }
 
-/// Turns the TV on with its wake, or to standby with its power key, which
-/// turns it either way, so it's pressed only while the TV says it's on: one
-/// in standby already is left as it is. Whether anything was sent.
-fn powered(television: &Device, to: &str) -> Result<bool, Refusal> {
-    let on = television
-        .television
-        .as_ref()
-        .is_some_and(|said| said.answering && said.power.as_deref() == Some("on"));
-    match to {
-        "on" => ran(&["devices", &television.id, "wake"]).map(|()| true),
-        "standby" if on => ran(&["devices", &television.id, "press", "power"]).map(|()| true),
-        "standby" => Ok(false),
-        _ => Err((
+/// Sets the TV's power to `to` by `power`, the step `home devices NAME
+/// power` takes, which asks the TV now, under a turn of its own, before
+/// its power key, which turns it either way, is pressed: what the record
+/// last said decides nothing. Whether the TV was heard, where it stands
+/// as asked by what was sent it or by its own word that it's in standby;
+/// none where nothing was sent and nothing answered, which a TV in
+/// standby and one out of reach alike give. A word no row offers is
+/// refused before anything runs.
+fn powered(
+    to: &str,
+    power: impl FnOnce() -> Result<Set, Refusal>,
+) -> Result<Option<bool>, Refusal> {
+    if !POWER.contains(&to) {
+        return Err((
             "bad-ask",
             format!("a TV's power is {}, not {to}", POWER.join(" or ")),
-        )),
+        ));
     }
+    let came = power()?;
+    Ok((came.sent || came.heard).then_some(came.heard))
+}
+
+/// Sets `television`'s power to `to` by the step `home devices NAME power`
+/// takes, run as that line runs, so a failure is said as the command says
+/// it, and keeps what it came to, which the kit's ending doesn't hold.
+/// What it came to goes to the journal as the command says it, so one
+/// that pressed nothing is told as such.
+fn ran_power(network: &Network, television: &Device, to: &str) -> Result<Set, Refusal> {
+    let mut came = None;
+    ran_with(&["devices", &television.id, "power", to], |context| {
+        came = Some(power::set(context, network, television, to)?);
+        Ok(())
+    })?;
+    let came = came.ok_or_else(|| {
+        (
+            "failed",
+            "net's power line ended without setting anything".to_owned(),
+        )
+    })?;
+    eprint!("net: home: {}: {}", television.id, came.line);
+    Ok(came)
 }
 
 /// Runs `home` with `words`, as typed at a terminal but with no terminal,
 /// answering what it said of its failure where it failed.
 fn ran(words: &[&str]) -> Result<(), Refusal> {
+    ran_with(words, |context| crate::run_home_untold(context, words))
+}
+
+/// Runs `body` as the kit runs `home` with `words`, answering what it
+/// said of its failure where it failed.
+fn ran_with(
+    words: &[&str],
+    body: impl FnOnce(&Context) -> Result<(), Failure>,
+) -> Result<(), Refusal> {
     let mut refused = None;
     let ending = terminal_kit::run(
         &super::help(),
         env!("CARGO_PKG_VERSION"),
         &Environment::of([false; 3], &[]),
-        words.iter().map(|word| (*word).to_owned()).collect(),
-        |context| {
-            crate::run_home_untold(context, words)
-                .inspect_err(|failure| refused = Some(why(failure)))
-        },
+        words.iter().copied().map(str::to_owned).collect(),
+        |context| body(context).inspect_err(|failure| refused = Some(why(failure))),
     );
     if ending.exit == Exit::Done {
         return Ok(());
+    }
+    // The row and the act's journal line keep only what failed and why;
+    // the kit's whole text has the line to try too, as a wake or the
+    // removal of what a TV allowed that can't be opened, so it goes to
+    // the daemon's stderr, which is its journal, each line marked as
+    // Home's so a reader of its lines finds it.
+    for line in ending.stderr.lines().filter(|line| !line.trim().is_empty()) {
+        eprintln!("net: home: {line}");
     }
     // A refusal the kit made itself, before the body ran, is said by its
     // own first line.

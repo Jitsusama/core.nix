@@ -891,8 +891,8 @@ Singleton {
     }
 
     // Asks the realm's node, or its holder, by `command`, and tells `then`
-    // all it printed and how it ended, as its exit, once: nothing and no
-    // end, where it couldn't be run at all, which
+    // all it printed, how it ended, as its exit, and all it wrote of its
+    // failing, once: nothing and no end, where it couldn't be run at all, which
     // Quickshell says by ending it unstarted, with no stream to finish, so
     // a Reopen whose mycelium isn't found is still begun (begunSaid) rather
     // than left waiting unsaid. The cases put their own in its place.
@@ -907,24 +907,22 @@ Singleton {
             required property var then
             property bool began: false
             property bool told: false
-            // What it printed and how it ended, each null until known:
-            // which of the two Quickshell says first is not promised,
-            // so it is told once both are. An end by a signal is no
-            // exit of its own, and is told as -1.
-            property var printed: null
-            property var ended: null
+            // What it printed, how it ended and what it wrote of its
+            // failing, told once the three are known: which of them
+            // Quickshell says first is not promised
+            // (HeldListing.joiner). An end by a signal is no exit of
+            // its own, and is told as -1. What it wrote of its
+            // failing is the node's word of a hold that ended
+            // (endsAsked).
+            readonly property var half: HeldListing.joiner((printed, ended, said) =>
+                ask.tell(printed, ended, said))
 
-            function tell(text, code) {
+            function tell(text, code, said) {
                 if (told)
                     return;
                 told = true;
-                then(text, code);
+                then(text, code, said);
                 destroy();
-            }
-            function settle() {
-                const both = HeldListing.settled(printed, ended);
-                if (both !== null)
-                    tell(both.printed, both.ended);
             }
 
             running: true
@@ -933,15 +931,12 @@ Singleton {
                 if (!running && !began)
                     tell("");
             }
-            onExited: (code, status) => {
-                ask.ended = status === 0 ? code : -1;
-                ask.settle();
-            }
+            onExited: (code, status) => ask.half("ended", status === 0 ? code : -1)
             stdout: StdioCollector {
-                onStreamFinished: {
-                    ask.printed = text;
-                    ask.settle();
-                }
+                onStreamFinished: ask.half("printed", text)
+            }
+            stderr: StdioCollector {
+                onStreamFinished: ask.half("said", text)
             }
         }
     }
@@ -953,12 +948,12 @@ Singleton {
     property var nodeAsking: []
     function nodeAsked(command, then) {
         const ask = { looked: false, told: false, process: null, command };
-        ask.tell = (text, ended) => {
+        ask.tell = (text, ended, said) => {
             if (ask.told)
                 return;
             ask.told = true;
             root.nodeAsking = root.nodeAsking.filter(one => one !== ask);
-            then(text, ended);
+            then(text, ended, said);
         };
         root.nodeAsking = root.nodeAsking.concat([ask]);
         askPatience.start();
@@ -5228,8 +5223,18 @@ Singleton {
     // said it ran, takes the mark away (begunAgain, seenEnded), and left
     // due, whatever said that id within five minutes was shown and
     // raised as his press's (a council, 2026-12-15). It is let go as
-    // the mark goes, said.
-    onBegunAtChanged: root.rowsLetGo()
+    // the mark goes, said. One begun with no window is looked for
+    // only until a later begin lays a mark of its own (begunIn): looked
+    // for past it, the end of that begin's hold let go the mark and
+    // the press of the later begin of the same session, and said it
+    // ended as it began. One whose mark only went is looked for
+    // still, so its end is said (HeldListing.unmarked).
+    onBegunAtChanged: {
+        root.rowsLetGo();
+        const stale = HeldListing.unmarked(root.begunIn, root.begunAt);
+        if (stale.length > 0)
+            root.begunIn = Reopening.without(root.begunIn, stale);
+    }
     // Whether the session `id` is found running here, a hosted one by
     // its host's own list.
     function foundRunning(id) {
@@ -5247,7 +5252,8 @@ Singleton {
             root.rowsUnshown(id, due[id], "nothing is begun for it now", "lost");
     }
     // Each session begun with no window whose node answered the hold
-    // it began it in, until its pi says it runs: that hold, when, what
+    // it began it in, until its pi says it runs: that hold, when, the
+    // mark it was begun under, which it stands no longer than, what
     // began it, and for a start of his the name the foot says it by. A
     // pi that ends as it starts, as one whose session was carried from
     // this machine does, says no presence, so the node tells the shell
@@ -5262,7 +5268,8 @@ Singleton {
     function heldBegan(one, hold) {
         const press = root.rowsDue[one.id];
         root.begunIn = Places.byName(root.begunIn, { [one.id]: { hold, one, at: Date.now(),
-            seen: false, start: press?.said, act: press?.act ?? (one.untold === true
+            seen: false, mark: root.begunAt[one.id], start: press?.said,
+            act: press?.act ?? (one.untold === true
                 ? "the boot's own walk" : "an ask to reopen it") } });
         Qt.callLater(root.endsLooked);
     }
@@ -5281,37 +5288,88 @@ Singleton {
         running: Object.keys(root.begunIn).length > 0
         onTriggered: root.endsLooked()
     }
-    // Lists what is held here for those begun so, and says each ended
-    // whose hold a listing named once and names no more (endedUnseen).
-    // One whose hold no listing ever named is said by nothing: were it
-    // taken as ended its mark would go, and should its hold stand where
-    // this listing doesn't reach, his next press would begin a second
-    // pi on its log. A listing that failed, had no answer or couldn't
-    // be run tells nothing of any (HeldListing.whole). One begun, or begun again,
-    // since the listing was asked is left to the next. Looked for no
-    // more, unsaid: one that runs by now; one begun longer ago than a
-    // begin is taken as begun, whose pi may hang in a hold that stands,
-    // said by nothing as before; and a start due an ostiole no more,
-    // which was said as it was let go.
+    // Lists what is held here for those begun so, and asks the node of
+    // each hold a listing named once and names no more (endsAsked).
+    // One whose hold no listing ever named is asked of by nothing, each
+    // ask being a program run: its hold may stand where this listing
+    // doesn't reach. A listing that failed, had no answer or couldn't
+    // be run tells nothing of any (HeldListing.ran). One begun, or
+    // begun again, since the listing was asked is left to the next.
+    // Looked for no more, unsaid: one that runs by now; one begun
+    // longer ago than a begin is taken as begun, whose pi may hang in a
+    // hold that stands, said by nothing as before; and a start due an
+    // ostiole no more, which was said as it was let go. One look is out
+    // at a time, its asks with it: two out at once, the later
+    // answered first, the earlier's listing read a hold begun since
+    // as named once and named no more, and behind a node that hangs
+    // they stood in a row (a council, 2026-12-15). A look wanted
+    // meanwhile is owed, and made as this one ends, so one begun as a
+    // look was out is listed at once and not a pace on.
+    property bool endsOut: false
+    property bool endsOwed: false
     function endsLooked() {
         const asked = root.begunIn;
         if (Object.keys(asked).length === 0)
             return;
+        if (root.endsOut) {
+            root.endsOwed = true;
+            return;
+        }
+        root.endsOut = true;
         root.nodeAsked(SessionStarts.holdsAsked(realm), (listed, ended) => {
-            const told = HeldListing.whole(listed, ended);
-            const now = Date.now();
-            const ids = Object.keys(asked).filter(id => root.begunIn[id] === asked[id]);
-            const over = ids.filter(id => root.foundRunning(id)
-                || !Reopening.begunLately({ [id]: asked[id].at }, id, now)
-                || (asked[id].start !== undefined && root.rowsDue[id] === undefined));
-            const left = ids.filter(id => told && !over.includes(id));
-            const named = left.filter(id => HeldListing.names(listed, asked[id].hold));
-            const gone = left.filter(id => asked[id].seen && !named.includes(id));
-            for (const id of named)
-                asked[id].seen = true;
-            root.begunIn = Reopening.without(root.begunIn, over.concat(gone));
-            for (const id of gone)
-                root.endedUnseen(id, asked[id]);
+            // The look ends whatever fails here: left out, every look
+            // after it would only be owed.
+            let gone = [];
+            try {
+                const told = HeldListing.ran(listed, ended);
+                const held = HeldListing.ids(listed);
+                const now = Date.now();
+                const ids = Object.keys(asked).filter(id => root.begunIn[id] === asked[id]);
+                const over = ids.filter(id => root.foundRunning(id)
+                    || !Reopening.begunLately({ [id]: asked[id].at }, id, now)
+                    || (asked[id].start !== undefined && root.rowsDue[id] === undefined));
+                const left = ids.filter(id => told && !over.includes(id));
+                const named = left.filter(id => held.includes(asked[id].hold));
+                for (const id of named)
+                    asked[id].seen = true;
+                root.begunIn = Reopening.without(root.begunIn, over);
+                gone = left.filter(id => asked[id].seen && !named.includes(id));
+            } finally {
+                root.endsAsked(asked, gone);
+            }
+        });
+    }
+    // Asks the node of the hold of each of `gone`, those of `asked`
+    // a listing names no more, one at a time, and says ended each the
+    // node says ended (HeldListing.endedSaid). A listing that names a
+    // hold no more doesn't say it ended: the node's passes one over in
+    // silence where its record can't be read as it looks, and taken
+    // by that alone a session whose pi was loading had its mark let
+    // go, his next press beginning a second on its log (a council,
+    // 2026-12-15). One the node says no end of is looked for still,
+    // as is one begun again since its ask was made, which stands in
+    // another hold by then. The look is over once the last is
+    // answered, and one owed meanwhile is made then; the next is
+    // asked of whatever fails as an end is said.
+    function endsAsked(asked, gone) {
+        if (gone.length === 0) {
+            root.endsOut = false;
+            if (root.endsOwed)
+                Qt.callLater(root.endsLooked);
+            root.endsOwed = false;
+            return;
+        }
+        const id = gone[0];
+        const begun = asked[id];
+        root.nodeAsked(HeldListing.oneAsked(realm, begun.hold), (printed, ended, said) => {
+            try {
+                if (root.begunIn[id] === begun && HeldListing.endedSaid(said, begun.hold)) {
+                    root.begunIn = Reopening.without(root.begunIn, [id]);
+                    root.endedUnseen(id, begun);
+                }
+            } finally {
+                root.endsAsked(asked, gone.slice(1));
+            }
         });
     }
     // Says the session `id`, begun with no window as `begun` keeps it,
@@ -5319,7 +5377,8 @@ Singleton {
     // launcher's foot where a press of his began it, by the start's own
     // name or its row's, never a press that does nothing; one the
     // boot's own walk began, which nobody pressed for, in the journal
-    // alone. It is let go, its mark with it, so it may be begun again
+    // alone. It is let go, its mark with it, which is the one it was
+    // begun under (onBegunAtChanged), so it may be begun again
     // at once, and due an ostiole no more before that mark goes, so a
     // start is said the once, as ended, and not as nothing running for
     // it beside that (rowsLetGo). The line ends on its id and its
@@ -8175,20 +8234,105 @@ Singleton {
     // An answer he didn't wait for makes its own softer sound, held the same way, where the
     // presence speaks of the want that rang (SessionLines' wantRung, of what the presence
     // says of that very thing: wantStood).
+    // One free to sound is held while a call is on too (Joel, 2026-12-15: "silence the
+    // bell in calls for sure"): it rang into four of his calls that day. The calls program
+    // is asked only then, and what holds a sound is read again as it answers, since his
+    // screen may have locked meanwhile.
     function sounds(session, thing) {
         const wants = SessionLines.wantRung(SessionLines.wantStood(session.presence, thing),
             thing.since);
         const sound = SessionLines.wantSound(wants, Options.sounds);
-        const bell = SessionLines.wantBell(sound, Quiet.on, markedAway,
+        const belled = () => SessionLines.wantBell(sound, Quiet.on, markedAway,
             SessionLines.shellSays(root.behindTheLock, root.stillAnHour));
-        if (bell === "rung")
-            Niri.spawn([Options.sounds.player, "--volume=0.5", sound]);
-        if (bell !== "")
-            console.info(SessionLines.wantSounded(bell, session.address, wants, wordsShown));
-        // What had the keys as it sounded, so a ring for a cell on his
-        // screen can be told from one for a cell that wasn't.
-        if (bell === "rung")
-            console.info(SessionWindows.keysSaid(focusSaw));
+        const said = bell => {
+            if (bell !== "")
+                console.info(SessionLines.wantSounded(bell, session.address, wants, wordsShown));
+        };
+        if (belled() !== "rung") {
+            said(belled());
+            return;
+        }
+        root.callAsked(ended => {
+            const untold = WantRaisings.callUntold(ended);
+            if (untold !== "")
+                console.warn(untold);
+            const bell = WantRaisings.wantBellInCall(belled(), ended);
+            if (bell === "rung")
+                Niri.spawn([Options.sounds.player, "--volume=0.5", sound]);
+            said(bell);
+            // What had the keys as it sounded, so a ring for a cell on his
+            // screen can be told from one for a cell that wasn't.
+            if (bell === "rung")
+                console.info(SessionWindows.keysSaid(focusSaw));
+        });
+    }
+    // Runs the calls program `command` and tells `then` how it ended, as
+    // its exit: -1 where a signal ended it, and null where it couldn't be
+    // run at all, which Quickshell says by ending it unstarted. The cases
+    // put their own in its place.
+    property var asksCalls: (command, then) => callAsk.createObject(root,
+        { command: command, then: then })
+    Component {
+        id: callAsk
+
+        Process {
+            id: ask
+
+            required property var then
+            property bool began: false
+
+            running: true
+            onStarted: began = true
+            onRunningChanged: {
+                if (!running && !began)
+                    then(null);
+            }
+            onExited: (code, status) => then(status === 0 ? code : -1)
+        }
+    }
+    // Asks the calls program whether a call is on and tells `then` how it
+    // ended, once: 0 while one is and 1 while none is, by its own help.
+    // One that runs and never ends is ended at the second look of its
+    // patience and told as undefined, so a want's sound is never left
+    // unmade and unsaid behind it.
+    property var callAsking: []
+    function callAsked(then) {
+        const ask = { looked: false, told: false, process: null };
+        ask.tell = ended => {
+            if (ask.told)
+                return;
+            ask.told = true;
+            root.callAsking = root.callAsking.filter(one => one !== ask);
+            try {
+                then(ended);
+            } finally {
+                if (ask.process?.running)
+                    ask.process.running = false;
+                ask.process?.destroy();
+            }
+        };
+        root.callAsking = root.callAsking.concat([ask]);
+        callPatience.start();
+        ask.process = root.asksCalls([Options.sounds.calls], ask.tell) ?? null;
+    }
+    // Read by its case, that a calls program never answering ends.
+    readonly property alias callTimer: callPatience
+    readonly property int callSpan: 2000
+    Timer {
+        id: callPatience
+        interval: root.callSpan
+        repeat: true
+        onTriggered: {
+            // Those standing as this look began: one asked as another
+            // ends here is new, and has its own two looks.
+            const standing = root.callAsking;
+            for (const ask of standing.filter(one => one.looked))
+                ask.tell(undefined);
+            for (const ask of standing)
+                ask.looked = true;
+            if (root.callAsking.length === 0)
+                stop();
+        }
     }
     // Whether his desktop marks him away from it, as the node says of this machine's own
     // record (PiSource's markKind): false until a node has answered and while it says no

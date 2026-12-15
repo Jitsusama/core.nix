@@ -6,7 +6,7 @@
 use terminal_kit::layout::{self, Align, ITEMS, Room};
 use terminal_kit::{Pen, time};
 
-use super::{Control, Kind, Place, entry, line, places, word};
+use super::{Control, Kind, Place, away, entry, line, places, word};
 use crate::model::{Device, Network, Television, Thermostat};
 
 /// When `then` was, for a person: `4 s ago`.
@@ -103,14 +103,17 @@ const DEVICES: [(&str, Align); 5] = [
 ];
 const DEVICES_GIVE_WAY: [usize; 3] = [4, 1, 3];
 
-/// `home devices`: every device in the house as a line of a table.
+/// `home devices`: every device in the house as a line of a table, those
+/// on the network first, then each game console away from it, saying when
+/// it was last on where it's read.
 pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
-    let rows: Vec<Vec<String>> = places(network)
+    let mut rows: Vec<Vec<String>> = places(network)
         .iter()
         .map(|(place, device)| {
             let said = match (&device.thermostat, &device.television) {
                 (Some(thermostat), _) => thermostat_now(thermostat),
                 (None, Some(television)) => television_now(television),
+                (None, None) if place.kind == Kind::GameConsole => "on".to_owned(),
                 (None, None) => String::new(),
             };
             vec![
@@ -122,10 +125,23 @@ pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
             ]
         })
         .collect();
+    rows.extend(away(network).iter().map(|(place, _)| {
+        let last = place
+            .last_on
+            .map_or_else(String::new, |at| format!("last on {}", ago(now, at)));
+        vec![
+            place.name.to_owned(),
+            place.kind.word().to_owned(),
+            "away".to_owned(),
+            String::new(),
+            last,
+        ]
+    }));
     if rows.is_empty() {
         return layout::joined(vec![vec![
             pen.voice("No device in the house is known yet."),
             pen.voice("A thermostat joins once paired, and a TV once it answers."),
+            pen.voice("A game console joins once eero lists it as one."),
         ]]);
     }
     layout::joined(vec![layout::table_in(
@@ -260,6 +276,12 @@ pub fn device(
                 .map(|app| app.name.clone());
             vec![("on screen".to_owned(), app)]
         }
+        // A console holds no control: it says only that it's on, and what
+        // it is.
+        (Kind::GameConsole, _, _) => vec![
+            ("doing".to_owned(), Some("on".to_owned())),
+            ("model".to_owned(), device.model.clone()),
+        ],
         _ => Vec::new(),
     };
     figures.push(("read".to_owned(), Some(read(place, now))));

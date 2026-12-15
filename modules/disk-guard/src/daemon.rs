@@ -19,6 +19,7 @@ mod quest_trees;
 mod relist;
 mod revived;
 mod runaways;
+mod running;
 mod short;
 mod spacing;
 mod status;
@@ -250,7 +251,8 @@ pub struct Guard {
     /// count beside it.
     measure: crate::filesystem::Measure,
     /// What looks up the pool a folder lies on, at every look the
-    /// step holds as out: its watch's and those beside it.
+    /// step holds as out: its watch's, those beside it, and each
+    /// file a writer it walks has open.
     lookup: crate::pool::Lookup,
     last: Option<LastPass>,
     /// The pass whose failing still stands: kept through passes elsewhere

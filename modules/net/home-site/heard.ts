@@ -1,16 +1,19 @@
-// What net's watches couldn't read, for the foot to say, and how the watch
-// of the consoles away stands. The kit's feed says what it couldn't read
-// of an answer before handing over the rest of it in the same turn, so
-// those records mustn't clear what was lost from them. Only a whole answer
+// What net's watches couldn't read, for the foot to say, how the watch of
+// the consoles away stands, and when an address lands on the device it
+// names, which may be a console that watch has yet to draw. The kit's
+// feed says what it couldn't read of an answer before handing over the
+// rest of it in the same turn, so those records mustn't clear what was
+// lost from them. Only a whole answer
 // makes the watch's records complete again (the kit's records.ts), so only
 // one in a later turn clears it, as the network page's hearing.ts does for
-// each of its watches. Where a device is kept open though its row isn't
-// drawn, the cursor goes back to it once it is. Nothing here touches the
-// page, so each case is proven in node.
+// each of its watches. The reader's cursor goes back to its row once a
+// gap that took the row away ends. Nothing here touches the page, so each
+// case is proven in node.
 
 import { STRAY, type Standing } from "../../local-sites/kit/feed.ts";
+import type { Marking } from "../../local-sites/kit/outline.ts";
 import type { Record } from "../../local-sites/kit/records.ts";
-import type { House, Other } from "./model.ts";
+import type { House, Place } from "./model.ts";
 import { namedBy } from "./words.ts";
 
 /** A sentence's own stop, which a refusal's reason may end with. */
@@ -113,13 +116,11 @@ class Away {
   }
 
   /**
-   * What an address, `hash`, does in `house`: opens the device it names, or waits while it names
-   * none and what the watch holds isn't drawn, at the page's opening as through a break, since it
-   * may name a console away that comes once it is. Drawn and naming none, it's spent on nothing.
+   * Whether a row may be away a while and come back: while the house holds no place, `places`
+   * none, as in net's first minute, or while what the watch holds isn't drawn.
    */
-  lands(house: House, hash: string): Other | "waits" | undefined {
-    const device = namedBy(house, hash);
-    return device === undefined && !this.drawn() ? "waits" : device;
+  gap(places: number): boolean {
+    return places === 0 || !this.drawn();
   }
 
   /**
@@ -138,46 +139,91 @@ class Away {
   }
 }
 
-/** The cursor as a walk keeps it: on a row by its id, and whether a hand put it there. */
+/**
+ * The address the page was opened at or moved to, kept until it lands on the place it names or
+ * is spent. It waits while it names no device and the consoles away aren't drawn, at the
+ * page's opening as through a break, since it may name a console away that comes once they
+ * are; drawn and naming none, or naming a device that is no place, it's spent on nothing. The
+ * reader's own key or press spends it too, so it never opens a place under them later, as the
+ * network page's arrival.ts gives one up; a record taking a row away is no act of theirs.
+ */
+class Landing {
+  #hash: string;
+
+  /** An address, `hash`, the page opened at. */
+  constructor(hash: string) {
+    this.#hash = hash;
+  }
+
+  /** The page moved to the address `hash`, as Back or a typed fragment does. */
+  asked(hash: string): void {
+    this.#hash = hash;
+  }
+
+  /** The reader acted: what still waits is theirs no more. */
+  walked(): void {
+    this.#hash = "";
+  }
+
+  /**
+   * The place to open in `house` now, the consoles away drawn or not as `drawn` says, spending
+   * the address; nothing while it waits, once it's spent, or while the house holds no place, as
+   * a round telling none leaves it to try again.
+   */
+  lands(house: House, drawn: boolean): Place | undefined {
+    if (this.#hash === "" || house.places.length === 0) {
+      return undefined;
+    }
+    const device = namedBy(house, this.#hash);
+    if (device === undefined && !drawn) {
+      return undefined;
+    }
+    this.#hash = "";
+    return house.places.find((each) => each.id === device?.id);
+  }
+}
+
+/** A walk as the cursor's keeping needs it: its cursor, whether a hand put it, and a drawing. */
 interface Cursor {
   readonly cursor: string | null;
   readonly put: boolean;
   putOn(id: string): void;
+  redraw(marking: Marking): void;
 }
 
 /**
- * The row the reader's cursor goes back to once a device kept open is drawn again. While its row
- * isn't drawn the walk moves the cursor to a row that is, which would leave it there when the
- * device comes back open, so Return would open that row and shut the device. The network page
- * keeps its cursor through a gap the same way (its arrival.ts).
+ * The row the reader put the cursor on, kept through a gap that may take it away (`Away.gap`).
+ * While its row isn't drawn the walk moves the cursor to one that is, and left there, Return
+ * would open that row and shut a console that came back open. It goes back once the gap ends,
+ * unless the reader's own key, press or pointer acted meanwhile, as the network page's
+ * arrival.ts keeps its cursor through a gap: only their act says they moved, since one that
+ * leaves the cursor where the walk put it moves nothing that can be seen.
  */
 class Kept {
-  // The row the cursor goes back to, or none while nothing is kept or the reader moved it.
+  // The row the cursor goes back to, or none while no gap is on or the reader acted in it.
   #waits: string | null = null;
-  // Where the walk left the cursor while it waited, to tell a move of the reader's from it.
-  #left: string | null = null;
 
   /**
-   * Before the walk is drawn again: notes the cursor's row as `held` begins, the device open
-   * being kept while its row isn't drawn, and puts the cursor back on it once that ends. A
-   * cursor the reader moved meanwhile stays where they put it.
+   * Draws `walk` again, keeping the cursor's row while `gap` is on and putting the cursor back
+   * on it once it ends, the window following it there or to a device an address opened,
+   * `landed`. A cursor no hand put is left where the walk stands it.
    */
-  keep(walk: Cursor, held: boolean): void {
-    if (this.#waits !== null && walk.cursor !== this.#left) {
-      this.#waits = null;
-    }
-    if (held) {
+  draw(walk: Cursor, gap: boolean, landed: boolean): void {
+    let back = false;
+    if (gap) {
       this.#waits ??= walk.put ? walk.cursor : null;
     } else if (this.#waits !== null) {
+      back = walk.cursor !== this.#waits;
       walk.putOn(this.#waits);
       this.#waits = null;
     }
+    walk.redraw({ arriving: false, scroll: landed || back });
   }
 
-  /** After the walk is drawn again: where it left the cursor while one waits to go back. */
-  settled(walk: Cursor): void {
-    this.#left = this.#waits === null ? null : walk.cursor;
+  /** The reader acted: the row the cursor waits to go back to is theirs no more. */
+  walked(): void {
+    this.#waits = null;
   }
 }
 
-export { Away, Heard, Kept };
+export { Away, Heard, Kept, Landing };

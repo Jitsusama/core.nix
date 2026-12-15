@@ -37,6 +37,9 @@
 //! so the network page's watches aren't woken by them. Home's asks are
 //! taken only beside them (src/home/act.rs), and what a done act changed
 //! is served at once, over a round's reading taken before it.
+//!
+//! Long because the tests of how each record is told sit at its foot,
+//! past the serving itself, which runs under four hundred lines.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -87,11 +90,13 @@ struct Held {
 }
 
 /// What a done act changed, served before the next round reads it.
-pub enum Mend {
+pub enum Mend<'a> {
     /// A thermostat as it read just after the write, boxed for its size.
     Thermostat(Box<Reading>),
-    /// A TV as an act left it: its power set, or an app opened or closed.
-    Television(Television),
+    /// What an act changed of a TV, its power set or an app opened or
+    /// closed, made to the TV as served when the act ends, so whatever a
+    /// round served while the act ran stands beside it.
+    Television(Box<dyn FnOnce(&mut Television) + 'a>),
 }
 
 impl Held {
@@ -134,15 +139,21 @@ impl Served {
     /// Serves this round's network and Home's rows of it, keeping the uplink.
     /// A thermostat an act set since the round read it is served as the act
     /// left it, answering as the round found, until a round reads it after.
+    /// It's kept through a round that lists no such device, as one that
+    /// couldn't read eero's record lists none, and given up on a round
+    /// that lists the device with no thermostat, as after a forget.
     pub fn network(&self, network: &Network) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let mut network = network.clone();
         held.set.retain(|id, reading| {
-            let found = network.devices.iter_mut().find(|device| &device.id == id);
-            let Some(said) = found.and_then(|device| device.thermostat.as_mut()) else {
+            let Some(device) = network.devices.iter_mut().find(|device| &device.id == id) else {
+                return true;
+            };
+            let Some(said) = device.thermostat.as_mut() else {
                 return false;
             };
-            // A round stamps as it begins and an act after its read-back, so a tie is before.
+            // A round's thermostat read is stamped as it begins and an act's after its
+            // read-back, so a tie is before.
             let kept = said.read_at.is_none_or(|then| then <= reading.read_at);
             if kept {
                 *said = figures(reading, said.answering);
@@ -159,8 +170,11 @@ impl Served {
     }
 
     /// Serves what a done act changed of the device `id`, and Home's rows
-    /// with it, before the act is answered.
-    pub fn mended(&self, id: &str, mend: Mend) {
+    /// with it, before the act is answered. A thermostat is said answering,
+    /// since it just answered the act. Where the house served now holds no
+    /// such device, or none of the act's kind on it, nothing is served or
+    /// kept, though the act is still answered done, since its write landed.
+    pub fn mended(&self, id: &str, mend: Mend<'_>) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let mut network = held.house.clone();
         let mut devices = network.iter_mut().flat_map(|house| &mut house.devices);
@@ -174,7 +188,13 @@ impl Served {
                 held.set.insert(id.to_owned(), *reading);
             }
             Mend::Thermostat(_) => return,
-            Mend::Television(television) => device.television = Some(television),
+            Mend::Television(change) => {
+                // Nor is a TV the round since no longer reads.
+                let Some(said) = device.television.as_mut() else {
+                    return;
+                };
+                change(said);
+            }
         }
         if let Some(house) = network {
             self.serve(&mut held, house);

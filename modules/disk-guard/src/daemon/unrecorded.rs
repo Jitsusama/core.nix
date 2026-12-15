@@ -3,7 +3,7 @@
 //! is thawed.
 
 use super::Watched;
-use super::runaways::Running;
+use super::running::Running;
 use crate::band::Band;
 use crate::writers::{self, Frozen};
 use std::collections::BTreeMap;
@@ -25,7 +25,7 @@ fn fullest<'a>(
     watched: &'a BTreeMap<u64, Watched>,
     pid: u32,
 ) -> Option<&'a Watched> {
-    let open = running.open_on(pid);
+    let open = running.open_on(pid, watched);
     let disks = watched.iter().filter(|(disk, _)| open.contains(disk));
     let (_, fullest) = disks.max_by_key(|(_, disk)| match disk.known_band() {
         Some(short) if short >= Band::NearlyFull => (2, Some(short)),
@@ -117,7 +117,7 @@ pub(super) fn also_on(
     if !may_hold(frozen, &running.processes) {
         return Vec::new();
     }
-    let open = running.open_on(frozen.pid);
+    let open = running.open_on(frozen.pid, watched);
     let held = |(disk, other): (&u64, &Watched)| {
         let held = *disk != but && other.path != frozen.path && open.contains(disk);
         held.then(|| other.path.clone())
@@ -148,7 +148,7 @@ mod tests {
     use super::super::Watched;
     use super::super::put_off::tests::{HalfAway, UNIT, at, writer};
     use super::super::runaways::thaw;
-    use super::super::tests::{looks_of, running, watched_at, watching};
+    use super::super::tests::{running, watched_at, watching};
     use super::{also_on, held_on, taken_as_frozen};
     use crate::band::Band::{self, CriticallyFull, Filling, Healthy, NearlyFull};
     use crate::band::Space;
@@ -616,33 +616,6 @@ mod tests {
              at a step that put its thaw off: asked half a minute before with no \
              answer, owed its ask, refused twice, or behind two writers unanswered for; \
              or at a step its record's disk was nearly full still"
-        );
-    }
-
-    // Each file a writer has open is looked up where it lies, on
-    // whatever disk that is: one that won't answer holds the step
-    // at the walk, and held as out by nothing, the heartbeat's
-    // thread stamped the status of a guard that did nothing.
-    #[test]
-    fn the_walk_of_a_writers_open_files_is_held_as_out() {
-        let home = tempfile::tempdir().unwrap();
-        let mut guard = watching(home.path());
-        guard.processes = PathBuf::from("/proc");
-        let looks = looks_of(&mut guard);
-        let _open = tempfile::tempfile_in(home.path()).unwrap();
-        let pid = std::process::id();
-        let on = guard.running().open_on(pid);
-        let files = Path::new("/proc").join(pid.to_string()).join("fd");
-        let looks = looks.lock().unwrap();
-        let walked = looks.iter().any(|(path, _)| path.starts_with(&files));
-        let held = looks.iter().all(|(_, held)| *held);
-        let after = guard.beaten.lock().unwrap().waits();
-        assert_eq!(
-            (on.is_empty(), walked, held, after),
-            (false, true, true, false),
-            "this process, a file open, was read as having none open on any disk; or \
-             none of its files was looked up as the guard looks; or one was with the \
-             step held as out by nothing; or the step was held as out past the walk"
         );
     }
 

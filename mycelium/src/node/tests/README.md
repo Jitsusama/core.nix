@@ -577,7 +577,13 @@ areas sharing one would hide one from a reader:
   a refusal letting the turn go; a room not given the quest to write,
   refused with whose the gift is and its call; and a word that is no
   quest's id, or a room no quest is given by, refused with no call
-  and with who is told.
+  and with who is told. A session's own word that it refused its
+  carry lets the pair's turn go, where it says so since another time
+  than before the turn; the turn's refusal, with when to ask again,
+  and the log saying each ask it refuses once. Held as they stood:
+  no turn goes on a session's word of a carry to another machine, of
+  one not refused or of one with no time in words, nor on the word
+  of another quest's session.
 - `worker_machine_eases.rs`: a worker machine's node easing its
   machine. Serving no quests' record, reading for itself the machine
   that made it and running its sessions as another account, its look
@@ -1374,6 +1380,9 @@ areas sharing one would hide one from a reader:
   strictens nothing and is said once in the log; and a dead
   presence whose process number a later hold was given names no
   hold to the book.
+- `names_a_hold/`: what else a node tells its book of starts and
+  says from it, each a module of that file: how a hold the node
+  began ended.
 - `names_here.rs`: a presence that names the machine reading it, as
   the node lists it: held, started and counted by nobody, whatever
   its body says in a link's words, where one naming another machine
@@ -1723,6 +1732,18 @@ areas sharing one would hide one from a reader:
   written ends none and is written over; and the look is over only
   once the rows were judged, so a node that never judged its
   sessions says it with their rows there.
+- `link_fared.rs`: how this node's link with each other machine
+  fared, as that machine's record says under `link` where the
+  `machine` kind is served. One the store keeps no drop and no
+  refusal of says none dropped and no refusal, this machine's own
+  record says no such word, and the machines as the node holds them
+  say none; a refusal kept and a drop marked make no network or
+  cell anew, and no record made says a word of them; only the links
+  that dropped in the last day are counted, each machine's its own;
+  a refusal is said by when it was kept, the last over any before
+  it, and by none of its words, until a link is admitted; and one
+  kept at a time no instant says is said with no time, one before
+  the epoch as the instant it is, each on the record served.
 - `before_the_read.rs`: what a node answers while it still reads
   the messages its store held as it started. A seat's presence, a
   process counted present and a link end's asks of what its node

@@ -809,16 +809,23 @@ It adds nothing to Month only where the watch's log of it was surely
 read: the collection says `"sessionsOverNames": "month"` (the value,
 not the key; a watch from before 15 December named only the last seven
 days' spenders and says none), a heartbeat vouches for the watch now,
-the cell runs on the watch's own machine, and it began fifteen
-minutes ago or longer, which is past the oldest a collection can be
-under such a heartbeat. A conversation held in pi's host began when
+the collection says when the watch's last read that passed over no log
+began (`logsReadAt`, as text) and that is within the last fifteen
+minutes, the cell runs on the watch's own machine, and it began before
+that read did. A watch that says no such moment is trusted of nothing.
+The stamp says a cell had spent nothing by then, and a later pass names
+what it has spent since only if it reads that cell's log, so "none" can
+run as much as fifteen minutes behind a cell's spending. Both moments
+are weighed on the wall's clock, so a step back of it while no read is
+whole can count a cell begun since the read as begun before it.
+A conversation held in pi's host began when
 the host opened it (`hosted.openedAt`), any other when its own process
 did (`owner.startedAt`); one that says neither is trusted of nothing.
 A session carried in brings its file, so the watch reads its month
 from the start. While the page holds any other cell the watch doesn't
-name, Month says "…": the watch doesn't say which other machines' logs
-it is brought or how lately, and a sum short of a cell is never the
-whole. A cell's own page reads the same rule: a cell a month's sum
+name, Month says "…": the watch names the machines whose logs it looks
+at (`machinesRead`) but not that a brought log had arrived, and a sum
+short of a cell is never the whole. A cell's own page reads the same rule: a cell a month's sum
 counts as nothing says "none" of each span there. The trust is kept by
 pi's id, which is what the book names a session by, so an id two cells
 say is trusted only where both earn it. The hour's and the week's sums

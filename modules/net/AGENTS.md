@@ -292,7 +292,8 @@ opens itself, which never took a proxy.
   carries `app`, the app's id and name; none while it shows an input or
   its home screen, while it's silent or in standby, in a round met as
   away (below), or in a minute its look failed,
-  which keeps the last look for the next and is said once a cause. A TV
+  which keeps the last look for the next and is said once a cause; its
+  `apps` stay those the last look found through such a minute. A TV
   heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
   across restarts, written when a TV says something new or the file
   holds an entry that isn't a TV's answer, which is said once by the
@@ -403,8 +404,8 @@ cross-linked with the rest." So what is done to a device in the house is
 Home's, `src/home/`, and the network keeps links, addresses and traffic.
 net answers as `home` too, a link the package lays beside it, and as
 `net home`, where the network's help leads to it. `home` typed bare, or
-`home devices`, lists the thermostats and TVs in the record, as `net`
-bare shows the network; `home devices NAME` shows one, its controls
+`home devices`, lists the thermostats, TVs and game consoles in the
+record, as `net` bare shows the network; `home devices NAME` shows one, its controls
 first, then what it says now, then its entry on the network (`net
 devices NAME`), and that device's page on the network ends its own
 figures with the line back to its place, so each leads to the other;
@@ -413,13 +414,16 @@ their answers carry the same lines, `network` in a place and `home` in
 the device by its name only where that name finds it again and no
 other and draws as written: one two devices share in any case, one
 spelling another device's id or address, one opening with a hyphen,
-one holding a control, a character of no width or a blank but the
-space, or one past 32 cells quoted, is named by its id
+one holding a control, a character of no width, a private one or a
+blank but the space (braille's empty pattern and the Hangul fillers
+among them), or one past 32 cells quoted, is named by its id
 (`views::naming`), never a leased address, so a line an agent keeps and
 runs whole later reaches the device it was read beside. A combining
 mark counts as a character of no width, so a name in a script written
 with them (Thai, Hindi, an accent typed apart from its letter) is named
-by its id on both the command line and the page. Each act is a leaf
+by its id. The refusal of a name two devices share offers the first
+one's id the same way, and a mistyped name nearest one several share
+offers that name, so its refusal tells them apart. Each act is a leaf
 under it: `mode`, `heat`,
 `cool` and `read` for a thermostat, `press`, `apps` and `wake` for a TV,
 `pair` and `forget` for any HomeKit accessory. A setting typed with no
@@ -436,11 +440,18 @@ stands now, so the launcher
 and the page draw it alike from `net.home/1` and `net.home-device/1`.
 A thermostat declares its mode and two set points; a TV its power, on
 or standby, as it says it while answering, its apps, and its volume,
-remote and input keys, each a word `press` takes. Its apps are those its
-screen's look found it owning to, named from `src/television/apps.txt`,
-with the one on its screen; none before it owned to one, since until
-then what the look holds is a cut-short sweep's asks. A set point's bounds are what
-net takes, 5 to 35°C, not yet the accessory's own.
+remote and input keys, each a word `press` takes. Its apps are those it
+answered as an app at a look, named from `src/television/apps.txt`,
+with the one on its screen; never an ask a slow or refusing TV left to
+make again, which a sweep cut short holds. A set point's bounds are what
+net takes, 5 to 35°C, not yet the accessory's own. A game console, a
+device whose role is `game-console`, declares no control yet: it's on
+while it's among the record's devices, and away while it's among its
+`offline`, where `home::away` finds it, listed after those on the
+network with `away` true, `last_on` when its source last saw it, its
+maker and model as its figures and a null `network`, since the network
+holds no entry for one away. `home devices NAME` of one away is refused
+as `net devices NAME` is, saying when it was last on.
 
 The daemon serves the house to the launcher's Home place as ready rows
 (`src/home/rows.rs`, ../ready-rows), records of the kind `row` in the
@@ -466,17 +477,31 @@ the change at once and puts it back if refused; a key's asks `{ "ask":
 thread of its own (`src/home/act.rs`), finding the device in the house
 it serves now: a thermostat set through its pairing as `home devices
 NAME heat 21` does, and a TV's act run as that very line, `home devices
-ID press KEY` or `wake`, through Home's own commands with no terminal, so
-the row does what the command does. One device's acts are made one at a
-time, each on the house as the act before it left it, and another
-device's don't wait on them. A TV's power set to standby presses its
+ID press KEY` or `power on`, through Home's own commands with no
+terminal, so the row does what the command does. One device's acts are
+made one at a time, each on the house as the act before it left it, and
+another device's don't wait on them. A TV's power set takes the step
+`home devices ID power` takes, which asks the TV now and presses its
 power key only while it says it's on, since the key turns it either way,
-and a TV that answered a power set is said to answer. What a done act
+then reads it until it stops saying so, under a turn per TV; what the
+record says decides nothing. The daemon keeps what the step came to
+itself, since the kit's ending holds no answer a command writes, and
+journals its line, so a standby that pressed nothing is told as one. A
+TV that a power set was heard by, or whose page said it's in standby,
+is served as set and said to answer; one sent a wake with no address to
+hear it at keeps what the round said, and one that answered nothing is
+served as the round had it. What a done act
 changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
 after the write, kept over any round's reading taken before it or in its
-second, answering as each such round found it, and given up once a round
-holds no thermostat there; and a TV's power as set. Without that the
+second, answering as each such round found it, kept through a round that
+lists no such device, as one that couldn't read eero's record lists none,
+and given up once a round lists the device with no thermostat; an act
+that ends on a device the house no longer holds a thermostat on serves
+nothing, though it answers done; and a TV's power as set or an app opened or
+closed, made to the TV as served when the act ends rather than as the
+act found it, so a round served while the act ran keeps what it read,
+and a TV a round no longer holds isn't put back. Without that the
 launcher, which holds the row drawn as it will stand for five seconds,
 would put a change that worked back until the next minute's round. Each
 answers `done` or an error whose `said` the row shows, with why where
@@ -525,8 +550,9 @@ word net's finder takes back to it, as `home devices` does.
 
 ## The TV's Remote
 
-`home devices NAME press KEY`, `home devices NAME apps [open|close APP]`
-and `home devices NAME wake` (`src/television/`, through Home's commands
+`home devices NAME press KEY`, `home devices NAME apps [open|close APP]`,
+`home devices NAME wake` and `home devices NAME power on|standby`
+(`src/television/`, through Home's commands
 in `src/home/`) act on a device the record names a television, or
 one whose hardware address has a kept file, since a TV in standby says
 nothing on its page and the daemon may have started since it last did.
@@ -534,14 +560,30 @@ They run from the command, or from the daemon only as a row's act asked
 by a person's Return runs that very line, never on a round of its own,
 since only a person or an agent asked to presses a key. The first key
 it sends waits for Allow on the TV's screen as the command's does, said
-in the daemon's journal rather than at a terminal. A key goes to the TV's first IPv4
+in the daemon's journal rather than at a terminal, as is a failed act's
+whole text, its try line with it, each line opening `net: home:`. A key goes to the TV's first IPv4
 address in the record. They answer `net.pressed/1` (`device`, `key`,
 `allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
 `running` and `on_screen`, and `unsaid`, how many of the ids in
 `apps.txt` net didn't learn either way of), `net.opened/1` and
 `net.closed/1` (`device`, `app`, its id, `name`, `already`, whether it
 stood as asked so nothing was sent, and `settled`, always true, since an
-act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `heard`) under `--json`.
+act that doesn't stand as asked fails instead), `net.woken/1` (`device`, `heard`) and
+`net.powered/1` (`device`, `power`, `sent`, `heard`, whether the TV
+was heard taking it or saying standby, which a wake to a TV with no
+address, or a TV in standby answering nothing, can't be) under
+`--json`. Power sets where the power key only toggles: on is a wake,
+and standby presses the key only while the TV's own page, asked now
+and again once where unanswered, gives its hardware address and says
+it's on, never by what the record last said, which is up to a minute
+old. A page saying standby, or none, leaves it with nothing sent;
+another box's page, one giving no power, or being away fails with
+nothing sent. After the key the page is read for up to 10 s until it
+stops saying on, under a lock per TV in `$XDG_RUNTIME_DIR/net/`, so a
+second standby typed at once waits and then finds it gone. A failed
+press offers `power standby` again, never the bare key or a wake. The
+launcher's Standby row still decides from the record and doesn't take
+that lock yet.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
   a TV saying `TokenAuthSupport` takes them. Only the fourteen words in
@@ -576,8 +618,11 @@ act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `hea
   about a second on the home network. A name with a control in it, or
   past 100 characters, is no app's, since it's said on a terminal. A
   TV that says nothing of any app within ten seconds, or fails the
-  first ask of each four with none answered, fails the list as a TV in
-  standby, offering `wake`; one that says some lists them, and
+  first ask of each four with none answered, is listed again, with a
+  wait shown, for up to 45 seconds, since a TV just woken says nothing
+  of its apps for ten to forty seconds after its page says it's on; one
+  that refused or answered otherwise is not. Still silent, it fails the
+  list as a TV in standby, offering `wake`; one that says some lists them, and
   says how many ids net didn't learn either way of, refused, cut short or not
   reached in time. Away from home nothing is asked. They're said with
   the app on screen first, then those running, then the rest by name.

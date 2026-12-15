@@ -253,14 +253,16 @@ ShellRoot {
             after: () => {
                 root.holdsEnded = 0;
             } },
-        // The shell's own asking, run for once: what a program printed
-        // and how it ended are told together, whichever Quickshell
-        // says first. Heard here as an end is, so the step waits on it.
-        { path: "the shell's own asking tells what a program printed with how it ended",
-            does: () => root.realAsks(["sh", "-c", "printf held; exit 77"], (text, ended) => {
-                root.ends = root.ends.concat([`${text} ${ended}`]);
-            }),
-            meant: root.meant([], { ends: ["held 77"], due: 2 }) },
+        // The shell's own asking, run for once: what a program printed,
+        // how it ended and what it wrote of its failing are told together,
+        // whichever Quickshell says first. Heard as an end is, waited on.
+        { path: "the shell's own asking tells what a program printed, how it ended and what "
+            + "it wrote of its failing",
+            does: () => root.realAsks(["sh", "-c", "printf held; printf why >&2; exit 77"],
+                (text, ended, said) => {
+                    root.ends = root.ends.concat([`${text} ${ended} ${said}`]);
+                }),
+            meant: root.meant([], { ends: ["held 77 why"], due: 2 }) },
         // A listing that failed part way may still name the hold that
         // runs the first: that much it tells, so the hold is said.
         { path: "a listing that failed yet names the hold that runs the first says that hold",

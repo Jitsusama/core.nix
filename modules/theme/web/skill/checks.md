@@ -11,8 +11,11 @@ and a keyboard walk. Pass the gates, then look ([Looking](#looking)).
 
 ## The Gate
 
-Every publish passes these steps, in this order, before the page goes out
-and again on the live page after it, whichever model built it. Each passes
+Every publish passes these steps before the page goes out and again on the
+live page after it, whichever model built it: step 3, the cold read, first
+on a new page or a rewritten one, since a fail there voids every other, and
+the rest in this order. On the live page the cold read is its stamp alone,
+held to the record's. Each passes
 or fails; a page failing any isn't published, and is reported as
 unfinished, naming each failure, never as done. None is traded for another
 or for a deadline ([gates.md](gates.md#what-must-pass)).
@@ -275,10 +278,18 @@ through axe-core and its own console.
    `kind: "keyboard"` passes, and `kind: "contrast"` with `and` holds each
    mark and edge against its ground at 3:1 (WCAG 1.4.11, which axe doesn't
    judge). [Keys and Access](#keys-and-access) has the rest of the walk.
-3. **The writing.** Cold readers read each changed part (`writing.md`) and
-   say what it means; it's rewritten until each gets it on the first read.
-   Its voice, its plain words and its headings are judged against
-   `writing.md`, line by line, not by impression.
+3. **The cold read**, for a page to read; an interface has none. Run
+   `cold.js` after `seen.js` at 1440 by 900 and 390 by 844, lay out the
+   five folders, and start the five readers and then the judge on the
+   words in `cold-read.md`, unchanged. The judge answers PASS, the
+   lists its readers made are answered in the page's `cold-record.md`,
+   and a first screen or heading an answer changed passes its re-read,
+   or the page isn't shown; a fail goes back to `message.md`, never to the word
+   a reader tripped on, and the same words aren't read twice. A page
+   whose stamp the record doesn't hold as passed is read again by new
+   readers (`cold-read.md`, What Passes, says which changes keep a
+   pass). Its voice, its plain words and its headings are then judged
+   against `writing.md`, line by line, not by impression.
 4. **Layout and motion.** `kind: "visual"` at every width below,
    `kind: "typography"` and `kind: "motion"` pass, and so do
    [Layout](#layout), [Still Water](#still-water) and [Motion](#motion).
@@ -470,17 +481,15 @@ On a throttled middling phone (4 times slower CPU, a fast 4G network):
 
 ## Words and Facts
 
-- **Cold readers** read each changed section (`writing.md`) and say what it
-  means; rewrite until each gets it on first read. One reads as each kind
-  of reader the page has, named when it was designed (SKILL.md, Think
-  First), told only what that reader would know: a sentence only Joel
-  could follow fails a page others read (2026-12-11).
-- **One reader answers the situation's question** after a single pass of
-  the whole page, without looking back (`situations.md`; `writing.md`,
-  Checking the Words): what exactly changes, who does it, what it asks of
-  them, how anyone would know. Told only who they are and the moment they
-  open it. A "no" or a wrong answer sends the page back to its form, not
-  its wording.
+- **The cold read** (`cold-read.md`) is run as each kind of reader the
+  page has, named when it was designed (SKILL.md, Think First), told only
+  what that reader would know: a sentence only Joel could follow fails a
+  page others read (2026-12-11).
+- **The whole page's reader answers the situation's question** after
+  their one pass (`situations.md`; `cold-read.md`, The Readers' Words):
+  what exactly changes, who does it, what it asks of them, how anyone
+  would know. A "no" or a wrong answer sends the page back to its form,
+  not its wording.
 - **Each part's words are counted** outside its folds, and the count kept
   with the page's record. A part past 300, or a screen with no drawing,
   table or specimen on it, is redrawn before a reader sees it.

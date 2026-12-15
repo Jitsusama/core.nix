@@ -1226,7 +1226,7 @@ fn gather(
     let routes = fs::read_to_string(hearer.join("routes.json")).ok();
     let keeper = measures::keeper(routes.as_deref());
     let owner = keeper.as_deref().unwrap_or(measures::ORCHESTRATOR);
-    all.push(measures::pains(pains.as_deref(), read_at, owner));
+    all.extend(pains_judged(pains.as_deref(), read_at, owner));
     let outcomes = Outcomes::read(state_home);
     // The moment before the read, as the outcomes' is: every send the
     // text holds ended by then, though the hour began minutes ago.
@@ -1352,8 +1352,8 @@ fn spent_beside_landed(state_home: &Path, now: i64) -> Measure {
 /// What spend-watch's collection says of budgets as it's read: those billed under what they
 /// logged, and those sessions couldn't draw on. It rewrites it only as its text changes, so its
 /// heartbeat says if it's current, by the clock at the read: an hour may be 17 minutes old here.
-/// And, where it holds rent, whether the list of rented machines it prices rent from is over an
-/// hour old.
+/// And, unless it reads and says it rents nothing, whether the list of rented machines it prices
+/// rent from is over an hour old.
 fn spend_watch_measures() -> Vec<Measure> {
     let collection = spend_watch_file("collection.json");
     let status = spend_watch_file("status.json");
@@ -1362,7 +1362,8 @@ fn spend_watch_measures() -> Vec<Measure> {
 
 /// The measures the hour makes of spend-watch's `collection` and `status` as read at `now`,
 /// in seconds, each the orchestrator's until an owner line lays it elsewhere: the two of the
-/// budgets, and the one of the machines' list where the collection holds rent.
+/// budgets, and the one of the machines' list, left out only where the collection reads and says
+/// it rents nothing.
 fn spend_watch_judged(collection: Option<&str>, status: Option<&str>, now: i64) -> Vec<Measure> {
     let owner = measures::ORCHESTRATOR;
     let mut judged = vec![
@@ -1371,6 +1372,16 @@ fn spend_watch_judged(collection: Option<&str>, status: Option<&str>, now: i64) 
     ];
     judged.extend(measures::listed::listed(collection, status, now, owner));
     judged
+}
+
+/// The measures the hour makes of the pain hearer's `summary` as read at
+/// `read_at`, in seconds, each `owner`'s: the pains nobody has taken up,
+/// and those he had to say again.
+fn pains_judged(summary: Option<&str>, read_at: i64, owner: &str) -> [Measure; 2] {
+    [
+        measures::pains(summary, read_at, owner),
+        measures::said_again(summary, read_at, owner),
+    ]
 }
 
 /// One of the files spend-watch's daemon keeps in its runtime folder.
@@ -1763,6 +1774,57 @@ mod tests {
             judged.iter().map(|m| m.key.as_str()).collect::<Vec<_>>(),
             [measures::unbilled::KEY, measures::unresolved::KEY],
             "a collection with no rent made a measure of the machines' list"
+        );
+        // An hour that can't read the collection can't say nothing is
+        // rented: the list's measure is made beside the budgets', each
+        // unjudged (round 000541, F6, F15).
+        let unread = spend_watch_judged(None, Some(&status), now);
+        assert_eq!(
+            unread
+                .iter()
+                .map(|m| (m.key.as_str(), m.target))
+                .collect::<Vec<_>>(),
+            [
+                (measures::unbilled::KEY, None),
+                (measures::unresolved::KEY, None),
+                (measures::listed::KEY, None),
+            ],
+            "an hour that couldn't read spend-watch's collection made no measure of the \
+             machines' list, or judged one"
+        );
+    }
+
+    // Nothing counted how often he had to say a thing again: a pain
+    // alike to one told closed only raised the hearer's hits.
+    #[test]
+    fn the_hour_judges_the_pains_said_again_beside_those_open() {
+        let now = 1_795_089_600;
+        let summary = serde_json::json!({
+            "at": (now - 60) * 1000, "open": 3, "again": 2, "again_week": 2
+        })
+        .to_string();
+        let read = |judged: [Measure; 2]| judged.map(|m| (m.key, m.now, m.target, m.owner));
+        let keeper = "KEEPER".to_owned();
+        let again = "pains-said-again".to_owned();
+        assert_eq!(
+            read(pains_judged(Some(&summary), now, &keeper)),
+            [
+                (
+                    measures::PAINS_OPEN.to_owned(),
+                    3.0,
+                    Some(0.0),
+                    keeper.clone()
+                ),
+                (again.clone(), 2.0, Some(0.0), keeper.clone()),
+            ],
+            "the hour didn't judge the pains he said again beside those open, each from \
+             the one summary and the keeper's"
+        );
+        assert_eq!(
+            read(pains_judged(None, now, &keeper)).map(|(key, _, target, _)| (key, target)),
+            [(measures::PAINS_OPEN.to_owned(), None), (again, None),],
+            "an hour that couldn't read the hearer's summary made no measure of the pains \
+             said again, or judged one"
         );
     }
 

@@ -88,6 +88,20 @@ fn a_line_heard_too_late_is_said_nowhere_and_its_caller_is_told_so() {
 }
 
 #[test]
+fn a_line_said_from_outside_outlives_a_change_in_the_counts_the_note_before_it_said() {
+    let mut opened = on_the_gate((80, 15));
+    // The note it follows said how many need him, and is old once
+    // that changes. The caller's line says nothing of them.
+    node_says(&mut opened, &[says("MIRROR", "Trains Move", "quiet")]);
+    opened.leads('n');
+    notes(&opened, &["no other cell needs you"]);
+    let answered = says_outside_at(&mut opened, WORDS, Instant::now());
+    assert_eq!(answered.try_recv(), Ok(Ok(())), "what its caller is told");
+    node_says(&mut opened, &[says("NEARBY", "Trains Move", "needs-you")]);
+    notes(&opened, &[MARK, WORDS]);
+}
+
+#[test]
 fn a_line_said_from_outside_is_journalled_with_who_asked_and_what_came_of_it() {
     let mut opened = on_the_gate((80, 15));
     let (heard, journal, folder) = journal::tests::listening("said-outside");

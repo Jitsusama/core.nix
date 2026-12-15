@@ -1,7 +1,11 @@
 //! Whether the far end of a link can use a message, judged by where the
 //! peers it names live: a link sends a message only where an addressee
 //! or a member of a group it is sent to lives, where it answers a message
-//! from there, or where its addressing can't be judged. Over a link not a
+//! from there, or where its addressing can't be judged. An answer also
+//! goes where one sent to the address that signed it would, to a far
+//! end this one reached as a worker ([`Lives::following`]): a session moved to a
+//! worker is sent what was said to it, and without what it answered
+//! it is counted there as owing each answer. Over a link not a
 //! worker's a message is held back only when every peer it names is known
 //! to live elsewhere, so one for a peer no presence names goes there, as
 //! it did before.
@@ -203,9 +207,11 @@ const MOST_AIMED: usize = 64;
 /// The most bytes of names a link keeps of a message it holds back.
 const MOST_AIMED_BYTES: usize = 4096;
 
-/// The longest sender of an answered message a link keeps, in bytes:
-/// one longer is no address a session lists, and is looked for again
-/// each minute rather than kept.
+/// The longest sender a link keeps, in bytes, of an answered message
+/// or of an answer itself: one longer is no address a session lists.
+/// An answered message's is then looked for again each minute rather
+/// than kept; an answer's own is not kept at all, so such an answer
+/// follows no sender.
 const MOST_FROM: usize = 64;
 
 /// What a link counts for each name it keeps beside the name's own
@@ -230,8 +236,11 @@ pub struct Aim {
     to: Option<Vec<Option<Target>>>,
     /// What it answers.
     answers: Answers,
-    /// How many it lists, and the bytes of their names and of the id
-    /// it answers, as the message spells them.
+    /// Who sent it, upper case, kept only of one that answers a
+    /// message and only where no longer than [`MOST_FROM`].
+    sender: Option<String>,
+    /// How many it lists, and the bytes of their names, of the id it
+    /// answers and of the sender kept, as the message spells them.
     names: (usize, usize),
 }
 
@@ -257,14 +266,18 @@ impl Aim {
         let to = body.get("to").and_then(Value::as_array);
         let answers = body.get("re").and_then(Value::as_str);
         let named = |name: &Value| name.as_str().map_or(0, str::len);
-        let bytes =
-            to.into_iter().flatten().map(named).sum::<usize>() + body.get("re").map_or(0, named);
+        let sender = answers.and(body.get("from")).and_then(Value::as_str);
+        let sender = sender.filter(|from| from.len() <= MOST_FROM);
+        let bytes = to.into_iter().flatten().map(named).sum::<usize>()
+            + body.get("re").map_or(0, named)
+            + sender.map_or(0, str::len);
         Self {
             to: to.map(|to| to.iter().map(Target::of).collect()),
             answers: answers.map_or(Answers::Nothing, |id| Answers::Unfound {
                 id: id.to_owned(),
                 waits: false,
             }),
+            sender: sender.map(str::to_ascii_uppercase),
             names: (to.map_or(0, Vec::len), bytes),
         }
     }
@@ -290,10 +303,10 @@ impl Aim {
     }
 
     /// What keeping this counts for, in bytes, toward the most a link
-    /// keeps: its names as the message spells them, [`NAME_WEIGHS`]
-    /// more for each and [`AIM_WEIGHS`] for the message, which covers
-    /// the sender kept of what it answers. It is the same however long
-    /// the aim is kept.
+    /// keeps: its names and its own sender, where kept, as the message
+    /// spells them, [`NAME_WEIGHS`] more for each name and
+    /// [`AIM_WEIGHS`] for the message, which covers the sender kept of
+    /// what it answers. It is the same however long the aim is kept.
     #[must_use]
     pub fn weight(&self) -> usize {
         let (listed, bytes) = self.names;
@@ -457,6 +470,9 @@ pub struct Lives {
     /// they are reached by ([`Reached`]), where the link told of them
     /// ([`Lives::hearing`]).
     said: HashSet<String>,
+    /// Whether an answer goes to the far end for its own sender's
+    /// sake ([`Lives::following`]).
+    follows: bool,
 }
 
 impl Lives {
@@ -469,7 +485,60 @@ impl Lives {
             known,
             there: there.to_owned(),
             said: HashSet::new(),
+            follows: false,
         }
+    }
+
+    /// Has an answer go to the far end where one sent to its own
+    /// sender's address would, or not, as `follows` says. A link
+    /// says so where its end
+    /// reached the far end as a worker, by its way in, which is the
+    /// road a message sent to a session takes to the worker it moved
+    /// to: the presences such a far end sent are its own sessions',
+    /// it takes what this end sends unjudged, and this end passes it
+    /// each word it can use. Over any other link the far end's
+    /// presences may be another machine's that it only told of, where
+    /// an answer sent after them went back the way it came, and a
+    /// worker beside a worker refuses a word signed with a name a
+    /// session elsewhere answers to.
+    #[must_use]
+    pub const fn following(mut self, follows: bool) -> Self {
+        self.follows = follows;
+        self
+    }
+
+    /// Whether `sender`, an answer's own, lives at the far end as an
+    /// address a message is sent to does: a presence that end sent
+    /// names it, or none anywhere does and a session that end sent
+    /// says it is reached by it. Never where an answer follows no
+    /// sender ([`Self::following`]).
+    fn followed(&self, sender: Option<&String>) -> bool {
+        let named = |from: &String| self.there().addresses.contains(from);
+        let said = |from: &String| {
+            self.said.contains(from) && !self.known.anywhere.addresses.contains(from)
+        };
+        self.follows && sender.is_some_and(|from| named(from) || said(from))
+    }
+
+    /// Whether the far end can use `body` for nothing but that its
+    /// own sender lives there: no peer it names does, and
+    /// what it answers, as `earlier` finds it, came from none there.
+    /// A link notes such a message as held at the far end and not as
+    /// sent to it, so its sender is still told where it reached
+    /// nobody it was for.
+    #[must_use]
+    pub fn for_its_sender_alone(
+        &self,
+        body: &Value,
+        earlier: impl FnOnce(&str) -> Option<Value>,
+    ) -> bool {
+        // Asked of each line a link sends: where no answer follows,
+        // nothing is built to say so.
+        if !self.follows {
+            return false;
+        }
+        let mut aim = Aim::whole(body);
+        self.followed(aim.sender.take().as_ref()) && !self.aimed(&mut aim, earlier)
     }
 
     /// Those whose presences the link's far end sent.
@@ -495,8 +564,10 @@ impl Lives {
     /// a group known nowhere, or to a peer known nowhere that, where
     /// the far end is a worker, a session it sent says it is reached
     /// by, or, over a link not a worker's, to any group, or it answers
-    /// a message, as `earlier` finds it, from a peer there. A worker
-    /// is sent one for a peer's own group as it is one for that peer
+    /// a message, as `earlier` finds it, from a peer there, or answers
+    /// any and, where an answer follows its sender
+    /// ([`Self::following`]), its own sender lives there. A worker is
+    /// sent one for a peer's own group as it is one for that peer
     /// ([`Target::peers_own`]).
     ///
     /// With that, what it was judged by, for a link that holds it
@@ -555,6 +626,11 @@ impl Lives {
             if there.named(target) || (!held && !anywhere.named(target)) {
                 return true;
             }
+        }
+        // An answer follows its sender, ahead of any read for what it
+        // answers: the question went where that session lives.
+        if self.followed(aim.sender.as_ref()) {
+            return true;
         }
         let found = match &mut aim.answers {
             Answers::Unfound { id, waits } if !*waits => {

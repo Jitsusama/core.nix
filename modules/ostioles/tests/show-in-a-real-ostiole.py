@@ -25,15 +25,24 @@ shows follow, turn about between the gate and that cell, each asked by a
 process of its own once the window's record says it is on the cell asked for
 before and has drawn its whole screen, each held to have gone to that window
 and to have its cell's screen drawn, and the daemon's journal is held to name
-that window's process for each.
+that window's process for each and to say each was answered in no longer
+than its asker waited on it.
+
+Then a line to say is asked of the daemon for that window, as a launcher
+whose press brought no cell would ask one. It holds that the daemon passed
+it to the window, that the window answered it said, that the line's words
+reached its terminal after the ask, and that the daemon's journal names the
+window and its process for the line, says how long it was answered in and
+holds none of its words.
 
 What it measures is written to TIMES and said on standard output, each in
 milliseconds: how long after the window was started the daemon listed it,
 and listed it on its cell; from the first show asked to its answer, to the
 line that says so, to the daemon listing it on the cell, and to the cell's
 screen drawn, its first words to its last; the least, middle and most of the
-shows that followed; and the least, middle and most of every show's screen
-drawn. How busy the host was over the minute before is said first.
+shows that followed; the least, middle and most of every show's screen
+drawn; and from the line asked to its words on the terminal. How busy the
+host was over the minute before is said first.
 
 One time is held to a bound: a show's screen drawn, from the ask to its
 cell's last words, which is the wait he would feel at a press. The least of
@@ -80,7 +89,7 @@ import termios
 import threading
 import time
 from pathlib import Path
-from typing import IO, TYPE_CHECKING, NamedTuple
+from typing import IO, TYPE_CHECKING, Any, NamedTuple
 
 from vm_helpers import busyness, pace
 
@@ -111,6 +120,12 @@ FROM_OUTSIDE = "from outside"
 CELL_SAYS, CELL_ENDS = "the gate reads the room", "38 cents"
 # How many shows follow the first.
 MORE = 20
+# How a line of the daemon's journal ends for an ask it answered: in how
+# long, in milliseconds.
+ANSWERED_IN = r"; answered in ([0-9.]+) ms$"
+# The line the window is asked to say, which no cell and no line of the
+# window's own says.
+LINE = "Reopen brought no cell"
 # How long a show's screen may take to draw from its ask, in milliseconds,
 # on an idle host: a wait past it is one he feels at a press.
 FELT = 50.0
@@ -125,15 +140,14 @@ def now() -> float:
     return time.monotonic_ns() / 1e6
 
 
-def asks(at: str, address: str) -> None:
-    """Ask the daemon at `at` for a show of `address`, once left by what started this."""
+def asks(at: str, ask: str) -> None:
+    """Ask the daemon at `at` the one `ask`, as JSON, once left by what started this."""
     left_by = int(os.environ[LEFT_BY])
     while os.getppid() == left_by:
         # Its starter ends at once, so this is looked for often.
         time.sleep(0.0005)
     with socket.socket(socket.AF_UNIX) as stream:
         stream.connect(at)
-        ask = json.dumps({"id": 1, "ask": "show", "address": address})
         asked = now()
         stream.sendall(ask.encode() + b"\n")
         answer = stream.makefile().readline()
@@ -146,6 +160,14 @@ def leaves(said: str, command: list[str]) -> None:
     clean = {name: value for name, value in os.environ.items() if name not in A_SESSION_S}
     clean[LEFT_BY] = str(os.getpid())
     Path(said).write_text(str(subprocess.Popen(command, env=clean).pid))
+
+
+class Answered(NamedTuple):
+    """An ask the daemon answered: when it was asked and answered, and what it said."""
+
+    asked: float
+    answered: float
+    answer: dict[str, Any]
 
 
 class Show(NamedTuple):
@@ -403,20 +425,25 @@ class Walk:
         self.drawn = Drawn(ours)
         return running.pid, self.drawn, started
 
-    def shown(self, address: str, by: str) -> Show:
-        """Ask the daemon for a show of `address` as his press would, held to the window `by`."""
-        asking = [sys.executable, __file__, "--asks", str(self.at), address]
+    def asked(self, ask: dict[str, object]) -> Answered:
+        """Ask the daemon `ask` as a program of his would, and give when and what it answered."""
+        asking = [sys.executable, __file__, "--asks", str(self.at), json.dumps({"id": 1} | ask)]
         _, said = self.left(asking, subprocess.PIPE)
         try:
             came = json.loads(said)
         except ValueError:
-            sys.exit(self.failed(f"the asker of a show of {address} said no answer: {said!r}"))
-        window = came["answer"].get("shown", {})
+            sys.exit(self.failed(f"the asker of {ask} said no answer: {said!r}"))
+        return Answered(float(came["asked"]), float(came["answered"]), dict(came["answer"]))
+
+    def shown(self, address: str, by: str) -> Show:
+        """Ask the daemon for a show of `address` as his press would, held to the window `by`."""
+        came = self.asked({"ask": "show", "address": address})
+        window = came.answer.get("shown", {})
         if window.get("state") not in ("shown", "opening"):
-            sys.exit(self.failed(f"a show of {address} was answered {came['answer']}"))
+            sys.exit(self.failed(f"a show of {address} was answered {came.answer}"))
         if window.get("window") != by:
             sys.exit(self.failed(f"a show of {address} went to {window.get('window')}, not {by}"))
-        return Show(came["asked"], came["answered"], window["state"])
+        return Show(came.asked, came.answered, window["state"])
 
     def draws(self, address: str, drawn: Drawn, asked: float) -> float:
         """Give when the screen of the cell at `address`, shown as `asked`, was drawn whole."""
@@ -427,9 +454,27 @@ class Walk:
             f"the last words of {address} drawn", functools.partial(drawn.said, CELL_ENDS, began)
         )
 
+    def says(self, drawn: Drawn, key: str, process: int) -> float:
+        """Ask the daemon to say `LINE` in the window `key`, and give how long its row took."""
+        came = self.asked({"ask": "say", "window": key, "words": LINE})
+        if came.answer != {"id": 1, "said": {"window": key}}:
+            sys.exit(self.failed(f"a line to say in {key} was answered {came.answer}"))
+        on_row = self.until(
+            "the line's words on its terminal", functools.partial(drawn.said, LINE, came.asked)
+        )
+        journal = (self.home / "journal").read_text()
+        told = rf'a line for "{key}" asked by .* was said in "{key}", asked of process {process}'
+        told += ANSWERED_IN
+        if len(re.findall(told, journal, re.MULTILINE)) != 1:
+            sys.exit(self.failed(f"the daemon's journal doesn't say once: {told}"))
+        if LINE in journal:
+            sys.exit(self.failed("the daemon's journal holds the words of the line"))
+        return on_row - came.asked
+
     def refuses(self, address: str) -> None:
         """Hold that a show of `address` is refused a process that carries a session's names."""
-        asking = [sys.executable, __file__, "--asks", str(self.at), address]
+        ask = json.dumps({"id": 1, "ask": "show", "address": address})
+        asking = [sys.executable, __file__, "--asks", str(self.at), ask]
         # Started by this and stayed for, so it and its starter both carry
         # them; it waits to be left by nothing.
         carrying = os.environ | {LEFT_BY: "0"}
@@ -509,11 +554,21 @@ def walked(walk: Walk, ostioles: str, ostiole: str, node: str, command: list[str
             )
         )
     journal = (walk.home / "journal").read_text()
-    passed = len(re.findall(rf'in "{key}", asked of process {process}$', journal, re.MULTILINE))
-    if passed != 1 + MORE:
-        sys.exit(walk.failed(f"the daemon journalled {passed} shows to {key}, of {1 + MORE} asked"))
+    passed = rf'in "{key}", asked of process {process}{ANSWERED_IN}'
+    answered_in = [float(one) for one in re.findall(passed, journal, re.MULTILINE)]
+    if len(answered_in) != 1 + MORE:
+        said = f"the daemon journalled {len(answered_in)} shows to {key}, of {1 + MORE} asked"
+        sys.exit(walk.failed(f"{said}, with how long each was answered in"))
+    # The daemon has an ask after its asker began it, and has let it go
+    # before its asker reads the answer.
+    for one, show in zip(answered_in, [first, *more], strict=True):
+        if one > show.took:
+            said = f"the daemon says it answered a show in {one} ms"
+            sys.exit(walk.failed(f"{said} that its asker had answered in {show.took:.2f} ms"))
     if not walk.journalled:
         sys.exit(walk.failed("the window's journal, told to come here, said nothing here"))
+    # After the shows are counted, since its journal line ends as theirs do.
+    on_row = walk.says(drawn, key, process)
     walk.refuses(SHOWN)
     spread = f"{took[0]:.1f} ms at the least, {statistics.median(took):.1f} ms in the middle"
     drawing = f"{draws[0]:.1f} ms at the least, {statistics.median(draws):.1f} ms in the middle"
@@ -527,6 +582,7 @@ def walked(walk: Walk, ostioles: str, ostiole: str, node: str, command: list[str
         f"the cell's screen was drawn, to its last words, {drew - asked:.1f} ms after it was asked",
         f"{MORE} shows more were each answered in {spread} and {took[-1]:.1f} ms at the most",
         f"each show's screen was drawn in {drawing} and {draws[-1]:.1f} ms at the most",
+        f"a line to say was on its window's row {on_row:.1f} ms after it was asked",
     ]
 
 

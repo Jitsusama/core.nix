@@ -344,10 +344,10 @@ mod tests {
     use crate::daemon::unmeasured::Missing;
     use crate::pool::pool;
     use crate::socket::Reply;
+    use std::collections::BTreeSet;
     use std::fs;
-    use std::io::{self, BufRead, BufReader, Write};
+    use std::io;
     use std::os::unix::fs::symlink;
-    use std::os::unix::net::UnixListener;
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex};
 
@@ -644,26 +644,19 @@ mod tests {
         guard.store();
         guard.dedupe(&tick, false, false).unwrap();
         let systems = took();
-        // The machine's guard, which answers one asker that the
-        // home is collected on. It is joined by nothing: a beat
-        // that asked it nothing fails by the looks below, where a
-        // join waited on that asker without end.
-        let socket = home.path().join("socket");
-        let listener = UnixListener::bind(&socket).unwrap();
-        let collects = Reply::Collects(vec![home.path().to_owned()]);
-        let mut collects = serde_json::to_vec(&collects).unwrap();
-        collects.push(b'\n');
-        std::thread::spawn(move || {
-            let (mut asker, _) = listener.accept().unwrap();
-            BufReader::new(&asker)
-                .read_line(&mut String::new())
-                .unwrap();
-            asker.write_all(&collects).unwrap();
-        });
-        guard.system = Some(socket);
-        let nowhere = watched_at("/one", Band::Healthy, None);
-        guard.watched.insert(1, nowhere);
-        guard.heartbeat();
+        // What the machine's guard answers a heartbeat it collects
+        // on, handed over with no socket between: asked through
+        // one, the answer had to come inside the heartbeat's wait.
+        // A path whose lookup fails is on no disk, and left out.
+        let gone = home.path().join("gone");
+        guard.heard(Ok(Reply::Collects(vec![
+            home.path().to_owned(),
+            gone.clone(),
+        ])));
+        let collected = (guard.system_heard, guard.collected_on.clone());
+        let answered = took();
+        guard.heard(Err(io::Error::other("nobody answers")));
+        let silent = (guard.system_heard, guard.collected_on.clone());
         let held = |folders: &[&Path]| -> Vec<(PathBuf, bool)> {
             let held = |folder: &&Path| (folder.to_path_buf(), true);
             folders.iter().map(held).collect()
@@ -672,17 +665,28 @@ mod tests {
         let resting = [state.as_path(), home];
         let resting = &resting[..if cfg!(target_os = "linux") { 2 } else { 0 }];
         assert_eq!(
-            (alone, probed, systems, took()),
+            (alone, probed, systems, answered, took()),
             (
                 held(&[&store, &store, home, &store]),
                 held(resting),
                 held(&[&store, &store]),
-                held(&[home])
+                held(&[home, &gone]),
+                Vec::new()
             ),
             "a look for the store's disk, for the disk a collecting pass is asked \
              for, for a resting pass's disks or for one the machine's guard \
              collects on wasn't made, or was made with the step held as out by \
-             nothing"
+             nothing; or an answer that failed was looked up"
+        );
+        assert_eq!(
+            (collected, silent),
+            (
+                (true, BTreeSet::from([pool(home).unwrap()])),
+                (false, BTreeSet::new())
+            ),
+            "the machine's guard wasn't read as heard, or as collecting on the \
+             home's disk and on that alone, a path that can't be looked up being \
+             on none; or one that didn't answer was read as heard or as collecting"
         );
     }
 

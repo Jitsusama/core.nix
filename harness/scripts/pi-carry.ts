@@ -599,6 +599,7 @@ if (arriving) {
 				...ended,
 				from,
 				...(kept.length === 0 ? {} : { [as]: kept }),
+				...here.laid(),
 				...(unlaid === undefined ? {} : { unlaid }),
 				...(copied.length === 0 ? {} : { copied }),
 				...(above.unlaidSteer === undefined
@@ -727,6 +728,7 @@ if (arriving) {
 				session,
 				{
 					...ended,
+					...here.laid(),
 					...(unlaid === undefined ? {} : { unlaid }),
 					...(copied.length === 0 ? {} : { copied }),
 				},

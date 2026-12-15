@@ -218,6 +218,14 @@ it("heads an auto thermostat's arc for its own end, run on past it or not", () =
   assert.notEqual(run(heating), run(dial({ doing: "heating", temperatureC: 20.2, points: [25] })));
 });
 
+// The thermostat's last ask is exactly two minutes old in the made-up house, the TV's a minute.
+it("says a row's age once its reading is two minutes old, and none under", () => {
+  const html = drawn();
+  holds(html, '<span class="age" data-at="1699999880" data-aged>2 minutes ago</span>');
+  holds(html, '<span class="age" data-at="1699999940" data-aged></span>');
+  assert.equal(count(html, "2 minutes ago"), 1, "the fresh TV took the thermostat's age");
+});
+
 it("draws a game console as its pad, its name, one light word and how old eero's word is", () => {
   const html = drawn([], played());
   assert.deepEqual(ids(html), [HALL, LIVING, SWITCH, DECK]);
@@ -229,13 +237,20 @@ it("draws a game console as its pad, its name, one light word and how old eero's
   holds(html, '<span class="name"><span translate="no">Switch</span></span>');
   holds(html, '<span class="name"><span translate="no">Steam Deck</span></span>');
   holds(html, '<span class="says">away</span><span class="when"></span>');
+  // The console and the TV, in eero's read of a minute ago, are fresh, as a live page is unless
+  // it says otherwise.
+  const fresh =
+    '<span class="when"><span class="age" data-at="1699999940" data-aged></span></span>';
+  holds(html, `<span class="says">on</span>${fresh}`);
+  holds(html, `<span class="says">on · Netflix</span>${fresh}`);
+  assert.ok(!html.includes("Last on"), "when it was last on is said only once it's opened");
+  // net gives every device of one eero read that read's time, so the console's age grows only
+  // as the whole read does.
+  const stale = [...RECORDS, ...CONSOLES].map((record) => ({ ...record, read_at: 1_699_999_700 }));
   holds(
-    html,
+    drawn([], house(stale)),
     '<span class="says">on</span><span class="when"><span class="age" data-at="1699999700" data-aged>5 minutes ago',
   );
-  // The TV, read a minute ago, is fresh, as a live page is unless it says otherwise.
-  holds(html, '<span class="when"><span class="age" data-at="1699999940" data-aged></span></span>');
-  assert.ok(!html.includes("Last on"), "when it was last on is said only once it's opened");
 });
 
 it("opens a console on to its model, address, who read it and way, one away to its last on", () => {

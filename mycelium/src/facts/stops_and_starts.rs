@@ -37,10 +37,12 @@ pub const HEARD_WITHIN: Duration = Duration::from_secs(180);
 /// What tells the log of the word said in a way that isn't read.
 const WHAT: &str = "a machine's word that it stops and starts machines";
 
-/// That a machine's node stops and starts machines, as it says in
-/// its machine's record: only a node that holds its provider's
-/// sign-in and has the stopping and starting on lays it, and
-/// measuring says none.
+/// That a machine's node looks at what it would stop or start, as
+/// it says in its machine's record: today a node a hand gave the
+/// word `dry`, which acts on nothing, and to be one that holds its
+/// provider's sign-in and has the stopping and starting of machines
+/// on. The node lays it as it measures its own machine, and
+/// measuring says none otherwise.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct StopsAndStarts {
     /// When it last looked, by its own clock: a reader's to show,
@@ -99,6 +101,8 @@ struct Met {
     first: Instant,
     /// When the judging node last saw the word change, where it has.
     changed: Option<Instant>,
+    /// Whether its record said the word at the last look.
+    says: bool,
 }
 
 impl Met {
@@ -115,9 +119,9 @@ impl Met {
     }
 }
 
-/// What a node has seen of each machine that says it stops and
-/// starts machines, kept in memory alone: a node that starts again
-/// meets each anew.
+/// What a node has seen of each machine that has said it stops and
+/// starts machines and whose record the node's store still holds,
+/// kept in memory alone: a node that starts again meets each anew.
 #[derive(Debug, Default)]
 pub struct Looks(BTreeMap<String, Met>);
 
@@ -125,37 +129,45 @@ impl Looks {
     /// Takes in `machines`, as the node's store holds them at a look
     /// made at `now`. A word that differs from the one last seen,
     /// earlier or later, has changed at `now`; one met for the first
-    /// time has not. A machine that says the word no more, or whose
-    /// record the store holds no longer, is forgotten, and met anew
-    /// where it says it again.
+    /// time has not. A machine that says the word no more stays met
+    /// as it was, with the word it last said: were it met anew when
+    /// it says one again, a record that drops the word for a look
+    /// would stand unknown look after look and hold every node that
+    /// hears it from acting. One whose record the store holds no
+    /// longer is forgotten, so what is kept is bounded by the
+    /// records held.
     pub fn see(&mut self, machines: &[Machine], now: Instant) {
         let mut before = std::mem::take(&mut self.0);
         for machine in machines {
-            let Some(StopsAndStarts { looked }) = machine.stops_and_starts else {
-                continue;
-            };
-            let met = match before.remove(&machine.name) {
-                Some(met) if met.looked == looked => met,
-                Some(met) => Met {
+            let met = match (machine.stops_and_starts, before.remove(&machine.name)) {
+                (Some(StopsAndStarts { looked }), Some(met)) if met.looked == looked => {
+                    Met { says: true, ..met }
+                }
+                (Some(StopsAndStarts { looked }), Some(met)) => Met {
                     looked,
                     changed: Some(now),
+                    says: true,
                     ..met
                 },
-                None => Met {
+                (Some(StopsAndStarts { looked }), None) => Met {
                     looked,
                     first: now,
                     changed: None,
+                    says: true,
                 },
+                (None, Some(met)) => Met { says: false, ..met },
+                (None, None) => continue,
             };
             self.0.insert(machine.name.clone(), met);
         }
     }
 
-    /// How each machine that says the word stands at `now`, in the
-    /// order of their names.
+    /// How each machine that said the word at the last look stands
+    /// at `now`, in the order of their names.
     #[must_use]
     pub fn seen(&self, now: Instant) -> Vec<(String, Seen)> {
         (self.0.iter())
+            .filter(|(_, met)| met.says)
             .map(|(name, met)| (name.clone(), met.seen(now)))
             .collect()
     }

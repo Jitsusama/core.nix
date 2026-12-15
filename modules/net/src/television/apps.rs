@@ -7,6 +7,10 @@
 //! command lists them all; the daemon looks each minute for the one on
 //! screen (`Screens`), asking first after those it saw last, then only
 //! those the TV said it has.
+//!
+//! Long because the asks, what each answer says, the minute's looks and
+//! the command's list all read the same per-app page, and kept apart they
+//! would each need the page's rules said again.
 
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr};
@@ -35,6 +39,14 @@ const AT_ONCE: usize = 4;
 /// How long the command's list may take in all: a TV that's on says every
 /// app net knows in about a second.
 const LISTED: Duration = Duration::from_secs(10);
+
+/// How long the command asks again a TV that says nothing of any app: one
+/// just woken said nothing of its apps for ten to forty seconds after its
+/// page said it was on, then answered each in under a second.
+const WARMS: Duration = Duration::from_secs(45);
+
+/// How long the command waits between lists of a TV saying nothing yet.
+const RELISTED: Duration = Duration::from_millis(500);
 
 /// How long a minute's look may take in all, so whatever answers slowly
 /// at a TV's address holds the daemon's minute no longer than a source's
@@ -82,6 +94,10 @@ pub struct Screen {
     /// is looked at afresh once it wakes, and every `RESWEEP` looks while
     /// it stays on, so an app installed since is found then.
     pub installed: Option<Vec<String>>,
+    /// The ids of `installed` the TV answered as an app, at this look or
+    /// one before: the apps it says it has, not the asks a slow TV left
+    /// to make again.
+    pub has: Vec<String>,
     /// How many looks since every app net knows was asked after, or since
     /// the TV first said it has none: failed ones too, but those at a
     /// doubling sweep of a TV owning to none (`Screen::doubling`), or at
@@ -494,6 +510,11 @@ fn looked_by<'a>(
     let first = found(&likeliest, by, &ask);
     if first.apps.iter().any(|app| app.on_screen) {
         let mut screen = screen_of(&first.apps, last.installed.clone());
+        screen.has = answered(
+            last.installed.as_deref().unwrap_or_default(),
+            &first.apps,
+            last,
+        );
         screen.since_swept = last.since_swept + 1;
         screen.owned = true;
         return Ok(screen);
@@ -568,10 +589,19 @@ fn looked_by<'a>(
         && last.owned
         && last.installed.as_ref().is_some_and(|had| !had.is_empty());
     let owned = !sweep.apps.is_empty() || (last.owned && !installed.is_empty());
+    let has = answered(&installed, &sweep.apps, last);
     let mut screen = screen_of(&sweep.apps, Some(installed));
+    screen.has = has;
     screen.since_swept = if swept || emptied { 0 } else { since_swept };
     screen.owned = owned;
     Ok(screen)
+}
+
+/// The ids of `installed` the TV answered as an app, among `apps` now or
+/// at a look before, as `last` holds them.
+fn answered(installed: &[String], apps: &[App], last: &Screen) -> Vec<String> {
+    let heard = |id: &&String| apps.iter().any(|app| app.id == **id) || last.has.contains(id);
+    installed.iter().filter(heard).cloned().collect()
 }
 
 /// The screen `apps` say: the one on it, and those running, beside the
@@ -585,6 +615,7 @@ fn screen_of(apps: &[App], installed: Option<Vec<String>>) -> Screen {
             .map(|app| app.id.clone())
             .collect(),
         installed,
+        has: Vec::new(),
         since_swept: 0,
         owned: false,
     }
@@ -616,8 +647,10 @@ impl Screens {
     /// forgotten. A TV in standby, silent, gone, or answering with
     /// another's hardware address is asked nothing and forgotten, so the
     /// look once it's back starts afresh. One whose look fails says no app
-    /// this minute, since an old look's app isn't on its screen now, and
-    /// keeps its last look, so the next asks after the same apps first.
+    /// on its screen this minute, since an old look's app isn't on it now,
+    /// but still has the apps its last look found, which a busy minute
+    /// doesn't take from it, and keeps that look, so the next asks after
+    /// the same apps first.
     /// Where it keeps apps as its own, the look counts toward the hourly
     /// sweep, so a TV that says nothing of those few is asked after every
     /// one within the hour, as does one holding a cut-short sweep's asks
@@ -653,13 +686,8 @@ impl Screens {
                         id: app.id.clone(),
                         name: app.name.clone(),
                     });
-                    // Only once the TV owned to one, since until then what's
-                    // held is a cut-short sweep's asks, not its apps.
-                    tv.apps = if screen.owned {
-                        named(screen.installed.as_deref().unwrap_or_default())
-                    } else {
-                        Vec::new()
-                    };
+                    // Only those it answered as apps, not asks held to make again.
+                    tv.apps = named(&screen.has);
                     self.shown.insert(tv.mac.clone(), screen);
                     if self.failing.remove(&tv.mac).is_some() {
                         said.push(format!(
@@ -669,6 +697,7 @@ impl Screens {
                     }
                 }
                 Err(why) => {
+                    tv.apps = named(&last.has);
                     // Counted where the doc says, so asks that keep failing
                     // still reach the hour's sweep; one at a doubling isn't,
                     // so it's swept again the next minute.
@@ -736,12 +765,7 @@ pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(),
     if off_home_now(network) {
         return Err(away(format!("{} can't be asked", device.name)));
     }
-    let agent = agent();
-    let ids: Vec<&str> = known().filter(|id| plain_id(id)).collect();
-    // About a second on the home network, so no wait is shown for it.
-    let sweep = found(&ids, Instant::now() + LISTED, |id| {
-        asked(&agent, address, id)
-    });
+    let sweep = listed(context, device, &agent(), address);
     if let Some(why) = sweep.silence(LISTED) {
         return Err(unanswered(device, &why));
     }
@@ -753,6 +777,54 @@ pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(),
         &answer(device, &apps, unsaid),
         &view(device, &apps, unsaid, &context.out, context.room),
     )
+}
+
+/// The apps of the TV at `address` as `found` hears them, the command's
+/// way: listed again until `WARMS` while it says nothing of any and may
+/// yet, a wait shown from the second list on, since the first takes about
+/// a second and a TV just woken says its apps only some seconds later.
+pub fn listed(context: &Context, device: &Device, agent: &ureq::Agent, address: IpAddr) -> Sweep {
+    let ids: Vec<&str> = known().filter(|id| plain_id(id)).collect();
+    let mut waiting = None;
+    let sweep = heard_by(
+        Instant::now() + WARMS,
+        || {
+            found(&ids, Instant::now() + LISTED, |id| {
+                asked(agent, address, id)
+            })
+        },
+        || {
+            if waiting.is_none() {
+                let words = format!("asking {} for its apps until it says them", device.name);
+                waiting = context.wait(&words).ok();
+            }
+            thread::sleep(RELISTED);
+        },
+    );
+    if let Some(waiting) = waiting {
+        let _ = match sweep.silence(LISTED) {
+            None => waiting.done(&format!("{} said its apps", device.name)),
+            Some(_) => waiting.failed(&format!("{} didn't say its apps", device.name)),
+        };
+    }
+    sweep
+}
+
+/// `sweep`'s list, listed again while the TV says nothing of any app for
+/// a reason that may pass, as a timeout does, until `by`, `again` called
+/// before each list again. A TV that refused or answered otherwise than a
+/// TV does would say the same again, so it's listed once.
+fn heard_by(by: Instant, mut sweep: impl FnMut() -> Sweep, mut again: impl FnMut()) -> Sweep {
+    loop {
+        let heard = sweep();
+        let passing = heard
+            .silence(LISTED)
+            .is_some_and(|why| !why.starts_with(REFUSED) && why != OTHERWISE);
+        if !passing || Instant::now() >= by {
+            return heard;
+        }
+        again();
+    }
 }
 
 #[path = "apps_said.rs"]
@@ -773,3 +845,7 @@ mod screen_tests;
 #[cfg(test)]
 #[path = "names_tests.rs"]
 mod names_tests;
+
+#[cfg(test)]
+#[path = "listed_tests.rs"]
+mod listed_tests;

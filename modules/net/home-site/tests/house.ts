@@ -3,7 +3,9 @@
 // app on screen, an eero and a phone only on the network; and apart, a
 // game console on the network and one away, which a case adds where it
 // reads them. house.json holds it, so a case changes one record and reads
-// the rest as they are.
+// the rest as they are. Every device eero read carries that read's one
+// time, as net gives it (src/sources/eero.rs), and only the thermostat's
+// own reading has another.
 
 import { readFileSync } from "node:fs";
 import type { Record } from "../../../local-sites/kit/records.ts";

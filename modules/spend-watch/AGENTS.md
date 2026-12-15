@@ -290,7 +290,13 @@ feed speaks.
   `month`, each from its start, lie in no span counted: before the
   first sample, between two over an hour apart, and, once the last
   sample is over an hour old, from it up to now, since a span over an
-  hour counts nothing whatever sample comes after. While the last
+  hour counts nothing whatever sample comes after. Each clock hour is
+  asked alone and counts no more seconds than it has, from the start
+  of the hour the span's figure begins in: an hour whose spans were
+  counted twice, as after the samples file is read again from its
+  start or a clock is put back, pays for no other hour's gap, though
+  within itself it can still hide one; the notes count such hours
+  («Hours kept that hold more seconds than an hour has»). While the last
   sample is within the hour the count stops at it, and the minutes
   since are the next sample's to count. It is written as noughts
   where every minute was counted, and left out where no last sample

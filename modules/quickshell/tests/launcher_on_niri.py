@@ -969,20 +969,26 @@ def searched(shell: Shell) -> int:
 
 
 # What the shell says once it has warmed every source and kept home and each chord's place
-# (Launcher.qml's warmNext), and how long a case waits for it.
+# (Launcher.qml's warmNext), what it says once it has then drawn those places ahead or found
+# it can't (placesAheadEnd), and how long a case waits for both.
 WARMED_SAID = "places kept as the shell started"
+PLACES_DRAWN_SAID = "launcher: places drawn ahead after home, "
 WARMED = timedelta(seconds=30)
 
 
 def warmed(shell: Shell) -> None:
-    """Wait until the shell has warmed its sources and kept each chord's place, as it starts.
+    """Wait until the shell has warmed its sources and kept and drawn each chord's place.
 
     Warming is put off by each opening until the launcher has been shut a second and a half,
     so after the openings before it, it runs inside a shut case's own counts: each place it
-    keeps is a search, and a row of every source is made.
+    keeps is a search, and a row of every source is made. The places' drawing after it puts
+    each one's kept rows in the shut card for two frames, so it's waited out too.
     """
     deadline = time.monotonic() + WARMED.total_seconds()
-    while WARMED_SAID.encode() not in shell.log.read_bytes()[shell.launched :]:
+    while not all(
+        said.encode() in shell.log.read_bytes()[shell.launched :]
+        for said in (WARMED_SAID, PLACES_DRAWN_SAID)
+    ):
         assert time.monotonic() < deadline, f"the shell never finished warming:\n{shell.tail()}"
         time.sleep(POLL)
 

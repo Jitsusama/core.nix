@@ -35,7 +35,9 @@ area, each a module of `tests.rs` that shares its helpers:
   at once, and a machine that declares itself lasting asks none.
 - `cells.rs`: a read of this machine's cells refused for who asks
   it, as the node's log tells of it: that it was refused and why, in
-  the node's own fixed words, which name no hold.
+  the node's own fixed words, which name no hold; and one answered
+  a worker machine's session, which reads how no machine's link
+  fared.
 - `client.rs`: no cases of its own: the client every file here asks
   the worker socket through, as a worker's session does. It connects
   once the node has bound the socket, waiting ten seconds at most,
@@ -61,6 +63,9 @@ area, each a module of `tests.rs` that shares its helpers:
   up or five seconds, one glimpse out a session and none begun within
   two seconds of the last, four read at once, and the log's one line
   for each kind of refusal.
+- `glimpse_listed.rs`: what a refusal of a glimpse lists of the
+  daemons or kinds its node was given: the first four, fewer where
+  four would pass 240 letters, and how many more.
 - `groups.rs`: the groups a worker's session says to and hears. Any
   group of the mesh's but the machine's, a whole kind named alone and
   the receptors' network; heard by what its presence lists now, the
@@ -138,8 +143,10 @@ area, each a module of `tests.rs` that shares its helpers:
   in `reads/refused.rs`, how a worker machine's places are shared
   among the holds that ask in `reads/shares.rs`, the pin of a place
   given up in `reads/given_up.rs`, the words its node holds, read by
-  the same holds, in `reads/words.rs`, and what a need reads of it,
-  by the same holds, in `reads/needs.rs`
+  the same holds, in `reads/words.rs`, what a need reads of it,
+  by the same holds, in `reads/needs.rs`, whether the person is at
+  the machine that made it in `reads/here_mark.rs`, and the
+  networks its node guards in `reads/guarded.rs`
   ([their README](reads/README.md)).
 - `said.rs`: what bounds the log's word of the groups a session lists
   that don't count. No more than 64 sessions are said of in a minute,

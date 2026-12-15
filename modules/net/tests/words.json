@@ -33,6 +33,18 @@
       }
     },
     {
+      "id": "home:game-console",
+      "in": "home",
+      "name": "Game Console",
+      "glyph": "gamepad",
+      "said": {
+        "on": "on",
+        "away": "away",
+        "lastOn": "last on {time} ago",
+        "read": "read {time} ago"
+      }
+    },
+    {
       "id": "home:mode",
       "in": "home:thermostat",
       "name": "Mode",
@@ -87,6 +99,12 @@
       "term": "Network/address"
     },
     {
+      "id": "home:model",
+      "in": "home",
+      "name": "Model",
+      "term": "Machine/model"
+    },
+    {
       "id": "home:power",
       "in": "home:television",
       "name": "Power"
@@ -105,7 +123,11 @@
       "id": "home:apps",
       "in": "home:television",
       "name": "Apps",
-      "said": { "silent": "not answering", "unknown": "not known yet" }
+      "said": {
+        "silent": "not answering",
+        "standby": "known once it's on",
+        "unknown": "not known yet"
+      }
     },
     {
       "id": "home:app",

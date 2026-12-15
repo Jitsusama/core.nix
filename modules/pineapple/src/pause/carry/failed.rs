@@ -87,11 +87,14 @@ pub enum Landed {
     /// the machine as asked already (`later.rs`), and this look sent
     /// it nothing, or asked it by a run read as one that can't have
     /// landed, which says nothing of the one before. The record
-    /// names more machines than were reached where a note of it took
-    /// no write, the press's last or the one after an ask that never
-    /// ran, and a write that failed can't mend that, so this errs
-    /// toward a machine said as one that may hold a stop no ask put
-    /// there, which is asked again all the same.
+    /// names more machines than were reached in three ways: a press
+    /// cut off part way named each as asked before it asked any
+    /// (`beyond.rs`); a press's last note took no write; or the note
+    /// after an ask that never ran couldn't be made, for want of a
+    /// write or of the lock, held by another. Nothing here can mend
+    /// those, so this errs toward a machine said as one that may
+    /// hold a stop no ask put there, which is asked again all the
+    /// same.
     MayBefore,
     /// It may, from this ask or one before it, each as above.
     MayEither,
@@ -101,7 +104,8 @@ pub enum Landed {
     /// look alone: nothing keeps it in mind, so the look after goes
     /// by the record, which names the machine as asked and no more,
     /// and one that fails then tells of it as one that may hold the
-    /// stop from an ask before.
+    /// stop from an ask before, or from either where the failing
+    /// ask may have landed too.
     Now,
 }
 

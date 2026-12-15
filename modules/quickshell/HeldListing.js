@@ -1,10 +1,14 @@
 .pragma library
 .import "SessionStarts.js" as SessionStarts
 
-// How a listing of what is held on this machine ended, as Sessions.qml
-// reads one before it begins a session beside what may be held already
-// (SessionStarts.js's holdsAsked asks it, and holdResuming reads the
-// holds it names).
+// What the node's program says of what is held on this machine, as
+// Sessions.qml reads it: a listing before it begins a session beside
+// what may be held already (SessionStarts.js's holdsAsked asks it, and
+// holdResuming reads the holds it names), and a listing and then the
+// word of the one hold where it looks for a session begun with no
+// window that ended unseen (endsLooked). The halves of any ask's
+// program are joined here too (joiner), since how a listing ended is
+// one of them and each reading below rests on it.
 
 // Why a listing that printed `listed`, and whose program ended as
 // `ended`, tells nothing of what is held, and "" where it tells: it had
@@ -23,30 +27,75 @@ function unlisted(listed, ended) {
 }
 
 // Whether a listing that printed `listed`, its program ending as
-// `ended`, is believed where it names a hold no more: only one that
-// answered and said its end, as done. One that couldn't be run at all
-// prints nothing and says no end; read by its words, as `unlisted`
-// reads it so a session is still begun where mycelium isn't found, it
-// told that nothing is held, and each hold once named was said ended
-// while its pi may run.
-function whole(listed, ended) {
-    return listed !== null && ended === 0;
+// `ended`, ran and ended as done: words it printed and the end 0, by
+// their shape, so one that couldn't be run at all, which prints nothing
+// and says no end, and one with an end and no words are both refused.
+// Such a listing is not whole for that: the node's passes a hold over
+// in silence where its record can't be read as it looks, so one that
+// names a hold no more says only to ask of that hold (oneAsked), and
+// one that didn't run says not even that.
+function ran(listed, ended) {
+    return typeof listed === "string" && ended === 0;
 }
 
-// What an ask's program printed and how it ended, as one answer once
-// both are known, and null until then: which of its end and its
-// stream's close is said first is not promised. Nothing printed is
-// known as "" and an end as done as 0, so neither is read as unsaid.
-function settled(printed, ended) {
-    return printed === null || ended === null ? null : { printed, ended };
+// Takes each half of an ask's program as it is known, by its name and
+// what it is, and tells `tell` the three once, when the last is in:
+// what it printed, how it ended and what it wrote of its failing. Which
+// of its end and its streams' closes is said first is not promised.
+// Nothing printed is known as "" and an end as done as 0, so neither is
+// read as unsaid; a half said again, or one of another name, changes
+// nothing.
+function joiner(tell) {
+    const known = { printed: null, ended: null, said: null };
+    return (half, value) => {
+        if (known[half] !== null) {
+            return;
+        }
+        known[half] = value;
+        if (known.printed !== null && known.ended !== null && known.said !== null) {
+            tell(known.printed, known.ended, known.said);
+        }
+    };
 }
 
-// Whether the listing that printed `listed` names the hold `hold`, by
-// the id the node answered a start with: a session begun in it whose
-// pi hasn't said it runs has ended once a listing that told names it
-// no more (Sessions.qml's endsLooked). Read by the hold's own id, since
-// what its command names moves on as its pi does.
-function names(listed, hold) {
-    return String(listed ?? "").split("\n")
-        .some(line => SessionStarts.recordOf(line)?.id === hold);
+// The ids of the holds the listing that printed `listed` names, each a
+// hold's own id as the node answers a start with it: what a hold's
+// command names moves on as its pi does, so a session begun is looked
+// for by the hold it was begun in.
+function ids(listed) {
+    return String(listed ?? "").split("\n").map(line => SessionStarts.recordOf(line)?.id)
+        .filter(id => typeof id === "string");
+}
+
+// What asks the node of the one hold `hold` that `realm` holds here.
+function oneAsked(realm, hold) {
+    return SessionStarts.holdsAsked(realm).concat([hold]);
+}
+
+// Whether `said`, what the ask of the one hold `hold` wrote of its
+// failing, says it ended: the node's own word of how its holder kept
+// it ended (`nothing is held as ID: it exited 1 at ...`). Its other
+// word (`nothing is held as ID; ...`) is what it says of a hold its
+// listing passed over as well, so it tells nothing, and nor does an
+// ask that wrote none. Nor does its word that how it ended can't be
+// read, which it says wherever the kept end won't open, one being
+// there or not: what shut a hold's record to its listing shuts that
+// too, and taken as an end it let go a session whose pi was loading.
+// The node's own cases hold the first two words (mycelium/tests/ended.rs).
+function endedSaid(said, hold) {
+    const word = `nothing is held as ${hold}: it `;
+    return String(said ?? "").split("\n").some(line => {
+        const at = line.indexOf(word);
+        return at >= 0 && !line.startsWith("ended, but how can't be read", at + word.length);
+    });
+}
+
+// Those of `begun`, the sessions begun with no window that are looked
+// for, by id, that a later begin laid a mark of its own for in
+// `marks`. One whose mark only went is looked for still: a pi that
+// says it ended as it started takes its mark with it, and let go with
+// that mark its end was said at no foot.
+function unmarked(begun, marks) {
+    return Object.keys(begun)
+        .filter(id => marks[id] !== undefined && marks[id] !== begun[id].mark);
 }
