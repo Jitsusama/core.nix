@@ -460,6 +460,8 @@ pub(in crate::link) const fn crosses(frame: &Frame, side: Side, way: Way) -> boo
         | Frame::Presence { .. }
         | Frame::Patch { .. }
         | Frame::Ended { .. }
+        | Frame::Away { .. }
+        | Frame::Back { .. }
         | Frame::Start { .. }
         | Frame::Steer { .. }
         | Frame::Update { .. }
