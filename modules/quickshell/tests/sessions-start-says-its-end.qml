@@ -15,11 +15,14 @@ pragma ComponentBehavior: Bound
 // is let go, late or with nothing begun for it, each said apart since
 // what he can do differs. Keys in use from before the press and through
 // it hold nothing back. One that says a start's id but began before the
-// press is not taken for the session the press began.
+// press, or that sits in another hold than the one its start answered,
+// is not taken for the session the press began.
 // A press that asks to hear its end is told it once,
 // by one word. The same start pressed while the first is due
-// begins nothing, said, and may be pressed again once the first is due
-// no more; words are said by how they begin. Where the machine's pi is
+// begins nothing, said, and so does one pressed once the first was said
+// not shown yet while the first is held still; it begins another once
+// the first is due no more, or is held no more, the first then let go
+// in the journal alone; words are said by how they begin. Where the machine's pi is
 // found not to run, or the folder is gone, a window of its own opens as
 // it did and nothing is held for it. It exits 0 once that holds, and
 // otherwise 1, saying what didn't. The check reads what the shell wrote
@@ -55,6 +58,12 @@ ShellRoot {
     property var ends: []
     // Each ask the node was put.
     property var nodeAsked: []
+    // What is held here, as the node's holder lists it: a record a line.
+    property string holdsSaid: ""
+    // A hold's line of that list, its pi begun under the session `id`.
+    function holding(hold, id) {
+        return JSON.stringify({ id: hold, command: ["pi", "--session-id", id], joined: 0 });
+    }
     // The ids the shell minted, in the order each came due an ostiole.
     property var minted: []
     Connections {
@@ -158,15 +167,37 @@ ShellRoot {
         { path: "looked at again past that time, it is not said twice",
             does: () => root.aged(root.minted[0], Sessions.startsWithin + root.short),
             meant: root.meant([], { due: 2 }) },
-        // A pi that died unseen left every press of its start refused
-        // for five minutes.
-        { path: "pressed once the first was said not shown yet, the same start begins another",
-            does: root.keel, meant: root.meant(["Keel: heldBegun"], { started: 1, due: 3 }) },
+        // A pi slow to load is not one that died: begun again whenever
+        // the first was said not shown yet, each press past it began one
+        // more beside a pi still coming, two sessions on the one quest.
+        { path: "pressed once the first was said not shown yet, its hold standing, begins nothing",
+            does: () => {
+                root.holdsSaid = root.holding("h-keel", root.minted[0]);
+                root.keel();
+            },
+            meant: root.meant(["Keel: heldAlready"], { due: 2 }) },
         { path: "the first comes to run after all: said so, and shown in an ostiole",
             does: () => root.runs(root.minted[0], "STARTED"),
-            meant: root.meant(["Keel: heldCame"], { raised: [51], due: 2 }) },
-        { path: "one that runs inside a start's time is shown and the foot told nothing",
-            does: () => root.runs(root.minted[2], "PROMPT"),
+            meant: root.meant(["Keel: heldCame"], { raised: [51], due: 1 }),
+            after: () => {
+                root.holdsSaid = "";
+            } },
+        { path: "the same start pressed once the one before is shown begins another",
+            does: root.keel, meant: root.meant(["Keel: heldBegun"], { started: 1, due: 2 }) },
+        { path: "that one too is said not shown yet in a start's time",
+            does: () => root.aged(root.minted[2], Sessions.startsWithin - root.short),
+            meant: root.meant(["Keel: heldUnseen"], { due: 2 }) },
+        // A pi that died unseen left every press of its start refused
+        // for five minutes. The one passed over is let go as the next is
+        // begun: left due, the foot said it never came up, under the
+        // name of the one that did.
+        { path: "pressed then with nothing held for it any more, the same start begins another",
+            does: root.keel, meant: root.meant(["Keel: heldBegun"], { started: 1, due: 2 }) },
+        { path: "pressed again while that one is fresh, the same start begins nothing",
+            does: root.keel, meant: root.meant(["Keel: heldAlready"], { due: 2 }) },
+        { path: "the one passed over is shown by no hand of the shell's, the one begun for it is",
+            does: () => node.tell({ changed: [root.told(root.minted[2], "PASSED"),
+                root.told(root.minted[3], "PROMPT")] }),
             meant: root.meant([], { raised: [51], due: 1 }) },
         { path: "the same start pressed once those before are shown begins another",
             does: root.keel, meant: root.meant(["Keel: heldBegun"], { started: 1, due: 2 }) },
@@ -218,9 +249,9 @@ ShellRoot {
         // so a key that comes now is since it by no clock waited on.
         { path: "its pi runs after a key of his came: shown, nothing raised, and said up",
             does: () => {
-                root.aged(root.minted[6], 5000);
+                root.aged(root.minted[7], 5000);
                 Sessions.keysInUse = true;
-                root.runs(root.minted[6], "MOORED");
+                root.runs(root.minted[7], "MOORED");
             },
             meant: root.meant(["Moor: heldBehind"], { ostioles: ["MOORED, unfocused"], due: 2 }) },
         { path: "a press that asks is told one opened without the focus, his keys in use",
@@ -292,7 +323,7 @@ ShellRoot {
         { path: "a start to orchestrate a quest is begun beside one on it, pressed twice",
             does: () => {
                 Sessions.start("QEST-SPAR", root.folder, false, "Spar");
-                root.aged(root.minted[4], 1000);
+                root.aged(root.minted[5], 1000);
                 Sessions.start("QEST-SPAR", root.folder, false, "Spar");
                 Sessions.start("QEST-SPAR", root.folder, true, "Spar");
             },
@@ -302,8 +333,8 @@ ShellRoot {
         // a second beside it.
         { path: "one whose pi says it runs long after the press is said up, and not shown",
             does: () => {
-                root.aged(root.minted[7], root.longAgo);
-                root.runs(root.minted[7], "SPARRED");
+                root.aged(root.minted[8], root.longAgo);
+                root.runs(root.minted[8], "SPARRED");
             },
             meant: root.meant(["Spar: heldUnseen", "Spar: heldUp"], { due: 3 }) },
         // A start's id is minted at the press and said in its pi's
@@ -311,15 +342,23 @@ ShellRoot {
         // ran before the press and says that id came up as the one he
         // began. Told beside one that is his, so the step ends on that.
         { path: "one saying a start's id that began before the press is not taken for it",
-            does: () => node.tell({ changed: [root.told(root.minted[8], "FORGED", 1),
-                root.told(root.minted[5], "OTHER")] }),
+            does: () => node.tell({ changed: [root.told(root.minted[9], "FORGED", 1),
+                root.told(root.minted[6], "OTHER")] }),
             meant: root.meant([], { raised: [51], due: 2 }) },
+        // On his own machine a pi's start is its presence's own word,
+        // which any program of his writes: the hold a session sits in
+        // is the node's, and the start answered which it began.
+        { path: "one begun since the press that sits in another hold than its start's is not taken",
+            does: () => node.tell({ changed: [Object.assign(root.told(root.minted[9], "UNHELD",
+                Sessions.rowsDue[root.minted[9]].at), { held: "h-other" }),
+                root.told(root.minted[5], "WORDED")] }),
+            meant: root.meant([], { raised: [51], due: 1 }) },
         // A process's start is read off the second the machine booted,
         // so one begun at the press may read as just before it.
         { path: "its own pi, read as begun a moment before the press, is shown as it runs",
-            does: () => root.runs(root.minted[8], "SPARLED",
-                Sessions.rowsDue[root.minted[8]].at - 500),
-            meant: root.meant([], { raised: [51], due: 1 }) }
+            does: () => root.runs(root.minted[9], "SPARLED",
+                Sessions.rowsDue[root.minted[9]].at - 500),
+            meant: root.meant([], { raised: [51], due: 0 }) }
     ]
     property int step: -1
 
@@ -369,8 +408,8 @@ ShellRoot {
                     return;
                 Sessions.asksNode = (command, then) => {
                     root.nodeAsked = root.nodeAsked.concat([command.join(" ")]);
-                    then(command.includes("start")
-                        ? JSON.stringify({ Ok: { Started: { held: "h-start" } } }) : "");
+                    then(command.includes("start") ? GoToCases.startTook(command)
+                        : command.includes("holds") ? root.holdsSaid : "");
                 };
                 GoToCases.desk(Sessions, Niri, [[50, 500, 5], [51, 600, 9]]);
                 at.windows = root.open("");

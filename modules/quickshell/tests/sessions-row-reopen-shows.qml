@@ -700,8 +700,7 @@ ShellRoot {
                     return;
                 Sessions.asksNode = (command, then) => {
                     root.nodeAsked = root.nodeAsked.concat([command.join(" ")]);
-                    then(command.includes("start")
-                        ? JSON.stringify({ Ok: { Started: { held: "h-row" } } }) : "");
+                    then(command.includes("start") ? GoToCases.startTook(command) : "");
                 };
                 GoToCases.desk(Sessions, Niri, terminals);
                 at.windows = running;
