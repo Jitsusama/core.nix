@@ -39,7 +39,6 @@ use who_asked::{Asker, Refused};
 use super::KIND;
 use crate::door::{self, Asked, Came, Code};
 use crate::journal::Journal;
-use crate::node;
 
 /// The most letters of an address a refusal says back: a cell's
 /// is a few, and one far longer is said by its start, so the words
@@ -162,11 +161,13 @@ fn full(address: &str) -> String {
 /// What `said`, a show refused for who asked it, is answered,
 /// without its id: `by` asked it and `why` says what it is refused
 /// for. The journal is told the cell it named, where it named one
-/// as a cell is named, with the process that asked and why it was
-/// refused: anything else it said is a refused session's to choose
-/// and would read as the window's own words.
+/// as a cell is named and no longer, with the process that asked
+/// and why it was refused: anything else it said is a refused
+/// session's to choose, its length too, and would read as the
+/// window's own words.
 pub(super) fn refused(journal: &Journal, said: &Value, by: &Asker, why: &Refused) -> Value {
-    let named = said["address"].as_str().filter(|named| node::plain(named));
+    let named = said["address"].as_str();
+    let named = named.filter(|named| door::names_a_cell(named));
     let process = by.caller.as_ref().map(|caller| caller.process);
     journal.outside(named.unwrap_or("no cell"), process, Some(&carried(why)));
     who_asked::refusal(why)
