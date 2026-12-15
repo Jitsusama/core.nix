@@ -102,3 +102,86 @@ fn a_look_leaves_the_mode_of_a_file_that_has_a_second_name() {
         "wanted the note left its owner's alone, under its second name as its first"
     );
 }
+
+/// When the file at `path` was last written.
+fn write_time(path: &Path) -> std::time::SystemTime {
+    let held = fs::metadata(path).expect("read where it stands");
+    held.modified().expect("its time of writing")
+}
+
+// A file crosses again only as it changes, so one an older build
+// laid as its owner's alone to write would stay so: a session of the
+// folder's group, moved here with its quest, could not write it.
+#[test]
+fn files_laid_before_are_given_to_their_folders_group_as_a_link_first_says_the_quest() {
+    let case = files_laid_before_are_given_to_their_folders_group_as_a_link_first_says_the_quest;
+    let Some((skiff, kestrel, files)) = laid_under(0o2770, case) else {
+        return;
+    };
+    let written = files.each_ref().map(|file| write_time(file));
+    let mut near = skiff.exchange(&kestrel);
+    near.look().expect("the look stands");
+    assert_eq!(
+        files.each_ref().map(|file| mode_at(file)),
+        [0o664, 0o660],
+        "wanted each file's group given what its mode gives its owner"
+    );
+    assert_eq!(
+        files.each_ref().map(|file| write_time(file)),
+        written,
+        "wanted no file's time moved: a change of mode alone, so nothing crosses for it"
+    );
+}
+
+// The log says how many it gave, once: a look after, and a link
+// made anew, find none that lacks it and say nothing.
+#[test]
+fn the_log_says_once_how_many_files_laid_before_were_given_to_their_group() {
+    let case = the_log_says_once_how_many_files_laid_before_were_given_to_their_group;
+    let Some((skiff, kestrel, _files)) = laid_under(0o2770, case) else {
+        return;
+    };
+    let mut near = skiff.exchange(&kestrel);
+    near.look().expect("the look stands");
+    near.look().expect("the look after stands");
+    let mut anew = skiff.exchange(&kestrel);
+    anew.look().expect("the look of a link made anew stands");
+    let line = format!(
+        "{FIRST}: the folder's group is now given what the owner has on 2 of the files \
+         laid here earlier"
+    );
+    assert_eq!(
+        crate::lines::said_holding("files laid here earlier"),
+        [line.as_str()],
+        "wanted the count said once, by the look that gave them"
+    );
+}
+
+// The walk is paid once a quest a link, by the look that first says
+// the quest, and by no look after: a file that lacks its group's
+// bits since then waits for the next link.
+#[test]
+fn only_the_look_that_first_says_a_quest_gives_its_files_to_their_group() {
+    let case = only_the_look_that_first_says_a_quest_gives_its_files_to_their_group;
+    let Some((skiff, kestrel, files)) = laid_under(0o2770, case) else {
+        return;
+    };
+    let [readme, _] = &files;
+    let mut near = skiff.exchange(&kestrel);
+    near.look().expect("the look stands");
+    fs::set_permissions(readme, fs::Permissions::from_mode(0o644)).expect("its mode set back");
+    near.look().expect("the look after stands");
+    assert_eq!(
+        mode_at(readme),
+        0o644,
+        "wanted a look after the first to walk nothing and leave the mode as set"
+    );
+
+    let mut anew = skiff.exchange(&kestrel);
+    anew.look().expect("the look of a link made anew stands");
+    assert_eq!(
+        mode_at(readme),
+        0o664,
+        "wanted the look that first says the quest on a link made anew to give the file"
+    );
+}
