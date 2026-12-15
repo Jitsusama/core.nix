@@ -755,14 +755,16 @@ says "…" while one of them is unread; Health says how many of its cells are st
 many of its machines are out of reach, and "…" with neither to say
 where the node has said no machine, or the network names any cell and
 the node's watch of its sessions has yet to answer or is away beside a
-node that answers, as Health's Cells reads that list; its names are Name, Shape and
+node that answers, as Health's Cells reads that list, or the node is
+away and that list was no reading as its watch went; its names are Name, Shape and
 Last Changed; its one act is Map.
 
 A machine's page: AI Spend says its rent by the hour and today, as
 spend-watch's `rent` says them, then its cells' sum; a machine lent
 that rent doesn't list, or while rent is no reading of now, says "…",
 as does one rent lists, or last listed, with no figure to say, whatever
-the node's record says of it,
+the node's record says of it, and any machine while rent says nothing
+of which are rented, the one rule Idle's amount reads its fold by,
 and one of Joel's own none, or "…" too where spend-watch's collection
 wasn't read at all, is the one a spend-watch on hold writes or holds
 no `sessionsOver` that is an object: none is
@@ -960,8 +962,11 @@ that doesn't read or with one marked `unpriced`, the sum would be short of it an
 "…" stands in the amount's place, so a sum withheld is not taken for
 none to say; it does too where rent is held and is no reading of now
 and a lent machine, or one that rent last listed, is in the fold, or
-rent then lists no machine at all, as a watch on hold writes it: which
-of the fold is rented is not known there. That mark gives way first when the
+rent then says nothing of which machines are rented: written unread
+or with no hour and listing none, as a watch on hold writes it, or left
+out by a hold that doesn't say it rents nothing. Which of the fold is
+rented is not known there. Rent that summed its hours and listed no
+machine is a list of none however old, and rules out his own. That mark gives way first when the
 row is short of room (`keep` 0, the count's 2 and the cores' 1), since
 alone it would read as the fold unread. Where no rent is held, or none
 there is lent or was listed while rent is unread, or the sum comes to
@@ -1105,7 +1110,10 @@ node last said is no reading of now, and neither is the empty list of
 a watch yet to answer, which would say none stuck and none today. An
 answer whose records don't each say a string `key` is outside the
 interface and leaves its list unread, one read before too, until that
-watch says its records again.
+watch says its records again; the receptors' list is held to the same,
+and the journal says each refusal once, by its list's name, until a
+reading between. Records that are no list say nothing of one, as the
+watch itself takes them.
 Starts is asked of the node five seconds after each answer, or after
 five seconds' wait for one: what it last said, to that poll or to Let
 Them Start, is held through one ask it fails and is no reading after a

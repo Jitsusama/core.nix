@@ -181,12 +181,32 @@ fn held(spend: Option<&Value>) -> Option<&Value> {
 
 /// The machines the rent `spend` holds lists, whether or not it is a
 /// reading of now: one it last listed was rented, and stays so in
-/// Idle's eyes while its figures can't be read.
+/// Idle's eyes while its figures can't be read. None where it says
+/// nothing of which machines are rented, so that none is ruled out:
+/// rent written unread or with no hour that lists no machine, as a
+/// watch on hold writes it and one yet to sample, and a hold that
+/// leaves rent out without saying it rents nothing (`lapsed`). Rent
+/// that summed its hours and lists no machine is a list of none,
+/// however old.
 #[must_use]
-pub fn listed(spend: Option<&Value>) -> Vec<&str> {
-    let machines = held(spend).and_then(|rent| rent["machines"].as_object());
-    let names = machines.into_iter().flatten();
-    names.map(|(name, _)| name.as_str()).collect()
+pub fn listed(spend: Option<&Value>) -> Option<Vec<&str>> {
+    let Some(rent) = held(spend) else {
+        return Rent::lapsed(spend, 0).is_none().then(Vec::new);
+    };
+    let machines = rent["machines"].as_object().into_iter().flatten();
+    let names: Vec<&str> = machines.map(|(name, _)| name.as_str()).collect();
+    let unsaid = names.is_empty() && !summed(rent);
+    (!unsaid).then_some(names)
+}
+
+/// Whether `rent` holds hours it summed and doesn't say itself unread:
+/// on hold, or with hours it couldn't sum, spend-watch writes `unread`
+/// over figures that say nothing, and a build from before the mark
+/// wrote such rent with no hours and no mark
+/// (modules/spend-watch/AGENTS.md, Rent).
+fn summed(rent: &Value) -> bool {
+    let hours = rent["hours"].as_array();
+    rent["unread"] != true && hours.is_some_and(|hours| !hours.is_empty())
 }
 
 /// Whether `spend` is the collection a spend-watch on hold writes: it
@@ -204,16 +224,9 @@ pub fn on_hold(spend: &Value) -> bool {
 }
 
 /// Whether `rent`'s last sample is within the hour of `now_ms`, and
-/// spend-watch doesn't say it unread: on hold, or with hours it
-/// couldn't sum, it writes `unread` over figures that say nothing. A
-/// build from before the mark wrote such rent with no hours and no
-/// mark, so rent that holds no hour is unread whatever the mark says
-/// (modules/spend-watch/AGENTS.md, Rent).
+/// it is rent spend-watch summed and doesn't say unread (`summed`).
 fn of_now(rent: &Value, now_ms: i64) -> bool {
-    let summed = rent["hours"]
-        .as_array()
-        .is_some_and(|hours| !hours.is_empty());
-    if rent["unread"] == true || !summed {
+    if !summed(rent) {
         return false;
     }
     let seen = rent["seen"]

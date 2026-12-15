@@ -254,9 +254,10 @@ impl<'s, 'a> Page<'s, 'a> {
         // One listed at amounts too small to say is unread too: a lent
         // machine costs something, and "none" would be a zero said. So
         // would it be of one rent lists, or last listed, that the node
-        // doesn't flag: a machine listed is rented, as Idle reads it.
-        let listed = self.survey.rent_listed.contains(&self.name);
-        if said.is_empty() && (survey::lent(self.machine) || listed) {
+        // doesn't flag, and of any machine where rent says nothing of
+        // which are rented: the one rule Idle reads its fold by
+        // (survey.rs's `rentable`).
+        if said.is_empty() && self.survey.rentable(self.machine) {
             return vec![kept(spoken.unread(), 3)];
         }
         said
@@ -721,6 +722,57 @@ mod tests {
             (true, &json!([{"said": "\u{2026}", "keep": 3}])),
             "one rent last listed is rented though the node doesn't flag it: unread, \
              never none"
+        );
+    }
+
+    // Idle's amount and a machine's own page read one rule
+    // (survey.rs's `rentable`): where Idle withholds its sum over a
+    // machine, that machine's page says no "none".
+    #[test]
+    fn a_machine_rent_cant_rule_out_or_lists_with_no_figure_says_its_rent_unread() {
+        let read = Read::new();
+        let unspent = |_: &str| None;
+        let side = |spend: &Value| {
+            let survey = Survey {
+                rent: Rent::read(Some(spend), NOW),
+                rent_lapsed: Rent::lapsed(Some(spend), NOW),
+                rent_listed: rent::listed(Some(spend)),
+                spent: &unspent,
+                ..read.survey()
+            };
+            let made = place(&survey, "harbour").expect("harbour is listed");
+            let listed = survey
+                .rent_listed
+                .as_ref()
+                .map(|listed| listed.contains(&"harbour"));
+            (
+                survey.rent.is_some(),
+                listed,
+                row(&made, "spend")["side"].clone(),
+            )
+        };
+        let unread = json!([{"said": "\u{2026}", "keep": 3}]);
+        // As a watch on hold writes it: unread, and no machine listed.
+        let mut held = read.spend().clone();
+        held["rent"] = json!({"unread": true, "machines": {}, "seen": "", "notes": []});
+        assert_eq!(
+            side(&held),
+            (false, None, unread.clone()),
+            "rent that says nothing of which machines are rented rules out none, his own \
+             too: unread, as Idle's amount is over it"
+        );
+        // Listed now, with a rate that is no amount.
+        let mut blank = read.spend().clone();
+        blank["rent"]["machines"]["harbour"] = json!({"rate": null, "today": 0.3});
+        assert_eq!(
+            side(&blank),
+            (true, Some(true), unread),
+            "one rent lists now with no figure to say is rented all the same: unread"
+        );
+        assert_eq!(
+            side(read.spend()),
+            (true, Some(false), json!([{"said": "none"}])),
+            "and his own, which rent read whole doesn't list, has none"
         );
     }
 

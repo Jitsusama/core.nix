@@ -9,9 +9,10 @@
 //! answers played through to the loop; the sources themselves are about
 //! 400 lines, and change together when the loop's inputs do.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
+use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::Instant;
 
@@ -419,7 +420,8 @@ impl Inputs {
     /// heard in reach. An answer that says its records makes the list a
     /// reading of now, which Health's Cells waits for (health.rs).
     fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> bool {
-        let read = reads(answer).is_some_and(|read| took(&mut self.answered.sessions, read));
+        let read = reads("sessions", answer);
+        let read = read.is_some_and(|read| took(&mut self.answered.sessions, read));
         let moved = self.sessions.took_moving(answer);
         let heard = || self.sessions.records().map(|(_, one)| Session(one));
         self.joined = crate::joels::joined_still(&self.joined, heard());
@@ -445,6 +447,7 @@ impl Inputs {
         if matches!(stood, Stands::Away(_)) {
             let heard = self.sessions.records().map(|(_, one)| Session(one));
             self.reached = crate::ride::reached_still(&self.reached, heard, ms);
+            self.answered.sessions_left = self.answered.sessions;
             return took(&mut self.answered.sessions, false);
         }
         false
@@ -456,7 +459,8 @@ impl Inputs {
     /// Carried: an answer of none moves no record and is a reading all
     /// the same.
     fn hear_carries(&mut self, answer: &Value) -> bool {
-        let read = reads(answer).is_some_and(|read| took(&mut self.answered.carries, read));
+        let read = reads("carries", answer);
+        let read = read.is_some_and(|read| took(&mut self.answered.carries, read));
         !self.carries.took(answer).is_empty() || read
     }
 
@@ -489,7 +493,7 @@ impl Inputs {
             Heard::Networks(answer) => {
                 // One that says no records tells nothing of whether
                 // there are any.
-                if let Some(read) = reads(&answer) {
+                if let Some(read) = reads("networks", &answer) {
                     self.networks_read = read;
                 }
                 return watched(&mut self.networks, &answer);
@@ -785,29 +789,29 @@ impl Inputs {
     }
 }
 
-/// Whether a watch's `answer` says its records, as its first does and
-/// one of what moved since doesn't: only such a one says what the list
-/// holds, an empty one too. One whose records don't each say a key is
-/// outside the interface, and what it leaves of the list is no reading:
-/// a record with no key is held under none, and a list emptied so would
-/// read as none stuck.
-fn says_records(answer: &Value) -> bool {
-    let records = answer.get("records").and_then(Value::as_array);
-    records.is_some_and(|records| records.iter().all(|record| record["key"].is_string()))
-}
-
-/// How a watch's `answer` leaves its list: read, where it says its
-/// records within the interface; unread, where it says records outside
-/// it, which empty the list held of every key they don't name, a list
-/// read before as much as one never read; and none where it says only
-/// what moved, which leaves the list as it read. A refusal is said to
-/// the journal, the list then staying unread until its watch is asked
-/// again.
-fn reads(answer: &Value) -> Option<bool> {
-    answer.get("records")?;
-    let read = says_records(answer);
-    if !read {
-        eprintln!("agents: a watch's records don't each say a key; its list is unread");
+/// How the `answer` of the node's watch of `listed` leaves its list.
+/// Read, where it says its records, as a watch's first does, each with
+/// its key: only such a one says what the list holds, an empty one too.
+/// Unread, where a record says no key, which is outside the interface:
+/// one with no key is held under none, and empties the list of every
+/// key the answer doesn't name, so a list read before is no reading
+/// after as much as one never read, and emptied so it would read as
+/// none stuck. And none where it says no list of records, only what
+/// moved or nothing the watch takes (daemon-serve's `Held::took`),
+/// which leaves the list as it read.
+///
+/// A refusal is said to the journal once, by the list's name, and again
+/// only after a reading between: the list stays unread until its watch
+/// is asked again, however often the node says the same.
+pub(crate) fn reads(listed: &'static str, answer: &Value) -> Option<bool> {
+    static REFUSED: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+    let records = answer.get("records")?.as_array()?;
+    let read = records.iter().all(|record| record["key"].is_string());
+    let mut refused = REFUSED.lock().unwrap_or_else(PoisonError::into_inner);
+    if read {
+        refused.remove(listed);
+    } else if refused.insert(listed) {
+        eprintln!("agents: the node's {listed} don't each say a key, so that list is unread");
     }
     Some(read)
 }
@@ -1514,7 +1518,8 @@ pub(crate) mod tests {
             inputs.hear(Heard::Carries(none()), &paths) && inputs.answered.carries,
             "and its next records are a reading again"
         );
-        let keyless = || json!({"records": [{"state": "refused"}, {"key": 7}]});
+        // One keyed record among them holds that each must say its key.
+        let keyless = || json!({"records": [{"key": "carry:kept"}, {"state": "refused"}]});
         assert!(
             inputs.hear(Heard::Carries(keyless()), &paths) && !inputs.answered.carries,
             "records that don't each say a key are outside the interface: the list \
@@ -1524,11 +1529,23 @@ pub(crate) mod tests {
             !inputs.hear(Heard::Carries(keyless()), &paths) && !inputs.answered.carries,
             "nor do they make an unread list read"
         );
-        inputs.hear(Heard::Carries(none()), &paths);
-        assert!(!inputs.answered.sessions, "each list by its own watch");
+        let unlisted = || json!({"records": {"key": "carry:kept"}});
         assert!(
-            !inputs.hear(Heard::Sessions(keyless()), &paths) && !inputs.answered.sessions,
-            "the sessions' the same: keyless records, no reading"
+            !inputs.hear(Heard::Carries(unlisted()), &paths) && !inputs.answered.carries,
+            "and records that are no list say nothing of it, as the watch takes them"
+        );
+        inputs.hear(Heard::Carries(none()), &paths);
+        assert!(
+            !inputs.hear(Heard::Carries(unlisted()), &paths) && inputs.answered.carries,
+            "a list read stays read by them too"
+        );
+        assert!(!inputs.answered.sessions, "each list by its own watch");
+        inputs.hear(Heard::Sessions(none()), &paths);
+        let numbered = || json!({"records": [{"key": 7}]});
+        let was = inputs.answered.sessions;
+        assert!(
+            was && inputs.hear(Heard::Sessions(numbered()), &paths) && !inputs.answered.sessions,
+            "the sessions' the same: read, then keyless records, no reading"
         );
         inputs.hear(Heard::Sessions(json!({"changed": []})), &paths);
         assert!(
@@ -1539,11 +1556,24 @@ pub(crate) mod tests {
             inputs.hear(Heard::Sessions(none()), &paths) && inputs.answered.sessions,
             "read once its records are said, an empty list too"
         );
+        let left = inputs.answered.sessions_left;
         assert!(
             inputs.hear(Heard::SessionsStand(away()), &paths)
                 && !inputs.answered.sessions
                 && inputs.answered.carries,
             "and unread as its own watch goes away, whatever the carries' does"
+        );
+        assert_eq!(
+            (left, inputs.answered.sessions_left),
+            (false, true),
+            "which is kept as a reading as it went"
+        );
+        inputs.hear(Heard::SessionsStand(Stands::Answers), &paths);
+        inputs.hear(Heard::Sessions(json!({"records": [{"key": 7}]})), &paths);
+        inputs.hear(Heard::SessionsStand(away()), &paths);
+        assert!(
+            !inputs.answered.sessions_left,
+            "and no reading as it went where its last records were outside the interface"
         );
     }
 

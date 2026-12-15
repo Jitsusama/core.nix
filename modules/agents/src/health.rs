@@ -139,8 +139,8 @@ pub struct Signs<'a> {
     /// this machine and its headlines aren't both read, awaited or
     /// past its wait (measured.rs); or a half of Asked For is here
     /// and unread with no count over none beside it (signs.rs); or
-    /// the node's watch of its receptors has yet to answer
-    /// (surveyed.rs). No ill is ruled out then.
+    /// the node's watch of its receptors has yet to answer with
+    /// records that read (surveyed.rs). No ill is ruled out then.
     pub unsure: bool,
     /// Why Spec can't be said, and why Asked For can't or is said as a
     /// floor, as the facts of each one's drawer (causes.rs): none while
@@ -312,7 +312,9 @@ fn stroke(health: Health) -> f64 {
 /// its three lists and how starts stand by its own answer. Receptors
 /// is the node's too and can't stand here, since a node that says no
 /// receptor leaves it unread for good: its watch's first answer is
-/// waited on apart (`Signs::unsure`). Queue reads the machines'
+/// waited on apart (`Signs::unsure`), so a node that refuses that
+/// watch, or never answers it, holds all well back for as long.
+/// Queue reads the machines'
 /// records, and is unread for good where no machine says a queue.
 const NODES: [&str; 4] = ["machines", "cells", "carries", "starts"];
 

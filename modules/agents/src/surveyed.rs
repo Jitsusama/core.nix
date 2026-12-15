@@ -220,7 +220,12 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     let signs = Signs {
         node_away: measured.away.is_some(),
         starts_stopped: crate::starts_stopped::said(inputs).map(|stood| stood.stopped),
-        cells_read: inputs.answered.sessions,
+        // While the node is away its places keep what they last said,
+        // and of its sessions that is the list as its watch left it,
+        // where that was a reading; Health's own Cells reads nothing of
+        // a node away whatever this says (health.rs).
+        cells_read: inputs.answered.sessions
+            || (measured.away.is_some() && inputs.answered.sessions_left),
         carries: inputs.answered.carries.then_some(&carries),
         receptors,
         budgets,
@@ -573,6 +578,33 @@ mod tests {
             stepped_in["row:health:receptors"]["row"]["held"],
             json!({"health": "unread"}),
             "nor its receptors: how each stood when it went is no reading of now"
+        );
+    }
+
+    // A place keeps its last rows while the node is away, and of a
+    // network's Health that is what the sessions' list last read: one
+    // never answered said nothing to keep.
+    #[test]
+    fn a_node_away_keeps_a_networks_health_only_of_cells_read_as_their_watch_went() {
+        let mut inputs = contract::inputs();
+        let away = Told::Stands(Stood::Away("ended: the daemon hung up".to_owned()), 0);
+        inputs.measured.hear(away, Instant::now());
+        let mut health = |sessions: bool, sessions_left: bool| {
+            inputs.answered.sessions = sessions;
+            inputs.answered.sessions_left = sessions_left;
+            let records = made(&inputs, &["network/outside.mail"]);
+            let row = keyed(&records, "row:network/outside.mail:health");
+            row["row"]["side"][0]["said"].clone()
+        };
+        assert_eq!(
+            [
+                health(false, true),
+                health(false, false),
+                health(true, false)
+            ],
+            [json!("all well"), json!("\u{2026}"), json!("all well")],
+            "read as its watch went, the row keeps all well; never read, there is no \
+             last word; and a watch that still answers beside a node away is read"
         );
     }
 
@@ -1105,11 +1137,31 @@ mod tests {
             json!("\u{2026}"),
             "the node's watch of its receptors yet to answer, one failing is not ruled out"
         );
-        inputs.measured.receptors = Some(daemon_serve::watch::Held::default());
+        let mut hear = |records: Value| {
+            let told = Told::Receptors(records);
+            inputs.measured.hear(told, Instant::now());
+            fact(&inputs)
+        };
+        let keyless = json!({"records": [{"key": "receptor:mail"}, {"state": "failing"}]});
         assert_eq!(
-            fact(&inputs),
+            [hear(json!({"changed": []})), hear(keyless)],
+            [json!("\u{2026}"), json!("\u{2026}")],
+            "nor is it by an answer that says no records, or records that don't each say \
+             a key: neither is a reading of the list"
+        );
+        assert_eq!(
+            hear(json!({"records": []})),
             json!("all well"),
             "answered with no receptor, Receptors is unread and holds nothing back"
+        );
+        let mail = json!({"key": "receptor:mail", "kind": "receptor", "state": "reading"});
+        assert_eq!(
+            [
+                hear(json!({"records": [mail]})),
+                hear(json!({"records": [{"state": "off"}]}))
+            ],
+            [json!("all well"), json!("\u{2026}")],
+            "and a list read is no reading once keyless records empty it"
         );
         inputs.measured.receptors = receptors;
         inputs
@@ -1430,20 +1482,20 @@ mod tests {
             "findings": [{"key": "held", "name": "Watch on hold"}], "sessionsOver": {},
         });
         let by_key = json!({"hold": true, "findings": [], "sessionsOver": {}});
+        let unread = json!([{"said": "\u{2026}"}]);
+        // A hold that doesn't say it rents nothing says nothing of which
+        // machines are rented, so his own isn't ruled out: its rent is
+        // the figure unread there, a word of rent's own.
+        let rent_unread = json!([{"said": "\u{2026}", "keep": 3}]);
         let held = [
-            written(HOLD_RENTING),
-            written(HOLD_RENTING_NOTHING),
-            older,
-            by_key,
+            (written(HOLD_RENTING), &rent_unread),
+            (written(HOLD_RENTING_NOTHING), &unread),
+            (older, &rent_unread),
+            (by_key, &rent_unread),
         ];
-        let held = held.map(|held| {
-            let why = "a watch on hold read no day, so none would be a figure made up";
-            (Some(held), why)
-        });
         let shapeless = json!({"today": "$0", "findings": []});
         let null = json!({"today": "$0", "findings": [], "sessionsOver": null});
         let listed = json!({"today": "$0", "findings": [], "sessionsOver": []});
-        let unread = json!([{"said": "\u{2026}"}]);
         let mut inputs = contract::inputs();
         inputs.spend = Some(quiet.clone());
         assert_eq!(
@@ -1466,11 +1518,20 @@ mod tests {
             ),
             (None, "nor did one whose collection isn't there"),
         ];
-        let unseen: Vec<_> = held.into_iter().chain(unseen).collect();
+        for (spend, machines) in &held {
+            inputs.spend = Some(spend.clone());
+            assert_eq!(
+                sides(&inputs),
+                [unread.clone(), (*machines).clone()],
+                "a watch on hold read no day, so none would be a figure made up"
+            );
+        }
         for (spend, why) in &unseen {
             inputs.spend.clone_from(spend);
             assert_eq!(sides(&inputs), [unread.clone(), unread.clone()], "{why}");
         }
+        let held = held.into_iter().map(|(spend, _)| (Some(spend), ""));
+        let unseen: Vec<_> = held.chain(unseen).collect();
         inputs.sharing = true;
         for (spend, _) in unseen.into_iter().chain([(Some(quiet), "")]) {
             inputs.spend = spend;

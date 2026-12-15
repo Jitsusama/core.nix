@@ -224,13 +224,12 @@ enum IdleRate {
 fn idle_rate(survey: &Survey, idle: &[Stood]) -> IdleRate {
     let lent = |one: &Stood| survey::lent(one.machine);
     let Some(rent) = survey.rent else {
-        let listed = |name: &str| survey.rent_listed.contains(&name);
-        let rented = |one: &Stood| lent(one) || listed(survey::name_of(one.machine));
         // A watch on hold, or one whose hours don't sum, writes rent
-        // with no machine in it: which of these is rented is then not
-        // known, and none of them is ruled out.
-        let unlisted = survey.rent_listed.is_empty() && !idle.is_empty();
-        let unread = survey.rent_lapsed.is_some() && (unlisted || idle.iter().any(rented));
+        // that says nothing of which machines are rented: none of these
+        // is then ruled out (survey.rs's `rentable`). Rent that summed
+        // and listed none, gone stale, still rules out his own.
+        let rented = |one: &Stood| survey.rentable(one.machine);
+        let unread = survey.rent_lapsed.is_some() && idle.iter().any(rented);
         return if unread {
             IdleRate::Short
         } else {
@@ -816,12 +815,42 @@ mod tests {
         assert_eq!(
             (
                 on_hold.rent.is_none() && on_hold.rent_lapsed.is_some(),
-                on_hold.rent_listed.len(),
+                on_hold.rent_listed.clone(),
                 said_by(&on_hold, "row:machines:fold:idle")[2].clone(),
             ),
-            (true, 0, json!({"said": "\u{2026}", "keep": 0})),
+            (true, None, json!({"said": "\u{2026}", "keep": 0})),
             "rent unread that lists no machine rules none of them out: the amount is \
              unread over any of them, his own too"
+        );
+        // Rent that summed its hours and truly listed no machine, gone
+        // stale: a list of none, which still rules out his own.
+        let mut emptied = read.spend().clone();
+        emptied["rent"]["machines"] = json!({});
+        emptied["rent"]["seen"] = json!("2026-12-14T10:59:00Z");
+        let listing_none = |machines: Vec<&Value>| {
+            let survey = Survey {
+                machines,
+                rent: Rent::read(Some(&emptied), fixture::NOW),
+                rent_lapsed: Rent::lapsed(Some(&emptied), fixture::NOW),
+                rent_listed: rent::listed(Some(&emptied)),
+                ..read.survey()
+            };
+            let stale = survey.rent.is_none() && survey.rent_lapsed.is_some();
+            let amount = said_by(&survey, "row:machines:fold:idle")[2].clone();
+            let listed = survey.rent_listed.as_ref().map(Vec::len);
+            (stale, listed, amount)
+        };
+        assert_eq!(
+            [
+                listing_none(vec![&unflagged, &own]),
+                listing_none(vec![&unlisted, &own])
+            ],
+            [
+                (true, Some(0), Value::Null),
+                (true, Some(0), json!({"said": "\u{2026}", "keep": 0}))
+            ],
+            "a stale list of none is no placeholder: of machines the node doesn't flag \
+             there is none to say, and a lent one is unread as ever"
         );
     }
 
