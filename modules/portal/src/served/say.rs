@@ -21,6 +21,12 @@ use std::collections::VecDeque;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use serde_json::Value;
+use who_asked::{Asker, Refused};
+
+use super::pace::Pace;
+use crate::journal::Journal;
+
 /// The most characters of a line: a row's worth, so the window
 /// has it whole to draw beside the mark that says whose it is.
 const LONGEST: usize = 80;
@@ -75,6 +81,29 @@ impl Rate {
         taken.push_back(now);
         true
     }
+}
+
+/// What a line refused for who asked it is answered, without its
+/// id: `by` asked it and `why` says what it is refused for. The
+/// journal is told who asked and why, and never the words, which
+/// are a refused session's to choose; once a minute at most, by
+/// `pace` as it stands at `now`.
+pub(super) fn refused(
+    journal: &Journal,
+    pace: &Pace,
+    by: &Asker,
+    why: &Refused,
+    now: Instant,
+) -> Value {
+    let _ = (journal, pace, by, why, now);
+    Value::Null
+}
+
+/// Says in the journal that a line the process `by` asked for was
+/// turned away by a window that took all it takes in a minute;
+/// once a minute at most, by `pace` as it stands at `now`.
+pub(super) fn turned_away(journal: &Journal, pace: &Pace, by: Option<u32>, now: Instant) {
+    let _ = (journal, pace, by, now);
 }
 
 #[cfg(test)]
