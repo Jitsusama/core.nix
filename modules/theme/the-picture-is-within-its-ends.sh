@@ -21,10 +21,14 @@ darkest=$4
 
 least='%[fx:round(255*minima.r)] %[fx:round(255*minima.g)] %[fx:round(255*minima.b)]'
 most='%[fx:round(255*maxima.r)] %[fx:round(255*maxima.g)] %[fx:round(255*maxima.b)]'
-measured=$(magick "$picture" -alpha off -format "$least $most\n" info:)
+# Read as red, green and blue whatever the picture is kept as: one kept in
+# greys has no green or blue of its own to measure.
+measured=$(magick "$picture" -alpha off -colorspace sRGB -format "$least $most\n" info:)
 # Six levels or nothing: fewer would leave a level unread, and one unread
-# compares as if the picture held nothing past its end.
-if [[ ! $measured =~ ^[0-9]{1,3}(\ [0-9]{1,3}){5}$ ]]; then
+# compares as if the picture held nothing past its end. So would one
+# written as bash can't count, 08, or as no level is, 256.
+level='(0|[1-9][0-9]?|1[0-9][0-9]|2[0-4][0-9]|25[0-5])'
+if [[ ! $measured =~ ^$level(\ $level){5}$ ]]; then
   echo "The desktop's picture, $name, wasn't measured: magick said '$measured',"
   echo "where its least and most red, green and blue are six levels from 0 to 255."
   exit 1
