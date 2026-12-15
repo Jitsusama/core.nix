@@ -24,7 +24,7 @@
 //!     answers as `ask` does (summarizer.rs); with none, a call is only
 //!     written down, and a notice says so; SMALLER, a program of the
 //!     same kind around a smaller model, is asked where SUMMARIZER's
-//!     has no memory to load into; a call ended within the
+//!     has no memory to load into or fails; a call ended within the
 //!     week that's written down and has no summary is summed up too,
 //!     and what Joel was told of those is kept in the state folder,
 //!     `call-transcripts/summaries.json` (owed.rs)
@@ -94,6 +94,7 @@ mod apart;
 mod ask;
 mod bar;
 mod book;
+mod dumps;
 mod filed;
 mod follow;
 mod freed;
