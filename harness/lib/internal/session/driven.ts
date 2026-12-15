@@ -60,9 +60,9 @@ export function isPersonsOwnText(text: string): boolean {
  * How a line pi read is the person's own: `typed` at its window; or
  * `handed` to its host as the launcher opened it, theirs though it
  * ends no absence; or nothing where it is not theirs. A line under
- * the harness's header is nobody's by either door: a node starts a
+ * the harness's header is nobody's either way: a node starts a
  * session it carried with one on pi's command line, which pi reads
- * as it reads a typed line. The typed door asks no more than that,
+ * as it reads a typed line. A typed line is asked no more than that,
  * so a line of theirs stays theirs though it opens with words the
  * harness began its turns with before the header. A line a program
  * hands pi's command line with no header reads as typed here.

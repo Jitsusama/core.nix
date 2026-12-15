@@ -1,10 +1,10 @@
 /**
  * A line a program wrote ends nothing its session asked of the person,
- * though pi reads it through the door a typed line comes by. On 15
- * December 2026 a session carried to another machine with a question
- * standing was started there with its node's own words, which ended
- * the question; its next reply asked it as one begun then, and its
- * person was rung a second time for the one ask.
+ * though pi reads it the way a typed line comes. On 15 December 2026
+ * a session carried to another machine with a question standing was
+ * started there with its node's own words, which ended the question;
+ * its next reply asked it as one begun then, and its person was rung
+ * a second time for the one ask.
  */
 
 import { rmSync } from "node:fs";
@@ -75,7 +75,7 @@ function activate() {
 					? `${want.kind} ended`
 					: wantId(want.kind, want.since),
 			),
-		/** A line read through the door a typed one comes by. */
+		/** A line read the way a typed line comes. */
 		reads: (text: string) => fire("input", { text, source: "interactive" }),
 		/** The person says they are leaving. */
 		async leaves() {
