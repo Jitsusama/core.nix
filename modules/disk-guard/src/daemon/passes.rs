@@ -687,10 +687,13 @@ impl Guard {
     /// on it, and the last of its measures that read. A pass's room
     /// is as new as that measure and not as the pass's end: a disk
     /// that stops answering mid-pass ends it hours on, with the room
-    /// from before every beat that failed since.
+    /// from before every beat that failed since. Each of its measures
+    /// is told to the beats' status as it ends.
     fn filesystem(&self, wall: f64, path: &Path, images: Vec<PathBuf>) -> (Filesystem, Read) {
         let read = Read::default();
         let (measure, last, stepped) = (Arc::clone(&self.measure), Arc::clone(&read), self.stepped);
+        let (beaten, bands) = (Arc::clone(&self.beaten), self.config.bands.clone());
+        let home = self.home.clone();
         let measure = move |path: &Path| {
             let found = measure(path);
             if found.is_ok() {
@@ -698,6 +701,7 @@ impl Guard {
                 let at = Moment::now(wall + stepped.elapsed().as_secs_f64());
                 *last.lock().unwrap_or_else(PoisonError::into_inner) = Some(at);
             }
+            Beaten::told_by_pass(&beaten, path, &found, (&bands, home.as_deref()));
             found
         };
         let disk = Filesystem::new(path).measured_by(Arc::new(measure));
