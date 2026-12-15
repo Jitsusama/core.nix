@@ -28,7 +28,11 @@ reader.
   and a run in a shape that socket doesn't take refused naming the
   one call it takes; `said` refused saying where the person's
   words are read, and `holds kept` where a node's kept holds are;
-  each refusal ending 77 with nothing printed
+  each refusal ending 77 with nothing printed; and a session's
+  entries asked of the worker socket it was told and printed, said
+  of a node from before it read them, a refusal that only quotes
+  the parser's words said as that socket said it, and refused
+  nothing where another account holds that socket
 - `asked.rs`: the command line ending by core.nix's terminal kit's
   table, with a realm set and without: a wrong ask 64, said as the kit
   says a failure with what to try, each line marked where stderr is
@@ -44,9 +48,10 @@ reader.
   an older node does, that of the commands that read calling a
   machine a machine or a worker machine, that of what is asked of a
   machine this one made calling it a machine, as does that of a
-  sprout, a start, an attach, the receptors and a node's flags, and a
-  run's own failure still 1 with its line, marked where stderr is the
-  journal's
+  sprout, a start, an attach, the receptors and a node's flags, that
+  of `entries` saying a held session is answered for a session it
+  started, and a run's own failure still 1 with its line, marked
+  where stderr is the journal's
 - `asked_directly_or_through.rs`: `mycelium receptors say github`
   keeping how each review was asked of its person, directly or
   through a team, and the cell told it in its words, one said in no
