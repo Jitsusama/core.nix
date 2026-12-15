@@ -1,0 +1,354 @@
+/**
+ * A session's own record, counted for its reading: who its quest's
+ * record names as asker, what the quest named and left open, the
+ * changes of its own that record says are on trunk since its mission,
+ * the mission, and what of the mesh is put to the session itself.
+ */
+
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Lease } from "../../../lib/mesh/lease.ts";
+import {
+	keepProposed,
+	ownerFolder,
+} from "../../../lib/mesh/looks/own-changes.ts";
+import {
+	keepStands,
+	ownChanges,
+	type Stands,
+} from "../../../lib/mesh/looks/own-landed.ts";
+import type { Message } from "../../../lib/mesh/message.ts";
+import {
+	type OwnRecordPlaces,
+	ownRecordCounted,
+	putHereUnanswered,
+	waitsNamed,
+} from "../../../lib/mesh/own-record.ts";
+import { addWaiting, type WaitingItem } from "../../../lib/mesh/waiting.ts";
+import { seedQuest, useQuestsRoot } from "../../core/quest/support/quests.ts";
+
+const NOON = Date.parse("2026-12-15T12:00:00Z");
+const HOUR = 60 * 60_000;
+const QUIET = { unanswered: [], waits: 0 } as const;
+
+const questState = useQuestsRoot();
+let folder: string;
+beforeEach(() => {
+	folder = mkdtempSync(join(tmpdir(), "own-record-"));
+});
+afterEach(() => rmSync(folder, { recursive: true, force: true }));
+
+const places = (): OwnRecordPlaces => ({
+	quests: questState().questsRoot,
+	ownChanges: join(folder, "own-changes"),
+	waiting: join(folder, "waiting"),
+});
+
+/** A mission stated at `at`, as a README's front matter keeps one. */
+const mission = (at: number, end: Record<string, string>) => ({
+	purpose: "Keep the osprey's ledger within a day",
+	...end,
+	"mission-by": "cell",
+	"mission-at": new Date(at).toISOString(),
+	"mission-changes": 0,
+});
+
+/** A quest on disk whose front matter also says `extra`; its id. */
+function quest(
+	id: string,
+	extra: Record<string, unknown> = {},
+	over: { parent?: string; primaryPlanId?: string } = {},
+): string {
+	seedQuest(questState(), "Calm Water", {
+		id,
+		parent: over.parent ?? null,
+		...(over.primaryPlanId ? { primaryPlanId: over.primaryPlanId } : {}),
+		...(Object.keys(extra).length > 0 ? { _extra: extra } : {}),
+	});
+	return id;
+}
+
+/** A pull request's page in a made-up repository. */
+const pull = (number: number) =>
+	`https://github.com/acme/widgets/pull/${number}`;
+
+/** Keep the change at `url` as the quest's, standing as `stands` where given. */
+function proposed(id: string, url: string, stands?: Omit<Stands, "readAt">) {
+	const dir = places().ownChanges;
+	keepProposed(dir, id, [url]);
+	if (stands === undefined) return;
+	const change = ownChanges(dir, id).find((one) => one.url === url);
+	if (change === undefined) throw new Error(`${url} is not kept`);
+	keepStands(change, { ...stands, readAt: NOON });
+}
+
+const waits = (id: string, item: string): WaitingItem => ({
+	id: item,
+	title: "Press the button",
+	why: "only a hand can",
+	minutes: 1,
+	window: null,
+	quest: id,
+	ready: true,
+	doneWhen: { by: "person" },
+});
+
+describe("a session's own record, counted", () => {
+	it("counts nothing for a session on no quest, and says so of its asker", () => {
+		expect(ownRecordCounted(places(), undefined, QUIET)).toEqual({
+			asker: { by: "no-quest" },
+			open: 0,
+			landed: { reached: 0, mergedOnly: 0, unknown: 0 },
+			unanswered: [],
+			waits: 0,
+		});
+	});
+
+	it("hands on what the mesh holds of the session as it was given", () => {
+		const read = ownRecordCounted(places(), undefined, {
+			unanswered: ["XL4N3E", "XL4N3E"],
+			waits: 2,
+		});
+
+		expect([read.unanswered, read.waits]).toEqual([["XL4N3E", "XL4N3E"], 2]);
+	});
+
+	it.each([
+		["the person", { asker: "person" }, { by: "person" }],
+		["nobody", {}, { by: "nobody" }],
+		["nobody, in an empty line", { asker: "" }, { by: "nobody" }],
+		["a cell", { asker: "FZ9MFJ" }, { by: "cell", address: "FZ9MFJ" }],
+	])(
+		"reads who the quest's record names as its asker: %s",
+		(_who, extra, asker) => {
+			const id = quest("QEST-20261215-ABC123", extra);
+
+			expect(ownRecordCounted(places(), id, QUIET).asker).toEqual(asker);
+		},
+	);
+
+	it("reads the asker of the nearest quest above one that names none", () => {
+		const top = quest("QEST-20261201-TOP111", { asker: "person" });
+		const mid = quest(
+			"QEST-20261202-MID222",
+			{ asker: "TOP111" },
+			{ parent: top },
+		);
+		const low = quest("QEST-20261203-LOW333", {}, { parent: mid });
+		const side = quest("QEST-20261204-SIDE44", {}, { parent: top });
+
+		expect(
+			[low, side].map((id) => ownRecordCounted(places(), id, QUIET).asker),
+		).toEqual([{ by: "cell", address: "TOP111" }, { by: "person" }]);
+	});
+
+	it("reads a quest this machine holds no record of as one that names nobody", () => {
+		const read = ownRecordCounted(places(), "QEST-20261215-GONE00", QUIET);
+
+		expect([read.asker, read.open, read.mission]).toEqual([
+			{ by: "nobody" },
+			0,
+			undefined,
+		]);
+	});
+
+	it("counts as open the plan's unchecked items, the changes that may be open and what waits on the person, each once", () => {
+		const id = quest(
+			"QEST-20261215-ABC123",
+			{ asker: "person" },
+			{ primaryPlanId: "PLAN-20261215-PLAN01" },
+		);
+		const plans = join(questState().questsRoot, id, "plans");
+		mkdirSync(plans, { recursive: true });
+		writeFileSync(
+			join(plans, "PLAN-20261215-PLAN01.md"),
+			"# The plan\n\n## Work\n- [x] one\n- [ ] two\n- [ ] three\n",
+		);
+		proposed(id, pull(1), { state: "open" });
+		proposed(id, pull(2));
+		proposed(id, pull(3), { state: "merged", onTrunk: true, mergedAt: NOON });
+		proposed(id, pull(4), { state: "closed" });
+		addWaiting(places().waiting, waits(id, "a"));
+		addWaiting(places().waiting, waits(id, "b"));
+		addWaiting(places().waiting, waits("QEST-20261215-OTHER1", "c"));
+
+		expect(ownRecordCounted(places(), id, QUIET).open).toBe(2 + 2 + 2);
+	});
+
+	it("counts no plan item where the quest names no primary plan or its file is gone", () => {
+		const bare = quest("QEST-20261215-ABC123");
+		const lost = quest(
+			"QEST-20261215-DEF456",
+			{},
+			{ primaryPlanId: "PLAN-20261215-PLAN02" },
+		);
+
+		expect(
+			[bare, lost].map((id) => ownRecordCounted(places(), id, QUIET).open),
+		).toEqual([0, 0]);
+	});
+
+	it("counts as landed the quest's own changes its record says are on trunk since the mission was stated, none of them as reached or not", () => {
+		const stated = NOON - 4 * HOUR;
+		const id = quest(
+			"QEST-20261215-ABC123",
+			mission(stated, { "done-when": "the ledger closes daily for a week" }),
+		);
+		proposed(id, pull(1), {
+			state: "merged",
+			onTrunk: true,
+			mergedAt: stated - 1,
+		});
+		proposed(id, pull(2), { state: "merged", onTrunk: true, mergedAt: stated });
+		proposed(id, pull(3), {
+			state: "merged",
+			onTrunk: true,
+			mergedAt: NOON - HOUR,
+		});
+		proposed(id, pull(4), {
+			state: "merged",
+			onTrunk: false,
+			base: "a-branch-nothing-here-holds",
+			mergedAt: NOON - HOUR,
+		});
+		proposed(id, pull(5), { state: "open" });
+		proposed(id, pull(6), { state: "closed" });
+
+		const read = ownRecordCounted(places(), id, QUIET);
+
+		expect(read.landed).toEqual({ reached: 0, mergedOnly: 0, unknown: 2 });
+		expect(read.mission).toEqual({ at: stated, by: "cell", end: "condition" });
+	});
+
+	it("counts every change the record says is on trunk where no mission is stated", () => {
+		const id = quest("QEST-20261215-ABC123");
+		proposed(id, pull(1), { state: "merged", onTrunk: true, mergedAt: 1 });
+		proposed(id, pull(2), { state: "merged", onTrunk: true });
+
+		const read = ownRecordCounted(places(), id, QUIET);
+
+		expect([read.landed.unknown, read.mission]).toEqual([2, undefined]);
+	});
+
+	it("says a mission with no bound by design as what it stands as", () => {
+		const id = quest("QEST-20261215-ABC123", {
+			...mission(NOON, { standing: "keeper" }),
+			"mission-by": "starter",
+		});
+
+		expect(ownRecordCounted(places(), id, QUIET).mission).toEqual({
+			at: NOON,
+			by: "starter",
+			end: "keeper",
+		});
+	});
+
+	// One who may read anything reads it all the same.
+	it.skipIf(process.getuid?.() === 0)(
+		"counts one thing open, and no landing, where the record of what the quest proposed can't be read",
+		() => {
+			const id = quest("QEST-20261215-ABC123", { asker: "person" });
+			proposed(id, pull(1), { state: "merged", onTrunk: true, mergedAt: NOON });
+			proposed(id, pull(2), { state: "open" });
+			proposed(id, pull(3), { state: "open" });
+			const kept = ownerFolder(places().ownChanges, id);
+			chmodSync(kept, 0o000);
+			try {
+				const read = ownRecordCounted(places(), id, QUIET);
+
+				expect([read.open, read.landed.unknown, read.asker]).toEqual([
+					1,
+					0,
+					{ by: "person" },
+				]);
+			} finally {
+				chmodSync(kept, 0o700);
+			}
+		},
+	);
+});
+
+let made = 0;
+/** A question put to HRDLLP by XL4N3E a minute before noon, but for `over`. */
+function message(over: Partial<Message>): Message {
+	made += 1;
+	return {
+		v: 1,
+		id: `${made}-XL4N3E-1-${String(made).padStart(8, "0")}`,
+		at: new Date(NOON - 60_000).toISOString(),
+		from: "XL4N3E",
+		to: ["@HRDLLP"],
+		text: "which head is next?",
+		intent: "question",
+		pid: 1,
+		...over,
+	};
+}
+
+describe("the questions put to a session and unanswered", () => {
+	const own = ["HRDLLP", "8AD2E66C"];
+	const aliases = (address: string) =>
+		own.includes(address) ? own : [address];
+	const askers = (messages: Message[]) =>
+		putHereUnanswered(messages, aliases, own, NOON);
+
+	it("names who asked each, oldest first, by either address the session goes by", () => {
+		const late = message({ from: "KP0L6A", to: ["@8AD2E66C"] });
+		const early = message({ at: new Date(NOON - HOUR).toISOString() });
+
+		expect(askers([late, early])).toEqual(["XL4N3E", "KP0L6A"]);
+	});
+
+	it("counts none the session answered, asked itself or was never put", () => {
+		const answered = message({});
+		const answer = message({
+			from: "HRDLLP",
+			to: ["@XL4N3E"],
+			intent: "fyi",
+			re: answered.id,
+		});
+		const asked = message({ from: "HRDLLP", to: ["@XL4N3E"] });
+		const elsewhere = message({ to: ["@FZ9MFJ"] });
+		const told = message({ intent: "fyi" });
+
+		expect(askers([answered, answer, asked, elsewhere, told])).toEqual([]);
+	});
+
+	it("counts none older than two hours, signed by a node or from another realm", () => {
+		const old = message({ at: new Date(NOON - 2 * HOUR - 1).toISOString() });
+		const node = message({ from: "mycelium@kestrel" });
+		const far = message({ fromRealm: "work" });
+		const kept = message({ at: new Date(NOON - 2 * HOUR).toISOString() });
+
+		expect(askers([old, node, far, kept])).toEqual(["XL4N3E"]);
+	});
+});
+
+describe("the waits a session names", () => {
+	const lease = (kind: Lease["kind"], until: number): Lease => ({
+		kind,
+		subject: "1-XL4N3E-1-00000001",
+		since: new Date(NOON - HOUR).toISOString(),
+		until: new Date(until).toISOString(),
+	});
+
+	it("are its wait leases that have not lapsed, counted", () => {
+		const leases = [
+			lease("wait", NOON + 1),
+			lease("wait", NOON + HOUR),
+			lease("wait", NOON),
+			lease("change", NOON + HOUR),
+			lease("hold", NOON + HOUR),
+		];
+
+		expect(waitsNamed(leases, NOON)).toBe(2);
+	});
+});
