@@ -23,6 +23,10 @@ const CUT_LEAVES = /[\s\u00b7,;:]+$/u;
 // no-break one a hold taken back is said with (Becoming.told), which is
 // no word's end to a split at plain spaces.
 const CUT_AT = /[ \u00a0](?=[^ \u00a0]*$)/u;
+// What parts a text into the words toldCut counts: a space of either kind.
+const WORD_ENDS = /[ \u00a0]/u;
+// A key is its mark and its word; an entry of a tell bears a colour after.
+const KEY_BEARS = 2;
 
 // Each fact as it reads its own way: a glyph that the fact before wears
 // too is drawn once, and a fact left saying nothing is left out.
@@ -179,10 +183,10 @@ function toldCut(said, wide, room) {
         const cut = at < 0 ? "" : whole.slice(0, at).replace(CUT_LEAVES, "");
         return cut === "" ? text : `${cut}\u2026`;
     };
-    const key = said.findIndex((one, at) => at > 0 && one.length < 3);
+    const key = said.findIndex((one, at) => at > 0 && one.length <= KEY_BEARS);
     const tells = key < 0 ? said.length : key;
     const made = said.map((one, at) => (at < tells ? one.slice() : one));
-    const words = text => text.replace(CUT_BEFORE, "").split(/[ \u00a0]/u).length;
+    const words = text => text.replace(CUT_BEFORE, "").split(WORD_ENDS).length;
     // Cuts one text a word at a time while the tell is too wide, to no
     // fewer words than `least`.
     const cut = (entry, at, least) => {
