@@ -4,7 +4,8 @@
   the daemon to look again once it's changed a screen, and says the Brightness's share, or that
   it isn't read yet, as the place's line serves it, and holds the answer asked by the Room
   Light's word as still being asked while that row says an ellipsis, though the Brightness is
-  read; with reports off, a share the daemon refuses
+  read, Return putting nothing for it until its lux is said; with reports off, a share the
+  daemon refuses
   is journalled by its code and how many letters, not its words, and one the : line takes goes
   to it with the daemon's words and code; and as the launcher opens Screens feels a span by its
   name, and follows the launcher's open in another, so what binds to a source's
