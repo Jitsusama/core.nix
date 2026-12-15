@@ -35,6 +35,18 @@ pub(super) fn until_beat(said: Duration, worked: Duration) -> Duration {
     }
 }
 
+/// How long until the loop says `last` again, the status it last wrote
+/// with when that was last said and when a pass last worked, as of
+/// `now`: a whole heartbeat where no status is written yet.
+pub(super) fn until_next<T>(last: Option<&(T, Instant, Instant)>, now: Instant) -> Duration {
+    last.map_or(HEARTBEAT, |(_, said, worked)| {
+        until_beat(
+            now.saturating_duration_since(*said),
+            now.saturating_duration_since(*worked),
+        )
+    })
+}
+
 /// The status last written, where and when, for a pass to say again
 /// while it works: a pass wrote no status until it ended, so one of
 /// much over a minute read as a watch that stopped to a reader that
@@ -45,8 +57,11 @@ pub(super) struct Beat {
     /// When it was last written or said again.
     pub(super) at: Instant,
     /// When the pass that wrote it worked, which `FAILING` is counted
-    /// from.
+    /// from: the end of its clearing for a pass before this one, the
+    /// write for this pass's own.
     pub(super) worked: Instant,
+    /// Whether the journal has been told this pass's beats have ended.
+    told: bool,
 }
 
 impl Beat {
@@ -58,6 +73,15 @@ impl Beat {
             status: status.clone(),
             at,
             worked: at,
+            told: false,
+        }
+    }
+
+    /// A pass that failed said the status when `beat` last did, so the
+    /// loop counts its next beat from then and not from its own last.
+    pub(super) fn handed_back<T>(beat: Option<&Self>, kept: &mut Option<(T, Instant, Instant)>) {
+        if let (Some(beat), Some((_, said, _))) = (beat, kept) {
+            *said = (*said).max(beat.at);
         }
     }
 
@@ -83,6 +107,7 @@ impl Beat {
             status: status.clone(),
             at: now,
             worked: *worked,
+            told: false,
         };
         beat.say(now);
         Some(beat)
@@ -95,6 +120,34 @@ impl Beat {
         let said = at.saturating_duration_since(self.at);
         let worked = at.saturating_duration_since(self.worked);
         until_beat(said, worked).is_zero()
+    }
+
+    /// The step `name` of the pass ended at `at`: says the status again
+    /// where that is owed, and tells the journal where it no longer is.
+    pub(super) fn step(&mut self, name: &str, at: Instant) {
+        if self.owed(at) {
+            self.say(at);
+        } else if let Some(line) = self.lapsed(name, at) {
+            eprintln!("{line}");
+        }
+    }
+
+    /// The journal's line, once a pass, as its first step ends past
+    /// `FAILING` from the pass that worked: from there the pass says
+    /// no status, so a reader takes a pass at work for a watch that
+    /// stopped, and the unit it points at had nothing saying why.
+    pub(super) fn lapsed(&mut self, name: &str, at: Instant) -> Option<String> {
+        let since = at.saturating_duration_since(self.worked);
+        if self.told || since < FAILING {
+            return None;
+        }
+        self.told = true;
+        Some(format!(
+            "a pass is at work, its {name} step just ended, but no pass has worked for {} \
+             minutes, so the status isn't said again until one writes it and the watch \
+             reads as stopped meanwhile",
+            since.as_secs() / 60
+        ))
     }
 
     /// Says the status again, stamped by the wall's clock, as of `at`.
