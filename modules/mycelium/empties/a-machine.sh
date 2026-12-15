@@ -25,8 +25,8 @@
 # ever in doubt.
 #
 # A session is passed over, with a line saying why, and never forced:
-# one in a turn, one that holds a lease or has a command out, one a
-# terminal is joined to, one the person spoke to inside a day, one
+# one in a turn, one that has a command out, one a terminal is joined
+# to, one the person spoke to inside a day, one
 # whose presence the list doesn't hold, one with no quest, one whose
 # quest has another session on the machine or on a second machine, and
 # one this program asked twice inside the hour, which it keeps in
@@ -263,7 +263,10 @@ unfit() {
 # passed over; those asked first, and of them those not driven first.
 # When the person spoke to one is its presence's own word, which only
 # a newer build says, so one they wrote in that says no time may have
-# been spoken to inside the day. What a session says of its own
+# been spoken to inside the day. What a presence says under `leases`
+# is what its harness leases, never a lease held, so it is no reason
+# here: a lease a session holds is in no list, and its carry is
+# refused by the session itself. What a session says of its own
 # command is said with no control character in it, since a session's
 # words must reach nobody's terminal as they came.
 judged() {
@@ -295,9 +298,6 @@ judged() {
 			elif $spoke != null and $spoke > $day then "the person spoke to it inside a day"
 			elif $all == 1 and $spoke == null and .presence.driven != false
 			then "it can'"'"'t say when the person last wrote in it, so only --only moves it"
-			elif ([(.presence.leases // {}) | .[]? | select(. != null and . != false)]
-				| length) > 0
-			then "it holds a lease: \(.presence.leases | tostring | .[0:120])"
 			elif $waits == 0 and ((.presence.waits // []) | length) > 0
 			then "it has a command out: " + (.presence.waits[0].label // "" | tostring
 				| gsub("\\p{Cc}"; " ") | .[0:80])
