@@ -2716,6 +2716,7 @@ fn reaches(
 
 #[cfg(test)]
 pub(crate) mod tests {
+    mod kits_with_space;
     mod lends;
     use super::*;
     use std::collections::BTreeMap;
@@ -6741,7 +6742,7 @@ pub(crate) mod tests {
     fn a_cloud_need_goes_first_to_the_kit_first_heard_latest() {
         let realm = [
             carrying("kestrel", 30, "/nix/store/aaaa-kit-1"),
-            carrying("osprey", 4, "/nix/store/bbbb-kit-2"),
+            carrying("osprey", 17, "/nix/store/bbbb-kit-2"),
         ];
         let cloud = needing(vec![Need::Cloud]);
         assert_eq!(

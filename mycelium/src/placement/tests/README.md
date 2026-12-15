@@ -3,6 +3,10 @@
 Cases of `../../placement.rs` kept apart from its own `mod tests` for
 its length, each a module of it:
 
+- `kits_with_space.rs`: a machine without space is weighed as one
+  naming no kit, so it goes by headroom beside a machine that names
+  none, and a refused kit goes last still where its machine has no
+  space.
 - `lends.rs`: a machine that declares the share of its cores it lends
   to runs while it holds sessions is ranked, for a run that names
   cores, as lending that share of them, rounded down, while a session
