@@ -32,6 +32,7 @@ use std::time::{Duration, Instant};
 
 use daemon_serve::asks::error;
 use serde_json::{Value, json};
+use unicode_width::UnicodeWidthChar;
 use who_asked::{Asker, Refused};
 
 use super::KIND;
@@ -95,9 +96,13 @@ const SPAN: Duration = Duration::from_secs(60);
 /// script, a plain space, a keyboard's punctuation or one of
 /// [`MARKS`], and neither begun nor ended with a space. A letter
 /// counts as written in one character: one sent as a base and a
-/// mark apart is refused, since a mark alone is no letter.
+/// mark apart is refused, since a mark alone is no letter. Some
+/// marks are listed as letters all the same, so a letter must
+/// draw in a cell of its own as well: one the row's measure gives
+/// no width stacks on the letter before it, and is refused.
 pub(super) fn sayable(words: &str) -> bool {
-    let letter = |c: char| c.is_alphanumeric() && !FILLERS.contains(c);
+    let drawn = |c: char| c.width().is_some_and(|cells| cells > 0);
+    let letter = |c: char| c.is_alphanumeric() && drawn(c) && !FILLERS.contains(c);
     let taken = |c: char| letter(c) || c == ' ' || c.is_ascii_punctuation() || MARKS.contains(c);
     let spaced = words.starts_with(' ') || words.ends_with(' ');
     let long = words.chars().count();

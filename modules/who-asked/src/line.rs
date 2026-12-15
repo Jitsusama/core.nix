@@ -14,7 +14,7 @@ const THEIRS: &str = "a line on a window's row is the person's own programs' to 
 
 /// The way on for a session, which is a show's: its word to the
 /// person is a look they open themselves.
-const A_LOOK: &str = "point them at it with a look, which they open themselves";
+const A_LOOK: &str = "say it to them with a look, which they open themselves";
 
 /// What the asker of a refused line is answered, with no id yet.
 #[must_use]
