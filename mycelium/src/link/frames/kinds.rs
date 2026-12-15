@@ -170,9 +170,6 @@ pub enum Frame {
     /// node's file lays one out, for the other end's node to keep
     /// beside its own. It is owed only an end whose hello says
     /// `biddings` ([`Hello::biddings`]), and no end says it yet.
-    /// A stand-in: it is neither read nor written until its taking
-    /// is laid.
-    #[serde(skip)]
     Bidding {
         /// The bidding, which the node that takes it reads and
         /// refuses for itself.

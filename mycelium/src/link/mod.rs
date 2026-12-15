@@ -133,7 +133,6 @@ use crate::gate::Gates;
 use crate::group::Group;
 use crate::guarded::Guarded;
 use crate::hold;
-use crate::lend::Hands;
 use crate::lend::lender::Lender;
 use crate::listed;
 use crate::mesh;
@@ -1256,7 +1255,7 @@ async fn run_paced<S: Store>(
         let said = keeps_copies_said(&other.machine, reached.as_deref(), held);
         said!("{said}");
     }
-    let (handed_on, handed) = watch::channel(None);
+    let (handed_on, handed) = asks::biddings::for_node();
     let (twice_on, twice) = watch::channel(Vec::new());
     let runless = runs_asked_anew(starting.as_ref(), &other);
     // The word of the line that let this link in, held to the machine
@@ -3127,9 +3126,8 @@ struct End<S: Store> {
     fared: Option<fared::Fared>,
     /// This machine's node's socket, which starts asked of it go to.
     node: Option<PathBuf>,
-    /// What the other end handed this machine last, which goes to its
-    /// node as [`asked_of`] says.
-    handed_on: watch::Sender<Option<Hands>>,
+    /// What the other end says for this machine's node ([`asked_of`]).
+    handed_on: asks::biddings::ForNode,
     /// The sessions held here that the other end's word, refused for
     /// the while a link waits on a moving word, says live there, as said
     /// to this machine's node ([`twice`]).
@@ -4158,7 +4156,7 @@ impl<S: Store> End<S> {
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
             // A patch is made whole as it was heard ([`Self::hear`]),
             // so none comes.
-            Frame::Patch { .. } | Frame::Bidding { .. } => {}
+            Frame::Patch { .. } => {}
             Frame::Entered { ask, entered } => self.runs.entered(ask, entered),
             Frame::Ended { session } if self.holds_ends() && self.kept_through(&session) => {
                 // A word of it from before its end that couldn't be
@@ -4179,6 +4177,7 @@ impl<S: Store> End<S> {
             Frame::Ended { session } => self.hear_ended(&session)?,
             Frame::Away { since, sessions } => self.hear_away(since, sessions),
             Frame::Back { at } => self.hear_back(at),
+            Frame::Bidding { bidding } => self.take_bidding(bidding),
             // What is said of a quest is let go while none is carried
             // with the other end, an ask among it, so this arm stands
             // ahead of the paced one.
@@ -8151,7 +8150,7 @@ mod tests {
     use crate::carry::kept;
     use crate::declared::Kind;
     use crate::handover;
-    use crate::lend::{BACKLOG, Lend, Lent};
+    use crate::lend::{BACKLOG, Hands, Lend, Lent};
     use crate::link::asks::asked_back::CARRIES_BACK_WITHIN;
     use crate::link::asks::asking::ASKS_TAKEN_WITHIN;
     use crate::link::asks::lends::hand_lent;
@@ -19749,7 +19748,7 @@ mod tests {
         let asking = asked_of(
             Some(&starting),
             ("skiff", false),
-            (watch::channel(None).1, watch::channel(Vec::new()).1),
+            (asks::biddings::for_node().1, watch::channel(Vec::new()).1),
         );
         tokio::pin!(asking);
         assert!(
@@ -19803,7 +19802,7 @@ mod tests {
         let asking = asked_of(
             Some(&starting),
             ("skiff", false),
-            (watch::channel(None).1, watch::channel(Vec::new()).1),
+            (asks::biddings::for_node().1, watch::channel(Vec::new()).1),
         );
         let (asked, carrying, _) = tokio::time::timeout(PATIENCE, asking)
             .await

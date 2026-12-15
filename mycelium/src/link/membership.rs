@@ -550,7 +550,7 @@ impl Membership for Realm {
             watched: true,
             entries_as: true,
             away: true,
-            biddings: false,
+            biddings: true,
         }
     }
 

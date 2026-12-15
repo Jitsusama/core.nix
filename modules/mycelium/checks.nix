@@ -17492,6 +17492,36 @@ onLinux {
         # under. Not read: the tests.
         "frame Away"
         "frame Back"
+        # A linked end telling a bidding its machine's node keeps, what
+        # the person bid of a post in their name on one change, for
+        # this machine's node to keep beside its own. No end tells one
+        # yet. Each end says `biddings` in its hello (`Realm::hello` of
+        # src/link/membership.rs). One that hears it reads none of it,
+        # and gives it to its node only where a key proved the other
+        # end and either the two tell each other their carries or that
+        # end made this machine: never a worker's, which is passed to
+        # the same judgement (`refused_of_worker` of src/link/mod.rs),
+        # nor that of a machine this one made (`whose` and
+        # `take_bidding` of src/link/asks/biddings.rs). It is given
+        # only over a link this machine's node keeps, from the node's
+        # own process, 64 waiting at the most and one told past them
+        # dropped (`for_node` and `to_node` there, `asked_of` of
+        # src/link/asks/asking.rs); a link the other end dialled drops
+        # each. The node reads it as a bidding and refuses another
+        # person's, one 30 days old or more than 300 s ahead, and one
+        # that finds 4096 kept, each bid later (`bidden_asked` of
+        # src/node/bidding/heard.rs, `bid` of src/node/bidding/kept.rs).
+        # So by this frame a proven machine that shows carries or made
+        # this one can lay here, for a change it names, the person's
+        # word on whether a review posts in their name, where that
+        # word is newer than the one kept. It crosses no link with the
+        # machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs), and a body that can't be read is
+        # let go, said once a link (`LET_GO_UNREAD` of
+        # src/link/frames/unread.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Bidding"
         "share Shares"
         "share Holds"
         "share Want"

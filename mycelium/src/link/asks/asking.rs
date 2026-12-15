@@ -3,7 +3,8 @@
 //! and answered at this end where it can't cross or the other end is
 //! too old for it.
 
-use crate::lend::{Hands, Lent};
+use crate::lend::Lent;
+use crate::link::asks::biddings::{self, FromEnd};
 use crate::link::asks::older;
 use crate::link::asks::running::knows_no_run;
 use crate::link::asks::senses::Senses;
@@ -42,6 +43,10 @@ pub(in crate::link) const ASKS_TAKEN_WITHIN: Duration = Duration::from_secs(5);
 /// node the way its asks come: over the node's socket from the node's own
 /// process, for a link it keeps, and over the connection carrying its
 /// asks, for one `machine` dialled. The node takes it from nowhere else.
+/// Each bidding `machine` tells goes to the node from the node's own
+/// process too ([`biddings::to_node`]), for a link it keeps alone: one
+/// `machine` dialled has no such way, so what reads them is dropped
+/// here and its end lets each go.
 ///
 /// `copies` is whether this link's membership says `machine` keeps
 /// copies of the quests shared with it, which a link `machine`
@@ -64,7 +69,7 @@ pub(in crate::link) const ASKS_TAKEN_WITHIN: Duration = Duration::from_secs(5);
 pub(in crate::link) async fn asked_of(
     starting: Option<&Starting>,
     (machine, copies): (&str, bool),
-    (handed, twice): (watch::Receiver<Option<Hands>>, watch::Receiver<Vec<String>>),
+    (handed, twice): (FromEnd, watch::Receiver<Vec<String>>),
 ) -> (
     Option<mpsc::UnboundedReceiver<Ask>>,
     Option<Box<dyn Send>>,
@@ -79,12 +84,15 @@ pub(in crate::link) async fn asked_of(
             // no moment reached and uncounted.
             let (asked, reaching, kept) = asks.keep(machine, there.clone());
             reaching.hears_twice(twice);
-            let handing = hands::to_node(starting.node.clone(), machine, handed);
-            (Some(asked), Some(Box::new((reaching, kept, handing))), None)
+            let handing = hands::to_node(starting.node.clone(), machine, handed.hands);
+            let bidding = biddings::to_node(starting.node.clone(), machine, handed.biddings);
+            let held = (reaching, kept, handing, bidding);
+            (Some(asked), Some(Box::new(held)), None)
         }
         Some(Asking::Dialled) => {
+            let handed = (handed.hands, twice);
             let (asked, carrying, taken) =
-                carried::from_node(starting.node.clone(), (machine, copies), (handed, twice));
+                carried::from_node(starting.node.clone(), (machine, copies), handed);
             match tokio::time::timeout(ASKS_TAKEN_WITHIN, taken).await {
                 Ok(Ok(())) => {}
                 Ok(Err(_)) => said!(
