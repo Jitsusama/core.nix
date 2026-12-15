@@ -28,27 +28,28 @@
   # terminal's own words rather than the lighter ones it ships with, they
   # read on it whole and are Lc 73.2 through it over the woods' lightest;
   # given Osaka Jade's faint muted, they're refused on it whole, at 2.60:1.
-  # The woods' ends are the woods' alone: a machine that names a picture of
-  # its own and neither end of it is held over white, where Osaka Jade's
-  # words read Lc 73.8 through its 0.88, and held over that picture's own
-  # once it says them.
+  # What a theme says of its picture is for that picture alone: a machine
+  # that names a picture of its own is held over white and black and clears
+  # by 0.92, not Osaka Jade's 0.88, so it builds; saying 0.88 itself, its
+  # words read Lc 73.8 over white and the other machine's 73.1; and it's
+  # held over that picture's own ends once it says them. A theme file that
+  # names a picture and neither end of it is held over white too.
   a-faint-theme-is-refused =
     let
       contrast = import ./contrast.nix { inherit lib; };
       apca = import ./apca.nix { inherit lib; };
-      refusedOf =
+      homeOf =
         theme:
-        map (check: check.message) (
-          lib.filter (check: !check.assertion)
-            (account (bareNixos [
-              {
-                home-manager.users.someone = {
-                  imports = [ ./home.nix ];
-                  jitsusama.theme = theme;
-                };
-              }
-            ])).assertions
-        );
+        account (bareNixos [
+          {
+            home-manager.users.someone = {
+              imports = [ ./home.nix ];
+              jitsusama.theme = theme;
+            };
+          }
+        ]);
+      refusals = home: map (check: check.message) (lib.filter (check: !check.assertion) home.assertions);
+      refusedOf = theme: refusals (homeOf theme);
       refused = colours: refusedOf { inherit colours; };
       tooClear = refusedOf {
         window.opacity = "0.9";
@@ -67,8 +68,21 @@
         };
       };
       tooWhole = refusedOf { window.opacity = "1.5"; };
-      anotherPicture = refusedOf { wallpaper.desktop = "/a/picture/of/its/own.png"; };
+      anotherPicture = homeOf { wallpaper.desktop = "/a/picture/of/its/own.png"; };
+      anotherPictureClearer = refusedOf {
+        wallpaper.desktop = "/a/picture/of/its/own.png";
+        window.opacity = "0.88";
+      };
+      # Osaka Jade with its picture named and neither end of it said.
+      noEnds = refusedOf {
+        file = builtins.toFile "a-picture-and-no-ends.toml" (
+          lib.replaceStrings [ "lightest = \"#dcc58a\"\n" "darkest = \"#090f0d\"\n" ] [ "" "" ] (
+            builtins.readFile ./osaka-jade.toml
+          )
+        );
+      };
       anotherPictureSaid = refusedOf {
+        window.opacity = "0.88";
         wallpaper = {
           desktop = "/a/picture/of/its/own.png";
           lightest = "#dcc58a";
@@ -126,8 +140,15 @@
       && lib.any (lib.hasInfix "${away} letting the picture's lightest (#dcc58a) through: Lc 73.2, under 75") dimElsewhere
       && !lib.any (lib.hasInfix "${away}:") dimElsewhere
       && lib.any (lib.hasInfix "${away}: 2.60:1") faintElsewhere
-      && lib.any (lib.hasInfix "${words} lightest (#ffffff) through: Lc 73.8, under 75") anotherPicture
-      && !lib.any (lib.hasInfix "#dcc58a") anotherPicture
+      && refusals anotherPicture == [ ]
+      && anotherPicture.jitsusama.theme.window.opacity == "0.92"
+      && anotherPicture.jitsusama.theme.wallpaper.lightest == "#ffffff"
+      && anotherPicture.jitsusama.theme.wallpaper.darkest == "#000000"
+      && lib.any (lib.hasInfix "${words} lightest (#ffffff) through: Lc 73.8, under 75") anotherPictureClearer
+      && lib.any (lib.hasInfix "${away} letting the picture's lightest (#ffffff) through: Lc 73.1") anotherPictureClearer
+      && !lib.any (lib.hasInfix "#dcc58a") anotherPictureClearer
+      && lib.any (lib.hasInfix "${words} lightest (#ffffff) through: Lc 73.8, under 75") noEnds
+      && !lib.any (lib.hasInfix "#dcc58a") noEnds
       && anotherPictureSaid == [ ]
       && lib.any (lib.hasInfix "window.opacity is 1.5: a page is whole at 1") tooWhole
       && !lib.any (lib.hasInfix "letting") tooWhole
@@ -137,7 +158,9 @@
   # The picture behind the desktop holds nothing lighter or darker, in red,
   # green or blue, than the theme says it does. A terminal's words are held
   # through its page over those two colours (colour.nix), which holds them
-  # over every part of the picture only while that's so.
+  # over every part of the picture only while that's so. It's read for the
+  # theme core's machines draw by default, at core's own lock of the
+  # wallpapers: the one theme here that names a picture.
   the-picture-is-within-its-ends =
     let
       check = "the-picture-is-within-its-ends";
@@ -162,9 +185,11 @@
         touch $out
       '';
 
-  # The check above can refuse: a picture one level past either end is
-  # refused by that end's name and no other, one at both ends passes, and a
-  # measurement that isn't six levels is refused rather than read as none.
+  # The check above can refuse: a picture one level past either end, in
+  # red, in green or in blue, is refused by that end's name and no other,
+  # one at both ends passes, one kept in greys is read as the colours it
+  # shows, and a measurement that isn't six levels from 0 to 255 is refused
+  # rather than read as none.
   a-picture-past-its-ends-is-refused =
     pkgs.runCommandLocal "a-picture-past-its-ends-is-refused"
       { nativeBuildInputs = [ pkgs.imagemagick ]; }

@@ -294,7 +294,10 @@ let
       # nothing holds: over white, the lightest one can be, Osaka Jade's
       # words read Lc 73.8 through its 0.88, where the 0.92 a theme has
       # unless it says keeps 76.0. Joel picked the clearer page over his
-      # woods (2026-12-14), and his terminals stand in columns.
+      # woods (2026-12-14), and his terminals stand in columns. Nor is what
+      # the margin's cat draws under the windows held: a few cells of its
+      # lightest shade, the strong text, pass under a page's edge for a
+      # moment, and over that cream the words read Lc 74.6.
       pictures = lib.optionals (cfg.wallpaper.desktop != null && opacity < 1) [
         (end "lightest")
         (end "darkest")
@@ -445,7 +448,8 @@ in
             A page lets the picture through as far as jitsusama.theme.window.opacity
             says, ${cfg.window.opacity} here: nearer 1 it clears less, and at 1 not at all. The
             picture is as light and as dark as jitsusama.theme.wallpaper.lightest and
-            darkest say.''
+            darkest say: white and black, unless the theme says its own picture's
+            or the machine, naming another picture, says that one's.''
         }
       '';
     }
