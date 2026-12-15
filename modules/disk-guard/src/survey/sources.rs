@@ -452,7 +452,8 @@ fn dated_old_enough(path: PathBuf, shortest: f64, world: &World) -> Option<(scra
 /// and before it's sized, which walks all of it; where processes work is
 /// read once, as there can be tens of thousands of entries to ask of.
 /// A quest a live session works on, as `worked` says, or every quest when
-/// that can't be told, keeps all it left beside `tmp/`, and in `tmp/` what
+/// that can't be told, or one a carry took a session of to another
+/// machine (`carried::holds`), keeps all it left beside `tmp/`, and in `tmp/` what
 /// was written within `scratch::LIVE_QUEST_UNWRITTEN` anywhere in it or
 /// holds work, as `scratch::live_reading` reads it; what goes is read
 /// again just before it does. Nothing a quest shares through mycelium, as
@@ -487,6 +488,10 @@ pub(super) fn offer_workspaces(
             Worked::Any => true,
             Worked::These(quests) => id.is_some_and(|id| quests.contains(id)),
         };
+        // A carry leaves its mark before it lets its session here go,
+        // and the sessions were read before this, so no survey finds a
+        // quest between the two with neither.
+        let live = live || crate::carried::holds(&workspace.path);
         // A quest a live session works on keeps what it wrote lately, what
         // may be found nowhere else, its build roots and all beside tmp/:
         // only what it left two days unwritten in tmp/ goes.

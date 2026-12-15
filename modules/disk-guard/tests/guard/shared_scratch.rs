@@ -533,10 +533,7 @@ fn a_quest_over_that_shares_its_scratch_is_left_to_the_share() {
 #[cfg(target_os = "linux")]
 #[test]
 fn what_a_quest_shared_since_its_survey_is_kept_at_the_pass() {
-    use crate::host::empty_scan;
-    use disk_guard::host::Reclaim;
-    use disk_guard::pass::{Outcome, Reclaimer};
-    use std::path::Path;
+    use disk_guard::pass::Outcome;
     let home = Home::new();
     let working = "QEST-20200101-NOWSHR";
     let workspace = home.quest(working, "active", &["lab", "runs"]);
@@ -553,40 +550,32 @@ fn what_a_quest_shared_since_its_survey_is_kept_at_the_pass() {
     home.further_ledger(ended, r#"{"files":{},"scratch":["staging"]}"#);
     home.ledger(torn, "{");
     home.further_ledger(torn_over, "{");
-    let proc = tempfile::tempdir().unwrap();
-    let mut scan = empty_scan(proc.path());
-    let mut reclaim = Reclaim::new(&offers, &mut scan);
-    let mut outcome = |path: &Path| {
-        let offer = offers
-            .iter()
-            .find(|offer| offer.candidate.path == path)
-            .unwrap_or_else(|| panic!("{} wasn't offered", path.display()));
-        reclaim.reclaim(&offer.candidate)
-    };
+    let [
+        lab_kept,
+        over_kept,
+        torn_lab_kept,
+        torn_whole_kept,
+        runs_gone,
+        own_gone,
+    ] = crate::host::outcomes(&offers, [&lab, &over, &torn_lab, &torn_whole, &runs, &own]);
     let shared = Outcome::Kept("its ledgers share it now or can't be read".to_owned());
-    assert_eq!(outcome(&lab), shared, "a folder shared since was taken");
+    assert_eq!(lab_kept, shared, "a folder shared since was taken");
+    assert_eq!(over_kept, shared, "a workspace sharing since was taken");
     assert_eq!(
-        outcome(&over),
-        shared,
-        "a workspace sharing since was taken"
-    );
-    assert_eq!(
-        outcome(&torn_lab),
-        shared,
+        torn_lab_kept, shared,
         "a folder whose ledger tore was taken"
     );
     assert_eq!(
-        outcome(&torn_whole),
-        shared,
+        torn_whole_kept, shared,
         "a workspace whose ledger tore was taken"
     );
     assert_eq!(
-        outcome(&runs),
+        runs_gone,
         Outcome::Reclaimed,
         "a folder its ledger doesn't name stayed"
     );
     assert_eq!(
-        outcome(&own),
+        own_gone,
         Outcome::Reclaimed,
         "a workspace sharing nothing stayed"
     );

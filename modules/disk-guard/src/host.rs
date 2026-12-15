@@ -629,6 +629,10 @@ impl Reclaimer for Reclaim<'_> {
         if action.shared_now(&candidate.path) {
             return Outcome::Kept("its ledgers share it now or can't be read".to_owned());
         }
+        // A pass can come hours after its survey, and a carry meanwhile.
+        if matches!(action, Action::Scratch { .. }) && crate::carried::holds(action.root()) {
+            return Outcome::Kept("a carry took a session of its quest elsewhere".to_owned());
+        }
         let root_path = action.root();
         let root = match Dir::open(root_path) {
             Ok(root) => root,

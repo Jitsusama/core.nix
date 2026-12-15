@@ -15,6 +15,21 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
+/// What a pass that finds nobody using anything makes of each of
+/// `paths` in turn, each of them offered among `offers`.
+pub(crate) fn outcomes<const N: usize>(offers: &[Offer], paths: [&Path; N]) -> [Outcome; N] {
+    let proc = tempfile::tempdir().unwrap();
+    let mut scan = empty_scan(proc.path());
+    let mut reclaim = Reclaim::new(offers, &mut scan);
+    paths.map(|path| {
+        let offer = offers
+            .iter()
+            .find(|offer| offer.candidate.path == path)
+            .unwrap_or_else(|| panic!("{} wasn't offered", path.display()));
+        reclaim.reclaim(&offer.candidate)
+    })
+}
+
 /// A readable process sitting in `cwd`, in a fake `/proc`.
 pub(crate) fn sitting(proc: &Path, pid: u32, cwd: &str) {
     let at = |file: &str| format!("{pid}/{file}");

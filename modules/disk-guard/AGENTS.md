@@ -458,6 +458,25 @@ or launchd, and [`home.nix`][2] the account's.
   windows of a quest nobody works on, whichever machine's sessions
   might yet take the quest up; `disk-guard keeps` spares a folder
   until then.
+  A quest a carry took a session of to another machine is held as
+  one a live session works on, for as long as a mark of the carry
+  stands in its scratch on the machine left: a file whose name ends
+  .going or .done.json in a machine's folder of its `handover/`,
+  named for the session or for the quest. A carry marks before it
+  lets its session go, and a survey reads the sessions before the
+  marks, so no survey finds a quest between the two with neither; a
+  pass asks the marks again of what a survey offered beside `tmp/`,
+  just before it goes. A mark holds whatever its age and through any
+  boot, since only whoever carried the session knows it came back or
+  ended. A link or a folder by a mark's name is none, and what can't
+  be read holds: a folder of handovers or a machine's in it that
+  won't list, and a mark listed that can't be looked at.
+  `src/carried.rs` holds the reading. Known and left: nothing takes
+  a mark away when its session comes home or ends elsewhere, so a
+  quest once carried is held until its mark goes; no line counts
+  what the marks hold; what a survey offered of its `tmp/` before a
+  carry goes by that survey; and the trees of a carried quest are
+  held by nothing.
   A `store-roots` source names links a tool keeps to hold its builds from
   collection, as a development shell keeps its environment: those under
   its roots that Nix's indirect roots list and its pattern matches go once
@@ -3674,6 +3693,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/holders/spaced.rs`   | how far apart measures are where they keep to no hours   |
 | `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
 | `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
+| `src/carried.rs`          | the quests a carry took a session of, by the marks it left |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |
 | `src/disks.rs`            | how hard each disk is written, and how worn              |
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
