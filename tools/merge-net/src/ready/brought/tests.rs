@@ -11,7 +11,7 @@ use std::path::PathBuf;
 mod left;
 mod moves;
 
-/// A tree named for `name` on the branch `head`, whose one commit
+/// A tree named for `name` on the branch `topic`, whose one commit
 /// adds `ours` on a main that has since added `theirs`, with the
 /// head's commit and main's. Its own config names who commits,
 /// signs nothing, verifies nothing and runs no hook, since the merge

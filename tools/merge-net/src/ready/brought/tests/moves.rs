@@ -140,7 +140,7 @@ fn a_tree_set_to_make_another_merge_or_none_is_left_to_its_writer() {
             "brought-only-told",
             &[
                 ["merge.ff", "only"],
-                ["branch.head.mergeOptions", "--no-edit"],
+                ["branch.topic.mergeOptions", "--no-edit"],
             ],
             only.to_owned(),
         ),

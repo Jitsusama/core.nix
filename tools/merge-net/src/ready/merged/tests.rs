@@ -10,7 +10,7 @@ use crate::tests::git_in;
 
 mod conflicts;
 
-/// A repository whose main holds `first`, with a branch `head` cut
+/// A repository whose main holds `first`, with a branch `topic` cut
 /// there, and what the commit of each is.
 fn repo(name: &str) -> (PathBuf, String) {
     let repo = std::env::temp_dir().join(format!("merge-net-merged-{name}-{}", std::process::id()));
