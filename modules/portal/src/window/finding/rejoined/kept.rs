@@ -21,7 +21,6 @@
 use std::io::Write;
 
 use super::super::super::Window;
-use crate::cells;
 
 /// How many bytes one wait keeps: more than he types in the minute
 /// a wait lasts. Chosen, not measured.
@@ -74,11 +73,11 @@ impl<Out: Write> Window<Out> {
         let Some(waited) = self.rejoins.waited.as_mut().filter(its) else {
             return;
         };
+        waited.past = false;
         if waited.typed.is_empty() {
             return;
         }
         let typed = std::mem::take(&mut waited.typed);
-        waited.past = false;
         let how = format!("was sent {} bytes typed in its wait", typed.len());
         self.joined.write(typed);
         self.journal.rejoined(&self.cell, &how);
@@ -92,24 +91,22 @@ impl<Out: Write> Window<Out> {
     /// Says that none of `typed`, what a wait for the cell at
     /// `address` that is over kept, was sent: in the journal, and
     /// where the cell is the one shown still on the line of the
-    /// turn its wait ends in. A cell he left is said as the node
-    /// holds it, and one the node holds no more by its address.
+    /// turn its wait ends in. A cell he left is said by what its
+    /// buffer was last called, or by its address alone.
     pub(super) fn says_unsent(&mut self, typed: &[u8], address: &str) {
         if typed.is_empty() {
             return;
         }
         let how = format!("was sent none of {} bytes typed in its wait", typed.len());
-        if address != self.cell.address {
-            let mut left = self.cell.clone();
-            left.address = address.to_owned();
-            left.name = String::new();
-            let cell = cells::at(&self.held, address).unwrap_or(left);
-            self.journal.rejoined(&cell, &how);
-            return;
+        let mut cell = self.cell.clone();
+        if address == cell.address {
+            if let Some((_, says, _)) = &mut self.gone {
+                says.insert(1, UNSENT.to_owned());
+            }
+        } else {
+            let name = self.buffers.was(address).map(|was| was.name.clone());
+            (cell.address, cell.name) = (address.to_owned(), name.unwrap_or_default());
         }
-        if let Some((_, says, _)) = &mut self.gone {
-            says.insert(1, UNSENT.to_owned());
-        }
-        self.journal.rejoined(&self.cell, &how);
+        self.journal.rejoined(&cell, &how);
     }
 }
