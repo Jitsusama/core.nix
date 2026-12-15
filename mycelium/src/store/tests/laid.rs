@@ -5,14 +5,12 @@
 //! worker's session may say. What is refused is remembered up to a
 //! bound and said once a cause.
 //!
-//! The security desk's row of 5 December 2026: every seat of a room is one
-//! account that may write in `messages/`, so a seat could lay a file there
-//! saying it is from any cell on any machine, or write over one the node
-//! had put, and the node and each link passed it on as that cell's word.
+//! Every session of a worker machine runs as one account that may write
+//! in `messages/`, so a session can lay a file there saying it is from
+//! any cell on any machine, or write over one the node put.
 //! The folder's files stay as they are, since every build reads a plain
 //! file of one name, so whoever writes a message as the node's account
-//! keeps a copy in a folder of the account's alone and reads that back
-//! (the owner's rulings of 6 December 2026).
+//! keeps a copy in a folder of the account's alone and reads that back.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;

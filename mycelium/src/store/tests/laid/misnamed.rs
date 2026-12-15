@@ -1,11 +1,11 @@
 //! A presence file that names a machine, under a name that is not
 //! its session's own, in a presence folder of the account's alone.
 //! The store finds a carried presence again by its session's name
-//! alone, so one under another name was read as a presence nothing
-//! ended, and held the name it sat under against that name's own
-//! session. No end of a link writes one so: it stands for no session
-//! and holds no place, in the folder's reading and where the store
-//! asks for a presence by its name.
+//! alone, so one under another name, read as a presence, is one
+//! nothing ends, and holds the name it sits under against that
+//! name's own session. No end of a link writes one so: it stands for
+//! no session and holds no place, in the folder's reading and where
+//! the store asks for a presence by its name.
 //!
 //! Each case lays such files by hand, saying a session of skiff's:
 //!
@@ -64,10 +64,6 @@
 //! (`symlinked.rs` runs one, at a symbolic link), a file written
 //! whole between the folder's looks, or a file whose name ends in
 //! other letters than the suffix's own.
-//!
-//! The row of our own review of the pins in `stray.rs` (10 December
-//! 2026), which the seat that reads for the machines' safety ranked
-//! as a face of a presence believed from its own record.
 
 use super::*;
 use crate::store::out_of_reach_of_unclaimed;
