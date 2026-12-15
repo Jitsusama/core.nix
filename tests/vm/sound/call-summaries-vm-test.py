@@ -2,7 +2,7 @@
 
 call-summaries.nix, beside this, runs this through pytest inside the driver
 (tests/lib/vm_pytest.py), and its opening comment says what the tests prove. The daemon is
-started once for the module with four calls owed a summary, and each fixture lets the next
+started once for the module with five calls owed a summary, and each fixture lets the next
 call's turn come, having said which model is short of memory for it.
 """
 
@@ -26,6 +26,20 @@ TOLD = "/home/joel/told"
 # first and looks each half minute after (owed.rs), on a machine that may be busy.
 ANSWERS_WITHIN = timedelta(minutes=1)
 TAKEN_UP_WITHIN = timedelta(minutes=10)
+# How long a model has to be started for the next call, or for the call the other was short
+# for: under the five minutes a call short of memory waits (summarizer.rs), so a start
+# within it is one no wait came before.
+AT_ONCE = timedelta(minutes=2)
+# Where each model's program is told to keep what it compiles, as the service tells them.
+CACHE = {"larger": "/home/joel/.cache/gemma", "smaller": "/home/joel/.cache/gemma-smaller"}
+# What a model's process ends with where it's short of memory, as ask.rs has them.
+SHORT_OF_MEMORY = 75
+ASKS_SPENT = 69
+# How often each model's program is started over the five calls: the larger for each of the
+# first four and not for the last, though it has room again by then; the smaller for the
+# second and the fourth, and short for the last.
+LARGER_STARTS = 4
+SMALLER_STARTS = 3
 # What a call's one file holds where its summary would be, as filed.rs has it, and an
 # exchange short but worth a summary, as said.rs holds it.
 PENDING = "No summary has been written yet."
@@ -62,12 +76,22 @@ class Desk:
             f" printf %s {shlex.quote(file)} > {folder}/transcript.md"
         )
 
-    def started(self, model: str, times: int) -> None:
+    def started(self, model: str, times: int, within: timedelta = AT_ONCE) -> None:
         """Wait until that model's stand-in has started so many times."""
         counted = f"test $(grep -cx started {model}/summarizer-log) -eq {times}"
-        self.machine.wait_until_succeeds(
-            f"su - joel -c {shlex.quote(counted)}", timeout=TAKEN_UP_WITHIN
-        )
+        self.machine.wait_until_succeeds(f"su - joel -c {shlex.quote(counted)}", timeout=within)
+
+    def starts(self, model: str) -> int:
+        """Give how many times that model's stand-in has started."""
+        return int(self.run(f"grep -cx started {model}/summarizer-log"))
+
+    def short(self, model: str, code: int | None) -> None:
+        """Have that model's stand-in end with that code from its next start, or run."""
+        self.run(f"rm -f {model}/short" if code is None else f"echo {code} > {model}/short")
+
+    def go(self, model: str) -> None:
+        """Let that model's stand-in, started and holding its first answer, sum up."""
+        self.run(f"echo go > {model}/gate")
 
     def told(self, heading: str) -> None:
         """Wait until a notice with that heading is raised."""
@@ -90,7 +114,7 @@ class Desk:
 
 @pytest.fixture(scope="module")
 def desk(machine: BaseMachine, values: dict[str, Any]) -> Desk:
-    """Boot with four calls owed a summary, the longest ended first, and start the daemon."""
+    """Boot with five calls owed a summary, the longest ended first, and start the daemon."""
     machine.wait_for_unit("multi-user.target")
     machine.succeed("loginctl enable-linger joel")
     machine.wait_for_unit("user@1000.service")
@@ -99,10 +123,12 @@ def desk(machine: BaseMachine, values: dict[str, Any]) -> Desk:
     desk.run("systemctl --user start pipewire.service")
     desk.run(f"systemd-run --user --unit=notices stand-in-notices {TOLD}")
     desk.run("mkdir larger smaller; mkfifo larger/gate smaller/gate")
-    for name, minutes in [("retro", 40), ("planning", 30), ("standup", 20), ("sync", 10)]:
-        desk.leave(name, name.capitalize(), minutes)
+    for at, name in enumerate(["review", "sync", "standup", "planning", "retro"], start=1):
+        desk.leave(name, name.capitalize(), 10 * at)
     desk.run(
         "systemd-run --user --unit=call-transcripts --setenv=PATH=/run/current-system/sw/bin"
+        f" --setenv=SUMMARIZER_CACHE={CACHE['larger']}"
+        f" --setenv=SUMMARIZER_SMALLER_CACHE={CACHE['smaller']}"
         f" call-transcripts serve {SOCKET} {values['model']} {values['larger']}"
         f" {values['smaller']} $HOME/Documents/Calls"
     )
@@ -114,8 +140,9 @@ def desk(machine: BaseMachine, values: dict[str, Any]) -> Desk:
 def retro(desk: Desk) -> str | None:
     """Let the larger model sum the first call up, and have it short for the next."""
     try:
-        desk.started("larger", 1)
-        desk.run("touch larger/short; echo go > larger/gate")
+        desk.started("larger", 1, TAKEN_UP_WITHIN)
+        desk.short("larger", SHORT_OF_MEMORY)
+        desk.go("larger")
         desk.told("Summary of Retro Is Ready")
     except Exception:
         print(desk.journal())
@@ -129,7 +156,8 @@ def planning(desk: Desk, retro: str | None) -> str | None:
     del retro
     try:
         desk.started("smaller", 1)
-        desk.run("rm larger/short; echo go > smaller/gate")
+        desk.short("larger", None)
+        desk.go("smaller")
         desk.told("Summary of Planning Is Ready")
     except Exception:
         print(desk.journal())
@@ -139,12 +167,13 @@ def planning(desk: Desk, retro: str | None) -> str | None:
 
 @pytest.fixture(scope="module")
 def standup(desk: Desk, planning: str | None) -> str | None:
-    """Let the larger model sum the third call up, and have both short for the last."""
+    """Let the larger model sum the third call up, and have its asks spent for the next."""
     del planning
     try:
         # Once for the first call, once short for the second, and now.
         desk.started("larger", 3)
-        desk.run("touch larger/short smaller/short; echo go > larger/gate")
+        desk.short("larger", ASKS_SPENT)
+        desk.go("larger")
         desk.told("Summary of Standup Is Ready")
     except Exception:
         print(desk.journal())
@@ -154,14 +183,31 @@ def standup(desk: Desk, planning: str | None) -> str | None:
 
 @pytest.fixture(scope="module")
 def sync(desk: Desk, standup: str | None) -> str | None:
-    """Wait for the last call's wait for memory to be said."""
+    """Let the smaller model sum the fourth call up, and have it short for the last."""
     del standup
     try:
-        desk.told("Summary of Sync Waits for Memory")
+        desk.started("smaller", 2)
+        # The larger has room again, which only a model that's asked finds.
+        desk.short("larger", None)
+        desk.short("smaller", SHORT_OF_MEMORY)
+        desk.go("smaller")
+        desk.told("Summary of Sync Is Ready")
     except Exception:
         print(desk.journal())
         raise
     return desk.summary("sync")
+
+
+@pytest.fixture(scope="module")
+def review(desk: Desk, sync: str | None) -> str | None:
+    """Wait for the last call's wait for memory to be said."""
+    del sync
+    try:
+        desk.told("Summary of Review Waits for Memory")
+    except Exception:
+        print(desk.journal())
+        raise
+    return desk.summary("review")
 
 
 def test_a_call_left_with_no_summary_is_taken_up_and_summed_up(
@@ -174,6 +220,7 @@ def test_a_call_left_with_no_summary_is_taken_up_and_summed_up(
     assert "call:retro is owed a summary, and is taken up" in desk.journal(), (
         "the daemon summed the call up without saying it took it up"
     )
+    assert desk.run("cat larger/summarizer-cache") == CACHE["larger"]
 
 
 def test_a_call_the_larger_model_has_no_memory_for_is_summed_up_by_the_smaller(
@@ -183,8 +230,11 @@ def test_a_call_the_larger_model_has_no_memory_for_is_summed_up_by_the_smaller(
     assert planning is not None, "the call's record holds no summary"
     assert planning.startswith(BY_THE_SMALLER), planning
     assert "move the review to Thursday" in planning, planning
-    said = "the larger model has no memory to load into, no cache asked for, so the smaller"
-    assert said in desk.journal(), "the daemon asked the smaller model without saying why"
+    said = "the larger model has no memory to load into, no cache asked for, so the call goes"
+    assert said in desk.journal(), "the daemon turned to the smaller model without saying why"
+    # The smaller's program is the service's own around a stand-in, which gives it a cache
+    # folder of its own: a load lets go of whatever else its folder holds.
+    assert desk.run("cat smaller/summarizer-cache") == CACHE["smaller"]
 
 
 def test_the_larger_model_sums_up_the_next_call_it_has_memory_for(standup: str | None) -> None:
@@ -193,11 +243,24 @@ def test_the_larger_model_sums_up_the_next_call_it_has_memory_for(standup: str |
     assert standup.startswith(BY_THE_LARGER), standup
 
 
-def test_a_call_neither_model_has_memory_for_waits_and_says_so(
+def test_a_round_of_asks_that_left_the_larger_model_short_sends_the_call_to_the_smaller(
     desk: Desk, sync: str | None
 ) -> None:
-    """With both models short of memory the call keeps no summary and is tried again later."""
-    assert sync is None, f"a call no model had memory for holds a summary: {sync}"
-    assert "summing up waits 5 min for memory, no cache asked for" in desk.journal(), (
-        "the daemon doesn't say the call waits for memory"
+    """A larger model whose asks for cache were spent is short of memory as one that asked none."""
+    assert sync is not None, "the call's record holds no summary"
+    assert sync.startswith(BY_THE_SMALLER), sync
+    said = "a round of asks for cache having left it short, so the call goes to the smaller"
+    assert said in desk.journal(), "the daemon turned to the smaller model without saying why"
+
+
+def test_a_call_neither_model_has_memory_for_waits_and_asks_the_larger_no_new_round(
+    desk: Desk, review: str | None
+) -> None:
+    """The call after a round of asks goes to the smaller alone, and waits where that's short."""
+    assert review is None, f"a call no model had memory for holds a summary: {review}"
+    assert desk.starts("larger") == LARGER_STARTS
+    assert desk.starts("smaller") == SMALLER_STARTS
+    its_own = desk.journal().split("summing up call:review", 1)[1]
+    assert "summing up waits 5 min for memory, no cache asked for" in its_own, (
+        "the daemon doesn't say the call waits for the smaller model's next look"
     )

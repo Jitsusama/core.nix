@@ -105,12 +105,6 @@ pub const HOW_MADE_BY_THE_SMALLER: &str = "These are the lines a smaller languag
     laptop picked as worth reading, the larger one having no memory free to load into, each \
     copied word for word from the transcript.";
 
-/// `summary`, made as [`summarize_as`] makes one, saying of itself
-/// that the smaller model made it.
-pub fn by_the_smaller(summary: &str) -> String {
-    summary.replacen(HOW_MADE, HOW_MADE_BY_THE_SMALLER, 1)
-}
-
 /// What a summary with no line picked says.
 const NONE_KEPT: &str = "- No line was picked as worth reading.";
 
@@ -158,7 +152,8 @@ fn notes(transcript: &str) -> Vec<&str> {
 
 /// The summary of the call `transcript` writes down, titled `title`,
 /// asking `ask` each question with the most tokens its answer may take.
-/// Joel is called `me` where that's known, as it is to the daemon that
+/// It says of itself `how` it was made, [`HOW_MADE`] or what the model
+/// asked has in its place. Joel is called `me` where that's known, as it is to the daemon that
 /// wrote the transcript, so a voice of theirs named by who was in the
 /// Meet is never taken for him; where it isn't, he's guessed. The others
 /// on it are called `them` where the call knows who they are, and Others
@@ -170,6 +165,7 @@ fn notes(transcript: &str) -> Vec<&str> {
 /// then, since a summary of part of a call reads as the whole.
 pub fn summarize_as(
     ask: &mut dyn FnMut(&str, usize) -> Result<String, String>,
+    how: &str,
     title: &str,
     me: Option<&str>,
     them: Option<&str>,
@@ -237,7 +233,7 @@ pub fn summarize_as(
     if !title.is_empty() {
         let _ = write!(summary, "# {title}\n\n");
     }
-    let _ = write!(summary, "{HOW_MADE}\n\n");
+    let _ = write!(summary, "{how}\n\n");
     // Their name is only as sure as where it came from, so the summary
     // says so as the transcript does.
     for note in notes(transcript) {

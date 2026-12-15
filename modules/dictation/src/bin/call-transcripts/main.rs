@@ -485,6 +485,7 @@ fn summarize(
             eprintln!("call-transcripts: asked, answered {answer:?}");
             Ok(answer)
         },
+        summary::HOW_MADE,
         title,
         Some(&own_name()),
         them,

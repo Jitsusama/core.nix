@@ -1,6 +1,6 @@
 # The calls call-transcripts owes a summary, summed up by the model
 # that has the memory. No call is held here, which call-transcripts.nix
-# does: four calls are left in Joel's folder written down with no
+# does: five calls are left in Joel's folder written down with no
 # summary, as a daemon stopped while their summaries waited leaves
 # them, and the daemon is started as the service starts it, with a
 # stand-in for the larger model's program and one for the smaller's
@@ -9,18 +9,24 @@
 # as a model short of memory does while a file says so, so the test
 # says which model has room as each call's turn comes.
 #
-# The daemon must take the four up by itself, the longest ended first.
+# The daemon must take the five up by itself, the longest ended first.
 # The first is summed up by the larger model. The second finds it
-# short and must be summed up at once by the smaller, its summary
-# saying so. The third finds the larger with room again and must be
-# its own, since every call tries it first. The fourth finds both
-# short and must wait, a notice saying its summary waits for memory.
+# short, having asked for no cache, and must be summed up at once by
+# the smaller, its summary saying so, the smaller's program given a
+# cache folder of its own. The third finds the larger with room again
+# and must be its own, since a look that asked for nothing keeps no
+# call from looking. The fourth finds the larger's asks for cache
+# spent and must be the smaller's. The fifth, within the half hour
+# that round is followed by none, must not start the larger at all,
+# and with the smaller short must wait, a notice saying its summary
+# waits for memory.
 # The tests are call-summaries-vm-test.py, which pytest runs inside the
 # driver.
 { self, pkgs }:
 let
   dictation = pkgs.callPackage ../../../modules/dictation/package.nix { };
   barred = pkgs.callPackage ../../../modules/call-transcripts/barred.nix { };
+  barredSmaller = pkgs.callPackage ../../../modules/call-transcripts/barred-smaller.nix { };
   notices = pkgs.writeShellApplication {
     name = "stand-in-notices";
     text = ''
@@ -61,9 +67,9 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
         # no call on, never loads.
         model = pkgs.callPackage ../../../modules/dictation/parakeet.nix { };
         # Each run as the service runs a model's program: in a group of
-        # its own, held to a soft bar.
+        # its own, held to a soft bar, the smaller's with its own cache.
         larger = "${barred "${standIn "larger"}"}";
-        smaller = "${barred "${standIn "smaller"}"}";
+        smaller = "${barredSmaller "${standIn "smaller"}"}";
       }
     );
 

@@ -36,7 +36,10 @@
 # at a time: only on the charger, never during a call, with a delay on
 # sleep held, and only once the memory it needs is free
 # (src/bin/call-transcripts/summarizer.rs says how). Its compiled model
-# is kept in a cache of its own. Only a machine whose hardware names a
+# is kept in a cache of its own. Where it has no memory to load into,
+# a smaller one, Gemma 4 E4B (summarizer-smaller.nix), sums the call
+# up the same hour in its place, its summary saying so, with a cache
+# of its own as well. Only a machine whose hardware names a
 # device for it sums calls up (nixos.nix); elsewhere they're only written
 # down, and the model isn't fetched.
 #
@@ -94,19 +97,13 @@ let
   summarizer =
     pkgs.callPackage ./barred.nix { }
       "${dictation}/bin/call-transcripts ask ${summarizerModel}";
-  # The program asked where that one's model has no memory to load
+  # The program turned to where that one's model has no memory to load
   # into, around a smaller model (summarizer-smaller.nix), barred the
-  # same way. It compiles into a folder of its own, since a load lets
-  # go of whatever else its cache folder holds, and it makes its own
-  # room by its own size, so it's told of no room made for the larger
-  # model, which SUMMARIZER_ROOM would name.
-  smaller = pkgs.callPackage ./barred.nix { } (
-    lib.concatStringsSep " " [
-      "${pkgs.coreutils}/bin/env --unset=SUMMARIZER_ROOM"
-      ''SUMMARIZER_CACHE="$SUMMARIZER_SMALLER_CACHE"''
-      "${dictation}/bin/call-transcripts ask ${pkgs.callPackage ./summarizer-smaller.nix { }}"
-    ]
-  );
+  # same way and compiling into a cache folder of its own
+  # (barred-smaller.nix says why).
+  smaller =
+    pkgs.callPackage ./barred-smaller.nix { }
+      "${dictation}/bin/call-transcripts ask ${pkgs.callPackage ./summarizer-smaller.nix { }}";
 in
 {
   imports = [

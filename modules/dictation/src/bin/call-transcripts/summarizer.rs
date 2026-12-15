@@ -24,7 +24,13 @@
 //! same hour and says which model made it. The smaller's room was
 //! there far more often on the XPS 14 (in 15 of 22 hours against 3,
 //! 2026-12-15), and its picks are the poorer, so every call tries the
-//! larger first and waits only where both are short.
+//! larger first and waits only where both are short, until the first
+//! of the two may be asked again. A round of asks the larger spent is
+//! followed by none for the calls after it either, which go to the
+//! smaller until that half hour is over. The smaller model failing is
+//! no failure of the call, which waits for the larger as it would
+//! with no smaller one, and turns to the smaller no more once it has
+//! failed as often as a call's own tries.
 //!
 //! What's waiting is held in memory, and the daemon restarts at every
 //! update, so the calls still owed a summary are found again in the
@@ -147,27 +153,82 @@ impl Short {
             Self::Spent => "a round of asks for cache having left it short",
         }
     }
+}
 
-    /// This or `other`, whichever waits the longer: a round of asks by
-    /// either model is followed by no other for as long.
-    fn or_longer(self, other: Self) -> Self {
-        if other.waits() > self.waits() {
-            other
-        } else {
-            self
-        }
+/// A model found short of memory: until when it's asked no more, and
+/// how it was short.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Rest {
+    until: Instant,
+    short: Short,
+}
+
+impl Rest {
+    /// How many minutes are left of it, a begun one counted whole.
+    fn minutes(self) -> u64 {
+        let left = self.until.saturating_duration_since(Instant::now());
+        left.as_secs().div_ceil(60)
     }
 }
 
-/// What came of the smaller model's try at a call the larger one was
-/// `larger` for: its summary, saying which model made it, the longer
-/// wait where it's short of memory too, and its stop or failure as
-/// they are.
-fn with_the_smaller(larger: Short, smaller: Tried) -> Tried {
+/// The rests the two models are in.
+#[derive(Default)]
+struct Rests {
+    larger: Option<Rest>,
+    smaller: Option<Rest>,
+}
+
+impl Rests {
+    /// Ends, for the next call, a rest that follows a look that asked
+    /// for no cache: another look costs nothing, and memory may have
+    /// come free while the last call was summed up. A round of asks
+    /// cost what runs in the background its cache, so it's followed by
+    /// none whichever call is next.
+    fn for_the_next_call(&mut self) {
+        for rest in [&mut self.larger, &mut self.smaller] {
+            *rest = rest.filter(|rest| rest.short == Short::Spent);
+        }
+    }
+
+    /// The rest that's over first, which a call neither model had
+    /// memory for waits out.
+    fn over_first(&self) -> Option<Rest> {
+        let rests = [self.larger, self.smaller];
+        rests.into_iter().flatten().min_by_key(|rest| rest.until)
+    }
+}
+
+/// What came of asking a model with `try_once`, which is short as it
+/// was, and isn't asked, while it's in the `rest` its last try began.
+fn asked(rest: &mut Option<Rest>, try_once: impl FnOnce() -> Tried) -> Tried {
+    if let Some(rest) = rest.filter(|rest| Instant::now() < rest.until) {
+        return Tried::Short(rest.short);
+    }
+    let tried = try_once();
+    *rest = match tried {
+        Tried::Short(short) => Some(Rest {
+            until: Instant::now() + short.waits(),
+            short,
+        }),
+        _ => None,
+    };
+    tried
+}
+
+/// What the smaller model's try comes to for a call the larger one was
+/// `larger` for. Its failure, counted in `failures`, is the call's
+/// wait for the larger and not a failure of the call: a call isn't
+/// given up on for the model it was only lent.
+fn with_the_smaller(larger: Short, smaller: Tried, failures: &mut u32) -> Tried {
     match smaller {
-        Tried::Summed(written) => Tried::Summed(summary::by_the_smaller(&written)),
-        Tried::Short(smaller) => Tried::Short(larger.or_longer(smaller)),
-        other => other,
+        Tried::Failed(why) => {
+            *failures += 1;
+            eprintln!(
+                "call-transcripts: summing up with the smaller model failed ({failures}): {why}"
+            );
+            Tried::Short(larger)
+        }
+        tried => tried,
     }
 }
 
@@ -216,11 +277,13 @@ fn tried(summed: Result<String, String>, code: Option<i32>) -> Tried {
 }
 
 /// The calls to sum up: those whose keys come as they end or are asked
-/// for again, those waiting their turn, and what's owed (owed.rs).
+/// for again, those waiting their turn, and what's owed (owed.rs); and
+/// the rests one call's tries leave the models in for the next.
 struct Calls<'a> {
     keys: &'a Receiver<String>,
     queued: Vec<String>,
     owed: Owed,
+    rests: Rests,
 }
 
 impl Calls<'_> {
@@ -277,6 +340,7 @@ pub fn run(summarizer: &Summarizer, book: &Shared, keys: &Receiver<String>, agai
         keys,
         queued: Vec::new(),
         owed: Owed::read(owed::file(), now()),
+        rests: Rests::default(),
     };
     loop {
         calls.take_up(summarizer.program.is_some(), &book.lock(), now());
@@ -350,8 +414,10 @@ fn sum_up(
     again: &Sender<Job>,
 ) -> Ended {
     let mut failures = 0;
+    let mut smaller_failures = 0;
     let mut not_before = Instant::now();
     let mut waiting = Waiting::default();
+    calls.rests.for_the_next_call();
     loop {
         // Waiting, on a call, the charger or a time, takes the keys that
         // come meanwhile, so none is lost.
@@ -371,16 +437,21 @@ fn sum_up(
         };
         eprintln!("call-transcripts: summing up {call}");
         let them = record.them(&summarizer.me);
-        let tried = summarizer.try_once(program, &record.title, them.as_deref(), &text);
-        let tried = match (tried, &summarizer.smaller) {
-            (Tried::Short(short), Some(smaller)) => {
+        let ask = |program: &Path, how: &str| {
+            summarizer.try_once(program, how, &record.title, them.as_deref(), &text)
+        };
+        let larger = asked(&mut calls.rests.larger, || ask(program, summary::HOW_MADE));
+        let tried = match (larger, summarizer.smaller.as_deref()) {
+            (Tried::Short(short), Some(smaller)) if smaller_failures < TRIES => {
                 eprintln!(
                     "call-transcripts: the larger model has no memory to load into, {}, so \
-                     the smaller one is asked",
+                     the call goes to the smaller one",
                     short.said()
                 );
-                let tried = summarizer.try_once(smaller, &record.title, them.as_deref(), &text);
-                with_the_smaller(short, tried)
+                let tried = asked(&mut calls.rests.smaller, || {
+                    ask(smaller, summary::HOW_MADE_BY_THE_SMALLER)
+                });
+                with_the_smaller(short, tried, &mut smaller_failures)
             }
             (tried, _) => tried,
         };
@@ -393,15 +464,20 @@ fn sum_up(
                 }
             }
             Tried::Short(short) => {
+                // Until the first of the models may be asked again.
+                let rest = calls.rests.over_first().unwrap_or(Rest {
+                    until: Instant::now() + short.waits(),
+                    short,
+                });
                 eprintln!(
                     "call-transcripts: summing up waits {} min for memory, {}",
-                    short.waits().as_secs() / 60,
-                    short.said()
+                    rest.minutes(),
+                    rest.short.said()
                 );
                 if calls.owed.waits(call, now()) {
                     waiting.say(&record);
                 }
-                not_before = Instant::now() + short.waits();
+                not_before = rest.until;
             }
             Tried::Failed(why) => {
                 failures += 1;
@@ -429,8 +505,15 @@ impl Summarizer {
     }
 
     /// Sums the call up once with a model of its own, holding off sleep
-    /// while it does.
-    fn try_once(&self, program: &Path, title: &str, them: Option<&str>, text: &str) -> Tried {
+    /// while it does, the summary saying `how` it was made.
+    fn try_once(
+        &self,
+        program: &Path,
+        how: &str,
+        title: &str,
+        them: Option<&str>,
+        text: &str,
+    ) -> Tried {
         let sleep = match Sleep::hold() {
             Ok(sleep) => sleep,
             Err(why) => return Tried::Failed(why),
@@ -450,6 +533,7 @@ impl Summarizer {
                     stop.is_some()
                 })
             },
+            how,
             title,
             Some(&self.me),
             them,
@@ -987,6 +1071,7 @@ mod tests {
             keys,
             queued: Vec::new(),
             owed: Owed::read(Some(file.to_owned()), began),
+            rests: Rests::default(),
         }
     }
 
@@ -1079,46 +1164,107 @@ mod tests {
     }
 
     #[test]
-    fn the_smaller_models_summary_says_so_and_both_short_wait_the_longer_wait() {
-        let summed = format!("# Planning\n\n{}\n\n- a quote", summary::HOW_MADE);
-        let Tried::Summed(written) = with_the_smaller(Short::Unasked, Tried::Summed(summed)) else {
-            panic!("the smaller model's summary was lost");
+    fn a_model_found_short_is_asked_no_more_until_its_rest_is_over() {
+        let mut rest = None;
+        let short = asked(&mut rest, || Tried::Short(Short::Spent));
+        assert!(
+            matches!(short, Tried::Short(Short::Spent)),
+            "a model short of memory wasn't said to be"
+        );
+        let begun = rest.expect("a round of asks that fell short began no rest");
+        assert_eq!(begun.short, Short::Spent, "the rest forgot how it began");
+        assert_eq!(
+            begun.minutes(),
+            30,
+            "a round of asks isn't followed by half an hour's rest"
+        );
+        let resting = asked(&mut rest, || panic!("a model in its rest was asked"));
+        assert!(
+            matches!(resting, Tried::Short(Short::Spent)),
+            "a model in its rest isn't short as it was"
+        );
+        assert_eq!(
+            rest,
+            Some(begun),
+            "a rest was begun again by a call it turned away"
+        );
+
+        let mut over = Some(Rest {
+            until: Instant::now(),
+            short: Short::Spent,
+        });
+        let summed = asked(&mut over, || Tried::Summed("- a quote".to_owned()));
+        assert!(
+            matches!(summed, Tried::Summed(_)),
+            "a model whose rest is over wasn't asked"
+        );
+        assert_eq!(
+            over, None,
+            "a model that summed a call up is still in a rest"
+        );
+    }
+
+    #[test]
+    fn the_next_call_looks_again_after_a_look_and_spends_no_round_after_a_round() {
+        let rest = |minutes, short| {
+            Some(Rest {
+                until: Instant::now() + Duration::from_mins(minutes),
+                short,
+            })
+        };
+        let mut rests = Rests {
+            larger: rest(30, Short::Spent),
+            smaller: rest(5, Short::Unasked),
         };
         assert_eq!(
-            written,
-            format!(
-                "# Planning\n\n{}\n\n- a quote",
-                summary::HOW_MADE_BY_THE_SMALLER
-            ),
-            "a summary the smaller model made reads as the larger one's"
+            rests.over_first(),
+            rests.smaller,
+            "a call neither model had memory for waits out the longer rest"
         );
-        for (larger, smaller, waits) in [
-            (Short::Unasked, Short::Unasked, Short::Unasked),
-            (Short::Unasked, Short::Spent, Short::Spent),
-            (Short::Spent, Short::Unasked, Short::Spent),
+        rests.for_the_next_call();
+        assert_eq!(
+            rests.smaller, None,
+            "a look that asked for nothing keeps the next call from looking"
+        );
+        assert!(
+            rests.larger.is_some(),
+            "a round of asks is followed by another for the next call in the queue"
+        );
+        assert_eq!(
+            rests.over_first(),
+            rests.larger,
+            "the one rest left isn't what a call waits out"
+        );
+    }
+
+    #[test]
+    fn the_smaller_models_failure_is_the_calls_wait_for_the_larger() {
+        let mut failures = 0;
+        let failed = Tried::Failed("it died".to_owned());
+        assert!(
+            matches!(
+                with_the_smaller(Short::Spent, failed, &mut failures),
+                Tried::Short(Short::Spent)
+            ),
+            "a call that waited for the larger model is failed by the smaller's failure"
+        );
+        assert_eq!(failures, 1, "the smaller model's failure isn't counted");
+        for tried in [
+            Tried::Summed("- a quote".to_owned()),
+            Tried::Stopped(Stop::Call),
+            Tried::Short(Short::Unasked),
         ] {
-            let Tried::Short(short) = with_the_smaller(larger, Tried::Short(smaller)) else {
-                panic!("both models short of memory isn't a wait for it");
-            };
+            let before = std::mem::discriminant(&tried);
+            let after = with_the_smaller(Short::Spent, tried, &mut failures);
             assert_eq!(
-                short, waits,
-                "with the larger {larger:?} and the smaller {smaller:?}, a round of asks \
-                 is followed by another in five minutes, or a look waits half an hour"
+                std::mem::discriminant(&after),
+                before,
+                "what the smaller model's try came to was changed"
             );
         }
-        assert!(
-            matches!(
-                with_the_smaller(Short::Spent, Tried::Failed("it died".to_owned())),
-                Tried::Failed(_)
-            ),
-            "the smaller model's failure isn't counted"
-        );
-        assert!(
-            matches!(
-                with_the_smaller(Short::Spent, Tried::Stopped(Stop::Call)),
-                Tried::Stopped(Stop::Call)
-            ),
-            "the smaller model stopped for a call isn't said so"
+        assert_eq!(
+            failures, 1,
+            "a try that didn't fail was counted as a failure"
         );
     }
 
