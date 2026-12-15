@@ -1131,7 +1131,12 @@ in
   # so they're its own poses rather than strides of the walk, each
   # covering a bound of ground; and it's her whole trunk that tips, as
   # deep in flight as it is standing (Joel, 2026-12-14: "the cat's
-  # geometry is off, like it is getting squished down").
+  # geometry is off, like it is getting squished down"). Her head keeps
+  # near level through the four, her ears' tips within two rows from one
+  # to the next, as a running cat's does: launched she's low over her
+  # push, and in flight she holds her head up over her reach, where it
+  # fell six rows between the two ("ensure every frame transition looks
+  # beautiful"). Each is drawn whole inside its square.
   runningA = {
     glyph = nerd "f03e9";
     console = "m";

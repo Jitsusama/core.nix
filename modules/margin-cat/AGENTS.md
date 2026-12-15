@@ -806,7 +806,11 @@ of her and all the gap's height she doesn't fill, and a hop along her window's t
 four, where they were one or two, then three while her rising and falling drawings
 stood taller. Her
 crouch is three rows down from standing, where it was five, and her gallop's drawings keep
-her whole trunk too.
+her whole trunk too. Through her gallop her head keeps near level, her ears' tips within
+two rows from one drawing to the next, where they fell six from her launch to her flight:
+launched she's two rows lower over her push, and in flight she holds her head up over her
+reach. Her head's edge and her tail's tip, which the side of two of its drawings cut off,
+are drawn whole.
 
 The yarn's thread was a few pixels drawn on the ball, the same wherever it rolled. No end
 is drawn on the ball now: the shell lays its thread from the edge the ball came out from to
@@ -939,10 +943,13 @@ turns about only where the play is the other way.
 - Owed since 2026-12-15: a case of the view's wiring, that her screen tells a walk and a
   play the way she sits; it's `MarginCatScreen.qml`'s, which needs Quickshell and niri.
 - Owed since 2026-12-14: "every frame transition looks beautiful" for the changes between
-  drawings not yet gone over: a walk's last stride into its stop, her turn of the head to
-  her yarn, a moving play's way back to her sit, and her gallop, whose head swings six rows
-  between two of its drawings; and "evaluate all of the frames" for the drawings this pass
-  and the last didn't redraw.
+  drawings not yet gone over: a walk's last stride into its stop and her turn of the head
+  to her yarn; and "evaluate all of the frames" for the drawings this pass and the last
+  didn't redraw. A moving play's end was gone over on 2026-12-15 and left: she stops
+  crouched, half turns and looks about or sits, each drawing seen.
+- Held by `margin-cat-chases.qml`: "through her gallop her head keeps within two rows from
+  a drawing to the next"
+- Held by `margin-cat-chases.qml`: "and none of its four is cut off at her drawing's side"
 
 ### What He Saw on the Page of Her Every Move
 
