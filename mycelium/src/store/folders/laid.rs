@@ -1,5 +1,5 @@
-//! Messages where another account may write in `messages/`, as every seat
-//! of a worker machine may.
+//! Messages where another account may write in `messages/`, as every
+//! session of a worker machine may.
 //!
 //! There a file's name and words say nothing of who put it there, so the
 //! folder is closed as `presence/` is ([`Folders::closes`]): each message
@@ -58,7 +58,7 @@ const AHEAD: i64 = 60_000;
 
 /// The most another account's file may hold to be taken, in bytes: a
 /// copy is kept of each taken, in this account's own folder, so what a
-/// seat lays there is bounded as what it says through a socket is.
+/// session lays there is bounded as what it says through a socket is.
 const LAID_MOST: usize = 256 * 1024;
 
 /// How often a cause of refusals is said again, with how many it

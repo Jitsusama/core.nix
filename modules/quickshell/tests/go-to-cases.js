@@ -7,6 +7,13 @@
 // (stand-ins/go-to-node.qml) answers with them.
 .pragma library
 
+// Where niri's stand-in `niri` says his keys are: the window focused, none
+// while a layer has them, and the window they were in.
+function keys(niri, focused, current) {
+    niri.focused = focused;
+    niri.current = current;
+}
+
 function record(machine, id, fields) {
     return Object.assign({ key: `session:${id}`, kind: "session", heard: Date.now(), id,
         state: "idle", standing: "running", here: true, machine,

@@ -47,10 +47,12 @@ SITS = "sits cat "
 # ones among them holding no pose a glance is (modules/margin-cat/MarginCatPlays.js).
 GLANCES = {"earFlick", "tailSwish", "blinking"}
 # A stretch, and the one after a yawn, is bowed into and risen out of (BOWS and RISES
-# there): she stands, her paws step out and her chest sinks, each a drawing of its own.
+# there): half turned she stands, her paws step out and her chest sinks, each a drawing of
+# its own.
 IN_PLACE = {
     "tailSwish",
     "batting",
+    "halfTurned",
     "standing",
     "stretchingA",
     "stretchingB",

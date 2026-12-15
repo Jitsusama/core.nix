@@ -45,6 +45,10 @@ fn signed_out() -> Report {
         state: SourceState::SignedOut,
         reason: None,
         status: None,
+        answered_at: None,
+        since: None,
+        hardware: None,
+        address: None,
     }
 }
 

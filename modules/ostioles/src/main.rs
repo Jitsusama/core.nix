@@ -27,7 +27,7 @@
 //!
 //! A show is the person's own press, so before one is passed on the
 //! process that asked is read, as the kernel names it, and one that runs
-//! for a pi session is refused (caller.rs). The journal is told who
+//! for a pi session is refused (../who-asked). The journal is told who
 //! asked a show and how it was answered: each one passed on, and the
 //! refused ones paced by their code. What is open is anyone's of his
 //! account to read, as its socket's mode has it.

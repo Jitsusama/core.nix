@@ -27,7 +27,10 @@ long as that is so, and never says the name back. A source that stops
 answering is said where the reader is looking, with net's own reason:
 eero's under the house it last read, or in the house's place where it has
 told none, the modem's on the line in, and any other's at the foot, as
-each is while the outline is the devices a find matched. No figure is
+each is while the outline is the devices a find matched. A thing net
+names as unanswered and tells no device for, as a switch silent an hour,
+is worth a look on the line in, the one row that stands for the house's
+wiring, rather than on no row. No figure is
 said as now unless it was read now: not while eero is silent, net is
 stopped or the sites' server is gone.
 

@@ -87,11 +87,23 @@
   };
   // The lines a grid's or a flex box's children sit on, each the children
   // that stand beside one another, wherever each starts: cards of unlike
-  // heights set on their middles or their feet still share a row.
+  // heights set on their middles or their feet still share a row, and so
+  // do cells each wrapped in a box with no box of its own.
   const laysOut = ["grid", "inline-grid", "flex", "inline-flex"];
+  const cellsOf = (parent) => {
+    const cells = [];
+    for (const child of [...parent.children].filter(flows)) {
+      if (look(child).display === "contents") {
+        cells.push(...cellsOf(child));
+      } else {
+        cells.push(child);
+      }
+    }
+    return cells;
+  };
   const linesOf = (parent) => {
     const lines = [];
-    for (const child of [...parent.children].filter(flows)) {
+    for (const child of cellsOf(parent)) {
       const box = laid(child);
       const [top, bottom] = [box.top, box.top + box.height];
       const line = lines.find((held) => top < held.bottom - 2 && bottom > held.top + 2);
@@ -112,18 +124,42 @@
   // table, a drawing, a part that scrolls sideways in its own line, things
   // set side by side, and a frame. A plain box that only holds others is
   // looked into, and so is each box that would hide the page behind it: a
-  // band painted from one edge of the window to the other, whose words
-  // still sit on the column, a sheet that holds most of the page's
-  // letters, a box that clips and has nothing to scroll, and one with no
-  // box of its own. A list laid out as a row is things side by side
-  // before it is words.
+  // band painted across the window, whose words still sit on the column,
+  // a sheet that holds nine in ten of the letters the page shows, whether
+  // it is painted or scrolls, a box that clips, which a reader can't
+  // scroll, and one with no box of its own. A frame on the column that
+  // holds most of a short page is a frame still. A list laid out as a row
+  // is things side by side before it is words, and a box set in a line is
+  // a run of words unless it is a row of cards, told from a button or a
+  // chip by a cell that holds words set as a block. A box looked into
+  // that holds no block and has words set straight in it is words.
   const blocks = [];
-  const scrolls = (element, style) =>
-    ["auto", "scroll"].includes(style.overflowX) ||
-    (style.overflowX !== "visible" && element.scrollWidth > element.clientWidth + 1);
+  const opened = new Set();
   const bleeds = (box) => box.left <= slack && box.left + box.width >= across - slack;
-  const letters = (element) => element.textContent.trim().length;
-  const sheet = (element) => letters(element) * 2 > letters(main);
+  // The letters an element shows: what a script, a sheet of styles or a
+  // hidden part holds is none of the page's words.
+  const counted = new Map();
+  const letters = (element) => {
+    if (!counted.has(element)) {
+      let count = 0;
+      const texts = page.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
+        count += shown(node.parentElement) ? node.data.trim().length : 0;
+      }
+      counted.set(element, count);
+    }
+    return counted.get(element);
+  };
+  const shownLetters = letters(main);
+  const holdsMost = (element) => letters(element) * 2 > shownLetters;
+  const sheet = (element) => letters(element) * 10 >= shownLetters * 9;
+  const scrolls = (element, style) =>
+    ["auto", "scroll"].includes(style.overflowX) && !sheet(element);
+  const cardRow = (element) =>
+    sideBySide(element) &&
+    cellsOf(element).some((cell) => cell.matches(words) || cell.querySelector(words) !== null);
+  const says = (element) =>
+    [...element.childNodes].some((node) => node.nodeType === 3 && node.data.trim() !== "");
   const walk = (parent, framesThePage) => {
     for (const child of [...parent.children].filter(flows)) {
       const box = laid(child);
@@ -138,7 +174,7 @@
         if (box.width >= least && box.height >= least) {
           block("a drawing");
         }
-      } else if (["inline", "inline-block"].includes(style.display) || box.width <= 1) {
+      } else if ((style.display.startsWith("inline") && !cardRow(child)) || box.width <= 1) {
         // A run of words in a line, or what is kept for a screen reader.
       } else if (child.localName === "hr") {
         // A rule cuts what overflows it by the browser's own sheet.
@@ -153,38 +189,65 @@
         block("words");
       } else if (sideBySide(child)) {
         block("things side by side");
-      } else if (framed(child) && !bleeds(box) && !sheet(child)) {
+      } else if (framed(child) && !bleeds(box) && !sheet(child) && !opened.has(child)) {
         block("a frame");
       } else {
-        walk(child, framesThePage && sheet(child));
+        const before = blocks.length;
+        walk(child, framesThePage && holdsMost(child));
+        if (blocks.length === before && says(child)) {
+          block("words");
+        }
       }
     }
   };
-  walk(main, true);
 
   // The column is where most of the page's words are set, by their
   // letters; a page of drawings alone has the one most of them share.
   const key = ({ box }) => `${Math.round(box.left)}:${Math.round(box.left + box.width)}`;
-  const weights = new Map();
-  const said = blocks.filter(({ kind }) => kind === "words");
-  for (const one of said.length > 0 ? said : blocks) {
-    const weight = one.kind === "words" ? one.element.textContent.trim().length : 1;
-    weights.set(key(one), (weights.get(key(one)) ?? 0) + weight);
-  }
-  const most = Math.max(0, ...weights.values());
-  const column = blocks.find((one) => weights.get(key(one)) === most)?.box;
+  const columnOf = () => {
+    const weights = new Map();
+    const said = blocks.filter(({ kind }) => kind === "words");
+    for (const one of said.length > 0 ? said : blocks) {
+      const weight = one.kind === "words" ? letters(one.element) : 1;
+      weights.set(key(one), (weights.get(key(one)) ?? 0) + weight);
+    }
+    const most = Math.max(0, ...weights.values());
+    return blocks.find((one) => weights.get(key(one)) === most)?.box;
+  };
+  // The window's own line: edge to edge, or, where the column itself
+  // stands further in than the inset, within the inset of each edge of the
+  // window and past the column on both sides. On a phone, where the column
+  // is nearly the window, only edge to edge is such a line: a block a
+  // little wider or a little narrower than the words is neither.
+  const wholeBy = (edges, { box }) =>
+    bleeds(box) ||
+    (edges.left > inset &&
+      box.left <= inset &&
+      box.left + box.width >= across - inset &&
+      box.left + box.width > edges.left + edges.width + slack);
+  // A frame that takes the window's line is a band, painted a little in
+  // from its edges, and is looked into as one painted edge to edge is:
+  // the page is walked again with each such band opened, until none is
+  // left.
+  const settled = () => {
+    for (;;) {
+      blocks.length = 0;
+      walk(main, true);
+      const found = columnOf();
+      const band =
+        found && blocks.find((one) => one.kind === "a frame" && wholeBy(found, one));
+      if (!band) {
+        return found;
+      }
+      opened.add(band.element);
+    }
+  };
+  const column = settled();
   if (column === undefined) {
     return ["a <main> holding words, a table or a drawing, for its column to be measured"];
   }
   const columnRight = column.left + column.width;
-  // The window's own line: within its inset of each edge of the window and
-  // past the column on both sides, so on a phone, where the column is
-  // nearly the window, a block a little short of it is no such line.
-  const whole = ({ box }) =>
-    box.left <= inset &&
-    box.left + box.width >= across - inset &&
-    box.left < column.left - slack &&
-    box.left + box.width > columnRight + slack;
+  const whole = (one) => wholeBy(column, one);
   const rule = ({ element }) => element.localName === "hr";
   // Words set centred, a rule and an ornament may sit narrower on the
   // column's own axis: a line composed on the centre is no second edge.

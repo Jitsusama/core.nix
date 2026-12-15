@@ -381,6 +381,7 @@ Scope {
             for (const key of Object.keys(store))
                 delete store[key];
         }
+        afresh.stamp = null;
         timed = 0;
         eachMinute = 0;
         keys = [];
@@ -419,6 +420,12 @@ Scope {
             dropped.push(gone[at]);
         for (const key of dropped)
             delete repeats[key];
+        // A found row the watch serves is drawn from the watch's record, not the answer's,
+        // so one made and told anew is owed a drawing whatever the answer asked for it finds.
+        const anew = key => moved[key] !== true && (key in made || key in foundMade)
+            && found.keys.includes(key);
+        if (findsApart && found.words !== null && said.concat(dropped).some(anew))
+            afresh.told = true;
         for (const key of said.concat(dropped)) {
             if (key in drawers) {
                 owe(drawers[key]);
@@ -459,7 +466,14 @@ Scope {
         // search that finds among more than these keeps what it found
         // while it's asked again (`foundMoved`).
         const rerank = Found.reranks(before, keys, said.concat(dropped));
-        if (findsApart && rerank)
+        // A found row no watch serves tells nothing as it changes, so the headline's stamp
+        // says it for them all (Found.stamped): a cell found outside Cells' own rows kept
+        // the money it was found with until the next letter typed.
+        const stamp = held[`head:${place}`]?.head?.moved ?? null;
+        const stamped = findsApart && Found.stamped(afresh.stamp, stamp);
+        if (findsApart && stamp !== null)
+            afresh.stamp = stamp;
+        if (findsApart && (rerank || stamped))
             foundMoved();
         else if (rerank && (found.words !== null || foundKept.size > 0))
             letFoundGo();
@@ -625,9 +639,12 @@ Scope {
     // again, quietly, and the answer is drawn only where it differs (`foundAfresh`).
     property bool findsApart: false
     // How that asking again stands, kept in place: whether an ask is out, whether the rows
-    // moved since it was made, so it's made once more as it's answered, and whether they
-    // moved under a key's own ask, whose answer may then be older than the change.
-    readonly property var afresh: ({ out: false, again: false, under: false })
+    // moved since it was made, so it's made once more as it's answered, whether they
+    // moved under a key's own ask, whose answer may then be older than the change, the
+    // headline's stamp last heard, null with none heard since it was last watched, and
+    // whether the watch told a row found anew since what's found was last drawn.
+    readonly property var afresh: ({ out: false, again: false, under: false, stamp: null,
+        told: false })
     // The last few answers that aren't `found`, by their words: one `found` gave way to, and
     // one that came with nothing asked. Words searched that one of them answered take it
     // (`foundTakes`) rather than ask again, so typing back over what was typed lists at once,
@@ -947,6 +964,7 @@ Scope {
         afresh.out = false;
         afresh.again = false;
         afresh.under = false;
+        afresh.told = false;
     }
 
     // The things a search apart finds among changed (`findsApart`): the answers kept beside
@@ -984,11 +1002,16 @@ Scope {
             const stands = ending === searchesEnded && found.words === words;
             const one = stands && answer && !answer.error
                 ? Found.foundOf(words, answer) : null;
-            if (one !== null && !Found.same(found, one)) {
+            // One that finds the same is drawn all the same where the watch told a found
+            // row anew: a headline comes before the rows it speaks of, so the answer asked
+            // for it was drawn over the watch's row as it stood, and the row told a moment
+            // later, its answer the same by then, stood stale until the next key.
+            if (one !== null && (afresh.told || !Found.same(found, one))) {
                 // Only the rows it writes otherwise: the rest are drawn as they stand.
                 for (const key of Found.rewritten(found, one))
                     delete foundMade[key];
                 found = one;
+                afresh.told = false;
                 searched(words);
             }
             if (afresh.again)
@@ -1021,6 +1044,7 @@ Scope {
         for (const key of Object.keys(foundMade))
             delete foundMade[key];
         found = one;
+        afresh.told = false;
     }
 
     // An answer taken, even one to words typed over since, while what was
@@ -1324,10 +1348,11 @@ Scope {
         return foundKeyed(answer).map(one => one.row);
     }
     // The same rows, each with the key it was served by, which a row keyed as its thing
-    // doesn't say itself.
-    function foundKeyed(answer) {
+    // doesn't say itself; of `only` those keys where it's given, so a place that lists
+    // one of them makes one.
+    function foundKeyed(answer, only) {
         const out = [];
-        for (const key of answer.keys) {
+        for (const key of only ?? answer.keys) {
             const record = Found.foundRecord(answer, held, key);
             let row = null;
             if (record !== null && record === held[key]) {
@@ -1345,6 +1370,31 @@ Scope {
                 const found = Presented.quoted(Presented.rowShown({ key }, Options.reports));
                 console.warn(`launcher: ${place}'s search found ${found}, which isn't served yet`);
             }
+        }
+        return out;
+    }
+
+    // The key a found row is made with, said without making it, or "" for one not served.
+    function foundMadeAs(answer, key) {
+        const row = Ready.rowOf(Found.foundRecord(answer, held, key));
+        return row === null ? "" : KeysServed.keyMade(row, key, ready.servedBy);
+    }
+    // The one key of an answer whose row home makes (Found.best), or null with none found.
+    function foundBest(answer, learned) {
+        return Found.best(answer.keys, learned, key => foundMadeAs(answer, key));
+    }
+    // The keys the rows of an answer are made with, of those that hold every letter of
+    // `need` (Fuzzy.letters; none, and each does) in their name or in the words they're
+    // also found by, read from what's served, so no row is made to say which were found
+    // or how many stand for an answer asked.
+    function foundHolding(answer, need) {
+        const holds = text => need === 0
+            || (Fuzzy.letters([String(text ?? "").toLowerCase()]) & need) === need;
+        const out = [];
+        for (const key of answer.keys) {
+            const row = Ready.rowOf(Found.foundRecord(answer, held, key));
+            if (row !== null && (holds(row.name) || holds(Ready.keywordsOf(row.keywords))))
+                out.push(KeysServed.keyMade(row, key, ready.servedBy));
         }
         return out;
     }
