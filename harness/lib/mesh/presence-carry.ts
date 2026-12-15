@@ -27,10 +27,10 @@ export interface CarrySaid {
 	/**
 	 * When it was ordered, as an ISO string: the end of the millisecond
 	 * its steer was put in, else when the session took it. One process
-	 * says an order under one time; a seat that starts again first takes
-	 * the order anew, under the time it was put back. A reader tells
-	 * a refusal from the one before it by `since`, when it was said,
-	 * never by its words.
+	 * says an order under one time; a session that starts again first
+	 * takes the order anew, under the time it was put back. A reader
+	 * tells a refusal from the one before it by `since`, when it was
+	 * said, never by its words.
 	 */
 	readonly at: string;
 	/**
