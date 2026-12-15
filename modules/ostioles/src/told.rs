@@ -158,16 +158,47 @@ mod tests {
             carrier: 900,
         };
 
+        let its_own = Refused::ASessionS {
+            asked: own,
+            mark,
+            carrier: own,
+        };
+
         let said = started(Some(&its_starters)).unwrap_or_default();
+        let of_its_own = started(Some(&its_own)).unwrap_or_default();
 
         assert!(
             said.contains("process 900, which started it, carries SUBAGENT_RUN_ID"),
             "what carries the name is said: {said}"
         );
+        // A window reads the daemon's starters as they are at each
+        // show, so one that ends takes the refusals with it.
+        assert!(
+            said.contains("for as long as that process runs"),
+            "a starter's name is said to last no longer than it does: {said}"
+        );
         assert!(
             said.ends_with("`systemctl --user restart ostioles` does"),
             "and it ends on the way to take: {said}"
         );
+        // Started by its unit it carries what its service manager
+        // does, so the unit started again carries the same.
+        assert!(
+            of_its_own.contains("it carries SUBAGENT_RUN_ID"),
+            "what carries the name is said: {of_its_own}"
+        );
+        assert!(
+            of_its_own.contains("`systemctl --user show-environment`")
+                && of_its_own.ends_with("`systemctl --user restart ostioles` does"),
+            "where the name is read is said ahead of the way to take: {of_its_own}"
+        );
+        for line in [&said, &of_its_own] {
+            assert!(
+                line.chars().count() < 320,
+                "a start's line runs to {} letters: {line}",
+                line.chars().count()
+            );
+        }
         assert_eq!(started(None), None, "one that reads as the person's");
         assert_eq!(
             started(Some(&Refused::Unread(own))),
