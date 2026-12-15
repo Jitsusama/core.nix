@@ -14,7 +14,7 @@
 # otherwise carry the commit under test and differ at every commit
 # from the same machine at the commit before, so every check that
 # builds one would read as changed by every change.
-{ commit }:
+{ commit, ... }:
 { lib, pkgs, ... }:
 let
   # Forty of 0-9 and a-f, as git writes a commit and as the node takes
