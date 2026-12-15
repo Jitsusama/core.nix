@@ -3,7 +3,8 @@
 //! stop (`note.rs`) that is there and reads as none names no machine:
 //! the look gives no machine that stop's resume, or its end, and a
 //! stop that stands is owed afresh to each machine it goes to now,
-//! its note written anew with those alone. That give writes the
+//! its note written anew with those alone, and left as it is where
+//! the stop goes to none, which its line says. That give writes the
 //! note before it asks a machine, so the look tells these ahead of
 //! its gives (`look.rs`): a restart among them finds a note that
 //! reads. The notes' folder where
@@ -11,14 +12,17 @@
 //! look ends none; nor does it show which notes are there, so none
 //! in it is said to read as none, whatever opening its path answers:
 //! a note is one the folder names. And a plan that names no mycelium
-//! reaches no
+//! that is there, as the daemon read it when it started
+//! (src/bin/pineapple.rs), reaches no
 //! machine a note names, which is said once, of the folder, and not
 //! of each note in it, and only while a machine is owed something by
 //! what is noted, or the folder doesn't list whole, when what is
 //! owed isn't known: a machine that reaches no other, or whose notes
 //! say each machine holds each stop as it is kept here, is told
 //! nothing. The daemon looks under such a plan as under any other
-//! (src/serve.rs), giving nothing.
+//! (src/serve.rs), giving nothing. Its line says what ends it: a
+//! daemon started under a plan that names one, or the notes taken
+//! away.
 //! Until this was said, each passed in silence at
 //! every look, and only a resume typed, or `pineapple stops`, named
 //! such a note by its path (`resume_owed` in `kept.rs`).
@@ -77,12 +81,19 @@ impl Carrier {
                 unread(name) || held.iter().any(|(_, holds)| holds != record)
             };
             if unlisted.is_some() || !gone.is_empty() || stops.iter().any(owed) {
-                let unknown = unlisted.map_or_else(String::new, |error| {
-                    format!("; nor does it list whole, so what is owed isn't known: {error}")
-                });
+                let unknown = unlisted.map_or_else(
+                    || "; taking the notes away ends this line and gives none".to_owned(),
+                    |error| {
+                        format!(
+                            "; nor does the folder list whole, so what is owed isn't known: \
+                             {error}"
+                        )
+                    },
+                );
                 whys.push(format!(
-                    "{}: the plan names no mycelium to reach a machine by, so no machine \
-                     noted there is given what it is owed of a stop{unknown}",
+                    "{}: the plan this daemon read as it started names no mycelium that is \
+                     there, so no machine noted there is given what it is owed of a stop \
+                     until a daemon starts under a plan that names one{unknown}",
                     folder.display()
                 ));
             }
@@ -104,7 +115,9 @@ impl Carrier {
             let follows = match record {
                 Some(record) if stands(record) => format!(
                     "the stop {name} is owed afresh to each machine it goes to now, and one \
-                     given it before that it goes to no longer is given no more of it"
+                     given it before that it goes to no longer is given no more of it; \
+                     this line ends once the stop goes to a machine, or the note is \
+                     taken away"
                 ),
                 Some(_) => unowed("the resume", name),
                 None => unowed("the end", name),

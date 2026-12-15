@@ -6,7 +6,7 @@ use super::keeps_now::KeptNow;
 use super::relist::row_after;
 use super::spacing::{in_a_row, spacing_ended};
 use super::status::{Passing, Status};
-use super::{Aim, Guard, Rest, Watched, aim};
+use super::{Aim, Guard, Moment, Rest, Watched, aim};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
 use crate::decide::Decision;
@@ -26,6 +26,10 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
+
+/// The last measure a pass's disk made that read, which each one that
+/// reads writes over.
+type Read = Arc<Mutex<Option<Moment>>>;
 
 mod last_pass;
 pub use last_pass::LastPass;
@@ -586,7 +590,8 @@ impl Guard {
         };
         // A pass that can wait waits for the filesystem's own commits; one
         // that can't asks for them. Either beats while it waits.
-        let disk = self.filesystem(&path, images).paced(Rc::clone(&pacer));
+        let (disk, read) = self.filesystem(tick.wall, &path, images);
+        let disk = disk.paced(Rc::clone(&pacer));
         let mut disk = if gentle { disk.patient() } else { disk };
         let mut reclaim = Journaled {
             inner: KeptNow::new(reclaimer, self, here),
@@ -659,7 +664,8 @@ impl Guard {
             say!("disk-guard: journalling a pass: {error}");
         }
         let last = LastPass::of(&report, began, path, end, failing).gave_way(way.as_ref());
-        self.remember(last, report.space);
+        let read = *read.lock().unwrap_or_else(PoisonError::into_inner);
+        self.remember(last, report.space.zip(read));
         // After the pass's own line, and told of rather than returned when
         // refused, as a full disk's journal does: the pass has done its
         // work, so they cost it neither its record nor the rest of the step.
@@ -670,20 +676,35 @@ impl Guard {
     /// Keeps `last` as the last pass, at work no longer, and as the one
     /// that failed where it did; a later pass on that disk that freed
     /// some, or found it better than filling, ends what failed. Its
-    /// disk is left as `left`, the last measure the pass made, found it.
-    fn remember(&mut self, last: LastPass, left: Option<Space>) {
+    /// disk is left as `left`, the last measure the pass made that
+    /// read, found it.
+    fn remember(&mut self, last: LastPass, left: Option<(Space, Moment)>) {
         self.started.remove(&last.path);
         last.leaves_its_disk(&mut self.watched, &self.config.bands, left);
         self.failed = last.leaves(self.failed.take());
         self.last = Some(last);
     }
 
-    /// The filesystem at `path` for a pass, measured as the guard
-    /// measures and settled after the `images` on it.
-    fn filesystem(&self, path: &Path, images: Vec<PathBuf>) -> Filesystem {
-        Filesystem::new(path)
-            .measured_by(Arc::clone(&self.measure))
-            .after(images)
+    /// The filesystem at `path` for a pass of a step begun at `wall`,
+    /// measured as the guard measures and settled after the `images`
+    /// on it, and the last of its measures that read. A pass's room
+    /// is as new as that measure and not as the pass's end: a disk
+    /// that stops answering mid-pass ends it hours on, with the room
+    /// from before every beat that failed since.
+    fn filesystem(&self, wall: f64, path: &Path, images: Vec<PathBuf>) -> (Filesystem, Read) {
+        let read = Read::default();
+        let (measure, last, stepped) = (Arc::clone(&self.measure), Arc::clone(&read), self.stepped);
+        let measure = move |path: &Path| {
+            let found = measure(path);
+            if found.is_ok() {
+                // On the step's clock, as its own measure is.
+                let at = Moment::now(wall + stepped.elapsed().as_secs_f64());
+                *last.lock().unwrap_or_else(PoisonError::into_inner) = Some(at);
+            }
+            found
+        };
+        let disk = Filesystem::new(path).measured_by(Arc::new(measure));
+        (disk.after(images), read)
     }
 
     /// The pacer for a pass in `band` on the filesystem at `path`. Until
