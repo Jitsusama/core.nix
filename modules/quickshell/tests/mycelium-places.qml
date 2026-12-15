@@ -527,6 +527,10 @@ ShellRoot {
         verbs: () => [theAgents.thing({ key: "pull", name: "Pull" })]
     })
 
+    // AI Spend's row for the plan's budget, which it holds none of until a case has it so:
+    // while the screen is shared Spend reads its quiet place, which holds no budget.
+    property var budget: null
+
     // Reopen, which the daemon serves on no row: Agents leads an ended cell with it, and
     // the row that reopens them all with the act its `held` names.
     readonly property string reopens: "verb:agents:to-reopen:one"
@@ -566,7 +570,8 @@ ShellRoot {
             root.lends.push(JSON.stringify(ours));
             return ours.own === "landed" ? root.landed
                 : ours.own === "spec" && root.waits?.lent === true ? root.spec
-                : ours.repository === "github:joel/kelp" ? root.repository : null;
+                : ours.repository === "github:joel/kelp" ? root.repository
+                : ours.budget === "plan" ? root.budget : null;
         }
         leads: row => row.held?.act === root.reopensAll
             ? { key: root.reopensAll, ask: { ask: "reopen" } }
@@ -1268,6 +1273,29 @@ ShellRoot {
         places.watched.health.placingsChanged.disconnect(read);
         Expect.same("rows read again as they're let go are let go at the next change too",
             [again > 0, places.lentMoved() > 0], [true, true]);
+        // A collection's own row coming after the row that stands on it was made: Budgets
+        // was made a line while Spend held no budget and stood so, holding still and saying
+        // there was nothing more, once Spend held it. It alone is made again as Spend says
+        // its things changed, and a change with no row wanting lets go nothing.
+        const wanting = named(places.rowsOf("health"), "Budgets");
+        const beside = named(places.rowsOf("health"), "Spec");
+        const early = places.lentCame();
+        root.budget = theAgents.member({
+            key: "spend:plan",
+            name: "Your plan",
+            verbs: () => [theAgents.thing({ key: "raise", name: "Raise" })]
+        });
+        const come = places.lentCame();
+        const held = named(places.rowsOf("health"), "Budgets");
+        Expect.same("a row made a line while its collection held none is made again as that"
+            + " collection comes to hold it, it alone, and steps into that row's",
+            [wanting.still, wanting.stillWhy, early, come, held.still,
+                names(held.verbs?.() ?? []), named(places.rowsOf("health"), "Spec") === beside,
+                places.lentCame()],
+            [true, "nothing more here", 0, 1, undefined, ["Raise"], true, 0]);
+        // Spend holds none again, as every case after this reads Budgets.
+        root.budget = null;
+        places.lentMoved();
         const lifts = named(places.rowsOf("health"), "Starts").verbs();
         // Let Them Start stood on a row at the old top, a place nothing watches since the
         // places took it over, so a stop could be lifted from no row (D6X6P1, 2026-12-14).
