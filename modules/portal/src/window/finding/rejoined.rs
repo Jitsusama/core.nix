@@ -411,7 +411,9 @@ impl<Out: Write> Window<Out> {
 
     /// Ends a wait he asked for with no session joined by `at`: the
     /// line says that it didn't begin again and then `why`, and
-    /// the window stays on it with the keys whose they are.
+    /// the window stays on it with the keys whose they are. While
+    /// a cell he has asked for since opens the line is that open's,
+    /// which says the one key it hears, and this is said nowhere.
     fn asked_in_vain(&mut self, at: Instant, why: &[String]) {
         let Some(waited) = self.rejoins.waited.take() else {
             return;
@@ -419,7 +421,9 @@ impl<Out: Write> Window<Out> {
         let took = at.saturating_duration_since(waited.since);
         let never = format!("{} didn't begin again", cut(&self.cell.name, NAMED));
         let parts = std::iter::once(never.as_str()).chain(why.iter().map(String::as_str));
-        self.notes(&parts.collect::<Vec<_>>());
+        if self.opening.is_none() {
+            self.notes(&parts.collect::<Vec<_>>());
+        }
         self.journal
             .rejoined(&self.cell, &after("didn't begin again", took));
     }
