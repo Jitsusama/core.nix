@@ -20,8 +20,9 @@
 //! window already on the cell takes it instead; a window named takes it,
 //! and one named that isn't open is refused; what a window refuses is
 //! said in its own words; it's passed on with no wait of the
-//! daemon's own; and one past as many as are passed on at once is
-//! refused at once, whoever asked the others. And who
+//! daemon's own; one past as many as are passed on at once is
+//! refused at once, whoever asked the others; and a window killed as
+//! it holds one is passed over for the next. And who
 //! asks it: a show a pi session's command asks, or one such a command
 //! started, is refused and no window is asked, while that command reads
 //! the windows as any does.
@@ -147,8 +148,11 @@ fn a_window_standing_in() {
                         return Some(json!({"error": refusal}));
                     }
                     if says_nothing {
-                        let holds = holds.fetch_add(1, Ordering::SeqCst) + 1;
+                        // Counted with its record held, so of two
+                        // shows taken at once the later count is the
+                        // one its record is left saying.
                         let mut record = record.lock().expect("its record is held");
+                        let holds = holds.fetch_add(1, Ordering::SeqCst) + 1;
                         laid_over(&mut record, &json!({"holds": holds}));
                         serving.get()?.change(vec![record.clone()], json!({}));
                         drop(record);
@@ -1159,11 +1163,18 @@ fn a_show_past_as_many_as_are_passed_on_at_once_is_refused_at_once() {
         running.listed() == [window.key()]
     });
     let show = json!({"id": 1, "ask": "show", "address": "R8ZT4C"});
+    // Every asker is started before any asks, the one more among them:
+    // a show holds its place for the daemon's own wait and no longer,
+    // so on a busy host one asked as its asker started would have let
+    // its place go before the last had started.
+    let askers: Vec<_> = (0..AT_ONCE).map(|_| running.asker(&Whose::His)).collect();
+    let mut one_more = running.asker(&Whose::His);
     // As many shows as are passed on at once, each an asker's of its
     // own and each waited out by the window that says nothing.
-    let passed_on: Vec<_> = (0..AT_ONCE)
-        .map(|_| {
-            let (mut his, show) = (running.asker(&Whose::His), show.clone());
+    let passed_on: Vec<_> = askers
+        .into_iter()
+        .map(|mut his| {
+            let show = show.clone();
             std::thread::spawn(move || his.asks(&show))
         })
         .collect();
@@ -1171,7 +1182,7 @@ fn a_show_past_as_many_as_are_passed_on_at_once_is_refused_at_once() {
         window.holds() == AT_ONCE
     });
 
-    let said = running.shows("R8ZT4C", None);
+    let said = one_more.asks(&show);
 
     assert_eq!(
         said["error"]["code"], "busy",
@@ -1189,6 +1200,34 @@ fn a_show_past_as_many_as_are_passed_on_at_once_is_refused_at_once() {
             "a show passed on beside as many as may be was answered {said}"
         );
     }
+}
+
+#[test]
+fn a_window_killed_as_it_holds_a_show_is_passed_over_for_the_next() {
+    let running = Running::start("show-killed");
+    let earlier = Window::open(&running.windows(), &on("B3QV1X", 5000));
+    let mut later = Window::silent(&running.windows(), &on("K7QF2M", 7000));
+    let both = [later.key(), earlier.key()];
+    until("the two windows were never listed, the later first", || {
+        running.listed() == both
+    });
+    let show = json!({"id": 1, "ask": "show", "address": "R8ZT4C"});
+    let mut his = running.asker(&Whose::His);
+    let asked = std::thread::spawn(move || his.asks(&show));
+    until("the window touched last never held the show", || {
+        later.holds() == 1
+    });
+
+    // Its socket's name stays, and what it listened with goes as the
+    // kernel lets a killed process's go.
+    later.is_killed();
+
+    let said = asked.join().expect("its asker was answered");
+    assert_eq!(
+        said["shown"]["window"],
+        json!(earlier.key()),
+        "a window killed as it held the show ended it, and another would have taken it: {said}"
+    );
 }
 
 #[test]

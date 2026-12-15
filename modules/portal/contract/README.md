@@ -196,12 +196,16 @@ where two tie, the one `focused`, then the one that began later. It asks
 the window `show` and the address on a connection of its own and says
 back what the window answered, whole, under the asker's `id`. A window
 it can't connect to, one whose socket another process listens on, one
-that hangs up with no answer and listens no more, and one that answers
+that hangs up with no answer and has ended, and one that answers
 `no-answer`, having moved nothing, are each passed over for the next; a
 `no-answer` is said back, the first window's, only where no other
 window took the show. One that takes the ask and says nothing, or hangs
-up while its socket listens on, is `too-slow`, and no other is tried,
-since the cell may yet come up in that one. One that takes no
+up and runs on, is `too-slow`, and no other is tried, since the cell
+may yet come up in that one. Which of the two a window that hung up
+is, the daemon asks it: a `hello` on a connection of its own, which a
+window that runs answers. One that hangs up on it, takes no connection
+or is another process's by then has ended; one that says nothing in
+what is left of the wait is taken to run on. One that takes no
 connection, or not the ask, in time is `too-slow` as well, with nothing
 shown. The daemon waits six seconds in all, however many windows it
 tries.
@@ -218,8 +222,11 @@ Four codes are the daemon's own to say: `no-window`, at once, where
 none is open or the one named isn't, and it opens none, opening a
 window being the caller's; `bad-address` where the ask says no one
 address of at most 64 letters; `busy`, at once and with no window
-asked, where it passes on sixteen shows already; and `too-slow`. It
-checks its own caller as a window does before it asks any.
+asked, where it passes on sixteen shows already, whoever asked them;
+and `too-slow`. It counts a show among the sixteen before it tries any
+window, so where each window it lists has gone one past sixteen is
+told `busy` and not `no-window`. It checks its own caller as a window
+does before it asks any.
 
 A window whose socket stands and that answers no watch through thirty
 seconds of being asked is followed no longer, until its socket is made

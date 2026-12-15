@@ -28,10 +28,11 @@ mod commands;
 mod views;
 
 pub use commands::help;
-pub use views::{device, devices};
+pub use views::{device, devices, place_block};
 
 use serde::Serialize;
 use serde_json::{Value, json};
+use terminal_kit::failure::shell_word;
 
 use crate::homekit::thermostat::Mode;
 use crate::homekit::{COLDEST, HOTTEST};
@@ -159,8 +160,22 @@ pub fn places(network: &Network) -> Vec<(Place<'_>, &Device)> {
         .collect()
 }
 
+/// The line that shows `device`'s place in the house, or none for a
+/// device only on the network: the network's page and answer name it, as
+/// a place names its entry on the network, so each leads to the other.
+#[must_use]
+pub fn line(device: &Device) -> Option<String> {
+    place(device).map(|_| format!("home devices {}", shell_word(&device.name)))
+}
+
+/// The line that shows `device`'s entry on the network.
+fn entry(device: &Device) -> String {
+    format!("net devices {}", shell_word(&device.name))
+}
+
 /// A place as an answer says it: the place, then the figures its device
-/// gives in the record's own shape, under the name of its kind.
+/// gives in the record's own shape, under the name of its kind, then the
+/// line that shows its entry on the network.
 fn said(place: &Place, device: &Device) -> Value {
     let mut answer = json!(place);
     let figures = match place.kind {
@@ -168,6 +183,7 @@ fn said(place: &Place, device: &Device) -> Value {
         Kind::Television => json!(device.television),
     };
     answer["figures"] = figures;
+    answer["network"] = json!(entry(device));
     answer
 }
 

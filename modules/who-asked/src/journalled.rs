@@ -1,6 +1,6 @@
-//! Why a show was refused for who asked it, as a journal says it: the
-//! one wording for the daemon's journal and each window's, so a person
-//! reading either reads the same of the same ask.
+//! Why a show was refused for who asked it, as a journal says it:
+//! worded in one place, so every journal that takes its words from
+//! here says the same of the same ask.
 
 use crate::Refused;
 
