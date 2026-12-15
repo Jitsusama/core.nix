@@ -1,12 +1,15 @@
 ''
   the home page typechecks on the kit at its strictest and builds, its tests passing: a place
-  made of each thermostat, TV and game console on the network alone, in the order net tells
-  them, then each console away, the one last on first and one never seen on last, one the devices
-  hold dropped, a console drawn as its pad, name and one light word and opened on to its model,
-  address and way, one away to when it was last on alone and one never seen on to nothing, the
-  consoles away drawn only while their watch is live and told whole since it broke and said not
-  shown, and why, while it can't be read, a record it can't read
-  counted rather than drawn, a thermostat's figures and sensors in degrees Celsius, a TV's power,
+  made of each thermostat and TV alone and each device record net gives the game console role,
+  in the order net tells them, then each console from the away records, the one last on first
+  and one never seen on last; one away that the devices hold too drawn once, as on; one away
+  with no name left out, uncounted; a device record it can't read counted rather than drawn; a
+  console drawn as its pad, its name and one light word, one that is on opened to its model,
+  address and way, one away opened to when it was last on alone and one never seen on to
+  nothing; the consoles away drawn only while their own watch is live and has told whole since
+  it broke, and said not shown, with that watch's reason, while it isn't; an address naming one
+  away kept until that watch has drawn, and what that watch couldn't read said as its own; a
+  thermostat's figures and sensors in degrees Celsius, a TV's power,
   app on screen and apps read when its device was, one that told no apps holding none, a device
   that stopped answering said so first and drawn silent, what each is doing and where it's set
   with its dial's points, a range by both ends, each mode but the one it's in and set points on

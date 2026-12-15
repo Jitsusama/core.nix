@@ -1,6 +1,7 @@
-// net's device records read into the house: each thermostat and TV a place
-// with the figures its own block gives, every device kept for telling them
-// apart, and a record the page couldn't read counted, not drawn.
+// net's device records read into the house: each thermostat, TV and game
+// console a place with the figures its own block gives, then each console
+// away, every device kept for telling them apart, and a device record the
+// page couldn't read counted, not drawn.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
