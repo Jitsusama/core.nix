@@ -196,7 +196,42 @@ holding a space, as one broken across two lines does, is counted too.
 ## Landings With Nothing to See
 
 - Measures: `landings-nothing-to-see`
-- Target: 2 landings in a row, by one session in the last day, that gave him nothing to see; a
+- Target: 2 pieces in a row, by one session in the last day, that gave him nothing to see. A
+  piece is one landing, or the session's landings in a row that gave him nothing, each merge
+  moving a file the one before did, so a chain of small changes to one place counts once
+  though its first and last share no file. A piece holds at most 15 landings, the length of
+  the chain that was ruled one piece on 15 December. Pieces fill from the newest landing
+  back, so a session that never leaves one file has another piece for every fifteen, the
+  oldest holding what is left over.
+  The files unlike changes move join none: a lock file, `Cargo.toml`, `package.json`,
+  `checks.nix`, `AGENTS.md`, a `README.md`, `flake.nix`, a program's `good.md`, and anything
+  in a `docs` or `check-descriptions` folder. A file many unlike changes move that is none
+  of those still joins them, which is why the line says each piece's landings and how long
+  ago it began.
+  Only core's merges are read, from the mirror cadence keeps, so a change of another
+  repository is a piece of its own, and so is every landing in an hour the mirror doesn't
+  read. A landing that gave him something
+  ends the run and is in no piece of it; the quiet mends after it are a piece in a row, not
+  part of it. A run ends too at the newest landing he has seen: it had reached his machine,
+  what it moved in the harness's folder by his install's move and the rest by a system
+  update, and after that he opened, on his own screen, a look its session laid. The look is
+  one that stands opened, or that left his list by his opening it, or by his answering it
+  where its file says when he opened it, on this machine or carried from another of his. One
+  cleared, expired or taken back is none, nor is one opened by word from away, nor one
+  answered with no time of his opening it, as a pick sent from away is and a pick made on
+  his screen before his opening it was stamped can be. That stamp is a session's clock's and
+  not his press's: a minute late at most while a session of his runs, and as late as the
+  next one's start where none does, so a look he pressed just before a change reached him
+  can read as opened after it and see it. A machine rolled back by hand
+  behind a merge still reads as holding it, since no journal says a rollback. A page he
+  opens by a press that is no look leaves no record
+  yet, so a landing he saw only there still counts. A landing seen one hour can count again
+  a later one, once the look's file is gone or the look is pointed at again: the line errs
+  towards counting. The landing that ends a run by his having seen it is said in the hour's
+  journal, with when it reached his machine and which look saw it. The
+  card names the runs past the rule, and `cadence landed` lists every run, saying under
+  them which of the machine's own records it couldn't read and each landing that ended a run
+  by his having seen it. A
   landing gave him something where its line says what after `For the person:`, and words there
   that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing. Words
   that open `Nothing to try yet`, or `Nothing to try until` something, then a colon and more
