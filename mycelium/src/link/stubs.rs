@@ -858,9 +858,9 @@ pub fn beside(
 }
 
 /// The machines a session of which is among `presences` marked out of
-/// reach: no link of this machine's own with one of them stands,
-/// whatever else says so, since a link that ends, or a node that stops
-/// with its links, marks each session held through it.
+/// reach: a link that ends, or a node that stops with its links, marks
+/// each session held through it, and so does a link that stands for
+/// each its other end names as its node goes (`Away`), heard no more.
 pub fn out_of_reach(presences: &[Presence]) -> BTreeSet<&str> {
     presences
         .iter()

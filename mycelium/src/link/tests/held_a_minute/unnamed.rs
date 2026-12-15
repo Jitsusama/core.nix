@@ -1,33 +1,9 @@
-//! How long a machine's sessions are held for their return: the
-//! minute a home node holds each session a worker's Have left
-//! unnamed, and the two minutes and two looks a stub told of a
-//! session out of reach stands.
+//! The minute a home node holds each session a worker's Have
+//! left unnamed, the two minutes and two looks a stub told of a
+//! session out of reach stands, and what is kept of a presence
+//! that says what its node holds its session stuck on.
 
 use super::*;
-
-/// How long a session a Have left unnamed has to say its presence.
-const HELD: Duration = Duration::from_secs(60);
-
-/// Tern's link to skiff, a home node, opened anew with a Have that
-/// names none of the sessions `left` that its link before said and
-/// left standing as it ended.
-async fn opened_naming_none_of(
-    skiff: &Memory,
-    dir: &std::path::Path,
-    left: &[&str],
-) -> WriteHalf<DuplexStream> {
-    let (tern_end, tern_reading, mut tern_writing) = home_over(skiff.clone(), true, dir);
-    says(&mut tern_writing, &opening("tern")).await;
-    for session in left {
-        says(&mut tern_writing, &[present(session)]).await;
-        until(skiff, |store| standing(store, session)).await;
-    }
-    drop((tern_reading, tern_writing));
-    let _ = tern_end.await;
-    let (_tern_end, _tern_reading, mut tern_writing) = home_over(skiff.clone(), true, dir);
-    says(&mut tern_writing, &opening("tern")).await;
-    tern_writing
-}
 
 // A session tries its node's socket again 1, 3, 7, 15 and 31 s
 // after it went and every 30 s from then, so one whose node
@@ -323,64 +299,4 @@ async fn a_presence_that_says_its_session_stuck_is_kept_as_one_that_says_none() 
         "what skiff's store reads the session stuck on: {:?}",
         reading.stuck
     );
-}
-
-// An end is owed word that the other end's node is away, or back,
-// only where its hello says `away`, and this build's says it reads
-// neither. Such a word sent all the same is let go: the session it
-// names stands as it stood, with no mark that it is out of reach,
-// and the log says so once a link, however many come, by what the
-// kind that came first says: no look that falls due after marks
-// the session, and the link's end says no line more.
-#[tokio::test(start_paused = true)]
-async fn word_of_a_node_away_sent_to_an_end_that_reads_none_is_let_go_and_said_once() {
-    let away = json!({"Away": {"since": 1_000, "sessions": ["lane01"]}});
-    let back = json!({"Back": {"at": 2_000}});
-    for (words, kind, clause) in [
-        ([&away, &back, &away], "Away", "answers it no more"),
-        ([&back, &away, &back], "Back", "answers it again"),
-    ] {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = Memory::default();
-        let (end, reading, mut tern_writing) = home_over(skiff.clone(), true, dir.path());
-        says(&mut tern_writing, &opening("tern")).await;
-        says(&mut tern_writing, &[present("lane01")]).await;
-        until(&skiff, |store| standing(store, "lane01")).await;
-
-        let before = crate::lines::said().len();
-        for word in words {
-            let mut line = word.to_string();
-            line.push('\n');
-            (tern_writing.write_all(line.as_bytes()).await).expect("the far end speaks");
-        }
-        passes(&skiff, &mut tern_writing, LOOK_EVERY, "sentinel").await;
-
-        let kept = skiff.presences();
-        let lane = (kept.iter().find(|one| one.session == "lane01")).expect("lane01 stands");
-        assert_eq!(
-            lane.unreachable_since,
-            None,
-            "the mark on the session an away named, {kind} having come first: {:?}",
-            skiff.gone()
-        );
-        drop((reading, tern_writing));
-        let _ = end.await;
-        let said = said_past(before, "tern sent a frame");
-        assert_eq!(
-            said.len(),
-            1,
-            "how often skiff's log says it let such a word go, three having come: {said:?}"
-        );
-        let wanted = format!(
-            "tern sent a frame {kind}, which says its node {clause}, and skiff's hello said \
-             it reads no such frame: this one is let go, as is each Away or Back after it, \
-             and no session of tern's is held out of reach for it. What mends it is tern's \
-             end taking a build that sends neither to an end whose hello says no `away`, \
-             which is for whoever keeps tern to bring about."
-        );
-        assert!(
-            said[0].ends_with(&wanted),
-            "skiff's line, {kind} having come first: {said:?}"
-        );
-    }
 }

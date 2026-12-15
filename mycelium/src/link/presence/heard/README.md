@@ -4,9 +4,12 @@ What one end of a link keeps of the sessions the other end says live
 on its machine, a file for each part of it.
 
 - `away.rs`: the other end's word that its node is away, or answers
-  again. An end is owed neither where its hello says no `away`, as
-  every end's does, so one that comes is let go and the log says so
-  once a link.
+  again. The sessions it names that the link keeps, and those whose
+  end the link then holds for their presence, are held out of reach
+  from when the node went and none is ended for it, nor let go by a
+  Have; from the node's answer each that has said nothing since has
+  a minute to say its presence or be named living by a Have, its
+  end held with the others in `ended.rs`.
 - `elsewhere.rs`: a worker's word of a session living on another
   machine, one it links itself. It is kept for the node's list alone
   where this end's node keeps such words, and let go where not. The
@@ -14,7 +17,8 @@ on its machine, a file for each part of it.
   one above until it moves in.
 - `ended.rs`: the end of a session the other end says. The letting
   go of what the link holds of it, the ends a home node holds a
-  while for a worker's sessions, those a Have leaves unnamed, a held
+  while for a worker's sessions, those a Have leaves unnamed, those
+  of the sessions a node that answers again has yet to say, a held
   session's return, and the carrying out of an end whose time has
   come.
 - `few.rs`: how many of the other end's sessions an end keeps. The

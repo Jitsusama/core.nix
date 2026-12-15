@@ -16,10 +16,11 @@
 
 use std::io;
 use std::path::Path;
+use std::process::ExitCode;
 
 use clap::CommandFactory as _;
 use mycelium::place;
-use mycelium::wire::NO_SUCH_ASK;
+use mycelium::wire::{Entries, NO_SUCH_ASK};
 
 use super::{
     Action, Attaching, Command, ForgeAct, Holds, LendAct, ReceptorAct, ReceptorsAsked, Tree,
@@ -74,6 +75,7 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Stands { .. }
         | Action::Health { .. }
         | Action::Hyphae(_)
+        | Action::Entries { .. }
         | Action::Messages { .. }
         | Action::Unanswered(_)
         | Action::Forage(_) => Taken::Read,
@@ -131,7 +133,6 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Fork(_)
         | Action::Places { .. }
         | Action::Act(_)
-        | Action::Entries { .. }
         | Action::Steer { .. }
         | Action::Orchestrates { .. }
         | Action::Watch { .. } => Taken::Nodes,
@@ -305,6 +306,37 @@ fn words(taken: Taken, word: &str, machine: &str, worker: &Path) -> Option<Strin
         )),
         Taken::Read | Taken::Begun | Taken::Held | Taken::Apart => None,
     }
+}
+
+/// Prints the entries `asked` as the command's `entries` does, asked
+/// of the socket at `reads`: the worker socket this process was told
+/// where it is held in `realm`, and else its node's own. Where no
+/// node answers there it says first why the worker socket told
+/// wasn't asked, `unasked`, as every read that socket takes does.
+///
+/// # Errors
+///
+/// What the command's `entries` fails with.
+pub(super) fn entries(
+    reads: &Path,
+    realm: &str,
+    asked: Entries,
+    unasked: Option<&str>,
+) -> io::Result<ExitCode> {
+    let ended = super::entries(reads, realm, asked);
+    if let Err(error) = &ended {
+        super::say_unasked(error, unasked);
+    }
+    ended
+}
+
+/// Whether `why`, what refused an ask for a session's entries, is
+/// the word of a node started before it took one: at its own socket
+/// that the ask is no request it knows, and at its worker socket
+/// that it is no ask of that socket's.
+pub(super) fn before_entries(why: &str) -> bool {
+    why.starts_with("not a request: unknown variant")
+        || why.starts_with(&format!("{NO_SUCH_ASK}: unknown variant"))
 }
 
 /// What `mycelium run` says where the socket it asked sent its run

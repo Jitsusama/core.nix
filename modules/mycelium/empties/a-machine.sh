@@ -45,9 +45,9 @@
 #
 # Neither machine is taken on trust. The one left and the landing one
 # must both be ready and say `arrives_fenced`, and the landing one must
-# lack nothing a session needs and be neither over nor saturated, read
-# again before each session; where it stops taking arrivals the run
-# stops asking.
+# carry no taint whose effect is `never`, lack nothing a session needs
+# and be neither over nor saturated, read again before each session;
+# where it stops taking arrivals the run stops asking.
 #
 # Asked with a word it doesn't take, or without two machines and which
 # sessions, it ends 64 and asks nothing. Where a machine is not fit it
@@ -277,6 +277,10 @@ unfit() {
 				elif ($m.declared.arrives_fenced // false) != true
 				then "it doesn'"'"'t say `arrives_fenced`; "
 					+ "lay a build that says it there first, or name another"
+				elif ($m.declared.taints // [] | map(select(.effect == "never")) | length) > 0
+				then ($m.declared.taints | map(select(.effect == "never") | .key)) as $keys
+					| "it carries a taint whose effect is never (\($keys | join(", "))); "
+					+ "name a machine that carries none"
 				elif (($m.room.lacks // []) | length) > 0
 				then "a session there would lack \($m.room.lacks | join(", ")); "
 					+ "name a machine that lacks nothing"
@@ -527,14 +531,26 @@ while IFS=$tab read -r verdict id address quest driven reason <&3; do
 		break
 	fi
 	say "gives $quest to $to for $address"
+	# The giving's answer is what it prints, read apart from what it
+	# says beside it: after its answer it says what of the quest's
+	# scratch stays here, and that is no word of whether the quest is
+	# held. What it says beside is said on, and a refusal ends on it.
+	mkdir -p "$state"
+	beside=$(mktemp "$state/given.XXXXXX")
 	gave=0
 	given=$("${asks[@]}" share "$quest" --to "$to" --for-a-session --wait --within 120 \
-		2>&1 </dev/null) || gave=$?
-	said=$(last_of "$given")
+		2>"$beside" </dev/null) || gave=$?
+	noted=$(<"$beside")
+	rm -f "$beside"
 	if ((gave != 0)); then
+		said=$(last_of "${noted:-$given}")
 		pass "$address" "$quest" "its quest wasn't given to $to: $said"
 		continue
 	fi
+	if [[ -n "$noted" ]]; then
+		jq -Rr 'gsub("\\p{Cc}"; " ")' <<<"$noted" >&2
+	fi
+	said=$(last_of "$given")
 	held=$(jq -r '.held // false' 2>/dev/null <<<"$said") || held=false
 	if [[ "$held" != true ]]; then
 		pass "$address" "$quest" "$to doesn't say it holds its quest: $said"

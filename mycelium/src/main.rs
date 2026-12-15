@@ -1028,14 +1028,14 @@ enum Action {
     /// Prints the entries of a session's log, as JSON lines.
     ///
     /// The lines of the log the session SESSION writes, as the reader
-    /// of the machine that runs it prints them, unchanged: the one
-    /// this machine's node was started with, or the one of another
-    /// machine, asked over the link that reaches it.
-    /// Where an answer ends short, what follows its last line break
-    /// is not printed. Only the person's own login is answered. It
-    /// ends 75 where the node ended its answer at a bound of its
-    /// own, saying the entry it ended after: ask again with --after
-    /// and that entry for what follows.
+    /// of the machine that runs it prints them, unchanged: the one this
+    /// machine's node was started with, or the one of another machine,
+    /// asked over the link that reaches it. Where an answer ends short,
+    /// what follows its last line break is not printed. The person's
+    /// own login is answered, and a session held on this machine for a
+    /// session it started. It ends 75 where the node ended its answer
+    /// at a bound of its own, saying the entry it ended after: ask
+    /// again with --after and that entry for what follows.
     ///
     /// With --last it prints only that many of the last entries,
     /// and with --before only those written before an entry: a long
@@ -4355,7 +4355,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                 before,
                 lean,
             };
-            return entries(&socket, &realm, asked);
+            return taken::entries(reads, &realm, asked, unasked.as_deref());
         }
         Action::Steer { address } => steer(&socket, address),
         Action::Orchestrates {
@@ -9467,7 +9467,7 @@ fn entries_answered(
     match client.ask(&Request::Entries(asked.clone()))? {
         Ok(Response::Entering { .. }) => {}
         Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
-        Err(why) if why.starts_with("not a request: unknown variant") => {
+        Err(why) if taken::before_entries(&why) => {
             return Err(io::Error::other(format!(
                 "the node here was started before it said a session's entries: \
                  restart it on this build ({why})"

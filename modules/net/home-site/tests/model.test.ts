@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
+import type { Record } from "../../../local-sites/kit/records.ts";
 import {
   AWAY,
   CONSOLES,
@@ -103,6 +104,9 @@ it("makes a game console on the network a place by its role, after it those away
     lastOn: undefined,
     model: "Switch OLED",
   });
+  // net's record of one away carries its model and hardware addresses, which the sites' feed
+  // never passes the page, so none is read here either.
+  assert.equal(AWAY[0]?.["model"], "Steam Deck", "the made-up record lost what it holds");
   const away = place(DECK, read);
   assert.deepEqual(away.is, {
     kind: "console",
@@ -114,6 +118,22 @@ it("makes a game console on the network a place by its role, after it those away
   assert.ok(
     read.devices.some((each) => each.id === DECK),
     "one away isn't told apart",
+  );
+});
+
+// A watch holds its records in the order it first heard each, so one put away later comes last.
+it("lists the consoles away the one last on first, and any never seen on after", () => {
+  const deck = AWAY[0] ?? { key: "" };
+  const away = (id: string, since: number | null): Record => ({
+    ...deck,
+    key: `away:${id}`,
+    id,
+    since,
+  });
+  const read = house(RECORDS, [away("old", 1_699_000_000), away("never", null), ...AWAY]);
+  assert.deepEqual(
+    read.places.map((each) => each.id),
+    [HALL, LIVING, DECK, "old", "never"],
   );
 });
 

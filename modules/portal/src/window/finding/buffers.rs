@@ -721,10 +721,13 @@ impl<Out: Write> Window<Out> {
     /// One that couldn't be opened since that session ended is
     /// turned to no more, each other is asked for whatever its node
     /// said of it before, and with none left the window ends as its
-    /// join did. The line keeps `cant`, what it said of the one that
-    /// couldn't. One ask for a cell with nothing to join closed a
-    /// window and its buffers (read in the source, 2026-12-15).
-    pub(super) fn turns_on(&mut self, address: &str, cant: &str) {
+    /// join did. The line keeps `said`, what it said of the one that
+    /// couldn't: the first part, then what it opens and what Escape
+    /// does, then why, so a narrow line sheds the why first and the
+    /// journal and `:messages`, which keep a note as drawn, hold it.
+    /// One ask for a cell with nothing to join closed a window and
+    /// its buffers (read in the source, 2026-12-15).
+    pub(super) fn turns_on(&mut self, address: &str, said: &[&str]) {
         let Some((_, _, refused)) = &mut self.gone else {
             return;
         };
@@ -736,7 +739,10 @@ impl<Out: Write> Window<Out> {
         let opening = format!("opening {}", cut(&next.name, NAMED));
         self.ask_to_open(next, By::Back);
         if self.opening.is_some() {
-            self.modes.stand(&[cant, &opening, self.esc()]);
+            let cant = said.first().copied().unwrap_or_default();
+            let why = said.get(1..).unwrap_or_default();
+            let turned = [cant, opening.as_str(), self.esc()];
+            self.modes.stand(&[&turned[..], why].concat());
         }
     }
 

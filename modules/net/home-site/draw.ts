@@ -147,7 +147,7 @@ function readFact(place: Place): Fact | undefined {
  * What a device says under its controls. How many apps a TV has, its Apps control says, and a
  * TV not answering offers none to count, so no fact says it again. A game console on says its
  * model and address; one away, when it was last on, in the kit's own age words, or nothing
- * where it was never seen on, and no address, as it holds none while it's away.
+ * where it was never seen on, and neither model nor address, whatever its place holds.
  */
 function placeFacts(place: Place, now: number): string {
   const { is } = place;
@@ -187,25 +187,28 @@ function drawingOf(place: Place, said: PlaceSaid): string {
 
 /**
  * A device in the house: its drawing, name, what it's doing and when it was read. A console
- * away has no entry on the network to lead to, so it offers no way there.
+ * away has no entry on the network to lead to, so it offers no way there, and one never seen
+ * on holds nothing at all, so its row says nothing of opening.
  */
 function placeNode(place: Place, drawing: Drawing): string {
   const said = placeSaid(place);
   const drawn = drawingOf(place, said);
   const away = place.is.kind === "console" && !place.is.on;
+  const empty = away && place.is.kind === "console" && place.is.lastOn === undefined;
   const when = said.readAt === undefined ? "" : age(said.readAt, drawing.now);
+  const inside = (): string =>
+    controlsOf(drawing.house, place)
+      .map((each) => controlNode(each, drawing.shown))
+      .join("") +
+    placeFacts(place, drawing.now) +
+    (away ? "" : ways(drawing.house, place));
   return node(
     {
       id: place.id,
       level: 1,
       classes: `place ${place.is.kind} ${said.doing}`,
       cells: `<span class="sap">${drawn}</span><span class="name">${named(place.name)}</span><span class="says">${escaped(said.says)}</span><span class="when">${when}</span>`,
-      inside: () =>
-        controlsOf(drawing.house, place)
-          .map((each) => controlNode(each, drawing.shown))
-          .join("") +
-        placeFacts(place, drawing.now) +
-        (away ? "" : ways(drawing.house, place)),
+      ...(empty ? {} : { inside }),
     },
     drawing.shown,
   );

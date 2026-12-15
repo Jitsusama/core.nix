@@ -5,6 +5,9 @@
 # what the case set in the folder WORK names: the lists from files, a
 # share and a carry by marks a case lays, a carry that lands moving
 # its quest's sessions in the list and writing their arrival files. A
+# share refused says why on stderr, after a line it printed, and one
+# marked `share-noted.QUEST`
+# says on stderr, after its answer, what of the scratch stays home. A
 # case may say what the list of sessions holds once it was first read
 # (`after-first-list`) or once a quest was carried
 # (`after-carry.QUEST`), each a jq filter over the list. Either list
@@ -65,7 +68,8 @@ share)
 	# question would: the sessions still to come must not be there.
 	cat >>"$WORK/read"
 	if [[ -e "$WORK/share-refused.$1" ]]; then
-		echo "this machine made no machine of that name"
+		echo "waiting for it to hold the quest"
+		echo "this machine made no machine of that name" >&2
 		exit 1
 	fi
 	if [[ -e "$WORK/share-unheld.$1" ]]; then
@@ -74,6 +78,10 @@ share)
 	fi
 	echo "waiting for it to hold the quest"
 	echo '{"held":true}'
+	if [[ -e "$WORK/share-noted.$1" ]]; then
+		echo "mycelium: $3, a worker, is given a seat on $1, so it is sent nothing" \
+			"of its scratch unasked" >&2
+	fi
 	if [[ -e "$WORK/after-share.$1" ]]; then
 		jq -c -f "$WORK/after-share.$1" "$WORK/sessions" >"$WORK/sessions.next"
 		mv "$WORK/sessions.next" "$WORK/sessions"
