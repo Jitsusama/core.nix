@@ -9835,4 +9835,6 @@ mod tests {
             "but where the node is barred itself, none gains less than it"
         );
     }
+
+    mod spoken;
 }
