@@ -86,6 +86,34 @@ fn a_test_unheard_at_a_later_head_stays_there_as_an_older_head_is_let_go() {
 }
 
 #[test]
+fn a_later_run_on_the_chain_let_go_unheard_stands_over_an_older_break() {
+    // vm-0 failed twice at h0 and h3's round handed it again. h3 is
+    // let go with that run unheard, which is then the later word:
+    // its pass, heard at last, mends the break.
+    let state = Scratch::named("green-unheard-over-break");
+    round(&state, "h0", "vm-0", "vm-a");
+    broke(&state, "h0", "vm-0", Broke::Failed);
+    for at in 1..12 {
+        let behind = if at == 3 { "vm-0" } else { "" };
+        round(&state, &format!("h{at}"), behind, "vm-a");
+    }
+    let log = said(&state);
+    let line = unmoved("h11", "vm-0 (nothing was heard of it at h3)");
+    assert!(
+        log.contains(&line),
+        "a later run let go unheard left the older break as the last word: {log}"
+    );
+    heard(&state, "h3", "vm-0", Came::Passed);
+    round(&state, "h12", "", "vm-b");
+    assert_eq!(
+        newest(&state).as_deref(),
+        Some("h12"),
+        "a pass at the later head mended no break: {}",
+        said(&state)
+    );
+}
+
+#[test]
 fn a_hold_that_names_no_head_it_failed_at_is_kept_at_the_merge_it_blames() {
     let state = Scratch::named("green-begun-held-bare");
     state
