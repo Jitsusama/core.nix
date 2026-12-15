@@ -650,7 +650,14 @@
         "someone": "an agent",
         "asking": "{by} asked for {program}",
         "outside": "agents start again only at your own word: Return on Let Them Start in the launcher, or `mycelium starts resume` at your own prompt \u00b7 no walk and no session starts them",
-        "unanswered": "the node didn't answer in time, so they may start already"
+        "unanswered": "the node didn't answer in time, so they may start already",
+        "noNode": "this machine runs no node",
+        "unreached": "the node couldn't be reached, so the stop stands",
+        "notYours": "the node didn't take the ask as yours, so the stop stands",
+        "unchanged": "the node couldn't lift the stop",
+        "refused": "the node refused, so the stop stands",
+        "unread": "the node's answer couldn't be read, so they may start already",
+        "untold": "this press couldn't be proved yours, so the stop stands"
       },
       "tells": {
         "stopped": "You stopped every session an agent asks to start. Sessions you start yourself still start."
@@ -914,6 +921,7 @@
     { "id": "agents:talks-with", "in": "agents", "name": "Talks With" },
     { "id": "agents:started-by", "in": "agents", "name": "Started By" },
     { "id": "agents:folder", "in": "agents", "name": "Folder" },
+    { "id": "agents:starts-in", "in": "agents", "name": "Starts In" },
     { "id": "agents:name", "in": "agents", "name": "Name" },
     { "id": "agents:shape", "in": "agents", "name": "Shape" },
     {

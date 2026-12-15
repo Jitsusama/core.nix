@@ -45,9 +45,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::rc::Rc;
 use std::sync::mpsc::RecvTimeoutError;
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, RwLock, mpsc};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use terminal_kit::{Exit, Failure, Help};
@@ -438,15 +437,20 @@ fn wait((still, floor, owed): Waits, inputs: &Inputs, at: Instant) -> Duration {
 }
 
 /// Everything said, waiting for it as long as [`wait`] says; none once
-/// that wait ends, and an error once nothing can be said any more.
+/// that wait ends, and an error once nothing can be said any more. The
+/// inputs are read only to say how long to wait and never through the
+/// wait, so nothing that would write them stands behind a minute of it.
 fn hear(
     heard: &mpsc::Receiver<Heard>,
     (still, floor, places): (&Still, &Floor, &watching::Places),
-    inputs: &Inputs,
+    inputs: &RwLock<Inputs>,
 ) -> Result<Vec<Heard>, RecvTimeoutError> {
     let at = Instant::now();
-    let waits = (still, floor, places.due(inputs, at));
-    let first = match heard.recv_timeout(wait(waits, inputs, at)) {
+    let long = {
+        let inputs = watching::read(inputs);
+        wait((still, floor, places.due(&inputs, at)), &inputs, at)
+    };
+    let first = match heard.recv_timeout(long) {
         Ok(first) => Some(first),
         Err(RecvTimeoutError::Timeout) => None,
         Err(gone) => return Err(gone),
@@ -634,8 +638,11 @@ fn serve(args: Args) -> Result<(), Failure> {
     let mut inputs = started(words, &paths, keeping);
     // Told of no map, or of an empty one, it offers none to open.
     inputs.map = args.map.filter(|map| !map.is_empty());
+    // Shared for reading, so a search is answered beside the loop as it
+    // makes (watching.rs's `holding`); only the weighing writes them.
+    let inputs = mycelium.holding(inputs);
     let mut served = Served::default();
-    let mut held_landed = Rc::clone(served.landed());
+    let mut held_landed = Arc::clone(served.landed());
     let mut still = Still::default();
     let mut makings = Makings::from(Instant::now());
     let mut floor = Floor::default();
@@ -650,9 +657,10 @@ fn serve(args: Args) -> Result<(), Failure> {
         // What the fleet says of itself is made at most once a second;
         // what Joel asks, and all that's heard just after, at once.
         let heard = (&mut still, &mut floor);
-        // A search is answered as what was heard is weighed, before
-        // anything is made: a making of the rows is far the longer.
-        let made = mycelium.weighed(&mut inputs, said, heard, &paths, (began, ms));
+        // What was heard is weighed with the inputs held for writing, the
+        // one time a search waits on the loop: it makes none of the rows.
+        // All that follows reads them, beside whatever search is asked.
+        let (made, inputs) = mycelium.weighed_in(&inputs, said, heard, &paths, (began, ms));
         let Some(ahead) = made else {
             // A place's own rows are owed as its watch begins, all the same.
             mycelium.serve_moved(&shared, &inputs);
@@ -666,8 +674,8 @@ fn serve(args: Args) -> Result<(), Failure> {
         // again while no served record moved, feedback holds them as they
         // were; the newest are kept even so, freeing the older set rather
         // than holding two of about 3 MB each.
-        if !Rc::ptr_eq(&held_landed, served.landed()) {
-            held_landed = Rc::clone(served.landed());
+        if !Arc::ptr_eq(&held_landed, served.landed()) {
+            held_landed = Arc::clone(served.landed());
             if !moved.is_empty() {
                 landings.hold(held_landed.iter());
             }
