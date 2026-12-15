@@ -351,6 +351,35 @@ fn a_hello_says_whether_its_end_reads_away_and_back() {
     assert_eq!(back["away"], false, "an older hello, written back: {back}");
 }
 
+// An end is told a bidding the other end's node keeps only where
+// its hello says it takes one for its own node. This build's says
+// so, and is kept as said; one from before the word reads as
+// saying it takes none.
+#[test]
+fn a_hello_says_whether_its_end_takes_a_bidding_told() {
+    let mut said =
+        serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
+    assert_eq!(
+        said["biddings"], true,
+        "what this build's hello says: {said}"
+    );
+
+    let reads: Hello = serde_json::from_value(said.clone()).expect("a hello is read");
+    let back = serde_json::to_value(reads).expect("a hello is written");
+    assert_eq!(
+        back["biddings"], true,
+        "a hello that says it, written back: {back}"
+    );
+
+    (said.as_object_mut().expect("a hello is an object")).remove("biddings");
+    let older: Hello = serde_json::from_value(said).expect("an older hello is read");
+    let back = serde_json::to_value(older).expect("a hello is written");
+    assert_eq!(
+        back["biddings"], false,
+        "an older hello, written back: {back}"
+    );
+}
+
 fn realm(name: &str, machine: &str) -> Realm {
     Realm {
         name: name.to_owned(),

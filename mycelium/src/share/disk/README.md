@@ -1,4 +1,5 @@
 # The Disk's Files Apart
 
 What `../disk.rs` keeps in files of their own: its tests past those in
-its own `tests`, under `tests/`.
+its own `tests`, under `tests/`; and in `for_group.rs`, what a file
+gives the group of the folder it lands in.
