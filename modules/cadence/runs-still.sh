@@ -17,7 +17,8 @@
 # still on a build from before a rewording reads as off until it
 # updates, and nothing here sees that.
 # It takes cadence's elsewhere.rs, then mycelium's
-# link/membership/held_off.rs, link/at_rest.rs and facts.rs.
+# link/membership/held_off.rs, link/at_rest.rs and
+# facts/stopped.rs.
 # runs-still-catches.sh shows it fails each change it guards.
 set -euo pipefail
 
