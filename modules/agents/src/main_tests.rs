@@ -513,8 +513,8 @@ fn not_now_tells_the_loop_the_ask_it_names_and_its_sum() {
 /// its answer, which stamps what was in reach then (sources.rs's
 /// `sessions_stand`). The stand-in node hands the case each watch as it
 /// is asked, so the kinds the node is asked for are held too; the case
-/// answers the watch of its sessions and hangs up on it, and holds every
-/// other watch open unanswered.
+/// answers the watch of its sessions and that of its carries, hanging up
+/// on each, and holds every other watch open unanswered.
 #[test]
 fn the_nodes_watches_of_its_sessions_and_carries_each_tell_the_loop_as_they_go_away() {
     let folder = std::env::temp_dir().join(format!("agents-node-away-{}", std::process::id()));

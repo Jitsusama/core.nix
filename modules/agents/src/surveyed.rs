@@ -183,6 +183,11 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     let budgets =
         budgets.and_then(|said| signs::budgets(spoken, said, inputs.sharing, realm.now_ms));
     let (spec, asked, unsure) = asked_and_spec(realm);
+    // The node's receptors are a list by a watch of its own too: until
+    // it answers, a receptor failing is not ruled out. Once it has, a
+    // node that says no receptor leaves the check unread and holds
+    // nothing back.
+    let unsure = unsure || measured.receptors.is_none();
     let signs = Signs {
         node_away: measured.away.is_some(),
         starts_stopped: crate::starts_stopped::said(inputs).map(|stood| stood.stopped),
@@ -1017,6 +1022,19 @@ mod tests {
              and nothing ill is not all well"
         );
         inputs.stood = stood;
+        let receptors = inputs.measured.receptors.take();
+        assert_eq!(
+            fact(&inputs),
+            json!("\u{2026}"),
+            "the node's watch of its receptors yet to answer, one failing is not ruled out"
+        );
+        inputs.measured.receptors = Some(daemon_serve::watch::Held::default());
+        assert_eq!(
+            fact(&inputs),
+            json!("all well"),
+            "answered with no receptor, Receptors is unread and holds nothing back"
+        );
+        inputs.measured.receptors = receptors;
         inputs
             .measured
             .hear(Told::Shows(shown, true), Instant::now());
