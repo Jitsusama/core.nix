@@ -1602,17 +1602,17 @@ ShellRoot {
         const held = named(places.rowsOf("health"), "Moorings");
         Expect.same("a closed orchestrator with no act and no talk is a line that keeps its"
             + " drawer, made again as a talk comes under it, it alone, and steps into its talks",
-            [bare.idle, bare.still, bare.stillWhy, typeof bare.verbs, typeof bare.drawer, none,
-                came, held?.still, names(held?.verbs?.() ?? []),
+            [bare.idle, bare.still, bare.stillWhy, typeof bare.verbs === "function",
+                typeof bare.drawer, none, came, held?.still, names(held?.verbs?.() ?? []),
                 named(places.rowsOf("health"), "Budgets") === beside, places.underMoved()],
-            [true, true, "nothing more here", "undefined", "function", 0, 1, undefined,
+            [true, true, "nothing more here", false, "function", 0, 1, undefined,
                 ["Haul the nets in"], true, 0]);
         root.talks = [];
         const went = places.underMoved();
         const left = named(places.rowsOf("health"), "Moorings");
         Expect.same("and is a line again once its last talk is gone",
-            [went, left?.still, typeof left?.verbs, places.underMoved()],
-            [1, true, "undefined", 0]);
+            [went, left?.still, typeof left?.verbs === "function", places.underMoved()],
+            [1, true, false, 0]);
         root.waiting = "the end";
         Qt.callLater(() => Qt.exit(0));
     }
