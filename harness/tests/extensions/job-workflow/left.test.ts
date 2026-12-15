@@ -1,0 +1,164 @@
+/**
+ * What the job workflow leaves in a session's log as a carry takes it
+ * to another machine, and which of its waits it says such a carry
+ * loses nothing of.
+ *
+ * On 15 December 2026 the program that empties a machine passed over
+ * one session 68 times for a command it had out that only waited. A
+ * carry stopped such a command and named it in a note that began no
+ * turn, so the session rested where it landed with nothing to begin
+ * the turn its wait would have begun.
+ */
+
+import { EventEmitter } from "node:events";
+import { describe, expect, it } from "vitest";
+import {
+	CARRIED_ENTRY,
+	TAKEN_ENTRY,
+} from "../../../extensions/job-workflow/moved.ts";
+import type { CarriedShell } from "../../../lib/internal/shell/carried.ts";
+import { findJobHost, type JobSpec } from "../../../lib/jobs/index.ts";
+import { leaveEnds } from "../../../lib/jobs/leaving.ts";
+import { waitsOf } from "../../../lib/jobs/waits.ts";
+import {
+	type CutOffSession,
+	activate as started,
+} from "./support/cut-off-session.ts";
+
+/** A session on the job workflow whose log starts as `log`. */
+const activate = (log: unknown[] = []) => started(log, new EventEmitter());
+
+/** What `session` appended, as the entries a copy of its log holds. */
+function logOf(session: CutOffSession): unknown[] {
+	return session.appended.map(({ type, data }) => ({
+		type: "custom",
+		customType: type,
+		data,
+	}));
+}
+
+/** What `session` appended as entries typed `type`, each as its data. */
+function entries(session: CutOffSession, type: string): unknown[] {
+	return session.appended
+		.filter((entry) => entry.type === type)
+		.map((entry) => entry.data);
+}
+
+/** The work a kept command hands on, but for where it is kept. */
+const WORK = { kind: "shell", pid: 4242, startedAt: 1 } as const;
+
+const END = {
+	jobId: "j7",
+	label: "sleep 600",
+	text: "The carry to m2 stopped `sleep 600`, a command that only waited.",
+};
+
+describe("a carry to another machine, as the job workflow answers it", () => {
+	it("writes each end where the session's next start says it, in a turn", async () => {
+		const leaving = activate();
+		await leaving.fire("session_start", { reason: "startup" });
+
+		const back = leaveEnds(leaving.events, "s1", [END]);
+		expect(back, "how to take it back").toBeTypeOf("function");
+		expect(entries(leaving, CARRIED_ENTRY)).toEqual([
+			{ at: expect.any(Number), jobs: [], results: [END] },
+		]);
+		expect(leaving.said, "nothing is said where it leaves").toEqual([]);
+
+		// The log as it was copied, opened on the machine it landed on.
+		const landed = activate(logOf(leaving));
+		await landed.fire("session_start", { reason: "startup" });
+		expect(landed.said.join("\n"), "said, which begins a turn").toContain(
+			END.text,
+		);
+	});
+
+	it("writes with them a result that finished and was not yet said", async () => {
+		const leaving = activate();
+		await leaving.fire("session_start", { reason: "startup" });
+		leaving.session.busy = true;
+		findJobHost(leaving.events)
+			?.start({ kind: "shell", label: "merge-net needs" })
+			.finish({ summary: "`merge-net needs` exited 0 after 4m" });
+
+		expect(leaveEnds(leaving.events, "s1", [])).toBeTypeOf("function");
+		const landed = activate(logOf(leaving));
+		await landed.fire("session_start", { reason: "startup" });
+		expect(landed.said.join("\n")).toContain(
+			"`merge-net needs` exited 0 after 4m",
+		);
+	});
+
+	it("takes back what it wrote for a carry that didn't go", async () => {
+		const staying = activate();
+		await staying.fire("session_start", { reason: "startup" });
+
+		leaveEnds(staying.events, "s1", [END])?.();
+		expect(entries(staying, TAKEN_ENTRY), "taken, as one said").toHaveLength(1);
+
+		// Its jobs still run here: a later start on this log says no end.
+		const again = activate(logOf(staying));
+		await again.fire("session_start", { reason: "startup" });
+		expect(again.said).toEqual([]);
+	});
+
+	it("writes nothing with no end and nothing unsaid, or for another session, or once closed", async () => {
+		const session = activate();
+		await session.fire("session_start", { reason: "startup" });
+
+		expect(leaveEnds(session.events, "s1", [])).toBeUndefined();
+		expect(leaveEnds(session.events, "s2", [END])).toBeUndefined();
+		await session.fire("session_shutdown", { reason: "quit" });
+		expect(leaveEnds(session.events, "s1", [END])).toBeUndefined();
+		expect(session.appended).toEqual([]);
+	});
+});
+
+describe("a wait a carry to another machine loses nothing of", () => {
+	/** A carry handing `work` on, as a kept command's does once it runs. */
+	const handing = (work?: CarriedShell) => ({
+		carry: { what: () => work, handed: () => {} },
+	});
+	const KEPT = handing({ ...WORK, keep: "/kept/left", mark: "left" });
+
+	/** What session s1 says of the one job started as `spec`. */
+	async function saidOf(spec: JobSpec) {
+		const { events, fire } = activate();
+		await fire("session_start", { reason: "startup" });
+		findJobHost(events)?.start(spec);
+		return waitsOf(events, "s1")?.[0];
+	}
+
+	it("is a command whose label reads whole as a wait and whose work can be handed on", async () => {
+		expect(
+			await saidOf({ kind: "shell", label: "sleep 600", ...KEPT }),
+		).toMatchObject({ label: "sleep 600", laidAgain: true });
+	});
+
+	it("is no command that does more, none whose label is cut short, and no fleet or round", async () => {
+		for (const spec of [
+			{ kind: "shell", label: "npm test", ...KEPT },
+			{ kind: "shell", label: "sleep 600 ...", ...KEPT },
+			{ kind: "subagent", label: "sleep 600", ...KEPT },
+			{ kind: "review-council", label: "sleep 600", ...KEPT },
+		]) {
+			const said = await saidOf(spec);
+			expect(said, spec.label).toMatchObject({ label: spec.label });
+			expect(said, `${spec.kind}: ${spec.label}`).not.toHaveProperty(
+				"laidAgain",
+			);
+		}
+	});
+
+	it("is no wait with no work to hand on, which holds a carry until it ends", async () => {
+		const specs: [string, JobSpec][] = [
+			["no carry", { kind: "shell", label: "sleep 600" }],
+			["none yet", { kind: "shell", label: "sleep 600", ...handing() }],
+		];
+		for (const [why, spec] of specs) {
+			const said = await saidOf(spec);
+			expect(said).toMatchObject({ label: "sleep 600" });
+			expect(said, why).not.toHaveProperty("laidAgain");
+		}
+	});
+});
