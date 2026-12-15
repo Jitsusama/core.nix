@@ -380,8 +380,8 @@ function timed(way) {
 // Where a way has it `t` ms in: its `x` and `y`, the top left of its box; its `pose` by the
 // theme's name, or null for its own as it rides; its `turn`, a quarter turn clockwise (1) or
 // back (-1) as it climbs; the way it's `facing`; the `beat` it's on, whether it's `aboard` a
-// floating window there, and striding, how far `into` its stride and whether `atPace`,
-// between its ramps (MarginCat.paced()); and at its end, `done`, on its seat.
+// floating window there or `planted` where a drawing of it is set (Posed.rounding); striding,
+// how far `into` its stride and whether `atPace`, between its ramps; and at its end, `done`.
 function frame(route, t) {
     const beat = route.beats.find(one => t < one.ends);
     if (!beat) {
@@ -421,9 +421,9 @@ function frame(route, t) {
     const stands = !strides && pose === HOLDS.turns && beat.kept !== pose;
     const stood = stands ? STAND : strides && !beat.held ? Posed.stepsOn(pose, drawn) : pose;
     const drawing = Posed.turning(route, beat, t, SHOWN) ?? stood;
-    return { x: stage?.x ?? spot.x, y: stage?.y ?? spot.y, pose, drawing,
+    return { x: stage?.x ?? spot.x, y: stage?.y ?? spot.y, planted: stage?.x !== undefined,
         turn: stage?.turn ?? beat.turn, facing: stage?.facing ?? beat.facing, beat: beat.name,
-        aboard: beat.aboard === true, done: false, into: drawn ?? kept,
+        aboard: beat.aboard === true, done: false, into: drawn ?? kept, pose, drawing,
         clears: beat.clears === true, past: strides ? spot.past : 0,
         atPace: Boolean(strides) && spot.p >= ramps[0] / half && spot.p <= 1 - ramps[1] / half };
 }
