@@ -328,6 +328,12 @@ pub struct Hello {
     /// neither is sent to an end that doesn't say this.
     #[serde(default)]
     pub away: bool,
+    /// Whether it takes a bidding the other end's node keeps
+    /// ([`Frame::Bidding`](super::Frame::Bidding)) for its own node.
+    /// An end older than this skips one, as a frame it can't read,
+    /// so none is sent to an end that doesn't say this.
+    #[serde(default)]
+    pub biddings: bool,
 }
 
 /// Which machines a node links with.
@@ -544,6 +550,7 @@ impl Membership for Realm {
             watched: true,
             entries_as: true,
             away: true,
+            biddings: false,
         }
     }
 

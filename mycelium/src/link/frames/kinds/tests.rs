@@ -1,13 +1,15 @@
-//! `stuck`, `Away` and `Back`, each read from the line that crosses
-//! and written back, and what `tally.rs`, `turns.rs` and `copies.rs`
-//! make of the two frames; a case names no variant or key of them.
+//! `stuck`, `Away`, `Back` and `Bidding`, each read from the line
+//! that crosses and written back, and what `tally.rs`, `turns.rs`,
+//! `copies.rs` and `unread.rs` make of the three frames; a case
+//! names no variant or key of them.
 
 use serde_json::{Value, json};
 
 use super::*;
 use crate::link::frames::copies::{Side, Way, crosses};
 use crate::link::frames::tally::kind;
-use crate::link::frames::turns::{heard_ahead, jumps_shares};
+use crate::link::frames::turns::{awaited, heard_ahead, jumps_shares};
+use crate::link::frames::unread::{Unread, unread};
 
 /// `line` read as a frame, as the end that hears it reads it.
 fn read(line: &Value) -> Frame {
@@ -133,4 +135,69 @@ fn away_and_back_go_as_what_an_end_says_of_its_sessions() {
             }
         }
     }
+}
+
+// A bidding crosses as the node that keeps it laid it, whatever it
+// holds: the end that hears one reads none of it, so one a later
+// node writes in a shape this build doesn't know crosses whole, for
+// the node that takes it to read and refuse.
+#[test]
+fn a_bidding_is_a_frame_read_and_written_as_it_crosses() {
+    let told = json!({"Bidding": {"bidding": {
+        "change": "o/r#1", "person": "wren", "mode": "post",
+        "by": "press", "surface": "launcher", "at": "2026-12-15T12:00:00Z",
+    }}});
+    let later = json!({"Bidding": {"bidding": ["a later node's", {"shape": 2}]}});
+
+    assert_eq!(written(&read(&told)), told, "a bidding written back");
+    assert_eq!(
+        written(&read(&later)),
+        later,
+        "one in a shape this build doesn't know, written back"
+    );
+}
+
+// Nobody waits on a bidding told: it is no ask, it is heard ahead
+// of the shares before it, as it reads nothing they bring, it is
+// counted under its own name, and it is no word for the machine
+// that keeps copies.
+#[test]
+fn a_bidding_goes_as_what_nothing_waits_on() {
+    let frame = read(&json!({"Bidding": {"bidding": {"change": "o/r#1"}}}));
+
+    assert_eq!(kind(&frame), "Bidding", "the name it is counted under");
+    assert!(!awaited(&frame), "nobody waits on what comes of it");
+    assert!(heard_ahead(&frame), "heard ahead of shares before it");
+    for side in [Side::Dialled, Side::DialledIn] {
+        for way in [Way::Said, Way::Heard] {
+            assert!(
+                !crosses(&frame, side, way),
+                "it crosses no link with the machine that keeps copies"
+            );
+        }
+    }
+}
+
+// No ask waits on a bidding, and one that ended its link would end
+// the next too, told again as the link opens. So one whose body
+// can't be read is let go, as word of a node away or back is, and
+// the link stands.
+#[test]
+fn a_bidding_whose_body_cant_be_read_is_let_go_where_another_frames_ends_its_link() {
+    for line in [r#"{"Bidding":7}"#, r#"{"Bidding":{}}"#] {
+        assert!(
+            serde_json::from_str::<Frame>(line).is_err(),
+            "{line} reads as a frame"
+        );
+        assert_eq!(
+            unread(line),
+            Some(Unread::Body("Bidding".to_owned())),
+            "what the link makes of {line}"
+        );
+    }
+    assert_eq!(
+        unread(r#"{"Hands":7}"#),
+        None,
+        "a lend handed whose body can't be read still ends its link"
+    );
 }

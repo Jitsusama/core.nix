@@ -4158,7 +4158,7 @@ impl<S: Store> End<S> {
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
             // A patch is made whole as it was heard ([`Self::hear`]),
             // so none comes.
-            Frame::Patch { .. } => {}
+            Frame::Patch { .. } | Frame::Bidding { .. } => {}
             Frame::Entered { ask, entered } => self.runs.entered(ask, entered),
             Frame::Ended { session } if self.holds_ends() && self.kept_through(&session) => {
                 // A word of it from before its end that couldn't be
@@ -4443,7 +4443,7 @@ impl<S: Store> End<S> {
             | Frame::Patch { .. }
             | Frame::Ended { .. }
             | Frame::Away { .. }
-            | Frame::Back { .. }
+            | Frame::Back { .. } | Frame::Bidding { .. }
             | Frame::Share(_)
             | Frame::Machine(_)
             // Kept or let go by what the two machines are to each

@@ -3,6 +3,7 @@
 
 pub(super) mod asked_back;
 pub(super) mod asking;
+pub(super) mod biddings;
 mod builds;
 pub(super) mod carries;
 mod ends;
