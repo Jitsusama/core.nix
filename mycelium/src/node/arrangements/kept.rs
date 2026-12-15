@@ -106,8 +106,10 @@ impl Arrangements {
     /// node held that, so theirs is the later wherever both are read.
     ///
     /// Refused, saying why in the words a refusal ends with, where
-    /// [`MOST`] are kept and none of the others is ended, and where
-    /// the file can't take it. What stood then stands, in memory as in
+    /// [`MOST`] are kept, or the more its file listed as it started,
+    /// and none of the others is ended, and where the file can't take
+    /// it: one that takes the place of one kept is never refused for
+    /// the count. What stood then stands, in memory as in
     /// the file, and no watch is told.
     pub fn arranged_here(
         &self,
@@ -130,10 +132,11 @@ impl Arrangements {
         made.at = past.map_or(now, |past| past.max(now));
         let mut next = held.clone();
         next.insert(key.clone(), made.clone());
-        while next.len() > MOST {
+        let most = MOST.max(held.len());
+        while next.len() > most {
             let Some(ended) = ended_longest_ago(&next, &key) else {
                 return Err(format!(
-                    "{MOST} are kept and none of them is ended; end one this node keeps, then \
+                    "{most} are kept and none of them is ended; end one this node keeps, then \
                      ask again"
                 ));
             };
@@ -199,24 +202,27 @@ fn ended_longest_ago(kept: &BTreeMap<Key, Arrangement>, new: &Key) -> Option<Key
 
 /// What `said`, the entries `file` lists, say was arranged. Each is
 /// read from its own text, so one that says a field twice is none, as
-/// the type reads any.
+/// the type reads any. Of two by one key the one that replaces the
+/// other stands, and the other, which read, is counted among none that
+/// didn't.
 fn read(file: &Path, said: &[Box<RawValue>]) -> BTreeMap<Key, Arrangement> {
     let mut held = BTreeMap::new();
-    for one in said
-        .iter()
-        .filter_map(|one| serde_json::from_str::<Arrangement>(one.get()).ok())
-    {
+    let mut unread = 0_usize;
+    for entry in said {
+        let Ok(one) = serde_json::from_str::<Arrangement>(entry.get()) else {
+            unread += 1;
+            continue;
+        };
         let key = one.key();
         if held.get(&key).is_none_or(|held| one.replaces(held)) {
             held.insert(key, one);
         }
     }
-    if held.len() < said.len() {
+    if unread > 0 {
         said!(
-            "{} holds {} entries that read as no arrangement with an author for a repository \
-             of their own; each is left out, and it covers nothing",
-            file.display(),
-            said.len() - held.len()
+            "{} holds {unread} entries that read as no arrangement with an author for a \
+             repository of their own; each is left out, and it covers nothing",
+            file.display()
         );
     }
     held
