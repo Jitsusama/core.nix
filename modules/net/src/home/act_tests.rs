@@ -348,8 +348,8 @@ fn what_the_step_came_to_decides_what_is_served() {
     // one in standby that doesn't answer in it is read.
     for (to, sent, heard, now) in [
         ("on", true, true, (Some("on"), true)),
-        // A wake sent with no address to hear it at claims no answer.
-        ("on", true, false, (Some("on"), false)),
+        // A wake nobody heard leaves the TV as the round read it.
+        ("on", true, false, (None, false)),
         // Nothing pressed, as the TV's own page said it's in standby.
         ("standby", false, true, (Some("standby"), true)),
         // Nothing pressed or heard: it may be out of reach, not standing.
