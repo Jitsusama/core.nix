@@ -44,6 +44,10 @@ const A_FOLDER: &str = "Is a directory (os error 21)";
 /// Why one that is JSON and no object can't.
 const NO_RECORD: &str = "it is JSON and no record";
 
+/// How a resume's step opens of a machine named by a pause whose
+/// stop has no record here.
+const OWED: &str = "the stop's record here is gone or is none of its own, so nothing here can";
+
 /// What that line says next of the `record` that can't be read, and
 /// `why`.
 fn unread(record: &Path, why: &str) -> String {
@@ -362,23 +366,35 @@ fn a_pause_lost_that_named_the_machine_as_asked_has_a_resume_typed_after_ask_it_
         let told = carrier.take_aside();
         resumed(&state, 2_000);
         let mut other = machine();
-        pause::settle(&named, &state, "here", 2_000, &mut other)
+        let took = pause::settle(&named, &state, "here", 2_000, &mut other)
             .expect("a resume typed after settles");
+        let owed: Vec<&str> = took
+            .iter()
+            .filter(|one| one.failed.iter().any(|step| step.starts_with(OWED)))
+            .map(|one| one.machine.as_str())
+            .collect();
 
         let resumes = asked_with(&other, "mycelium run --need machine=bare --");
         assert_eq!(
-            (gives, told, asked.get(), resumes.len()),
+            (gives, told, asked.get(), resumes.len(), owed),
             (
                 vec![],
                 vec![format!("{HELD_THERE}{}", lost(&pause, how))],
                 Some(true),
-                0
+                0,
+                if case == "anothers" {
+                    vec!["mac", "bare"]
+                } else {
+                    vec![]
+                }
             ),
             "{case}: a pause that names the machine as asked still, and is gone or \
              gives the stop's id no longer once the machine answers, is one no \
              resume of the stop asks the machine by, as the line told says: a \
              resume typed after runs nothing on the machine, where one that finds \
-             the pause whole asks it a resume: {resumes:?}"
+             the pause whole asks it a resume, and where the pause gives another \
+             stop's id the resume says of each machine it names that nothing here \
+             can ask a resume there: {resumes:?}"
         );
         let _ = fs::remove_dir_all(&state);
     }

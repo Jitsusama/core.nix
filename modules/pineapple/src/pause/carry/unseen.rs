@@ -53,12 +53,14 @@
 //! a person told to write one that names each machine is told what
 //! is amiss in the one there, and how a note names a machine. Each
 //! line is worded to be said whole, under the most the journal
-//! keeps of one (`one_line`), at a home's state folder, a stop's
-//! name as long as its kind gets, and each reason worded here or
-//! a long one of the machine's. Under a longer folder a line
-//! loses its middle, so each keeps its way out in its end, which
-//! that leaves whole: what ends the line, or the shape a note
-//! names a machine in. Cases hold both, and the words whole.
+//! keeps of one (`one_line`), at a home's state folder of ordinary
+//! length, for a stop pressed or heard from Slack, its name as
+//! long as its kind gets, and each reason worded here or a long
+//! one of the machine's. Under a longer folder, or the longer
+//! name of a stop heard from GitHub, a line loses its middle, so
+//! each keeps its way out in its end, which that leaves whole:
+//! what ends the line, or the shape a note names a machine in.
+//! Cases hold each, and the words whole.
 //!
 //! Each is told again hourly while it stays so, and a path's words
 //! that change at most four times an hour (`Rations` in `look.rs`),
