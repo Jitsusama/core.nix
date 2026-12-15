@@ -1202,6 +1202,8 @@ Singleton {
             opens.racing = false;
             root.beginLanded(one.id);
             root.startHeld(one.id, said.began);
+            if (!opens.window && said.began !== "")
+                root.heldBegan(one, said.began);
             Report.say(`${how} session ${one.id}${opens.window ? "" : " without a window"}`);
             if (said.began === "")
                 root.listedAgain(one, opens, relistTries);
@@ -2402,8 +2404,9 @@ Singleton {
     // them (placeBehind). One moved onto pi's host has its viewer opened
     // where it was (viewKept).
     onRunningChanged: {
-        root.begunAt = Reopening.seenRunning(root.begunAt, root.running,
-            owner => Places.hostSays(owner, root.hostList(owner)));
+        const listed = owner => Places.hostSays(owner, root.hostList(owner));
+        root.begunAt = Reopening.seenRunning(root.begunAt, root.running, listed);
+        root.begunIn = Reopening.seenRunning(root.begunIn, root.running, listed);
         root.rowsShown();
         arranging.restart();
         root.placeOpened();
@@ -5241,6 +5244,95 @@ Singleton {
         root.rowsDue = Reopening.without(due, gone);
         for (const id of gone)
             root.rowsUnshown(id, due[id], "nothing is begun for it now", "lost");
+    }
+    // Each session begun with no window whose node answered the hold
+    // it began it in, until its pi says it runs: that hold, when, what
+    // began it, and for a start of his the name the foot says it by. A
+    // pi that ends as it starts, as one whose session was carried from
+    // this machine does, says no presence, so the node tells the shell
+    // nothing of it: his first Reopen Them All raised an ostiole and
+    // brought nothing up, with no word anywhere (Joel's press,
+    // 2026-12-15). Until the node tells of such an end (KP0L6A,
+    // 2026-12-15: the kind `start`), what is held here is listed as
+    // each is begun and at `endsPace` for as long as any stands here
+    // (endsLooked). `seen` is marked in place once a listing names its
+    // hold, as a press's marks are.
+    property var begunIn: Places.byName()
+    function heldBegan(one, hold) {
+        const press = root.rowsDue[one.id];
+        root.begunIn = Places.byName(root.begunIn, { [one.id]: { hold, one, at: Date.now(),
+            seen: false, start: press?.said, act: press?.act ?? (one.untold === true
+                ? "the boot's own walk" : "an ask to reopen it") } });
+        Qt.callLater(root.endsLooked);
+    }
+    // Far under the time a start is given, so one that ended at once
+    // is said while he still looks for it, and no faster, each look
+    // being a program run.
+    readonly property int endsPace: 5000
+    // Read by its case, which makes each look itself, and put out of
+    // the reach of each case that begins one so, where a look it made
+    // mid-step would be a listing the step never asked.
+    readonly property alias endsTimer: endsClock
+    Timer {
+        id: endsClock
+        interval: root.endsPace
+        repeat: true
+        running: Object.keys(root.begunIn).length > 0
+        onTriggered: root.endsLooked()
+    }
+    // Lists what is held here for those begun so, and says each ended
+    // whose hold a listing named once and names no more (endedUnseen).
+    // One whose hold no listing ever named is said by nothing: were it
+    // taken as ended its mark would go, and should its hold stand where
+    // this listing doesn't reach, his next press would begin a second
+    // pi on its log. A listing that failed or had no answer tells
+    // nothing of any (HeldListing.unlisted). One begun, or begun again,
+    // since the listing was asked is left to the next. Looked for no
+    // more, unsaid: one that runs by now; one begun longer ago than a
+    // begin is taken as begun, whose pi may hang in a hold that stands,
+    // said by nothing as before; and a start due an ostiole no more,
+    // which was said as it was let go.
+    function endsLooked() {
+        const asked = root.begunIn;
+        if (Object.keys(asked).length === 0)
+            return;
+        root.nodeAsked(SessionStarts.holdsAsked(realm), (listed, ended) => {
+            const told = HeldListing.unlisted(listed, ended) === "";
+            const now = Date.now();
+            const ids = Object.keys(asked).filter(id => root.begunIn[id] === asked[id]);
+            const over = ids.filter(id => root.foundRunning(id)
+                || !Reopening.begunLately({ [id]: asked[id].at }, id, now)
+                || (asked[id].start !== undefined && root.rowsDue[id] === undefined));
+            const left = ids.filter(id => told && !over.includes(id));
+            const named = left.filter(id => HeldListing.names(listed, asked[id].hold));
+            const gone = left.filter(id => asked[id].seen && !named.includes(id));
+            for (const id of named)
+                asked[id].seen = true;
+            root.begunIn = Reopening.without(root.begunIn, over.concat(gone));
+            for (const id of gone)
+                root.endedUnseen(id, asked[id]);
+        });
+    }
+    // Says the session `id`, begun with no window as `begun` keeps it,
+    // ended before its pi said it runs: to the journal, and at the
+    // launcher's foot where a press of his began it, by the start's own
+    // name or its row's, never a press that does nothing; one the
+    // boot's own walk began, which nobody pressed for, in the journal
+    // alone. It is let go, its mark with it, so it may be begun again
+    // at once, and due an ostiole no more before that mark goes, so a
+    // start is said the once, as ended, and not as nothing running for
+    // it beside that (rowsLetGo). The line ends on its id and its
+    // hold, a start's being minted, so a case can want the rest.
+    function endedUnseen(id, begun) {
+        const quiet = begun.one.untold === true;
+        console.warn(`sessions: one begun by ${begun.act} ended before its pi said it runs, `
+            + `its hold held here no more${quiet ? ", said at no foot, nobody having pressed "
+                + "for it" : ""}: ${Viewers.idSaid(id, wordsShown)}, the hold ${begun.hold}`);
+        root.rowsDue = Reopening.without(root.rowsDue, [id]);
+        root.begunAt = Reopening.without(root.begunAt, [id]);
+        if (!quiet)
+            root.unhosted(begun.start
+                ?? Viewers.rowSaid(id, root.reopenRows[id] ?? begun.one), "heldEnded");
     }
     // Says one due an ostiole let go, shown in none, with why: to the
     // journal, and for a start of his, which has no row to say how it

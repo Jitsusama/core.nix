@@ -11,8 +11,8 @@ use std::sync::mpsc::{self, Receiver};
 use std::time::Instant;
 
 use super::super::pace::Pace;
-use super::super::say;
-use super::super::show::MOST;
+use super::super::say::{self, Turned};
+use super::super::show::{self, MOST};
 use super::bounds::{SHORT, SOON};
 use super::*;
 use crate::door::{Came, Code, Line, Refusal};
@@ -129,10 +129,61 @@ fn a_session_s_line_is_refused_before_its_words_are_read_and_journalled_without_
     assert!(came, "it was journalled as {entry:?}");
     let fields = entry.contains("\nPORTAL_SAY_CAME=refused\n");
     assert!(fields, "what came of it isn't a field: {entry:?}");
+    assert!(entry.contains(&asked_by()), "who asked it: {entry:?}");
     assert!(!entry.contains("SECRET"), "its words are kept: {entry:?}");
     let second = next(&journalled);
     assert_eq!(second, None, "a second was journalled in its minute");
     gone(&folder);
+}
+
+/// The field that names this process as the one that asked, as
+/// an asker standing in reads it: by the kernel's word, which a
+/// Mac's doesn't give.
+fn asked_by() -> String {
+    let own = cfg!(target_os = "linux").then(std::process::id);
+    let own = own.map_or_else(String::new, |process| process.to_string());
+    format!("\nPORTAL_SAY_BY={own}\n")
+}
+
+#[test]
+fn words_a_row_can_t_take_are_journalled_once_a_minute_with_who_asked_and_never_the_words() {
+    let (journalled, journal, folder) = listening("sy-j");
+    let state = State::of("sy-j");
+    let (_served, heard) = saying(&state, journal);
+    let mut caller = caller(&state);
+    for id in 1..=2 {
+        let said = caller.ask(&line(id, "SECRET\u{1b}[2J"));
+        let (code, _) = refused(&said);
+        assert_eq!(code, "bad-words", "words no row takes: {said}");
+    }
+    let told = heard.try_iter().count();
+    assert_eq!(told, 0, "the window was told words no row takes");
+    let entry = next(&journalled).unwrap_or_default();
+    let came = " to say a line: refused, its words are no one line a row takes\n";
+    assert!(entry.contains(came), "it was journalled as {entry:?}");
+    assert!(entry.contains(&asked_by()), "who asked it: {entry:?}");
+    assert!(!entry.contains("SECRET"), "its words are kept: {entry:?}");
+    let second = next(&journalled);
+    assert_eq!(second, None, "a second was journalled in its minute");
+    gone(&folder);
+}
+
+#[test]
+fn a_line_the_window_lets_go_still_counts_against_the_six_it_takes_in_a_minute() {
+    let state = State::of("sy-k");
+    let _served = window(&state, whose::his, Journal::default(), HELD, drop);
+    let mut caller = caller(&state);
+    for nth in 1..=6 {
+        let said = caller.ask(&line(nth, "a line"));
+        let (code, _) = refused(&said);
+        assert_eq!(code, "no-answer", "line {nth}, let go: {said}");
+    }
+    let said = caller.ask(&line(7, "a line"));
+    let (code, _) = refused(&said);
+    assert_eq!(
+        code, "busy",
+        "a seventh, to a window that said none: {said}"
+    );
 }
 
 #[test]
@@ -249,10 +300,17 @@ fn a_refused_line_s_entry_is_paced_by_its_kind_and_the_next_says_how_many_went_u
     assert!(first.contains(said), "the first: {first:?}");
     let second = next(&journalled);
     assert_eq!(second, None, "a second was journalled in its minute");
+    // A show refused for the same reason is said beside it: a
+    // line's kinds hold back none of a show's.
+    let asked = json!({"address": "GATE01"});
+    let _ = show::refused(&journal, &pace, &asked, &by, why, after(2));
+    let shown = next(&journalled).unwrap_or_default();
+    let said = " GATE01: refused, it carries PI_BASH_CALL\n";
+    assert!(shown.contains(said), "a show refused beside it: {shown:?}");
     // His own program turned away is said while a session's flood
     // is held back: the two are paced apart.
     for second in 3..5 {
-        say::turned_away(&journal, &pace, Some(7), after(second));
+        say::turned_away(&journal, &pace, Some(7), Turned::Often, after(second));
     }
     let often = next(&journalled).unwrap_or_default();
     let said = " to say a line: refused, this window took six lines in the last minute\n";
@@ -263,7 +321,7 @@ fn a_refused_line_s_entry_is_paced_by_its_kind_and_the_next_says_how_many_went_u
     let later = next(&journalled).unwrap_or_default();
     let said = "PI_BASH_CALL; 2 more like it went unsaid since the last\n";
     assert!(later.contains(said), "a minute on: {later:?}");
-    say::turned_away(&journal, &pace, Some(7), after(63));
+    say::turned_away(&journal, &pace, Some(7), Turned::Often, after(63));
     let later = next(&journalled).unwrap_or_default();
     let said = "last minute; 1 more like it went unsaid since the last\n";
     assert!(later.contains(said), "a minute on: {later:?}");

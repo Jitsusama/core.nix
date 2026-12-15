@@ -20,7 +20,10 @@ choosing, and begins a run that names no folder in the node's home there, which 
 account can't enter: so each run is asked to begin in `/tmp`, which any account may, and
 the script names each place it reads or writes whole. A fence that lets a run read none of
 that account's logs is said by the machine as one, and it is a machine out of reach, never
-one with no logs. A run asked from a
+one with no logs. A machine that takes only work tolerating what it minds, as one being
+emptied of its sessions does, is asked again saying it tolerates that, by the keys the
+node's refusal names: the gatherer starts nothing there and only reads, and such a
+machine's lines are wanted before any other's, since it is let go next. A run asked from a
 hold is held by the node to 8,192 bytes, its whole command, that script among its words; one
 a unit of the account's asks isn't, and this holds itself to the same wherever it runs. So
 the script goes without its comments and what is asked about many sessions goes in as many
@@ -351,6 +354,12 @@ LISTED_AT_MOST = 5_000
 ABOUT_AT_MOST = 8
 # The most of a machine's own words said on one line here.
 SAID_AT_MOST = 400
+# What the node's command says last of a machine that takes only work tolerating what it
+# minds, as one being emptied does, each by its key; and the most keys a machine is taken
+# to mind. The gatherer only reads there, so it asks again saying it tolerates them.
+# checks.nix holds it to what core's mycelium says.
+MINDS = re.compile(r": ask again with((?: --tolerate [a-z0-9][a-z0-9-]{0,63})+)")
+MINDS_AT_MOST = 8
 # The most bytes the node carries as one run's command at its worker socket, where a session
 # in a hold asks, its words joined by spaces; a run past it is refused before it leaves. A
 # unit of the account's asks at the node's own socket, which refuses nothing at that size,
@@ -389,6 +398,15 @@ AGAIN = frozenset({UNSENT, UNSETTLED, LATER, UNWRITTEN})
 
 class UnreachedError(Exception):
     """A machine that didn't answer whole, and why."""
+
+
+class MindsError(UnreachedError):
+    """A machine that takes only work tolerating what it minds, each by the key it named."""
+
+    def __init__(self, why: str, keys: tuple[str, ...]) -> None:
+        """Keep why it is out of reach, and every key it is to be asked as tolerating."""
+        super().__init__(why)
+        self.keys = keys
 
 
 # Why a machine's answer wasn't whole, where it said nothing of why itself.
@@ -448,6 +466,23 @@ def words(value: object) -> str | None:
 def plain(said: str) -> str:
     """Give words a machine chose as one line's worth, with nothing a terminal acts on."""
     return "".join(mark if mark.isprintable() else "?" for mark in said[:SAID_AT_MOST])
+
+
+def ending(said: str) -> str:
+    """Give the end of a run's last complaint as one line's worth: its cause is said last."""
+    return plain(said[-SAID_AT_MOST:])
+
+
+def minded(said: str, tolerated: tuple[str, ...]) -> tuple[str, ...] | None:
+    """Give every key a machine is to be asked as tolerating, where a complaint names more.
+
+    Nothing where it names none, none that isn't tolerated already, or more than a machine
+    is taken to mind, so a machine is asked again only for what it hasn't yet been.
+    """
+    found = MINDS.search(said)
+    named = found.group(1).split()[1::2] if found else []
+    keys = tuple(dict.fromkeys([*tolerated, *named]))
+    return keys if len(tolerated) < len(keys) <= MINDS_AT_MOST else None
 
 
 def moment(stamp: object) -> float | None:
@@ -570,6 +605,8 @@ class Ask:
     within: float = MACHINE_WITHIN
     # The machines last found with no necromass, each said once for as long as it has none.
     bare: set[str] = field(default_factory=set)
+    # What each machine was found to mind, which every ask of it since says it tolerates.
+    tolerates: dict[str, tuple[str, ...]] = field(default_factory=dict)
     # Whether each machine's part of a pass is said as it is done: the watch's, in words.
     as_it_goes: bool = False
     # What is told the machines of a pass once the node has named them, before any is asked.
@@ -732,14 +769,34 @@ def far(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Generator
     """Ask a machine one thing of far.sh, and give each line it answers before its `end`.
 
     It is out of reach where the run fails, runs past its time, ends without saying so, or
-    answers more than one answer may hold, the rest of which is left unread. Each ask, the
-    bytes it answered and the seconds it took are counted against the machine, and a run
-    refused ends the watch. What the run complains of is
+    answers more than one answer may hold, the rest of which is left unread. One that takes
+    only work tolerating what it minds, and answered nothing, is asked again once saying
+    so, and every ask of it after says the same: the gatherer only reads there, and such a
+    machine is one being emptied, whose lines are wanted most.
+    """
+    gave = False
+    try:
+        for line in answers(ask, machine, within_seconds, *asked):
+            gave = True
+            yield line
+    except MindsError as minds:
+        if gave:
+            raise
+        ask.tolerates[machine] = minds.keys
+        yield from answers(ask, machine, within_seconds, *asked)
+
+
+def answers(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Generator[str]:
+    """Run one ask of a machine, and give each line it answers before its `end`.
+
+    Each ask, the bytes it answered and the seconds it took are counted against the
+    machine, and a run refused ends the watch. What the run complains of is
     read as it comes and only the last of it kept, so one that complains at length is never
     held waiting to be read, and fills nothing here.
     """
-    words_sent = [ask.mycelium, "run", "--need", f"machine={machine}", "--folder", BEGINS_IN, "--"]
-    words_sent += ["sh", "-c", ask.script, "far", *asked]
+    minds = [word for key in ask.tolerates.get(machine, ()) for word in ("--tolerate", key)]
+    words_sent = [ask.mycelium, "run", *minds, "--need", f"machine={machine}"]
+    words_sent += ["--folder", BEGINS_IN, "--", "sh", "-c", ask.script, "far", *asked]
     within_seconds = ask.gives(machine, within_seconds)
     tally = ask.taken.setdefault(machine, Took())
     began = tally.asked()
@@ -798,16 +855,21 @@ def unanswered(
     """Give what a run that never ended its answer is: its machine out of reach, and why.
 
     Or the watch's end, where the last the run complained of is the node's word of a run
-    refused. `late` is the seconds it was stopped here after, where it was.
+    refused; or one that minds work, where it is the node's word of what the machine takes
+    only work tolerating. `late` is the seconds it was stopped here after, where it was.
+    Of a long complaint the end is kept, where the node says the cause.
     """
     # Stopped here for its time, which is no word of the machine's.
     if late is not None:
         return UnreachedError(f"it took longer than {late:.0f} seconds")
     lines = bytes(complained).decode(errors="replace").strip().splitlines()
     # A run that died mid-line says why itself, where it said anything.
-    unended = plain(lines[-1]) if lines else CUT_SHORT if cut else UNENDED
-    if ask.command == "watch" and REFUSED in unended:
+    last = lines[-1] if lines else ""
+    unended = ending(last) if lines else CUT_SHORT if cut else UNENDED
+    if ask.command == "watch" and REFUSED in last:
         return StopsError(f"a run asked of {machine} was refused: {unended}")
+    if keys := minded(last, ask.tolerates.get(machine, ())):
+        return MindsError(unended, keys)
     return UnreachedError(unended)
 
 

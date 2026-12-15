@@ -18,6 +18,10 @@
 # as one that died part-way through its answer does.
 # `<what>.once` is answered so too, and taken away as it is, so the next
 # ask is answered as it would be without it.
+# Where it left `minds` there, naming keys, a run that doesn't say
+# `--tolerate` for each, after `run`, is refused in the node's words for a
+# machine that takes only work tolerating them, as one being emptied does,
+# the cause said last, past where a line's first four hundred letters end.
 # Where it left `complaint` there, the run fails saying that, as a run does
 # whose last words were the machine's. Where it left `machines.fails` or
 # `sessions.fails` under $STAND_IN, that is answered as a node that isn't
@@ -40,6 +44,13 @@ case "$1" in
     cat "$STAND_IN/$1.json"
     ;;
   run)
+    shift
+    tolerated=
+    while [ "$1" = --tolerate ]; do
+      tolerated="$tolerated $2 "
+      shift 2
+    done
+    set -- run "$@"
     machine="${3#machine=}"
     if [ "$4" != --folder ]; then
       begins="can't begin this in /home/node, since its launcher runs it as account 1001"
@@ -68,6 +79,26 @@ case "$1" in
     if [ ! -d "$STAND_IN/far/$machine" ]; then
       echo "mycelium: no machine $machine is in reach" >&2
       exit 75
+    fi
+    if [ -e "$STAND_IN/far/$machine/minds" ]; then
+      flags=
+      while read -r key; do
+        case "$tolerated" in
+          *" $key "*) ;;
+          *) flags="$flags --tolerate $key" ;;
+        esac
+      done < "$STAND_IN/far/$machine/minds"
+      if [ -n "$flags" ]; then
+        sent="the person's run naming a room made for agents is sent there as an agent's,"
+        since="since no booking on this node says the room is the person's (each node"
+        keeps="keeps its own, and books its own makes again as it starts, so this room was"
+        made="made by another node, or by this one in a line of its book that can't be read,"
+        names="names no realm or names a provider it no longer asks), and nowhere:"
+        minds="takes only work that tolerates what it minds, since it is being emptied"
+        echo "mycelium: $sent in the agent fence, $since $keeps $made $names $machine" \
+          "$minds: ask again with$flags" >&2
+        exit 1
+      fi
     fi
     if [ -e "$STAND_IN/far/$machine/complaint" ]; then
       cat "$STAND_IN/far/$machine/complaint" >&2

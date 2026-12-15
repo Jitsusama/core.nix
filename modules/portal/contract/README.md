@@ -161,7 +161,7 @@ nothing.
 | ----------------- | ----------------------------------------------------- |
 | `bad-address`     | the ask names no one address of at most 64 letters, figures, `-` and `_` |
 | `bad-words`       | from `say` alone: its words are no one line a row takes (Say); nothing is said |
-| `busy`            | the window holds eight shows unanswered already, or took six lines to say in the last minute, or the one address passes on sixteen: nothing is moved, and the ask is good again in a moment |
+| `busy`            | the window holds eight shows unanswered already, or took six lines to say in the last minute, or the one address passes on sixteen: nothing is moved or said; a show is good again in a moment, a line once one the window took is a minute old |
 | `no-cell`         | the window's node holds no cell at the address         |
 | `node-silent`     | its node isn't answering, and the window holds no cell at the address; or it holds one and can no longer ask its node |
 | `no-answer`       | the window let the ask go unheard, as one that is ending or still waits for another cell does: nothing is moved |
@@ -197,6 +197,9 @@ refuses one more `busy` at once. A line the window lets go unheard, as
 one that is ending does, is refused `no-answer` at once; one it says
 nothing of in five seconds is `too-slow`, and may yet be said. `said` is
 answered once the line is on the row, and names the window that says it.
+An ostiole that still waits for its cell has no row: it says the line,
+after the same mark, where it says what it waits for, and answers `said`
+as well.
 A `say` may be the first line on its connection, as a `show` may.
 
 Its refusals are `show`'s, by the codes above and in this order:
@@ -231,9 +234,9 @@ and the daemon's ask among them. `say` is held to whom `show` is held, by
 the same reading and the same code, in words that open on the line.
 Nothing proves a caller that carries none is his launcher. The marks keep
 out a session's own ask and no more: a program of his account that
-descends from no session can still move which cell a window shows, which
-is all it can do here, and a session's unfenced command can start one
-through the login's service manager.
+descends from no session can still move which cell a window shows and
+say a line on its row, which is all it can do here, and a session's
+unfenced command can start one through the login's service manager.
 
 A show the window refuses for who asked it is said in the window's
 journal, with the process that asked, the cell it named and why. Its
@@ -244,9 +247,10 @@ last. A caller the window hangs up on, and a show refused `busy`, are
 each said there at that pace too. A window that ends with some still
 unsaid says how many, once, unless it is killed; its field
 `PORTAL_ASKED_UNSAID` holds the count. A line to say that is refused for
-who asked it, or turned away `busy`, is said there too, each once a
-minute at most, with the process that asked and why and never its words,
-which a refused asker chose: its fields are `PORTAL_SAY_BY` and
+who asked it or for its words, or turned away `busy`, is said there too,
+each once a minute at most, with the process that asked and why and
+never its words, which a refused asker chose; one the window lets go
+unheard is said nowhere: its fields are `PORTAL_SAY_BY` and
 `PORTAL_SAY_CAME`, so no reader of the shows asked meets one among them.
 A window whose own process
 carries one of those names says so in its journal once, as its socket is
@@ -410,8 +414,8 @@ rule.
 - What came of that press, said where he looks: `say`. A program that
   made his press for him and raised a window may say one line on that
   window's row of what the press did, after a mark that says it came
-  from outside. It is held to whom `show` is held, and each is
-  journalled with who asked.
+  from outside. It is held to whom `show` is held; one said is
+  journalled with who asked, and one refused as Who May Ask says.
 - A session's word to him: never by this interface. What a session wants
   him to see it says to its node, as a look or an ask, and the window
   draws what its node holds; any other program that made no press of his

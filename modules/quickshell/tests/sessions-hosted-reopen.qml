@@ -136,8 +136,9 @@ ShellRoot {
         Sessions.asksNode = root.node;
         // Each look of the ask's patience is made by hand below, so its
         // own clock is put out of every case's reach, once read, and so
-        // are the pace the holds are listed again at and the ticker a
-        // late start's wait is counted by.
+        // are the pace the holds are listed again at, the ticker a late
+        // start's wait is counted by and the look for one begun that
+        // ended unseen.
         root.paced = Sessions.relistTimer.interval === Sessions.reopenPace
             && Sessions.askTimer.interval === Sessions.askSpan
             && Sessions.lateTimer.interval === Sessions.reopenPace
@@ -145,6 +146,7 @@ ShellRoot {
         Sessions.askTimer.interval = 3600000;
         Sessions.relistTimer.interval = 3600000;
         Sessions.lateTimer.interval = 3600000;
+        Sessions.endsTimer.interval = 3600000;
         windowsTell({ records: [windowRecord(90, "firefox", 40)] });
     }
 
