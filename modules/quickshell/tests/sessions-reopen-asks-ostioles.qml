@@ -27,6 +27,7 @@ import qs
 import Quickshell
 import QtQuick
 import "Expect.js" as Expect
+import "go-to-cases.js" as GoToCases
 import "Ostioles.js" as Ostioles
 
 ShellRoot {
@@ -65,25 +66,11 @@ ShellRoot {
     // and 53 is the terminal an ostiole killed outright ran in.
     readonly property var terminals: [[50, 500, 5], [51, 600, 9], [52, 700, 20], [53, 650, 30]]
     function stands(given) {
-        const kept = Object.create(null);
-        const listed = Object.create(null);
-        for (const [id, pid, order] of given) {
-            kept[`window:${id}`] = { key: `window:${id}`, id, pid, opened: "kitty",
-                workspace: 40, column: id, down: 1, order };
-            listed[id] = { id, pid, workspace_id: 40, opened: "kitty",
-                layout: { pos_in_scrolling_layout: [id, 1] } };
-        }
-        Sessions.windowsKept = kept;
-        Niri.windows = listed;
-        Niri.revision += 1;
+        GoToCases.desk(Sessions, Niri, given);
     }
-    // A window as the one address lists it (modules/portal/contract).
+    // A window as the one address lists it (go-to-cases.js).
     function window(process, terminal, address) {
-        return { key: `window:${process}`, kind: "window", process, terminal,
-            shows: address === "" ? null : { address, session: "s", name: address,
-                machine: null },
-            opening: null, typing: "window", focused: false, touched: 1796680000000 + process,
-            buffers: [], since: 1796680000000 };
+        return GoToCases.ostiole(process, terminal, address);
     }
     // The two that run: one on a cell in 50's terminal, one on none in 51's.
     readonly property var running: [window(9001, 500, "LATELY"), window(9002, 600, "")]

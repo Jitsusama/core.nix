@@ -689,6 +689,25 @@ in
         ]
       );
 
+  # A row's own Reopen begins its session with no window and shows it in an
+  # ostiole once it runs (modules/quickshell/tests/sessions-row-reopen-shows.qml),
+  # with niri, the node and the one address stood in. Each end in an
+  # ostiole is looked for in what the shell itself wrote, as his Reopen
+  # Them All's are above.
+  a-rows-reopen-is-shown-in-an-ostiole =
+    goToCaseHeard "a-rows-reopen-is-shown-in-an-ostiole" ../tests/sessions-row-reopen-shows.qml ""
+      (
+        map (end: "${end}, for its row's Reopen") [
+          "showed ROWONE in the ostiole in window 51 and raised it"
+          "began to show ROWTWO in the ostiole in window 51 and raised it"
+          "showed ROWSLOW in the ostiole in window 51 and left it where it is"
+          "showed ROWREFUSED in no ostiole"
+          "showed ROWERROR in no ostiole"
+          "showed ROWMUTE in no ostiole"
+        ]
+        ++ [ "s-late, begun by its row's Reopen, is shown in no ostiole" ]
+      );
+
   # A fresh session the harness hands over is asked of its spawn decider before
   # a window opens (modules/quickshell/tests/sessions-spawn-decides.qml), with
   # niri and the decider stood in.
