@@ -598,21 +598,23 @@ pub fn catch_up(history: &History, config: &Config) -> Result<(), String> {
 
 /// Reads what pi's logs added, as `catch_up`, going into no folder
 /// `walks` has settled, then settling what's gone quiet. Answers the
-/// logs the last walk found, and whether the read was whole: no log's
-/// read failed and was passed over.
+/// logs the last walk found, and how many logs' reads failed and were
+/// passed over: none where the read was whole. Each slice reads every
+/// log again, so the count is the most any one slice passed over, and
+/// a log that failed in one slice and read in a later still counts.
 fn catch_up_kept(
     history: &History,
     config: &Config,
     walks: &mut Walks,
-) -> Result<(Vec<crate::ingest::Found>, bool), String> {
-    let mut whole = true;
+) -> Result<(Vec<crate::ingest::Found>, u64), String> {
+    let mut unread = 0;
     loop {
         let logs = crate::ingest::found_kept(config, walks);
         let pass = crate::ingest::scan(history, &logs, crate::ingest::Reading::of(config))?;
-        whole &= pass.unread == 0;
+        unread = unread.max(pass.unread);
         if !pass.behind {
             walks.settle(history, std::time::SystemTime::now());
-            return Ok((logs, whole));
+            return Ok((logs, unread));
         }
     }
 }
@@ -623,17 +625,19 @@ fn catch_up_kept(
 /// again in this pass has its turns back before old ones go. A
 /// folder the watch can't follow leaves its run unsettled, walked each
 /// pass as before, since nothing would say a log was made there.
-/// Answers whether the read was whole, as `catch_up_kept` says, for
-/// the collection to say when one last was.
+/// Answers how many logs the read passed over, as `catch_up_kept`
+/// says, none where it was whole, and nothing where the read itself
+/// failed, for the status and the collection to say when one last was
+/// whole.
 fn read_logs(
     history: &History,
     config: &Config,
     walks: &mut Walks,
     watches: Option<&Watches>,
     now: f64,
-) -> bool {
+) -> Option<u64> {
     match catch_up_kept(history, config, walks) {
-        Ok((logs, whole)) => {
+        Ok((logs, unread)) => {
             if let Some(watches) = watches {
                 for folder in watches.follow(crate::ingest::followed_directories(config, &logs)) {
                     walks.touched(&folder);
@@ -642,21 +646,49 @@ fn read_logs(
             if let Some(line) = crate::aged::told(history, now) {
                 eprintln!("{line}");
             }
-            whole
+            Some(unread)
         }
         Err(error) => {
             eprintln!("reading pi's logs: {error}");
-            false
+            None
         }
     }
 }
 
-/// Keeps in `kept` that a read of the logs begun at `now` was `whole`,
-/// for the collection to say. `now` is read before the walk, so every
-/// log made before it was there to find; a read that passed over a log
-/// leaves the last whole one's time standing.
-fn read_whole(kept: &mut crate::picture::Kept, whole: bool, now: f64) {
-    if whole {
+/// Reads the clock, then pi's logs as `read_logs` does, and keeps in
+/// `kept` what the read came to. The one place the two are joined, so
+/// the instant kept is always one read before the walk: stamped after
+/// it, the instant would vouch for a log made while the walk went, 8 to
+/// 40 s under load.
+fn read_stamped(
+    history: &History,
+    config: &Config,
+    walks: &mut Walks,
+    watches: Option<&Watches>,
+    kept: &mut crate::picture::Kept,
+    clock: impl FnOnce() -> f64,
+) {
+    let now = clock();
+    let unread = read_logs(history, config, walks, watches, now);
+    read_kept(kept, unread, now);
+}
+
+/// Keeps in `kept` what a read of the logs begun at `now` came to: how
+/// many logs it passed over, `unread`, and where it passed over none,
+/// `now` as when the logs were last read whole, for the status and the
+/// collection to say. `now` is read before the walk, so a log the walk
+/// goes to that was made before it was there to find; a read that
+/// passed over a log leaves the last whole one's time standing. A
+/// time kept that is later than `now` is let go, whole or not: it was
+/// kept while the clock ran ahead, and left standing it would vouch
+/// for sessions begun since the clock was set right, for as long as
+/// reads then passed over a log.
+fn read_kept(kept: &mut crate::picture::Kept, unread: Option<u64>, now: f64) {
+    if kept.logs_read.is_some_and(|at| at > now) {
+        kept.logs_read = None;
+    }
+    kept.logs_unread = unread;
+    if unread == Some(0) {
         kept.logs_read = Some(now);
     }
 }
@@ -731,6 +763,8 @@ pub fn pass(
     let said = heard(&findings, watched.as_deref());
     let mut shown = status::status(&picture, &said);
     shown.tokens = tokens;
+    shown.logs_read_at = kept.logs_read.map(time::rfc3339);
+    shown.logs_unread = kept.logs_unread;
     let mut collection = crate::collection::collection(&picture, &findings, config);
     collection.rent = crate::rent_kept::pass(history, config.rent.as_ref(), &picture.zone, now);
     collection.logs_read_at = kept.logs_read.map(time::rfc3339);
@@ -1173,8 +1207,8 @@ pub fn run(config: &Config) -> Result<(), String> {
             || (!refresh.waiting.is_empty() && answered);
         if due {
             let mut steps = Steps::begun_beating(config, last_status.as_ref(), Mark::now(), lapse);
-            let whole = read_logs(&history, config, &mut walks, watches.as_deref(), now);
-            read_whole(&mut kept, whole, now);
+            let followed = watches.as_deref();
+            read_stamped(&history, config, &mut walks, followed, &mut kept, time::now);
             steps.ended("logs");
             let told = Told {
                 writer: &mut writer,
