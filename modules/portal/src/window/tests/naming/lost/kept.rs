@@ -115,7 +115,8 @@ fn what_a_wait_keeps_for_a_join_that_shows_nothing_is_said_unsent_as_it_turns() 
 // to go nowhere, as all of it was before, and what is kept stays.
 // It keeps nothing after a piece it had no room for, however
 // short: what is sent is what he typed up to there, whole, and
-// never that with a piece gone from its middle.
+// never that with a piece gone from its middle. Once that is
+// sent the wait keeps again, should its join end once more.
 #[test]
 fn what_is_typed_past_what_a_wait_keeps_is_said_to_go_nowhere() {
     let (heard, journal, folder) = crate::journal::tests::listening("past");
@@ -134,7 +135,7 @@ fn what_is_typed_past_what_a_wait_keeps_is_said_to_go_nowhere() {
     let asks = woken_at(&mut opened, ended + Duration::from_secs(1));
     assert_eq!(asks, None, "the wait ended the window");
     assert_eq!(opened.asked(), ["join ROOMS1"], "the rooms, asked for");
-    opened.hears_joined("ROOMS1", "echo rooms begun; sleep 30");
+    opened.hears_joined("ROOMS1", "echo rooms begun; read -r go; exit 3");
     opened.until("rooms begun");
     let soon = ended + Duration::from_secs(2);
     assert_eq!(woken_at(&mut opened, soon), None, "it ended at a join");
@@ -143,6 +144,10 @@ fn what_is_typed_past_what_a_wait_keeps_is_said_to_go_nowhere() {
         said[1].contains(" its join was sent 1023 bytes typed in its wait\n"),
         "what was kept and sent was journalled as {said:?}"
     );
+    opened.window.joined.write(b"\n".to_vec());
+    until_its_join_ends(&mut opened);
+    opened.type_in("z");
+    notes(&opened, &[KEPT, "Rooms Link to Rooms ended", WAITING]);
     crate::journal::tests::gone(&folder);
 }
 
