@@ -366,8 +366,157 @@ describe("a session starting on what it kept", () => {
 	});
 });
 
+// Until 15 December 2026 a reply that merely ended on a question was
+// kept as one its session asked. It lists nothing now, so the start
+// after says none of them again; what a `Needs you:` line asked stands.
+describe("a question kept from a reply that only ended on one", () => {
+	const closing: KeptWant = {
+		kind: "question",
+		said: "Shall I take the first?",
+		asked: "Two ways on.\n\nShall I take the first?",
+		since,
+	};
+	const block: KeptWant = { kind: "blocked", said: "needs a token", since };
+
+	it("is dropped at the next start, raised again by nothing, and its file says so", () => {
+		writeKept("sess-1", [closing, block], dir);
+		const { wants, said, onDisk } = kept();
+
+		wants.restore(() => false);
+
+		expect(said, "ended where a reload held it, and never said").toEqual([
+			["question", null],
+			["blocked", "needs a token", since, undefined],
+		]);
+		expect(wants.standing("question")).toBeUndefined();
+		expect(onDisk(), "a later start reads none of it").toEqual([block]);
+	});
+
+	it("is dropped whatever first reads its file, before a start has said anything", () => {
+		writeKept("sess-1", [closing], dir);
+		const { wants, onDisk } = kept();
+
+		expect(
+			wants.says("question", closing.said),
+			"the closing question is said by nothing",
+		).toBe(false);
+		expect(wants.all()).toEqual([]);
+		expect(onDisk()).toEqual([]);
+	});
+
+	for (const [why, one] of [
+		["was that line alone", { said: "Deploy tonight?" }],
+		[
+			"closed on its choices",
+			{
+				said: "Which do you want?",
+				asked: "Which do you want?\n\n1. Tonight\n2. The window",
+			},
+		],
+		[
+			"was asked by a look beside it",
+			{ ...closing, look: { kind: "page", target: "https://example.test/a" } },
+		],
+		[
+			"marked a nothing over it",
+			{
+				said: "Shall I go on?",
+				asked: "Needs you: nothing yet.\n\nShall I go on?",
+			},
+		],
+	] as const) {
+		it(`is dropped where its reply ${why}`, () => {
+			writeKept("sess-1", [{ kind: "question", since, ...one }], dir);
+			const { wants, said, onDisk } = kept();
+
+			wants.restore(() => false);
+
+			expect(said).toEqual([["question", null]]);
+			expect(onDisk()).toEqual([]);
+		});
+	}
+
+	for (const [why, one] of [
+		[
+			"a Needs you: line asked it, though the line ends in a question mark",
+			{
+				said: "which of the two?",
+				asked: "Two ways on.\n\nNeeds you: which of the two?",
+			},
+		],
+		[
+			"its mark stands over a closing question",
+			{
+				said: "a yes on the merge.",
+				asked: "Needs you: a yes on the merge.\n\nShall I?",
+			},
+		],
+		[
+			"it is an answer kept to be read",
+			{ said: "Answered you: shall I merge it?", answered: true },
+		],
+		[
+			"its reply's middle was cut, where a mark may have gone with it",
+			{
+				said: "Shall I take the first?",
+				asked: `Two ways on.\n\n\u2026 (5120 characters cut)\n\n${closing.said}`,
+			},
+		],
+		[
+			"its reply ends on no question",
+			{ said: "Deploy?", asked: "The plan is ready." },
+		],
+	] as const) {
+		it(`stands where ${why}`, () => {
+			const stood: KeptWant = { kind: "question", since, ...one };
+			writeKept("sess-1", [stood], dir);
+			const { wants, said, onDisk } = kept();
+
+			wants.restore(() => false);
+
+			expect(said.map((each) => each.slice(0, 2))).toEqual([
+				["question", stood.said],
+			]);
+			expect(onDisk()).toEqual([stood]);
+		});
+	}
+
+	it("leaves a Blocked: standing, whatever its line ends in", () => {
+		const asks: KeptWant = {
+			kind: "blocked",
+			said: "which of the two?",
+			since,
+		};
+		writeKept("sess-1", [asks], dir);
+		const { wants, said } = kept();
+
+		wants.restore(() => false);
+
+		expect(said).toEqual([["blocked", "which of the two?", since, undefined]]);
+	});
+
+	it("is dropped from what a roll carried, as from a file", () => {
+		const wants = keptWants(
+			{ say: () => undefined, settle: () => undefined },
+			{
+				session: () => "after",
+				load: () => [closing, block],
+				taken: () => undefined,
+				save: (session, all, taken) => writeKept(session, all, dir, taken),
+			},
+		);
+
+		expect(wants.all()).toEqual([block]);
+		expect(readKept("after", dir), "kept under its new name").toEqual([block]);
+	});
+});
+
 describe("a session that rolled onto a fresh log", () => {
-	const question: KeptWant = { kind: "question", said: "Deploy?", since };
+	const question: KeptWant = {
+		kind: "question",
+		said: "say whether to deploy.",
+		since,
+	};
 
 	/** A log named as rolled from `parent`, carrying `carried`. */
 	const rolledFrom = (parent: string, carried: Record<string, unknown>) => [

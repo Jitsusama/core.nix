@@ -1450,10 +1450,14 @@ both named in `agent-rooms` and neither is this machine; anything
 else is `refused` in the words an agent's carry always was, and the
 log says which of those failed. The reason is held as a worker machine
 holds it (The Socket, `"CarryAsked"`), with the unit's name and this
-machine's, before anything is asked. A pair of worker machines carries
-one session at a time, whichever way round: a second ask is `refused`,
-saying which quest holds the turn, since when, that it is held an
-hour at most and when to ask again, before anything is waited for,
+machine's, before anything is asked. A quest is carried between a pair
+of worker machines one session at a time, and the pair carries four
+quests' at once, whichever way round. A second ask of a quest whose
+carry is out is `refused`, saying that the quest holds the turn, since
+when, that it is held an hour at most and when to ask again; a fifth
+quest's is `refused`, saying which quest holds the oldest turn, since
+when, that four are a pair's most and when to ask again. Both open with
+the quest that holds the turn, are said before anything is waited for,
 and the log says that ask: at most one line for each ask refused,
 fewer where the words repeat inside the 256 lines the node keeps. It
 gives no machine the quest. Where it shares quests, a

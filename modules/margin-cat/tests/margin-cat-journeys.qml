@@ -88,6 +88,7 @@ QtObject {
         const turnedBack = { seen: 0, wrong: [] };
         const bent = { seen: {}, wrong: [] };
         const stepped = { seen: {}, wrong: [] };
+        const reached = { seen: 0, wrong: [] };
         // Where her nose points in a frame, in degrees round from level to her right:
         // level in a stride, a stand or a crouch, 20 up stretched, 35 down reaching, a
         // third of a quarter turn more in each drawing bent over a corner, and a quarter
@@ -223,7 +224,7 @@ QtObject {
                 // square goes as each drawing is set against the corner.
                 const bends = beat.stages?.[0]?.x !== undefined;
                 const off = beat.name === "over" && was?.kind === "goes"
-                    && (bends || next?.name === "tips");
+                    && beat.to.y > beat.from.y - 0.01 && (bends || next?.name === "tips");
                 const up = beat.name === "mantles" && was?.kind === "climbs"
                     && was.to.y < was.from.y;
                 const went = bends ? at.wide / at.cell / ((beat.ends - beat.begins) / 1000)
@@ -239,6 +240,30 @@ QtObject {
                     strode.wrong.push(`${said} ${beat.name} at ${Math.round(went)} cells a `
                         + `second from ${Math.round(cruises(was))} at ${Math.round(beat.begins)} `
                         + `ms, eased ${was.ramps[1]} and ${on?.ramps?.[0]}, on to ${on?.name}`);
+            });
+            const drawnIn = beat => (beat.stages ?? []).map(one =>
+                (one.x === undefined ? "slid in " : "") + one.pose).join();
+            // Off a ledge's end up onto the side over it, with her length or more of it to
+            // climb, she reaches up: stretched out past the end, upright with her belly to
+            // the side, reaching for it, then on it in a stride of her climb, each drawing
+            // planted; and walked up to the end her own length or more it's at her pace
+            // (Joel, 2026-12-15, of the same way taken down: "it looks very sloppy").
+            journey.beats.forEach((beat, i) => {
+                const [was, next] = [journey.beats[i - 1], journey.beats[i + 1]];
+                const rose = beat.from.y - beat.to.y > 0.01;
+                const climbs = next?.kind === "climbs" ? next.from.y - next.to.y : 0;
+                if (beat.name !== "over" || !seenOn(beat) || !(rose || climbs >= at.tall))
+                    return;
+                reached.seen += 1;
+                const went = Math.hypot(beat.to.x - beat.from.x, beat.to.y - beat.from.y)
+                    / at.cell / ((beat.ends - beat.begins) / 1000);
+                const long = was?.kind === "goes" && seenOn(was)
+                    && Math.abs(was.to.x - was.from.x) >= at.wide;
+                const paced = !long || (was.ramps[1] === 0
+                    && Math.abs(went - cruises(was)) <= cruises(was) / 5);
+                if (drawnIn(beat) !== "leaping,leaping,falling,walkingD" || !paced)
+                    reached.wrong.push(`${said} over in ${drawnIn(beat)} at ${Math.round(went)} `
+                        + `cells a second after ${long ? Math.round(cruises(was)) : was?.name}`);
             });
             // Come down a side head first to a ledge right beside her, level with her or
             // her height below, she steps down onto it: she dives off the side, reaches for
@@ -256,8 +281,7 @@ QtObject {
                 stepped.seen[Math.abs(dy) > 0.01 ? "below" : "level"] = true;
                 const went = Math.hypot(dx, dy) / at.cell / ((beat.ends - beat.begins) / 1000);
                 const halts = next?.kind === "holds" && journey.beats[i + 2]?.kind === "goes";
-                const drawn = (beat.stages ?? []).map(one => (one.x === undefined ? "slid in " : "")
-                    + one.pose).join();
+                const drawn = drawnIn(beat);
                 if (drawn !== "leaping,falling,pouncing" || (was.to.y - was.from.y >= at.wide
                     && (was.ramps[1] > 0 || halts
                         || Math.abs(went - cruises(was)) > cruises(was) / 5)))
@@ -412,6 +436,19 @@ QtObject {
         expect("down a side to a ledge right beside her she steps onto it, planted, at her pace",
             [Object.keys(stepped.seen).sort(), stepped.wrong.slice(0, 5)],
             [["below", "level"], []]);
+        // The gap between the two no taller than she is, as his laptop has it, and by the
+        // screen's edge, where no window stands beside the gap: from a stand at the
+        // ledge's end and from her stride along it.
+        const snug = close.map(tile => (tile.id < 2 ? tile
+            : Object.assign({}, tile, { top: 376 + at.tall })));
+        const flush = Object.assign({ cols: Paths.columns(snug, 0) }, at, { air: 0 });
+        const back = (tile, lengths) => ({ x: tile.left + tile.width - lengths * at.wide,
+            y: tile.top - at.tall });
+        for (const lengths of [1, 20])
+            check(Paths.walk(back(snug[2], lengths), back(snug[1], 1), flush), snug,
+                `a gap her height, up from ${lengths} back`, back(snug[1], 1));
+        expect("off a ledge's end up onto the side over it she reaches up, planted, at her pace",
+            [reached.seen > 0, reached.wrong.slice(0, 5)], [true, []]);
         expect("turned back partway up a side she turns about there, half round, then climbs down",
             [[partway.facing, partway.turn], down.beats.slice(0, 2).map(beat => beat.name),
                 [0, 33, 99].map(drawnAt), Paths.frame(down, 400).y > partway.y],

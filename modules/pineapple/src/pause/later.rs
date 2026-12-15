@@ -83,8 +83,10 @@ pub(super) enum Unasked {
     /// being typed, which a later look finds done.
     Held,
     /// The pause folder's lock couldn't be opened or asked for, and
-    /// why: nothing was sent.
-    Shut(String),
+    /// why: nothing was sent. With it, whether the record named the
+    /// machine as asked before this, read with no lock, none being
+    /// had.
+    Shut(String, bool),
     /// The machine couldn't be noted as asked, so nothing was sent:
     /// why, and whether the record named it as asked before this,
     /// read under the lock.
@@ -108,7 +110,9 @@ pub(super) struct Asked {
     /// Whether the press's record named the machine as asked before
     /// this ask, read under the lock ahead of it. The note after
     /// goes by the same read, so the machine's line and the record
-    /// agree on it.
+    /// agree on whether it was named before this ask. Where the
+    /// note after can't be made the record names it from this ask
+    /// on, which the line's reason says.
     pub before: bool,
 }
 
@@ -194,7 +198,10 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
     let held = match try_lock(state) {
         Ok(Some(held)) => held,
         Ok(None) => return Err(Unasked::Held),
-        Err(why) => return Err(Unasked::Shut(why.to_string())),
+        Err(why) => {
+            let before = asked_before(state, name, machine);
+            return Err(Unasked::Shut(why.to_string(), before));
+        }
     };
     let Some(both::Stop {
         id,
@@ -336,13 +343,14 @@ fn named_asked(paused: &Value, machine: &Reached) -> bool {
 /// Whether the press's record of the stop on everything kept under
 /// `name` beneath `state` names `machine` as asked already, so that
 /// it may hold the stop from an ask before, whatever the next comes
-/// to. Read with no lock, for the words of a line whose ask never
-/// had it, the lock not to be opened: an ask that had the lock says
-/// this itself, from its read under it ([`Asked::before`],
-/// [`Unasked::Unsent`]). The record errs toward naming a machine: it
-/// names one as asked ahead of each ask, and keeps it so where the
-/// note after couldn't be made.
-pub(super) fn asked_before(state: &Path, name: &str, machine: &Reached) -> bool {
+/// to. Read with no lock, by an ask whose lock couldn't be opened,
+/// for the words of its line ([`Unasked::Shut`]): an ask that had
+/// the lock says this from its read under it ([`Asked::before`],
+/// [`Unasked::Unsent`]), so each road takes it from the ask and
+/// none reads it for itself. The record errs toward naming a
+/// machine: it names one as asked ahead of each ask, and keeps it
+/// so where the note after couldn't be made.
+fn asked_before(state: &Path, name: &str, machine: &Reached) -> bool {
     both::standing(state, name).is_some_and(|stop| named_asked(&stop.paused, machine))
 }
 

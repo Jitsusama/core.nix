@@ -3,7 +3,8 @@
  * for, and what takes that back.
  *
  * Three things are said, each a want the launcher lists: a reply that
- * asks (asking.ts), as a question; a reply that ends `Blocked:`, which
+ * asks (asking.ts), by its `Needs you:` line and never by a question
+ * it merely ends on, as a question; a reply that ends `Blocked:`, which
  * said a want only while away, though the machine's word of an absence
  * can be wrong for a day; and a reply that answered a line they wrote
  * while no window showed it (answered.ts). The question and the

@@ -177,8 +177,9 @@ desktop gives each notice an id (`notify-send` 0.7.10 or later, with
 clear it.
 
 Each session also says what it is waiting on you for, so a launcher
-can mark it: calls held, a run ended `Blocked:`, a run that ended
-asking you something, or a panel left unanswered. A panel counts
+can mark it: calls held, a run ended `Blocked:`, a reply marked
+`Needs you:`, or a panel left unanswered. A question a reply merely
+ends on marks nothing. A panel counts
 after five seconds where you may be at its window: a key, a click
 or focus came there within the last minute, or the window holds
 focus and one came within ten, or nothing watches the window, so
@@ -241,7 +242,10 @@ what the session asked as a line typed to it does, though the reply
 to a pick is not listed as answering you):
 
 - **A line marked `Needs you:`,** which the model is taught to end
-  on when a reply needs your go, choice or answer. It is read for
+  on when work of its own can't go on without your go, choice or
+  answer, whether or not other work goes on meanwhile, and to say
+  whole: what is being decided, the options, where each leads,
+  which it would choose and what it holds up. It is read for
   certain, whatever the reply's prose (`asking.ts`): in its last two
   paragraphs, so a closing remark under it hides nothing, with what
   it needs on that line, on the lines under it or in the paragraph
@@ -309,17 +313,21 @@ to a pick is not listed as answering you):
   that still waits, as it may after a compaction dropped the ask
   from what it reads; a peer's mark relayed unquoted as a reply's
   last line reads as the reply's own.
-- **A question the reply ends on:** its last line, or the line its
-  closing list of choices stands under. A question with anything else
-  after it is taken as answered or rhetorical, and so are a quoted
-  line, a line that only ends by quoting a question and a heading
-  over a list, since a list that cries wolf is read by nobody. That
-  misses choices that each run past a line, and an ask made in plain
-  statements: on
-  4 December five of six replies that put a deploy's go to you ended
-  "say so, and I'll start it" or "Say go and I'll start.", and you
-  found out by asking where things were. The mark and the last bullet
-  here are what reach those.
+- **Not a question the reply merely ends on.** Until 15 December a
+  reply's last line, or the line its closing list of choices stood
+  under, asked you when it ended in a question mark, and each rang
+  whether or not anything was stuck until you answered. You, on
+  8 December, to a session holding a merge for your word: "fuck,
+  stop blocking on me". A closing question is now read where it is
+  said, in the reply, when you come to the session: it lists no
+  session as needing you, rings nothing, and reaches your desktop
+  through no notice. The model is taught so in the line that teaches
+  the mark: only that line lists it, and a closing question without
+  it is listed nowhere and rings nothing. An ask made in plain statements never was read
+  either: on 4 December five of six replies that put a deploy's go
+  to you ended "say so, and I'll start it" or "Say go and I'll
+  start.", and you found out by asking where things were. The mark
+  and the last bullet here are what reach those.
 - **A run that ends `Blocked:`,** which was listed only while you
   were away, though the machine's word of an absence stood wrong for
   23 hours that week. It stands until you write to the session or a
@@ -405,15 +413,26 @@ another machine takes them along in its done file, and arriving
 writes them as its file there before its log is placed, over
 whatever an earlier stay left (`lib/internal/carry/arrived-wants.ts`).
 
+A question kept before 15 December may be one only a closing
+question raised. A session's next start drops it, and nothing says
+it again, where its file tells it from one a `Needs you:` line
+asked: the reply kept with it is marked nowhere and ends on a
+question. One it can't tell, as where the reply's middle was cut and
+a mark may have gone with it, stands, and ends as any question does.
+Once every machine has run this for thirty days no such file is
+left, and the drop can go with what reads a closing question
+(`asking.ts`).
+
 ## When You Just Stop Answering
 
 You don't have to say you are leaving for work to carry on. When a
 run that was working stops short with the focused plan in build and
 items still open, and nobody types for 10 minutes, the session takes
-the next item. If the run ended by asking you something, the question
+the next item. If the run ended on a `Needs you:` line, the question
 stands, your desktop shows it once, and the session carries on with
-what does not need the answer. It keeps doing this for as long as you
-stay quiet, up to fifty times.
+what does not need the answer; a reply that merely ended on a
+question is carried on as any other, and reaches nobody. It keeps
+doing this for as long as you stay quiet, up to fifty times.
 
 It never carries on a reply that only talked (such as "holding" after
 you said wait), a run that ended `Done:`, `Blocked:` or `Waiting:`, or

@@ -68,26 +68,45 @@ QtObject {
             [puppyAt(stops).x, puppyAt(stops).pose, catAt(stops).pose, catAt(stops).facing],
             [110, "puppyStanding", "earFlick", 1]);
         const eyes = beat("eyes");
-        expect("it bows as the cat eyes it, as long as the cat thinks besides",
-            [puppyAt(eyes.begins).pose, catAt(eyes.begins).pose, eyes.ends - eyes.begins],
-            ["puppyPlayBowing", "tailSwish", 850]);
+        // Its drawings through the cat's beat `name`, each as it faces, in the order shown.
+        const shows = name => visited.filter(frame => frame.cat.beat === name)
+            .map(frame => (frame.puppy.facing < 0 ? "" : "away:") + frame.puppy.pose.slice(5))
+            .filter((pose, i, all) => pose !== all[i - 1]);
+        expect("it goes down into its bow as the cat eyes it and wags there, as long as she thinks",
+            [shows("eyes"), catAt(eyes.begins).pose, eyes.ends - eyes.begins],
+            [["CrouchingA", "CrouchingB", "PlayBowing", "PlayBowingWag", "PlayBowing",
+                "PlayBowingWag", "PlayBowing"], "tailSwish", 850]);
         const hopping = visited.filter(frame => frame.cat.beat === "hops");
-        expect("the cat answers with a hop where it sits, the puppy sitting",
+        expect("the cat answers with a hop where it sits; it gets up, sits and looks up after her",
             [Math.min(...hopping.map(frame => frame.cat.y)),
                 hopping.every(frame => frame.cat.x === 100),
-                hopping.every(frame => frame.puppy.pose === "puppySettling")], [15, true, true]);
-        expect("and flicks an ear after, the puppy still sitting",
-            [catAt(beat("looks").begins).pose, puppyAt(beat("looks").begins).pose],
-            ["earFlick", "puppySettling"]);
+                shows("crouches"), shows("hops"), shows("lands")],
+            [15, true, ["CrouchingB", "Standing", "Settling"], ["LookingUp"], ["Settling"]]);
+        expect("and flicks an ear after, the puppy wagging where it sits",
+            [catAt(beat("looks").begins).pose, shows("looks")],
+            ["earFlick", ["SettlingWag", "Settling", "SettlingWag", "Settling"]]);
+        // Joel, 2026-12-15 19:39Z: "i want more attention on the dog". By her each pose
+        // was one drawing held, its bow most of a second and its sit a second more.
+        const held = [];
+        for (const frame of visited.filter(one => !["waits", "watches"].includes(one.cat.beat))) {
+            if (held.length === 0 || held[held.length - 1].pose !== frame.puppy.pose)
+                held.push({ pose: frame.puppy.pose, ms: 0 });
+            held[held.length - 1].ms += 1;
+        }
+        expect("by the cat no drawing of it is held a third of a second, nor under two frames",
+            held.filter(one => one.ms > 333 || one.ms < 33), []);
         const square = ["puppySitting", "puppyCarryingFacing"];
         expect("all its visit it's side on or turned her way, never sat square on to Joel",
             visited.filter(frame => frame.puppy !== null && (square.includes(frame.puppy.pose)
                 || frame.puppy.pose.startsWith("puppyWaiting"))).length, 0);
         const going = visited.filter(frame => frame.cat.beat === "watches");
-        expect("then it turns and trots back behind the edge as the cat watches",
-            [going[1].puppy.facing, going[going.length - 1].puppy.x,
+        expect("then it gets up, turns about and trots back behind the edge as the cat watches",
+            [shows("watches").slice(0, 4), going[going.length - 1].puppy.x,
                 going[going.length - 1].puppy.x >= going[going.length - 1].puppy.within.right],
-            [1, 1000, true]);
+            [["Standing", "Turning", "away:Turning", "away:TrottingA"], 1000, true]);
+        const turned = going.filter(frame => !frame.puppy.pose.startsWith("puppyTrotting"));
+        expect("turning where it stood, moved not a cell until it trots",
+            [turned.length, turned.every(frame => frame.puppy.x === 110)], [240, true]);
         expect("and is gone once the visit's done, the cat where it sat",
             [puppyAt(played.ends), played.to, catAt(played.ends).done],
             [null, { x: 100, y: 20 }, true]);

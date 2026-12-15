@@ -194,7 +194,12 @@ reader.
   the folder; started again by the flag where its unit said it,
   which a node that kept the variable would never end doing; the
   flag's folder taken over the one its unit said; and a name not
-  whole from the root said once and left out
+  whole from the root said once and left out. And a node told the
+  link its sessions' harness stands at, by `--harness-link` or its
+  unit's `MYCELIUM_HARNESS_LINK`, saying with its machine the commit
+  the harness that link leads to is named by, since the link's own
+  time; the flag's link read over the one its unit said; and a link
+  not named whole from the root said once
 - `holds_kept.rs`: a node told where to keep the lines of its holds,
   by `--holds-kept` or its unit's `MYCELIUM_HOLDS_KEPT`, making that
   folder and none above it for its account alone and saying so as it

@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 
 /// The share of its cores a machine lends to runs while it holds
 /// sessions, from none of them to all, by which placement ranks it for
-/// a run that names cores. None where it says none, and it lends all.
+/// a run that names cores. None where the machine declares no share,
+/// and it then lends all.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct Lends(Option<f64>);
