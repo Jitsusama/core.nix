@@ -1970,14 +1970,30 @@ which is so of a start the person asked, of one relayed by a node
 from before the word, and of one an agent's own relay brought, since
 a node keeps who asked only of its maker's relay; and `EntriesFor`'s
 one fixed line of an ask that names a pair the book keeps and isn't
-its maker's. A word left out is never a yes. MACHINE is its own
+its maker's. A session this node carried to the machine that asks
+is read as the one that asked at this node: where the book says
+another asked its start, the node reads its own record of carries
+once, and where the newest carry it keeps of ASKER went from this
+machine to `from`, named in any case, is kept as failed at no step,
+and no session of that id runs here, the book is read again for
+ASKER as one that asked at this node. So a cell carried to the
+machine that made this one reads there what it started here, and
+no more: a start another session asked stays another's, and the
+ask must be its maker's still. Nothing the asker says is read for
+it. A word left out is never a yes. MACHINE is its own
 machine's name and SESSION the session asked for. The book answers
 of a start for as long as it holds that start's line: within its
 bound, and past it while the hold the start landed as lives. Which
 session asks is as strong as the node that relayed the start: within
 one account there a session's id is its presence's word. What this
 leaves open here: a session not fifteen minutes old that runs in no
-hold is given the one a presence under its id first names. A link
+hold is given the one a presence under its id first names. A
+session carried between two machines neither of which made the
+other is refused as another's still, as is one that asked a start
+from afar and was carried to the machine the start ran on. A
+carry's line is kept as the carry is ordered, so a session that
+refused its carry and ended here since reads as carried still, to
+an ask made under its id from the machine the order named. A link
 says `entries_as` as it connects where it carries such an ask, since
 one older would hand it on as the person's; a link that doesn't say
 is handed none.

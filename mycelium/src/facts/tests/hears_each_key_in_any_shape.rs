@@ -106,20 +106,17 @@ fn a_word_past_reading_under_a_kept_or_a_typed_key_costs_a_record_only_itself() 
 
 // A word shaped as the map `serde_json` hands a word's text under
 // costs no reader its record under those keys. A key kept as said
-// keeps the object it looks like, over a count and over text, and
-// never the word the text would be; a typed key reads it as none
-// said; and an accelerator's kind so shaped is left out, never read
-// as the kind its text names.
+// reads it as none said, over a count and over text, and never as
+// the word the text would be; a typed key reads it as none said;
+// and an accelerator's kind so shaped is left out, never read as
+// the kind its text names.
 #[test]
 fn a_word_under_the_private_name_costs_no_record_under_a_kept_or_a_typed_key() {
     let text = json!({NAME: "{\"step\":1}"}).to_string();
     for key in KEPT_AS_SAID {
-        for (word, whole) in [
-            (named("5"), json!({NAME: 5})),
-            (text.clone(), json!({NAME: "{\"step\":1}"})),
-        ] {
+        for word in [named("5"), text.clone()] {
             for (reader, kept) in kept_by_each(key, &word) {
-                assert_eq!(kept, whole, "{word} as {key} read from {reader}");
+                assert_eq!(kept, Value::Null, "{word} as {key} read from {reader}");
             }
         }
     }
@@ -136,6 +133,37 @@ fn a_word_under_the_private_name_costs_no_record_under_a_kept_or_a_typed_key() {
     );
     for (reader, kept) in kept_by_each("accelerators", &kind) {
         assert_eq!(kept, json!([]), "a kind under that name, from {reader}");
+    }
+}
+
+// A record says a kept word again, so one that is or holds a map of
+// the private name, however deep, is none said: said again, it
+// would cost a reader that takes a record with `serde_json`'s own
+// reader of a value its whole answer. What the record says again is
+// read by that reader, and a word that holds no such map is said
+// again as it was.
+#[test]
+fn a_kept_word_that_holds_the_private_name_is_passed_on_to_no_reader() {
+    let within = format!("{{\"step\":[{{\"why\":{}}}]}}", named("5"));
+    let listed = format!("[7,{}]", named("\"x\""));
+    for key in KEPT_AS_SAID {
+        for word in [named("5"), named("\"{}\""), within.clone(), listed.clone()] {
+            let again = said_again(key, &word);
+            assert_eq!(again.get(key), None, "{word} as {key} is not said again");
+            let read = serde_json::from_str::<Value>(&again.to_string());
+            assert_eq!(
+                read.map_err(|why| why.to_string()),
+                Ok(again),
+                "the record said again of {word} as {key}, by the library's own reader"
+            );
+        }
+        let plain = "{\"step\":[{\"why\":5}]}";
+        let again = said_again(key, plain);
+        assert_eq!(
+            again.get(key),
+            Some(&json!({"step": [{"why": 5}]})),
+            "{key} that holds no such map is said again as it was"
+        );
     }
 }
 

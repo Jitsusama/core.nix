@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::act::{ASK, PRESSED};
 use super::words::Words;
-use super::{Control, Kind, Place, places};
+use super::{Control, Kind, POWER, Place, places};
 use crate::model::{Device, Network};
 
 /// The place Home's rows are in, as the launcher watches it.
@@ -131,11 +131,11 @@ fn thermostat_side(place: &Place, device: &Device, words: &Words) -> Vec<Value> 
         return Vec::new();
     };
     // Said by the word the thermostat runs by, idle, heating or cooling,
-    // each a phrase of the launcher's words.
+    // each a phrase of the launcher's words; any other is said as it is.
     let doing = thermostat
         .running
         .as_deref()
-        .map(|running| words.said(thing, running, &[]));
+        .map(|running| phrased(words, thing, running, &RUNNING));
     [
         thermostat
             .temperature_c
@@ -200,7 +200,7 @@ fn television_side(device: &Device, words: &Words) -> Vec<Value> {
         television
             .power
             .as_deref()
-            .map(|power| words.said(thing, power, &[])),
+            .map(|power| phrased(words, thing, power, &POWER)),
         showing,
     ]
     .into_iter()
@@ -209,13 +209,29 @@ fn television_side(device: &Device, words: &Words) -> Vec<Value> {
     .collect()
 }
 
-/// A device's drawer: its figures, each labelled, and its address.
+/// The words a thermostat runs by, each a phrase of its thing's.
+const RUNNING: [&str; 3] = ["idle", "heating", "cooling"];
+
+/// A device's own `word` said as the phrase of `thing` it names where it's
+/// one of `known`, and as it is otherwise, so what answers at a device's
+/// address can't pick any other phrase of the launcher's, such as one
+/// with braces left to fill.
+fn phrased(words: &Words, thing: &str, word: &str, known: &[&str]) -> String {
+    if known.contains(&word) {
+        words.said(thing, word, &[])
+    } else {
+        word.to_owned()
+    }
+}
+
+/// A device's drawer: its figures, each named, and its address. A fact is
+/// served as every ready row's is, a `name` and what it `said`, which the
+/// launcher draws as a label and a value.
 fn drawer(place: &Place, device: &Device, words: &Words) -> Value {
     let thing = thing(place.kind);
     // Each figure is labelled by a thing of its own, named as the
     // launcher names a part, since a label is a name and not a value.
-    let fact =
-        |label: &str, value: String| json!({"label": words.name(label, &[]), "value": value});
+    let fact = |label: &str, value: String| json!({"name": words.name(label, &[]), "said": value});
     let mut facts = Vec::new();
     if let Some(thermostat) = &device.thermostat {
         facts.extend(
@@ -238,7 +254,7 @@ fn drawer(place: &Place, device: &Device, words: &Words) -> Value {
             .into_iter()
             .flatten()
             .collect();
-            facts.push(json!({"label": sensor.name, "value": said.join(", ")}));
+            facts.push(json!({"name": sensor.name, "said": said.join(", ")}));
         }
     }
     if let Some(address) = device.addresses.first() {

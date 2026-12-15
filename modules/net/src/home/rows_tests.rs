@@ -190,10 +190,10 @@ fn a_devices_row_says_what_it_does_now_and_when_it_was_read() {
     assert_eq!(
         thermostat["drawer"]["facts"],
         json!([
-            {"label": "Temperature", "value": "21.9 °C"},
-            {"label": "Humidity", "value": "47% humidity"},
-            {"label": "Bedroom", "value": "20.5 °C, nobody there"},
-            {"label": "Address", "value": "10.0.0.30"},
+            {"name": "Temperature", "said": "21.9 °C"},
+            {"name": "Humidity", "said": "47% humidity"},
+            {"name": "Bedroom", "said": "20.5 °C, nobody there"},
+            {"name": "Address", "said": "10.0.0.30"},
         ]),
         "the thermostat's drawer didn't hold its figures"
     );
@@ -282,6 +282,12 @@ fn a_set_points_levels_stay_on_its_steps_within_its_bounds() {
         ),
         "levels went below the coldest, or the point wasn't chosen"
     );
+    let near_hottest = levels(5.0, 35.0, 0.5, Some(34.5));
+    assert_eq!(
+        (near_hottest.last(), near_hottest.len()),
+        (Some(&("35.0".to_owned(), false)), 8),
+        "levels went above the hottest"
+    );
     let unsaid = levels(5.0, 35.0, 0.5, None);
     assert_eq!(
         (
@@ -303,5 +309,27 @@ fn a_set_points_levels_stay_on_its_steps_within_its_bounds() {
         ),
         (Some("19.0"), false),
         "a point between steps wasn't put on the nearest, chosen nowhere"
+    );
+}
+
+#[test]
+fn a_word_only_a_device_says_is_said_as_it_is_never_as_another_phrase() {
+    let mut network = network();
+    for device in &mut network.devices {
+        if let Some(television) = device.television.as_mut() {
+            television.power = Some("showing".to_owned());
+        }
+        if let Some(thermostat) = device.thermostat.as_mut() {
+            thermostat.running = Some("occupied".to_owned());
+        }
+    }
+    let listed = rows_of(&network);
+    assert_eq!(
+        (
+            side(&row(&listed, TELEVISION)),
+            side(&row(&listed, THERMOSTAT))[1]
+        ),
+        (vec!["showing"], "occupied"),
+        "a device's own word picked a phrase of the launcher's"
     );
 }

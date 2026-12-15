@@ -101,6 +101,10 @@ pub(super) struct Asked {
     /// answered, that a resume undoes it, where they did: nothing
     /// is noted then of how the machine took the stop.
     pub unsure: Option<Unsure>,
+    /// Whether the machine holds the stop for certain though `took`
+    /// names a step that failed: it answered that it holds it, and
+    /// only noting that failed ([`UNNOTED`]).
+    pub landed: bool,
 }
 
 /// Why how a machine took the stop wasn't noted once it answered.
@@ -152,11 +156,13 @@ pub(super) fn asked(
         begun.since,
         begun.sent,
     );
+    let mut landed = false;
     let unsure = match end(state, name, (machine, &one), &begun, runs) {
         Ok(true) => None,
         Ok(false) => return Err(Unasked::Nothing),
         Err(Unnoted::Unsure(why)) => Some(why),
         Err(Unnoted::Told(why)) => {
+            landed = one.recorded;
             one.failed.push(why);
             None
         }
@@ -165,6 +171,7 @@ pub(super) fn asked(
         took: one,
         fell,
         unsure,
+        landed,
     })
 }
 
@@ -198,7 +205,7 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
     let since = paused["at"].as_u64().unwrap_or_default();
     let sent = reach::now_from(runs, since).max(paused["sent"].as_u64().unwrap_or_default());
     paused["sent"] = json!(sent);
-    let was_asked = entry(&paused, machine).is_some_and(|kept| kept["asked"] == json!(true));
+    let was_asked = named_asked(&paused, machine);
     note(&mut paused, machine, true, false);
     let noted = write_paused(state, &id, &paused);
     drop(held);
@@ -217,9 +224,10 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
 }
 
 /// What a machine's line says where how it took the stop couldn't be
-/// noted, ahead of why.
-const UNNOTED: &str = "couldn't note how it took the stop, so it stays named as asked, which a \
-                       resume undoes, and is asked again";
+/// noted, ahead of why. When it is asked again is its line's opening
+/// to say (`carry/look.rs`).
+pub(super) const UNNOTED: &str =
+    "couldn't note how it took the stop, so it stays named as asked, which a resume undoes";
 
 /// Notes under the lock, taken again, how `machine` took the stop it
 /// was `begun` to be asked and `one` says, in the record as it reads
@@ -310,6 +318,22 @@ fn same(kept: &Value, machine: &Reached) -> bool {
 fn entry<'a>(paused: &'a Value, machine: &Reached) -> Option<&'a Value> {
     let machines = paused["machines"].as_array()?;
     machines.iter().find(|kept| same(kept, machine))
+}
+
+/// Whether `paused`, a press's record, names `machine` as asked in
+/// its realm.
+fn named_asked(paused: &Value, machine: &Reached) -> bool {
+    entry(paused, machine).is_some_and(|kept| kept["asked"] == json!(true))
+}
+
+/// Whether the press's record of the stop on everything kept under
+/// `name` beneath `state` names `machine` as asked already, so that
+/// it may hold the stop from an ask before, whatever the next comes
+/// to. Read with no lock, for a line's words alone. The record errs
+/// toward naming a machine: it names one as asked ahead of each ask,
+/// and keeps it so where the note after took no write.
+pub(super) fn asked_before(state: &Path, name: &str, machine: &Reached) -> bool {
+    both::standing(state, name).is_some_and(|stop| named_asked(&stop.paused, machine))
 }
 
 /// Whether `paused`, a press's record, says `machine` holds the stop

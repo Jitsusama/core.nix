@@ -250,8 +250,8 @@ fn passing(
                 return (refused("too-slow", &message), Some(process));
             }
             Passed::Silent => format!(
-                "{key} took the show of {cell} and said nothing for {} s, so the cell may \
-                 yet come up in it: list the kind \"window\" to read what it shows, or \
+                "{key} was passed the show of {cell} and said nothing for {} s, so the cell \
+                 may yet come up in it: list the kind \"window\" to read what it shows, or \
                  ask again",
                 waits.as_secs()
             ),

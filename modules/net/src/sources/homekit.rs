@@ -25,7 +25,8 @@ pub struct Found {
 }
 
 /// The record's thermostat from a reading, answering this minute or not.
-fn figures(reading: &Reading, answering: bool) -> Thermostat {
+#[must_use]
+pub fn figures(reading: &Reading, answering: bool) -> Thermostat {
     let said = &reading.thermostat;
     Thermostat {
         answering,

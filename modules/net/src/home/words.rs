@@ -8,6 +8,9 @@ use std::fs;
 
 use serde_json::{Map, Value};
 
+/// The thing every vocabulary Home is said in holds: Home's own.
+const HOME: &str = "home:thermostat";
+
 /// What a row is said in: the vocabulary's things by id.
 #[derive(Clone, Debug, Default)]
 pub struct Words {
@@ -28,14 +31,23 @@ impl Words {
     }
 
     /// The words at `path`, or none, said in the journal, where it can't
-    /// be read; without them the daemon serves no rows.
+    /// be read or holds none of Home's things, as a vocabulary of another
+    /// shape would; without them the daemon serves no rows, rather than
+    /// rows named by their ids.
     #[must_use]
     pub fn read(path: &str) -> Option<Words> {
         let read = fs::read_to_string(path)
             .map_err(|error| error.to_string())
-            .and_then(|text| serde_json::from_str(&text).map_err(|error| error.to_string()));
+            .and_then(|text| serde_json::from_str(&text).map_err(|error| error.to_string()))
+            .map(|vocabulary| Words::new(&vocabulary))
+            .and_then(|words| {
+                let homes = words.things.contains_key(HOME);
+                homes
+                    .then_some(words)
+                    .ok_or_else(|| format!("it holds no {HOME}"))
+            });
         match read {
-            Ok(vocabulary) => Some(Words::new(&vocabulary)),
+            Ok(words) => Some(words),
             Err(why) => {
                 eprintln!("<4>net: {path} can't be read as words ({why}), so Home serves no rows");
                 None

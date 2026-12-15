@@ -4,7 +4,7 @@
 //! cases of the beats share.
 
 use super::beat_on;
-use super::out::By;
+use super::out::{Asking, By};
 use crate::band::{Band, Space, Thresholds};
 use crate::daemon::tests::{watched_at, watching};
 use crate::daemon::{Guard, Why};
@@ -94,6 +94,49 @@ fn heartbeat_of(written: &Path) -> Option<f64> {
     let said = std::fs::read_to_string(written).ok()?;
     let said: serde_json::Value = serde_json::from_str(&said).ok()?;
     said["heartbeat"].as_f64()
+}
+
+// A guard at work is found out by the heartbeat's beats too: a
+// pass at rest asks its disk every second, and a step asks every
+// folder and disk. Its thread ends something between them, a
+// step as it comes to write the status or a beat of a pass's
+// pacer, so two beats running that each meet an asking are no
+// run: named there, a disk that answers was warned of. A step
+// with no news writes no status for half a minute and ends a
+// run all the same: counted by the status's stamp, a guard whose
+// steps each met a beat was warned of as held. With nothing
+// ended since, the beat after names what the step is out on.
+#[test]
+fn a_step_found_out_at_two_beats_with_a_step_ended_between_is_a_guard_at_work() {
+    let (_home, mut guard) = of_two_disks();
+    guard.write_status(0.0).unwrap();
+    let found = |guard: &Guard, folder: &str, now: f64| {
+        let (folder, mut beaten) = (Path::new(folder), guard.beaten.lock().unwrap());
+        beaten.steps((folder, Asking::Place), now);
+        let said = beaten.asks(now + 9.0, By::Heartbeat).1;
+        beaten.returned(folder, By::Step);
+        said
+    };
+    let mut said = vec![found(&guard, "/a", 0.0)];
+    guard.write_status(10.0).unwrap();
+    let unwritten = guard.written.as_ref().map(|(at, _)| *at) == Some(0.0);
+    said.push(found(&guard, "/b", 30.0));
+    guard.beaten.lock().unwrap().asks(40.0, By::Step);
+    said.extend([("/c", 60.0), ("/d", 90.0)].map(|(folder, now)| found(&guard, folder, now)));
+    let named = format!(
+        "{}disk-guard: the heartbeat's thread found the step out at 2 beats running, \
+         over 30 s, with no step ended nor beat of a pass made between them: it is \
+         out now on a lookup of /d, for 9 s",
+        crate::WARNING_LEVEL
+    );
+    assert_eq!(
+        (unwritten, said),
+        (true, vec![vec![], vec![], vec![], vec![named]]),
+        "the step's second write of its status had news, so the case proves nothing \
+         of one with none; or a step found out at two beats running was named though \
+         a step ended between them with no news to write, or a pacer's beat was made \
+         between them; or wasn't at the beat after, with nothing ended since"
+    );
 }
 
 // A guard with no pass at work measures each disk itself every
@@ -226,6 +269,76 @@ fn a_disk_the_step_is_out_on_is_named_whether_the_status_says_it_or_not() {
     );
 }
 
+// A folder the step is out looking up is the step's own asking,
+// as a measure is: the heartbeat's thread asks no disk while it
+// is, and names the folder at its second beat. Named as a measure
+// there, the line said a disk's room went unread, of a folder
+// whose disk had answered every beat.
+#[test]
+fn a_folder_the_step_is_out_looking_up_is_named_as_a_lookup() {
+    let (_home, guard) = of_two_disks();
+    let mut beaten = guard.beaten.lock().unwrap();
+    let folder = Path::new("/one/cache");
+    let alone = beaten.steps((folder, Asking::Place), 100.0);
+    let found = [110.0, 140.0].map(|now| beaten.asks(now, By::Heartbeat));
+    let out = beaten.returned(folder, By::Step);
+    let answered = out.and_then(|out| out.answered(150.0, None));
+    let warns = crate::WARNING_LEVEL;
+    let unanswered = format!(
+        "{warns}disk-guard: /one/cache hasn't answered a lookup for 40 s; until it does \
+         the guard's steps wait on it, and its status goes unstamped"
+    );
+    assert_eq!(
+        (alone, found, answered),
+        (
+            None,
+            [(vec![], vec![]), (vec![], vec![unanswered])],
+            Some("disk-guard: /one/cache answered its lookup after 50 s".to_owned())
+        ),
+        "a folder the step is out looking up isn't named as a lookup at the second \
+         beat to find it so, or as it answers; or the heartbeat's thread asks a disk \
+         while the step is out on the look"
+    );
+}
+
+// A step looks up which disk each folder lies on before it
+// measures any. Held as out by nothing, the look left the
+// heartbeat's thread to stamp the status all the while a folder
+// wouldn't be looked up, the disk above it answering every beat:
+// the beat made within a look asks no disk and writes nothing.
+#[test]
+fn the_heartbeats_thread_writes_nothing_while_the_step_looks_a_folder_up() {
+    let (home, mut guard) = of_two_disks();
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let asks = Arc::clone(&asked);
+    guard.measure_with(Arc::new(move |path| {
+        asks.lock().unwrap().push(path.to_owned());
+        Ok(room(60))
+    }));
+    let written = home.path().join("status.json");
+    let mut beat = guard.beats();
+    let look = (Path::new("/one/cache"), Asking::Place);
+    let within = super::held_as_out(&guard.beaten, look, || {
+        beat();
+        let asked = std::mem::take(&mut *asked.lock().unwrap());
+        Ok((asked, heartbeat_of(&written)))
+    });
+    let held = guard.beaten.lock().unwrap().waits();
+    beat();
+    let after = (
+        std::mem::take(&mut *asked.lock().unwrap()),
+        heartbeat_of(&written).is_some(),
+    );
+    let both = vec![PathBuf::from("/one"), PathBuf::from("/two")];
+    assert_eq!(
+        (within.unwrap(), held, after),
+        ((vec![], None), false, (both, true)),
+        "the heartbeat's thread asked a disk or wrote a status while the step was out \
+         looking a folder up; or the step was held as out once the look answered, or \
+         a beat made then left a disk unasked or wrote no status"
+    );
+}
+
 // The step gives up no measure, so it goes out whoever else is:
 // behind the heartbeat's thread, first to a disk that won't
 // answer, it left no beat to count that disk out, and the guard
@@ -239,12 +352,12 @@ fn a_step_that_follows_the_heartbeat_out_says_which_disk_that_thread_waits_on() 
     let (_home, guard) = of_two_disks();
     let mut beaten = guard.beaten.lock().unwrap();
     let (one, two) = (Path::new("/one"), Path::new("/two"));
-    let alone = beaten.steps(one, 90.0);
+    let alone = beaten.steps((one, Asking::Room), 90.0);
     beaten.returned(one, By::Step);
     beaten.begins(two, 100.0, By::Heartbeat);
-    let follows = beaten.steps(one, 103.0);
+    let follows = beaten.steps((one, Asking::Room), 103.0);
     beaten.returned(one, By::Step);
-    let onto = beaten.steps(two, 104.0);
+    let onto = beaten.steps((two, Asking::Room), 104.0);
     beaten.returned(two, By::Step);
     beaten.returned(two, By::Heartbeat);
     beaten.begins(two, 200.0, By::Heartbeat);
@@ -256,7 +369,7 @@ fn a_step_that_follows_the_heartbeat_out_says_which_disk_that_thread_waits_on() 
     beaten.returned(two, By::Heartbeat);
     beaten.begins(two, 300.0, By::Heartbeat);
     let named = [310.0, 320.0].map(|now| beaten.asks(now, By::Step).1.len());
-    let after = beaten.steps(one, 330.0);
+    let after = beaten.steps((one, Asking::Room), 330.0);
     let warns = crate::WARNING_LEVEL;
     let unanswered = |lasted: &str, asks: &str| {
         format!(
