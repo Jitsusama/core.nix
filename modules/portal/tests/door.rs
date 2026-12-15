@@ -469,6 +469,13 @@ fn a_portal_that_runs_refuses_a_show_a_pi_session_s_command_asks_and_stays_on_it
     let starter = child.started_as();
     let why = format!("{mark} is set for process {starter}, which started");
     assert!(words.contains(&why), "one a session started: {said}");
+    // And the window is where it was for that one too.
+    let listed = child.asks(&list);
+    let stands = &listed["records"][0];
+    let on = &stands["shows"]["address"];
+    assert_eq!(*on, "GATE01", "one a session started moved it: {stands}");
+    let opening = &stands["opening"];
+    assert_eq!(*opening, Value::Null, "it opened a cell: {stands}");
     let drew = drawn(&portal);
     let spoke = drew.contains("from outside");
     assert!(!spoke, "its line spoke of a show it refused:\n{drew}");
