@@ -180,7 +180,7 @@ fn maker_heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Strin
             && (name.bytes())
                 .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
     };
-    Ok(match serde_json::Value::deserialize(said)? {
+    Ok(match crate::heard::word(said)? {
         serde_json::Value::String(name) if named(&name) => Some(name),
         _ => None,
     })
@@ -307,7 +307,7 @@ impl HereMark {
 fn here_mark_heard<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<HereMark>, D::Error> {
-    let said = serde_json::Value::deserialize(said)?;
+    let said = crate::heard::word(said)?;
     Ok(serde_json::from_value(said).ok().flatten())
 }
 
@@ -682,9 +682,10 @@ impl RunsBeside {
     ///
     /// # Errors
     ///
-    /// Fails only where what was said can't be read as a value at all.
+    /// Fails only where the reader that hands the word does, as on
+    /// text that is no JSON.
     pub fn heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
-        let said = serde_json::Value::deserialize(said)?;
+        let said = crate::heard::word(said)?;
         let Ok(Some(mut heard)) = serde_json::from_value::<Option<Self>>(said) else {
             return Ok(None);
         };
@@ -1040,7 +1041,11 @@ pub(crate) fn unread(what: &str, how: &str, reads: &str) {
 /// [`shown`]). The line names no machine, since what reads one field
 /// can't see whose it is.
 pub(crate) fn passed_over(what: &str, word: &serde_json::Value, reads: &str) {
-    let shown = shown(word);
+    said_unknown(what, &shown(word), reads);
+}
+
+/// [`passed_over`], of a word the log is shown as `shown`.
+fn said_unknown(what: &str, shown: &str, reads: &str) {
     if says_unknown(&format!("{what} {shown}")) {
         said!("{what} was said as {shown}, which this build doesn't know and {reads}");
     }

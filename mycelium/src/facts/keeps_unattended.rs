@@ -1,7 +1,7 @@
 //! Whether a machine's node keeps a start as one nobody attends, as
 //! the program that would begin the start says it by its build.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 /// Whether a machine's node keeps a start that says nobody attends
 /// its session ([`crate::wire::Start::unattended`]) as one nobody
@@ -34,9 +34,10 @@ impl KeepsUnattended {
     ///
     /// # Errors
     ///
-    /// Fails only where what was said can't be read as a value at all.
+    /// Fails only where the reader that hands the word does, as on
+    /// text that is no JSON.
     pub fn or_untold<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        Ok(match serde_json::Value::deserialize(said)? {
+        Ok(match crate::heard::word(said)? {
             serde_json::Value::Bool(true) => Self::Kept,
             _ => Self::Untold,
         })

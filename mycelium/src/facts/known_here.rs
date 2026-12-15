@@ -29,9 +29,9 @@ pub(super) fn state<'de, D>(from: D) -> Result<Readiness, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    let state = serde_json::Value::deserialize(from)?;
+    let state = crate::heard::word(from)?;
     Ok(Readiness::deserialize(&state).unwrap_or_else(|_| {
-        super::passed_over("a machine's state", &state, "reads as out of reach");
+        unknown("a machine's state", &state, "reads as out of reach");
         Readiness::Unreachable
     }))
 }
@@ -45,10 +45,22 @@ pub(super) fn held_for<'de, D>(from: D) -> Result<HeldFor, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    let held = serde_json::Value::deserialize(from)?;
+    let held = crate::heard::word(from)?;
     Ok(HeldFor::deserialize(&held).unwrap_or_else(|_| {
         let reads = "reads as held as it is booked";
-        super::passed_over("whom a machine is held for", &held, reads);
+        unknown("whom a machine is held for", &held, reads);
         HeldFor::AsBooked
     }))
+}
+
+/// Tells the log that `what` was said as `word`, as
+/// [`super::passed_over`] does. A word that came as null is said as
+/// null or past reading: a word that can't be read at all is read as
+/// null, and the two can't be told apart here.
+fn unknown(what: &str, word: &serde_json::Value, reads: &str) {
+    if word.is_null() {
+        super::said_unknown(what, "null or past reading", reads);
+    } else {
+        super::passed_over(what, word, reads);
+    }
 }
