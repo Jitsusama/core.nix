@@ -1245,6 +1245,25 @@ in
     means = "the margin's cat, in one of its own poses";
     pixels = animals.scruffed;
   };
+  # Shaking a fall off on her feet, in profile as she landed, the two a
+  # shake goes between (Joel, 2026-12-15: "the self cleaning looks
+  # bizarre", which the one washing drawing she froze in after a fall
+  # still was): her stand, her eyes shut, her head and ears tossed toward
+  # her shoulder in one and away in the other, her tail whipped to the
+  # other side of each and the fur along her back stood up in tufts that
+  # change places. Her feet stay where they are.
+  shakingA = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.shakingA;
+  };
+  shakingB = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.shakingB;
+  };
   # Crouched to pounce: ears up and eye forward, paws flat, rump raised
   # behind, unlike stretching, whose head is down; three rows down from
   # standing, a gathering rather than a flattening. Its tail is a short

@@ -968,6 +968,13 @@ cheek, through the middle (`battingMid`) and out low. A swat at the pointer towa
 tail is her right fore paw (`battingRight`). A play in place keeps one pace throughout,
 drawn once for the whole of it, where each drawing's time was drawn apart.
 
+After a fall, when a window closes under her, she "shook it off" by turning to face him
+and freezing a third of a second in the drawing she washes in: the same cleaning, where
+none belongs. She shakes on her feet now, in profile as she landed (`MarginCatFalls.js`'s
+`shakes()`): from her crouch, two drawings of her stand turn and turn about six times,
+her eyes shut, her head and ears tossed one way and her tail the other, the fur along her
+back up in tufts (`shakingA`, `shakingB`), and she walks on from there.
+
 The butterfly at rest was seen from behind with its wings laid flat, a wide low oval with
 two feelers: a beetle. It rests seen from above with four wings open, the upper pair wide
 and the lower small, the notch between them the shape a butterfly is known by.
@@ -1040,8 +1047,10 @@ none begins in her walk's last 33 ms (`MarginCatWays.js`'s `on`).
   its top, she keeps her pace"
 - Held by `margin-cat-journeys.qml`: "across a gap onto a side she leaps in her stride,
   rearing to it as she reaches it"
-- Owed since 2026-12-15: "jumping on to any surface makes sense": her landing from a fall,
-  and a window that floats, whose corners she still rounds in her old drawings.
+- Held by `margin-cat-rides.qml`: "landed from a fall she shakes it off on her feet, never
+  frozen in a wash"
+- Owed since 2026-12-15: "jumping on to any surface makes sense": a window that floats,
+  whose corners she still rounds in her old drawings.
 - Held by `margin-cat.qml`: "up to five of her lengths she ambles, 30 cells a second, and
   past it trots at 60"
 - Held by `margin-cat.qml`: "at a trot she's a pixel of her drawing on each frame of 120 Hz,
