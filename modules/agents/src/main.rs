@@ -438,17 +438,19 @@ fn wait((still, floor, owed): Waits, inputs: &Inputs, at: Instant) -> Duration {
 
 /// Everything said, waiting for it as long as [`wait`] says; none once
 /// that wait ends, and an error once nothing can be said any more. The
-/// inputs are read here and let go as it answers, so the weighing that
-/// follows finds them free to write.
+/// inputs are read only to say how long to wait and never through the
+/// wait, so nothing that would write them stands behind a minute of it.
 fn hear(
     heard: &mpsc::Receiver<Heard>,
     (still, floor, places): (&Still, &Floor, &watching::Places),
     inputs: &RwLock<Inputs>,
 ) -> Result<Vec<Heard>, RecvTimeoutError> {
-    let inputs = &*watching::read(inputs);
     let at = Instant::now();
-    let waits = (still, floor, places.due(inputs, at));
-    let first = match heard.recv_timeout(wait(waits, inputs, at)) {
+    let long = {
+        let inputs = watching::read(inputs);
+        wait((still, floor, places.due(&inputs, at)), &inputs, at)
+    };
+    let first = match heard.recv_timeout(long) {
         Ok(first) => Some(first),
         Err(RecvTimeoutError::Timeout) => None,
         Err(gone) => return Err(gone),
@@ -656,8 +658,8 @@ fn serve(args: Args) -> Result<(), Failure> {
         // what Joel asks, and all that's heard just after, at once.
         let heard = (&mut still, &mut floor);
         // What was heard is weighed with the inputs held for writing, the
-        // one time a search waits on the loop: it makes nothing. All that
-        // follows reads them, beside whatever search is asked meanwhile.
+        // one time a search waits on the loop: it makes none of the rows.
+        // All that follows reads them, beside whatever search is asked.
         let (made, inputs) = mycelium.weighed_in(&inputs, said, heard, &paths, (began, ms));
         let Some(ahead) = made else {
             // A place's own rows are owed as its watch begins, all the same.

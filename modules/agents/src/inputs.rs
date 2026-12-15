@@ -312,7 +312,7 @@ pub struct Inputs {
 /// Landed's records as last made, which only `landed` reads or keeps.
 /// Behind a lock and shared by count, never a cell's own, so the inputs
 /// are read from the thread of a search while the loop makes the rows
-/// (`watching.rs`'s `finds_in`).
+/// (`watching.rs`'s `holding`).
 #[derive(Default)]
 pub struct LandedCache(Mutex<Option<LandedMade>>);
 

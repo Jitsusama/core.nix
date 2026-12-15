@@ -447,8 +447,9 @@ pub(crate) fn daemon(
 }
 
 /// The loop's turn taken by the case's own hand, so what a search
-/// waits for is seen: nothing the loop makes. The case holds the inputs
-/// read, as the loop does from its weighing to the end of a making, and
+/// waits for is seen: nothing the loop makes, and its weighing. The case
+/// holds the inputs as the loop's weighing hands them back, read, as the
+/// loop does to the end of a making, and
 /// a search asked then is answered then, of a cell the weighing before
 /// heard of, with the making that weighing owes still unmade and no
 /// loop woken. Answered by the loop, it waited out that making: 6 to 8
@@ -479,11 +480,12 @@ fn a_search_is_answered_while_the_loop_makes_of_what_it_last_weighed() {
     fresh["presence"]["addresses"] = json!(["REEF03"]);
     fresh["presence"]["session"] = json!("s-reef03");
     let said = vec![Heard::Sessions(json!({"changed": [fresh]}))];
+    // The loop's own turn: weighed, and the inputs handed back to it
+    // as it holds them through whatever it then makes.
     let turn = (&mut still, &mut floor);
-    let made = places.weighed(&mut written(&inputs), said, turn, &paths, turn_at());
+    let (made, making) = places.weighed_in(&inputs, said, turn, &paths, turn_at());
     assert!(made.is_some(), "the turn that heard a cell owes a making");
 
-    let making = read(&inputs);
     let finding = ask(json!({"id": "find", "ask": "search", "place": "cells", "words": "reef03"}));
     let found = finding
         .recv_timeout(Duration::from_secs(10))
@@ -497,6 +499,25 @@ fn a_search_is_answered_while_the_loop_makes_of_what_it_last_weighed() {
         "and a search wakes no loop, which has nothing to do for it"
     );
     drop(making);
+
+    // While the loop weighs, the inputs held to be written, a search
+    // waits, and is answered once the weighing is done; one that would
+    // wait past what it is handed reads nothing.
+    let weighing = written(&inputs);
+    assert!(
+        read_within(&inputs, Duration::from_millis(20)).is_none(),
+        "a search doesn't read what the loop is still taking in, and gives up when told to"
+    );
+    let finding = ask(json!({"id": "wait", "ask": "search", "place": "cells", "words": "kelp01"}));
+    assert!(
+        finding.recv_timeout(Duration::from_millis(50)).is_err(),
+        "it waits behind the weighing"
+    );
+    drop(weighing);
+    let found = finding
+        .recv_timeout(Duration::from_secs(10))
+        .expect("and is answered once the weighing is done");
+    assert_eq!(found["keys"][0], "row:cells:cell:KELP01", "whole: {found}");
 
     let starred = ask(json!({"id": "star", "ask": "favourite", "address": "REEF02"}));
     let woke = heard

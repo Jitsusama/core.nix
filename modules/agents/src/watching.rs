@@ -18,6 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{
     Arc, Condvar, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard,
+    TryLockError,
 };
 use std::time::{Duration, Instant};
 
@@ -298,6 +299,26 @@ pub fn read(held: &RwLock<Inputs>) -> RwLockReadGuard<'_, Inputs> {
     held.read().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// How often a search kept from the inputs looks again.
+const LOOKS_EVERY: Duration = Duration::from_millis(1);
+
+/// Reads `held` as [`read`] does, waiting `waits` at the most while
+/// the loop holds them to be written; none where it still does then.
+/// The weighing takes in what was heard, which reads and writes the
+/// daemon's own files and may ask git what a switch carried, so nothing
+/// bounds it but this.
+fn read_within(held: &RwLock<Inputs>, waits: Duration) -> Option<RwLockReadGuard<'_, Inputs>> {
+    let until = Instant::now() + waits;
+    loop {
+        match held.try_read() {
+            Ok(inputs) => return Some(inputs),
+            Err(TryLockError::Poisoned(left)) => return Some(left.into_inner()),
+            Err(TryLockError::WouldBlock) if Instant::now() >= until => return None,
+            Err(TryLockError::WouldBlock) => std::thread::sleep(LOOKS_EVERY),
+        }
+    }
+}
+
 /// Holds `held` to be written, as only the loop's weighing does, once
 /// each search reading them is answered.
 fn written(held: &RwLock<Inputs>) -> RwLockWriteGuard<'_, Inputs> {
@@ -312,12 +333,16 @@ impl Places {
     /// waited out whatever making it arrived in, 6 to 8 ms of the rows at
     /// home's 161 cells and 465 ms at five thousand, where the search
     /// itself takes 3 and 42 (measured 2026-12-15). It waits only while
-    /// the loop weighs what it heard, which makes nothing.
+    /// the loop weighs what it heard, which makes none of the rows, and
+    /// no longer than it is handed (asks.rs's `SEARCH_WAITS`): past
+    /// that it finds nothing and says so.
     pub fn holding(&self, inputs: Inputs) -> Arc<RwLock<Inputs>> {
         let held = Arc::new(RwLock::new(inputs));
         let read_by = Arc::clone(&held);
-        self.asks
-            .finds_by(move |said, desk, name| found(&read(&read_by), said, desk, name));
+        self.asks.finds_by(move |said, desk, name, waits| {
+            let inputs = read_within(&read_by, waits)?;
+            Some(found(&inputs, said, desk, name))
+        });
         held
     }
 

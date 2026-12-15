@@ -315,7 +315,7 @@ fn a_search_lists_fifty_however_many_it_finds() {
 
 /// A search asked on the daemon's socket at five thousand cells costs
 /// a small share of one making of today's rows, which is why it is
-/// answered beside the loop and never by it (watching.rs's `finds_in`,
+/// answered beside the loop and never by it (watching.rs's `holding`,
 /// whose own case holds that it waits for no making): about 40 ms
 /// against 465 in a release build (2026-12-15), an eleventh.
 /// Held as the quickest of three asks against half of one making timed

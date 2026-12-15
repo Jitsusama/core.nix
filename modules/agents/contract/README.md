@@ -552,12 +552,16 @@ The asks Cells answers, each on the daemon's socket:
   It is answered on the thread that asks it, from what the daemon's
   loop holds, read beside the loop while it makes: it waits for no
   making of the rows, not one already under way, only for the loop to
-  weigh what it has just heard, which makes nothing. Typing changes no
-  row, so a search wakes no loop. One asked before the daemon holds
-  anything, as it starts, is answered `{"error": {"code":
-  "unanswered"}}` at once. Fifty rows is the most a search makes: at
-  161 cells those cost 3.2 ms, where one making of the rows costs 6 to
-  8 (a release build, 2026-12-15).
+  take in what it has just heard. That makes none of the rows, but it
+  reads and writes the daemon's own files and may ask git what a
+  switch carried, so a search waits two seconds for it at the most,
+  and as long for a daemon still starting to hold anything to find in;
+  past either it is answered `{"error": {"code": "unanswered"}}`, and
+  the daemon's journal says which. Typing changes no row, so a search
+  wakes no loop. Fifty rows is the most a search makes: at 161 cells
+  those cost 3.2 ms, where one making of the rows costs 6 to 8 (a
+  release build, 2026-12-15). Each search makes a realm of its own, on
+  its own thread, and nothing counts how many are asked at once.
   A found cell is in none of Cells' rows unless it needs him, is
   starred or was lately with him, so nothing the watch says would tell
   that such a cell reads otherwise now. Cells' headline therefore says
@@ -648,20 +652,27 @@ On a cell's page as the daemon makes it today:
   node's reading of the words of a hold's booked start, from its own
   book, and no proof: a start that brings a cell back or carries it
   says none. A cell the node's carries say left where it was started
-  (a carry of its session on its way, stuck, arrived or brought back)
   is then started by nobody said, "…", never the orchestrator its
-  presence claims, which may be whoever carried it. KNOWN WRONG: the
-  node keeps a carry a day, and past it the page falls to the claimed
-  orchestrator again, which may be the wrong cell; the cure is the
-  node's, whose record of an arrival would keep who asked for the hold
-  it left. One worded so
+  presence claims, which may be whoever carried it: a carry of its
+  session that is on its way, arrived or brought back, or one stuck or
+  failed whose session isn't on the machine it was carried from, since
+  the node says stuck of an order nobody took up too. While the
+  carries are unread, as just after the daemon starts, every cell the
+  node names no starter of says "…". KNOWN WRONG: this holds only
+  while this machine's node keeps the carry, a day, and only of the
+  session carried; past the day, on a machine whose node never held
+  the carry, and for a quest that came back in a new session, the page
+  falls to the claimed orchestrator again, which may be the wrong
+  cell. The cure is the node's, whose record of an arrival would keep
+  who asked for the hold it left. One worded so
   the node reads it as new work names whoever brought the cell back; and
   a node the start was neither asked of nor landed on says none, so the
   figure can differ by machine. An address the node wrote counts
   where it has the node's shape of one, letters and digits, thirty-two
   at the most, and is not the one the cell goes by; what a presence
-  claims is held to twelve, as every address a session says is; one it lists after its own is not its own, so listing an address
-  there un-says nobody. One no cell goes by, though cells list it, is
+  claims is held to twelve, as every address a session says is; one it
+  lists after its own is not its own, so listing an address there
+  un-says nobody. One no cell goes by, though cells list it, is
   said in capitals: the node books a starter by the address it went by
   as it asked and follows it no further, so a starter that has since
   taken up another address is said as the old one. The cell itself
@@ -921,8 +932,9 @@ on the daemon's socket, answered `{"network": "<name>", "place":
 for letter, and `{"network": null}` where none does; the shell walks to
 the place or says there is none. It is answered on the thread that
 asks it, on the road a search takes, so it waits for no making; one
-asked before the daemon holds anything is answered `{"network":
-"<name>", "error": {"code": "unanswered"}}` at once. Until this machine's node has answered the
+the daemon can't answer in two seconds, still starting or still taking
+in what it heard, is answered `{"network": "<name>", "error": {"code":
+"unanswered"}}`. Until this machine's node has answered the
 daemon's watch of its networks, as just after the daemon starts, the
 answer is `{"network": "<name>", "error": {"code": "unread"}}`: it
 can't be told yet, which is not that there is none. A node that never

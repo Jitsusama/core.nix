@@ -86,7 +86,8 @@
   starts isn't, and a search asked on the socket is answered from what the loop holds
   with each found cell's row, by its name before what names it before what it works on,
   on the thread that asks it, waking no loop and answered while the loop holds what it
-  reads to make, of what it last weighed, fifty rows at the most at home's size as at
+  reads to make, of what it last weighed, waiting only for a daemon still starting or a
+  loop still weighing and saying so past its wait, fifty rows at the most at home's size as at
   thousands, and at five thousand cells costing under half of one making of the rows,
   Cells' headline saying when something heard, or a star given or taken, last moved
   what it is made from, each time later than the last, and not when a time came due
@@ -105,7 +106,8 @@
   twelve of the networks holding it listed and the rest folded to a place of their own,
   those it started listed likewise under a heading of their own, the most urgent first,
   who started it said as the node reads it, an address of the node's own length whole
-  and a carried cell the node names no starter of by nobody,
+  and a cell the node names no starter of by nobody where a carry says it left where it
+  began or the carries are unread,
   and a quest of no id's shape copied, stepped in to and reopened nowhere, its
   drawer leading with what he asked and its answer and naming one unread to read,
   which its row says first until he has, what it last chose peeked at from its
