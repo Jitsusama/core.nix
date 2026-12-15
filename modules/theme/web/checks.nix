@@ -155,6 +155,15 @@ onLinux {
       {
         FONTCONFIG_FILE = noFonts;
       };
+  # The column probe (column-test.py): each block of a page to read that
+  # leaves the column its words are set on is named, and a last row left
+  # part empty, with the page of 15 December 2026 whose words, cards and
+  # lone last card stood at three widths as its first case.
+  column-probe-holds-a-page-to-one-column =
+    probed "column-probe-holds-a-page-to-one-column" ./column-test.py
+      {
+        FONTCONFIG_FILE = noFonts;
+      };
   # The orphans probe (orphans-test.py), at a phone's width: a run of
   # words wrapping onto one word is named, and two words, a short run, a
   # forced break, a broken word's tail, a flex box's piece and a keycap

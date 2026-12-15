@@ -140,6 +140,20 @@ was for; nothing counted a part's words; and "ask what's wrong with
 them, never which one" was read as leave to show three. SKILL.md now
 opens with the situation.
 
+## What Went Wrong on 15 December
+
+A page to read stood its words 550 px wide in the middle of the window,
+a row of cards on a line 180 px wider a side, and the last card alone in
+that row with the rest of it blank: three widths and two left edges on
+one screen. "i don't like how our web design skill leaves
+text/table/image widths staggered. it makes some shitty looking designs.
+also, whatever allows shit like this to happen needs to change"
+(2026-12-15). The page followed this skill: a measure inside a wider
+column, a wide line for tables and drawings, the kit's parts at one and a
+half times the measure, and no probe that measured an edge. The rule is
+now one column and every block on it (`../rulings.md`, Measure, Grid and
+Space), and `../column.js` names each block that leaves it.
+
 ## Tells
 
 Before the first screen, read your five lines (SKILL.md, The Situation
@@ -174,3 +188,5 @@ built the engineered page:
   from its subject.
 - Its stylesheet has no opening comment naming a world.
 - Set beside the Ledger or Slack Water, it looks like a different family.
+- A table, a drawing or a row of cards starts left of the words or ends
+  right of them, or a last row holds one card.
