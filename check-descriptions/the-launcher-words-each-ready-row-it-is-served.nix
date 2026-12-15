@@ -11,5 +11,7 @@
   passed, a second answer beginning no wait of its own, a row that goes unread after its first
   figure says so at once, and a watch begun anew or a row gone counts no figure from before;
   and the mark, hue, graph and note a row drew are kept with the side it keeps and let go with
-  it, a row that drew nothing before drawn as served but for its side
+  it, its figure coming in its own, a row that drew nothing before drawn as served but for its
+  side and one that drew no side keeping the rest, and what its place gave a row of them
+  stands over what the place gives it while it waits
 ''

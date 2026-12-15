@@ -31,7 +31,8 @@ const WAITS = 120;
 // watch now standing first answered, null until it has; `figured` the rows
 // that have drawn a side of this watch's that wasn't the mark, by key; and
 // `last` what each row last drew, `{ items, parts }`, by key, whatever
-// watch it was of, kept only for a row that drew a side.
+// watch it was of. Each is kept as the place holds it and never changed
+// here, since a place makes a record anew rather than changing one held.
 function unwatched() {
     return { from: null, figured: {}, last: {} };
 }
@@ -57,18 +58,46 @@ function unread(items) {
     return items.length > 0 && items.every(one => one.said === UNREAD);
 }
 
+// The parts of a row's look its place may give it over those served.
+const GIVEN = ["glyph", "hue", "note", "graph"];
+
 // What a served row draws with its side, which waits with it: its mark,
-// its hue, its graph and its note, each as served.
-function partsOf(row) {
-    return { glyph: row.glyph, hue: row.hue, graph: row.graph, note: row.note };
+// its hue, its graph and its note, each as served, and as `own` those of
+// them its place gives it in `fields`, as Firmware gives a row with no
+// hue the machine's.
+function partsOf(row, fields) {
+    const own = {};
+    for (const part of GIVEN) {
+        if (fields?.[part] !== undefined) {
+            own[part] = fields[part];
+        }
+    }
+    return { glyph: row.glyph, hue: row.hue, graph: row.graph, note: row.note, own };
+}
+
+// What a waiting row wears over the `fields` its place gives it now,
+// `worn` being the parts it keeps made ready to draw and `own` those its
+// place gave it as it last drew: each part given then as it was given,
+// and each given only now as kept, so that none follows the row served
+// unread through what its place makes of that row.
+function over(worn, own, fields) {
+    const kept = {};
+    for (const part of GIVEN) {
+        if (own[part] !== undefined) {
+            kept[part] = own[part];
+        } else if (fields?.[part] !== undefined) {
+            kept[part] = worn[part];
+        }
+    }
+    return kept;
 }
 
 // What the row of `key` draws at `now`, served `{ items, parts }`, its
 // side and what it's served to draw with it: `{ items, parts, wait }`,
 // `wait` how long until it should be made again, or 0 where what is drawn
-// stands. A row that waits draws what it last drew whole, or as served
-// with no side where it drew none. Before the watch has answered, a row
-// is drawn as it's held.
+// stands. A row that waits draws what it last drew whole, a row that drew
+// no side drawing none, or as served with no side where it wasn't drawn
+// before. Before the watch has answered, a row is drawn as it's held.
 function drawn(rows, key, served, now) {
     const waits = rows.from !== null && unread(served.items) && rows.figured[key] !== true
         ? rows.from + WAITS - now : 0;
@@ -79,11 +108,7 @@ function drawn(rows, key, served, now) {
     if (rows.from !== null && !unread(served.items)) {
         rows.figured[key] = true;
     }
-    if (served.items.length > 0) {
-        rows.last[key] = served;
-    } else {
-        delete rows.last[key];
-    }
+    rows.last[key] = served;
     return { items: served.items, parts: served.parts, wait: 0 };
 }
 

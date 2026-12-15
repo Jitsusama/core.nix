@@ -94,31 +94,39 @@ ShellRoot {
     // count, as the daemon says a figure it reads only once the place is watched. By the
     // record's key, `[first, then]`. Spec is served without its step, so it's drawn as
     // served, until a case has the launcher's own row lent for it. A row saying the mark
-    // is served as the daemon serves one unread: under another mark, muted, with no graph.
+    // is served as the daemon serves one unread: under another mark, muted, with no graph
+    // and no note. One saying a count wears a note, and a graph where the seam serves it
+    // none, so each row has every part to lose.
     readonly property var saidAt: ({})
     readonly property var wornUnread: ({ glyph: "agent", hue: "muted" })
+    readonly property var wornRead: ({ graph: { shape: "bar", values: [0.5], warn: false },
+            note: "as counted" })
+    function readRow(key) {
+        return Object.assign({}, wornRead, record(key).row);
+    }
     function saying(key) {
         const one = record(key);
         const side = { side: [{ said: saidAt[key][0] }] };
         const stepped = one.row.place === "mycelium" || waits?.lent === true;
-        const row = Object.assign({}, one.row, side, stepped ? {} : { acts: [] });
+        const row = Object.assign(readRow(key), side, stepped ? {} : { acts: [] });
         if (saidAt[key][0] === "\u2026") {
             delete row.graph;
+            delete row.note;
             Object.assign(row, wornUnread);
         }
         return Object.assign({}, one, { row: row });
     }
-    // What a row wears beside its side, as one line: its mark, its hue and its graph's
-    // shape. `lookServed` is the waiting row's as the seam serves it read, and
+    // What a row wears beside its side, as one line: its mark, its hue, its graph's shape
+    // and its note. `lookServed` is the waiting row's as the stand-in serves it read, and
     // `lookUnread` its look served unread.
-    function lookOf(glyph, hue, graph) {
-        return [glyph, hue, graph?.shape ?? "no graph"].join(" ");
+    function lookOf(glyph, hue, graph, note) {
+        return [glyph, hue, graph?.shape ?? "no graph", note || "no note"].join(" ");
     }
     readonly property string lookUnread: lookOf(Theme.glyph[wornUnread.glyph], wornUnread.hue,
-        null)
+        null, "")
     function lookServed() {
-        const row = record(waits.key).row;
-        return lookOf(Theme.glyph[row.glyph], row.hue, row.graph);
+        const row = readRow(waits.key);
+        return lookOf(Theme.glyph[row.glyph], row.hue, row.graph, row.note);
     }
     // What the daemon tells straight after its whole answer to the watch of `ask`.
     function toldAfter(ask) {
@@ -199,7 +207,7 @@ ShellRoot {
             return;
         const row = named(waits.top ? places.rows() : places.rowsOf("health"), waits.name);
         const read = [row?.side ?? null, Showing.stillRead([], [row])];
-        const look = lookOf(row?.glyph, row?.hue, row?.graph);
+        const look = lookOf(row?.glyph, row?.hue, row?.graph, row?.note);
         const last = drew[drew.length - 1];
         if (last === undefined || last[0] !== read[0] || last[1] !== read[1] || last[3] !== look)
             drew.push(read.concat([Date.now(), look]));
@@ -257,7 +265,7 @@ ShellRoot {
         Expect.same(`${waits.as} keeps the side it last drew through an unread first answer,`
             + " and its figure is drawn as if first, the mark never",
             sides(), [["257", "19+"], true]);
-        Expect.same(`and ${waits.as} wears its mark, hue and graph throughout, the unread`
+        Expect.same(`and ${waits.as} wears its mark, hue, graph and note throughout, the unread`
             + " row's never drawn", looks(), [[lookServed()], [lookServed()]]);
         saidAt[waits.key] = ["\u2026", ""];
         again("the mark, no figure come");
