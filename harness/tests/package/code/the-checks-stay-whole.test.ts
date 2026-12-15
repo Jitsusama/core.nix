@@ -6,41 +6,54 @@
  * would make, and vitest by the lanes `vitest.config.ts` gives it. A
  * change that has one of those names run something else, leaves a
  * test file out of every lane, or has a failed case asked again
- * passes the check it emptied. So what each runs is written here, and
+ * passes the check it emptied. So what each runs is held here, and
  * merge-gate.sh runs main's copy of this over every change it merges,
  * beside the-type-check-stays-strict.test.ts, which holds `pnpm
  * typecheck` the same way.
  *
  * Of package.json it holds the script each of those names runs, and
- * that pnpm runs none before or after it. Of the two vitest configs it
- * holds every line that sets one of the names in WATCHED, which decide
- * the files a lane runs and whether a failure counts: they are the
- * lines written in LANES, in that order, and no other. The lists and
- * the count those lines read are held too (READ): each is given once,
- * opens and closes as written here, and keeps the entries named. And
- * the package's top holds no further config for vitest to find.
+ * that pnpm runs none before or after it. The files that decide which
+ * tests a lane runs and whether a failure counts it holds whole, each
+ * by a digest of its text (HELD): vitest's two configs and the one
+ * file of the package they load, whose plugin could set anything the
+ * config can. Reading a config for the lines that matter would miss a
+ * line that undoes one from elsewhere in the file, so every line
+ * counts, a comment too. Two lists of vitest.config.ts may grow all
+ * the same (GROWS): an entry added to either, of the one shape said
+ * there, changes no digest. Every whole-host suite stays named in the
+ * process lane, which is the only one `pnpm test:host` runs. And the
+ * package's top holds no further config for vitest to find.
  *
- * A line held here changes in two changes, then: one that has this
- * rule allow the new line beside the old, which whoever reads it sees
- * for what it is, and then the one that changes the config.
+ * A held file changes in two changes, then: one that adds its new
+ * digest to HELD, which the refusal names and whoever reads that
+ * change sees for what it is, and then the one that changes the file.
  *
- * What this doesn't hold, each a reader's to weigh: a setting given
- * under a name written another way than `name:`, as a computed key or
- * a spread is; what PROCESS_TESTS names, since a file named there
- * still runs, in the process lane; a test file moved under
- * tests/core/browser, whose lane no gate runs; the setup files and
- * reporters; knip's own config; pnpm's own settings and the scripts
- * it runs at an install; and scripts/lent-check-run.sh, which runs
- * vitest and of which the gate runs the head's own copy.
+ * What this doesn't hold, each a reader's to weigh:
+ * - a test named in PROCESS_TESTS anew, which leaves the unit lane for
+ *   the process lane, and a name taken out of it that is no whole-host
+ *   suite, which runs in the unit lane instead;
+ * - a retry or a skip a test or a setup file asks for itself, and the
+ *   setup files and reporters whole;
+ * - a test file moved under tests/core/browser, whose lane no gate
+ *   runs, or deleted;
+ * - the files the held scripts start (scripts/lint.ts,
+ *   scripts/load-check.ts, the reporter `pnpm test:host` names) and
+ *   the tools the lock file resolves `knip` and `vitest` to;
+ * - knip's own config, pnpm's settings and the scripts it runs at an
+ *   install;
+ * - scripts/lent-check-run.sh, which runs vitest and sets what it
+ *   reads of the environment, and of which the gate runs the head's
+ *   own copy.
  */
 
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const TOP = join(import.meta.dirname, "..", "..", "..");
 
-/** How a held line comes to change, said in each refusal. */
+/** How a held thing comes to change, said in each refusal. */
 const TWICE =
 	"first land a change that has this rule allow it, then the change that makes it";
 
@@ -68,109 +81,52 @@ const RUNS: Record<string, string[]> = {
 	],
 };
 
+/** The config whose lanes the gates run. */
+const CONFIG = "vitest.config.ts";
+
 /**
- * The settings of vitest that decide which files a lane runs, which
- * lanes there are and whether a failure counts.
+ * Each file that decides what a lane runs, beside every digest of it
+ * this rule allows: one, but between the two changes that change it.
  */
-const WATCHED = [
-	"include",
-	"exclude",
-	"includeSource",
-	"dir",
-	"root",
-	"name",
-	"projects",
-	"workspace",
-	"extends",
-	"retry",
-	"bail",
-	"allowOnly",
-	"passWithNoTests",
-	"testNamePattern",
-	"dangerouslyIgnoreUnhandledErrors",
-	"forceRerunTriggers",
-	"shard",
-	"runner",
-	"pool",
-	"typecheck",
-];
-
-/** A line that sets a watched name, quoted or bare. */
-const SETS = new RegExp(
-	`(?<![\\w.$])["'\`]?(?:${WATCHED.join("|")})["'\`]?\\s*:`,
-);
-
-/** Each vitest config beside the lines of it that set a watched name. */
-const LANES: Record<string, string[]> = {
-	"vitest.config.ts": [
-		"forceRerunTriggers: [...RERUN_EVERYTHING, ...HOST_ENTRIES],",
-		"projects: [",
-		'name: "unit",',
-		'include: ["tests/**/*.test.ts"],',
-		'exclude: [...PROCESS_TESTS, "tests/core/browser/**"],',
-		'name: "process",',
-		"include: PROCESS_TESTS,",
-		"retry: HOST_CASE_RETRIES,",
-		'include: ["extensions/**/*.ts", "lib/**/*.ts"],',
-		'exclude: ["**/index.ts", "**/types.ts"],',
-	],
-	"vitest.browser.config.ts": [
-		"forceRerunTriggers: RERUN_EVERYTHING,",
-		'include: ["tests/core/browser/**/*.test.ts"],',
-	],
+const HELD: Record<string, string[]> = {
+	[CONFIG]: ["6615658b2317911a0be53e200d7d9d8a"],
+	"vitest.browser.config.ts": ["171255166b2a8c43bcbb02f8fadac2b0"],
+	"tests/setup/scripts-as-text.ts": ["2d2139f2430a04d4a3ea5c1654558031"],
 };
 
-/** A name vitest.config.ts gives a value its lanes read. */
-interface Read {
-	/** The name. */
-	name: string;
-	/** The line that gives it, whole. */
+/** A list of a held file that may grow. */
+interface Grows {
+	/** The line that opens it, whole. */
 	opens: string;
-	/** The line that ends its list, where it is one. */
-	closes?: string;
-	/** The lines its list keeps, whatever joins them. */
-	keeps: string[];
+	/** The line that closes it, whole. */
+	closes: string;
+	/** A line that may join it: one entry, of one shape. */
+	entry: RegExp;
 }
 
-/** What the lanes' lines read of vitest.config.ts, each as it is given. */
-const READ: Read[] = [
+/**
+ * The lists of vitest.config.ts that may grow: the files whose change
+ * reruns every test, where one more only reruns more, and the tests
+ * of the process lane, each named whole, with no pattern that would
+ * take a folder out of the unit lane.
+ */
+const GROWS: Grows[] = [
 	{
-		name: "RERUN_EVERYTHING",
 		opens: "export const RERUN_EVERYTHING = [",
 		closes: "].map((file) => join(import.meta.dirname, file));",
-		keeps: [
-			'"package.json",',
-			'"pnpm-lock.yaml",',
-			'"vitest.config.ts",',
-			'"vitest.browser.config.ts",',
-			'"tests/setup/**",',
-		],
+		entry: /^\t"[^"\\]+",$/,
 	},
 	{
-		name: "HOST_ENTRIES",
-		opens: "const HOST_ENTRIES = [",
-		closes: "];",
-		keeps: [
-			'join(import.meta.dirname, "scripts", "pi-host.mjs"),',
-			'join(import.meta.dirname, "scripts", "pi-host.ts"),',
-			'join(import.meta.dirname, "lib", "internal", "stripped-source-start.mjs"),',
-		],
-	},
-	{
-		name: "PROCESS_TESTS",
 		opens: "const PROCESS_TESTS = [",
 		closes: "];",
-		keeps: [],
-	},
-	{
-		name: "HOST_CASE_RETRIES",
-		opens:
-			'const HOST_CASE_RETRIES = process.env.PI_HOST_ASKS_TWICE === "1" ? 1 : 0;',
-		keeps: [],
+		entry: /^\t"tests\/[\w./-]+\.test\.ts",$/,
 	},
 ];
 
-/** The files at the package's top that vitest reads unasked. */
+/** The folder whose every suite starts a whole host. */
+const SUITES = "tests/host/end-to-end";
+
+/** The files at the package's top that vitest can read unasked. */
 const FOUND_UNASKED =
 	/^vite(?:st)?\.(?:config|workspace)\.(?:[cm]?[jt]s|json)$/;
 
@@ -204,74 +160,92 @@ function emptied(text: string): string[] {
 	});
 }
 
-/** Whether `line`, trimmed, is a comment and nothing after it. */
-const comment = (line: string): boolean =>
-	/^(?:\/\/|\/?\*)/.test(line) && !/\*\/\s*\S/.test(line);
+/**
+ * A held file's `text` without the entries its growing lists hold: a
+ * line between a list's opening and the first line that closes it,
+ * where it is one entry of that list's shape. Every other line stays,
+ * so a list closed another way, or a line among the entries that is
+ * no entry, is still read.
+ */
+function outside(text: string, grows: Grows[]): string {
+	const kept: string[] = [];
+	let list: Grows | undefined;
+	for (const line of text.split("\n")) {
+		if (list?.entry.test(line) === true) continue;
+		kept.push(line);
+		if (list === undefined) list = grows.find((each) => each.opens === line);
+		else if (line === list.closes) list = undefined;
+	}
+	return kept.join("\n");
+}
 
-/** The lines of a config's `text`, trimmed, past the comments. */
-const written = (text: string): string[] =>
-	text
-		.split("\n")
-		.map((line) => line.trim())
-		.filter((line) => !comment(line));
+/** The digest this rule holds a file by, of its `text`. */
+const digest = (text: string): string =>
+	createHash("sha256").update(text).digest("hex").slice(0, 32);
 
 /**
- * What a vitest config's `text` sets of the watched names otherwise
- * than `held` writes them, each as a line saying what is wrong.
+ * What is wrong with the held file `file`, whose text is `text` or
+ * which is gone, against the digests `allowed`: nothing, or one line.
  */
-function rerouted(file: string, text: string, held: string[]): string[] {
-	const found = written(text).filter((line) => SETS.test(line));
-	const wrong = [
-		...found
-			.filter((line) => !held.includes(line))
-			.map(
-				(line) =>
-					`${file} sets \`${line}\`, which this rule doesn't hold: ${TWICE}`,
-			),
-		...held
-			.filter((line) => !found.includes(line))
-			.map((line) => `${file} no longer sets \`${line}\``),
-	];
-	if (wrong.length > 0 || found.join("\n") === held.join("\n")) return wrong;
+function moved(
+	file: string,
+	text: string | undefined,
+	allowed: string[],
+): string[] {
+	if (text === undefined)
+		return [`${file} is gone, and this rule holds it: ${TWICE}`];
+	const now = digest(outside(text, file === CONFIG ? GROWS : []));
+	if (allowed.includes(now)) return [];
+	const grows =
+		file === CONFIG ? " but for an entry added to a list that may grow" : "";
 	return [
-		`${file} sets the lines this rule holds another number of times, ` +
-			`or in another order, than: ${held.join(" ")}`,
+		`${file} is not as this rule holds it: every line of it counts${grows}. ` +
+			`Put it back as main has it; where it must change, ${TWICE}, ` +
+			`by adding "${now}" to HELD beside the digest there`,
 	];
 }
 
-/**
- * What vitest.config.ts's `text` gives a name the lanes read otherwise
- * than `read` writes it, each as a line.
- */
-function regiven(text: string, read: Read): string[] {
-	const lines = written(text);
-	const given = new RegExp(`(?<![\\w.$])${read.name}\\s*[-+*/|&?]*=(?!=)`);
-	const times = lines.filter((line) => given.test(line)).length;
-	const at = lines.indexOf(read.opens);
-	if (at < 0) return [`${read.name} is no longer given by \`${read.opens}\``];
-	const ends = lines.findIndex((line, i) => i > at && line.startsWith("]"));
-	const list = read.closes === undefined ? [] : lines.slice(at + 1, ends);
-	return [
-		...(times === 1
-			? []
-			: [`${read.name} is given ${times} times, so it reads two ways`]),
-		...(read.closes === undefined || lines[ends] === read.closes
-			? []
-			: [`${read.name}'s list no longer ends \`${read.closes}\``]),
-		...read.keeps
-			.filter((line) => !list.includes(line))
-			.map((line) => `${read.name} no longer holds \`${line}\``),
-	];
-}
+/** The whole-host suites among `files` that a config's `text` doesn't name. */
+const unnamed = (text: string, files: string[]): string[] =>
+	files
+		.filter((file) => file.endsWith(".test.ts"))
+		.map((file) => `${SUITES}/${file}`)
+		.filter((path) => !text.includes(`\t"${path}",\n`))
+		.map(
+			(path) =>
+				`${path} is not named in PROCESS_TESTS, so \`pnpm test:host\` runs it no longer`,
+		);
 
-/** The `names` at the package's top that vitest would read unasked. */
+/**
+ * The `names` at the package's top that vitest can read unasked.
+ * Nothing here shows vitest reads one while vitest.config.ts stands:
+ * a second lock, which costs a change nothing it has cause to do.
+ */
 const strays = (names: string[]): string[] =>
 	names
-		.filter((name) => FOUND_UNASKED.test(name) && !(name in LANES))
+		.filter((name) => FOUND_UNASKED.test(name) && !(name in HELD))
 		.map(
 			(name) =>
-				`${name} is a config vitest finds by itself, which this rule doesn't hold: ${TWICE}`,
+				`${name} is a config vitest can find by itself, which this rule doesn't hold: ${TWICE}`,
 		);
+
+/** The text of `file` under the package's top, or nothing where it is gone. */
+function textOf(file: string): string | undefined {
+	try {
+		return readFileSync(join(TOP, file), "utf8");
+	} catch {
+		return undefined;
+	}
+}
+
+/** The names in `folder` under the package's top, or none where it is gone. */
+function namesIn(folder: string): string[] {
+	try {
+		return readdirSync(join(TOP, folder));
+	} catch {
+		return [];
+	}
+}
 
 /** A package.json whose scripts are the held ones and `scripts`. */
 function scripted(scripts: Record<string, string>): string {
@@ -281,47 +255,37 @@ function scripted(scripts: Record<string, string>): string {
 	});
 }
 
-/** What vitest.config.ts is held to. */
-const CONFIG_HELD = LANES["vitest.config.ts"] ?? [];
-
-/**
- * A vitest.config.ts of the held lines alone: what each name the
- * lanes read is given, then the lines that set a watched name. The
- * cases change this and never the package's own config, so a change
- * to that file's other lines fails none of them.
- */
-const CONFIG = [
-	...READ.flatMap((read) => [
-		read.opens,
-		...read.keeps,
-		...(read.closes === undefined ? [] : [read.closes]),
-	]),
-	...CONFIG_HELD,
+/** A config of the two growing lists and a lane, for the cases to change. */
+const SMALL = [
+	'import { join } from "node:path";',
+	"export const RERUN_EVERYTHING = [",
+	'\t"package.json",',
+	"].map((file) => join(import.meta.dirname, file));",
+	"// The tests that start a process.",
+	"const PROCESS_TESTS = [",
+	'\t"tests/one.test.ts",',
+	`\t"${SUITES}/two.test.ts",`,
+	"];",
+	"export default { test: { include: PROCESS_TESTS, retry: 0 } };",
+	"",
 ].join("\n");
 
-/** What the rule finds in a vitest.config.ts's `text`, as one text. */
-const finds = (text: string): string =>
-	[
-		...rerouted("vitest.config.ts", text, CONFIG_HELD),
-		...READ.flatMap((read) => regiven(text, read)),
-	].join("\n");
+/** The one digest SMALL is held by. */
+const SMALL_HELD = [digest(outside(SMALL, GROWS))];
 
-/** CONFIG with its line `old` written as `now`: `old` must be in it. */
+/** SMALL with `old` written as `now`: `old` must be in it. */
 function changed(old: string, now: string): string {
-	expect(CONFIG, `the held config has no line ${old}`).toContain(old);
-	return CONFIG.replace(old, now);
+	expect(SMALL, `the small config has no ${old}`).toContain(old);
+	return SMALL.replace(old, now);
 }
 
-/** CONFIG with `line` after its last. */
-const withLine = (line: string): string => `${CONFIG}\n${line}`;
-
-/** CONFIG with `line` put in the list `opens` opens. */
-const listing = (opens: string, line: string): string =>
-	changed(opens, `${opens}\n${line}`);
+/** What the rule finds in a vitest.config.ts of `text` held as SMALL is. */
+const finds = (text: string): string =>
+	moved(CONFIG, text, SMALL_HELD).join("\n");
 
 describe("the checks stay whole", () => {
 	it("has each name a gate runs run its own check", () => {
-		const found = emptied(readFileSync(join(TOP, "package.json"), "utf8"));
+		const found = emptied(textOf("package.json") ?? "{}");
 
 		expect(
 			found,
@@ -330,46 +294,42 @@ describe("the checks stay whole", () => {
 		).toEqual([]);
 	});
 
-	it.each(Object.entries(LANES))(
-		"holds every line of %s that decides which tests run",
-		(file, held) => {
-			const text = readFileSync(join(TOP, file), "utf8");
-			const found = [
-				...rerouted(file, text, held),
-				...(file === "vitest.config.ts"
-					? READ.flatMap((read) => regiven(text, read))
-					: []),
-			];
+	it.each(Object.entries(HELD))(
+		"holds %s whole, which decides what a lane runs",
+		(file, allowed) => {
+			const found = moved(file, textOf(file), allowed);
 
-			expect(
-				found,
-				`${file} changes which tests run, or whether a failure counts. ` +
-					`Put each line back; where one must change, ${TWICE}:\n${found.join("\n")}`,
-			).toEqual([]);
+			expect(found, found.join("\n")).toEqual([]);
 		},
 	);
 
-	it("finds no further config at the package's top for vitest to read", () => {
-		const found = strays(readdirSync(TOP));
+	it("names every whole-host suite in the process lane", () => {
+		const found = unnamed(textOf(CONFIG) ?? "", namesIn(SUITES));
 
 		expect(found, found.join("\n")).toEqual([]);
 	});
 
-	it("lets through a script, a process test, a trigger and a setting it doesn't watch", () => {
+	it("finds no further config at the package's top for vitest to read", () => {
+		const found = strays(namesIn("."));
+
+		expect(found, found.join("\n")).toEqual([]);
+	});
+
+	it("lets through a script it doesn't hold and an entry added to a list that may grow", () => {
 		expect(emptied(scripted({ "test:more": "vitest run more" }))).toEqual([]);
-		expect(finds(CONFIG)).toBe("");
+		expect(finds(SMALL)).toBe("");
 		expect(
-			finds(listing("const PROCESS_TESTS = [", '"tests/more.test.ts",')),
+			finds(changed('\t"package.json",', '\t"package.json",\n\t"more/**",')),
 		).toBe("");
 		expect(
-			finds(listing("export const RERUN_EVERYTHING = [", '"more.json",')),
+			finds(
+				changed(
+					'\t"tests/one.test.ts",',
+					'\t"tests/more.test.ts",\n\t"tests/one.test.ts",',
+				),
+			),
 		).toBe("");
-		expect(finds(withLine("testTimeout: 9000,"))).toBe("");
-		expect(finds(withLine("// retry: 3,"))).toBe("");
-		expect(finds(withLine(" * retry: 3, as a comment says it"))).toBe("");
-		expect(strays(["vitest.config.ts", "vitest.browser.config.ts"])).toEqual(
-			[],
-		);
+		expect(strays([CONFIG, "vitest.browser.config.ts"])).toEqual([]);
 	});
 
 	it("finds a name that runs something else, or beside something", () => {
@@ -387,67 +347,95 @@ describe("the checks stay whole", () => {
 		}
 	});
 
-	it("finds a lane that runs fewer tests, or asks a failed one again", () => {
-		expect(
-			finds(
-				changed(
-					'exclude: [...PROCESS_TESTS, "tests/core/browser/**"],',
-					"exclude: [\n...PROCESS_TESTS,\n" +
-						'"tests/core/browser/**",\n"tests/slow/**",\n],',
-				),
+	// Each is a way a lane came to run fewer tests, or to count a
+	// failure for less, that left the lines a reader would look at as
+	// they were.
+	it.each([
+		["a failed case asked again", changed("retry: 0", "retry: 3")],
+		[
+			"a list cut short where it closes",
+			changed('two.test.ts",\n];', 'two.test.ts",\n].slice(0, 1);'),
+		],
+		[
+			"a list emptied after it is given",
+			changed("export default", "PROCESS_TESTS.length = 0;\nexport default"),
+		],
+		[
+			"a pattern among the process lane's tests",
+			changed(
+				'\t"tests/one.test.ts",',
+				'\t"tests/**",\n\t"tests/one.test.ts",',
 			),
-		).toContain("vitest.config.ts sets `exclude: [`");
-		for (const line of [
-			"retry: 3,",
-			"passWithNoTests: true,",
-			'"bail": 1,',
-			'testNamePattern: "only this",',
-			"test: { dir: 'tests/lib' },",
-		]) {
-			expect(finds(withLine(line))).toContain(
-				`vitest.config.ts sets \`${line}\`, which this rule doesn't hold`,
-			);
-		}
-		expect(finds(changed('name: "process",', ""))).toContain(
-			'vitest.config.ts no longer sets `name: "process",`',
-		);
-		expect(finds(withLine("/* a comment */ retry: 3,"))).toContain(
-			"sets `/* a comment */ retry: 3,`",
-		);
-		expect(finds(withLine("include: PROCESS_TESTS,"))).toContain(
-			"another number of times, or in another order",
+		],
+		[
+			"a line among a list's entries that is no entry",
+			changed('\t"package.json",', '\t"package.json",\n\t...[],'),
+		],
+		[
+			"the environment written before the lanes read it",
+			`process.env.PI_HOST_ASKS_TWICE = "1";\n${SMALL}`,
+		],
+		[
+			"what the config is given wrapped in something else",
+			changed("export default {", "export default only({").replace(
+				"} };",
+				"} });",
+			),
+		],
+		["a comment, which this reads as any line", changed("// The", "// Some")],
+	])("finds %s", (_, text) => {
+		expect(finds(text)).toContain(
+			`${CONFIG} is not as this rule holds it: every line of it counts ` +
+				"but for an entry added to a list that may grow.",
 		);
 	});
 
-	it("finds a list or a count the lanes read given another way", () => {
-		expect(finds(changed('=== "1" ? 1 : 0;', '=== "1" ? 5 : 0;'))).toContain(
-			"HOST_CASE_RETRIES is no longer given by",
-		);
-		expect(finds(withLine("HOST_CASE_RETRIES = 5;"))).toContain(
-			"HOST_CASE_RETRIES is given 2 times",
-		);
-		expect(finds(withLine("HOST_CASE_RETRIES += 5;"))).toContain(
-			"HOST_CASE_RETRIES is given 2 times",
-		);
-		expect(finds(changed('"pnpm-lock.yaml",\n', ""))).toContain(
-			'RERUN_EVERYTHING no longer holds `"pnpm-lock.yaml",`',
-		);
-		expect(
-			finds(
-				changed(
-					"const PROCESS_TESTS = [\n];",
-					"const PROCESS_TESTS = [\n].slice(0, 1);",
-				),
-			),
-		).toContain("PROCESS_TESTS's list no longer ends `];`");
+	it("says the digest that allows a held file's change, and takes it", () => {
+		const text = changed("retry: 0", "retry: 1");
+		const now = digest(outside(text, GROWS));
+
+		expect(finds(text)).toContain(`by adding "${now}" to HELD`);
+		expect(moved(CONFIG, text, [...SMALL_HELD, now])).toEqual([]);
+		expect(moved(CONFIG, SMALL, [...SMALL_HELD, now])).toEqual([]);
 	});
 
-	it("finds a config vitest would read in the held one's place", () => {
+	it("finds a held file gone, or changed where no list may grow", () => {
+		expect(moved(CONFIG, undefined, SMALL_HELD).join()).toContain(
+			`${CONFIG} is gone, and this rule holds it`,
+		);
+		const plugin = "tests/setup/scripts-as-text.ts";
+		const held = [digest(SMALL)];
+		expect(moved(plugin, SMALL, held)).toEqual([]);
+		expect(
+			moved(
+				plugin,
+				changed('\t"tests/one.test.ts",', '\t"tests/more.test.ts",'),
+				held,
+			).join(),
+		).toContain(
+			`${plugin} is not as this rule holds it: every line of it counts.`,
+		);
+	});
+
+	it("finds a whole-host suite the process lane names no longer", () => {
+		expect(unnamed(SMALL, ["two.test.ts", "README.md", "support"])).toEqual([]);
+		expect(unnamed(SMALL, ["two.test.ts", "three.test.ts"])).toEqual([
+			`${SUITES}/three.test.ts is not named in PROCESS_TESTS, ` +
+				"so `pnpm test:host` runs it no longer",
+		]);
+		expect(
+			unnamed(changed(`\t"${SUITES}/two`, `\t// "${SUITES}/two`), [
+				"two.test.ts",
+			]),
+		).toHaveLength(1);
+	});
+
+	it("finds a config vitest can find by itself beside the held ones", () => {
 		expect(
 			strays(["vitest.config.mts", "vite.config.js", "vitest.workspace.ts"]),
 		).toHaveLength(3);
 		expect(strays(["vitest.config.mjs"])).toEqual([
-			"vitest.config.mjs is a config vitest finds by itself, " +
+			"vitest.config.mjs is a config vitest can find by itself, " +
 				`which this rule doesn't hold: ${TWICE}`,
 		]);
 		expect(strays(["vitest.config.ts.orig", "vitest-notes.md"])).toEqual([]);

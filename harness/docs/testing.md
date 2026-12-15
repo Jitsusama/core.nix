@@ -265,18 +265,24 @@ check, of which the gate runs the head's own copy.
 A second rule with no list holds the other checks whole
 (`tests/package/code/the-checks-stay-whole.test.ts`): the script each
 name the gates run runs (`pnpm lint`, `knip`, `load-check` and
-`test:host`), with none set to run before or after it, and every line
-of `vitest.config.ts` and `vitest.browser.config.ts` that sets which
-files a lane runs, which lanes there are or whether a failure counts.
-So a head can name one more test for the process lane or one more
-file whose change reruns every test, and can't have a name run
-something else, leave tests out of a lane, have a failed case asked
-again, or add a config vitest would read in the held one's place. A
-held line changes in two changes, as a setting of the type check
-does. Its header says what it leaves free: a setting written under a
-computed name, the tests the process lane names, a test moved to the
-browser lane, which no gate runs, knip's own config, and the script
-that runs vitest, of which the gate runs the head's own copy.
+`test:host`), with none set to run before or after it, and the files
+that decide which files a lane runs, which lanes there are and
+whether a failure counts: `vitest.config.ts`,
+`vitest.browser.config.ts` and `tests/setup/scripts-as-text.ts`, the
+plugin both load. Each is held whole, by a digest of its text, since
+a line that matters can be undone from anywhere in its file. So a
+head can name one more test for the process lane or one more file
+whose change reruns every test, which change no digest, and can't
+have a name run something else, leave tests out of a lane, have a
+failed case asked again, take a whole-host suite out of the process
+lane, or add a config vitest would find by itself. A held file
+changes in two changes: the first adds its new digest to the rule,
+which the refusal names, and the second changes the file, a comment
+in it too. Its header says what it leaves free: a test newly named
+for the process lane, a retry a test asks for itself, a test moved to
+the browser lane, which no gate runs, the files the held scripts
+start, knip's own config, and the script that runs vitest, of which
+the gate runs the head's own copy.
 Biome's config is held the same way, since Biome judges a head by the
 head's own `biome.jsonc`
 (`tests/package/code/lint-rules-stay-on.test.ts`): the preset that

@@ -1,7 +1,7 @@
 /**
  * What merge-gate.sh judges a change against, as its tests land it on a
  * main: a Biome config, the package.json pinning Biome, vitest's two
- * configs, and the
+ * configs and the plugin they load, and the
  * package's count rules with one script waiting on its suppression, so
  * only a change's own files are judged; this checkout's Biome and
  * vitest, linked where the gate looks for a package's installed tools;
@@ -142,14 +142,27 @@ const HELD_CHECKS = ["typecheck", "lint", "knip", "load-check", "test:host"];
 /** The checks the rules hold by name, as this harness's scripts run them. */
 const CHECKS = checksOf(readFileSync(join(ROOT, "package.json"), "utf8"));
 /** vitest's config as this harness holds it, whole. */
-export const VITEST_CONFIG = readFileSync(
-	join(ROOT, "vitest.config.ts"),
-	"utf8",
-);
-/** The line of it that says how often a failed case is asked again. */
+const VITEST_CONFIG = readFileSync(join(ROOT, "vitest.config.ts"), "utf8");
+/** The other files the checks' rule holds whole, as this harness has them. */
+const HELD_WHOLE = [
+	"vitest.browser.config.ts",
+	"tests/setup/scripts-as-text.ts",
+];
+/** The line of the config that says how often a failed case is asked again. */
 export const RETRY = "retry: HOST_CASE_RETRIES,";
 /** A line of it that names a test of the process lane. */
 export const PROCESS_TEST = '\t"tests/host/fenced/fence-stage.test.ts",\n';
+
+/**
+ * vitest's config with its `old` written as `now`. Throws where the
+ * config holds no `old`, so a case never passes on a config it left
+ * as it was.
+ */
+export function vitestConfig(old: string, now: string): string {
+	if (!VITEST_CONFIG.includes(old))
+		throw new Error(`vitest.config.ts no longer holds ${old}`);
+	return VITEST_CONFIG.replace(old, now);
+}
 
 /** The Biome version a package.json pins. */
 function biomePin(text: string): string {
@@ -204,9 +217,8 @@ export function judgedOnMain(): Record<string, string> {
 		"package.json": packageJson(PINNED),
 		"tsconfig.json": TSCONFIG,
 		"vitest.config.ts": VITEST_CONFIG,
-		"vitest.browser.config.ts": readFileSync(
-			join(ROOT, "vitest.browser.config.ts"),
-			"utf8",
+		...Object.fromEntries(
+			HELD_WHOLE.map((file) => [file, readFileSync(join(ROOT, file), "utf8")]),
 		),
 		".gitignore": "node_modules\n",
 		[LONG_LIST]: "# Nothing waits.\n",

@@ -72,7 +72,7 @@ import {
 	TIGHTER_CONFIG,
 	TSCONFIG,
 	tooled,
-	VITEST_CONFIG,
+	vitestConfig,
 } from "./support/merge-gate-fixture.ts";
 // Imported only to be named, so `--changed` runs this file when a script
 // it runs changes alone: merge-gate.sh, from its path below, and the
@@ -2672,7 +2672,8 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	// since it is the one the settings will never drop.
 	// A check the gates run by name passes whatever the name runs, and
 	// vitest whatever its lanes take in, so the rule beside it holds
-	// those: the last two show the gate runs that one too.
+	// those: the last three show the gate runs that one too, and runs
+	// main's copy of it, whatever the head made of its own.
 	it.each([
 		[
 			"turns a flag of the type check off",
@@ -2692,12 +2693,21 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		[
 			"has a failed test asked again",
 			{
-				"vitest.config.ts": VITEST_CONFIG.replace(
+				"vitest.config.ts": vitestConfig(
 					RETRY,
 					"retry: HOST_CASE_RETRIES + 2,",
 				),
 			},
-			"vitest.config.ts sets `retry: HOST_CASE_RETRIES + 2,`",
+			"vitest.config.ts is not as this rule holds it",
+		],
+		[
+			"empties a check and rewrites the rule to allow it",
+			{
+				"package.json": packageJson(PINNED, { "load-check": "true" }),
+				[`${CODE_RULES}/the-checks-stay-whole.test.ts`]:
+					'import { it } from "vitest";\n\nit("passes", () => {});\n',
+			},
+			"scripts.load-check is no longer node ",
 		],
 	])("refuses a change that %s", async (_, files, named) => {
 		const checkout = await harness();
@@ -2754,11 +2764,8 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	// gate's rules let it by.
 	it("lets a change by its rules that names one more test for the process lane", async () => {
 		const checkout = await harness();
-		expect(VITEST_CONFIG, "the config names this test no longer").toContain(
-			PROCESS_TEST,
-		);
 		const sha = await change(checkout, {
-			"vitest.config.ts": VITEST_CONFIG.replace(
+			"vitest.config.ts": vitestConfig(
 				PROCESS_TEST,
 				`${PROCESS_TEST}\t"tests/host/fenced/one-more.test.ts",\n`,
 			),
