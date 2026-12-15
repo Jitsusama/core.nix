@@ -46,8 +46,11 @@ const SPAN: Duration = Duration::from_secs(60);
 /// counts as written in one character: one sent as a base and a
 /// mark apart is refused, since a mark alone is no letter.
 pub(super) fn sayable(words: &str) -> bool {
-    let _ = (words, LONGEST, MARKS, FILLERS);
-    true
+    let letter = |c: char| c.is_alphanumeric() && !FILLERS.contains(c);
+    let taken = |c: char| letter(c) || c == ' ' || c.is_ascii_punctuation() || MARKS.contains(c);
+    let spaced = words.starts_with(' ') || words.ends_with(' ');
+    let long = words.chars().count();
+    (1..=LONGEST).contains(&long) && !spaced && words.chars().all(taken)
 }
 
 /// When the window took each of its last lines, so that it takes
@@ -61,8 +64,15 @@ impl Rate {
     /// [`SPAN`] ago, and a line turned away is not counted.
     pub(super) fn room(&self, now: Instant) -> bool {
         // A count is whole whatever thread died holding it.
-        let taken = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let _ = (taken, now, LINES, SPAN);
+        let mut taken = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let aged = |at: &Instant| now.saturating_duration_since(*at) >= SPAN;
+        while taken.front().is_some_and(aged) {
+            taken.pop_front();
+        }
+        if taken.len() >= LINES {
+            return false;
+        }
+        taken.push_back(now);
         true
     }
 }
