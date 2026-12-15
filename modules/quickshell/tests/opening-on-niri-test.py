@@ -58,6 +58,10 @@ SPOTS_MADE = (*SPOTS_MADE_SHUT, "spots begun after frames", "spots made after fr
 # fails it.
 REOPENINGS_TRIED = 3
 
+# What the shell says as it hears the clock turn a minute (launcher/Now.qml's minuteTurned):
+# heard while Now's rows are wanted, the time and the date are placed anew, which makes rows.
+MINUTE_TURNED = "the clock turned a minute"
+
 # How often the shell's log is read for its closing, between a closing and its reopening.
 CLOSING_READ = 0.005
 
@@ -860,6 +864,30 @@ def test_no_source_follows_a_viewers_command_line(shell: Shell) -> None:
     assert ", over swayimg" in took[-1], f"the opening's line didn't name its viewer: {took[-1]}"
 
 
+def line_over_the_open_launcher(shell: Shell) -> tuple[int, dict[str, int], Json, bool]:
+    """Say a viewer's line over the launcher opened from what it kept, and give what it did.
+
+    Given are the searches made, the rows each source made, what the sources follow after, and
+    whether the shell heard the clock turn a minute meanwhile. The line is said once the
+    opening's sources have all woken, as the case that reads this says why.
+    """
+    nth = opened_from_kept(shell)["nth"]
+
+    def woken(_: Json) -> bool:
+        return any("slices" in each for each in openings(shell) if each.get("nth") == nth)
+
+    shell.launcher_until(woken)
+    began = shell.mark()
+    searched = launcher_on_niri.searched(shell)
+    before = json.loads(shell.as_account(shell.ipc("made")))["rows"]
+    told("command-line swayimg 1 picture.png")
+    shell.launcher_until(lambda shown: (shown.get("command") or {}).get("over") == ["picture.png"])
+    searches = launcher_on_niri.searched(shell) - searched
+    made = made_past(shell, before)
+    following = json.loads(shell.as_account(shell.ipc("following")))
+    return searches, made, following, MINUTE_TURNED in shell.said_since(began)[0]
+
+
 def test_a_viewers_command_line_over_an_open_launcher_searches_nothing(shell: Shell) -> None:
     """A viewer's line said over an open launcher searches nothing and stops no source.
 
@@ -874,18 +902,19 @@ def test_a_viewers_command_line_over_an_open_launcher_searches_nothing(shell: Sh
     filled in: one still waking then made its rows as the opening's own work, which would be
     counted against the line, and a line that wrongly put them back to wait would be hidden
     by the waking that went on.
+
+    A try the shell heard the clock turn a minute in is closed and made again: the launcher
+    open, a turn rightly places the time and the date anew, which makes rows of Now's that are
+    none of the line's. Read by what the shell says it heard, since it may hear a turn late.
     """
-    nth = opened_from_kept(shell)["nth"]
-    shell.launcher_until(
-        lambda _: any("slices" in each for each in openings(shell) if each.get("nth") == nth)
-    )
-    searched = launcher_on_niri.searched(shell)
-    before = json.loads(shell.as_account(shell.ipc("made")))["rows"]
-    told("command-line swayimg 1 picture.png")
-    shell.launcher_until(lambda shown: (shown.get("command") or {}).get("over") == ["picture.png"])
-    searches = launcher_on_niri.searched(shell) - searched
-    made = made_past(shell, before)
-    following = json.loads(shell.as_account(shell.ipc("following")))
+    for _ in range(REOPENINGS_TRIED):
+        searches, made, following, turned = line_over_the_open_launcher(shell)
+        if not turned:
+            break
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_closed()
+    else:
+        pytest.fail(f"the clock turned a minute as each of {REOPENINGS_TRIED} tries was made")
     stopped = {"windows", "applications"} - set(following)
     assert not stopped, f"a viewer's line over an open launcher stopped {sorted(stopped)}"
     assert searches == 0, f"a viewer's line over an open launcher searched {searches} times"
@@ -4031,7 +4060,7 @@ def test_for_you_makes_only_the_rows_whose_source_changed(shell: Shell) -> None:
             began = time.time()
             heard_from = shell.mark()
             made_by_it = act()
-            turned = "the clock turned a minute" in shell.said_since(heard_from)[0]
+            turned = MINUTE_TURNED in shell.said_since(heard_from)[0]
             same = int((began - CLOCK_SLACK) // 60) == int((time.time() + CLOCK_SLACK) // 60)
             if same and not turned:
                 break
