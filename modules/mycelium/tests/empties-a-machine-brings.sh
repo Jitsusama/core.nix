@@ -35,6 +35,15 @@ brings() {
 	run --all
 }
 
+# The run's end counts the scratch that came with CAME sessions apart
+# from the UNSAID whose arrival's file said nothing of one, and says
+# how many paths STAYED on the machine left.
+counted() {
+	local stayed="and $3 stayed on kestrel"
+	local came="of their scratch: that of $1 came"
+	closes "$came, of $2 its arrival's file says nothing, $stayed" "$case"
+}
+
 # What came is said under the move, and what stayed is named with its
 # why: a move with paths that stayed is whole, and the next is asked.
 case="a scratch that came"
@@ -50,6 +59,9 @@ closes "of skiff's scratch, stayed on kestrel and not named: 2 more" "$case"
 closes "of tern's scratch its arrival's file says nothing" "$case"
 closes "moved 2, 2 read back whole by an arrival's file and 0 by the list alone; passed over 0" \
 	"$case"
+# The end counts apart what came and what no file said, and the paths
+# that stayed, since a reader of the end alone stops the machine left.
+counted 1 1 "4 paths"
 ordered "share Q-ONE carry Q-ONE share Q-TWO carry Q-TWO" "$case"
 
 # One file and one byte are said as one.
@@ -57,7 +69,8 @@ case="a scratch of one file"
 brings '{"laid": true, "files": 1, "bytes": 1}'
 ends 0 "$case"
 closes "of skiff's scratch 1 file, 1 byte came to osprey" "$case"
-never_says "stayed on kestrel" "$case"
+never_says "stayed on kestrel:" "$case"
+counted 1 1 "0 paths"
 
 # A scratch with nothing in it came, and is said so.
 case="a scratch of no file"
@@ -75,6 +88,7 @@ ends 0 "$case"
 closes "of skiff's scratch, stayed on kestrel: p16 (w)" "$case"
 never_says "p17 (w)" "$case"
 closes "of skiff's scratch, stayed on kestrel and not named: 5 more" "$case"
+counted 1 1 "21 paths"
 
 # A path and a why are a session's words: no control character of
 # theirs is said, and each is cut at 200 characters.
@@ -85,6 +99,7 @@ odd=$(jq -nc --arg long "$long" '{laid: true, files: 1, bytes: 2,
 brings "$odd"
 ends 0 "$case"
 closes "of skiff's scratch, stayed on kestrel: a [2Jb c (${long:0:200})" "$case"
+counted 1 1 "1 path"
 if grep -q $'\e' "$WORK/out"; then
 	fail "$case: a control character of the session's reached the run's lines"
 fi
@@ -101,6 +116,7 @@ closes "left: skiff (Q-ONE): on osprey, its scratch not laid there" "$case"
 closes "moved 0, 0 read back whole by an arrival's file and 0 by the list alone; passed over 0" \
 	"$case"
 never_says "moved skiff to osprey" "$case"
+never_says "of their scratch" "$case"
 ordered "share Q-ONE carry Q-ONE" "$case"
 
 # What doesn't read as a scratch is no word that it came: the run
