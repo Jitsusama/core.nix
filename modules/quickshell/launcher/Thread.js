@@ -164,16 +164,21 @@ function drawingApart(split) {
 // swap was heard (`shown`): from the frame's start to the end of its sync;
 // then its render and swap; then how long the GUI thread took to hear the
 // swap, which the frame never waited on. None where the frame had no sync
-// or wasn't the one it was numbered.
+// or wasn't the one it was numbered. A swap not kept yet, or kept later
+// than it was heard, was heard as it swapped: where the GUI thread renders,
+// the shell's handler hears the swap before its time is kept, and what
+// waits on a frame is told of it a turn later once that turn has no room
+// (Thrown.carriedWithin). Read then, the time kept since made the hearing
+// come before the swap, and a check's opening on a loaded machine said no
+// drawing apart (2026-12-15).
 function frameSplit(times, begun, shown) {
     if (!times.rendered || !times.synchronized) {
         return null;
     }
-    const swapped = times.swapped || shown;
-    const split = { syncing: Math.round(times.synchronized - begun),
-        rendering: Math.round(swapped - times.synchronized),
+    const swapped = times.swapped > 0 && times.swapped < shown ? times.swapped : shown;
+    const syncing = Math.round(times.synchronized - begun);
+    return syncing < 0 ? null : { syncing, rendering: Math.round(swapped - times.synchronized),
         heard: Math.round(shown - swapped) };
-    return split.syncing >= 0 && split.heard >= 0 ? split : null;
 }
 
 // Whether an opening's drawing is the frame it's told of as it's sized,
