@@ -376,6 +376,15 @@ mod tests {
             let after = heard(&mut modes, &put, at(520));
             assert_eq!(after, puts, "{said}: after {way} and then j");
         }
+        // After `g`, a spent `i` is no object's key: the put past
+        // the half second is his.
+        let (mut modes, took) = shown();
+        let at = |after| took + Duration::from_millis(after);
+        heard(&mut modes, &letter('g'), at(470));
+        heard(&mut modes, &letter('i'), at(480));
+        assert_eq!(noted(&modes), ["g i once more", WHY], "g i was spent");
+        let after = heard(&mut modes, &letter('p'), at(520));
+        assert_eq!(after, puts, "p after g i");
         // No other key waits on it: `i` pressed anew types.
         let (mut modes, took) = shown();
         let at = |after| took + Duration::from_millis(after);
