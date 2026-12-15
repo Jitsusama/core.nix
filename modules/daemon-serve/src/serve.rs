@@ -429,7 +429,7 @@ fn serve(shared: &Arc<Shared>, stream: UnixStream, connection: u64) {
     let peer = Arc::new(Peer::of(connection, &hangup));
     // With no thread to write its lines it is hung up on, as it's left.
     if shared.started("writer", writes).is_err() {
-        return shared.say_threadless(&peer);
+        return shared.threadless(&peer, Instant::now());
     }
     // How the sources stood as this connection's hello said them, so a
     // watch it asks for after is told once they've moved since, when no
@@ -579,7 +579,7 @@ fn apart(
     // With no thread to answer on, its caller would wait on an answer
     // that never comes: it is hung up on instead, and told so by that.
     if shared.started("slow ask", answers).is_err() {
-        shared.say_threadless(peer);
+        shared.threadless(peer, Instant::now());
         let _ = stream.shutdown(Shutdown::Both);
     }
 }

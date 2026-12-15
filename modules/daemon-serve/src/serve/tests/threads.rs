@@ -5,6 +5,7 @@
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use super::hang_up::Peer;
 use super::hang_ups::hearing;
 use super::*;
 
@@ -74,6 +75,30 @@ fn a_caller_no_thread_could_be_had_for_is_hung_up_on_and_the_next_is_answered() 
             "the next caller, after no {refused} thread: {hello}"
         );
     }
+}
+
+#[test]
+fn callers_no_thread_could_be_had_for_are_said_once_a_minute_and_then_how_many_went_unsaid() {
+    // An account at its limit of threads refuses each caller that asks
+    // again, ten a second: a line for each would fill a journal.
+    let shared = Shared::new(ROWS, Box::new(|_| None));
+    let said = hearing(&shared);
+    let began = Instant::now();
+    for (connection, second) in [(1, 0), (2, 1), (3, 59)] {
+        let after = began + Duration::from_secs(second);
+        shared.threadless(&Peer::by(connection, None), after);
+    }
+    let first = in_time(&said).unwrap_or_default();
+    let wanted = "agents: hung up on connection 1 (an unknown process), \
+        for which no thread could be had";
+    assert_eq!(first, wanted, "the first that was refused a thread");
+    let minute = began + Duration::from_secs(60);
+    shared.threadless(&Peer::by(4, None), minute);
+    let next = in_time(&said).unwrap_or_default();
+    let wanted = "agents: hung up on connection 4 (an unknown process), \
+        for which no thread could be had; 2 more like it went unsaid since the last";
+    assert_eq!(next, wanted, "the one said a minute on");
+    assert_eq!(said.try_recv().ok(), None, "more was said");
 }
 
 #[test]

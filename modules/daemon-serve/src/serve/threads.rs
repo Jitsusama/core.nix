@@ -7,6 +7,7 @@
 
 use std::os::unix::net::UnixListener;
 use std::sync::Arc;
+use std::time::Instant;
 
 use super::hang_up::{Peer, pid_of};
 use super::{ACCEPT_BACKOFF, Shared, serve};
@@ -34,6 +35,12 @@ impl Shared {
                 .spawn(work)
                 .map(drop),
         }
+    }
+
+    /// Says, as things stand at `now`, that `peer` was hung up on since
+    /// the system refused a thread it needed.
+    pub(super) fn threadless(&self, peer: &Peer, _now: Instant) {
+        self.say_threadless(peer);
     }
 
     /// Begins each thread through `start` from then on, as a case that
@@ -69,7 +76,7 @@ pub fn accept(shared: Arc<Shared>, listener: UnixListener) {
             let serving = Arc::clone(&shared);
             let serves = move || serve(&serving, stream, connection);
             if shared.started("connection", serves).is_err() {
-                shared.say_threadless(&Peer::by(connection, asked));
+                shared.threadless(&Peer::by(connection, asked), Instant::now());
                 std::thread::sleep(ACCEPT_BACKOFF);
             }
         }
