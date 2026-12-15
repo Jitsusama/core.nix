@@ -135,7 +135,10 @@ fn a_done_change_is_served_as_its_row_drew_it_until_a_later_round_reads_it() {
     served.network(&golden());
     let heat = format!("row:home:{THERMOSTAT}:heat");
     let drawn = row_of(&served_now(&served), &format!("{heat}:21.5"))["acts"][0]["becomes"].clone();
-    served.mended(THERMOSTAT, Mend::Thermostat(heat_set(21.5, READ_AT + 10)));
+    served.mended(
+        THERMOSTAT,
+        Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
+    );
     let mended = row_of(&served_now(&served), &heat);
     assert_eq!(
         (&mended["key"], &mended["side"]),
@@ -163,6 +166,63 @@ fn a_done_change_is_served_as_its_row_drew_it_until_a_later_round_reads_it() {
     );
     let held = served.held.lock().unwrap_or_else(PoisonError::into_inner);
     assert!(held.set.is_empty(), "the change was kept past a later read");
+}
+
+#[test]
+fn a_kept_change_holds_its_second_says_a_silent_round_and_ends_with_its_pairing() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden());
+    let heat = format!("row:home:{THERMOSTAT}:heat");
+    let drawn = row_of(&served_now(&served), &format!("{heat}:21.5"))["acts"][0]["becomes"].clone();
+    served.mended(
+        THERMOSTAT,
+        Mend::Thermostat(Box::new(heat_set(21.5, READ_AT))),
+    );
+    served.network(&golden());
+    assert_eq!(
+        row_of(&served_now(&served), &heat)["side"],
+        drawn["side"],
+        "a round stamped in the change's own second served the old heat"
+    );
+    let mut silent = golden();
+    for device in &mut silent.devices {
+        if let Some(said) = device.thermostat.as_mut() {
+            said.answering = false;
+        }
+    }
+    served.network(&silent);
+    let kept = served
+        .house()
+        .and_then(|now| {
+            now.devices
+                .into_iter()
+                .find(|device| device.id == THERMOSTAT)
+        })
+        .and_then(|device| device.thermostat)
+        .map(|said| (said.answering, said.target_c));
+    assert_eq!(
+        kept,
+        Some((false, Some(21.5))),
+        "a round that couldn't reach the thermostat wasn't said, or lost the change"
+    );
+    let mut forgotten = golden();
+    for device in &mut forgotten.devices {
+        device.thermostat = None;
+    }
+    served.network(&forgotten);
+    let held = served.held.lock().unwrap_or_else(PoisonError::into_inner);
+    assert!(
+        held.set.is_empty(),
+        "a change was kept for a thermostat no longer paired"
+    );
+    let house = held.house.as_ref().expect("a round was served");
+    assert!(
+        house
+            .devices
+            .iter()
+            .all(|device| device.thermostat.is_none()),
+        "a thermostat no longer paired was put back"
+    );
 }
 
 #[test]

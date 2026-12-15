@@ -572,3 +572,96 @@ describe("arriving beside a twin that lacks what a tree needs", () => {
 		});
 	});
 });
+
+/** The branch `tree`'s view of origin names as origin's trunk, or "" for none. */
+async function trunkViewed(tree: string): Promise<string> {
+	const read = await exec("git", [
+		"-C",
+		tree,
+		"symbolic-ref",
+		"-q",
+		"refs/remotes/origin/HEAD",
+	]);
+	return read.stdout.trim();
+}
+
+// A tree with no word of origin's trunk names what it needs by walking
+// its commits, where one with it names them by the trunk: so a tree
+// that arrives without the word is slow to carry on.
+describe("arriving beside a twin, as to origin's trunk", () => {
+	const WORD = "refs/remotes/origin/HEAD";
+
+	it("names the trunk origin says, though the twin names none", async () => {
+		const home = folder(made, "arriving");
+		const { from } = await needingOrigin(home);
+		await git(join(home, "src", "twin"), "symbolic-ref", "-d", WORD);
+
+		const { whole } = await arriveAt(home, from);
+
+		expect(whole, "it arrived whole").toBe(true);
+		expect(await trunkViewed(join(home, "src", "app"))).toBe(
+			"refs/remotes/origin/main",
+		);
+	});
+
+	it("names the trunk origin says over one the twin names", async () => {
+		const home = folder(made, "arriving");
+		const { from } = await needingOrigin(home);
+		const twin = join(home, "src", "twin");
+		// Origin's trunk moved to topic since the twin was cloned.
+		const origin = await git(twin, "remote", "get-url", "origin");
+		await git(origin, "symbolic-ref", "HEAD", "refs/heads/topic");
+		await git(twin, "fetch", "-q", "origin", "topic:refs/remotes/origin/topic");
+
+		const { whole } = await arriveAt(home, from);
+
+		expect(whole, "it arrived whole").toBe(true);
+		expect(
+			await trunkViewed(twin),
+			"the twin still names main, which origin has too",
+		).toBe("refs/remotes/origin/main");
+		expect(await trunkViewed(join(home, "src", "app"))).toBe(
+			"refs/remotes/origin/topic",
+		);
+	});
+
+	it("names no trunk where the tree holds no view of origin's", async () => {
+		const home = folder(made, "arriving");
+		const { from } = await needingOrigin(home);
+		const twin = join(home, "src", "twin");
+		// The twin views origin's topic alone, so the tree does too.
+		await git(twin, "fetch", "-q", "origin", "topic:refs/remotes/origin/topic");
+		await git(twin, "symbolic-ref", "-d", WORD);
+		await git(twin, "update-ref", "-d", "refs/remotes/origin/main");
+
+		const { whole } = await arriveAt(home, from);
+
+		expect(whole, "it arrived whole").toBe(true);
+		const tree = join(home, "src", "app");
+		expect(
+			await git(tree, "for-each-ref", "--format=%(refname)", "refs/remotes/"),
+			"it views origin's topic and no main",
+		).toBe("refs/remotes/origin/topic");
+		expect(await trunkViewed(tree), "no word of a branch it lacks").toBe("");
+	});
+
+	it("asks no trunk of an origin that listed no branches", async () => {
+		const home = folder(made, "arriving");
+		const { from } = await needingOrigin(home);
+		const asked: string[][] = [];
+		const unlisted: Exec = async (command, args) => {
+			if (!args.includes("ls-remote")) return exec(command, args);
+			asked.push(args.slice(args.indexOf("ls-remote")));
+			return { code: 128, stdout: "", stderr: "fatal: no answer" };
+		};
+
+		const { said } = await arriveThrough(home, from, unlisted);
+
+		expect(said[0]).toMatchObject({
+			unsure: expect.stringContaining("fatal: no answer"),
+		});
+		expect(asked, "its branches, once, and nothing more").toEqual([
+			["ls-remote", "--heads", "origin"],
+		]);
+	});
+});

@@ -242,6 +242,26 @@ impl Served {
 }
 
 impl Bound {
+    /// Has the record say, before any caller is heard, that the
+    /// window is opening the cell its portal was begun on, where
+    /// `named` is an address as a door takes one, in capitals as a
+    /// node says one: it shows nothing of that cell yet, and may
+    /// wait for it. A name of one plain word reads as an address
+    /// and is said so too; begun on any other, or on none, it
+    /// says none.
+    #[must_use]
+    pub fn begun_on(mut self, named: Option<&str>) -> Self {
+        if let Some(address) = named.filter(|named| door::names_a_cell(named)) {
+            let opening = Some(Cow::Owned(address.to_ascii_uppercase()));
+            let stood = Stood {
+                opening,
+                ..Stood::default()
+            };
+            self.served.tell(&stood);
+        }
+        self
+    }
+
     /// Hears callers from here on, and takes a show among what
     /// they ask: each cell asked for there by his own press is
     /// said to `tell`, which is the window's to answer as it
@@ -350,6 +370,12 @@ impl Served {
 
 impl Drop for Served {
     fn drop(&mut self) {
+        // What it held back is counted by the next line of its kind,
+        // which a window that ends never says: it says how many.
+        let unsaid = self.pace.unsaid();
+        if unsaid > 0 {
+            self.journal.unsaid(unsaid);
+        }
         // What answers a caller it already heard outlives the
         // window by as long as the process takes to end: it holds
         // no record from here, and each watch is sent so. A watch

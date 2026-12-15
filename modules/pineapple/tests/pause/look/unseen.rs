@@ -6,20 +6,28 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pineapple::pause::Plan;
 use pineapple::pause::carry::{AGAIN_MOST_MS, Looking, WAITS};
+use pineapple::pause::{Plan, one_line};
 
 use super::super::again::C1;
 use super::super::carry::{heard, keep};
 use super::super::{Machine, machine, plan, scratch};
 use super::C2;
-use super::{look, look_under};
+use super::{look, look_under, room_failed};
 
-/// The line told of `why`, the `nth` of its path within the hour.
+/// The line told of `why`, the `nth` of its path within the hour, as
+/// the journal keeps it: under a scratch folder with a long enough
+/// path a line loses its middle, as any does past the most a line
+/// keeps of one path's words, and no case here turns on how long
+/// that path is: under such a folder a case compares what is left
+/// of a line. That each is said whole at a state folder of real
+/// length, and its words whole wherever the cases run, is held
+/// beside the lines (src/pause/carry/unseen/tests.rs).
 fn unseen(nth: usize, why: &str) -> String {
     format!(
         "<4>couldn't go by what is noted of the stops other machines were given, told again \
-         hourly while it stays so, line {nth} of at most 4 in the last hour for its path: {why}"
+         hourly while it stays so, line {nth} of at most 4 in the last hour for its path: {}",
+        one_line(why, "; ")
     )
 }
 
@@ -47,26 +55,48 @@ fn given(name: &str) -> (PathBuf, Looking, Machine, PathBuf) {
     (state, looking, here, note)
 }
 
-/// What a note at `note` that reads as none is said to leave undone.
-fn unread(note: &Path, follows: &str) -> String {
-    format!("{}: it reads as no note, so {follows}", note.display())
+/// What a note at `note` that reads as none for `why` is said to
+/// leave undone.
+fn unread(note: &Path, why: &str, follows: &str) -> String {
+    format!(
+        "{}: it reads as no note ({why}), so {follows}",
+        note.display()
+    )
 }
 
+/// Why a note torn off at its first brace reads as none.
+const TORN: &str = "no JSON";
+
+/// Why a note that is JSON and lists no machines reads as none.
+const NO_LIST: &str = "no list of machines";
+
 /// What a note that reads as none leaves undone of `what`, the resume
-/// of `C1` or its end, and both ways out of it.
+/// of its stop or its end, and both ways out of it.
 fn unowed(what: &str) -> String {
     format!(
-        "no machine noted in it is given {what} of {C1}; a note there that names each gives \
-         it, and taking the note away ends this line and gives none"
+        "no machine noted in it is given {what} of its stop: taking the note away ends \
+         this line and gives none, and a note there gives it, naming each as \
+         {{\"machines\": [{{\"machine\": \"NAME\", \"realm\": \"REALM\" or null}}]}}"
     )
 }
 
 /// What a note that reads as none leaves of `C1` where it stands.
 fn afresh() -> String {
+    afresh_of(C1)
+}
+
+/// What a note that reads as none leaves of the stop kept under
+/// `name` where it stands.
+fn afresh_of(name: &str) -> String {
+    let pressed = if name == ALL {
+        ", as none its press holds is"
+    } else {
+        ""
+    };
     format!(
-        "the stop {C1} is owed afresh to each machine it goes to now, and one given it \
-         before that it goes to no longer is given no more of it; this line ends once \
-         the stop goes to a machine, or the note is taken away"
+        "its stop is owed afresh to each machine it goes to now, and one it goes to \
+         no longer is given no more of it; this line ends once a machine is noted for \
+         it{pressed}, or the note is taken away"
     )
 }
 
@@ -81,11 +111,12 @@ fn unreached(state: &Path) -> String {
     )
 }
 
-/// A note that names the Mac as lacking its stop.
-const LACKING: &str = r#"{"machines": [{"machine": "mac", "holds": null}], "sent": 1}"#;
+/// A note that names the Mac as one that may hold its stop or not.
+const MAY_HOLD: &str = r#"{"machines": [{"machine": "mac", "holds": null}], "sent": 1}"#;
 
-/// The way out of that line where the folder lists.
-const TAKEN_AWAY: &str = "; taking the notes away ends this line and gives none";
+/// The way out of that line where the folder lists, and its cost.
+const TAKEN_AWAY: &str = "; taking the notes away ends this line, and a machine in them \
+                          gets nothing until given the stop afresh";
 
 /// What a look may write under `state`: the note at `note` and the
 /// waits, each as it reads.
@@ -107,7 +138,7 @@ fn a_note_that_reads_as_none_is_told_hourly_while_its_stops_resume_goes_nowhere(
     fs::write(&note, "{").expect("the note torn");
     resume(&state);
     let asked = here.asked.len();
-    let why = unread(&note, &unowed("the resume"));
+    let why = unread(&note, TORN, &unowed("the resume"));
     let hour = AGAIN_MOST_MS;
     let told = [10, 11, 9 + hour, 10 + hour].map(|at| look(&mut looking, &state, at, &mut here));
     assert_eq!(
@@ -141,13 +172,36 @@ fn a_note_that_reads_as_none_is_told_while_its_stops_end_goes_nowhere() {
     fs::remove_file(state.join(format!("stops/{C1}.json"))).expect("kept here no longer");
     let asked = here.asked.len();
     let told = look(&mut looking, &state, 11, &mut here);
-    let why = unread(&note, &unowed("the end"));
+    let why = unread(&note, NO_LIST, &unowed("the end"));
     assert_eq!(
         (resumed, told, here.asked.len(), note.exists()),
         (1, vec![unseen(2, &why)], asked, true),
         "the end of a stop kept here no longer goes to no machine while its note reads \
          as none, which is said, as the second line of the note within the hour where \
          its resume was the first, and the note is left"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_note_that_reads_as_none_another_way_is_told_at_once_as_the_next_of_its_paths_lines() {
+    let (state, mut looking, mut here, note) = given("look-unseen-another-way");
+    resume(&state);
+    let told = [(10, "{"), (11, "[]"), (12, "[]")].map(|(at, kept)| {
+        fs::write(&note, kept).expect("a note that reads as none");
+        look(&mut looking, &state, at, &mut here)
+    });
+    let why = |why| unread(&note, why, &unowed("the resume"));
+    assert_eq!(
+        told,
+        [
+            vec![unseen(1, &why(TORN))],
+            vec![unseen(2, &why(NO_LIST))],
+            vec![]
+        ],
+        "the reason is part of the words a path's lines are rationed by: a note \
+         amiss another way is told at the next look, as the second of its path's \
+         four, and then held back as the same words within the hour"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -179,7 +233,7 @@ fn a_note_that_reads_as_none_under_a_stop_that_stands_is_told_as_the_stop_is_giv
         let kept = fs::read_to_string(&note).expect("a note is there");
         told.push((line, kept == torn));
     });
-    let why = unread(&note, &afresh());
+    let why = unread(&note, NO_LIST, &afresh());
     assert_eq!(
         told,
         [
@@ -198,12 +252,18 @@ fn a_note_that_reads_as_none_under_a_stop_that_stands_is_told_as_the_stop_is_giv
     let _ = fs::remove_dir_all(&state);
 }
 
+/// The id Joel's stop on everything goes by here.
+const ALL: &str = "stop-all-1";
+
+/// What a look asks of who runs sessions.
+const LISTING: &str = "mycelium sessions";
+
 /// What mycelium answers of who runs sessions where only this
 /// machine does.
 const ONLY_HERE: &str = r#"{"Ok":{"Sessions":[{"id":"a","machine":"here","state":"busy"}]}}"#;
 
 #[test]
-fn a_standing_stops_unread_note_is_told_hourly_until_the_stop_goes_to_a_machine() {
+fn a_standing_stops_unread_note_is_told_hourly_until_a_machine_is_noted_for_the_stop() {
     let (state, mut looking, mut here, note) = given("look-unseen-alone");
     fs::write(&note, "{").expect("the note torn");
     here.says.insert("sessions", vec![ONLY_HERE.to_owned()]);
@@ -211,7 +271,7 @@ fn a_standing_stops_unread_note_is_told_hourly_until_the_stop_goes_to_a_machine(
         machines: vec![],
         ..plan()
     };
-    let why = unread(&note, &afresh());
+    let why = unread(&note, TORN, &afresh());
     let hour = AGAIN_MOST_MS;
     let alone = [10, 10 + hour].map(|at| look_under(&lone, &mut looking, &state, at, &mut here));
     let left = fs::read_to_string(&note).expect("the note is there");
@@ -224,9 +284,10 @@ fn a_standing_stops_unread_note_is_told_hourly_until_the_stop_goes_to_a_machine(
             "{",
             [vec![format!("gave mac the stop {C1}")], vec![]]
         ),
-        "a stop that goes to no machine leaves its note as it reads, so its line comes \
-         back an hour on; once the stop goes to a machine its note is written anew, and \
-         an hour past the line last told nothing more is said of it"
+        "a stop this daemon has no machine to give a copy of leaves its note as it \
+         reads, so its line comes back an hour on; once a machine is listed to give \
+         one its note is written anew, and an hour past the line last told nothing \
+         more is said of it"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -288,12 +349,14 @@ fn a_note_held_in_mind_is_told_of_no_more_whatever_stands_in_its_files_place() {
     fs::create_dir(&note).expect("a folder where the note is kept");
     let told =
         [10, 10 + AGAIN_MOST_MS].map(|at| of_notes(look(&mut looking, &state, at, &mut here)));
+    let why = unread(&note, "not read: Is a directory (os error 21)", &afresh());
     assert_eq!(
         told,
-        [vec![unseen(1, &unread(&note, &afresh()))], vec![]],
-        "what is there in the note's place reads as none, which is said as the stop is \
-         given afresh; its note then takes no write and is held in mind, so an hour on \
-         nothing is said of it: the look goes by what is in mind"
+        [vec![unseen(1, &why)], vec![]],
+        "what is there in the note's place reads as none, which is said with the \
+         machine's own word of it as the stop is given afresh; its note then takes no \
+         write and is held in mind, so an hour on nothing is said of it: the look goes \
+         by what is in mind"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -309,15 +372,13 @@ fn a_note_that_names_what_reads_as_no_machine_is_gone_by_for_none_of_its_machine
     resume(&state);
     let asked = here.asked.len();
     let told = look(&mut looking, &state, 10, &mut here);
+    let why = unread(&note, "entry 2 names no machine", &unowed("the resume"));
     assert_eq!(
         (told, here.asked.len()),
-        (
-            vec![unseen(1, &unread(&note, &unowed("the resume")))],
-            asked
-        ),
+        (vec![unseen(1, &why)], asked),
         "one entry that names no machine has the whole note read as none, which is \
-         said: the Mac it names beside is asked nothing, and no machine is dropped \
-         unsaid"
+         said, with which entry it is: the Mac it names beside is asked nothing, and \
+         no machine is dropped unsaid"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -331,8 +392,8 @@ fn a_plan_that_names_no_mycelium_is_told_of_while_a_noted_machine_is_owed_someth
     let rows: [(&str, Becomes, bool); 6] = [
         ("held", |_, _| {}, false),
         (
-            "lacking",
-            |_, note| fs::write(note, LACKING).expect("noted as lacking the stop"),
+            "unsure",
+            |_, note| fs::write(note, MAY_HOLD).expect("noted as holding the stop or not"),
             true,
         ),
         ("resume", |state, _| resume(state), true),
@@ -349,8 +410,12 @@ fn a_plan_that_names_no_mycelium_is_told_of_while_a_noted_machine_is_owed_someth
         ),
     ];
     for (name, becomes, owed) in rows {
-        let (state, mut looking, mut here, note) = given(&format!("look-unseen-plan-{name}"));
+        let (state, _, mut here, note) = given(&format!("look-unseen-plan-{name}"));
         becomes(&state, &note);
+        // A daemon started since, taking up a wait kept before it.
+        room_failed(&state, 5);
+        let (mut looking, amiss) = Looking::kept(&state, 5);
+        assert_eq!(amiss, None, "{name}: the wait kept is read");
         let (asked, before) = (here.asked.len(), written(&state, &note));
         let told = look_under(&unreaching, &mut looking, &state, 10, &mut here);
         let why = format!("{}{TAKEN_AWAY}", unreached(&state));
@@ -362,10 +427,153 @@ fn a_plan_that_names_no_mycelium_is_told_of_while_a_noted_machine_is_owed_someth
              and not of each note, where a noted machine is owed the stop, a resume, an \
              end, or what a note that reads as none may name; and says nothing where \
              each holds the stop as it is kept, or nothing is noted. It asks no machine \
-             and leaves the note and the waits as they read"
+             and leaves the note, and a wait kept, as they read"
         );
         let _ = fs::remove_dir_all(&state);
     }
+}
+
+#[test]
+fn a_torn_note_told_of_under_no_mycelium_goes_ungiven_under_a_plan_that_names_one_too() {
+    let unreaching = Plan {
+        mycelium: None,
+        ..plan()
+    };
+    let (state, mut looking, mut here, note) = given("look-unseen-plan-torn-on");
+    fs::write(&note, "{").expect("the note torn");
+    resume(&state);
+    let asked = here.asked.len();
+    let of_folder = format!("{}{TAKEN_AWAY}", unreached(&state));
+    let unreached = look_under(&unreaching, &mut looking, &state, 10, &mut here);
+    // A daemon started since, under a plan that names a mycelium.
+    let (mut started, _) = Looking::kept(&state, 11);
+    let reached = look(&mut started, &state, 11, &mut here);
+    assert_eq!(
+        (unreached, reached, here.asked.len()),
+        (
+            vec![unseen(1, &of_folder)],
+            vec![unseen(1, &unread(&note, TORN, &unowed("the resume")))],
+            asked
+        ),
+        "a note that reads as none notes no machine, so a look under a plan that names \
+         a mycelium gives none its resume either: the folder's line gives way to the \
+         note's own, which says what would give it"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_standing_stops_unread_note_is_written_anew_for_a_machine_that_only_waits() {
+    let (state, _, mut here, note) = given("look-unseen-waits");
+    fs::write(&note, "{").expect("the note torn");
+    // A daemon started since, the Mac a wait kept before it leaves untried.
+    let mac = r#"{"failed_at": 5, "backed_from": 5, "wait": 60000, "tried": []}"#;
+    let waits = format!(r#"{{"machines": {{"mac": {mac}}}}}"#);
+    fs::write(state.join(WAITS), waits).expect("the waits are kept");
+    let (mut looking, amiss) = Looking::kept(&state, 5);
+    assert_eq!(amiss, None, "the wait kept is read");
+    let asked = here.asked.len();
+    let told = look(&mut looking, &state, 10, &mut here);
+    let noted = fs::read_to_string(&note).expect("the note is there");
+    let asks = here.asked[asked..].to_vec();
+    let after = look(&mut looking, &state, 10 + AGAIN_MOST_MS, &mut here);
+    assert_eq!(
+        (told, noted.contains(r#""machine": "mac""#), asks, after),
+        (
+            vec![unseen(1, &unread(&note, TORN, &afresh()))],
+            true,
+            vec![LISTING.to_owned()],
+            vec![format!("gave mac the stop {C1}")]
+        ),
+        "a machine the stop goes to that waits to be tried is noted for it before it \
+         is asked, which writes the note anew: the line is told the once, as its \
+         words have it, and the Mac is given the stop when its wait is out: {noted}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn notes_taken_away_give_a_machine_in_them_nothing_until_it_is_given_the_stop_afresh() {
+    let unreaching = Plan {
+        mycelium: None,
+        ..plan()
+    };
+    let afresh = [
+        vec![format!("gave mac the stop {C1}")],
+        vec![format!("gave mac the resume of {C1}")],
+    ];
+    let rows: [(&str, Becomes, [Vec<String>; 2]); 3] = [
+        (
+            "standing",
+            |_, note| fs::write(note, MAY_HOLD).expect("noted as holding the stop or not"),
+            afresh,
+        ),
+        ("resumed", |state, _| resume(state), [vec![], vec![]]),
+        (
+            "ended",
+            |state, _| fs::remove_file(state.join(format!("stops/{C1}.json"))).expect("gone"),
+            [vec![], vec![]],
+        ),
+    ];
+    let hour = AGAIN_MOST_MS;
+    for (name, becomes, after) in rows {
+        let (state, _, mut here, note) = given(&format!("look-unseen-plan-away-{name}"));
+        becomes(&state, &note);
+        let why = format!("{}{TAKEN_AWAY}", unreached(&state));
+        let mut lone = Looking::default();
+        let told = look_under(&unreaching, &mut lone, &state, 10, &mut here);
+        fs::remove_file(&note).expect("the note taken away");
+        let quiet = look_under(&unreaching, &mut lone, &state, 10 + hour, &mut here);
+        // A daemon started since, under a plan that names a mycelium.
+        let mut started = Looking::default();
+        let given_afresh = look(&mut started, &state, 11 + hour, &mut here);
+        if name == "standing" {
+            resume(&state);
+        }
+        let then = look(&mut started, &state, 12 + hour, &mut here);
+        assert_eq!(
+            (told, quiet, [given_afresh, then]),
+            (vec![unseen(1, &why)], vec![], after),
+            "{name}: the folder's line is told while the Mac, noted there, is owed \
+             something, and the notes taken away end it, the daemon that told it \
+             saying nothing an hour on; the Mac is given a resume after only where \
+             the stop still stood for a daemon under a plan that names a mycelium to \
+             give it afresh: one resumed or ended by then is given to no machine"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+}
+
+#[test]
+fn a_stop_on_everything_its_press_holds_each_machine_of_keeps_its_unread_notes_line() {
+    let state = scratch("look-unseen-pressed");
+    let mut here = machine();
+    pineapple::pause::stop(&plan(), &state, ALL, "here", 1, &mut here).expect("stops");
+    fs::create_dir_all(state.join("carried")).expect("the notes' folder");
+    let note = state.join(format!("carried/{ALL}.json"));
+    fs::write(&note, "{").expect("a torn note");
+    let asked = here.asked.len();
+    let mut looking = Looking::default();
+    let hour = AGAIN_MOST_MS;
+    let told = [10, 10 + hour].map(|at| of_notes(look(&mut looking, &state, at, &mut here)));
+    let why = unread(&note, TORN, &afresh_of(ALL));
+    assert_eq!(
+        (
+            told,
+            fs::read_to_string(&note).ok().as_deref(),
+            &here.asked[asked..]
+        ),
+        (
+            [vec![unseen(1, &why)], vec![unseen(1, &why)]],
+            Some("{"),
+            &[LISTING.to_owned(), LISTING.to_owned()][..]
+        ),
+        "the Mac holds the stop by its press, so this daemon has no machine to give \
+         a copy of it, each look asking only who runs sessions, and the note is left as it \
+         reads: its line comes back an hour on, though the stop stands on the Mac, \
+         as the line's own words have it"
+    );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
@@ -428,21 +636,32 @@ fn a_noted_machine_that_says_nothing_of_what_it_holds_is_one_that_may_hold_the_s
             "the end of",
         ),
     ];
+    // With no realm and a stamp, and as the journal's line shows a
+    // machine in no realm, with no stamp.
+    let notes = [
+        (
+            "unrealmed",
+            r#"{"machines": [{"machine": "mac"}], "sent": 1}"#,
+        ),
+        (
+            "shaped",
+            r#"{"machines": [{"machine": "mac", "realm": null}]}"#,
+        ),
+    ];
     for (name, becomes, given_it) in rows {
-        let (state, mut looking, mut here, note) = given(&format!("look-unseen-holds-{name}"));
-        fs::write(
-            &note,
-            "{\"machines\": [{\"machine\": \"mac\"}], \"sent\": 1}",
-        )
-        .expect("a note written by hand");
-        becomes(&state, &note);
-        let told = look(&mut looking, &state, 10, &mut here);
-        assert_eq!(
-            told,
-            [format!("gave mac {given_it} {C1}")],
-            "{name}: a machine a note names is given what it is owed though the note \
-             says nothing of what it holds"
-        );
-        let _ = fs::remove_dir_all(&state);
+        for (how, kept) in notes {
+            let scratch = format!("look-unseen-holds-{name}-{how}");
+            let (state, mut looking, mut here, note) = given(&scratch);
+            fs::write(&note, kept).expect("a note written by hand");
+            becomes(&state, &note);
+            let told = look(&mut looking, &state, 10, &mut here);
+            assert_eq!(
+                told,
+                [format!("gave mac {given_it} {C1}")],
+                "{name}, {how}: a machine a note names is given what it is owed though \
+                 the note says nothing of what it holds"
+            );
+            let _ = fs::remove_dir_all(&state);
+        }
     }
 }

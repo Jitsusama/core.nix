@@ -8,13 +8,18 @@
 //! began that hold. Neither step reads what a presence says of
 //! which hold a session names: the asker is on another machine,
 //! so this judge is all that stands between it and the entries.
+//! A session this node carried to the machine that asks is the one
+//! that asked at this node's own sockets, by this node's own record
+//! of carries and no word of the asker's ([`Shared::carried_to`]).
 
 use tokio::net::unix::OwnedWriteHalf;
 use tokio::sync::mpsc;
 
 use super::turns::{as_sessions_busy, follows_as_sessions_busy};
 use super::{Asking, Begun, Shared, say_on, unasked};
+use crate::carry::kept;
 use crate::node::starts::Began;
+use crate::record::State;
 use crate::store::Store;
 use crate::wire::{Entered, EntriesAs};
 
@@ -90,7 +95,9 @@ impl<S: Store> Shared<S> {
     /// conversation a host runs, which no start began, are read to
     /// no session. That record is kept only where sessions run as
     /// another account than this node, so on any other machine no
-    /// session is read to another.
+    /// session is read to another. A session this node carried to
+    /// the machine it asks from is judged as the one that asked
+    /// here ([`Self::began_for`]).
     ///
     /// # Errors
     ///
@@ -115,7 +122,7 @@ impl<S: Store> Shared<S> {
             Some((held, _)) if !self.in_holds.sits_alone(session, &held) => {
                 "node keeps more than one session in its hold, begun by one start"
             }
-            Some((held, _)) => match self.starts.began_as_by((from, asker), (here, &held)) {
+            Some((held, _)) => match self.began_for((from, asker), (here, &held)) {
                 Began::ByIt => return Ok(()),
                 Began::ByAnother => "book of starts says another asked its start",
                 Began::NotKnown => "book of starts keeps no word of who started it",
@@ -125,6 +132,51 @@ impl<S: Store> Shared<S> {
             "session {asker} reads none of session {session}'s entries: {here}'s {why}; ask \
              its quest for them"
         ))
+    }
+
+    /// What the book says of whether `asker`, asking from `from`,
+    /// asked the start that began `hold`
+    /// ([`crate::node::starts::Starts::began_as_by`]), a session
+    /// this node carried to `from` judged as the one that asked at
+    /// this node's own sockets ([`Self::carried_to`]). A cell that
+    /// started a session here and is carried to the machine that
+    /// made this one asks from there, and the book keeps that it
+    /// asked here: the carry is this node's own word that the two
+    /// are one session. Only where the book says another asked is
+    /// the record of carries read, once, and the answer is still
+    /// the book's: a start another session asked stays another's.
+    fn began_for(&self, (from, asker): (Option<&str>, &str), hold: (&str, &str)) -> Began {
+        let said = self.starts.began_as_by((from, asker), hold);
+        match from {
+            Some(from) if said == Began::ByAnother && self.carried_to(asker, from) => {
+                self.starts.began_as_by((None, asker), hold)
+            }
+            _ => said,
+        }
+    }
+
+    /// Whether this node carried `session` to the machine `to` and
+    /// reads it as there still, by its own record alone: the newest
+    /// carry it keeps of that session went from this machine to
+    /// `to`, named in any case, is kept as failed at no step
+    /// ([`kept::failed_at`]), and no session of that id runs here.
+    /// A carry's line is kept as its session is told to leave, so
+    /// one whose session runs here yet, or came back, speaks for no
+    /// far session. A record that can't be read keeps none.
+    fn carried_to(&self, session: &str, to: &str) -> bool {
+        let carries = kept::read(&self.carries, jiff::Timestamp::MIN).unwrap_or_default();
+        let newest = (carries.into_iter()).find(|carry| carry.said("session") == session);
+        let went = newest.is_some_and(|carry| {
+            carry.said("from") == self.machine
+                && carry.said("to").eq_ignore_ascii_case(to)
+                && kept::failed_at(&carry).is_none()
+        });
+        let here = |one: &crate::record::Session| {
+            one.id == session
+                && one.machine == self.machine
+                && matches!(one.state, State::Busy | State::Idle)
+        };
+        went && !self.lock().state.each_session().any(here)
     }
 }
 

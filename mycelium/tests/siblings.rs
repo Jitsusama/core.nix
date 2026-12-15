@@ -11,6 +11,8 @@
 //! line says so in its own words, never a way's. And whose node a
 //! worker hears under its machine's name over a way's key: one whose
 //! way the machine that made the worker passed on, as its line says.
+//! And whose word of a lane's starter a worker keeps: said again, the
+//! one the row kept names, though the starter lives here since.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -401,6 +403,82 @@ fn a_machine_keeps_each_session_a_sibling_tells_past_the_first() {
         .filter(|entry| entry.file_name().to_string_lossy().starts_with("osprey-"))
         .count();
     assert_eq!(held, SESSIONS, "each session the sibling told is kept");
+}
+
+/// Says to the end, as wren's node says it, that wren's `nth` session
+/// is a lane titled `title`, in a hold the cell going by WRE001 started.
+fn lane_said(far: &mut Far, nth: usize, title: &str) {
+    let mut body = presence("wren", nth);
+    body["title"] = json!(title);
+    far.say(&json!({"Presence": {
+        "session": session("wren", nth),
+        "body": body,
+        "leases": [],
+        "held": format!("5e55{nth:04}"),
+        "started_by": "WRE001",
+    }}));
+}
+
+/// The starter the node keeps of wren's lane `lane`, read once it
+/// keeps wren's session `then`, said here after all said before it.
+fn starter_of(far: &mut Far, kept: &Path, lane: usize, then: usize) -> Value {
+    let file = |nth| kept.join(format!("{}.json", session("wren", nth)));
+    far.say(&json!({"Presence": {
+        "session": session("wren", then),
+        "body": presence("wren", then),
+        "leases": [],
+    }}));
+    made(kept, &file(then), PATIENCE);
+    let lane = fs::read_to_string(file(lane)).expect("the lane's presence is kept");
+    let lane: Value = serde_json::from_str(&lane).expect("a presence is JSON");
+    lane["startedByAs"].clone()
+}
+
+// A cell that started a lane on a worker is carried to the machine
+// that hears that worker, and shows here by a presence of its own. The
+// lane said again keeps its starter by the row kept of it, and a lane
+// first said since is given none: a worker names no session living
+// elsewhere, but a word kept already gives it none it lacked.
+#[test]
+fn a_lane_said_again_keeps_a_starter_come_to_live_on_the_machine_that_hears() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let kept = presences(home);
+    let _node = kestrel(home);
+    let mut far = linked(home, "wren");
+    far.works_beside("wren");
+    lane_said(&mut far, 2, "a lane");
+    assert_eq!(
+        starter_of(&mut far, &kept, 2, 3),
+        json!("WRE001"),
+        "wanted the starter kept while it shows on wren alone"
+    );
+
+    far.say(&json!({"Ended": {"session": session("wren", 1)}}));
+    let mut here = presence("kestrel", 1);
+    here["addresses"] = json!(["WRE001"]);
+    here["owner"] = json!({"pid": std::process::id()});
+    fs::write(kept.join("kestrel-001.json"), here.to_string()).expect("its presence is written");
+    let by = Instant::now() + PATIENCE;
+    loop {
+        let frame = far.next(by, "kestrel's own session was waited for");
+        if frame["Presence"]["session"] == "kestrel-001" {
+            break;
+        }
+    }
+    lane_said(&mut far, 2, "a lane said again");
+    lane_said(&mut far, 4, "a lane first said since");
+
+    assert_eq!(
+        starter_of(&mut far, &kept, 2, 5),
+        json!("WRE001"),
+        "wanted the lane said again to keep the starter its row names"
+    );
+    assert_eq!(
+        starter_of(&mut far, &kept, 4, 6),
+        Value::Null,
+        "wanted a lane first said since the starter moved given none"
+    );
 }
 
 // Home told a room a stub of each session living on a sibling, though

@@ -320,6 +320,7 @@
         "launcher/MyceliumPlaces.qml"
         "launcher/Provider.qml"
         "launcher/ReadyRows.qml"
+        "launcher/Showing.js"
         "launcher/words.json"
       ]}
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
@@ -362,6 +363,11 @@
       cp ${singleton "Niri.qml" ''
         function spawn(command) { }
       ''} Niri.qml
+      cp ${singleton "Sessions.qml" ''
+        readonly property string home: Quickshell.env("HOME")
+        property var running: []
+        property var parked: []
+      ''} Sessions.qml
       cp ${../tests/doors.qml} shell.qml
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}

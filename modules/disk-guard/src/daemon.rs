@@ -3,6 +3,7 @@
 //! that needs it, journalling what it did and keeping what it learned.
 
 mod asked;
+mod beside;
 mod counting;
 mod deletes;
 mod hearing;

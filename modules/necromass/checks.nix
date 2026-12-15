@@ -16,7 +16,9 @@ onLinux {
   # log, its record and its presence say of it and how it ended in the
   # mycelium's words, leaves a live, a parked and a still-written one alone
   # until thirty days unwritten drop it, writes a newer line for one resumed
-  # and ended again, counts a fork's own entries only, gets past a log, a
+  # and ended again, counts a fork's own entries only, carries the last its
+  # session was told of its own record, by when it was said and never from a
+  # line the harness wouldn't write or a day older than one unread, gets past a log, a
   # state file or a humus line it can't read, holds little however long a
   # line runs, counts a day's cells ended and those that left their own
   # words, and writes the line of a log from elsewhere when asked
@@ -36,7 +38,8 @@ onLinux {
   # answers it of the log read where it lies, which writes it into that
   # machine's own humus too, a log an ask, at the lowest priority there
   # and stopped at the seconds given; takes no more of a log than its line, and
-  # says what a pass took of a machine, its asks and its bytes; asks
+  # says what a pass took of a machine, its asks, their bytes and their
+  # seconds, no pause among them; asks
   # nothing of a machine another made or of one named as this one is,
   # leaves a running, a parked and an unsettled session alone, takes none
   # where a session moved from, though one carried from this machine
@@ -59,7 +62,12 @@ onLinux {
   # for included, tries an end it couldn't read and a machine a pass
   # wasn't done with so often and says each it gives up, says an end on a
   # machine since let go, watches on past a pass that fails, soon again
-  # and said once where the node didn't answer, and a node that refuses,
+  # and said once where the node didn't answer, ends itself as its unit
+  # reads it, saying which, where one machine's part of a pass ran past
+  # its seconds or its bytes, a run was refused or the node refuses the
+  # watch, a pass asked for going on past each, gives an ask no longer
+  # than is left of what the watch gives a machine, so one slow to read a
+  # log leaves it for a later pass, uncounted, and the watch goes on,
   # and has every log's line for a machine being let go, naming who let
   # it go on what still ran there, and ending as one owed a line wherever
   # it can't tell that none is, whoever reads its answer
@@ -111,8 +119,10 @@ onLinux {
   # machine, without which it would take every machine for another's and
   # say it made none; what necromass says first of a log it couldn't
   # read, by which a log passed over for good is told from one tried
-  # again; and what necromass takes to write one log's line and answers
-  # of it, by which a machine is asked and its line taken. A machine's
+  # again; what necromass takes to write one log's line and answers
+  # of it, by which a machine is asked and its line taken; and what
+  # core's locked mycelium says of a run a machine's node refused, by
+  # which the watch ends itself. A machine's
   # necromass is its image's, so this holds the two only as this
   # repository has them together.
   necromass-gathers-by-words-still-said =
@@ -129,9 +139,11 @@ onLinux {
       ];
     in
     holds "necromass-gathers-by-words-still-said"
-      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, necromass no longer says of a log it couldn't read what the gatherer tells that by, or no longer takes the words a machine is asked to write a line with or answers the line as the gatherer reads it, so the gatherer finds no machine it made, tries for good a log no necromass reads, or takes no line."
+      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, or no longer says of a run a machine's node refused what the gatherer's watch ends itself on, necromass no longer says of a log it couldn't read what the gatherer tells that by, or no longer takes the words a machine is asked to write a line with or answers the line as the gatherer reads it, so the gatherer finds no machine it made, watches on past a refusal, tries for good a log no necromass reads, or takes no line."
       (
         saying "${self.lib.mycelium}/src/facts.rs" [ "    pub made_by: Option<String>," ]
+        && saying "${self.lib.mycelium}/src/link/runs.rs" [ "{here} refused the run: {why}" ]
+        && saying ./gather.py [ "REFUSED = \"refused the run: \"" ]
         && saying ./necromass.py [ "fail(FAILED, \"the log couldn't be read\"" ]
         && saying ./necromass.py taken
         && saying ./gather.py [
@@ -151,7 +163,8 @@ onLinux {
   # counted, with the node's own command by its store
   # path, started with the account and again where it
   # fails, more slowly each time, a stop it was asked for being no
-  # failure, and with no fence of its own, which the
+  # failure and one it made itself, at what it is held to, being its
+  # last, and with no fence of its own, which the
   # node would take for an agent's, and one for each further realm it
   # joins whose node may, and gives whatever lets one of them go each such
   # realm's gatherer as a program with both in place; a machine whose node
@@ -188,7 +201,7 @@ onLinux {
       ];
     in
     holds "necromass-is-gathered-as-cells-end-elsewhere"
-      "A machine whose node makes others doesn't watch that node for cells ending on them, or a further realm's node that does, runs its gatherer outside background.slice, with no bound or no ceiling on its memory, what it reads and writes uncounted or what it writes a second unheld, unstarted, restarted as fast each time, failed by a stop it was asked for or in a fence of its own, which the node takes for an agent's, gives whatever lets a machine go no gatherer of such a realm with the node's command in place, or a machine whose node makes none, in a realm or in none, runs or gives one."
+      "A machine whose node makes others doesn't watch that node for cells ending on them, or a further realm's node that does, runs its gatherer outside background.slice, with no bound or no ceiling on its memory, what it reads and writes uncounted or what it writes a second unheld, unstarted, restarted as fast each time or after it ended itself at what it is held to, by another exit than the gatherer ends itself with, failed by a stop it was asked for or in a fence of its own, which the node takes for an agent's, gives whatever lets a machine go no gatherer of such a realm with the node's command in place, or a machine whose node makes none, in a realm or in none, runs or gives one."
       (
         lib.hasInfix "/bin/necromass-gather watch --node %t/mycelium/harbour.sock" started
         && lib.hasInfix " --mycelium /nix/store/" started
@@ -204,6 +217,8 @@ onLinux {
         && gatherer.Service.SuccessExitStatus == 143
         && gatherer.Service.RestartSteps == 6
         && gatherer.Service.RestartMaxDelaySec == "1h"
+        && gatherer.Service.RestartPreventExitStatus == 70
+        && lib.hasInfix "\nOVER = 70\n" (builtins.readFile ./gather.py)
         && gatherer.Install.WantedBy == [ "default.target" ]
         && lib.hasInfix " watch --node %t/mycelium/strand.sock" (
           lib.concatStringsSep " " (lib.toList further.ExecStart)

@@ -14,11 +14,14 @@ check=$1
 shift
 files=("$@")
 budgets=2
+collection=3
 standing=5
 status=6
 config=7
 daemon=8
 cadence=9
+listed=10
+rent=11
 work=$(mktemp -d)
 
 if ! bash "$check" "${files[@]}" 2>"$work/said"; then
@@ -114,3 +117,20 @@ refused read-from-another-folder "$budgets" \
   's|join("spend-watch/budgets.json")|join("spend/budgets.json")|' "$gone"
 refused read-at-another-version "$budgets" \
   's/^const VERSION: u32 = 1;$/const VERSION: u32 = 2;/' "$gone: const VERSION"
+# The rent the measure of the machines' list reads.
+refused rent-renamed "$collection" \
+  '/^    pub rent: Option<crate::rent_kept::Rent>,$/i\    #[serde(rename = "rented")]' \
+  "$attributes"
+rent_field='    pub rent: Option<crate::rent_kept::Rent>,'
+refused rent-field-renamed "$collection" \
+  "s/^$rent_field\$/    pub rented: Option<crate::rent_kept::Rent>,/" \
+  "Collection $gone: $rent_field"
+refused rent-struct-renamed "$rent" \
+  '/^pub struct Rent {$/i #[serde(rename_all = "UPPERCASE")]' "$attributes"
+refused seen-renamed "$rent" 's/^    pub seen: String,$/    pub listed: String,/' \
+  "Rent $gone:     pub seen: String,"
+refused unread-renamed "$rent" \
+  '/^    pub unread: bool,$/i\    #[serde(rename = "unsummed")]' "$attributes"
+refused rent-serialized-by-hand "$rent" '1i impl serde::Serialize for Rent {}' "$hand"
+refused measure-reads-another-key "$listed" 's/rent\.get("seen")/rent.get("listed")/' \
+  "$gone:     let seen = rent.get"

@@ -9,7 +9,7 @@ use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
 use crate::node::bidding::Biddings;
 use crate::record::bidding::{Bidding, Mode};
-use crate::wire::{Bid, Reply};
+use crate::wire::{Bid, Bidden, Reply};
 
 /// The change each case bids on.
 const TIDE: &str = "https://harbour.example/tide/pull/12";
@@ -35,9 +35,10 @@ fn held(skiff: &Shared<Memory>, change: &str) -> Option<Bidding> {
     let listed = daemon::Holds::records(skiff, "bidding").expect("the node holds the kind");
     listed.into_values().find_map(|record| {
         let mut fields = record.value();
-        let said = fields.as_object_mut()?;
+        let said = fields.as_object_mut().expect("a record is a map");
         said.retain(|name, _| !["key", "kind", "heard"].contains(&name.as_str()));
-        let bid = serde_json::from_value::<Bidding>(fields).ok()?;
+        let bid = serde_json::from_value::<Bidding>(fields)
+            .unwrap_or_else(|error| panic!("a record of the kind reads as no bidding: {error}"));
         (bid.change == change).then_some(bid)
     })
 }
@@ -91,8 +92,13 @@ async fn a_bid_at_a_proved_surface_is_kept_and_answered_as_kept() {
         "it says what was bid, how, and the surface proved"
     );
     assert!(
-        answered.at >= before && answered.at <= jiff::Timestamp::now(),
-        "it is stamped by the node's clock as it was asked: {}",
+        answered.at >= before,
+        "it is stamped {}, before it was asked",
+        answered.at
+    );
+    assert!(
+        answered.at <= jiff::Timestamp::now(),
+        "it is stamped {}, after it was answered",
         answered.at
     );
     assert_eq!(held(&skiff, TIDE), Some(answered.clone()), "it is held");
@@ -145,7 +151,8 @@ async fn a_bid_from_a_surface_that_isnt_proved_is_refused_and_nothing_is_kept() 
             "no bidding is kept: the surface launcher isn't proved: its asker runs in the unit \
              {found}, not in {UNIT}, which this machine declares as proving its surfaces; a \
              bidding is kept only of a press at a surface this node proves"
-        )
+        ),
+        "the refusal says the unit found, the one declared and what is kept"
     );
 }
 
@@ -179,14 +186,16 @@ async fn an_agents_bid_is_refused_and_nothing_is_kept() {
     assert_eq!(
         why,
         "this asks from pi-host-7.service, an agent's, so it can't bid on a change: only the \
-         person's own login does"
+         person's own login does",
+        "an asker in an agents' unit is refused as an agent, by its unit"
     );
     let (skiff, _, _dir) = proving(By::Agent(crate::declared::Kind::Fence));
     let why = refused(&skiff, asked(&skiff, bid(TIDE, "post", "launcher")).await);
     assert_eq!(
         why,
         "no bidding is kept: the surface launcher isn't proved: its asker is an agent's \
-         process; a bidding is kept only of a press at a surface this node proves"
+         process; a bidding is kept only of a press at a surface this node proves",
+        "an asker judged an agent's by another mark proves no surface"
     );
 }
 
@@ -221,10 +230,13 @@ async fn a_bid_a_bidding_cant_hold_is_refused_naming_its_field() {
     let mut wordless = bid(TIDE, "post", "launcher");
     wordless.by = String::new();
     let why = refused(&skiff, asked(&skiff, wordless).await);
-    assert_eq!(why, "no bidding is kept: `by` is 1 to 64 letters");
+    assert_eq!(
+        why, "no bidding is kept: `by` is 1 to 64 letters",
+        "a bid that says nothing of how it was made names `by`"
+    );
 }
 
-// A disk that takes no write while he declines: answered as kept, the
+// A disk that takes no write while the person declines: answered as kept, the
 // decline would be lost with the node and the post stand again.
 #[tokio::test]
 async fn a_bid_the_nodes_file_cant_take_is_refused_and_the_bidding_it_held_stands() {
@@ -236,13 +248,240 @@ async fn a_bid_the_nodes_file_cant_take_is_refused_and_the_bidding_it_held_stand
         .await
         .expect_err("a decline the file didn't take was answered as kept");
     assert!(
-        why.starts_with("no bidding is kept: this node's file of biddings couldn't be written (")
-            && why.ends_with("), so what it held stands; ask again once it can be"),
-        "the refusal doesn't say the file and what stands: {why}"
+        why.starts_with("no bidding is kept: this node's file of biddings couldn't be written ("),
+        "the refusal doesn't open by naming the file: {why}"
+    );
+    assert!(
+        why.ends_with("), so what it held stands; ask again once it can be"),
+        "the refusal doesn't end on what stands: {why}"
     );
     assert_eq!(
         held(&skiff, TIDE),
         Some(post),
         "the node lists a decline its next start won't read"
+    );
+}
+
+/// The person's bidding of `mode` on [`TIDE`], bid at `at` at a
+/// launcher on another of their machines.
+fn told(mode: Mode, at: jiff::Timestamp) -> Bidding {
+    Bidding {
+        change: TIDE.to_owned(),
+        person: "person".to_owned(),
+        mode,
+        by: "press".to_owned(),
+        surface: "launcher".to_owned(),
+        at,
+    }
+}
+
+/// What `skiff` answers its link's end handing it `bidding` as osprey
+/// told it.
+fn handed(skiff: &Shared<Memory>, bidding: Value) -> Reply {
+    let from = "osprey".to_owned();
+    skiff.answer(Request::Bidden(Bidden { from, bidding }))
+}
+
+/// Skiff as [`proving`] makes it, asked by its own process, as a link
+/// it keeps there asks it.
+fn hearing() -> (Shared<Memory>, PathBuf, tempfile::TempDir) {
+    let (mut skiff, dir, kept) = proving(By::Person);
+    skiff.client = i32::try_from(std::process::id()).ok();
+    (skiff, dir, kept)
+}
+
+// Any client could else bid a post in the person's name on any change
+// by saying a link heard it.
+#[test]
+fn a_bidding_a_link_heard_is_taken_from_the_nodes_own_process_alone() {
+    let (mut skiff, _, _dir) = proving(By::Person);
+    let post = told(Mode::Post, jiff::Timestamp::now());
+    let said = serde_json::to_value(&post).expect("a bidding writes");
+    for client in [None, Some(1)] {
+        skiff.client = client;
+        let why = refused(&skiff, handed(&skiff, said.clone()));
+        assert_eq!(
+            why,
+            "no bidding is kept: a bidding a link heard is handed this node only by its own \
+             link's end, never by a client of its socket",
+            "asked by {client:?}"
+        );
+    }
+    skiff.client = i32::try_from(std::process::id()).ok();
+    assert_eq!(
+        kept(handed(&skiff, said)),
+        post,
+        "the node's own process, as a link it keeps there, is taken"
+    );
+    assert_eq!(held(&skiff, TIDE), Some(post), "it is held");
+}
+
+#[test]
+fn a_bidding_a_link_heard_is_kept_with_the_person_and_instant_it_was_told_with() {
+    let (skiff, dir, _dir) = hearing();
+    let before = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(2);
+    let show = told(Mode::Show, before);
+    let said = serde_json::to_value(&show).expect("a bidding writes");
+    assert_eq!(
+        kept(handed(&skiff, said)),
+        show,
+        "it is answered as told, the instant its own"
+    );
+    let file = fs::read(dir.join("biddings-work.json")).expect("the file reads");
+    let listed: Vec<Bidding> = serde_json::from_slice(&file).expect("it lists biddings");
+    assert_eq!(listed, vec![show.clone()], "the file holds it as told");
+    let earlier = told(Mode::Post, before - jiff::SignedDuration::from_secs(1));
+    let said = serde_json::to_value(&earlier).expect("a bidding writes");
+    assert_eq!(
+        kept(handed(&skiff, said)),
+        show,
+        "one bid before the one held is answered the one held"
+    );
+    assert_eq!(held(&skiff, TIDE), Some(show), "and the one held stays");
+}
+
+#[test]
+fn a_bidding_a_link_heard_that_this_node_cant_keep_is_refused_saying_why() {
+    let (skiff, _, _dir) = hearing();
+    let now = jiff::Timestamp::now();
+    let post = told(Mode::Post, now);
+    let with = |name: &str, value: Value| {
+        let mut said = serde_json::to_value(&post).expect("a bidding writes");
+        let fields = said.as_object_mut().expect("a bidding is a map");
+        fields.insert(name.to_owned(), value);
+        said
+    };
+    let another = with("person", json!("wren"));
+    let narrowed = with("until", json!("2027-01-01T00:00:00Z"));
+    let ahead = told(Mode::Post, now + jiff::SignedDuration::from_hours(1));
+    let lapsed = told(Mode::Post, now - jiff::SignedDuration::from_hours(31 * 24));
+    let cases = [
+        (
+            json!("post"),
+            "what \"osprey\" told reads as no bidding (invalid type: string \"post\", expected \
+             struct Bidding)",
+        ),
+        (
+            narrowed,
+            "what \"osprey\" told reads as no bidding (unknown field `until`, expected one of \
+             `change`, `person`, `mode`, `by`, `surface`, `at`)",
+        ),
+        (
+            another,
+            "what \"osprey\" told is \"wren\"'s, and this node keeps its one person's alone",
+        ),
+        (
+            serde_json::to_value(&ahead).expect("a bidding writes"),
+            "it says it was bid more than 300 seconds past this node's clock; set the clock of \
+             the machine it was bid at, or this one's, and it is kept when told again",
+        ),
+        (
+            serde_json::to_value(&lapsed).expect("a bidding writes"),
+            "it was bid 30 days ago or longer, so it is none by now",
+        ),
+    ];
+    for (said, wanted) in cases {
+        let why = refused(&skiff, handed(&skiff, said));
+        assert_eq!(
+            why,
+            format!("no bidding is kept: {wanted}"),
+            "the refusal is said whole, to its last word"
+        );
+    }
+}
+
+// A clock ahead at another machine may have stamped the one held
+// later than this node's now. The person bid here after this node
+// held it, so theirs is stamped the instant past it: with the rule
+// out it would be stamped now, and the older say would stand
+// wherever both are read.
+#[tokio::test]
+async fn a_bid_here_after_one_a_link_brought_from_ahead_is_stamped_past_it() {
+    let (skiff, _, _dir) = proving(By::Person);
+    let mut link = skiff.clone();
+    link.client = i32::try_from(std::process::id()).ok();
+    let ahead = jiff::Timestamp::now() + jiff::SignedDuration::from_secs(200);
+    let post = told(Mode::Post, ahead);
+    let said = serde_json::to_value(&post).expect("a bidding writes");
+    assert_eq!(
+        kept(handed(&link, said)),
+        post,
+        "the one from ahead is kept"
+    );
+    let decline = kept(asked(&skiff, bid(TIDE, "decline", "launcher")).await);
+    assert_eq!(
+        decline.at,
+        ahead + jiff::SignedDuration::from_millis(1),
+        "a bid here is stamped the instant past the one held, which was bid ahead of now"
+    );
+    assert_eq!(
+        held(&skiff, TIDE),
+        Some(decline),
+        "the decline bid here stands in place of the post from ahead"
+    );
+}
+
+/// Skiff as [`proving`] makes it over what `lay` leaves in its folder
+/// first, its biddings read from there as a node's start reads them.
+fn started_over(lay: impl Fn(&Path)) -> (Shared<Memory>, PathBuf, tempfile::TempDir) {
+    let (mut skiff, dir, kept) = proving(By::Person);
+    lay(&dir);
+    skiff.biddings = Arc::new(Biddings::beside(&dir.join("carries.jsonl"), "work"));
+    (skiff, dir, kept)
+}
+
+// The store refuses a bid past its most where each held was bid
+// later; the socket says so in the same words, and the file is left
+// to the byte.
+#[tokio::test]
+async fn a_bid_while_4096_stand_each_bid_later_is_refused_and_the_file_left_as_it_was() {
+    let later = jiff::Timestamp::now() + jiff::SignedDuration::from_secs(100);
+    let full: Vec<Bidding> = (0..4096)
+        .map(|n| Bidding {
+            change: format!("https://harbour.example/oars/pull/{n}"),
+            ..told(Mode::Post, later)
+        })
+        .collect();
+    let written = serde_json::to_vec(&full).expect("biddings write");
+    let (skiff, dir, _dir) =
+        started_over(|dir| fs::write(dir.join("biddings-work.json"), &written).expect("a file"));
+    let why = refused(&skiff, asked(&skiff, bid(TIDE, "post", "launcher")).await);
+    assert_eq!(
+        why, "no bidding is kept: 4096 stand, each bid later than this one",
+        "the refusal says how many stand and that each was bid later"
+    );
+    let after = fs::read(dir.join("biddings-work.json")).expect("the file reads");
+    assert_eq!(
+        after.len(),
+        written.len(),
+        "a bid refused changed the file's length"
+    );
+    assert!(after == written, "a bid refused wrote the file anew");
+}
+
+// A file the node couldn't read as it started is left as it is, and
+// every bid refused in words that say what puts it right; put right,
+// the next start keeps a bid, as those words promise.
+#[tokio::test]
+async fn a_bid_beside_a_file_unread_at_the_start_is_refused_until_a_start_over_one_put_right() {
+    // A folder where the file belongs: the read fails, and not as a file missing.
+    let (skiff, dir, _dir) =
+        started_over(|dir| fs::create_dir(dir.join("biddings-work.json")).expect("a folder"));
+    let why = refused(&skiff, asked(&skiff, bid(TIDE, "post", "launcher")).await);
+    assert_eq!(
+        why,
+        "no bidding is kept: this node couldn't read its file of biddings when it started and \
+         has left it as it is; its log says why, and it keeps a bid once the file is put right \
+         and it starts again",
+        "the refusal says the file wasn't read and what puts it right"
+    );
+    fs::remove_dir(dir.join("biddings-work.json")).expect("the folder goes");
+    let mut again = skiff;
+    again.biddings = Arc::new(Biddings::beside(&dir.join("carries.jsonl"), "work"));
+    let post = kept(asked(&again, bid(TIDE, "post", "launcher")).await);
+    assert_eq!(
+        held(&again, TIDE),
+        Some(post),
+        "a start over the file put right keeps a bid"
     );
 }

@@ -4,7 +4,21 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { DEN, HALL, house, LIVING, mended, place, RECORDS } from "./house.ts";
+import type { Record } from "../../../local-sites/kit/records.ts";
+import {
+  AWAY,
+  CONSOLES,
+  DECK,
+  DEN,
+  HALL,
+  house,
+  LIVING,
+  mended,
+  place,
+  played,
+  RECORDS,
+  SWITCH,
+} from "./house.ts";
 
 it("makes a place of each thermostat and TV alone, in the order net tells them", () => {
   const read = house();
@@ -74,5 +88,78 @@ it("counts a record with no id or name as unread, and draws no place of it", () 
 
 it("takes a thermostat that didn't answer as not answering, whatever its block lacks", () => {
   const read = house(mended(HALL, "thermostat", { answering: "yes" }));
-  assert.equal(place(HALL, read).is.answering, false);
+  const { is } = place(HALL, read);
+  assert.ok(is.kind === "thermostat" && !is.answering);
+});
+
+it("makes a game console on the network a place by its role, after it those away", () => {
+  const read = played();
+  assert.deepEqual(
+    read.places.map((each) => each.id),
+    [HALL, LIVING, SWITCH, DECK],
+  );
+  assert.deepEqual(place(SWITCH, read).is, {
+    kind: "console",
+    on: true,
+    lastOn: undefined,
+    readAt: 1_699_999_700,
+    model: "Switch OLED",
+  });
+  // net's record of one away carries its model and hardware addresses, which the sites' feed
+  // never passes the page, so none is read here either.
+  assert.equal(AWAY[0]?.["model"], "Steam Deck", "the made-up record lost what it holds");
+  const away = place(DECK, read);
+  assert.deepEqual(away.is, {
+    kind: "console",
+    on: false,
+    lastOn: 1_699_989_200,
+    readAt: undefined,
+    model: undefined,
+  });
+  assert.deepEqual(away.addresses, []);
+  assert.ok(
+    read.devices.some((each) => each.id === DECK),
+    "one away isn't told apart",
+  );
+});
+
+// A watch holds its records in the order it first heard each, so one put away later comes last.
+it("lists the consoles away the one last on first, and any never seen on after", () => {
+  const deck = AWAY[0] ?? { key: "" };
+  const away = (id: string, since: number | null): Record => ({
+    ...deck,
+    key: `away:${id}`,
+    id,
+    since,
+  });
+  const read = house(RECORDS, [away("old", 1_699_000_000), away("never", null), ...AWAY]);
+  assert.deepEqual(
+    read.places.map((each) => each.id),
+    [HALL, LIVING, DECK, "old", "never"],
+  );
+});
+
+it("keeps a console the devices hold on, and drops one away it can't name", () => {
+  const twice = house([...RECORDS, ...CONSOLES], [...AWAY, { ...AWAY[0], id: SWITCH }]);
+  assert.equal(twice.places.filter((each) => each.id === SWITCH).length, 1);
+  const { is } = place(SWITCH, twice);
+  assert.ok(is.kind === "console" && is.on);
+  // Docked, a console is on by its dock's address and net adds the Wi-Fi one it left to its
+  // own, while a watch a moment behind still holds it away by that Wi-Fi address.
+  const docked = CONSOLES.map((each) => ({
+    ...each,
+    macs: ["02:00:00:00:00:0f", "02:00:00:00:00:1F"],
+  }));
+  const left = { ...AWAY[0], key: "away:mac:02:00:00:00:00:1f", id: "mac:02:00:00:00:00:1f" };
+  const once = house([...RECORDS, ...docked], [left]);
+  assert.deepEqual(
+    once.places.map((each) => each.id),
+    [HALL, LIVING, SWITCH],
+    "a docked console was drawn away by the address it left",
+  );
+  const nameless = house(RECORDS, [{ key: "away:x", kind: "away", id: "x" }]);
+  assert.deepEqual(
+    nameless.places.map((each) => each.id),
+    [HALL, LIVING],
+  );
 });

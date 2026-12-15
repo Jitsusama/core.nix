@@ -15,6 +15,7 @@ use disk_guard::units::{Size, Span};
 use disk_guard::writers::Frozen;
 use std::cell::Cell;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -54,7 +55,7 @@ pub(crate) fn marking(
 }
 
 /// The last pass run for `why` that the home's journal holds.
-fn last_pass(home: &Home, why: &str) -> serde_json::Value {
+pub(crate) fn last_pass(home: &Home, why: &str) -> serde_json::Value {
     home.journal()
         .into_iter()
         .rfind(|line| line["event"] == "pass" && line["why"] == why)
@@ -389,6 +390,25 @@ fn a_step_thaws_a_writer_whose_disk_has_room_before_any_pass_of_it() {
 /// a disk that fills while a pass on the first is at work: both are
 /// held to the same bands, so no write to a real one shows it.
 fn beside_a_disk_that_fills(home: &Home, beside: &Path) -> (Guard, [PathBuf; 2]) {
+    beside_a_disk(home, beside, |second, taken| {
+        Ok(room(match second {
+            true if taken => 10,
+            true => 50,
+            false => 25,
+        }))
+    })
+}
+
+/// A guard on `home` with the scratch folder `beside` on a second
+/// disk among its sources, and the home's two cold scratch entries.
+/// Each disk's measure is what `reads` says, told whether the disk
+/// is the second and whether the file `out` of either entry is
+/// gone, as a pass on the first at work has it.
+pub(crate) fn beside_a_disk(
+    home: &Home,
+    beside: &Path,
+    reads: impl Fn(bool, bool) -> io::Result<Space> + Send + Sync + 'static,
+) -> (Guard, [PathBuf; 2]) {
     let entries = [home.cold_scratch("one"), home.cold_scratch("two")];
     let mut config = resting(home);
     let scratch = Source::Scratch {
@@ -400,11 +420,7 @@ fn beside_a_disk_that_fills(home: &Home, beside: &Path) -> (Guard, [PathBuf; 2])
     let there = pool(beside).unwrap();
     let outs = entries.clone().map(|entry| entry.join("out"));
     guard.measure_with(Arc::new(move |path| {
-        Ok(room(match pool(path)? == there {
-            true if outs.iter().any(|out| !out.exists()) => 10,
-            true => 50,
-            false => 25,
-        }))
+        reads(pool(path)? == there, outs.iter().any(|out| !out.exists()))
     }));
     (guard, entries)
 }
@@ -439,7 +455,7 @@ pub(crate) fn room(free: u64) -> Space {
 }
 
 /// A cold scratch entry in the folder `scratch`, made with it.
-fn cold_in(scratch: &Path) -> PathBuf {
+pub(crate) fn cold_in(scratch: &Path) -> PathBuf {
     let entry = scratch.join("old");
     fs::create_dir_all(&entry).unwrap();
     fs::write(entry.join("out"), "x".repeat(8192)).unwrap();

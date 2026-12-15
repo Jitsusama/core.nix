@@ -51,10 +51,24 @@ feed speaks.
   and for the launcher's Agents to every quest above it, today's each a
   family in `collection.json` (its whole, its own and its subquests'), so
   an orchestrator says its orchestration's without the shell adding. Each
-  session that spent in the last seven days has `sessionsOver` there too:
+  session that spent this month, or in the last seven days where those
+  reach into the month before, has `sessionsOver` there too:
   its last hour, today, this week and this month, each as dollars, whether
   estimated, and the two said, for Agents to cut by session, network and
-  machine. Spend is kept by the clock hour, so the last hour is this
+  machine. Beside it `sessionsOverNames` says how far back it names,
+  `month`. It speaks only of sessions whose logs this watch's history
+  holds, and of the pass that wrote it: a reader that finds the key
+  saying `month`, under a heartbeat in `status.json` that is of now,
+  may take a session `sessionsOver` doesn't name as having spent
+  nothing this month only where that session's logs are ones this
+  watch reads. A session on a machine whose logs aren't brought here,
+  one a bill names that no log here knows (counted as `elsewhere`),
+  one whose log didn't read and one begun since the last pass go
+  unnamed and may have spent. Any other value, as no key, tells a
+  reader no more than the spans do. A file without the key says
+  nothing of how far back it names: an older watch's, or a watch on
+  hold's, which read nothing. Spend is
+  kept by the clock hour, so the last hour is this
   hour's whole and the part of the hour before that sixty minutes reach
   into, as though that hour were spent evenly, and is said as about. It
   is no part of today: just after midnight it reaches into yesterday,
@@ -256,7 +270,17 @@ feed speaks.
   read, so every figure is about; nothing reaches back before the first
   sample; today and the month begin at the UTC clock hour that holds
   local midnight; two samples over an hour apart count nothing between
-  them. `notes` say that, with what the table doesn't price, a file
+  them. `uncounted` says how many minutes of `today` and of `month`,
+  each from its start up to the last sample, lie in no span counted:
+  before the first sample, and between two over an hour apart. It is
+  written as noughts where every minute was counted, and left out
+  where no last sample speaks of now and of rent unread. `said.today`
+  and `said.month` end in `+`, a floor, where their minutes uncounted
+  are one or more or no sample within the hour speaks of now, so a
+  reader that shows them shows a figure that says it is short; `today`
+  and `month` themselves, and each machine's, stay what was counted,
+  for a reader to mark by the key. `notes` say that, with what the
+  table doesn't price, a file
   that isn't there, samples that weren't taken in and why, and the
   lines that didn't read: one that's no sample, one stamped over five
   minutes ahead of the clock, and one longer than the eight megabytes
@@ -599,15 +623,17 @@ feed speaks.
   it moves the history itself under the lock. A daemon starting then
   waits up to ten minutes in all for the lock and the database rather
   than ending, since each restart met the same move and left the budgets
-  unwatched for its length; one started beside a watch that answers on
-  the socket is told at once to try again. A history busy as it opens is
-  an error a reader is told to try again on, exit 75, never one that
-  doesn't read. Only SQLite's own word that the file isn't a database
-  or is damaged sets a history aside, and as the connection opens only
-  the first, since an older SQLite reads a newer schema as damaged. Any
-  other failure as it connects or reads its shape, locked or a failing
-  disk among them, fails the open naming the history, with the step out
-  unless it's busy or locked. A missing sessions index is made without
+  unwatched for its length; one that held meanwhile for a newer watch's
+  history has ten minutes from the hold's end for the database; one
+  started beside a watch that answers on the socket is told at once to
+  try again. A history busy as it opens is an error a reader is told to
+  try again on, exit 75, never one that doesn't read. Only SQLite's own
+  word that the file isn't a database or is damaged sets a history
+  aside, and as the connection opens only the first, since an older
+  SQLite reads a newer schema as damaged. Any other failure as it
+  connects or reads its shape, locked or a failing disk among them,
+  fails the open naming the history, with the step out unless it's busy
+  or locked. A missing sessions index is made without
   waiting on a writer, and left to the next open while one holds the
   history; any other failure to make it, locked included, fails the
   open. One that doesn't read is set aside, with its -wal and -shm,
@@ -740,8 +766,25 @@ feed speaks.
   So a pass that works but reaches its write more than about six
   minutes in, nine while the logs grow, reads as a stopped watch from
   eleven minutes after the last pass ended until it writes; the
-  journal says so once a pass, as the first step ends past that, where
-  a pass that fails says so only at its end. Every pi
+  journal says so once a silence, as the first step ends past that,
+  where a pass that fails says so only at its end. A pass that begins
+  past the eleven minutes says it as its first step ends, unless a
+  pass before it said it and none has worked since: while passes fail
+  the line is said once, not once a pass. After a start the eleven
+  minutes are counted from the daemon's beginning until a pass works,
+  or from the last status it said while it held for a newer watch's
+  history, which says one each heartbeat. The line says which its
+  count began at: «no pass has worked for 11 minutes» after a pass
+  that worked, «none has worked in the 11 minutes since the watch
+  began» or «since the watch last said it was on hold for a newer
+  watch's history» after a start, where none has worked for longer
+  than the count, or ever. A hold that ends tells the journal so,
+  with how long it held.
+  A write ends the silence and begins the count of another: a pass
+  slow for eleven minutes after its own write says so once more, in
+  words of its own, that it wrote and when. The clearing, a pass's
+  last step, says neither line: the pass has ended, and its own line
+  says what the clearing took. Every pi
   session asks
   `budgets --json` as it starts, all of them at once when an update
   reloads them, so without a session it answers with the last pass's

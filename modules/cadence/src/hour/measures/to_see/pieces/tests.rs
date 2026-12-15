@@ -297,7 +297,9 @@ fn looked(mut known: Known, reached: &[(&str, i64)], by: &str, opened: i64) -> K
     known.opened = vec![Opened {
         by: by.to_owned(),
         at: at(opened),
-        look: "a (opened, by its openedAt)".to_owned(),
+        look: "a".to_owned(),
+        state: "opened".to_owned(),
+        field: "openedAt",
     }];
     known
 }
@@ -360,6 +362,97 @@ fn a_landing_on_his_machine_is_seen_once_he_opens_a_look_of_its_sessions() {
 }
 
 #[test]
+fn a_seen_landing_is_given_by_the_look_the_launcher_dated_and_said_by_whose_time() {
+    let landed = [
+        landing(0, "WRITER1", "core.nix#1", None),
+        landing(1, "WRITER1", "core.nix#2", None),
+    ];
+    // The newest reached him three hours after ten, and a session's
+    // clock stamped a look of its session's opened an hour on.
+    let known = reached(Some(2), Some(3), "WRITER1", 4);
+    let at = |hours: i64| TEN / 1000 + hours * 3600;
+    // One the launcher dated is said so, and still not as a key of
+    // his: the launcher dates a walk's Open as it does his press.
+    let mut dated = ended_seen(&landed, &known)[0].clone();
+    dated.look.field = "resolvedAt";
+    assert!(
+        dated.journal().ends_with(&format!(
+            "the look a (opened, by its resolvedAt) was opened after, at {} by the \
+             launcher's time, each in seconds",
+            at(4)
+        )) && !dated.journal().contains("he opened"),
+        "the hour's journal didn't say a look the launcher dated as by its time, or \
+         said he opened it: {}",
+        dated.journal()
+    );
+    // Of two looks opened after it reached him, the one the launcher
+    // dated is the one given, though a session's clock stamped the
+    // other earlier: a clock's stamp is said only where nothing surer
+    // shows the landing.
+    let mut both = known.clone();
+    both.opened.push(Opened {
+        at: at(5),
+        look: "b".to_owned(),
+        field: "resolvedAt",
+        ..known.opened[0].clone()
+    });
+    let surer = |known: &Known| {
+        let seen = ended_seen(&landed, known);
+        let look = seen.first().map(|seen| &seen.look);
+        look.map(|look| (look.look.clone(), look.in_launcher()))
+    };
+    assert_eq!(
+        [surer(&known), surer(&both)],
+        [Some(("a".to_owned(), false)), Some(("b".to_owned(), true))],
+        "a landing shown by a look the launcher dated was given by an earlier one a \
+         session's clock stamped, or one with no such look wasn't given by the first"
+    );
+    // One the launcher dated before the newest landing reached him
+    // shows nothing of it, so the clock-stamped look after it is still
+    // the one. It was dated as the older landing reached him, and that
+    // one it shows.
+    both.opened[1].at = at(2);
+    let shown = |change: &str| {
+        let look = both.seen_by("WRITER1", change);
+        look.map(|look| look.look.as_str())
+    };
+    assert_eq!(
+        [shown("core.nix#2"), shown("core.nix#1")],
+        [Some("a"), Some("b")],
+        "a look the launcher dated before a landing reached him was taken to show it, \
+         or one dated as a landing reached him wasn't"
+    );
+}
+
+#[test]
+fn of_looks_alike_in_kind_the_earliest_is_the_one_given_and_of_those_the_first_by_id() {
+    // A change that reached him two hours after ten, and three looks
+    // of its session's opened after, of one kind, the latest listed
+    // first and the two earliest dated alike.
+    let known = reached(Some(2), None, "WRITER1", 5);
+    let at = |hours: i64| TEN / 1000 + hours * 3600;
+    let given = |field: &'static str| {
+        let mut known = known.clone();
+        known.opened[0].field = field;
+        for (look, hours) in [("c", 4), ("b", 4)] {
+            known.opened.push(Opened {
+                at: at(hours),
+                look: look.to_owned(),
+                ..known.opened[0].clone()
+            });
+        }
+        let look = known.seen_by("WRITER1", "core.nix#1");
+        look.map(|look| look.look.clone())
+    };
+    assert_eq!(
+        [given("resolvedAt"), given("openedAt")],
+        [Some("b".to_owned()), Some("b".to_owned())],
+        "of looks dated by one kind of time, the one given wasn't the earliest, or of \
+         two dated alike it was whichever the folder listed first"
+    );
+}
+
+#[test]
 fn a_landing_seen_ends_the_run_and_no_mend_after_brings_back_what_it_cut_off() {
     // Two unlike landings, then a page in two, all quiet; then, hours
     // on, a mend of the page and a landing elsewhere. The page's two
@@ -403,17 +496,41 @@ fn a_landing_seen_ends_the_run_and_no_mend_after_brings_back_what_it_cut_off() {
         "the landings after one he has seen didn't each count"
     );
     let at = |hours: i64| TEN / 1000 + hours * 3600;
+    let ended = ended_seen(&landed, &known);
     assert_eq!(
-        ended_seen(&landed, &known),
-        [format!(
+        ended,
+        [Seen {
+            change: "core.nix#4".to_owned(),
+            by: "WRITER1".to_owned(),
+            reached: at(3),
+            look: known.opened[0].clone(),
+        }],
+        "the landing that ended the run by his having seen it wasn't given with when it \
+         reached him and the look that saw it, or an older one he has seen was given too"
+    );
+    assert_eq!(
+        ended[0].journal(),
+        format!(
             "core.nix#4 by WRITER1 is read as seen and ends that session's run: it reached \
-             his machine at {} and he opened the look a (opened, by its openedAt) at {}, \
-             in seconds",
+             his machine at {} and the look a (opened, by its openedAt) was opened after, \
+             at {} by a session's clock, which can run late, each in seconds",
             at(3),
             at(4)
-        )],
-        "the landing that ended the run by his having seen it wasn't said with when it \
-         reached him and the look that saw it, or an older one he has seen was said too"
+        ),
+        "the hour's journal didn't say a landing read as seen with each time as the \
+         journals it was read from give it, or said a session's clock's time as his \
+         opening it"
+    );
+
+    // A look's id is any session's to write, and the journal's line is
+    // one line.
+    let mut forged = ended[0].clone();
+    forged.look.look = "b\ncadence: c".to_owned();
+    assert!(
+        forged.journal().contains("the look b?cadence??c (opened"),
+        "the hour's journal said a look's id as its file gives it, not as one short \
+         word of one line: {}",
+        forged.journal()
     );
     // A page that said what it gave him, on his machine before the look.
     let mut worded = landed.to_vec();

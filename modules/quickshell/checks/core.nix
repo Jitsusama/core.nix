@@ -1293,6 +1293,7 @@ in
       cp ${../launcher/Here.js} Here.js
       cp ${../launcher/Colours.js} Colours.js
       cp ${../launcher/Asking.js} Asking.js
+      cp ${../launcher/Becoming.js} Becoming.js
       cp ${../launcher/Machine.js} Machine.js
       cp ${../launcher/Heat.js} Heat.js
       cp ${../launcher/Waits.js} Waits.js

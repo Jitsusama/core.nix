@@ -17458,28 +17458,70 @@ onLinux {
         "frame Watched"
         # A linked end saying that its node answers it no more, with the
         # ids of the sessions that node's own process kept present, and
-        # that the node answers again. Read in mycelium/ as the change
-        # that brings the two kinds: no end says either, and none is
-        # owed one, since an end says `away` in its hello where it reads
-        # them and every end says it does not (`Realm::hello` of
-        # src/link/membership.rs). One sent all the same is counted as a
-        # frame heard and let go, a worker's as any, and the log says so
-        # once a link, naming the kind and the two machines and no
-        # session (`take_as_weighed` and `refused_of_worker` of
-        # src/link/mod.rs, src/link/presence/heard/away.rs whole), and
-        # neither crosses a link with the machine that keeps copies
-        # (`crosses` of src/link/frames/copies.rs): over that link one is
-        # let go ahead of the line above, as each kind that doesn't
-        # cross there is, by that link's own line (`lets_go_of_copies`
-        # of src/link/frames/with_copies.rs). A body that can't be read
-        # ends the link, as any known kind's does. Read:
-        # src/link/frames/kinds.rs where the two are laid out, the arms
-        # named here, the three of src/link/frames/turns.rs, which say
-        # nothing waits on either and lay them with what an end says of
-        # its sessions, and `kind` of src/link/frames/tally.rs, the name
-        # each is counted and said under. Not read: the tests.
+        # that the node answers again. No end says either yet. Each end
+        # says `away` in its hello (`Realm::hello` of
+        # src/link/membership.rs), so each is owed both. One that hears
+        # an `Away` marks each session named that its link keeps as out
+        # of reach, since when the frame says and no later than its own
+        # clock reads, and carries out no end for it, nor for one whose
+        # end it holds for its presence, which hold it takes back; a
+        # `Have` lets go of none of them. From a `Back` each of those
+        # that has said neither its presence nor its end since has 60 s
+        # to say its presence or be named living by a `Have`, and is
+        # let go at the look after where neither comes (`hear_away` and
+        # `hear_back` of src/link/presence/heard/away.rs, `Why`,
+        # `held_for` and `said_living` of
+        # src/link/presence/heard/ended.rs). A session named that the
+        # link doesn't keep is passed over, so by these words an end
+        # moves only what the other end's own link carries: a worker may
+        # have its own sessions read out of reach, and ended a minute
+        # past its `Back`, where an `Ended` ends one in 20 s. A worker's
+        # is taken as any (`take_as_weighed` and `refused_of_worker` of
+        # src/link/mod.rs). Neither crosses a link with the machine that
+        # keeps copies (`crosses` of src/link/frames/copies.rs): over
+        # that link one is let go ahead of all this, as each kind that
+        # doesn't cross there is, by that link's own line
+        # (`lets_go_of_copies` of src/link/frames/with_copies.rs). A
+        # body that can't be read is let go, said once a link, and the
+        # link stands (`LET_GO_UNREAD` of src/link/frames/unread.rs).
+        # Read: src/link/frames/kinds.rs where the two are laid out, the
+        # arms and files named here, the three of
+        # src/link/frames/turns.rs, which say nothing waits on either
+        # and lay them with what an end says of its sessions, and `kind`
+        # of src/link/frames/tally.rs, the name each is counted and said
+        # under. Not read: the tests.
         "frame Away"
         "frame Back"
+        # A linked end telling a bidding its machine's node keeps, what
+        # the person bid of a post in their name on one change, for
+        # this machine's node to keep beside its own. No end tells one
+        # yet. Each end says `biddings` in its hello (`Realm::hello` of
+        # src/link/membership.rs). One that hears it reads none of it,
+        # and gives it to its node only where a key proved the other
+        # end and either the two tell each other their carries or that
+        # end made this machine: never a worker's, which is passed to
+        # the same judgement (`refused_of_worker` of src/link/mod.rs),
+        # nor that of a machine this one made (`whose` and
+        # `take_bidding` of src/link/asks/biddings.rs). It is given
+        # only over a link this machine's node keeps, from the node's
+        # own process, 64 waiting at the most and one told past them
+        # dropped (`for_node` and `to_node` there, `asked_of` of
+        # src/link/asks/asking.rs); a link the other end dialled drops
+        # each. The node reads it as a bidding and refuses another
+        # person's, one 30 days old or more than 300 s ahead, and one
+        # that finds 4096 kept, each bid later (`bidden_asked` of
+        # src/node/bidding/heard.rs, `bid` of src/node/bidding/kept.rs).
+        # So by this frame a proven machine that shows carries or made
+        # this one can lay here, for a change it names, the person's
+        # word on whether a review posts in their name, where that
+        # word is newer than the one kept. It crosses no link with the
+        # machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs), and a body that can't be read is
+        # let go, said once a link (`LET_GO_UNREAD` of
+        # src/link/frames/unread.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Bidding"
         "share Shares"
         "share Holds"
         "share Want"

@@ -52,23 +52,30 @@ const UNREAD: &str = " (spend-watch unread, stopped, on hold, or its bill unsett
 #[must_use]
 pub fn unbilled(collection: Option<&str>, status: Option<&str>, now: i64, owner: &str) -> Measure {
     let told = told(collection, status, now, FINDING, &UNJUDGED);
-    let Some(behind) = told else {
-        return Measure {
-            key: KEY.to_owned(),
-            class: Class::Functional,
-            says: format!("{SAYS}{UNREAD}"),
-            now: 0.0,
-            target: None,
-            owner: owner.to_owned(),
-            behind: Vec::new(),
-        };
-    };
+    of_watch(KEY, (SAYS, UNREAD), owner, told)
+}
+
+/// A measure of what spend-watch's collection says: held to none of
+/// `behind`, its lines counted, where the collection could be judged,
+/// and unjudged where it couldn't, `unread` saying so after `says`.
+pub(super) fn of_watch(
+    key: &str,
+    (says, unread): (&str, &str),
+    owner: &str,
+    behind: Option<Vec<String>>,
+) -> Measure {
+    let judged = behind.is_some();
+    let behind = behind.unwrap_or_default();
     Measure {
-        key: KEY.to_owned(),
+        key: key.to_owned(),
         class: Class::Functional,
-        says: SAYS.to_owned(),
+        says: if judged {
+            says.to_owned()
+        } else {
+            format!("{says}{unread}")
+        },
         now: count(behind.len()),
-        target: Some(0.0),
+        target: judged.then_some(0.0),
         owner: owner.to_owned(),
         behind,
     }
@@ -85,15 +92,7 @@ pub(super) fn told(
     finding: &str,
     unjudged: &[&str],
 ) -> Option<Vec<String>> {
-    let beating = status
-        .and_then(|text| serde_json::from_str::<Value>(text).ok())
-        .and_then(|status| status.get("heartbeat")?.as_f64())
-        // A beat ahead of the clock by more than the quarter hour is no
-        // more a sign of life than one behind it.
-        .is_some_and(|beat| (beat - seconds(now)).abs() <= BEAT_WITHIN);
-    let read = collection
-        .filter(|_| beating)
-        .and_then(|text| serde_json::from_str::<Value>(text).ok());
+    let read = current(collection, status, now);
     let findings = read
         .as_ref()
         .and_then(|r| r.get("findings")?.as_array())
@@ -110,6 +109,20 @@ pub(super) fn told(
             .filter_map(|f| f.get("name")?.as_str().map(str::to_owned))
             .collect(),
     )
+}
+
+/// spend-watch's collection where it is its word now: read as JSON, and
+/// its status's heartbeat within `BEAT_WITHIN` of `now`, in seconds.
+pub(super) fn current(collection: Option<&str>, status: Option<&str>, now: i64) -> Option<Value> {
+    let beating = status
+        .and_then(|text| serde_json::from_str::<Value>(text).ok())
+        .and_then(|status| status.get("heartbeat")?.as_f64())
+        // A beat ahead of the clock by more than the quarter hour is no
+        // more a sign of life than one behind it.
+        .is_some_and(|beat| (beat - seconds(now)).abs() <= BEAT_WITHIN);
+    collection
+        .filter(|_| beating)
+        .and_then(|text| serde_json::from_str::<Value>(text).ok())
 }
 
 /// Whether `key` is the unjudged key `unjudged`, or, for one ending in a

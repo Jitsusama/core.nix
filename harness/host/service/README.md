@@ -211,9 +211,9 @@ input pipeline or screen. No unit or running host is installed yet.
   (`lib/internal/workplace/own-config.ts`): the host runs it as the
   person, outside every fence, so it comes only from a file no link
   on the way to strays from the home's settings, which no fenced
-  command writes, whatever config home the host was started with. hostStart
-  hands it to the gateway key and says it in the journal by its
-  program's name alone (commandSaid): which program resolves the key,
+  command writes, whatever config home the host was started with.
+  hostStart hands it to the gateway key and says it in the journal by
+  its program's name alone (commandSaid): which program resolves the key,
   that none would and why (none named, one out of shape, a config
   that can't be read or is reached through a link that strays from
   the settings), or that the host's environment holds a key and no
@@ -221,13 +221,47 @@ input pipeline or screen. No unit or running host is installed yet.
   reads that config again at each request its key is resolved for,
   so a machine given its settings after its host started needs no
   second restart; it says each command it is so told once, by its
-  program and the count of its words (commandToldLate), keeps the
-  first that prints a key, and reads the config again once the
-  gateway refuses that key, so one named wrongly is mended in the
-  config alone, whether it failed or printed something that was no
-  key. A failed command's own last line reaches the request's
-  failure, said as the command's, only where it is short, plain and
-  doesn't say the command back, whole or from one of its words on.
+  program and the count of its words (commandToldLate), comparing
+  the command whole, so one changed in a word alone is said again;
+  it keeps the first that prints a key, and reads the config again
+  once that command fails or the gateway refuses its key, saying
+  each (keyFailedLate, keyRefusedLate) and then what it reads: the
+  command, and where that is word for word the one let go, or that
+  the config tells none by then. One named wrongly is so mended in
+  the config alone, whether it failed or printed something that was
+  no key. The cost is that a kept command's one failure, a slow
+  machine's among them, puts the host on whatever its config says
+  then: where that tells none, each request fails until it is
+  mended, and the journal says so once, and again where why none
+  is told changes. A command the host hasn't
+  kept that gives no key, told as the host started or told late,
+  is said in the journal too (keyGaveNone): once for each command,
+  until it prints a key, so that a host with no key can be read
+  from its journal by whoever reads the machine, and not from its
+  sessions' failures alone. The journal says of a failed command
+  its program and how it ended, never a line of its own, which
+  the request that failed carries to its session alone. What
+  reports such a request's failure to the journal says it by its
+  message, as a parked conversation's warm does, so the journal's
+  own writers (run.ts) cut each line they write from where a
+  failure opens the launcher's line to its end
+  (withoutLaunchersLine). A line an extension or pi writes to
+  standard error itself passes no such writer.
+  A key is one word of plain
+  ASCII characters, 4,096 at most and the first no exclamation
+  mark: a command that prints a blank, a second line or any other
+  character, as one printing its usage does, printed no key, and is
+  never kept; where it ended well it is told so before any line of
+  its own, and where it ended badly its own last line stands alone.
+  A refusal is a 401 in a request's error and says no key, so a
+  request still out with an older key lets the command kept since
+  go as well, at the cost of one more run and two more lines. A
+  refusal may be of a key grown old, the command right: the config
+  read then may tell none, which fails that one request and is read
+  again at the next. A failed command's own last line
+  reaches the request's failure, said as the command's, only where
+  it is short, plain and doesn't say the command back, whole or from
+  one of its words on.
 - restart.ts and what-starts.ts: the host restarting itself. A host
   systemd runs as its unit's main process looks every minute, from
   five minutes after it starts, whether it would start differently:

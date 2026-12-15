@@ -49,10 +49,12 @@ fn every_known_id_is_plain_and_listed_once() {
 
 #[test]
 fn only_letters_digits_dots_and_underscores_make_an_id() {
-    for id in ["3201907018807", "org.tizen.browser", "a_b"] {
+    for id in ["3201907018807", "org.tizen.browser", "a_b", "a."] {
         assert!(plain_id(id), "{id} is refused");
     }
-    for id in ["", "../etc", "a b", "a?b", "a/b", "ü"] {
+    for id in [
+        "", "../etc", "a b", "a?b", "a/b", "ü", ".", "..", ".a", "_a",
+    ] {
         assert!(!plain_id(id), "{id:?} is taken");
     }
 }

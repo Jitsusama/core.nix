@@ -5,8 +5,12 @@
 //! the node is and what works from there, and an act it takes is
 //! asked of it as before.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use std::fs;
+use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::fs::MetadataExt as _;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
@@ -383,5 +387,182 @@ fn which_holds_a_node_keeps_is_asked_of_its_socket_where_no_holder_can_be_told()
         Some(UNAVAILABLE),
         "`holds kept` ends as no node answering where the worker socket's holder can't \
          be told: {stderr}"
+    );
+}
+
+/// A worker socket the test plays at `worker`, its own account's
+/// since it can make no other's: it answers the one ask made of it
+/// with `answer`, a line each, and hangs up. What comes back reads
+/// what it was asked, once the command has ended: nothing, where
+/// the command asked nothing of it.
+fn answering(worker: &Path, answer: Vec<String>) -> impl FnOnce() -> String {
+    let listener = UnixListener::bind(worker).expect("a worker socket");
+    let at = worker.to_owned();
+    let played = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().expect("an asker connects");
+        let mut asked = String::new();
+        BufReader::new(&stream)
+            .read_line(&mut asked)
+            .expect("its ask is read");
+        // The test's own knock, made once the command has ended.
+        if asked.is_empty() {
+            return asked;
+        }
+        for line in answer {
+            (&stream)
+                .write_all(format!("{line}\n").as_bytes())
+                .expect("the answer is written");
+        }
+        asked.trim_end().to_owned()
+    });
+    move || {
+        // Wakes a socket the command never asked; one that answered
+        // is gone, and nothing connects.
+        drop(UnixStream::connect(&at));
+        played.join().expect("the worker socket answered")
+    }
+}
+
+// A session's entries are a read the worker socket takes. A session
+// with no node socket of its own, held in the realm it asks of, is
+// read them through the socket its node named to it: asked there in
+// the ask a node's own socket takes, and what the reader said is
+// printed as it is.
+#[test]
+fn a_sessions_entries_are_asked_of_the_worker_socket_it_was_told_and_printed() {
+    let home = home();
+    let worker = home.path().join("worker.sock");
+    let lines = "{\"type\":\"entry\",\"entry\":{\"id\":\"e2\"}}\n";
+    let answer = vec![
+        "{\"Ok\":{\"Entering\":{\"machine\":\"skiff\"}}}".to_owned(),
+        format!("{{\"Out\":\"{}\"}}", STANDARD.encode(lines)),
+        "\"Ended\"".to_owned(),
+    ];
+    let was_asked = answering(&worker, answer);
+
+    let ran = asked(
+        home.path(),
+        &worker,
+        &["entries", "s-kite-07", "--after", "e1"],
+    );
+
+    assert_eq!(
+        was_asked(),
+        "{\"Entries\":{\"session\":\"s-kite-07\",\"after\":\"e1\"}}",
+        "wanted the worker socket asked for the session's entries after the one named"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&ran.stdout),
+        lines,
+        "wanted what the reader said printed as it is"
+    );
+    assert_eq!(said(&ran), "", "wanted nothing more said");
+    assert_eq!(ran.status.code(), Some(0), "wanted it to end well");
+}
+
+// A node started before its worker socket read a session's entries
+// refuses the ask as none of that socket's. The command says that
+// of it, and that the node is to be started on this build, where
+// the parser's words alone would send a session looking for a
+// mistake in what it typed.
+#[test]
+fn entries_at_a_worker_socket_from_before_it_read_them_fail_saying_the_node_is_older() {
+    let home = home();
+    let worker = home.path().join("worker.sock");
+    let older = "not an ask of the worker socket: unknown variant `Entries`, expected one of \
+                 `Presence`, `Send`";
+    let was_asked = answering(&worker, vec![format!("{{\"Err\":\"{older}\"}}")]);
+
+    let ran = asked(home.path(), &worker, &["entries", "s-kite-07"]);
+
+    assert_eq!(
+        was_asked(),
+        "{\"Entries\":{\"session\":\"s-kite-07\"}}",
+        "wanted the worker socket asked"
+    );
+    assert_eq!(
+        said(&ran),
+        format!(
+            "mycelium: the node here was started before it said a session's entries: \
+             restart it on this build ({older})\n"
+        ),
+        "wanted the refusal said as an older node's"
+    );
+    assert_eq!(ran.status.code(), Some(1), "wanted it to fail");
+    assert_eq!(
+        String::from_utf8_lossy(&ran.stdout),
+        "",
+        "wanted nothing printed that a pipe reads as a line"
+    );
+}
+
+// Only a refusal that opens as the parser's does is an older node's.
+// One that holds the parser's words further on, as a refusal that
+// quotes what it read may, is said as it is.
+#[test]
+fn a_refusal_that_only_quotes_the_parsers_words_is_said_as_the_worker_socket_said_it() {
+    let home = home();
+    let worker = home.path().join("worker.sock");
+    let why = "the reader's last line was no entry: unknown variant `entree`";
+    let was_asked = answering(&worker, vec![format!("{{\"Err\":\"{why}\"}}")]);
+
+    let ran = asked(home.path(), &worker, &["entries", "s-kite-07"]);
+
+    assert_eq!(
+        was_asked(),
+        "{\"Entries\":{\"session\":\"s-kite-07\"}}",
+        "wanted the worker socket asked"
+    );
+    assert_eq!(
+        said(&ran),
+        format!("mycelium: {why}\n"),
+        "wanted the refusal said as it was answered, and of no older node"
+    );
+    assert_eq!(ran.status.code(), Some(1), "wanted it to fail");
+}
+
+// Where another account holds the worker socket, a session's entries
+// are refused nothing: held in the realm it asks of, the ask goes to
+// that socket and fails on it by its path where nothing answers
+// there. Held in another realm, the worker socket answers for none
+// of what is asked, so the node's own socket is asked, as where no
+// worker socket was told, and the command says first why the socket
+// it was told wasn't asked.
+#[test]
+fn a_sessions_entries_are_refused_nothing_where_the_node_is_another_accounts() {
+    let home = home();
+    let worker = anothers(home.path());
+
+    let held = asked(home.path(), &worker, &["entries", "s-kite-07"]);
+    let elsewhere = told(home.path(), &worker, "home", &["entries", "s-kite-07"]);
+
+    let (held_said, elsewhere_said) = (said(&held), said(&elsewhere));
+    assert!(
+        held_said.starts_with(&format!(
+            "mycelium: no node answers at {}: ",
+            worker.display()
+        )),
+        "wanted the entries asked of the worker socket it was told: {held_said}"
+    );
+    assert_eq!(
+        held.status.code(),
+        Some(1),
+        "wanted it to fail as any ask no node answers, not as refused: {held_said}"
+    );
+    assert!(
+        elsewhere_said.starts_with(&format!(
+            "mycelium: the worker socket at {} wasn't asked: it answers for the realm this \
+             process is held in, and MYCELIUM_REALM names home where work was asked\n\
+             mycelium: no node answers at {}: ",
+            worker.display(),
+            home.path().join("r/mycelium/work.sock").display()
+        )),
+        "wanted it told why the worker socket wasn't asked, then that no node answers: \
+         {elsewhere_said}"
+    );
+    assert_eq!(
+        elsewhere.status.code(),
+        Some(1),
+        "wanted it to fail as any ask no node answers, not as refused: {elsewhere_said}"
     );
 }

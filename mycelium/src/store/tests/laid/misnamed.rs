@@ -1,11 +1,11 @@
 //! A presence file that names a machine, under a name that is not
 //! its session's own, in a presence folder of the account's alone.
 //! The store finds a carried presence again by its session's name
-//! alone, so one under another name was read as a presence nothing
-//! ended, and held the name it sat under against that name's own
-//! session. No end of a link writes one so: it stands for no session
-//! and holds no place, in the folder's reading and where the store
-//! asks for a presence by its name.
+//! alone, so one under another name, were it read as a presence,
+//! would be one nothing ends, and would hold the name it sits under
+//! against that name's own session. No end of a link writes one so:
+//! it stands for no session and holds no place, in the folder's
+//! reading and where the store asks for a presence by its name.
 //!
 //! Each case lays such files by hand, saying a session of skiff's:
 //!
@@ -38,13 +38,13 @@
 //! - one under `copy.json`, laid again saying the session `copy`:
 //!   read as none, then as that session.
 //!
-//! And what stands as it did: a file of two links, one of them a
+//! And beside those: a file of two links, one of them a
 //! name its session is not of, is read under neither, so the very
 //! file under two names is no answer but a folding volume's; a
 //! file that says no `machine`, and
 //! one whose `machine` is null, are read whatever their name; one
 //! whose `machine` is a number is no presence under any name; and
-//! a file named for its session, of skiff's, still refuses tern's
+//! a file named for its session, of skiff's, refuses tern's
 //! word of that session.
 //!
 //! And of the folder's answer itself: two names are the very same
@@ -54,7 +54,7 @@
 //! Where the folder these cases make folds letters' case, a name
 //! and a session that differ by case alone are one file's, so the
 //! cases of that kind hold instead that the file is read as its
-//! session's and refuses tern's word, as it did. The checks run
+//! session's and refuses tern's word. The checks run
 //! on Linux, where nothing folds, run none of that; a Mac's tests
 //! run it, and there the case of a file beside the one truly
 //! named, and the case that a file of two links is read under
@@ -64,10 +64,6 @@
 //! (`symlinked.rs` runs one, at a symbolic link), a file written
 //! whole between the folder's looks, or a file whose name ends in
 //! other letters than the suffix's own.
-//!
-//! The row of our own review of the pins in `stray.rs` (10 December
-//! 2026), which the seat that reads for the machines' safety ranked
-//! as a face of a presence believed from its own record.
 
 use super::*;
 use crate::store::out_of_reach_of_unclaimed;
@@ -399,8 +395,8 @@ fn such_a_file_is_read_again_once_it_is_laid_anew_for_its_session() {
 }
 
 // The control: a file that says no machine, or a null one, reads as
-// a session of this machine's own and is judged as it was, whatever
-// its name. That is the file's own word, which this leaves as it is.
+// a session of this machine's own, whatever its name, and the log
+// says nothing of it.
 #[test]
 fn a_presence_that_names_no_machine_is_read_whatever_its_name() {
     for machine in [None, Some(Value::Null)] {
@@ -412,7 +408,7 @@ fn a_presence_that_names_no_machine_is_read_whatever_its_name() {
         lay_as(&presence, "copy.json", &own, 0o644);
 
         let held = store.presences();
-        assert_eq!(held.len(), 1, "read as it was, {machine:?}: {held:?}");
+        assert_eq!(held.len(), 1, "read as one presence, {machine:?}: {held:?}");
         assert_eq!(held[0].session, "stray");
         assert_eq!(held[0].elsewhere, None, "as this machine's own");
     }
@@ -442,8 +438,8 @@ fn a_put_from_another_machine_is_refused_by_a_file_named_for_its_session() {
     );
 }
 
-// A machine that is no word makes the file no presence at all, as
-// it was, whatever its name: it is not asked whose name it bears.
+// A machine that is no word makes the file no presence at all,
+// whatever its name, and the log says nothing of it.
 #[test]
 fn a_file_whose_machine_is_a_number_is_no_presence_under_any_name() {
     for name in ["copy.json", "stray.json"] {

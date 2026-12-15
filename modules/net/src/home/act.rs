@@ -163,7 +163,7 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
             powered(television, to)?;
             let power = if to == "on" { "on" } else { "standby" };
             mended(served, television, |said| {
-                said.power = Some(power.to_owned())
+                said.power = Some(power.to_owned());
             });
             Ok(())
         }
@@ -180,7 +180,7 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
                 thermostat: said,
                 read_at: crate::time::now(),
             };
-            served.mended(&thermostat.id, Mend::Thermostat(reading));
+            served.mended(&thermostat.id, Mend::Thermostat(Box::new(reading)));
             Ok(())
         }
         Asked::Press { device, key } => {

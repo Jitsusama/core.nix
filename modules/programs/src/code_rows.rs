@@ -354,10 +354,14 @@ pub fn branches(parent: &str, listed: &[Value], words: &Words) -> Vec<Value> {
             let path = one["path"].as_str()?;
             let here = one["here"].as_bool().unwrap_or(false);
             let mut side = Vec::new();
+            // The tree that holds it is held too, as git names it from
+            // home, so the shell finds the cell at work there (Doors.qml).
+            let mut held = json!({"path": path, "branch": name});
             if here {
                 side.push(json!({"said": words.branch_here}));
             } else if let Some(tree) = one["elsewhere"].as_str() {
                 side.push(json!({"said": words.branch_elsewhere.replace("{tree}", tree)}));
+                held["tree"] = json!(tree);
             }
             if let Some(at) = one["at_s"].as_u64() {
                 side.push(json!({"at": at.saturating_mul(1000), "as": "came", "keep": 1}));
@@ -384,7 +388,7 @@ pub fn branches(parent: &str, listed: &[Value], words: &Words) -> Vec<Value> {
                 "glyph": words.branch_glyph,
                 "hue": "program",
                 "side": side,
-                "held": {"path": path, "branch": name},
+                "held": held,
                 "acts": acts,
             }))
         })

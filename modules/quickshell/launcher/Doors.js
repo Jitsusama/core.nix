@@ -1,9 +1,11 @@
 .pragma library
 // What the doors into Agents from the launcher's other places read of the
 // rows the agents daemon serves (Doors.qml): which of them a host's row
-// leads to, and how its own rows stand with the door among them. Kept
-// apart from Doors.qml so Qt's own engine runs its cases
-// (tests/doors.qml), with no daemon and no launcher.
+// leads to, and how its own rows stand with the door among them; and
+// two rules the launcher keeps for every door, Agents' own too: how much
+// of a walk he already stands on (along), and whether an act only goes
+// somewhere (goesOnly). Kept apart from Doors.qml so Qt's own engine
+// runs its cases (tests/doors.qml), with no daemon and no launcher.
 
 // The shape the node gives a repository's network (networks_place.rs).
 const REPOSITORY = "repository";
@@ -91,6 +93,27 @@ function goesOnly(row) {
 // places when it joins a moment after them.
 function withDoor(rows, door) {
     return door === null ? rows : rows.concat([door]);
+}
+
+// The slashes a folder may end on, which name no other folder.
+const SLASHES = /\/+$/u;
+
+// The one of `sessions` at work in the tree git names `tree` from `home`,
+// as Code holds it of a branch another tree has out: the session on this
+// machine whose folder is that tree. None where none is there, and none
+// where more than one is, since a door that could open either of two
+// says nothing true of which.
+function inTree(sessions, tree, home) {
+    const plain = path => String(path ?? "").replace(SLASHES, "");
+    const said = String(tree ?? "");
+    const from = said === "~" || said.startsWith("~/") ? `${home}${said.slice(1)}` : said;
+    const folder = plain(from);
+    if (folder === "") {
+        return null;
+    }
+    const there = sessions
+        .filter(one => one?.here !== false && plain(one?.presence?.cwd) === folder);
+    return there.length === 1 ? there[0] : null;
 }
 
 // A host's `acts` with `act`, the door to the cell its row is of, where

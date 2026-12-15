@@ -133,7 +133,6 @@ use crate::gate::Gates;
 use crate::group::Group;
 use crate::guarded::Guarded;
 use crate::hold;
-use crate::lend::Hands;
 use crate::lend::lender::Lender;
 use crate::listed;
 use crate::mesh;
@@ -177,7 +176,7 @@ use messages::sent::read_back::{DayRead, READ_BACK};
 use messages::sent::whole::Whole;
 use presence::heard::away;
 use presence::heard::elsewhere::keeps_shown;
-use presence::heard::ended::{ENDS_AFTER, HeldEnd, PRESENTS_WITHIN, Unnamed};
+use presence::heard::ended::{ENDS_AFTER, Fared, HeldEnd, PRESENTS_WITHIN};
 use presence::heard::few::{Earlier, Keeps};
 use presence::heard::moving::Moving;
 use presence::heard::names::holds_name;
@@ -1256,7 +1255,7 @@ async fn run_paced<S: Store>(
         let said = keeps_copies_said(&other.machine, reached.as_deref(), held);
         said!("{said}");
     }
-    let (handed_on, handed) = watch::channel(None);
+    let (handed_on, handed) = asks::biddings::for_node();
     let (twice_on, twice) = watch::channel(Vec::new());
     let runless = runs_asked_anew(starting.as_ref(), &other);
     // The word of the line that let this link in, held to the machine
@@ -1506,7 +1505,7 @@ async fn run_paced<S: Store>(
         pacing: paced::Pacing::default(),
         cuts: interest::Cuts::default(),
         watched_past_most: watched::PastMost::default(),
-        unowed: away::Unowed::default(),
+        apart: away::Apart::default(),
         told_home: ToldHome::default(),
         places,
         carried: HashSet::new(),
@@ -1522,7 +1521,7 @@ async fn run_paced<S: Store>(
         lived: HashSet::new(),
         keeps: Keeps::of(lent || releases),
         earlier: Earlier::Uncounted,
-        unnamed: Unnamed::default(),
+        unnamed: Fared::default(),
         let_go: copies::Untaken::default(),
         said_again: said_again::SaidAgain::default(),
         other_words: other_words::OtherWords::default(),
@@ -3127,9 +3126,8 @@ struct End<S: Store> {
     fared: Option<fared::Fared>,
     /// This machine's node's socket, which starts asked of it go to.
     node: Option<PathBuf>,
-    /// What the other end handed this machine last, which goes to its
-    /// node as [`asked_of`] says.
-    handed_on: watch::Sender<Option<Hands>>,
+    /// What the other end says for this machine's node ([`asked_of`]).
+    handed_on: asks::biddings::ForNode,
     /// The sessions held here that the other end's word, refused for
     /// the while a link waits on a moving word, says live there, as said
     /// to this machine's node ([`twice`]).
@@ -3271,9 +3269,9 @@ struct End<S: Store> {
     /// more sessions as shown than a worker says
     /// ([`Self::hear_watched`]).
     watched_past_most: watched::PastMost,
-    /// Whether this link's log was told that the other end sent
-    /// word of its node away or back ([`Self::hear_unowed`]).
-    unowed: away::Unowed,
+    /// What the other end said of its node away, and the sessions
+    /// it named then and has said nothing of ([`Self::hear_away`]).
+    apart: away::Apart,
     /// How the other end, where it is no worker by its way in, was
     /// last told a session on a quest kept home.
     told_home: ToldHome,
@@ -3329,7 +3327,8 @@ struct End<S: Store> {
     /// ([`Self::secret`]).
     secret_refused: u8,
     /// The sessions a worker said ended, or had and left out of a Have,
-    /// that this end, a home node's, hasn't yet let go ([`HeldEnd`]). A
+    /// that this end, a home node's, hasn't yet let go, and at any end
+    /// those a node that answers again has yet to say ([`HeldEnd`]). A
     /// worker's node on an older build reads its own fenced session as
     /// ended for a moment and says it again, and one replaced as it
     /// runs opens its link with no session to name until each says its
@@ -3339,19 +3338,18 @@ struct End<S: Store> {
     /// ([`Self::returned`]); it is carried out at the first look after,
     /// though not while a word of its session waits to be judged
     /// ([`Self::unkept`]), which settles it. One that can't be carried
-    /// out is tried again, ever less often. Those held as the link
-    /// ends outlive it ([`Self::leave_held`]). Only a session the
-    /// store keeps through this machine's link is here
-    /// ([`Self::kept_through`]), so a worker can't fill it.
+    /// out is tried again, ever less often. A home node's outlive the
+    /// link ([`Self::leave_held`]). Only one the store keeps through this
+    /// link is here ([`Self::kept_through`]), so a worker can't fill it.
     ending: BTreeMap<String, HeldEnd>,
     /// The sessions the store kept through this machine as its Have
     /// came, which the Have named as living: ones an earlier link
     /// left, whose end is one to hold though this link has put no
     /// presence of them yet ([`Self::kept_through`]). Every other the
     /// store kept then has its end held from the Have, or at any end
-    /// but a home node's is let go as the Have comes. They count
-    /// against what a worker keeps of another worker's
-    /// ([`Self::past_few`]).
+    /// but a home node's is let go as the Have comes, but for one held
+    /// for its node's going or answer ([`Self::hear_away`]). They count
+    /// against what a worker keeps of another's ([`Self::past_few`]).
     lived: HashSet<String>,
     /// How many of the other end's sessions this end keeps, and whether
     /// the log has heard of one left out ([`Self::past_few`]).
@@ -3363,8 +3361,8 @@ struct End<S: Store> {
     earlier: Earlier,
     /// How the sessions a Have left unnamed have fared since, said in
     /// one line once the last of them is settled
-    /// ([`Self::unnamed_settled`]).
-    unnamed: Unnamed,
+    /// ([`Self::held_fared`]).
+    unnamed: Fared,
     /// What the log said of the frames the machine that keeps
     /// copies said that aren't taken ([`copies`]).
     let_go: copies::Untaken,
@@ -4174,11 +4172,12 @@ impl<S: Store> End<S> {
                 self.renamed.remove(&session);
                 // Counted from the first, so saying it again holds it
                 // no longer.
-                (self.ending.entry(session)).or_insert_with(|| HeldEnd::now(false));
+                self.hold_said(session);
             }
             Frame::Ended { session } => self.hear_ended(&session)?,
-            // This end's hello says no `away`, so neither is owed it.
-            unowed @ (Frame::Away { .. } | Frame::Back { .. }) => self.hear_unowed(&unowed),
+            Frame::Away { since, sessions } => self.hear_away(since, sessions),
+            Frame::Back { at } => self.hear_back(at),
+            Frame::Bidding { bidding } => self.take_bidding(bidding),
             // What is said of a quest is let go while none is carried
             // with the other end, an ask among it, so this arm stands
             // ahead of the paced one.
@@ -4443,7 +4442,7 @@ impl<S: Store> End<S> {
             | Frame::Patch { .. }
             | Frame::Ended { .. }
             | Frame::Away { .. }
-            | Frame::Back { .. }
+            | Frame::Back { .. } | Frame::Bidding { .. }
             | Frame::Share(_)
             | Frame::Machine(_)
             // Kept or let go by what the two machines are to each
@@ -5331,11 +5330,11 @@ impl<S: Store> End<S> {
                     "{}",
                     refusal_said(&why, "so it is held back until it can be judged")
                 );
-                // One of a session whose end is held is the worker's
-                // own already, so its return owes no proof that this
-                // node carried it there.
+                // One of a session whose end is held, or that word of its
+                // node away names, which this link keeps, is the worker's
+                // own already, so its return owes no proof of a carry.
                 let own = matches!(&frame, Frame::Presence { session, .. }
-                    if self.ending.contains_key(session));
+                    if self.ending.contains_key(session) || self.apart.has_named(session));
                 self.hold_back(frame, !own);
                 Ok(())
             }
@@ -5380,22 +5379,16 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// `body`, a presence the other end sent, with the held id, the
-    /// starter and what `before` holds, as the link heard them of it,
-    /// in place of any it says of itself.
+    /// `body`, a presence the other end sent, with the held id and
+    /// what `before` holds, as the link heard them of it, and the
+    /// starter this end keeps of it ([`Self::starter_kept`]), in place
+    /// of any it says of itself.
     fn stamped(
-        &mut self,
         mut body: Value,
         held: Option<String>,
         started_by: Option<String>,
         before: Before,
     ) -> Value {
-        // A starter means something only for a hold, and only an
-        // address is a cell's.
-        let started_by = match (started_by, held.as_deref()) {
-            (Some(by), Some(held)) if forage::is_address(&by) => self.starter_kept(by, held),
-            _ => None,
-        };
         // The held id and the starter are the link's to say, never the
         // presence's.
         if let Some(fields) = body.as_object_mut() {
@@ -8157,7 +8150,7 @@ mod tests {
     use crate::carry::kept;
     use crate::declared::Kind;
     use crate::handover;
-    use crate::lend::{BACKLOG, Lend, Lent};
+    use crate::lend::{BACKLOG, Hands, Lend, Lent};
     use crate::link::asks::asked_back::CARRIES_BACK_WITHIN;
     use crate::link::asks::asking::ASKS_TAKEN_WITHIN;
     use crate::link::asks::lends::hand_lent;
@@ -19755,7 +19748,7 @@ mod tests {
         let asking = asked_of(
             Some(&starting),
             ("skiff", false),
-            (watch::channel(None).1, watch::channel(Vec::new()).1),
+            (asks::biddings::for_node().1, watch::channel(Vec::new()).1),
         );
         tokio::pin!(asking);
         assert!(
@@ -19809,7 +19802,7 @@ mod tests {
         let asking = asked_of(
             Some(&starting),
             ("skiff", false),
-            (watch::channel(None).1, watch::channel(Vec::new()).1),
+            (asks::biddings::for_node().1, watch::channel(Vec::new()).1),
         );
         let (asked, carrying, _) = tokio::time::timeout(PATIENCE, asking)
             .await
@@ -39462,6 +39455,14 @@ mod tests {
         json!(named.collect::<Vec<String>>())
     }
 
+    /// Lays `machine`'s mark of `quest` in `home` with its gifts not
+    /// held, so no look is told that a gift moved.
+    fn marked_unheld(home: &Places, machine: &str, quest: &str) {
+        let marks = home.state.join("given").join(machine);
+        std::fs::create_dir_all(&marks).expect("the folder of marks");
+        std::fs::write(marks.join(quest), "").expect("the mark");
+    }
+
     /// Gives `quest` in `home` to two rooms more than the most a quest are
     /// named, `rook-00` on: after osprey by name, an order three cases need.
     fn given_to_machines(home: &Places, quest: &str) {
@@ -39698,9 +39699,8 @@ mod tests {
                 && again.is_none(),
             "every room fits, so one linking is said nothing of: {again:?}"
         );
-        // And it brings no look at the marks: a room given the quest
-        // as another links is named by the next tenth look, as it was.
-        few.give("rook-03", CHILD).expect("given to a room");
+        // It brings no look at the marks: one laid by no gift waits.
+        marked_unheld(&few, "rook-03", CHILD);
         let _both = (linked, kept_link(&asks, "rook-01"));
         let before = looks;
         let (given, _) = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks)
@@ -40091,12 +40091,10 @@ mod tests {
         });
     }
 
-    // KP0L6A 53cdfec3, bound three: naming linked machines first
-    // adds nothing to what a node's looks cost it. A look that only
-    // a link's coming brought cuts anew what was last judged and
-    // judges nothing, each judgement being a walk up the quests'
-    // READMEs: a machine given a quest since reaches it by the next
-    // look that judges, as it did before.
+    // Naming linked machines first adds nothing to a look's cost:
+    // one that only a link's coming brought cuts anew what was last
+    // judged and judges nothing, so a machine marked since, by no
+    // gift, reaches the quest by the next look that judges.
     #[tokio::test(start_paused = true)]
     async fn a_look_that_a_link_brought_judges_no_machine_anew() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -40113,8 +40111,8 @@ mod tests {
             .await
             .expect("skiff says what it shares");
         assert_eq!(reaching[CHILD], made_named(&[]), "the first by name");
-        // A room is given the quest above and links in one breath.
-        home.give("rook-34", TOP).expect("given to a room");
+        // A machine is marked, by no gift, as it links in one breath.
+        marked_unheld(&home, "rook-34", TOP);
         let _linked = kept_link(&asks, "rook-34");
         let before = looks;
         let (_, reaching) = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks)
@@ -40128,14 +40126,10 @@ mod tests {
         );
     }
 
-    // Our council 000092: nothing held that a look a link's coming
-    // brought reads no mark, as the words say, nor that a set a
-    // later look at the marks found within the most is cut no more.
-    // A machine given a quest as a room links is named by the next
-    // look at the marks, never by the look the link brought, which
-    // would pair marks as they are with judgements as they were;
-    // and once marks are taken back so that all left are named, a
-    // link's coming says nothing.
+    // A look a link's coming brought reads no mark: one laid by no
+    // gift as a machine links is found by the next look at the marks,
+    // never by that one, which would pair marks as they are with
+    // old judgements; and with all left named, a link says nothing.
     #[tokio::test(start_paused = true)]
     async fn a_look_that_a_link_brought_reads_no_mark_and_cuts_no_set_found_whole_since() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -40150,9 +40144,8 @@ mod tests {
             .await
             .expect("skiff says what it shares");
         assert_eq!(given[CHILD], made_named(&[33]), "the room linked is named");
-        // A machine that sorts ahead of every room is given the quest
-        // and a room links in one breath.
-        home.give("osprey", CHILD).expect("given to a machine");
+        // A machine ahead of every other is marked, by no gift.
+        marked_unheld(&home, "osprey", CHILD);
         let _next = kept_link(&asks, "rook-32");
         let at_once = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 2).await;
         assert_eq!(

@@ -1,9 +1,8 @@
 //! Where the close is at its strictest: only on a machine where an
 //! answering end of a build that keeps copies has answered, as its
-//! mark among the claims says (the owner's ruling of 6 December 2026
-//! on the third round). An end from before runs as the node's account
-//! and writes each line a far machine sends for its group to write,
-//! with no copy, so until the mark stands such a file is the
+//! mark among the claims says. An end from before runs as the node's
+//! account and writes each line a far machine sends for its group to
+//! write, with no copy, so until the mark stands such a file is the
 //! account's own still, and only what other accounts laid before
 //! their files were judged is taken as it stood. A store turns the
 //! stricter rule on as the mark is laid, with no start; and what an

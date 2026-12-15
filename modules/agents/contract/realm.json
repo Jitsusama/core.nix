@@ -260,6 +260,7 @@
     "v": 1,
     "at": "2026-12-14T11:58:00Z",
     "sessions": {
+      "s-reef01": "proxy",
       "s-tide01": "proxy"
     },
     "budgets": [
@@ -1044,6 +1045,11 @@
       "here": true,
       "name": "harbour",
       "measured_at": "2026-12-14T11:59:57Z",
+      "booted": {
+        "at": "2026-12-13T11:59:57Z",
+        "received": 1000000000,
+        "sent": 500000000
+      },
       "state": "ready",
       "os": "NixOS 26.11 (Zokor)",
       "system": "linux",
@@ -1083,6 +1089,11 @@
       "here": false,
       "name": "heron",
       "measured_at": "2026-12-14T11:59:57Z",
+      "booted": {
+        "at": "2026-12-12T11:59:57Z",
+        "received": 60000000000,
+        "sent": 24000000000
+      },
       "state": "ready",
       "os": "NixOS 26.11 (Zokor)",
       "system": "linux",

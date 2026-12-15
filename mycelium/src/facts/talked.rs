@@ -16,8 +16,7 @@ pub const MOST_TALKED: usize = 256;
 pub(super) fn heard<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<BTreeMap<String, f64>>, D::Error> {
-    use serde::Deserialize as _;
-    let serde_json::Value::Object(said) = serde_json::Value::deserialize(said)? else {
+    let serde_json::Value::Object(said) = crate::heard::word(said)? else {
         return Ok(None);
     };
     let named = |name: &str| {

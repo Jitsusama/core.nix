@@ -87,7 +87,7 @@ describe("carrying away a tree refused part-way", () => {
 
 		const carried = await carryAway({
 			exec: (command, args) =>
-				args.includes("status") && args.includes("--porcelain")
+				args.includes("rev-list") && args.includes("--count")
 					? Promise.resolve(BOOM)
 					: exec(command, args),
 			into,
@@ -101,7 +101,7 @@ describe("carrying away a tree refused part-way", () => {
 			{
 				kind: "refused",
 				path: tree,
-				why: "git couldn't say what this tree holds: fatal: boom",
+				why: "git couldn't count the commits a bundle of main would hold, so what to bundle of it isn't known: fatal: boom",
 			},
 		]);
 		expect(

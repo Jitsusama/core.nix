@@ -6,7 +6,8 @@
 //! only the journal to say when it was done and what it cost.
 
 use super::{
-    BUSIEST, Mark, Steps, Used, ended, lock, pass_line, start_line, timed, turned, walked,
+    BUSIEST, Lapse, Mark, Steps, TURN, Used, ended, hold_ended, lock, pass_line, start_line, timed,
+    turn_by, turned, walked,
 };
 use crate::config::Config;
 use crate::history::History;
@@ -59,8 +60,8 @@ pub(super) fn mark(from: Instant, secs: u64, megabytes: u64) -> Mark {
 /// reading 900 MB as it walked.
 fn spent_walking(began: Instant) -> Steps {
     let mut start = Steps::begun_at(mark(began, 0, 0));
-    start.ended_at("turn", mark(began, 1, 0));
-    start.ended_at("walk", mark(began, 37, 900));
+    let _ = start.ended_at("turn", mark(began, 1, 0));
+    let _ = start.ended_at("walk", mark(began, 37, 900));
     start
 }
 
@@ -162,8 +163,8 @@ fn a_first_pass_is_timed_from_the_start_and_says_what_lay_between() {
     let began = Instant::now();
     let start = spent_walking(began);
     let mut steps = Steps::begun_at(mark(began, 39, 950));
-    steps.ended_at("logs", mark(began, 40, 960));
-    steps.ended_at("cleared", mark(began, 42, 960));
+    let _ = steps.ended_at("logs", mark(began, 40, 960));
+    let _ = steps.ended_at("cleared", mark(began, 42, 960));
     let now = began + Duration::from_secs(42);
     let (took, said) = timed(&steps, Some(&start), now);
     assert_eq!(
@@ -199,7 +200,8 @@ fn the_first_is_the_first_pass_to_work_and_takes_the_start_once() {
     let mut kept: Option<(&str, Instant, Instant)> = None;
     let mut steps = Steps::begun();
     let busy = || Err("the history was busy".to_owned());
-    let failed = ended(busy(), &mut steps, &mut kept, &mut start);
+    let lapse = &mut Lapse::since(began);
+    let failed = ended(busy(), &mut steps, &mut kept, &mut start, lapse);
     assert!(failed.is_none(), "a pass that failed was called the first");
     assert!(
         start.is_some() && kept.is_none(),
@@ -210,7 +212,7 @@ fn the_first_is_the_first_pass_to_work_and_takes_the_start_once() {
         Vec::<&str>::new(),
         "a pass that failed ended a step of letting go"
     );
-    let worked = ended(Ok("shown"), &mut steps, &mut kept, &mut start);
+    let worked = ended(Ok("shown"), &mut steps, &mut kept, &mut start, lapse);
     assert_eq!(
         worked.map(|start| start.began.at),
         Some(began),
@@ -231,12 +233,12 @@ fn the_first_is_the_first_pass_to_work_and_takes_the_start_once() {
         Some("shown"),
         "a pass that worked didn't keep what it showed"
     );
-    let later = ended(Ok("again"), &mut steps, &mut kept, &mut start);
+    let later = ended(Ok("again"), &mut steps, &mut kept, &mut start, lapse);
     assert!(
         later.is_none(),
         "a second pass that worked was called the first"
     );
-    let failed = ended(busy(), &mut steps, &mut kept, &mut start);
+    let failed = ended(busy(), &mut steps, &mut kept, &mut start, lapse);
     assert!(
         failed.is_none(),
         "a pass that failed later was called the first"
@@ -308,7 +310,11 @@ fn a_start_s_wait_for_the_lock_is_its_turn_and_not_its_history() {
     assert!(
         had.is_ok(),
         "a start didn't have the history once its lock was let go: {:?}",
-        had.err()
+        had.as_ref().err()
+    );
+    assert!(
+        had.is_ok_and(|(_, _, held)| held.is_none()),
+        "a start that held for no newer watch's history said when it last said so"
     );
     let spent: Vec<(&str, Duration)> = start
         .spent
@@ -324,5 +330,43 @@ fn a_start_s_wait_for_the_lock_is_its_turn_and_not_its_history() {
     assert!(
         *turn >= Duration::from_secs(1),
         "the wait for the lock wasn't charged to the turn: turn {turn:?}, history {history:?}"
+    );
+}
+
+// A hold that ends says so, with how long it held: the first pass's
+// silence is counted from the hold's last status, and the journal's
+// one line of a hold was of its beginning. The words alone are held
+// here: no case turns a hold, so that the line is said as one ends
+// is read and not run.
+#[test]
+fn a_hold_that_ends_says_how_long_it_held() {
+    let line = hold_ended(
+        std::path::Path::new("/state/history.sqlite"),
+        Duration::from_millis(10_830_400),
+    );
+    assert_eq!(
+        line,
+        "/state/history.sqlite is at a shape this spend-watch reads again, 10830.4 s after \
+         it was found kept by a newer one, so the start goes on",
+        "a hold that ended didn't say the history reads again, or how long it held"
+    );
+}
+
+// A start that held has a whole turn from the hold's end to open the
+// history in; one that didn't keeps the turn it began with, the wait
+// for the lock within it. Taken once before the hold, a hold past ten
+// minutes left a busy history no wait and the start failed. That the
+// start asks this of the clock after its hold is read, not run.
+#[test]
+fn a_start_that_held_has_a_turn_anew_to_open_its_history_in() {
+    let began = Instant::now();
+    let by = began + TURN;
+    let said = began + 3 * TURN;
+    let now = said + Duration::from_secs(30);
+    assert_eq!(
+        [turn_by(by, Some(said), now), turn_by(by, None, now)],
+        [now + TURN, by],
+        "a start that held didn't have a turn from the hold's end, or one that \
+         didn't had more than the turn it began with"
     );
 }

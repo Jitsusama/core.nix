@@ -130,6 +130,27 @@ fn a_window_answers_as_its_own_domain_and_holds_one_record_of_itself() {
     assert_eq!(record["terminal"], Value::Null, "no terminal: {record}");
 }
 
+// A window begun on a cell's address says that cell is the one it
+// is opening to the first caller it hears, in capitals as a node
+// says an address; one begun on a name, or on none, says none.
+#[test]
+fn a_window_begun_on_an_address_says_it_is_opening_it_in_capitals() {
+    let state = State::of("sv-w");
+    let begun = silent(Some(&state.0), None).begun_on(Some("gate01"));
+    let _served = begun.taking_by(drop, whose::his, HELD);
+    let record = listed(&mut caller(&state));
+    assert_eq!(record["opening"], "GATE01", "what it began on: {record}");
+    assert_eq!(record["shows"], Value::Null, "it shows none yet: {record}");
+    for (folder, named) in [("sv-w2", Some("the gate, by name")), ("sv-w3", None)] {
+        let state = State::of(folder);
+        let begun = silent(Some(&state.0), None).begun_on(named);
+        let _served = begun.taking_by(drop, whose::his, HELD);
+        let record = listed(&mut caller(&state));
+        let opening = &record["opening"];
+        assert_eq!(*opening, Value::Null, "begun on {named:?}: {record}");
+    }
+}
+
 #[test]
 fn a_watch_is_told_the_record_as_the_window_stands_otherwise_and_not_as_it_stands_the_same() {
     let state = State::of("sv-b");

@@ -560,11 +560,15 @@ areas sharing one would hide one from a reader:
   that a program on the machine that made the room asks, handed to the
   node by its own end of that machine's link. The node tells the seat
   under its own name, names the unit that asked in the reason and the
-  kept line, and carries it on; an asker that is no such end, a room
-  its maker didn't give the quest, a quest a person took back from
+  kept line, and carries it on; an asker that is no such end, a
+  machine its maker's record keeps for no quest (its maker, itself
+  and a name that is no machine's), a quest a person took back from
   that room, a reason the room beside would not take, a strict hold
   and a second session of the quest are each refused before the seat
-  is told.
+  is told. An ask that comes before its maker's word that the
+  machine was given the quest is that word: the node keeps it where
+  that word is kept, 32 machines a quest at the most, asks the
+  machine first, and carries; a word it can't keep carries nothing.
 - `asks_carry.rs`: a carry of a room's seat to a room beside that a
   program on the machine that made both asks of that machine's node,
   with a reason: one frame to the room the seat runs on, naming the
@@ -842,7 +846,9 @@ areas sharing one would hide one from a reader:
   is taken back, and a wait over ten weeks long held to its end
   and told by the same minute a day before it; and, of no clock
   set back, nothing held where the wait would end past the last
-  time a timestamp holds.
+  time a timestamp holds. `came_back_paced/named.rs` holds that
+  each refusal names the machine the session ran again on, asked
+  of osprey's node.
 - `carry_failed.rs`: what a node does of a carry it carried on that
   failed. `carry_failed/both.rs` holds a carry of two sessions three
   ways (both brought back, neither gone, neither brought back), and
@@ -943,6 +949,17 @@ areas sharing one would hide one from a reader:
   was started from before the look not at all. One whose done file
   is dated since the carry, or at its order's own instant, has no
   look made for it.
+- `unstarted_named.rs`: why a node leaves no word that a session's
+  carry failed with nothing started, said by the name of the machine
+  it was carried from. Asked of osprey's node, six whys are each
+  held whole: the session seen on tern, no carry from osprey kept,
+  its newest carry from osprey not kept as failed, that carry
+  failed at its start, its done file left before that carry was
+  ordered, and its done file started from. The node is the one
+  `carry_failed.rs`'s cases begin on, named osprey, its record
+  rewritten to say the carry was osprey's.
+  `unstarted_named/brought.rs` holds the whys whoever ordered the
+  carry is told once osprey's node has failed it: ten, each whole.
 - `stop_let_go.rs`: a carry a node carried on whose start the
   person's stop of agents' starts refused on the node's own
   machine. The start began nowhere, so the carry is kept failed
@@ -980,6 +997,13 @@ areas sharing one would hide one from a reader:
   the line keeps the steps its harness believes. Where the line and
   the presence name different folders, the resume is given in the
   line's.
+- `carries_counted.rs`: what a node says in its log of its record
+  of carries as it starts, each case a node run and stopped and its
+  one line held whole: the lines the record holds, none where no
+  record stands, a last line no newline ends counted as one, and
+  the 10000 past which a trim is owed; one past that mark said so;
+  one longer than the bytes a start counts lines in said by the
+  lines those bytes hold; and one that can't be read said with why.
 - `named_before.rs`: a carry's start asked under a name an earlier
   ask went out by and was never answered. The first ask may have
   begun where it went, so the name stays one to ask again under
@@ -1854,3 +1878,8 @@ areas sharing one would hide one from a reader:
   and naming no folder it begins in a folder of its own, naming one
   it begins there, and not strict it begins at home; a zone whose
   path only ends in the word is cut for.
+- `spawner_said.rs`: what the node's log says of a pi host's word
+  for its spawner that it doesn't take. One line, the session the
+  word named in its first 64 characters with its control characters
+  escaped, and the reason as the asker read it, apostrophes as they
+  are.

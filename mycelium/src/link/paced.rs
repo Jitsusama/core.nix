@@ -84,6 +84,11 @@
 //! before a kept reading of presence saw the word. The far end then
 //! holds the new lease beside the old word, which must not stand for a
 //! whole pace.
+//!
+//! The frames a session's presence goes as are built here too, from
+//! what a link last said of it: [`Said::presence`] says a body whole
+//! and [`Said::patch`] what moved of one, each beside the leases,
+//! holder, starter, holds before and return that were said with it.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;

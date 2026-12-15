@@ -1,4 +1,4 @@
-//! A seat whose program hung up and that nothing in its hold said
+//! A session whose program hung up and that nothing in its hold said
 //! again, told once to its hold's starter and owner by the book and,
 //! beside them, to the orchestrator its last presence names, or in
 //! the log alone. Told once it has stood five minutes in a hold
@@ -18,7 +18,7 @@ use crate::node::worker::{Holdings, Present};
 use crate::store::Store as _;
 use crate::store::memory::Memory;
 
-/// What the node of `shared` told of seats not said again: the group
+/// What the node of `shared` told of sessions not said again: the group
 /// each finding went to, and its words.
 pub(super) fn told(shared: &Shared<Memory>) -> Vec<(String, String)> {
     let store = &shared.store;
@@ -84,18 +84,16 @@ pub(super) async fn later(minutes: u64) {
     tokio::time::advance(Duration::from_secs(minutes * 60)).await;
 }
 
-// 8 December 2026: a room's harness quit a hub for a newly laid
-// harness, and the start its holder made again found no record of the
-// session and sat at a prompt. The node kept the hub's presence
-// standing, as it does through any start-again, and told no one: for
-// seventeen minutes no cell knew, until a hand found it. A start made
-// again says itself within moments, so one that has stood five
-// minutes with its hold living is told to the orchestrator its last
-// presence names, once, at the look the node already makes each
-// minute, and nothing is let go, woken or started by it. The lead it
-// names was told alone, whoever the book said started its hold,
-// which let a seat choose by a name who hears (council 000063):
-// the starter and owner the book names are told beside it.
+// A start made again that finds no record of its session sits at a
+// prompt, and the node keeps the earlier presence standing, as it
+// does through any start-again, so no cell learns of it unless the
+// node says so. A start made again says itself within moments, so
+// one that has stood five minutes with its hold living is told to
+// the orchestrator its last presence names, once, at the look the
+// node already makes each minute, and nothing is let go, woken or
+// started by it. A lead told alone would let a session choose by a
+// name who hears, so the starter and owner the book names are told
+// beside it.
 #[tokio::test(start_paused = true)]
 async fn a_session_nothing_says_again_in_its_living_hold_is_told_to_its_lead_and_book_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -178,7 +176,7 @@ async fn one_nobody_leads_is_said_in_the_log_alone() {
     assert_eq!(says("nobody is told that 05f6"), 1, "the log says so once");
 }
 
-// A seat is never told of itself: one whose presence names its own
+// A session is never told of itself: one whose presence names its own
 // address as its orchestrator, as a hub may, and whose hold the book
 // names no starter or owner of, leads to nobody, and the log says so.
 #[tokio::test(start_paused = true)]
@@ -234,8 +232,8 @@ async fn a_session_said_again_within_the_wait_is_told_to_nobody() {
 
 // A start that finds no record of its session comes up as another:
 // the node lets go the one that stood, since its hold's program is
-// that other now, which until now only the log said. Its lead is told
-// at once, by what the presence said before it went.
+// that other now. The log says so, and its lead is told at once, by
+// what the presence said before it went.
 #[tokio::test(start_paused = true)]
 async fn a_session_whose_hold_comes_up_as_another_session_is_told_at_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -267,12 +265,11 @@ async fn a_session_whose_hold_comes_up_as_another_session_is_told_at_once() {
 }
 
 // A holder parks a program that quit unasked too often, and the node
-// lets go a seat whose hold parked though its last word was not that
-// it parked, which until now only the log said. Its lead is told at
-// once. One whose last word was that it parked is kept parked, there
-// to be woken, and nothing is told of it; nor of one whose hold has
-// ended, which the record of lanes lost tells where it was no end
-// asked.
+// lets go a session whose hold parked though its last word was not
+// that it parked. The log says so, and its lead is told at once. One
+// whose last word was that it parked is kept parked, there to be
+// woken, and nothing is told of it; nor of one whose hold has ended,
+// which the record of lanes lost tells where it was no end asked.
 #[tokio::test(start_paused = true)]
 async fn a_session_whose_hold_parks_with_no_word_of_a_park_is_told_at_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -318,12 +315,12 @@ async fn a_session_whose_hold_parks_with_no_word_of_a_park_is_told_at_once() {
     assert!(told(&shared).is_empty(), "and nothing is told of it here");
 }
 
-// A seat that said it parked is kept while its hold is parked, and a
-// parked hold starts nothing, so nothing is waited on. Woken hours
+// A session that said it parked is kept while its hold is parked, and
+// a parked hold starts nothing, so nothing is waited on. Woken hours
 // on, the program its hold starts has the same five minutes to say
 // itself, counted from the look that first finds the hold woken: a
-// wait counted from the close told every woken seat's lead at once.
-// One whose waking never says it is told then.
+// wait counted from the close would tell every woken session's lead
+// at once. One whose waking never says it is told then.
 #[tokio::test(start_paused = true)]
 async fn a_parked_session_woken_is_given_the_wait_anew_from_its_waking() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -361,9 +358,9 @@ async fn a_parked_session_woken_is_given_the_wait_anew_from_its_waking() {
 }
 
 // A node started again takes up a presence kept for a parked hold by
-// its mark, and never saw its connection close. Woken there, the seat
-// is waited on by nothing and told of to nobody: the node can't say
-// when it hung up, and tells of no close it never saw.
+// its mark, and never saw its connection close. Woken there, the
+// session is waited on by nothing and told of to nobody: the node
+// can't say when it hung up, and tells of no close it never saw.
 #[tokio::test(start_paused = true)]
 async fn a_node_started_again_tells_of_no_close_it_never_saw() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -404,10 +401,10 @@ pub(super) fn presents<'a>(
     present
 }
 
-// What became of a seat is told once a close. One told at five
-// minutes was told of again when another session then presented in
-// its hold, and again had its hold parked, each notice saying it was
-// said once (council 000049).
+// What became of a session is told once a close. One told at five
+// minutes is told of no more when another session then presents in
+// its hold, nor when its hold parks: each notice says it is said
+// once.
 #[tokio::test(start_paused = true)]
 async fn a_session_told_at_five_minutes_is_told_of_no_more() {
     for parks in [false, true] {
@@ -438,11 +435,11 @@ async fn a_session_told_at_five_minutes_is_told_of_no_more() {
 }
 
 // A program below a hold chooses which sessions it presents there
-// and whom each names as its lead, so with no pace it had the node
-// speak a finding to any cell at each turn (council 000049, and the
-// risk reader's row). Of one hold one finding is told in five
-// minutes. What the pace holds back the log says, and the last of
-// it is told as the pace ends, which the tests beside this hold.
+// and whom each names as its lead, so with no pace it could have the
+// node speak a finding to any cell at each turn. Of one hold one
+// finding is told in five minutes. What the pace holds back the log
+// says, and the last of it is told as the pace ends, which the tests
+// beside this hold.
 #[tokio::test(start_paused = true)]
 async fn of_one_hold_one_finding_is_told_in_five_minutes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -450,7 +447,7 @@ async fn of_one_hold_one_finding_is_told_in_five_minutes() {
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
-    assert_eq!(told(&shared).len(), 1, "the first seat's lead is told");
+    assert_eq!(told(&shared).len(), 1, "the first session's lead is told");
     second.leave();
     let _third = presents(&shared, &holdings, ("07b8", "3WRKR7", "LEAD03"));
     let said = told(&shared);
@@ -466,15 +463,14 @@ async fn of_one_hold_one_finding_is_told_in_five_minutes() {
     );
 }
 
-/// Who was told of seats not said again, in the order of [`told`].
+/// Who was told of sessions not said again, in the order of [`told`].
 pub(super) fn told_to(shared: &Shared<Memory>) -> Vec<String> {
     told(shared).into_iter().map(|(to, _)| to).collect()
 }
 
-// A seat told at five minutes and then kept for its own park was
-// waited on anew once woken and told a second time, in a notice
-// that said it was said once (council 000050). Once a close holds
-// through a park.
+// A session told at five minutes and then kept for its own park is
+// not waited on anew once woken, nor told a second time: each notice
+// says it is said once, and once a close holds through a park.
 #[tokio::test(start_paused = true)]
 async fn a_session_told_and_then_kept_for_its_park_is_told_of_no_more_once_woken() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -505,11 +501,11 @@ async fn a_session_told_and_then_kept_for_its_park_is_told_of_no_more_once_woken
     assert_eq!(told_to(&shared).len(), 1, "and is told of no more");
 }
 
-// A reading that stays short held the five-minute telling back for
-// good, with no line in the log (council 000050). It is waited on
-// for five minutes more: one still unread then is told by the book,
-// which is the node's own word, in a notice that says the node
-// can't read its presence.
+// A reading that stays short would hold the five-minute telling back
+// for good, with no line in the log. It is waited on for five minutes
+// more: one still unread then is told by the book, which is the
+// node's own word, in a notice that says the node can't read its
+// presence.
 #[tokio::test(start_paused = true)]
 async fn a_reading_still_short_at_ten_minutes_is_told_by_the_book() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -547,9 +543,9 @@ async fn a_reading_still_short_at_ten_minutes_is_told_by_the_book() {
 }
 
 // A presence may list more addresses than one, and each is the
-// seat's own: one that named the second of its own as its
-// orchestrator was told of itself there (council 000050). It falls
-// to the book, as one that names its first does.
+// session's own: one that names the second of its own as its
+// orchestrator would be told of itself there. It falls to the book,
+// as one that names its first does.
 #[tokio::test(start_paused = true)]
 async fn a_session_that_names_another_of_its_addresses_is_told_by_the_book() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -573,10 +569,10 @@ async fn a_session_that_names_another_of_its_addresses_is_told_by_the_book() {
 }
 
 // A reading of the presences that came up short says nothing of whom
-// a seat last named. It was taken for a seat that names no lead, so
-// the one telling went to the book's cells, or to nobody, in words
-// that named no title (council 000049). The five-minute telling
-// waits for a look that reads the seat's presence.
+// a session last named. Taken for a session that names no lead, it
+// would send the one telling to the book's cells, or to nobody, in
+// words that name no title. The five-minute telling waits for a look
+// that reads the session's presence.
 #[tokio::test(start_paused = true)]
 async fn a_reading_that_came_up_short_spends_no_telling() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -601,10 +597,9 @@ async fn a_reading_that_came_up_short_spends_no_telling() {
     );
 }
 
-// A seat that names its own address as its orchestrator names no
-// lead: it fell to nobody though the book named who started its
-// hold, in a log line that said it named none (council 000049). It
-// falls to the book, as one that names none does.
+// A session that names its own address as its orchestrator names no
+// lead. It falls to the book, as one that names none does, and not
+// to nobody where the book names who started its hold.
 #[tokio::test(start_paused = true)]
 async fn a_session_that_names_itself_its_lead_is_told_by_the_book() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -627,7 +622,7 @@ async fn a_session_that_names_itself_its_lead_is_told_by_the_book() {
     );
 }
 
-// A seat let go as another session presents has no later look to
+// A session let go as another session presents has no later look to
 // wait for, so where the reading of the presences comes up short
 // then, it is told all the same, by the book, which is the node's
 // own word, and not by the lead it can't read.
@@ -656,10 +651,10 @@ async fn a_session_let_go_as_its_reading_comes_up_short_is_told_by_the_book() {
 }
 
 // A holder's word of a park can reach the node before the hang-up
-// does. The close was kept only where the hold still read as living,
-// so in that order a seat that said no park went untold, and one
-// that said its park was waited on by nothing once woken (council
-// 000049). A hold found parked as the connection closes is a close
+// does. Were the close kept only where the hold still reads as
+// living, a session that said no park would go untold in that order,
+// and one that said its park would be waited on by nothing once
+// woken. A hold found parked as the connection closes is a close
 // seen all the same.
 #[tokio::test(start_paused = true)]
 async fn a_park_seen_before_the_hang_up_is_a_close_all_the_same() {
@@ -699,12 +694,10 @@ async fn a_park_seen_before_the_hang_up_is_a_close_all_the_same() {
 
 // The title is the session's own word, repeated in the node's voice
 // to a cell the session chose, in a notice that itself puts words to
-// run between backticks (council 000049, and the risk reader's row).
-// No more than eighty characters of it are repeated, its backticks
-// turned as its quotes are, and the notice says whose words the
-// address, the title and the lead are. The mark of a cut sat inside
-// the quotes, where it read as the title's own, and the address the
-// notice opens with was said as no one's word (council 000050): the
+// run between backticks. No more than eighty characters of it are
+// repeated, its backticks turned as its quotes are, and the notice
+// says whose words the address, the title and the lead are. A mark
+// of a cut inside the quotes would read as the title's own, so the
 // cut is said outside the quotes, in the node's words, and counted
 // in characters, whatever their width.
 #[tokio::test(start_paused = true)]
@@ -760,9 +753,9 @@ async fn a_title_cut_short_says_so_outside_its_quotes() {
     );
 }
 
-// A seat the book names as its own hold's starter was told to the
-// owner alone. Its name is its session's word, so the starter is
-// told beside the owner, and each reads that the seat's own
+// A session the book names as its own hold's starter is not told to
+// the owner alone. Its name is its session's word, so the starter is
+// told beside the owner, and each reads that the session's own
 // connection answered to the starter's address.
 #[tokio::test(start_paused = true)]
 async fn a_session_the_book_names_as_its_own_starter_has_that_starter_told_beside_the_owner() {

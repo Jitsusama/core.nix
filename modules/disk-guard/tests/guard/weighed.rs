@@ -417,8 +417,8 @@ fn a_pass_whose_measure_fails_with_no_beat_since_says_the_disk_unmeasured() {
 // fails for it. The lines' order is this case's own, which makes
 // each beat in turn, and proves nothing of two that race.
 #[test]
-fn a_beat_made_while_anothers_measure_is_out_writes_and_measures_nothing() {
-    let name = "weighed::a_beat_made_while_anothers_measure_is_out_writes_and_measures_nothing";
+fn a_pacers_beat_made_while_the_heartbeat_is_out_writes_and_measures_nothing() {
+    let name = "weighed::a_pacers_beat_made_while_the_heartbeat_is_out_writes_and_measures_nothing";
     let home = Home::new();
     let (mut guard, _) = watching(&home);
     guard.step(&tick(), &CALM).unwrap();

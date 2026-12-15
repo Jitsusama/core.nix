@@ -95,10 +95,14 @@ export function parkedPresence(
 		// Said only from a wake to its pi's first publish; a park ends it.
 		boot: _boot,
 		paused: asParked,
+		carry,
 		...kept
 	} = presence;
 	return {
 		...kept,
+		// An order in hand died with its process; a refusal was said and
+		// stands until the session's next start says none.
+		...(carry?.state === "refused" ? { carry } : {}),
 		...(asParked === true || presence.state === "paused"
 			? { paused: true as const }
 			: {}),
