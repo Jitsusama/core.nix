@@ -454,6 +454,7 @@ function carryOf(
 						...(state.own ? { own: [...state.own] } : {}),
 					} satisfies CarriedWait),
 		handed: () => under()?.stop(),
+		anywhere: true,
 	};
 }
 
