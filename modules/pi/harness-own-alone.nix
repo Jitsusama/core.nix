@@ -90,7 +90,9 @@ in
       configHome,
       ownConfigHome,
     }:
-    "jitsusama.pi.harness.settings declares ${lib.concatMapStringsSep ", " name declared}, which the harness reads from ${ownConfigHome}/pi/agentic-harness.pi/config.json alone, and xdg.configHome is ${configHome}, where these settings are written. Nothing would read them there, so that file, as an earlier switch or a hand left it, and not this machine's settings, would go on saying ${
+    "jitsusama.pi.harness.settings declares ${
+      lib.concatMapStringsSep ", " name declared
+    }, which the harness reads from ${ownConfigHome}/pi/agentic-harness.pi/config.json alone, and xdg.configHome is ${configHome}, where these settings are written. Nothing would read them there, so that file, as an earlier switch or a hand left it, and not this machine's settings, would go on saying ${
       lib.concatMapStringsSep "; " (row: row.says) declared
     }. Leave xdg.configHome at ${ownConfigHome} on this machine, or declare none of them and lay what each is to say in that file by hand, outside the fence.";
 }

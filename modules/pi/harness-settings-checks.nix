@@ -381,26 +381,21 @@
       "A machine that turns two settings off with its config home moved is refused in other words than wanted: \"${turnedOff}\". Mend `refusal` or a row's `says` in modules/pi/harness-own-alone.nix, or the words wanted here.";
 
     holds "pi-harness-hides-only-rows-it-reads"
-      "A machine declaring a hidden place out of shape builds (${toString (builtins.length said)} refusals, wanted one naming the shape), or one naming its list under a slipped key isn't told that slip's mend (${toString (builtins.length slipSaid)} refusals, wanted one ending by it), or one declaring every setting the harness reads from the home's own config alone with its config home elsewhere isn't refused once in harness-own-alone.nix's words for them all (${toString (builtins.length everyElsewhere)} refusals), or one declaring them all at its own config home is refused (${
-        toString (builtins.length (refused atHome))
-      }), or one declaring another setting with its config home elsewhere is (${
-        toString (builtins.length (refused otherElsewhere))
-      }), or one declaring none is (${
-        toString (builtins.length (refused (account workstation)))
-      }). Mend the two assertions in modules/pi/harness-settings.nix, whose first ends by hidden.mend of the settings and whose second says harness-own-alone.nix's refusal."
+      "A machine declaring a hidden place out of shape builds (${toString (builtins.length said)} refusals, wanted one naming the shape), or one naming its list under a slipped key isn't told that slip's mend (${toString (builtins.length slipSaid)} refusals, wanted one ending by it), or one declaring every setting the harness reads from the home's own config alone with its config home elsewhere isn't refused once in harness-own-alone.nix's words for them all (${toString (builtins.length everyElsewhere)} refusals), or one declaring them all at its own config home is refused (${toString (builtins.length (refused atHome))}), or one declaring another setting with its config home elsewhere is (${toString (builtins.length (refused otherElsewhere))}), or one declaring none is (${toString (builtins.length (refused (account workstation)))}). Mend the two assertions in modules/pi/harness-settings.nix, whose first ends by hidden.mend of the settings and whose second says harness-own-alone.nix's refusal."
       (
         builtins.length said == 1
         && lib.hasInfix "a list of at most 16 rows" (lib.head said)
         && lib.hasSuffix "Declare sections.workplace.hidden in that shape, or leave it out." (lib.head said)
         && builtins.length slipSaid == 1
         && lib.hasSuffix "Name the list hidden, spelt so, in sections.workplace." (lib.head slipSaid)
-        && everyElsewhere == [
-          (ownAlone.refusal {
-            declared = ownAlone.rows;
-            configHome = "/srv/kestrel";
-            ownConfigHome = "${atHome.home.homeDirectory}/.config";
-          })
-        ]
+        &&
+          everyElsewhere == [
+            (ownAlone.refusal {
+              declared = ownAlone.rows;
+              configHome = "/srv/kestrel";
+              ownConfigHome = "${atHome.home.homeDirectory}/.config";
+            })
+          ]
         && refused atHome == [ ]
         && refused otherElsewhere == [ ]
         && refused (account workstation) == [ ]
