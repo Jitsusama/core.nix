@@ -36861,7 +36861,7 @@ esac
             (
                 &["remote"][..],
                 chose("s-gone", "tern"),
-                "s-gone no longer runs here, so it isn't carried",
+                "s-gone no longer runs on skiff, so it isn't carried",
             ),
         ] {
             let socket = dir
@@ -38976,7 +38976,7 @@ esac
         fs::create_dir_all(socket.with_file_name("carries.jsonl")).expect("no file may be here");
         let why = shared.eases_after(&eases, now).await.expect_err("unread");
         assert!(
-            why.starts_with("the carries kept here can't be read ("),
+            why.starts_with("the carries kept on skiff can't be read ("),
             "the carries first: {why}"
         );
     }
