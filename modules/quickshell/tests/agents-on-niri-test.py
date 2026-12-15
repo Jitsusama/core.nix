@@ -49,6 +49,7 @@ import shlex
 import signal
 import socket
 import subprocess
+import sys
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -5743,7 +5744,8 @@ def test_super_s_line_says_the_answer_and_takes_it_back_inside_itself(
     shell.launcher_until(lambda shown: shown["line"]["keys"] and shown["line"]["talk"] == "sent")
     sent = steered(lambda text: "\n\nAttached:\n- window: " in text and said_over in text)
     # The answer takes sent's place, where it went first, its undo offered in the foot.
-    replied(sent, "\u2192 Delta \u00b7 undo 04:58\nFiled under the cut title's fix.")
+    undo = a_fixed_minute("04:58")
+    replied(sent, f"\u2192 Delta \u00b7 undo {undo}\nFiled under the cut title's fix.")
     shell.launcher_until(
         lambda shown: (
             shown["line"]["talk"] == "answered"
@@ -5790,6 +5792,7 @@ def test_super_s_line_shows_every_answer_to_two_lines_and_whom_each_waits_on(
 
     def asked(words: str, kept: str) -> None:
         """Say the words on the line, and lay the void's answer that your orchestrator has it."""
+        a_fixed_minute(kept)
         shell.send_chars(words)
         # In the field before Return, since an empty field after it says nothing of a
         # Return that came before the letters landed.
@@ -5986,6 +5989,7 @@ def test_super_s_line_shows_every_line_still_open_after_a_restart_an_earlier_day
 
     def kept(at: datetime, words: str, undo: str) -> None:
         """Lay a talk the void kept, said at `at` and taken by your orchestrator at `undo`."""
+        a_fixed_minute(undo)
         lines = [
             {"stage": "delivered", "at": at.isoformat(), "session": "s-void", "from": "joel",
              "text": words},
@@ -6239,9 +6243,38 @@ def test_super_s_line_sends_what_is_typed_in_an_open_thread_as_its_reply(shell: 
     shell.launcher_until(lambda shown: not shown["line"]["up"])
 
 
-# The minutes the void's lines are kept at, by their clocks: those the cases write as fixed
-# clocks, and each one a case has taken since (a_minute_of_its_own).
-KEPT_AT = {"04:58", "07:42", "07:43", "07:50", "09:05"}
+# The clocks three cases keep a line at by name, each as a report of his had it. The
+# void's lines are kept at these, and at each minute a case has taken since
+# (a_minute_of_its_own); a reply laid under its thread's own clock is no line and no more.
+FIXED_CLOCKS = frozenset({"04:58", "07:42", "07:43", "07:50", "09:05"})
+KEPT_AT = set(FIXED_CLOCKS)
+
+
+def a_fixed_minute(clock: str) -> str:
+    """Give a clock a case keeps a line at by name, which no other case may be given.
+
+    One missing from FIXED_CLOCKS could be handed to another case by a_minute_of_its_own,
+    at the one minute of the day a run meets it; so it fails here, at every run.
+    """
+    assert clock in FIXED_CLOCKS, f"{clock} is a fixed clock that FIXED_CLOCKS doesn't hold"
+    return clock
+
+
+def test_a_minute_of_its_own_is_given_once_and_steps_back_past_those_taken(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A clock is given to one line alone: at a minute taken, it's the nearest one before.
+
+    The cases meet a clash only at the minute of the day that brings one, so this replays
+    it at any: asked at a fixed clock, and again, with the minute before taken too.
+    """
+    monkeypatch.setattr(sys.modules[__name__], "KEPT_AT", {"07:42", "07:43"})
+    at = datetime(2026, 12, 15, 7, 43, 30, tzinfo=UTC)
+    given = [a_minute_of_its_own(at), a_minute_of_its_own(at), a_minute_of_its_own(at)]
+    assert given == ["07:41", "07:40", "07:39"], f"given {given} at 07:43, with 07:42 taken too"
+    early = a_minute_of_its_own(datetime(2026, 12, 15, 0, 0, 30, tzinfo=UTC))
+    again = a_minute_of_its_own(datetime(2026, 12, 15, 0, 0, 30, tzinfo=UTC))
+    assert (early, again) == ("00:00", "00:01"), f"given {early} then {again} at midnight"
 
 
 def a_minute_of_its_own(at: datetime) -> str:
@@ -6256,10 +6289,19 @@ def a_minute_of_its_own(at: datetime) -> str:
     its own (a gate, 2026-12-15). The clock given is the minute of `at`, or the nearest
     before it that no line is kept at. Only the clock moves: when the line was said stays
     `at`, which is what orders the list and what the void's copy of a line is known by.
+
+    Before, since a key ahead of the minute a line was said lets a line with no routing of
+    its own reach for one filed between the two (TalkLine.js, keyed), and a key behind it
+    reaches for none. In the day's first minutes none before is that day's, so there
+    alone it's the nearest after.
     """
     kept = at
     while kept.strftime("%H:%M") in KEPT_AT:
         kept -= timedelta(minutes=1)
+    if kept.date() != at.date():
+        kept = at
+        while kept.strftime("%H:%M") in KEPT_AT:
+            kept += timedelta(minutes=1)
     KEPT_AT.add(kept.strftime("%H:%M"))
     return kept.strftime("%H:%M")
 
