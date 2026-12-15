@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Holds tells-paid.sh to what its unit needs of it: the hour's line read
+# Holds tells/paid.sh to what its unit needs of it: the hour's line read
 # whole and sent on standard input to each group, from the name given, in
 # the realm given, nothing sent where the hour has nothing to say or
 # says other than one line, and a failure where the node didn't send it.

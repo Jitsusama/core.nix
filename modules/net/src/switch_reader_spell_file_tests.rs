@@ -38,13 +38,29 @@ fn every_write_of_the_spell_takes_the_durable_way() {
 #[test]
 fn a_spoilt_spell_file_is_said_once_and_the_silence_counted_anew_from_the_round() {
     use SourceState::Unreachable;
-    let left: [(&str, &[u8]); 4] = [
-        ("empty", b""),
-        ("cut short", br#"{"answered_at":1"#),
-        ("not text", b"\xff\xfe"),
-        ("of a state unknown", br#"{"state":"forged"}"#),
+    // Each file, and how the line begins saying what's wrong with it:
+    // serde's kind of failure and where, or the read's own.
+    let left: [(&str, &[u8], &str); 6] = [
+        ("empty", b"", "(it ends short at line 1, column 0)"),
+        (
+            "cut short",
+            br#"{"answered_at":1"#,
+            "(it ends short at line 1, column ",
+        ),
+        ("not text", b"\xff\xfe", "(invalid data)"),
+        ("of noughts", b"\0\0\0", "(it isn't JSON at line 1, column "),
+        (
+            "of a state unknown",
+            br#"{"state":"forged"}"#,
+            "(it isn't a spell's shape at line 1, column ",
+        ),
+        (
+            "of a line of its own",
+            br#"{"since":"x\nforged line"}"#,
+            "(it isn't a spell's shape at line 1, column ",
+        ),
     ];
-    for (case, left) in left {
+    for (case, left, why) in left {
         let kept = file(&format!("cut-{}", left.len()));
         let path: PathBuf = kept.file().to_path_buf();
         fs::write(&path, left).expect("a spell as a power cut leaves it");
@@ -56,8 +72,9 @@ fn a_spoilt_spell_file_is_said_once_and_the_silence_counted_anew_from_the_round(
             "a spell file {case} wasn't taken as no silence"
         );
         assert!(
-            told.iter().any(|line| line.contains("as a spell")),
-            "a spell file {case} went unsaid: {told:?}"
+            told.iter()
+                .any(|line| line.contains(&format!("as a spell {why}"))),
+            "a spell file {case} wasn't said by what's wrong with it, {why}: {told:?}"
         );
         assert!(
             told.iter().all(|line| !line.contains("forged")),

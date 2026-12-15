@@ -89,9 +89,13 @@ let
   # (modules/quickshell/tests/stand-ins/ostioles-at.qml). `laid` is
   # what the case needs under the runtime folder or in its environment
   # before it runs.
+  # The lines a case's check wants the shell itself to have written, one
+  # to a line of `file` as the case's own steps read them, its why with it.
+  wroteIn = file: lib.filter (line: line != "") (lib.splitString "\n" (builtins.readFile file));
   # The same, with `wrote` the lines the shell itself must have written
-  # by the time it has run, each without the "sessions: " it opens with
-  # (modules/quickshell/tests/sessions-wrote.sh).
+  # by the time it has run, each whole but for the "sessions: " it opens
+  # with (modules/quickshell/tests/sessions-wrote.sh, held to that by
+  # sessions-wrote-wants-whole.sh before it is trusted).
   goToCaseHeard =
     name: case: laid: wrote:
     # Kept in Nix because each line copies a file Nix gives it beside the
@@ -126,6 +130,8 @@ let
       # ends no case, and a timer of an answered ask did so unseen at every
       # Go To (2026-12-15).
       ${ranJudged qs}
+      ${lib.getExe pkgs.bash} ${../tests/sessions-wrote-wants-whole.sh} \
+        ${../tests/sessions-wrote.sh} || failed=1
       ${lib.getExe pkgs.bash} ${../tests/sessions-wrote.sh} said \
         ${lib.escapeShellArgs wrote} || failed=1
       ${verdict}
@@ -674,18 +680,7 @@ in
         echo "600 -" > $open/9002
         echo "650 STALE" > $open/9008
       ''
-      (
-        map (end: "${end} for those his press reopens") [
-          "raised the ostiole in window 51"
-          "raised the ostiole opened in window 61"
-          "opened an ostiole"
-          "opened no ostiole"
-          "left the ostiole in window 51 where it is"
-          "asked nothing again"
-          "waits to list those open"
-          "let an answer go"
-        ]
-      );
+      (wroteIn ../tests/sessions-reopen-ends.txt);
 
   # A row's own Reopen begins its session with no window and shows it in an
   # ostiole once it runs (modules/quickshell/tests/sessions-row-reopen-shows.qml),
@@ -694,17 +689,7 @@ in
   # Them All's are above.
   a-rows-reopen-is-shown-in-an-ostiole =
     goToCaseHeard "a-rows-reopen-is-shown-in-an-ostiole" ../tests/sessions-row-reopen-shows.qml ""
-      (
-        map (end: "${end}, for its row's Reopen") [
-          "showed ROWONE in the ostiole in window 51 and raised it"
-          "began to show ROWTWO in the ostiole in window 51 and raised it"
-          "showed ROWSLOW in the ostiole in window 51 and left it where it is"
-          "showed ROWREFUSED in no ostiole"
-          "showed ROWERROR in no ostiole"
-          "showed ROWMUTE in no ostiole"
-        ]
-        ++ [ "s-late, begun by its row's Reopen, is shown in no ostiole" ]
-      );
+      (wroteIn ../tests/sessions-row-reopen-ends.txt);
 
   # A fresh session the harness hands over is asked of its spawn decider before
   # a window opens (modules/quickshell/tests/sessions-spawn-decides.qml), with

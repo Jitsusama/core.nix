@@ -56,9 +56,10 @@ impl Moment {
 pub struct Unmeasured {
     pub since: f64,
     pub why: String,
-    /// What a beat that couldn't measure it set aside of how it
-    /// filled, for the beat that measures it again to say. No step
-    /// sets any aside: each works its own out afresh.
+    /// What the first measure that failed set aside of how it
+    /// filled, for the beat that measures it again to say: a beat's
+    /// as its row then said, and a step's as of the measure that
+    /// read the room it holds.
     #[serde(skip)]
     pub aside: Option<Aside>,
     /// Its first measure that failed and its last, which a read
@@ -83,15 +84,17 @@ impl Unmeasured {
     }
 }
 
-/// How a disk filled, as its status row said before a beat couldn't
-/// measure it: its fill an hour, and when its next band starts, when
-/// it is full and when it reaches Nix's floor, each in wall seconds.
+/// How a disk filled, as its status row said before a measure of
+/// it failed: its fill an hour, and when its next band starts, when
+/// it is full and when it reaches Nix's floor, each in wall seconds;
+/// and when that was worked out, which is how old it is.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Aside {
     pub(super) fill_per_hour: Option<f64>,
     pub(super) next_at: Option<f64>,
     pub(super) full_at: Option<f64>,
     pub(super) floor_at: Option<f64>,
+    pub(super) made: f64,
 }
 
 /// What the beats since a step's last write couldn't measure of a

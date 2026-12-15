@@ -1,8 +1,9 @@
 # The lines the shell itself must write of a Go To's ends, reports on or off,
 # each without the "sessions: " it opens with and each whole but the one that
-# ends in how long a late window took: what the two Go To checks hand their
-# builder (checks/sessions.nix, goToCaseHeard), kept apart so that file
-# stays under its length.
+# ends in how long a late window took, a start by the space and three dots
+# it ends in (modules/quickshell/tests/sessions-wrote.sh): what the two Go To
+# checks hand their builder (checks/sessions.nix, goToCaseHeard), kept apart
+# so that file stays under its length.
 let
   moved = "the focus moved since the press";
 in
@@ -10,7 +11,7 @@ in
   # A window left where it opened: one that came too late, and two after his
   # keys moved (modules/quickshell/tests/sessions-go-to-focuses.qml).
   window = [
-    "Go To's window 63 left where it opened: it took"
+    "Go To's window 63 left where it opened: it took ..."
     "Go To's window 64 left where it opened: the focus moved"
     "Go To's window 67 left where it opened: the focus moved"
   ];

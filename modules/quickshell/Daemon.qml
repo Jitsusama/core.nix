@@ -649,8 +649,10 @@ Scope {
         }
     }
 
-    // QLocalSocket::ServerNotFoundError: nothing at the socket's path.
+    // QLocalSocket's ServerNotFoundError, nothing at the socket's path,
+    // and its ConnectionRefusedError, a name there nothing listens behind.
     readonly property int serverNotFound: 2
+    readonly property int connectionRefused: 0
 
     // How many times a socket that isn't there is tried again before only
     // its appearing is waited for: two, four and eight seconds after, so a

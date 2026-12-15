@@ -51,6 +51,16 @@ const LINKS: &str = "/sys/class/net";
 /// two cards does: the kernel's own bound on nesting them.
 const NESTED: usize = 8;
 
+/// The kinds of link, as a link's `uevent` names them (`DEVTYPE`), that
+/// carry another network than any card they stand on, a tunnel's: a VXLAN.
+/// Every other link is looked under, since the kernel names only some
+/// kinds, and a kind not named here is taken as one that carries its
+/// card's network, as every link was taken before. A `MACsec` link is
+/// looked under too: it carries its card's own network, sealed, which a
+/// switch on that network may be reached over, and home is the side a
+/// link can't be told on.
+const TUNNELS: [&str; 1] = ["vxlan"];
+
 /// A route the kernel refuses traffic by (`RTF_REJECT`), listed with no
 /// gateway as a link's own network is.
 const REFUSES: u32 = 0x200;
@@ -116,8 +126,8 @@ impl Placed {
 /// among those as wide. It's home where that reaches the address directly,
 /// with no gateway between, over a wired or Wi-Fi card or a link standing
 /// on one, and not as a default, a refusal or a route with no link, as a
-/// blackhole's: a tunnel's, a modem's or a bridge's routes have no gateway
-/// either. None, as with no network at all, is away.
+/// blackhole's: a tunnel's, a modem's or a container's bridge's routes have
+/// no gateway either. None, as with no network at all, is away.
 fn on_link(table: &str, address: &str, kind: impl Fn(&str) -> Option<Link>) -> Place {
     let host = address.split(':').next().unwrap_or(address);
     let Ok(ip) = host.parse::<Ipv4Addr>() else {
@@ -191,8 +201,15 @@ fn on_link(table: &str, address: &str, kind: impl Fn(&str) -> Option<Link>) -> P
                 kind: WIRED_OR_WIFI,
                 under: Under::Made,
             }) => away(format!(
-                "the routes reach {host} over {link}, a link made in the machine with no wired \
-                 or Wi-Fi card beneath it, as a container's bridge, a veth or a tap is"
+                "the routes reach {host} over {link}, with no card among the links the kernel \
+                 lists beneath it, as a container's bridge, a veth or a tap has"
+            )),
+            Some(Link {
+                kind: WIRED_OR_WIFI,
+                under: Under::Tunnel(sort),
+            }) => away(format!(
+                "the routes reach {host} over {link}, which carries a {sort} tunnel's network \
+                 rather than a card's"
             )),
             Some(Link {
                 kind: WIRED_OR_WIFI,
@@ -223,13 +240,21 @@ struct Link {
 /// a bridge, a bond, a VLAN or a macvlan has none, but stands on the links
 /// the kernel lists beside it as its lowers, a card among them where it
 /// carries a card's traffic; a container's bridge, a veth or a tap stands
-/// on no card at all, though its type is the same.
+/// on no card, and a VXLAN carries a tunnel's network rather than one of
+/// a card it stands on, as does a link over tunnels alone, though their
+/// type is the same.
+/// A link whose card the kernel doesn't list, as a macvlan whose card is
+/// in another namespace or an Open vSwitch bridge's own port, reads as one
+/// on none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Under {
     Card,
     /// The card beneath it, by name.
     Over(String),
     Made,
+    /// A tunnel, or a link over tunnels alone, by the kind the tunnel's
+    /// uevent names.
+    Tunnel(String),
     /// What couldn't be read, and why.
     Unread(String),
 }
@@ -252,10 +277,12 @@ fn link_in(root: &Path, link: &str) -> Option<Link> {
 }
 
 /// What the link `link` under `root` stands on, looking `depth` links down
-/// at most: a card where it has a device, the first card among its lowers
-/// where one is, and made in the machine where none is. What can't be
-/// read is said rather than guessed, since a link gone between two reads
-/// leaves its folder gone too.
+/// at most: a card where it has a device, a tunnel where its uevent names
+/// it one, the first card by name among its lowers where one is, a tunnel
+/// where tunnels alone are beneath it, and none where nothing is.
+/// What can't be read is said rather than guessed, since a link gone
+/// between two reads leaves its folder gone too; but a lower gone since
+/// the listing is no lower, as it can no longer be a card beneath.
 fn under(root: &Path, link: &str, depth: usize) -> Under {
     let folder = root.join(link);
     match fs::symlink_metadata(folder.join("device")) {
@@ -263,23 +290,26 @@ fn under(root: &Path, link: &str, depth: usize) -> Under {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(error) => return Under::Unread(format!("{link}'s device, {}", error.kind())),
     }
-    let entries = match fs::read_dir(&folder) {
-        Ok(entries) => entries,
-        Err(error) => return Under::Unread(format!("{link}'s folder, {}", error.kind())),
+    match fs::read_to_string(folder.join("uevent")) {
+        Ok(uevent) => {
+            if let Some(sort) = tunnel(&uevent) {
+                return Under::Tunnel(sort.to_owned());
+            }
+        }
+        Err(error) => return Under::Unread(format!("{link}'s uevent, {}", error.kind())),
+    }
+    let listed = match lowers(&folder) {
+        Ok(listed) => listed,
+        Err(why) => return Under::Unread(format!("{link}'s {why}")),
     };
-    let mut lowers: Vec<String> = entries
-        // An entry that can't be listed is one the link's own folder
-        // dropped as it was read, which names no lower to look under.
-        .filter_map(|entry| {
-            let name = entry.ok()?.file_name();
-            Some(name.to_str()?.strip_prefix("lower_")?.to_owned())
-        })
-        .collect();
-    lowers.sort();
-    let mut unread = None;
-    for lower in lowers {
+    let (mut unread, mut tunneled) = (None, None);
+    for lower in listed {
         let beneath = if depth == 0 {
             Under::Unread(format!("the links beneath {link}, nested past {NESTED}"))
+        } else if fs::symlink_metadata(root.join(&lower))
+            .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
+        {
+            continue;
         } else {
             under(root, &lower, depth - 1)
         };
@@ -287,10 +317,49 @@ fn under(root: &Path, link: &str, depth: usize) -> Under {
             Under::Card => return Under::Over(lower),
             Under::Over(card) => return Under::Over(card),
             Under::Made => {}
+            // A tunnel beneath carries no card's network up, so a bridge
+            // over tunnels alone carries a tunnel's, said as the tunnel.
+            Under::Tunnel(sort) => tunneled = tunneled.or(Some(sort)),
             Under::Unread(why) => unread = unread.or(Some(why)),
         }
     }
-    unread.map_or(Under::Made, Under::Unread)
+    match (unread, tunneled) {
+        (Some(why), _) => Under::Unread(why),
+        (None, Some(sort)) => Under::Tunnel(sort),
+        (None, None) => Under::Made,
+    }
+}
+
+/// The tunnel a link's `uevent` names it, a VXLAN, or none.
+fn tunnel(uevent: &str) -> Option<&str> {
+    uevent
+        .lines()
+        .filter_map(|line| line.strip_prefix("DEVTYPE="))
+        .map(str::trim)
+        .find(|sort| TUNNELS.contains(sort))
+}
+
+/// The links the kernel lists beneath the link whose folder is `folder`,
+/// as its `lower_` entries, sorted by name; or what of the folder can't be
+/// read, and why, as one of its entries or a name that isn't UTF-8, which
+/// could be the card's.
+fn lowers(folder: &Path) -> Result<Vec<String>, String> {
+    let entries = fs::read_dir(folder).map_err(|error| format!("folder, {}", error.kind()))?;
+    let mut names = Vec::new();
+    for entry in entries {
+        let name = entry
+            .map_err(|error| format!("entries, {}", error.kind()))?
+            .file_name();
+        match name.to_str() {
+            Some(name) => names.extend(name.strip_prefix("lower_").map(str::to_owned)),
+            None if name.as_encoded_bytes().starts_with(b"lower_") => {
+                return Err("entries, a link beneath named in bytes that aren't UTF-8".to_owned());
+            }
+            None => {}
+        }
+    }
+    names.sort();
+    Ok(names)
 }
 
 /// Where a round to `address` is made now, as the service's routes and
