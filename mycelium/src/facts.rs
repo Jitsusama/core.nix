@@ -24,6 +24,7 @@ mod built_from;
 mod hardware;
 mod keeps_unattended;
 mod kit;
+mod known_here;
 mod stopped;
 mod talked;
 pub use attended::Attended;
@@ -318,7 +319,7 @@ pub struct Machine {
     /// When it was measured, as an RFC 3339 time.
     pub measured_at: String,
     /// Whether it takes work.
-    #[serde(deserialize_with = "state_known_here")]
+    #[serde(deserialize_with = "known_here::state")]
     pub state: Readiness,
     /// Its operating system, as it names itself, such as "NixOS 26.11
     /// (Zokor)" or "macOS 26.1".
@@ -484,11 +485,11 @@ pub struct Machine {
     /// Whom the node deciding where work goes holds it for. Set by that
     /// node alone as it places, never taken from what the machine says;
     /// measuring leaves it [`HeldFor::AsBooked`], and a word this build
-    /// doesn't know reads as that ([`held_for_known_here`]).
+    /// doesn't know reads as that ([`known_here::held_for`]).
     #[serde(
         default,
         skip_serializing_if = "HeldFor::is_as_booked",
-        deserialize_with = "held_for_known_here"
+        deserialize_with = "known_here::held_for"
     )]
     pub held_for: HeldFor,
     /// Whether its node starts an agent's held session through the launcher
@@ -1022,36 +1023,6 @@ pub(crate) fn shown(state: &serde_json::Value) -> String {
     }
 }
 
-/// The state a machine says, where this build knows it. One it
-/// doesn't, a word or any other shape a later build may say, reads as
-/// out of reach: no work goes there, and what reads a machine out of
-/// reach as lost, as `health` does, reads this one so until the
-/// program is a build that knows the state. That is the nearest a
-/// reader can act on, and far nearer than no machine at all. The log
-/// is told ([`passed_over`]). Only a machine that says no state is
-/// refused.
-///
-/// A node and the program beside it differ by days on every machine,
-/// since a take moves the node and a switch moves the program. Read
-/// strictly, one machine in a state the older of the two didn't know
-/// cost it every machine in the answer: on 7 December a program older
-/// than `stopped` read none once one read so, and run asks were placed
-/// blind for 55 minutes.
-///
-/// Over a link the state read here is set aside, since the end that
-/// hears a machine says itself that it is ready, so the line then
-/// tells only that the two builds differ.
-fn state_known_here<'de, D>(from: D) -> Result<Readiness, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let state = serde_json::Value::deserialize(from)?;
-    Ok(Readiness::deserialize(&state).unwrap_or_else(|_| {
-        passed_over("a machine's state", &state, "reads as out of reach");
-        Readiness::Unreachable
-    }))
-}
-
 /// Tells the log that `what` was said in a way this build doesn't
 /// read, and so `reads` as it says: `how` names the way and never the
 /// words, which are a session's to write. Once for each way of each
@@ -1075,28 +1046,11 @@ pub(crate) fn passed_over(what: &str, word: &serde_json::Value, reads: &str) {
     }
 }
 
-/// Whom a machine is held for, where this build knows the word. One
-/// it doesn't, or any other shape, reads as held as it is booked, as
-/// a machine is whose node says nothing of it, where read strictly it
-/// cost a reader the machine and every other in the answer
-/// ([`state_known_here`]). The log is told ([`passed_over`]).
-fn held_for_known_here<'de, D>(from: D) -> Result<HeldFor, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let held = serde_json::Value::deserialize(from)?;
-    Ok(HeldFor::deserialize(&held).unwrap_or_else(|_| {
-        let reads = "reads as held as it is booked";
-        passed_over("whom a machine is held for", &held, reads);
-        HeldFor::AsBooked
-    }))
-}
-
 /// A machine's accelerators as it says them, those of a kind this
 /// build knows. One of a kind it doesn't is left out, since no work
 /// asks for a kind this build can't name, where read strictly it cost
 /// a reader the machine and every other in the answer
-/// ([`state_known_here`]). The log is told ([`passed_over`]). One that
+/// ([`known_here::state`]). The log is told ([`passed_over`]). One that
 /// names no driver is refused as it was, whatever its kind.
 fn accelerators_known_here<'de, D>(from: D) -> Result<Option<Vec<Accelerator>>, D::Error>
 where
