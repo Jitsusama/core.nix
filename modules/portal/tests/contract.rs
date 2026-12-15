@@ -201,8 +201,8 @@ fn a_show_is_answered_by_a_window_the_line_gives_as_that_window_reads() {
             "line {at}: whose terminal"
         );
         let state = said["state"].as_str().unwrap_or_default();
-        let shows = read[window]["shows"]["address"] == exchange["ask"]["address"];
-        let wanted = if shows { "shown" } else { "opening" };
+        let there = read[window]["shows"]["address"] == exchange["ask"]["address"];
+        let wanted = if there { "shown" } else { "opening" };
         assert_eq!(
             state, wanted,
             "line {at}: its state, by what the window shows"
