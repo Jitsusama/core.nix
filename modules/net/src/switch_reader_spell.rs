@@ -52,11 +52,12 @@ const LINKS: &str = "/sys/class/net";
 const NESTED: usize = 8;
 
 /// The kinds of link, as a link's `uevent` names them (`DEVTYPE`), that
-/// carry the network of the links beneath them: a bridge, a bond, a VLAN
-/// or a macvlan. A VXLAN or `MACsec` link made over a card lists it beneath
-/// too, but carries another network, a tunnel's, so only these are
-/// looked under.
-const CARRIERS: [&str; 4] = ["bridge", "bond", "vlan", "macvlan"];
+/// list the card they're made over beneath them but carry another
+/// network, a tunnel's: a VXLAN or a `MACsec` link. Every other link is
+/// looked under, since the kernel names only some kinds (a macvlan, a team
+/// or an ipvlan none), and a kind it doesn't know is taken as one that
+/// carries its card's network, as every link was taken before.
+const TUNNELS: [&str; 2] = ["vxlan", "macsec"];
 
 /// A route the kernel refuses traffic by (`RTF_REJECT`), listed with no
 /// gateway as a link's own network is.
@@ -199,7 +200,14 @@ fn on_link(table: &str, address: &str, kind: impl Fn(&str) -> Option<Link>) -> P
                 under: Under::Made,
             }) => away(format!(
                 "the routes reach {host} over {link}, with no card among the links the kernel \
-                 lists beneath it, as a container's bridge, a veth, a tap or a tunnel's link has"
+                 lists beneath it, as a container's bridge, a veth or a tap has"
+            )),
+            Some(Link {
+                kind: WIRED_OR_WIFI,
+                under: Under::Tunnel(sort),
+            }) => away(format!(
+                "the routes reach {host} over {link}, which its uevent names a {sort} tunnel: it \
+                 stands on a card but carries another network"
             )),
             Some(Link {
                 kind: WIRED_OR_WIFI,
@@ -229,8 +237,9 @@ struct Link {
 /// What a link stands on. A wired or Wi-Fi card has a device of its own;
 /// a bridge, a bond, a VLAN or a macvlan has none, but stands on the links
 /// the kernel lists beside it as its lowers, a card among them where it
-/// carries a card's traffic; a container's bridge, a veth, a tap or a
-/// tunnel's link stands on no card it carries, though its type is the same.
+/// carries a card's traffic; a container's bridge, a veth or a tap stands
+/// on no card, and a VXLAN or `MACsec` tunnel carries none it stands on,
+/// though their type is the same.
 /// A link whose card the kernel doesn't list, as a macvlan whose card is
 /// in another namespace or an Open vSwitch bridge's own port, reads as one
 /// on none.
@@ -240,6 +249,8 @@ enum Under {
     /// The card beneath it, by name.
     Over(String),
     Made,
+    /// A tunnel made over a card, by the kind its uevent names.
+    Tunnel(String),
     /// What couldn't be read, and why.
     Unread(String),
 }
@@ -262,8 +273,9 @@ fn link_in(root: &Path, link: &str) -> Option<Link> {
 }
 
 /// What the link `link` under `root` stands on, looking `depth` links down
-/// at most: a card where it has a device, the first card by name among
-/// its lowers where it carries them and one is, and none where none is.
+/// at most: a card where it has a device, a tunnel where its uevent names
+/// it one, the first card by name among its lowers where one is, and none
+/// where none is.
 /// What can't be read is said rather than guessed, since a link gone
 /// between two reads leaves its folder gone too; but a lower gone since
 /// the listing is no lower, as it can no longer be a card beneath.
@@ -275,8 +287,11 @@ fn under(root: &Path, link: &str, depth: usize) -> Under {
         Err(error) => return Under::Unread(format!("{link}'s device, {}", error.kind())),
     }
     match fs::read_to_string(folder.join("uevent")) {
-        Ok(uevent) if carries(&uevent) => {}
-        Ok(_) => return Under::Made,
+        Ok(uevent) => {
+            if let Some(sort) = tunnel(&uevent) {
+                return Under::Tunnel(sort.to_owned());
+            }
+        }
         Err(error) => return Under::Unread(format!("{link}'s uevent, {}", error.kind())),
     }
     let listed = match lowers(&folder) {
@@ -297,20 +312,22 @@ fn under(root: &Path, link: &str, depth: usize) -> Under {
         match beneath {
             Under::Card => return Under::Over(lower),
             Under::Over(card) => return Under::Over(card),
-            Under::Made => {}
+            // A tunnel beneath carries no card's network up, so a bridge
+            // over one alone is made in the machine.
+            Under::Made | Under::Tunnel(_) => {}
             Under::Unread(why) => unread = unread.or(Some(why)),
         }
     }
     unread.map_or(Under::Made, Under::Unread)
 }
 
-/// Whether a link's `uevent` names it a bridge, a bond, a VLAN or a
-/// macvlan, which carries the network of the links beneath it.
-fn carries(uevent: &str) -> bool {
+/// The tunnel a link's `uevent` names it, VXLAN or `MACsec`, or none.
+fn tunnel(uevent: &str) -> Option<&str> {
     uevent
         .lines()
         .filter_map(|line| line.strip_prefix("DEVTYPE="))
-        .any(|sort| CARRIERS.contains(&sort.trim()))
+        .map(str::trim)
+        .find(|sort| TUNNELS.contains(sort))
 }
 
 /// The links the kernel lists beneath the link whose folder is `folder`,

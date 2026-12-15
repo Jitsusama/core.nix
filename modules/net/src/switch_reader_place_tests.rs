@@ -3,6 +3,8 @@
 //! kind, of each link read from a folder laid out as `/sys/class/net` is,
 //! and of a round read both before and after.
 
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 
@@ -54,6 +56,7 @@ fn kind(link: &str) -> Option<Link> {
         "wlan0" | "eth0" => (1, Under::Card),
         "br0" => (1, Under::Over("eth0".into())),
         "docker0" => (1, Under::Made),
+        "vx0" => (1, Under::Tunnel("vxlan".into())),
         "hid0" => (1, Under::Unread("hid0's device, permission denied".into())),
         "wg0" => (65_534, Under::Made),
         "ppp0" => (512, Under::Made),
@@ -203,9 +206,17 @@ fn a_link_on_no_card_is_said_as_away_and_one_unread_as_untold() {
         said(&over("docker0")),
         away_for(
             "the routes reach 10.0.0.30 over docker0, with no card among the links the kernel \
-             lists beneath it, as a container's bridge, a veth, a tap or a tunnel's link has"
+             lists beneath it, as a container's bridge, a veth or a tap has"
         ),
         "a container bridge's route over the switch's addresses, away, was taken as home"
+    );
+    assert_eq!(
+        said(&over("vx0")),
+        away_for(
+            "the routes reach 10.0.0.30 over vx0, which its uevent names a vxlan tunnel: it \
+             stands on a card but carries another network"
+        ),
+        "a VXLAN over a card, another network, was taken as home"
     );
     assert_eq!(
         said(&over("br0")),
@@ -414,11 +425,18 @@ fn each_link_is_read_as_a_card_one_standing_on_a_card_or_one_on_none() {
             ("bond0", "1", "bond", "eth1,eth0"),
             ("bond1", "1", "bond", "eth0,eth1"),
             ("vlan10", "1", "vlan", "bond0"),
-            ("mv0", "1", "macvlan", "eth1"),
+            // The kernel names no kind of a macvlan, a team or an ipvlan.
+            ("mv0", "1", "", "eth1"),
+            ("team0", "1", "", "eth0,eth1"),
             ("veth1", "1", "", ""),
             ("docker0", "1", "bridge", "veth1"),
+            // A bridge on no card that is a port of one over a card: its
+            // upper_ entry is never climbed.
+            ("brA", "1", "bridge", "veth1"),
+            ("brB", "1", "bridge", "brA,eth0"),
             ("virbr0", "1", "bridge", ""),
             ("vx0", "1", "vxlan", "eth0"),
+            ("ms0", "1", "macsec", "eth1"),
             ("br9", "1", "bridge", "vx0"),
             ("wg0", "65534", "wireguard", ""),
         ],
@@ -432,11 +450,15 @@ fn each_link_is_read_as_a_card_one_standing_on_a_card_or_one_on_none() {
         ("bond1", Some((1, on("eth0")))),
         ("vlan10", Some((1, on("eth0")))),
         ("mv0", Some((1, on("eth1")))),
+        ("team0", Some((1, on("eth0")))),
         ("docker0", Some((1, Under::Made))),
+        ("brA", Some((1, Under::Made))),
+        ("brB", Some((1, on("eth0")))),
         ("virbr0", Some((1, Under::Made))),
         // A tunnel over a card carries another network, and a bridge
         // holding only it carries the tunnel's.
-        ("vx0", Some((1, Under::Made))),
+        ("vx0", Some((1, Under::Tunnel("vxlan".into())))),
+        ("ms0", Some((1, Under::Tunnel("macsec".into())))),
         ("br9", Some((1, Under::Made))),
         ("wg0", Some((65_534, Under::Made))),
         ("gone0", None),
@@ -490,6 +512,16 @@ fn a_lower_gone_unread_or_too_deep_is_weighed_as_each_should_be() {
             .map(|(link, beneath)| (link.as_str(), "1", "bridge", beneath.as_str())),
     );
     let root = links("weighed", &laid);
+    // A lower named in bytes that aren't UTF-8 could be the card, so the
+    // link is unread; such a name not of a lower is let be.
+    for (link, name) in [("br4", &b"lower_\xff"[..]), ("br5", &b"\xffstray"[..])] {
+        let folder = root.join(link);
+        fs::create_dir_all(&folder).expect("a link's folder");
+        fs::write(folder.join("type"), "1\n").expect("a link's type");
+        fs::write(folder.join("uevent"), "DEVTYPE=bridge\n").expect("a link's uevent");
+        symlink("../eth0", folder.join("lower_eth0")).expect("a link it stands on");
+        symlink("../eth0", folder.join(OsStr::from_bytes(name))).expect("a name in bytes");
+    }
     let unread = |why: &str| Under::Unread(why.to_owned());
     let deepest = format!("up{}", NESTED + 1);
     let deep = format!("up{NESTED}");
@@ -501,6 +533,11 @@ fn a_lower_gone_unread_or_too_deep_is_weighed_as_each_should_be() {
         // card outweighs both.
         ("br3", unread("bad0's device, not a directory")),
         ("bond2", Under::Over("eth1".into())),
+        (
+            "br4",
+            unread("br4's entries, a link beneath named in bytes that aren't UTF-8"),
+        ),
+        ("br5", Under::Over("eth0".into())),
         ("loop0", unread("the links beneath loop0, nested past 8")),
         (deep.as_str(), Under::Over("eth0".into())),
         (
