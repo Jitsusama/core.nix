@@ -197,7 +197,8 @@ pub fn named(ids: &[String]) -> Vec<ScreenApp> {
 }
 
 /// Whether a URL's path carries an app's id as an app, not a step (`..`):
-/// Samsung's are digits, or letters and dots, opening with neither.
+/// ASCII letters, digits, dots and underscores, opening with a letter or a
+/// digit, as Samsung's are (digits, or letters and dots).
 pub fn plain_id(id: &str) -> bool {
     id.bytes().next().is_some_and(|b| b.is_ascii_alphanumeric())
         && id

@@ -1,8 +1,8 @@
 //! `mycelium holds` asked where the realm's folder of holds is there
 //! and can't be read: it lists nothing, says so and ends as refused,
-//! where it ended as done with nothing listed, which a caller read
-//! as none held. A folder that isn't there holds none, and ends as
-//! done.
+//! since a listing that ends as done with nothing listed reads to a
+//! caller as none held. A folder that isn't there holds none, and
+//! ends as done.
 
 use std::fs;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
@@ -37,6 +37,10 @@ fn a_folder_of_holds_that_cant_be_read_is_said_and_ends_refused() {
     // Root reads any folder, so a mode shuts none to it and proves
     // nothing there.
     if rustix::process::geteuid().is_root() {
+        eprintln!(
+            "a_folder_of_holds_that_cant_be_read_is_said_and_ends_refused judged nothing: \
+             root reads a folder of any mode"
+        );
         return;
     }
     let home = tempfile::tempdir().expect("a home");
@@ -69,12 +73,15 @@ fn a_folder_of_holds_that_cant_be_read_is_said_and_ends_refused() {
             held.display()
         );
         assert!(
-            stderr.contains(&named)
-                && stderr.contains(
-                    "so this lists nothing and says nothing of whether anything is held; \
-                     ask as the account that holds them"
-                ),
-            "a folder of mode {mode:o} is said unread, by its name, with who can read it: {stderr}"
+            stderr.contains(&named),
+            "a folder of mode {mode:o} is said unread, by its name: {stderr}"
+        );
+        assert!(
+            stderr.contains(
+                "so this lists nothing and says nothing of whether anything is held; \
+                 ask as the account that holds them"
+            ),
+            "a folder of mode {mode:o} is said with who can read it: {stderr}"
         );
     }
 }
@@ -94,7 +101,12 @@ fn a_folder_of_holds_that_isnt_there_lists_none_and_ends_done() {
         "with no folder of holds the listing ends as done: {stderr}"
     );
     assert!(
-        ran.stdout.is_empty() && !stderr.contains("can't be read"),
-        "with no folder of holds it lists none and says nothing unread: {stderr}"
+        ran.stdout.is_empty(),
+        "with no folder of holds it lists none: {}",
+        String::from_utf8_lossy(&ran.stdout)
+    );
+    assert!(
+        !stderr.contains("can't be read"),
+        "with no folder of holds it says nothing unread: {stderr}"
     );
 }

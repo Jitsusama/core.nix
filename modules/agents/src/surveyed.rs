@@ -27,7 +27,7 @@ use crate::session::Session;
 use crate::survey::{Cell, Hold, NO_TREES, SpendSeen, Survey};
 use crate::{
     causes, cell_row, clock, footprint, machine_page, machines_place, network_page, networks_place,
-    signs,
+    signs, spend_spans,
 };
 
 /// A cell's name, as its row is named everywhere: what the harness
@@ -260,7 +260,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         rent_lapsed: Rent::lapsed(spend, realm.now_ms).or_else(|| Rent::left(left)),
         rent_listed: rent::listed(spend.or(left)),
         spend_seen: spend_seen(inputs.spend.as_ref(), inputs.sharing),
-        spend,
+        spans: spend_spans::Book::of(realm, spend),
         spent: &|session| spent(spend, session),
         landed: &landed,
         acts_of: &|lead| acts_of(realm, lead),

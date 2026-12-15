@@ -35,7 +35,7 @@ fn window(
     tell: impl Fn(Asked) + Send + Sync + 'static,
     patience: Duration,
 ) -> Served {
-    silent(Some(&state.0), None).taking_by(tell, whose::his, patience)
+    silent(Some(&state.0), None).taking_by(shows(tell), whose::his, patience)
 }
 
 /// A window served under `state` that keeps each show it is told
@@ -56,7 +56,7 @@ pub(super) fn full_saying(
     let (keep, kept) = mpsc::channel();
     let tell = move |asked: Asked| drop(keep.send(asked));
     let served = Served::journalled(Some(&state.0), None, journal);
-    let served = served.taking_by(tell, whose, HELD);
+    let served = served.taking_by(shows(tell), whose, HELD);
     let mut caller = caller(state);
     let mut held = Vec::new();
     for id in 1..=MOST {

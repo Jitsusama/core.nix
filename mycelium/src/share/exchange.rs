@@ -48,6 +48,7 @@ use crate::record::Intent;
 use crate::wire::Draft;
 
 mod asked_given;
+mod carry_named;
 mod emptied;
 mod ended_here;
 mod gifts_moved;
@@ -60,6 +61,7 @@ mod spent;
 mod taken_up;
 
 pub use asked_given::AskedGiven;
+use carry_named::names_read;
 use gifts_moved::Looks;
 use quest_looked::shares_said;
 pub use session_shared::{How, SessionShared};
@@ -14926,9 +14928,10 @@ pub(super) fn holds_as_here(ledger: &Ledger, machine: &str, key: &str) -> bool {
 /// Whether a carry `worker` needs names the scratch file at `path`:
 /// a done file beside it ([`done_beside`]), whose carry goes to
 /// `worker` or started on it ([`needed_by`]), says it is its
-/// session's file or the bundle or patch of one of its trees. A
-/// handover keeps every carry made through it, and only one going to
-/// the worker, or started on it, is one a session there needs.
+/// session's file, the bundle or patch of one of its trees or the
+/// archive of its quest's scratch. A handover keeps every carry made
+/// through it, and only one going to the worker, or started on it, is
+/// one a session there needs.
 fn carried(quest: &Quest, ledger: &Ledger, path: &str, worker: &str) -> bool {
     let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
     let named = |done: &Shared| names(quest, done).is_ok_and(|named| named.contains(name));
@@ -15129,58 +15132,6 @@ fn unread_beside(quest: &Quest, ledger: &Ledger, key: &str) -> String {
         .iter()
         .filter_map(unread)
         .collect()
-}
-
-/// What a carry's done file says is beside it, of all it says.
-#[derive(Deserialize)]
-struct Carried {
-    #[serde(default, rename = "sessionFile")]
-    session_file: Option<String>,
-    #[serde(default)]
-    trees: Vec<CarriedTree>,
-}
-
-/// What a done file says of one tree is beside it.
-#[derive(Deserialize)]
-struct CarriedTree {
-    #[serde(default)]
-    bundle: Option<String>,
-    #[serde(default)]
-    patch: Option<String>,
-}
-
-/// The files the done file `done` of `quest` names beside it, or why it
-/// names none: it is longer than [`DONE_LARGEST`], can't be read or
-/// isn't a done file's JSON. It is read as a start's mark is, opened
-/// without waiting and only where what was opened is a plain file that
-/// short ([`read_short`]): a pipe under a done file's name, or one
-/// grown since it was looked at, holds no read for a writer with the
-/// ledger held, and names nothing.
-fn names_read(quest: &Quest, done: &Shared) -> Result<BTreeSet<String>, String> {
-    let unread = |error: io::Error| format!("can't be read ({error})");
-    let seen = quest.seen_of(done).map_err(unread)?;
-    if seen.is_some_and(|seen| seen.len > DONE_LARGEST) {
-        return Err(format!(
-            "is longer than the {DONE_LARGEST} bytes read of one"
-        ));
-    }
-    // One that isn't here, or is reached through a link, reads as empty.
-    let read = match seen {
-        Some(_) => {
-            let path = quest.path_of(done).map_err(unread)?;
-            read_short(&path, DONE_LARGEST).ok_or_else(|| {
-                format!("isn't a plain file of {DONE_LARGEST} bytes or fewer as it is read")
-            })?
-        }
-        None => Vec::new(),
-    };
-    let carried: Carried = serde_json::from_slice(&read).map_err(|error| {
-        let error = crate::declared::controls_escaped(&error.to_string());
-        format!("isn't a done file's JSON ({error})")
-    })?;
-    let trees = carried.trees.into_iter();
-    let named = trees.flat_map(|tree| [tree.bundle, tree.patch]);
-    Ok(named.chain([carried.session_file]).flatten().collect())
 }
 
 /// What each done file read named, by where it lies, with its length
@@ -16236,6 +16187,7 @@ mod tests {
     mod refused_once;
     mod reopened_files;
     mod reopened_here;
+    mod scratch_named;
     mod watcher_asked;
     mod watcher_failed;
 
@@ -29576,10 +29528,9 @@ mod tests {
 
     // What a carry names is read from its done file as the harness writes
     // it (its lib/internal/carry/handover.ts): its session's file and each
-    // tree's bundle and patch, each a name beside it. The council on the
-    // first cut found only a bundle proved named, no link to a machine of
-    // the person's shown the stray, and a file the worker holds already,
-    // as a gate's bundle it sent home, said back to it no longer.
+    // tree's bundle and patch, each a name beside it. A machine of the
+    // person's is sent the stray too, and a worker a file it holds
+    // already, as a gate's bundle it sent home.
     #[test]
     fn a_carry_names_its_sessions_file_and_its_trees_bundle_and_patch() {
         const NAMED: [&str; 3] = ["skiff/one.jsonl.gz", "skiff/a.bundle", "skiff/a.patch"];

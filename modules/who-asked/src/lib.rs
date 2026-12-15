@@ -64,6 +64,8 @@ use serde_json::{Value, json};
 
 // Why a show was refused, as a journal says it.
 mod journalled;
+// What a line refused for who asked it is answered.
+pub mod line;
 
 /// What a command a pi session ran carries in its environment, as does
 /// everything that command starts: the harness sets the first for each

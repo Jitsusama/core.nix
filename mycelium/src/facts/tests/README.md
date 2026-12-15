@@ -97,3 +97,23 @@ The tests of what a machine says of itself past those in
   once, by the machine's own; the clock is asked of an empty file
   alone; one left empty longer, and a pipe laid there, hold no word
   and nobody.
+- `says_it_stops_and_starts.rs`: the word a machine's node says
+  where it stops and starts machines. A measure says none, which
+  only a node lays. A record keeps when such a node last looked,
+  a key more within it read past, through a plain read and through
+  each reader that holds the record whole first, and says an instant
+  said by another offset again as the instant it is; a word that
+  names no instant, or is past reading, is none said, and the log is
+  told once of each, heard on a thread of its own.
+- `judges_which_node_acts.rs`: which node stops and starts machines,
+  as a node judges it of the machines its store holds at each look.
+  A node that hears no other acts at its first look, its own record
+  and a machine that says no such word read past. One met and not
+  yet seen to change is unknown, and while it is nobody acts. One
+  seen to change is heard, and the first by name among the judging
+  node and the heard acts, names held byte against byte. A word
+  that stands three minutes after it changed, or after it was met,
+  is silent and passed over, a second short of that not yet. A word
+  that steps back has changed. One that says the word no more, or
+  whose record left the store, is judged no longer and is met anew
+  when it says it again. Two that don't hear each other both act.

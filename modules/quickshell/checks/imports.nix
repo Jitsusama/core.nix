@@ -48,6 +48,7 @@
     "launcher/LookWants.js"
     "pieces/Holding.js"
   ];
+  "HeldListing.js" = [ "SessionStarts.js" ];
   "KeyActs.js" = [ "QueryKeys.js" ];
   "KeyboardLayout.qml" = [ "launcher/Keyboards.js" ];
   "Knocks.qml" = [

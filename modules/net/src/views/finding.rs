@@ -55,32 +55,46 @@ fn picking(network: &Network, device: &Device) -> String {
         .clone()
 }
 
-/// The widest name a line to type names a device by, in cells: wider,
-/// and the line no longer sits beside its label on an 80-cell page, so
-/// the page would break it across rows or shorten it, and neither finds
-/// the device again.
+/// The widest name a line to type names a device by, in cells, quoted.
+/// The longest line a device's page draws with it, `home devices WORD
+/// apps`, is 18 cells besides the word, beside an 11-cell label column
+/// (`its place`, `its entry`), so at 32 it stays on one row of a page 61
+/// cells wide or wider; past that the page breaks it across rows or
+/// shortens it, and neither finds the device again.
 const NAMED_UP_TO: usize = 32;
 
 /// The word a line to type names `device` by, so the line finds it again:
-/// its name, where `find_at` takes that name back to this very device and
-/// the name draws as written, short enough to sit on one row, and isn't
-/// read as an option; otherwise the word that picks it out of several.
-/// A name two devices share, one spelling another device's id or
-/// address, one opening with a hyphen or holding a character the pen
-/// drops, each falls back, so a line handed on reaches this device and
-/// no other. A page narrower than about 40 cells still breaks the line.
+/// its name, where `find_at` takes that name back to this very device,
+/// every character of it draws as itself, it's short enough to sit on one
+/// row, and it isn't read as an option; otherwise its id. A name two
+/// devices share in any case, one spelling another device's id or
+/// address, one opening with a hyphen, holding a control, a character of
+/// no width or a blank but the space, each falls back, so a line handed
+/// on reaches this device and no other. The id rather than an address,
+/// since `find_at` takes an id first and an id never moves, where a
+/// leased address can be another device's by the time a kept line runs.
 #[must_use]
 pub fn naming(network: &Network, device: &Device) -> String {
     let name = device.name.as_str();
     let finds = find(network, name).is_ok_and(|found| found.id == device.id);
     let quoted = terminal_kit::failure::shell_word(name);
-    let draws = terminal_kit::layout::typed(&quoted).is_some();
+    let draws = terminal_kit::layout::typed(&quoted).is_some() && name.chars().all(drawn);
     let fits = terminal_kit::layout::width(&quoted) <= NAMED_UP_TO;
     if finds && draws && fits && !name.starts_with('-') {
         name.to_owned()
     } else {
-        picking(network, device)
+        device.id.clone()
     }
+}
+
+/// Whether a character of a name draws as itself, a cell wide or more:
+/// no control, no joiner, mark or selector of no width, no soft hyphen a
+/// terminal may draw or not, and no blank but the space, so the word a
+/// reader copies off the page is the one the device is called.
+fn drawn(c: char) -> bool {
+    let mut buf = [0; 4];
+    let cells = terminal_kit::layout::width(c.encode_utf8(&mut buf));
+    !c.is_control() && c != '\u{ad}' && (c == ' ' || !c.is_whitespace()) && cells >= 1
 }
 
 /// `find_at` as of the record's own read: a line's word as a reader
@@ -168,10 +182,12 @@ pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Dev
             .iter()
             .find(|device| device.name.to_lowercase() == near)
     });
+    // The nearest is named as every line names a device, so a name that
+    // spells another device's address or draws otherwise isn't offered.
     Err(match near {
         Some(device) => failure.try_this(format!(
             "net devices {}",
-            terminal_kit::failure::shell_word(&device.name)
+            terminal_kit::failure::shell_word(&naming(network, device))
         )),
         None => failure.try_this("net devices"),
     })

@@ -219,8 +219,9 @@ pub fn places(network: &Network) -> Vec<(Place<'_>, &Device)> {
 /// device only on the network: the network's page and answer name it, as
 /// a place names its entry on the network, so each leads to the other.
 /// Each names the device by the word that finds it again
-/// (`views::naming`), its name where that's safe and its address or id
-/// where not, so a line an agent runs whole reaches this device alone.
+/// (`views::naming`), its name where that's safe and its id where not,
+/// so a line an agent keeps and runs whole later reaches this device
+/// alone.
 #[must_use]
 pub fn line(network: &Network, device: &Device) -> Option<String> {
     place(device).map(|_| format!("home devices {}", word(network, device)))

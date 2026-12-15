@@ -9,6 +9,8 @@
 
 import { STRAY, type Standing } from "../../local-sites/kit/feed.ts";
 import type { Record } from "../../local-sites/kit/records.ts";
+import type { House, Other } from "./model.ts";
+import { namedBy } from "./words.ts";
 
 /** A sentence's own stop, which a refusal's reason may end with. */
 const STOP = /\.$/u;
@@ -73,8 +75,6 @@ class Away {
   #standing: Standing | undefined;
   // Whether it has told its records whole since it last went stale or broke.
   #whole = false;
-  // Whether what it holds has ever been drawn, which an address naming a console away waits for.
-  #told = false;
 
   /** The watch stands as `standing` now, answering whether that changed what's drawn of it. */
   stands(standing: Standing): boolean {
@@ -83,7 +83,6 @@ class Away {
     if (standing.state === "stale" || standing.state === "broken") {
       this.#whole = false;
     }
-    this.#told ||= this.drawn();
     return was !== this.drawn();
   }
 
@@ -91,7 +90,6 @@ class Away {
   moved(whole: boolean): void {
     this.heard.moved(whole);
     this.#whole ||= whole;
-    this.#told ||= this.drawn();
   }
 
   /** Whether what the watch holds is drawn: only while it's live and told whole since. */
@@ -113,9 +111,14 @@ class Away {
     return !this.drawn() && open !== undefined && !ids.includes(open);
   }
 
-  /** Whether what the watch holds has been drawn once since the page opened. */
-  told(): boolean {
-    return this.#told;
+  /**
+   * What an address, `hash`, does in `house`: opens the device it names, or waits while it names
+   * none and what the watch holds isn't drawn, at the page's opening as through a break, since it
+   * may name a console away that comes once it is. Drawn and naming none, it's spent on nothing.
+   */
+  lands(house: House, hash: string): Other | "waits" | undefined {
+    const device = namedBy(house, hash);
+    return device === undefined && !this.drawn() ? "waits" : device;
   }
 
   /**

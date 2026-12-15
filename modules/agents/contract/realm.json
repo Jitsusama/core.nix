@@ -244,6 +244,7 @@
       },
       "loose": 0.8,
       "seen": "2026-12-14T11:48:10Z",
+      "uncounted": { "today": 0.0, "month": 0.0 },
       "from": "2026-12-01T00:00:00Z",
       "said": {
         "rate": "about $4.94 an hour",
