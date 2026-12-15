@@ -196,42 +196,59 @@ fn a_note_said_as_over_under_another_gift_has_no_line_left_to_count() {
 #[test]
 fn the_line_that_says_a_notes_lines_are_spent_names_the_gift_they_are_counted_as() {
     let gifts = [
-        (Gift::Stop, "the stop's", Gift::Resume),
-        (Gift::Resume, "the resume's", Gift::Removal),
-        (Gift::Removal, "the end's", Gift::Stop),
+        (
+            Gift::Stop,
+            "the stop's",
+            "the resume's or the end's",
+            Gift::Resume,
+        ),
+        (
+            Gift::Resume,
+            "the resume's",
+            "the stop's or the end's",
+            Gift::Removal,
+        ),
+        (
+            Gift::Removal,
+            "the end's",
+            "the stop's or the resume's",
+            Gift::Stop,
+        ),
     ];
-    for (gift, whose, other) in gifts {
+    for (gift, whose, others, other) in gifts {
         let mut told = Told::default();
         let of = |gift: Gift, why: Option<&str>, how: Noted| Carried {
             gift,
             ..of_note(why, how)
         };
         let over = of(gift, None, Noted::Written);
-        for at in [0, 2, 4, 6] {
-            told.tells(&of(gift, Some("took no write"), Noted::Unwritten), at);
-            told.tells(&over, at + 1);
-        }
+        let turns = [0, 2, 4, 6].map(|at| {
+            let failed = told.tells(&of(gift, Some("took no write"), Noted::Unwritten), at);
+            (failed, told.tells(&over, at + 1))
+        });
         let line = told.ending(&over, "noted".to_owned());
         let fifth = told.tells(&of(gift, Some("took no write"), Noted::Unwritten), 8);
         let as_another = told.tells(&of(other, Some("took no write"), Noted::Unwritten), 9);
         let again = told.tells(&of(gift, Some("took no write"), Noted::Unwritten), 10);
         assert_eq!(
-            (line, fifth, as_another, again),
+            (turns, line, fifth, as_another, again),
             (
+                [(true, true); 4],
                 format!(
-                    "noted, though the hour's 4 lines of the note taking no write as \
+                    "<4>noted, though the hour's 4 lines of the note taking no write as \
                      {whose} are spent, so more of it goes untold until the oldest of \
-                     them is an hour old or the note takes no write as another's"
+                     them is an hour old or the note takes no write as {others}"
                 ),
                 false,
                 true,
                 true
             ),
-            "{whose}: the line that ends a note's fourth failure of the hour says whose \
-             lines are spent, so that the note failing next under that gift goes untold \
-             is what it promises; its failing under another is told afresh, and the \
-             count let go with it has its failing under the first told again, which \
-             is what the line says ends them sooner"
+            "{whose}: each of the four failures and writes is journalled, and the line \
+             that ends the fourth says, as a warning, whose lines are spent, so that the \
+             note failing next under that gift goes untold is what it promises; its \
+             failing under another, each named, is told afresh, and the count let go \
+             with it has its failing under the first told again, which is what the \
+             line says ends them sooner"
         );
     }
 }
@@ -240,25 +257,65 @@ fn the_line_that_says_a_notes_lines_are_spent_names_the_gift_they_are_counted_as
 fn a_note_written_untold_under_another_gift_keeps_the_count_of_its_lines() {
     let mut told = Told::default();
     let failing = of_note(Some("took no write"), Noted::Unwritten);
-    for at in [0, 2, 4, 6] {
-        told.tells(&failing, at);
-        told.tells(&of_note(None, Noted::Written), at + 1);
-    }
+    let turns = [0, 2, 4, 6].map(|at| {
+        let failed = told.tells(&failing, at);
+        (failed, told.tells(&of_note(None, Noted::Written), at + 1))
+    });
     let fifth = told.tells(&failing, 8);
     let resumes = |how: Noted| Carried {
         gift: Gift::Resume,
         ..of_note(None, how)
     };
     let as_resumed = told.tells(&resumes(Noted::Written), 9);
-    let after = [10, 11].map(|at| told.tells(&failing, at));
+    let spent = told.spent(&resumes(Noted::Written));
+    let after = [
+        told.tells(&failing, 10),
+        told.tells(&of_note(Some("another reason"), Noted::Unwritten), 11),
+    ];
     assert_eq!(
-        (fifth, as_resumed, after),
-        (false, false, [false, false]),
-        "the hour's four lines of a note failing as the stop's spent, its fifth \
-         failure goes untold, and so does its write as the resume's, nothing having \
-         been told since it last was: no line of the note as another's lets the \
-         count go, so its failing as the stop's stays untold, as the line that \
-         said them spent has it"
+        (turns, fifth, (as_resumed, spent), after),
+        ([(true, true); 4], false, (false, false), [false, false]),
+        "the hour's four lines of a note failing as the stop's spent, each told \
+         with its write, its fifth failure goes untold, and so does its write as \
+         the resume's, nothing having been told since it last was: no line of the \
+         note as another's lets the count go, and none of the stop's lines is the \
+         resume's to say spent, so its failing as the stop's stays untold whatever \
+         its words, as the line that said them spent has it"
+    );
+}
+
+#[test]
+fn a_note_forgotten_under_another_gift_is_said_only_where_its_failure_was_told() {
+    let failing = of_note(Some("took no write"), Noted::Unwritten);
+    let forgotten = Carried {
+        gift: Gift::Removal,
+        ..of_note(None, Noted::Forgotten)
+    };
+    let mut spent = Told::default();
+    for at in [0, 2, 4, 6] {
+        spent.tells(&failing, at);
+        spent.tells(&of_note(None, Noted::Written), at + 1);
+    }
+    let untold = [
+        spent.tells(&failing, 8),
+        spent.tells(&forgotten, 9),
+        spent.tells(&failing, 10),
+    ];
+    let mut once = Told::default();
+    let told = [
+        once.tells(&failing, 0),
+        once.tells(&forgotten, 1),
+        once.tells(&forgotten, 2),
+        once.tells(&failing, 3),
+    ];
+    assert_eq!(
+        (untold, told, once.last.len()),
+        ([false; 3], [true, true, false, true], 1),
+        "a note forgotten as its stop ends, the likeliest end under another gift, is \
+         the note kept in mind no longer as one written is: with the hour's four \
+         lines spent and its fifth failure untold it is said by no line and the \
+         count stands, so the stop's next failure goes untold; with its failure \
+         told it is said once, and the count let go has the same words told again"
     );
 }
 

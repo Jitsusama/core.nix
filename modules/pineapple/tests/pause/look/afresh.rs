@@ -88,9 +88,9 @@ fn a_note_failing_and_written_by_turns_says_when_the_hours_lines_of_it_are_spent
          mind no longer"
     );
     let spent = format!(
-        "{noted}, though the hour's 4 lines of the note taking no write as the stop's \
-         are spent, so more of it goes untold until the oldest of them is an hour old \
-         or the note takes no write as another's"
+        "<4>{noted}, though the hour's 4 lines of the note taking no write as the \
+         stop's are spent, so more of it goes untold until the oldest of them is an \
+         hour old or the note takes no write as the resume's or the end's"
     );
     assert_eq!(
         turns,
@@ -104,6 +104,61 @@ fn a_note_failing_and_written_by_turns_says_when_the_hours_lines_of_it_are_spent
         "each of four turns tells the give and the note's failure, and then its write; \
          the fourth write's line says the hour's lines are spent, so the fifth turn's \
          failure and write, both untold, don't leave the journal reading as written"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_spent_notes_write_as_the_resumes_goes_untold_and_keeps_the_stops_count() {
+    let state = scratch("look-afresh-across");
+    let mut here = machine();
+    let mut looking = Looking::default();
+    let way = state.join(format!("carried/{C1}.new"));
+    let block = || fs::create_dir_all(&way).expect("a folder in the way of the note's write");
+    let clear = || fs::remove_dir(&way).expect("the way cleared");
+    for nth in 1..=4 {
+        block();
+        keep(&state, C1, &heard(&format!("slack:C1:{nth}.000000")));
+        look(&mut looking, &state, 10 * nth, &mut here);
+        clear();
+        look(&mut looking, &state, 10 * nth + 5, &mut here);
+    }
+    // The fifth failure of the hour as the stop's, untold, and then
+    // the write that the resume's give lets through.
+    block();
+    keep(&state, C1, &heard("slack:C1:5.000000"));
+    let fifth = look(&mut looking, &state, 50, &mut here);
+    clear();
+    resumed(&state, 55);
+    let written = look(&mut looking, &state, 60, &mut here);
+    // Heard again and failing as the stop's, and then as the resume's.
+    block();
+    keep(&state, C1, &heard("slack:C1:6.000000"));
+    let as_stop = look(&mut looking, &state, 70, &mut here);
+    resumed(&state, 75);
+    let as_resume = look(&mut looking, &state, 80, &mut here);
+    let gave = format!("gave mac the stop {C1}");
+    let resume = format!("gave mac the resume of {C1}");
+    assert_eq!(
+        (fifth, written, as_stop, as_resume.len(), as_resume.first()),
+        (
+            vec![gave.clone()],
+            vec![resume.clone()],
+            vec![gave],
+            2,
+            Some(&resume)
+        ),
+        "the hour's four lines of the note failing as the stop's spent, its fifth \
+         failure goes untold, and its write as the resume's is said by no line, \
+         none of it having been told since it last was: the stop's count stands, \
+         so the note failing as the stop's again goes untold, and failing as the \
+         resume's is told: {as_resume:?}"
+    );
+    assert!(
+        as_resume[1].starts_with(&format!(
+            "<4>couldn't note what was given or tried of the resume of {C1}: "
+        )),
+        "the line told is the note's failure as the resume's: {as_resume:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

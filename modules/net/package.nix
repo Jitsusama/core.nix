@@ -36,6 +36,11 @@ rustPlatform.buildRustPackage rec {
         ./tests/network.json
         # The rates the page says, which net is held to saying alike.
         ./site/tests/rates.json
+        # The app ids the house page takes and refuses, which net is held to
+        # taking alike.
+        ./home-site/tests/app-ids.json
+        # The house page's made-up house, which net is held to telling alike.
+        ./home-site/tests/house.json
         # The launcher's words Home's rows are said in, as its tests read
         # them.
         ./tests/words.json

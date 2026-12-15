@@ -3,11 +3,10 @@
 //! on the network. Each is a function of the record, the time now, a pen
 //! and the room, as the network's views are (../views).
 
-use terminal_kit::failure::shell_word;
 use terminal_kit::layout::{self, Align, ITEMS, Room};
 use terminal_kit::{Pen, time};
 
-use super::{Control, Kind, Place, entry, line, places};
+use super::{Control, Kind, Place, entry, line, places, word};
 use crate::model::{Device, Network, Television, Thermostat};
 
 /// When `then` was, for a person: `4 s ago`.
@@ -151,8 +150,9 @@ fn known(facts: &[(&str, Option<&str>)], pen: &Pen, room: Room) -> Vec<String> {
 
 /// Each control: where it stands, then what it takes; keys, which stand
 /// nowhere, by what each presses; and a TV's apps by their names, or,
-/// before it owned to any, by the line that asks it which it has.
-fn controls(place: &Place, pen: &Pen, room: Room) -> Vec<String> {
+/// before it owned to any, by the line that asks it which it has, naming
+/// it by `called`, the word that finds it again.
+fn controls(place: &Place, called: &str, pen: &Pen, room: Room) -> Vec<String> {
     let said: Vec<(&str, String)> = place
         .controls
         .iter()
@@ -163,7 +163,7 @@ fn controls(place: &Place, pen: &Pen, room: Room) -> Vec<String> {
                 Control::Apps { name, apps, .. } => {
                     let names: Vec<&str> = apps.iter().map(|app| app.name.as_str()).collect();
                     let has = if names.is_empty() {
-                        format!("home devices {} apps", shell_word(place.name))
+                        format!("home devices {called} apps")
                     } else {
                         names.join(", ")
                     };
@@ -244,13 +244,14 @@ pub fn device(
         pen.title(place.name),
         pen.role("muted", &format!("{ITEMS}{}", place.kind.word()))
     )]];
+    let called = word(network, device);
     let mut figures = match (place.kind, &device.thermostat, &device.television) {
         (Kind::Thermostat, Some(thermostat), _) => {
-            blocks.push(controls(place, pen, room));
+            blocks.push(controls(place, &called, pen, room));
             thermostat_figures(thermostat)
         }
         (Kind::Television, _, Some(television)) => {
-            blocks.push(controls(place, pen, room));
+            blocks.push(controls(place, &called, pen, room));
             // Its power stands among its controls; what's on is a figure.
             let app = television
                 .app

@@ -6379,6 +6379,23 @@ ShellRoot {
         expect("and leaves its look waiting as it was",
             now.lookTexts["g.json"] === textGone && now.looksSettling["g.json"] === undefined,
             JSON.stringify([now.lookTexts["g.json"], now.looksSettling["g.json"] ?? null]));
+        // A page's look opened by a walk from outside opens before him and is left
+        // as it stood: its file would say he opened it, with when, of a press no
+        // key of his made. His own Return on the same look settles it as opened.
+        const pageLook = { id: "w", file: "w.json", kind: "page", title: "Read W",
+            target: "https://example.com/w", state: "waiting" };
+        now.lookTexts = Object.assign({}, now.lookTexts, { "w.json": JSON.stringify(pageLook) });
+        const pageStood = now.lookTexts["w.json"];
+        const pagesBefore = Niri.spawned.length;
+        openedOver(pageLook, ["walked"]);
+        const walkedPage = [Niri.spawned.length - pagesBefore,
+            now.lookTexts["w.json"] === pageStood, now.looksSettling["w.json"]?.state ?? null];
+        openedOver(pageLook, []);
+        const hisPage = now.looksSettling["w.json"]?.state ?? null;
+        delete now.looksSettling["w.json"];
+        expect("a walk's Open of a page's look opens it and settles nothing; his own settles it",
+            JSON.stringify([walkedPage, hisPage]) === JSON.stringify([[1, true, null], "opened"]),
+            JSON.stringify([walkedPage, hisPage]));
         // A want look's Open runs with the launcher still up: its foot is told and the
         // launcher asked to stay, where the Return shut it on a press that showed
         // nothing and said nothing (Y2YBTS's finding, #9446's round). One still

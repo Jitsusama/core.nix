@@ -67,7 +67,14 @@ feed speaks.
   unnamed and may have spent. Any other value, as no key, tells a
   reader no more than the spans do. A file without the key says
   nothing of how far back it names: an older watch's, or a watch on
-  hold's, which read nothing. Spend is
+  hold's, which read nothing. `machinesRead` names the machines whose
+  logs this watch reads, by the config's names: this machine's (its
+  `machine`, or else its host name), then each brought here. A name
+  there says where the watch looks and not that it read: a brought
+  folder that is empty or stale is named all the same, and the names
+  are the config's, which a reader must hold against its own name for
+  a session's machine. A watch on hold, and an older one, leave the
+  key out. Spend is
   kept by the clock hour, so the last hour is this
   hour's whole and the part of the hour before that sixty minutes reach
   into, as though that hour were spent evenly, and is said as about. It
@@ -270,16 +277,24 @@ feed speaks.
   read, so every figure is about; nothing reaches back before the first
   sample; today and the month begin at the UTC clock hour that holds
   local midnight; two samples over an hour apart count nothing between
-  them. `uncounted` says how many minutes of `today` and of `month`,
-  each from its start up to the last sample, lie in no span counted:
-  before the first sample, and between two over an hour apart. It is
-  written as noughts where every minute was counted, and left out
-  where no last sample speaks of now and of rent unread. `said.today`
-  and `said.month` end in `+`, a floor, where their minutes uncounted
-  are one or more or no sample within the hour speaks of now, so a
-  reader that shows them shows a figure that says it is short; `today`
-  and `month` themselves, and each machine's, stay what was counted,
-  for a reader to mark by the key. `notes` say that, with what the
+  them. `uncounted` says how many whole minutes of `today` and of
+  `month`, each from its start, lie in no span counted: before the
+  first sample, between two over an hour apart, and, once the last
+  sample is over an hour old, from it up to now, since a span over an
+  hour counts nothing whatever sample comes after. While the last
+  sample is within the hour the count stops at it, and the minutes
+  since are the next sample's to count. It is written as noughts
+  where every minute was counted, and left out where no last sample
+  is kept, where the one kept is stamped ahead of the clock, and of
+  rent unread. So a figure is whole where its key is there and
+  nought, and short where the key is over nought or left out; a day
+  under half a minute old rounds to nought. `said.today` and
+  `said.month` end in `+`, a floor, wherever the key says short or no
+  sample within the hour speaks of now, so a reader that shows them
+  shows a figure that says it is short; `today` and `month`
+  themselves, and each machine's, stay what was counted, for a
+  reader to mark by the key. `notes` say that, up to the last
+  listing or up to now as the key counts, with what the
   table doesn't price, a file
   that isn't there, samples that weren't taken in and why, and the
   lines that didn't read: one that's no sample, one stamped over five

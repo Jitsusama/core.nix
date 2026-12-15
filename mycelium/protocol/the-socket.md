@@ -1912,6 +1912,15 @@ isn't told: a machine whose sessions work on a third disk says
 nothing of that one. A reader takes a `work_disk` in another shape,
 of no size, or with more free than its size, as none said, and its
 log is told,
+`stops_and_starts`, said only by a node that holds its provider's
+sign-in and has the stopping and starting of machines on: `looked`,
+when it last looked, by its own clock; no node holds it against a
+clock: which node acts is judged by whether it changed inside 180 s
+as the judging node saw it. A node sees it only of a machine its own
+link reaches, since a machine's record is written by the end of the
+link with that machine and passed on by no third; so two such nodes
+with no link between them both act. One that names no instant is
+read as none said, and the reader's log is told,
 `accelerators` (each a `kind`, `gpu` or
 `npu`, and its `driver`; one of a kind a reader doesn't know is left
 out of what it reads, and a list in any other shape is read as
@@ -1985,7 +1994,10 @@ word's own text, is read as the plain object it looks like under
 either kind of reader, and costs no record. Under `updated` and
 `taken`, which a record says again as they were said, a word that is
 or holds such an object is read as none said, so it is passed on to
-no reader. `built_from` is the machine's own word of itself, read
+no reader. So is one that nests deeper than 64 values: each word is
+read with a depth of its own, and a record that says a word so deep
+again is still read where it lies 63 deep in an answer.
+`built_from` is the machine's own word of itself, read
 from files a session with root there can write: a reader shows it as
 what the machine says, and never takes it as proof of what it runs.
 
@@ -3111,7 +3123,12 @@ node tries each probe every 30 seconds, giving each 3 to answer (a
 command still running then is killed), and writes the round to
 `reached.json` beside its sockets, where each end of a link on the
 machine reads it; a record older than 90 seconds says nothing, so a
-network is unknown rather than stale while no node probes.
+network is unknown rather than stale while no node probes. A node
+that hears a machine's `reached` keeps each network said with
+`true` or `false` and leaves out the rest, a network under
+`$serde_json::private::RawValue` among them, since it says the word
+again; a word that is no object is none said. Neither costs the
+record anything else, and the node's log is told.
 
 Its `links` names the machines that tell it their sessions themselves
 and are in reach of it now: each whose own word of a living session

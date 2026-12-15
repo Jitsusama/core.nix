@@ -64,12 +64,43 @@ function code(words: string): string {
 }
 
 /**
- * What a value with no line says instead: that net can't name it, where the device stands, or
- * that none reaches it from what the device said.
+ * What a value with no line says instead, on its row and to a press on it: that net can't name
+ * it, where the device stands, or that none reaches it from what the device said. The row and
+ * the press take their words from one place, so the two can't tell a reader different reasons.
  */
-const UNNAMED = "net can't name it in a line";
-const STANDS = "where it stands";
-const UNREACHED = "no line is sure to reach it now";
+interface Unlined {
+  readonly row: string;
+  readonly press: string;
+}
+
+const UNNAMED: Unlined = {
+  row: "net can't name it in a line",
+  press: "Net can't name that app in a line, as its id isn't one net takes.",
+};
+const STANDS: Unlined = { row: "where it stands", press: "It stands there already." };
+const UNREACHED: Unlined = {
+  row: "no line is sure to reach it now",
+  press: "No line is sure to reach that now.",
+};
+
+/**
+ * Why a value has no line. That net can't name it comes first: an app on screen stands there
+ * too, and saying so would tell the reader nothing is left to do of one no line can reach.
+ */
+function unlined(unnamed: boolean, chosen: boolean): Unlined {
+  if (unnamed) {
+    return UNNAMED;
+  }
+  return chosen ? STANDS : UNREACHED;
+}
+
+/**
+ * What a press on a drawn value with no line says, read back from the classes `valueNode`
+ * gives its row, so the page asks the same two things the drawing told.
+ */
+function unlinedSaid(classes: { contains(token: string): boolean }): string {
+  return unlined(classes.contains("unnamed"), classes.contains("chosen")).press;
+}
 
 /**
  * A value a control may take: where it stands marked, and the line that sets it shown whole,
@@ -77,8 +108,8 @@ const UNREACHED = "no line is sure to reach it now";
  * or because no line is sure to reach it from what the device said.
  */
 function valueNode(value: Value, shown: Shown): string {
-  const unlined = value.unnamed ? UNNAMED : value.chosen ? STANDS : UNREACHED;
-  const says = value.line === undefined ? unlined : code(value.line);
+  const says =
+    value.line === undefined ? unlined(value.unnamed === true, value.chosen).row : code(value.line);
   return node(
     {
       id: value.id,
@@ -237,4 +268,4 @@ function outline(drawing: Drawing): string {
 }
 
 export type { Drawing, Shown };
-export { outline, UNTOLD };
+export { outline, UNTOLD, unlinedSaid };
