@@ -8193,20 +8193,12 @@ def test_cells_found_by_typing_follow_the_cells_as_they_come_and_change(
         left_the_node("s-drift")
 
 
-def test_a_cell_found_that_no_row_of_cells_lists_says_what_changed_with_no_key(
-    shell: Shell,
-) -> None:
-    """A cell found by typing that no row of Cells lists says how full it grew, no key typed.
+def found_cell_fills_with_no_key(shell: Shell, quiet: Json) -> None:
+    """Find two cells laid as `quiet` says, fill the first with no key, and want it said in place.
 
-    Cells' rows count the cells by how they stand, so a found cell filling its context moves
-    none of them, and no watch serves a row for a cell that isn't shown: its found row kept
-    what it was found with until the next letter typed. Cells' headline says a stamp as
-    anything a found row says changes (the seam's Cells), at most once a second, and the
-    words found are asked again as it moves, said in place: the rows where they stood and
-    the cursor on its row. The seam's pace is a second and a round trip; the case gives it
-    five, on a builder shared with other checks.
+    Said in place is the rows where they stood and the cursor on its row. The seam's pace is
+    a second and a round trip; the case gives it five, on a builder shared with other checks.
     """
-    quiet = {"state": "listening", "busy": False}
     today = datetime.now().astimezone().date().isoformat()
     roomy = {**FULL, "day": today, "context": {"used": 100000, "limit": 1000000}}
 
@@ -8240,6 +8232,34 @@ def test_a_cell_found_that_no_row_of_cells_lists_says_what_changed_with_no_key(
         shell.close_launcher()
         for one in ("ebbone", "ebbtwo"):
             left_the_node(f"s-{one}")
+
+
+def test_a_cell_found_that_no_row_of_cells_lists_says_what_changed_with_no_key(
+    shell: Shell,
+) -> None:
+    """A cell found by typing that no row of Cells lists says how full it grew, no key typed.
+
+    Cells' rows count the cells by how they stand, so a found cell filling its context moves
+    none of them, and no watch serves a row for a cell that isn't shown: its found row kept
+    what it was found with until the next letter typed. Cells' headline says a stamp as
+    anything a found row says changes (the seam's Cells), at most once a second, and the
+    words found are asked again as it moves, said in place.
+    """
+    found_cell_fills_with_no_key(shell, {"state": "listening", "busy": False})
+
+
+def test_a_cell_found_that_cells_lists_too_says_what_changed_with_no_key(shell: Shell) -> None:
+    """A cell found by typing that Cells lists as well says how full it grew, no key typed.
+
+    Cells lists a cell that needs him, so its watch serves that cell's row, and a found row
+    the watch serves is drawn from the watch's record, not the answer's. What's found is
+    drawn again only where the answer asked for it differs, so a row the watch told anew
+    once an answer had found the cell as it now stood was never drawn: a cell found a moment
+    after its record was laid read without its fullness until the next key, in 9 of 40 turns
+    of two cases run one after the other (2026-12-15).
+    """
+    wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
+    found_cell_fills_with_no_key(shell, {"state": "listening", "busy": False, "wants": wants})
 
 
 def stepped_into_its_acts(shell: Shell, name: str) -> None:
