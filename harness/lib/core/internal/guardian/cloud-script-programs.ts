@@ -38,6 +38,12 @@ const MOST_CALL_LINES = 8;
 /** How many characters one call written in a program is read over. */
 export const MOST_CALL_CHARS = 4000;
 
+/** How many characters of a call written in a program are said back. */
+const MOST_SAID = 120;
+
+/** How a change found in a program's script ends, after its path. */
+const CALLS_UNREAD = " (a program's script, whose calls can't be read)";
+
 /** A line's end that says the call it writes goes on at the next. */
 const GOES_ON = /[,([{+\\]\s*$/;
 
@@ -76,7 +82,7 @@ export function programFindings(
 	);
 	const projects = [...named, ...pointed];
 	if (projects.length === 0) return [];
-	const said = `script by ${run.by ?? "path"} naming ${runs.join(",")} in ${run.path} (a program's script, whose calls can't be read)`;
+	const said = `script by ${run.by ?? "path"} naming ${runs.join(",")} in ${run.path}${CALLS_UNREAD}`;
 	return [
 		{
 			command: text,
@@ -118,14 +124,76 @@ function leftToAmbient(text: string, points: Record<string, RegExp>): boolean {
  * counts, since nobody read it.
  */
 function writesGraveCall(text: string, budget: ReadBudget): boolean {
+	const at = graveAt(text, budget, 1);
+	return at === "unread" || at.length > 0;
+}
+
+/**
+ * Where in a program's text the grave calls it writes begin, the
+ * first `most` of them, or that the text wasn't read: it is too long
+ * to read within the budget, or names cloud programs more than
+ * {@link MOST_NAMINGS} times.
+ */
+function graveAt(
+	text: string,
+	budget: ReadBudget,
+	most: number,
+): readonly number[] | "unread" {
 	const namings = Array.from(text.matchAll(NAMES_CLOUD_PROGRAM));
-	if (namings.length > MOST_NAMINGS) return true;
-	const grave = withinBudget(() =>
-		namings.some((naming) =>
-			hasGraveCloudCall(callWritten(text, naming.index), budget),
-		),
-	);
-	return grave ?? true;
+	if (namings.length > MOST_NAMINGS) return "unread";
+	const found = withinBudget(() => {
+		const at: number[] = [];
+		for (const naming of namings) {
+			if (at.length >= most) break;
+			if (hasGraveCloudCall(callWritten(text, naming.index), budget))
+				at.push(naming.index);
+		}
+		return at;
+	});
+	return found ?? "unread";
+}
+
+/** Where a file's text writes grave calls, and the first as it was read. */
+export interface GraveWritten {
+	/** How many places in the text read as a grave call. */
+	readonly places: number;
+	/** The line the first is named on, counted from 1. */
+	readonly line: number;
+	/** The bare words read there as the call. */
+	readonly words: string;
+}
+
+/**
+ * The grave calls a file's text writes, as {@link programFindings}
+ * reads them: how many places read as one, the line the first names
+ * its cloud program on, and the bare words read there as the call,
+ * without the marks a sentence ends on, {@link MOST_SAID} characters
+ * of them at most and marked where they are cut. Nothing where it
+ * writes none, and where the text wasn't read, which counts as grave
+ * and stands on no line.
+ */
+export function graveWrittenAt(
+	text: string,
+	budget: ReadBudget,
+): GraveWritten | undefined {
+	const at = graveAt(text, budget, MOST_NAMINGS);
+	const first = at === "unread" ? undefined : at[0];
+	if (at === "unread" || first === undefined) return undefined;
+	const words = callWritten(text, first).replace(/[^A-Za-z0-9]+$/, "");
+	return {
+		places: at.length,
+		line: text.slice(0, first).split("\n").length,
+		words: words.length > MOST_SAID ? `${words.slice(0, MOST_SAID)}…` : words,
+	};
+}
+
+/**
+ * Whether `change`, as {@link programFindings} words one, is of the
+ * script at `path`: such a file was judged by its text, as
+ * {@link graveWrittenAt} reads it again.
+ */
+export function ofProgramScript(change: string, path: string): boolean {
+	return change.endsWith(` in ${path}${CALLS_UNREAD}`);
 }
 
 /**
