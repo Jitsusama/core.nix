@@ -49,6 +49,9 @@ Piece {
     hint: meeting ? `${named} ${Calendar.when(meeting)}` : ""
     context: !meeting ? "" : meeting.place ? `${Calendar.span(meeting)}, ${meeting.place}`
         : Calendar.span(meeting)
+    // Its letter says when it began and who is in it, never its own name
+    // again as what it holds up (E6N55C, 2026-12-15).
+    letter: !meeting ? ({}) : ({ began: meeting.start, by: Calendar.withWhom(meeting) })
     actions: !meeting ? [] : meeting.link ? [{
         glyph: Words.glyph("verb:calendar:join"),
         name: Words.name("verb:calendar:join"),

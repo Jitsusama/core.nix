@@ -155,6 +155,13 @@ Singleton {
         return Calls.heldSide(meeting, now, said);
     }
 
+    // Who a meeting is with, in the words a call's side says it in
+    // (Meet.js's withWhom), as its opened letter says who is in it
+    // (Starting.qml).
+    function withWhom(meeting) {
+        return Calls.withWhom(meeting, Words.of("meet:held").said ?? {});
+    }
+
     // Its details, as the launcher's drawer shows them beside its row, one
     // of a series in Calendar's Recent saying how many came before it.
     function details(meeting) {

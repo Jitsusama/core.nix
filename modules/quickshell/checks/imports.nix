@@ -293,6 +293,13 @@
   ];
   "launcher/Laps.js" = [ "launcher/Presented.js" ];
   "launcher/Lately.js" = [ "launcher/Order.js" ];
+  "launcher/LetterPile.qml" = [
+    "launcher/Ago.js"
+    "launcher/ForYouAsks.js"
+    "launcher/Letters.js"
+    "launcher/TalkAnswers.js"
+  ];
+  "launcher/Letters.js" = [ "launcher/Order.js" ];
   "launcher/Light.qml" = [ "launcher/Numbers.js" ];
   "launcher/LookStands.js" = [
     "launcher/LookCopies.js"

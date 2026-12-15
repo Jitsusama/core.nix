@@ -1385,8 +1385,10 @@ class Desktop:  # The helpers every area shares, as one machine's desktop.
         """Replace a session's presence with this, by rename, as pi does, with its process."""
         name = address.lower()
         whole = {**self.pi_record(address), **said}
+        # By printf and quoted whole: the account's echo turns a string's \n into a line's end,
+        # which nothing reads as JSON, so a want of two paragraphs left no session at all.
         self.as_account(
-            f"echo '{json.dumps(whole)}' > {PI_PRESENCE}/.{name}"
+            f"printf '%s\\n' {shlex.quote(json.dumps(whole))} > {PI_PRESENCE}/.{name}"
             f" && mv {PI_PRESENCE}/.{name} {PI_PRESENCE}/{name}.json"
         )
 

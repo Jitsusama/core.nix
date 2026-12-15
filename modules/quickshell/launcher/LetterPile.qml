@@ -1,0 +1,356 @@
+// The pile of letters Super+N goes through, as Now holds it (Now.qml's
+// letters): what For You holds that needs Joel now and the margin's pieces
+// that want him this minute, handed to Letters.js as plain things, and the
+// one opened as a place of the launcher's own, so -, Escape, ]b and [b, d,
+// the foot and the timing lines are the launcher's (Y2YBTS, 2026-12-15). It
+// works nothing out of its own: which opens is Letters.js's to say, and a
+// letter's rows are the rows the thing has where it stands today, For You's
+// for a session's ask or a thing to do, Now's for a piece, led by one row
+// saying what it is.
+//
+// The place is one row, whatever letter it holds, saying the letter opened
+// as it's asked: the launcher keeps the steps into a place between
+// openings (Launcher.qml's keepPlace), and a row made for each letter would
+// be drawn for a frame naming the letter before.
+import qs
+import QtQuick
+import "Ago.js" as Ago
+import "ForYouAsks.js" as ForYouAsks
+import "Letters.js" as Letters
+import "TalkAnswers.js" as TalkAnswers
+
+QtObject {
+    id: pile
+
+    // Now, whose rows a letter's are and whose launcher it opens in.
+    required property var now
+
+    // The letter opened, by its name among what the pile holds, or "".
+    property string on: ""
+    // The pile's names as held since the launcher opened (Letters.held).
+    property var held: []
+    // The key of the row Super+N last led to, a letter's place or For You,
+    // while the launcher still holds it open: pressed again on a letter it
+    // opens the next, and on For You it closes.
+    property string through: ""
+    // Super+N's chord as it's drawn, which a letter's place says opens the
+    // next (Letters.countSaid), read from the action that opens this place
+    // as the pieces read theirs (pieces/Waiting.qml).
+    readonly property string chord: Letters.chordSaid((Shortcuts.actions
+        .find(action => action.opens === "next") ?? { chord: [] }).chord)
+    // The words a letter is said in.
+    readonly property var said: Words.of("on:waiting:next").said ?? {}
+    // The names its drawer's facts go under (Letters.factsSaid).
+    readonly property var factNames: ({
+            holds: Words.name("on:waiting:next:holds"),
+            since: Words.name("on:waiting:since"),
+            by: Words.name("on:waiting:next:with"),
+            began: Words.name("on:waiting:next:began")
+        })
+    readonly property bool up: now.launcher?.open === true
+    onUpChanged: {
+        if (!up)
+            through = "";
+    }
+    // The names still standing while a letter is opened, so one that
+    // leaves, answered, done or put off, opens the next (followed). Bound
+    // only then: the pieces move every few seconds, and nothing reads the
+    // pile while the launcher is shut.
+    readonly property var standing: up && on !== "" ? things().map(thing => thing.is) : []
+    // After the turn that changed them, so the act that ended a letter is
+    // through with the launcher before the next opens under it.
+    onStandingChanged: Qt.callLater(pile.followed)
+
+    // What For You weighs as needing him now, each named as For You names
+    // it, and the pieces that want him this minute: the machine's own, as
+    // a battery about to go, and a meeting begun that he's in with others
+    // (Piece.qml's now and waited). A session's ask, or a look it blocks
+    // on, waits on his word; a thing to do and a piece are his to do; a
+    // notice only tells him. A person's piece that wants him now, as a
+    // call ringing, has a surface of its own and is none of the pile's.
+    function things() {
+        const from = item => item.kind === "agent" ? "session"
+            : item.toDo !== undefined ? "todo" : item.kind;
+        const ours = now.forYouBands.all.map(item => ({
+            is: item.is,
+            from: from(item),
+            asks: item.kind === "agent"
+                || item.kind === "look" && Number(item.thing?.blocks ?? 0) > 0,
+            does: item.kind === "do",
+            since: item.thing?.since ?? null,
+            item
+        }));
+        const wanting = Facts.all.filter(fact => fact.entry.mark !== null
+            && fact.entry.mark !== "forYou" && fact.piece?.present && fact.piece.active
+            && fact.piece.wants);
+        const pieces = wanting.filter(fact => fact.piece.waited === true
+            || fact.piece.now === true && fact.piece.hue === "machine").map(fact => ({
+                is: `piece:${fact.entry.mark}`,
+                from: fact.piece.waited === true ? "meeting" : "machine",
+                does: true,
+                since: fact.piece.letter?.began ?? null,
+                fact
+            }));
+        return Letters.pile(ours.concat(pieces));
+    }
+
+    // The thing whose letter the place holds: the one opened while it
+    // stands, and once it has left the one that opens next (followed), so
+    // the place never lists an earlier letter between the two. With none
+    // opened yet, as when the place is reached by its name alone from the
+    // launcher's own row for Super+N, it's the first that opens as one.
+    // Null with none.
+    function current() {
+        const all = things();
+        const names = all.map(thing => thing.is);
+        const name = names.includes(on) ? on : Letters.nextOf(held, names, on);
+        const thing = all.find(each => each.is === name) ?? null;
+        if (thing !== null && Letters.opened(thing))
+            return thing;
+        return on === "" ? all.find(each => Letters.opened(each)) ?? null : null;
+    }
+
+    // The row a thing has where it stands today: For You's, made as For
+    // You makes it, or Now's for a piece.
+    function own(thing) {
+        return thing.fact ? now.made(thing.fact) : thing.item.make(Date.now());
+    }
+
+    // What a session's ask says beyond its row, the want the agents daemon
+    // serves for it: its first, or the one beside it that For You names.
+    function wantOf(thing) {
+        const session = thing.item.cell();
+        const beside = now.besideAsks.find(each => each.session.address === session.address
+            && ForYouAsks.wantNamed(session.address, each.one.wants, each.one.since) === thing.is);
+        if (beside)
+            return { line: String(beside.one.said || session.title), want: beside.one };
+        const agents = now.source("agents");
+        return { line: String(agents?.askedOf?.(session.address) || session.title),
+            want: agents?.wantOf(session.address) ?? null };
+    }
+
+    // The parts a letter says above its rows, from where the thing stands
+    // today: what triggered it, what it is, what led to it, what it holds
+    // up and since when. A session's ask says what led to it only as its
+    // whole question does past its own line (Letters.ledBy). A piece says
+    // what its letter holds past its notice (Piece.qml's letter): what
+    // he's to do and what happens otherwise, or when it began and who is
+    // in it, and nothing where it has neither.
+    function saysOf(thing) {
+        if (thing.from === "session") {
+            const session = thing.item.cell();
+            const asked = wantOf(thing);
+            return { triggered: session.title, is: asked.line, holds: session.title,
+                led: Letters.ledBy(asked.line, TalkAnswers.whole(asked.want)),
+                since: thing.since };
+        }
+        if (thing.from === "todo") {
+            const each = thing.item.toDo;
+            const session = WaitingOnYou.session(each);
+            const steps = (Array.isArray(each.steps) ? each.steps : [])
+                .map((step, at) => `${at + 1}. ${step}`);
+            return { triggered: WaitingOnYou.questOf(each) || session?.title || each.title,
+                is: each.title, holds: Number(thing.item.thing.blocks ?? 0) > 0
+                    ? session?.title ?? "" : "",
+                led: [String(each.why ?? "")].concat(steps).filter(part => part !== "")
+                    .join("\n"), since: thing.since };
+        }
+        const piece = thing.fact.piece;
+        const more = piece.letter ?? {};
+        return { triggered: piece.title, is: piece.summary || piece.hint || piece.title,
+            holds: String(more.by ?? ""), does: String(more.does ?? ""),
+            began: Letters.when(more.began) !== null, since: more.began ?? null,
+            led: more.unless || piece.message || piece.context };
+    }
+
+    // A letter's rows: what it is, first, where the cursor lands, and then
+    // the rows the thing has where it stands, an answer saying what
+    // follows it after its name. A piece's are its acts, however few.
+    function rows() {
+        const thing = current();
+        const stood = thing === null ? null : own(thing);
+        if (stood === null)
+            return [];
+        const follows = thing.from === "session"
+            ? wantOf(thing).want?.answers?.choices ?? [] : [];
+        const inside = thing.fact ? now.acts(thing.fact)
+            : typeof stood.verbs === "function" ? stood.verbs() : [];
+        const acts = inside.filter(row => row !== null).map(row => {
+            const answer = follows.find(one => one.label === row.copies);
+            return answer?.description ? Object.assign({}, row, { note: answer.description })
+                : row;
+        });
+        return [first(thing, stood, acts)].concat(acts);
+    }
+
+    // The row saying what a letter is: its line, how it stands after it
+    // (Letters.holdsSaid), and in its drawer what led to it, or plainly
+    // that its session left that out, with what it holds up and since
+    // when where it says them. Its Return is the way in (Letters.wayOf),
+    // as Super+N then Return went to a notice's sender before, and never
+    // an answer (E6N55C, 2026-12-15); with no way in it's held still and
+    // says why,
+    // as a session out of reach is: that what he can do is below, or,
+    // for one with no act at all, as a battery already saving power,
+    // that there's nothing to press.
+    function first(thing, stood, acts) {
+        const says = saysOf(thing);
+        const way = Letters.wayOf(thing.from, acts);
+        const ago = at => Ago.ago(at, Date.now());
+        const holds = Letters.holdsSaid(says, said, ago);
+        const since = Letters.when(says.since);
+        const whole = Object.assign({}, says, { ends: acts, way: way === null ? "" : way.name });
+        const kind = said[Letters.kindOf(thing)] ?? "";
+        return now.thing(Object.assign({
+            key: `on:waiting:next:is:${thing.is}`,
+            letterSays: true,
+            name: says.is,
+            glyph: stood.glyph,
+            hue: stood.hue,
+            note: holds,
+            thing: true,
+            drawer: () => ({
+                eyebrow: Letters.fromSaid(says, kind, said),
+                eyebrowNames: true,
+                title: says.is,
+                body: says.led || Letters.leftSaid(whole, said),
+                facts: Letters.factsSaid(says, pile.factNames, since === null ? ""
+                    : Letters.sinceSaid(since, now.forYouSaid(Date.now()).clock, ago))
+            })
+        }, way === null ? {
+            still: true,
+            stillWhy: stood.stillWhy ?? (acts.length > 0 ? said.noWay : said.noAct) ?? "",
+            verb: ""
+        } : {
+            // Its Return is that act whole (Launcher.qml's returnOf), so its run, the
+            // foot's word for it and what it asks first never disagree with the act's row.
+            returns: way
+        }));
+    }
+
+    // The place Super+N opens: named for what triggered the letter it
+    // holds, saying where that is in the pile as a place says how it
+    // stands, and what's beside it for ]b and [b.
+    readonly property var place: {
+        const made = now.member({
+            key: "on:waiting:next",
+            forYou: { kind: "do", source: "needs-you" },
+            verb: "more",
+            stays: true,
+            thing: true,
+            nested: true,
+            name: Words.name("on:waiting:next"),
+            glyph: Words.glyph("on:waiting:next"),
+            hue: "muted",
+            empty: Words.of("on:waiting:next").empty ?? "",
+            standing: () => Letters.countSaid(Letters.placed(pile.held, pile.on), pile.said,
+                pile.after(pile.standing) === "" ? "" : pile.chord),
+            beside: by => pile.step(by),
+            verbs: () => pile.rows(),
+            targets: () => pile.rows(),
+            run: () => pile.now.launcher?.enter(pile.place)
+        });
+        return now.gotten(made, { name: () => pile.named() });
+    }
+
+    // What triggered the letter the place holds, or the place's own name
+    // with none.
+    function named() {
+        const thing = current();
+        return thing === null ? Words.name("on:waiting:next") : saysOf(thing).triggered;
+    }
+
+    // Whether the launcher shows what Super+N last led to.
+    function shown() {
+        const steps = now.launcher?.held ?? [];
+        return up && through !== "" && steps[steps.length - 1]?.row?.key === through;
+    }
+
+    // Whether that's a letter, which Super+N again goes on from.
+    function onLetter() {
+        return shown() && through === place.key;
+    }
+
+    // The letter standing after the one opened, among `names` still
+    // standing, or "".
+    function after(names) {
+        return Letters.besideOf(held, names, { from: on, by: 1 });
+    }
+
+    // Super+N while a letter is open: the next one, the one left lying as
+    // ]b leaves it, so going through them is the one press he opened them
+    // by (E6N55C, 2026-12-15, from Joel's "i love the ability for me to
+    // actually go through that backlog going one at a time", 2026-12-14);
+    // past the last For You opens, the foot saying so, and there Super+N
+    // closes.
+    function next() {
+        if (after(things().map(thing => thing.is)) !== "") {
+            step(1);
+            return;
+        }
+        on = "";
+        now.launcher.intoOn("forYou", () => false, true);
+        through = now.waiting?.key ?? "";
+        now.launcher.say([[said.past ?? "", ""]], true);
+    }
+
+    // Opens the pile, the line in normal as Super+N's notices were: the
+    // letter opened where it still stands, else the next, the cursor on
+    // the row saying what it is; For You on the row of a thing that opens
+    // where it came from; and For You on its first row with none
+    // standing. From shut, the pile is counted afresh from its first.
+    function open() {
+        const launcher = now.launcher;
+        if (!launcher)
+            return;
+        if (!up) {
+            on = "";
+            held = [];
+        }
+        const all = things();
+        const names = all.map(thing => thing.is);
+        // Found among the pile as it was held, the one that left still in
+        // its place, and only then is that one counted no more.
+        if (!names.includes(on))
+            on = Letters.nextOf(held, names, on);
+        held = Letters.held(held, names);
+        const thing = all.find(each => each.is === on) ?? null;
+        const stood = thing === null ? null : own(thing);
+        if (stood !== null && Letters.opened(thing)) {
+            launcher.intoOn("next", row => row.letterSays === true, true);
+            through = place.key;
+            return;
+        }
+        const key = stood?.key ?? "";
+        launcher.intoOn("forYou", row => key !== "" && row.key === key, true);
+        through = now.waiting?.key ?? "";
+    }
+
+    // ]b and [b: the letter beside the one opened, which stays lying; at
+    // either end of the pile the foot says so, since a press must never
+    // do nothing (Joel, 2026-11-15).
+    function step(by) {
+        const beside = Letters.besideOf(held, things().map(thing => thing.is),
+            { from: on, by });
+        if (beside === "") {
+            now.launcher?.say([[(by < 0 ? said.first : said.last) ?? "", ""]], true);
+            return;
+        }
+        on = beside;
+        open();
+    }
+
+    // As what stands changes while a letter's place is the one held: the
+    // letter opened having left, the next opens by itself, and with none
+    // left For You does, the foot saying so, never the launcher shut on
+    // nothing (Y2YBTS, 2026-12-15).
+    function followed() {
+        const steps = now.launcher?.held ?? [];
+        if (!up || on === "" || standing.includes(on)
+                || steps[steps.length - 1]?.row?.key !== place.key)
+            return;
+        open();
+        if (on === "")
+            now.launcher.say([[said.none ?? "", ""]], true);
+    }
+}

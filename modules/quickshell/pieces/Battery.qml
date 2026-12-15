@@ -51,11 +51,17 @@ Piece {
     arrives: true
     withdraws: true
     app: "Battery"
-    hint: battery.timeToEmpty > 0
-        ? `${charge}% left, about ${Math.round(battery.timeToEmpty / 60)} minutes`
+    hint: battery.timeToEmpty > 0 ? `${charge}% left, ${lasting(battery.timeToEmpty)}`
         : `${charge}% left`
     context: battery.changeRate >= 0.05
         ? `drawing ${battery.changeRate.toFixed(1)} W` : "plug in to keep going"
+    // Its letter says what to do whatever it draws, and what happens
+    // otherwise: UPower hibernates the machine before the battery is
+    // empty (modules/power-profiles-daemon).
+    letter: ({
+            does: "plug in to keep going",
+            unless: "left unplugged, the machine hibernates before the battery is empty"
+        })
     actions: PowerProfiles.profile === PowerProfile.PowerSaver ? [] : [{
         glyph: Words.glyph("verb:on:low:save"),
         name: Words.name("verb:on:low:save"),
@@ -63,6 +69,14 @@ Piece {
         stays: true,
         run: () => PowerProfiles.profile = PowerProfile.PowerSaver
     }]
+
+    // How long it has left, in words: under half a minute rounds to none,
+    // which read as a fault ("about 0 minutes"; E6N55C, 2026-12-15).
+    function lasting(seconds: real): string {
+        const minutes = Math.round(seconds / 60);
+        return minutes < 1 ? "under a minute"
+            : `about ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+    }
 
     function duration(seconds: real): string {
         const minutes = Math.round(seconds / 60);

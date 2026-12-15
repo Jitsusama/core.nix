@@ -1,7 +1,8 @@
 """The desktop test's launcher holds meetings area.
 
 Here the launcher finds, joins, answers, moves and cancels Google's meetings, and Meet starts
-one.
+one; and Super+N opens one begun as a letter, with what a session asks and a battery about to
+go, each by itself.
 
 tests/desktop/desktop.nix runs this through pytest inside the driver (tests/lib/vm_pytest.py), and
 its opening comment says what the test proves. Every test asks for the desktop, started once a run
@@ -18,6 +19,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 from desktop_session import (
+    INBOX,
     LAUNCHER_OPEN,
     MISSION,
     NOTICES,
@@ -25,10 +27,11 @@ from desktop_session import (
     kept,
     now_rows,
     retry,
+    shot_at_joels_scales,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from desktop_session import Desktop, Json
 
@@ -1108,6 +1111,161 @@ def test_meet_copies_a_new_meetings_link_last_without_opening_meet(desktop: Desk
     machine.wait_until_fails(closed, timeout=dt.timedelta(seconds=10))
     machine.succeed(f"grep -qxF '{{\"make\":{{}}}}' {asked}")
     machine.fail(f"grep -qF new-abcd-efg {opened}")
+
+
+# What the session asks in the letter's case: its line, and the whole ask its line is cut from,
+# neither with an apostrophe, which the shell that writes its presence would end its quotes on.
+ASKED = "Where does a receipt go that names two trips?"
+LED = (
+    "Eleven of the March receipts name two trips, and the totals are filed by trip.\n\n"
+    f"{ASKED}\n\nI stopped at the first of them, so the other 140 wait."
+)
+TRIPS = [
+    {"value": "first", "label": "The First Trip", "description": "it counts in that trip alone"},
+    {"value": "both", "label": "Both Trips", "description": "it counts in both totals"},
+]
+
+
+def letter_opened(desktop: Desktop, name: str, says: str, shot: str) -> Json:
+    """Wait for Super+N's letter of this name, where it is in the pile, on what it is; shoot it."""
+
+    def opened(shown: Json) -> bool:
+        on = str((shown["selected"] or {}).get("is", "")).startswith("on:waiting:next:is:")
+        return shown["held"][-1:] == [name] and shown["placeSays"] == says and on
+
+    shown = desktop.launcher_until(opened)
+    assert shown["mode"] == "normal", shown
+    if desktop.values["shots"]:
+        shot_at_joels_scales(desktop, shot, lambda _since: desktop.launcher_until(opened))
+    return shown
+
+
+def answer_reached(desktop: Desktop, says: Json) -> None:
+    """Wait for the cursor on an answer saying this, its name and what follows it; shoot it."""
+
+    def reached(shown: Json) -> bool:
+        on = shown["selected"] or {}
+        return all(on.get(part) == said for part, said in says.items())
+
+    desktop.launcher_until(reached)
+    if desktop.values["shots"]:
+        shot = "letter-session-asks-on-an-answer"
+        shot_at_joels_scales(desktop, shot, lambda _since: desktop.launcher_until(reached))
+
+
+@pytest.fixture
+def three_need_joel(desktop: Desktop) -> Iterator[str]:
+    """Stage three things that need Joel, and give the session's name.
+
+    They are its ask, with answers; the stand-in's Design Review, begun; and the battery, off
+    its charger and about to go. Its test asks for the stand-in Google before this.
+    """
+    machine = desktop.machine
+    capacity = "/sys/module/test_power/parameters/battery_capacity"
+    was = machine.succeed(f"cat {capacity}").strip()
+    desktop.pi_session()
+    desktop.as_account(f"mkdir -p {INBOX} && find {INBOX} -name '*.json' -delete")
+    since = machine.succeed("date -u +%Y-%m-%dT%H:%M:%SZ").strip()
+    ask = {"choices": TRIPS, "recommended": "first"}
+    wants = {"kind": "question", "since": since, "said": ASKED, "asked": LED, "ask": ask}
+    try:
+        # A minute and a half on, the meeting says in place that it starts.
+        desktop.as_account("systemctl --user set-environment GOOGLE_STAND_IN_SOON=90000")
+        with desktop.told("rewords Design Review", timeout=dt.timedelta(minutes=3)):
+            desktop.as_account("systemctl --user restart google.service")
+        desktop.power("off")
+        machine.succeed(f"echo 8 > {capacity}")
+        desktop.presence_says({"addresses": ["TESTQA"], "busy": False, "wants": wants})
+        yield "A quest of its own & whole"
+    finally:
+        machine.succeed(f"echo {was} > {capacity}")
+        desktop.power("on")
+        desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
+        desktop.as_account("systemctl --user unset-environment GOOGLE_STAND_IN_SOON")
+
+
+@pytest.mark.usefixtures("google")
+def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
+    desktop: Desktop, three_need_joel: str
+) -> None:
+    """Super+N opens what needs Joel next by itself, and once that's done with, the next.
+
+    A session's ask leads, the cursor on what it is, where Return goes to its session and sends
+    no answer; ]b and [b step, to the meeting begun and back, and leave a letter lying; an
+    answer he moves to goes by one Return, and as its session stops asking, that letter is
+    counted no more and the meeting's opens in its place; Super+N on a letter opens the one
+    after, the battery about to go, which the machine's own being last is; and past the last
+    it opens For You, where it closes. The chord is the real one and the machine says nothing
+    of what it opens, so this is the default Joel lives with.
+    """
+    first = "1 of 3 \u00b7 Super+N next"
+    machine = desktop.machine
+    session = three_need_joel
+
+    def all_three(_: bool) -> bool:
+        """Press Super+N until its pile holds all three, the session's ask leading."""
+        machine.send_key("meta_l-n")
+        desktop.launcher_ready()
+        shown = desktop.showing()
+        # Said in the run's log, so a pile that never holds the three says what it held.
+        machine.log(f"Super+N opened {shown['held']}, {shown['placeSays']!r}: {shown['rows']}")
+        if shown["held"][-1:] == [session] and shown["placeSays"] == first:
+            return True
+        desktop.close_launcher()
+        return False
+
+    retry(all_three, timeout=dt.timedelta(seconds=60))
+    shown = letter_opened(desktop, session, first, "letter-session-asks")
+    acts = ["Deal With It", "Its Cell", "Go To", "Put It Off"]
+    assert shown["rows"] == [ASKED, "The First Trip", "Both Trips", *acts], shown
+    assert shown["held"][:2] == ["now", "For You"], shown
+    assert shown["selected"]["verb"] == "go to", shown
+    drawer = desktop.launcher_until(lambda shown: shown["drawer"]["out"])["drawer"]
+    assert drawer["body"].startswith("Eleven of the March receipts"), drawer
+    # ]b steps to the meeting begun, which people wait on him in, and [b back, the ask
+    # left lying.
+    machine.send_chars("]b")
+    shown = letter_opened(desktop, "Design Review", "2 of 3 \u00b7 Super+N next", "letter-meeting")
+    assert shown["rows"][1:] == ["Join the Meeting", "Open in Calendar"], shown
+    assert shown["selected"]["note"].startswith("began "), shown
+    machine.send_chars("[b")
+    letter_opened(desktop, session, first, "letter-session-asks-again")
+    # Return on what it is goes to its session, and nothing is sent.
+    machine.send_key("ret")
+    machine.wait_until_succeeds(
+        desktop.in_session("niri msg --json focused-window | grep -q TESTQA"),
+        timeout=dt.timedelta(seconds=10),
+    )
+    desktop.launcher_until(lambda shown: not shown["open"])
+    # The machine tells the session its battery is low, so only what's Joel's is looked for.
+    sent = desktop.as_account(f"cat {INBOX}/*.json 2> /dev/null || true")
+    assert '"from":"joel"' not in sent, sent
+    # An answer he moves to goes by one Return; its session asking no more, its letter is
+    # counted no more and the meeting's opens by itself.
+    machine.send_key("meta_l-n")
+    desktop.launcher_ready()
+    letter_opened(desktop, session, first, "letter-session-asks-reopened")
+    machine.send_chars("j")
+    answer_reached(desktop, {"name": "The First Trip", "note": "it counts in that trip alone"})
+    machine.send_key("ret")
+    machine.wait_until_succeeds(
+        desktop.in_session(f'cat {INBOX}/*.json | grep -q \'"value":"first"\''),
+        timeout=dt.timedelta(seconds=10),
+    )
+    desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
+    letter_opened(desktop, "Design Review", "1 of 2 \u00b7 Super+N next", "letter-meeting-next")
+    # Super+N on a letter opens the one after: the battery's, the last, with nothing to
+    # press, since a machine off its charger saves power already
+    # (modules/power-profiles-daemon), so it says what to do instead.
+    machine.send_key("meta_l-n")
+    shown = letter_opened(desktop, "Battery", "2 of 2", "letter-machine")
+    assert len(shown["rows"]) == 1, shown
+    assert shown["selected"]["note"] == "plug in to keep going", shown
+    # Past the last it opens For You, and there it closes.
+    machine.send_key("meta_l-n")
+    desktop.launcher_until(lambda shown: shown["held"] == ["now", "For You"])
+    machine.send_key("meta_l-n")
+    desktop.launcher_until(lambda shown: not shown["open"])
 
 
 # A binding that throws or assigns the wrong type only warns, and

@@ -723,6 +723,46 @@
       "empty": "Nothing on screen."
     },
     {
+      "id": "on:waiting:next",
+      "in": "on:waiting",
+      "name": "Next",
+      "verb": "more",
+      "glyph": "forYou",
+      "said": {
+        "count": "{at} of {of}",
+        "next": "{count} \u00b7 {chord} next",
+        "holds": "holds up {name}",
+        "began": "began {ago}",
+        "ledLeftOut": "{name} didn't say what led to this",
+        "from": "{kind} \u00b7 from {from}",
+        "answer": "needs your answer",
+        "do": "yours to do",
+        "read": "to read",
+        "noWay": "nowhere to go for this \u00b7 what you can do is below",
+        "noAct": "nothing to press for this",
+        "first": "nothing waits before this",
+        "last": "nothing waits after this",
+        "past": "that was the last of them",
+        "none": "nothing more needs you"
+      },
+      "empty": "Nothing needs you."
+    },
+    {
+      "id": "on:waiting:next:holds",
+      "in": "on:waiting:next",
+      "name": "Holds Up"
+    },
+    {
+      "id": "on:waiting:next:with",
+      "in": "on:waiting:next",
+      "name": "With"
+    },
+    {
+      "id": "on:waiting:next:began",
+      "in": "on:waiting:next",
+      "name": "Began"
+    },
+    {
       "id": "for-you:source:passwords",
       "in": "on:waiting",
       "name": "Passwords"

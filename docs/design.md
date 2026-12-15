@@ -773,7 +773,7 @@ that does. The kinds that follow from it:
 | window  | a program              | the accent when focused, the edge otherwise | tiled | its own | opaque, but for a terminal's page |
 | palette | the launcher           | the accent                | centred on its screen, as far from the foot as from the top, Super+S's line in the same frame; its command line over a picture or a video low, a twelfth of the screen up, so what it acts on stays in view | large, monospace  | a command line over a list |
 | prompt  | polkit, the lock screen | the accent, the alert after a wrong answer | dead centre over windows; the lock screen and the greeter low, a twelfth of the screen up, so the picture's sky stays clear | large | a scrim stops what's behind it; who asks and why, in words, then the padlock beside the dots |
-| notice  | a notification         | the edge, the alert when critical; it never takes the keys | nowhere over his windows as it comes: a letter beside the cat where it wants him, and its row in the launcher; on a machine set to draw it (`notices.reach`), the one that waits on the arrival line, a step inside the top of the focused screen, centred on the launcher's line as Super+S's line is, and what's playing there too, for its moment | large, both | three groups, the room from frame to ink the same on every side: who first, then the message, then a signature of what sent it and when; Super+N opens the notices in the launcher, a row each |
+| notice  | a notification         | the edge, the alert when critical; it never takes the keys | nowhere over his windows as it comes: a letter beside the cat where it wants him, and its row in the launcher; on a machine set to draw it (`notices.reach`), the one that waits on the arrival line, a step inside the top of the focused screen, centred on the launcher's line as Super+S's line is, and what's playing there too, for its moment | large, both | three groups, the room from frame to ink the same on every side: who first, then the message, then a signature of what sent it and when; Super+N opens those on screen in the launcher, a row each, and with none there what needs him next, a letter at a time |
 | meter   | the volume, the microphone, the brightness, the charge when power comes or goes, dictation while it's on | the edge | bottom centre | body, monospace | reads a level back while it changes; dictation's says what it's doing in a word, with a wave rather than a bar, so it's never the microphone's volume |
 | map     | the keyboard's layout  | the edge                  | bottom centre         | body, monospace   | the keys where they sit, their layer named, following the board while typing carries on |
 
@@ -1493,7 +1493,7 @@ it. Owners go by layer:
 | What needs Joel now: an agent's want, a to-do he can do now, a source's to-do, a critical notice unread, sessions to reopen; a look or a landing to try only once its deadline is within the day or it blocks a session | a letter on the focused window's top edge, beside the cat, for each that needs him, up to four, and the puppy with its paws on the first while an ask is waiting on him; a look or a landing to try that only waits counts in For You's row and lights nothing; an agent's want a notice once | For You (Super+O); Agents ("pi" finds them) |
 | A camera open, and by what                                            | a camera in the corner, while a program reads one, and fifteen seconds after with its lamp out | "camera"; Now               |
 | In a call                                                              | a microphone in the corner, while in one           | Programs › Tuple; Now        |
-| Notifications waiting                                                  | one letter beside the cat, however many, for those Desktop lists, where no card is drawn as they come, and nothing where one is; a critical one is For You's | Notifications (Super+N); Now |
+| Notifications waiting                                                  | one letter beside the cat, however many, for those Desktop lists, where no card is drawn as they come, and nothing where one is; a critical one is For You's | Now's Desktop; Super+N where the machine is set to the list (`notices.opens`) |
 | A password or one-time code copied                                     | its mark in the launcher's foot, until the clipboard clears it | Passwords' foot; Now |
 | A password reused or breached                                          | nothing, and nothing guessed, until Joel presses Check Every Password, which reads every password, so never on its own | Passwords › Needing Attention, counted, shown again after the vaults in its manager's program; each entry's Health in the warning's colour, "reused in 3 other entries", "seen in 1,204 breaches" |
 | Disk space                                                             | a letter beside the cat while a disk is full or a writer is frozen; its mark in the launcher's foot while a disk is short of room or nothing watches it; a notice once a disk is nearly full, again when the guard has made room or can't, and when it freezes a writer, each saying what to do or that nothing is needed | Now |
@@ -2372,8 +2372,8 @@ works the same way everywhere.
   of thing it is at its right edge (Shape and Kinds).
   The windows, the copies and the notices are whole at home, and most have
   a chord that opens them: Super+V the
-  copies, Super+E the emoji, Super+N the notices (those on screen, on the
-  one in front, while any are up; Now's Desktop when none are),
+  copies, Super+E the emoji, Super+N the notices on screen, on the one in
+  front, while any are up, and what needs him next when none are,
   Super+Shift+/ the shortcuts.
 - **A key's action is its row.** A key's action that a row already does
   is that row, drawing the key's chord: Super+L is the session's Lock,
@@ -2936,20 +2936,79 @@ top beside a layer named as it is, the program stands for both, so one
 Neovim is listed.
 
 Nothing the desktop shows is reached only by pointing. Super+O opens Now,
-the margin's things and letters in words, and Super+N opens the notices in the
-launcher, and closes it pressed again. Where the machine draws their
-cards (`notices.reach`), while any wait on screen, it
+the margin's things and letters in words, and Super+N opens what needs him
+next in the launcher, and pressed again the one after. Where the machine draws
+notices' cards (`notices.reach`), while any wait on screen, it
 lists those alone, On Screen, in the order the arrival line takes them,
 the cursor on the one it shows, so j and k go through them and Return
 acts on one there; a notice read or come while it's open keeps its
 place, the new at the end. With none on screen, or while notices are
-held, it opens Now's Desktop. A notice is a launcher row like any
-other: Return goes to who
+held, it opens the next letter (The Next Letter, below), or on a machine
+set to the list (`notices.opens`) Now's Desktop. A notice is a launcher
+row like any other: Return goes to who
 sent it, as the quickfix list's Return goes to where a line came from,
 its acts and drawer are beside it, and d and y take it as they take any
 row. The arrival line never takes the keys: what a notice offers, a
 reply typed in the launcher's field, copying what it said and forgetting
 it are its row's acts, commands on the : line as any row's are.
+
+### The Next Letter
+
+Super+N opens the next thing that needs Joel by itself, a letter at a time
+(Joel, 2026-12-14: "i love the ability for me to actually go through that
+backlog going one at a time. i think Super+n might be better than Super+o
+for that"), in place of a list called Desktop (the same day: "i don't
+really want the concept of a list of desktop things though, they are never
+related to my desktop anyways. also, i really only care to step through
+the important stuff"). A letter is a place of the launcher's, under For
+You, so -, Escape, d, the drawer and the foot are the launcher's own.
+
+- **What opens.** What waits on his answer first, the one that has waited
+  longest leading, then what only he can do, then what is only to read.
+  Among what only he can do, what people wait on him for leads the
+  machine's own, so a meeting begun opens before a battery about to go.
+  What a thing wants of him sets which it is, never where it came from.
+  Only what can say all of a letter's parts opens as one: what a session
+  asks, a thing to do it left him, a meeting begun that he's in with
+  others, and the machine's own urgent things (a battery about to go, a
+  disk full, a timer rung, tokens running out). Anything else opens where
+  it came from, For You with the cursor on its row; with nothing waiting
+  Super+N opens For You on its first row.
+- **What it says, each in its place.** The path names what triggered it,
+  and the mode word's room where it is in the pile and the key that opens
+  the one after, "1 of 4 · Super+N next". Its first row is what it is, its
+  line, and after it the one thing that says how it stands: what it holds
+  up and since when; for a meeting begun, when it began and who is in it;
+  for the machine's own, what he's to do, with what happens otherwise in
+  its drawer. No part names the thing again or says nobody: a part it
+  doesn't have isn't said.
+  Its drawer says what led to it, or plainly that its session left that
+  out (Joel, 2026-12-11: "the iteeem tells me nothing about what they are
+  wanting to let me know"), under an eyebrow saying what it wants of him
+  and then who it's from ("needs your answer · from Reef Quest"): the
+  want first, so a long name gives way, as an eyebrow does, and the want
+  stays; who it's from is left out where its line names that already. Its
+  facts are Holds Up and Waiting Since, the time with how long ago
+  ("22:32 · 12 min ago"), or for a meeting With and Began. Under the
+  first row stand what ends it, the rows the thing has in For You or in
+  Now, an answer saying what follows it, the recommended one first and
+  said so in words.
+- **Return never answers unread.** The cursor opens on what it is, never
+  on an answer, and Return there is the way in: its session, where a
+  thing is done, a meeting's call, a place of the launcher's. Super+N
+  then Return went to a notice's sender before, so the habit sends
+  nothing. An answer goes by one Return once he has moved onto it. A
+  letter with no way in holds Return still and says why on the foot.
+- **One press ends it and the next opens.** Answered, done or put off,
+  a letter leaves and the next opens in its place; with none left For You
+  opens and the foot says nothing more needs him. Super+N on a letter
+  opens the one after and leaves that one lying, so going through them
+  is the key that opened them; past the last it opens For You, the foot
+  saying that was the last, and there it closes. ]b and [b step to the
+  letter beside, and at either end the foot says so. The pile holds its
+  order while the launcher is open: a newcomer joins at the end, and a
+  letter that left is counted no more, so the one after an answered
+  "1 of 3" is "1 of 2".
 
 On the desktop, windows sit in a grid: columns side by side, each holding
 windows stacked above and below. Super with the arrows moves focus through
@@ -4154,7 +4213,9 @@ What each studio round settled, newest first, with the reason.
   sets to a count; `card` or `urgent` brings them back as far as that,
   and a home without her keeps them, having no ledge for a letter): a
   notice is kept, counted and listed as it was, a letter says what
-  wants him, and Super+N opens Desktop on those unread. A notice that
+  wants him, and Super+N opens what needs him next, a letter at a time
+  (The Next Letter), or Desktop on those unread where the machine is set
+  to the list (`notices.opens`). A notice that
   isn't critical had only its card to say it had come, so those Desktop
   lists lie as one calm letter, however many, which comes at once;
   under Do Not Disturb the moon stands and none lies. One its sender
