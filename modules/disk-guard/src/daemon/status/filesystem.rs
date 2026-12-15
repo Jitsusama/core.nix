@@ -81,10 +81,12 @@ impl FilesystemStatus {
         // and what a beat set aside of its fill is said again: left
         // out, one failed beat took a filling disk's forecasts for
         // the rest of a pass. Not of a disk of another size, which is
-        // another disk answering there, nor longer after it was
-        // worked out than the fill is taken over, of which it then
-        // says nothing: counted from the failure, a step's, as old
-        // as its last read, was said after a pass of any length.
+        // another disk answering there, nor of one unmeasured for
+        // longer than the fill is taken over, of which it then says
+        // nothing: counted from the first failure of whoever set it
+        // aside, as a row that never failed says its fill through a
+        // pass of any length. Counted from a step's last read, one
+        // step that failed after a long pass took the next one's.
         let (size, said) = (self.total, self.unmeasured.take());
         let holds = |aside: &Aside| space.total == size && now - aside.made <= Fill::TREND;
         if let Some(aside) = said.and_then(|said| said.aside).filter(holds) {
@@ -152,6 +154,21 @@ impl FilesystemStatus {
         }
     }
 
+    /// Says it unmeasured by a step, held as it was last measured,
+    /// with how it fills set aside as of `read`, the measure that
+    /// read its room. The two hours that is said again for run from
+    /// the first of the step's measures to fail, as a beat's do:
+    /// run from the read, one step that failed after a pass of two
+    /// hours left the disk no fill through the pass after it.
+    pub(in crate::daemon) fn held_by_step(&mut self, read: f64, mut unmeasured: Unmeasured) {
+        let made = unmeasured.since;
+        unmeasured.aside = Some(Aside {
+            made,
+            ..self.ahead_at(read)
+        });
+        self.last_seen(unmeasured);
+    }
+
     /// Takes what the beats since the last step's write left of it in
     /// `beaten`, for a step to write at `now`, and answers whether
     /// the two differ on whether it can be measured, which is news.
@@ -183,9 +200,15 @@ impl FilesystemStatus {
                 } else if self.read.after(beat.began) {
                     // This one's read ended the outage the beats found
                     // first, and of the next they hold the last failure.
-                    // Its forecast is counted from its own read.
-                    (beat.since, beat.began) = (beat.last.wall, beat.last);
-                    beat.aside = Some(self.ahead_at(self.read.wall));
+                    // Its forecast is counted from its own read, and
+                    // the two hours it is said again for from that
+                    // failure.
+                    let made = beat.last.wall;
+                    (beat.since, beat.began) = (made, beat.last);
+                    beat.aside = Some(Aside {
+                        made,
+                        ..self.ahead_at(self.read.wall)
+                    });
                 }
                 self.last_seen(beat);
             }

@@ -137,7 +137,15 @@ fn told(status: &serde_json::Value) -> [bool; 3] {
 fn forecasts_about(
     unmeasured: impl FnOnce(&mut Guard, f64),
 ) -> (serde_json::Value, serde_json::Value) {
-    let (home, start) = (Home::new(), wall());
+    forecasts_from(wall(), unmeasured)
+}
+
+/// The same, of a disk whose steps began at `start`.
+fn forecasts_from(
+    start: f64,
+    unmeasured: impl FnOnce(&mut Guard, f64),
+) -> (serde_json::Value, serde_json::Value) {
+    let home = Home::new();
     let (mut guard, free) = watching(&home);
     for (seconds, found) in [(0.0, 25), (400.0, 24), (800.0, 23)] {
         free.store(found, Ordering::Relaxed);
@@ -619,6 +627,33 @@ fn a_beat_that_measures_again_says_the_fill_a_failed_step_set_aside() {
          its fill and when it is full as the last step to measure it did, or counts \
          what is left until its next band from the step that couldn't: {measured} \
          then {after}"
+    );
+}
+
+// The two hours a step's fill set aside is said again for run from
+// the first of its measures to fail. A pass keeps the step before
+// it hours back: run from that step's read, one failed measure
+// after a long pass left the disk no fill through the pass after
+// it. Steps that fail for longer than the two hours do drop it.
+#[test]
+fn a_steps_fill_set_aside_is_said_for_two_hours_from_its_first_failure() {
+    let said = |failed: &'static [f64]| {
+        let (measured, after) = forecasts_from(wall() - 12_000.0, |guard, start| {
+            for seconds in failed {
+                guard.step(&after(start, *seconds), &CALM).unwrap();
+            }
+            guard.measure_with(Arc::new(|_| Ok(room(23))));
+            guard.beating()();
+        });
+        let fill = after["filesystems"][0]["fill_per_hour"].clone();
+        (fill.is_number(), fill == fills(&measured).0)
+    };
+    assert_eq!(
+        (said(&[12_000.0]), said(&[3000.0, 12_000.0])),
+        ((true, true), (false, false)),
+        "a beat that measured a disk again doesn't say the fill of three hours back \
+         after one step that couldn't measure it, or says it after steps that \
+         couldn't for more than two hours"
     );
 }
 

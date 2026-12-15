@@ -165,7 +165,8 @@ fn aside(fill: f64, made: f64, next: Option<f64>) -> Aside {
 // the next with what its own measure said of how the disk fills, as
 // of that measure: the beats' own was set aside before a measure
 // that read, and counted from the write the next band came later
-// by as long as the read is old.
+// by as long as the read is old. Its two hours run from the failure
+// that begins the next.
 #[test]
 fn a_read_in_the_midst_of_the_beats_outage_sets_its_own_fill_aside() {
     let mut mine = row(500, 70, None);
@@ -180,10 +181,18 @@ fn a_read_in_the_midst_of_the_beats_outage_sets_its_own_fill_aside() {
             mine.fill_per_hour,
             mine.floor_at
         ),
-        (Some(aside(36.0, 70.0, Some(300.0))), None, None),
+        (
+            Some(Aside {
+                made: 90.0,
+                ..aside(36.0, 70.0, Some(300.0))
+            }),
+            None,
+            None
+        ),
         "a row whose read ended the beats' first outage keeps the fill they set aside \
-         before it, or sets its own aside as of another moment than its read, or says \
-         a fill of a disk it holds unmeasured"
+         before it, or sets its own aside as of another moment than its read or for \
+         two hours from another than the failure after it, or says a fill of a disk \
+         it holds unmeasured"
     );
 }
 
@@ -219,14 +228,13 @@ fn a_steps_fill_set_aside_is_kept_of_the_disk_and_the_band_a_beat_read_since() {
     );
 }
 
-// A fill set aside is said again for as long as a fill is taken
-// over, counted from when it was worked out. A step's is as old as
-// the measure that read its room, hours before the failure where a
-// pass ran between, and an outage is dated anew from a later
-// failure: counted from the failure, a fill from half a day back
-// was said of the disk.
+// A fill set aside is said again of a disk unmeasured no longer
+// than a fill is taken over, counted from the first failure of
+// whoever set it aside: a row that never failed says its fill
+// through a pass of any length, and one unmeasured for longer has
+// nothing said of how it fills now.
 #[test]
-fn a_fill_set_aside_is_said_for_two_hours_from_when_it_was_worked_out() {
+fn a_fill_set_aside_is_said_for_two_hours_from_the_failure_that_set_it_aside() {
     let said = |made: f64| {
         let mut row = row(500, 5, Some((60, 70)));
         row.unmeasured.as_mut().unwrap().aside = Some(aside(36.0, made, None));
@@ -245,8 +253,8 @@ fn a_fill_set_aside_is_said_for_two_hours_from_when_it_was_worked_out() {
     assert_eq!(
         [said(50.0), said(49.0)],
         [Some(36.0), None],
-        "a fill worked out two hours before the measure that read isn't said again, \
-         or one a second older is, though its outage began within them"
+        "a fill set aside two hours before the measure that read isn't said again, \
+         or one set aside a second earlier is"
     );
 }
 
@@ -274,19 +282,94 @@ fn a_row_says_when_it_fills_from_the_measure_that_read_its_room() {
             ..at(1)
         };
         guard.watched.insert(1, disk);
+        // Said of the guard's own home, as its status is: with
+        // none, the words differ by where the case runs.
+        let home = guard.home.clone();
         let status = guard.status(100.0);
         let row = status.filesystems[0].clone();
-        let mut again = row.clone();
-        again.heeds(&row, 100.0, None);
-        (row.full_at, row.says, again.says, status.says)
+        let (mut again, mut whole) = (row.clone(), status.clone());
+        again.heeds(&row, 100.0, home.as_deref());
+        // What a step writes is its status with the beats' word
+        // taken, the machine's sentence said anew there.
+        whole.heeds(&status, 100.0, home.as_deref());
+        (
+            row.full_at,
+            [row.says, again.says],
+            [status.says, whole.says],
+        )
     };
     let (began, left) = (written(100.0), written(4000.0));
+    let (words, whole) = (&began.1[0], &began.2[0]);
     assert_eq!(
-        (began.0, left.0, &left.1, &left.2, &left.3),
-        (Some(500.0), Some(4400.0), &began.1, &began.1, &began.3),
+        (began.0, left.0, &left.1, &left.2),
+        (
+            Some(500.0),
+            Some(4400.0),
+            &[words.clone(), words.clone()],
+            &[whole.clone(), whole.clone()]
+        ),
         "a row read at the step's beginning isn't said full as long after it as its \
          fill says, or one a pass read later isn't said full as long after that, in \
-         the same words, at its write, at the next and in the machine's sentence"
+         the same words, at its write and at the next, and in the machine's sentence \
+         before and after the beats' word is taken"
+    );
+}
+
+// A row read before its step began is told from the step's
+// beginning, the later of the two, as where a step that couldn't
+// measure takes the room a beat read before it: told from the read,
+// the disk was said to fill as far off as it was then.
+#[test]
+fn a_row_read_before_its_step_began_is_told_from_the_steps_beginning() {
+    let mut row = row(500, 40, None);
+    row.full_at = Some(500.0);
+    assert_eq!(
+        (row.written(100.0).full_in, row.written(10.0).full_in),
+        (Some(400.0), Some(460.0)),
+        "a row read before the step that writes it began isn't told from that step's \
+         beginning, or one read after it began isn't told from its read"
+    );
+}
+
+// A step sets its fill aside as of the measure that read its room,
+// and the two hours it is said again for run from the first of its
+// measures to fail since: run from the read, one step that failed
+// after a pass of two hours left the disk no fill through the pass
+// after it, and from the last failure, steps that failed for a day
+// kept it.
+#[test]
+fn a_step_sets_its_fill_aside_as_of_its_read_for_two_hours_from_its_first_failure() {
+    let home = tempfile::tempdir().unwrap();
+    let mut guard = crate::daemon::tests::watching(home.path());
+    let room = crate::band::Space {
+        total: 1000,
+        free: 400,
+        btrfs: None,
+    };
+    let mut disk = crate::daemon::tests::watched_at("/one", Band::Healthy, Some(room));
+    disk.fill.observe(0.0, 1000);
+    disk.fill.observe(600.0, 400);
+    disk.read = Moment {
+        wall: 4000.0,
+        ..at(1)
+    };
+    for wall in [9000.0, 9500.0] {
+        let tick = crate::clock::Tick {
+            wall,
+            monotonic: wall,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        disk.measured(&tick, Err(std::io::Error::other("no room read")));
+    }
+    guard.watched.insert(1, disk);
+    let row = guard.status(9500.0).filesystems.remove(0);
+    let aside = row.unmeasured.and_then(|said| said.aside);
+    assert_eq!(
+        aside.map(|aside| (aside.made, aside.full_at, aside.next_at)),
+        Some((9000.0, Some(4400.0), Some(4400.0))),
+        "a step that couldn't measure a disk twice didn't set its fill aside for two \
+         hours from the first of the two, or as of another moment than its last read"
     );
 }
 

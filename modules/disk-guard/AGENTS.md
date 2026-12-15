@@ -2591,8 +2591,11 @@ or launchd, and [`home.nix`][2] the account's.
   status. A beat or a step whose measure reads says it measured at
   once, a beat with the fill and forecasts the first failed measure
   set aside, a beat's or a step's, unless the disk answers with
-  another size or they were worked out longer ago than the two
-  hours a fill is taken over. A step sets them aside as of the
+  another size or the first failure of whoever set them aside is
+  longer ago than the two hours a fill is taken over: one step
+  that fails after a pass of any length keeps the fill, as a row
+  that never failed does, and steps that fail for two hours drop
+  it. A step sets them aside as of the
   measure that read the room it holds, so a pass on another disk,
   which keeps the next step hours away, leaves the beats that
   measure this one a fill to say; where a beat read the disk since
