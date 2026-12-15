@@ -136,7 +136,8 @@ function sensorFact(sensor: Sensor): Fact {
 function readFact(place: Place): Fact | undefined {
   const { is } = place;
   if (is.kind === "console") {
-    return undefined;
+    // A console is never asked: what its row says is eero's, read with the rest of the network.
+    return is.readAt === undefined ? undefined : ["Read", "from eero"];
   }
   const by = is.kind === "thermostat" ? "the thermostat itself" : "the TV itself";
   const silent = is.kind === "television" && !is.answering;
@@ -146,7 +147,7 @@ function readFact(place: Place): Fact | undefined {
 /**
  * What a device says under its controls. How many apps a TV has, its Apps control says, and a
  * TV not answering offers none to count, so no fact says it again. A game console on says its
- * model and address; one away, when it was last on, in the kit's own age words, or nothing
+ * model, address and who read it; one away, when it was last on, in the kit's own age words, or nothing
  * where it was never seen on, and neither model nor address, whatever its place holds.
  */
 function placeFacts(place: Place, now: number): string {
@@ -157,7 +158,7 @@ function placeFacts(place: Place, now: number): string {
     const model: Fact | undefined = is.model === undefined ? undefined : ["Model", named(is.model)];
     const last: Fact | undefined =
       is.lastOn === undefined ? undefined : ["Last on", age(is.lastOn, now)];
-    return is.on ? facts([model, at]) : facts([last]);
+    return is.on ? facts([model, at, readFact(place)]) : facts([last]);
   }
   if (is.kind === "thermostat") {
     const humidity: Fact | undefined =

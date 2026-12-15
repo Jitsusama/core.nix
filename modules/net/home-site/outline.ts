@@ -151,12 +151,13 @@ function televisionSaid(television: Television): PlaceSaid {
 }
 
 /**
- * A game console's row: one light word, on or away. When one away was last on is its opened
- * part's, and one on is never asked, so its row tells no age.
+ * A game console's row: one light word, on or away. One on is never asked, so on is only what
+ * eero last said of it, and its row tells how old that reading is, as every row telling a state
+ * read tells it; when one away was last on is its opened part's.
  */
 function consoleSaid(console: Console): PlaceSaid {
   const doing: Doing = console.on ? "on" : "away";
-  return { doing, temperatureC: undefined, points: [], says: doing, readAt: undefined };
+  return { doing, temperatureC: undefined, points: [], says: doing, readAt: console.readAt };
 }
 
 /** What `place`'s own row says. */
