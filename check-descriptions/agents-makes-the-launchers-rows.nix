@@ -142,7 +142,8 @@
   and never bare, a machine's with a note under it saying why,
   no rate on the row or the page of a machine rent saw stopped that the node
   reaches, as Idle says none over it, nor of one the node says is stopped that
-  rent saw running,
+  rent saw running before the daemon heard of the stop, rent's rate said again
+  once it has sampled since,
   the idle's summed over those still running and said as unread short of a lent
   one rent doesn't list or any it lists as stopped or unpriced, and of a lent one
   or one rent last listed or any at all where rent says nothing of which are rented,

@@ -2,29 +2,32 @@
 //! runs it, as the system's own two files say them. They are read
 //! each time the machine is measured: a node outlives the switch
 //! that brings a new system, and holds what the system it started
-//! under declared.
+//! under declared. The same is said of the harness its sessions
+//! start under, from the build its harness's profile names.
 
 use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-/// The commit of core a machine's system was built from.
-/// It is the system's and not its node's: a machine's `revision` is
-/// the build of mycelium its node runs, which may be of another
-/// commit.
+/// The commit of core a machine's system was built from, or the
+/// harness its sessions start under. Neither is its node's: a
+/// machine's `revision` is the build of mycelium its node runs, which
+/// may be of another commit.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct BuiltFrom {
     /// The commit, its forty letters whole.
     pub commit: String,
     /// The second the system began to run that commit, as the switch
-    /// that brought it wrote, in whole seconds since 1970 began. None
+    /// that brought it wrote, or the second the harness's profile was
+    /// pointed at its build, in whole seconds since 1970 began. None
     /// where nothing says the moment of this commit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub since: Option<u64>,
 }
 
-/// Where a machine's system says what it was built from.
+/// Where a machine's system says what it was built from, and where
+/// the profile of the harness its sessions start under stands.
 #[derive(Debug, Clone)]
 pub struct SystemFiles {
     /// The file that names the commit: one JSON object whose `commit`
@@ -34,6 +37,9 @@ pub struct SystemFiles {
     /// The file that says since when: one line, the commit and the
     /// second the switch that first brought it ran, a space between.
     pub since: PathBuf,
+    /// The profile that names the harness its sessions start under:
+    /// a link to a build, which a take of the harness moves.
+    pub harness: PathBuf,
 }
 
 impl SystemFiles {
@@ -44,6 +50,8 @@ impl SystemFiles {
         Self {
             commit: "/etc/mycelium/system.json".into(),
             since: "/var/lib/mycelium-system/since".into(),
+            harness: (crate::take::harness::Places::here().profiles)
+                .join(crate::take::harness::NAME),
         }
     }
 
@@ -54,6 +62,7 @@ impl SystemFiles {
         Self {
             commit: "/nowhere/system.json".into(),
             since: "/nowhere/since".into(),
+            harness: "/nowhere/node-harness".into(),
         }
     }
 }
@@ -87,6 +96,46 @@ impl BuiltFrom {
         );
         Some(Self { commit, since })
     }
+
+    /// What the build the profile `profile` names says the harness
+    /// was built from, and since when the profile names it. None
+    /// where no profile stands there, its build is gone or its build
+    /// names no commit, which is no fault: a build from before a
+    /// build said one names none. None too where the build's file is
+    /// not read as a commit, the log then told why as it is of the
+    /// system's files. It says what the next session there starts
+    /// under, and nothing of a session that runs there.
+    pub(super) fn starts_under(profile: &Path) -> Option<Self> {
+        let commit = told(
+            &profile.join(HARNESS_COMMIT),
+            "so this machine says nothing of the commit its harness was built from",
+            |said| {
+                let said = said.strip_suffix('\n').unwrap_or(said);
+                if is_commit(said) {
+                    Ok(said.to_owned())
+                } else {
+                    Err("names no commit of forty of 0-9 and a-f alone")
+                }
+            },
+        )?;
+        Some(Self {
+            commit,
+            since: pointed(profile),
+        })
+    }
+}
+
+/// The file a build of the harness names its commit in: the commit
+/// whole and no more than a line's end after it.
+const HARNESS_COMMIT: &str = "share/agentic-harness/commit";
+
+/// The second the link `profile` was pointed where it points: its
+/// own time, never that of the build it names, which a store keeps
+/// at its first second. None where the link's time can't be read.
+fn pointed(profile: &Path) -> Option<u64> {
+    let at = profile.symlink_metadata().ok()?.modified().ok()?;
+    let since = at.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    (since > 0).then_some(since)
 }
 
 /// What `reads` makes of what the file `file` holds. None where no

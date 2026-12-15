@@ -136,6 +136,24 @@ impl Beaten {
         !out
     }
 
+    /// Says nothing more of the disk at `path`, watched no longer, so
+    /// no beat measures it again. A measure out on it stays out: its
+    /// answer finds no row to tell.
+    pub(in crate::daemon) fn forgets(&mut self, path: &Path) {
+        if let Some(status) = self.status.as_mut() {
+            status.filesystems.retain(|said| said.path != path);
+        }
+    }
+
+    /// The measure that read the room of the disk at `path`, where
+    /// the status the beats keep says it measured: the one word of a
+    /// beat that read with none failing since the step's last write.
+    pub(in crate::daemon) fn read_of(&self, path: &Path) -> Option<Moment> {
+        let mut rows = self.status.iter().flat_map(|status| &status.filesystems);
+        let row = rows.find(|said| said.path == path)?;
+        row.unmeasured.is_none().then_some(row.read)
+    }
+
     /// Whether the step's own thread is out on a measure, and the
     /// guard clears nothing until it answers.
     pub(super) fn waits(&self) -> bool {
@@ -220,7 +238,7 @@ fn takes(
 #[cfg(test)]
 mod tests {
     use super::super::weighed::row;
-    use super::{Moment, Out, takes};
+    use super::{Beaten, Moment, Out, takes};
     use crate::band::{Band, Space};
     use crate::config::Bands;
     use crate::daemon::Guard;
@@ -489,6 +507,32 @@ mod tests {
             "a forecast of a minute, set aside half a minute on by a measure that \
              failed and said again by one that read, isn't twenty seconds forty on; \
              or a measure said out that came back failed isn't said to have"
+        );
+    }
+
+    // A pass's own measure is told to the row of its disk alone,
+    // and of a disk the status says no row of to nothing: told to
+    // another's row, a pass's failure said a disk unmeasured that
+    // measured, and kept for the journal with no row, it was
+    // counted of a disk the status never said.
+    #[test]
+    fn a_passes_measure_is_told_to_its_disks_row_and_of_a_disk_with_no_row_to_nothing() {
+        let (_home, guard) = of_two_disks();
+        let short = Err(io::Error::other("short"));
+        let told = |path: &str| {
+            let (found, judged) = ((&short, Moment::now(10.0)), (&guard.config.bands, None));
+            Beaten::told_by_pass(&guard.beaten, Path::new(path), found, judged);
+            let beaten = guard.beaten.lock().unwrap();
+            let rows = &beaten.status.as_ref().unwrap().filesystems;
+            let unmeasured: Vec<_> = (rows.iter().map(|row| row.unmeasured.is_some())).collect();
+            (unmeasured, beaten.missed != Missing::default())
+        };
+        assert_eq!(
+            [told("/three"), told("/two")],
+            [(vec![false, false], false), (vec![false, true], true)],
+            "a pass's measure that failed was told to a row of a disk the status says \
+             none of, or kept for the journal; or one of the second disk wasn't told \
+             to its row alone and kept for the step's write to tell"
         );
     }
 

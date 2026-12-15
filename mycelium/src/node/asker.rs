@@ -36,6 +36,7 @@ use crate::placement::DeclaredFence;
 use crate::steer::claims_the_person;
 use crate::wire::By;
 
+pub mod host;
 pub mod one;
 mod persons;
 pub(super) mod surface;
@@ -3130,49 +3131,15 @@ impl Spawners {
         owners: &[(String, i32)],
         claims: &[Claim],
     ) -> Result<(), String> {
-        let procs = match processes {
-            Processes::Folder(procs) => procs,
-            Processes::Unattended(_) => {
-                return Err(
-                    "this machine runs unattended, where every run is told its agent, so \
-                     no spawner is told"
-                        .into(),
-                );
-            }
-            Processes::Listed(_) => {
-                return Err(
-                    "this machine can't say when a process started, so no spawner is told".into(),
-                );
-            }
-        };
-        if let Some(why) = tracing_open(procs) {
-            return Err(format!(
-                "{why}, so a host's word can't be told from a command's"
-            ));
-        }
+        let procs = host::heard(processes).map_err(host::Unproved::of_a_spawner)?;
         let pid = host
             .0
             .ok_or("nothing names the process that says it, so no spawner is told")?;
         let ticks = host.1.ok_or_else(|| {
             format!("process {pid}'s start couldn't be read, so its spawner isn't told")
         })?;
-        let hosts_it = owners
-            .iter()
-            .any(|(owned, owner)| owned == session && *owner == pid)
-            && claims.iter().any(|claim| {
-                claim.session == session
-                    && claim.pid == Some(pid)
-                    && claim.host.is_some()
-                    && claim.start_ticks == Some(ticks)
-            });
-        if !hosts_it || started(procs, pid) != Some(ticks) {
-            return Err(format!(
-                "process {pid} is no pi host proving the session, so it can't say its spawner"
-            ));
-        }
-        if let Some(why) = inspector_open(procs, pid) {
-            return Err(format!("{why}, so its word can't be told from a command's"));
-        }
+        host::holds(procs, (pid, ticks), session, owners, claims)
+            .map_err(host::Unproved::of_a_spawner)?;
         let status =
             status_of(&procs.join(spawner.0.to_string())).map_err(|error| match error.kind() {
                 std::io::ErrorKind::NotFound => format!("process {} has gone", spawner.0),
@@ -9835,4 +9802,6 @@ mod tests {
             "but where the node is barred itself, none gains less than it"
         );
     }
+
+    mod spoken;
 }

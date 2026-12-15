@@ -248,7 +248,7 @@ impl<'s, 'a> Page<'s, 'a> {
             // A rate withheld gives way first where the row is short of
             // room, as Idle's does: alone, its mark would read as the
             // part unread.
-            let runs = survey::runs(self.machine);
+            let runs = rent::node_runs(self.survey, self.machine);
             let keep = if rent.withheld(runs) { 0 } else { 3 };
             let rate = rent.an_hour(spoken, runs).map(|rate| kept(rate, keep));
             let today = rent::about(rent.today)
@@ -277,7 +277,7 @@ impl<'s, 'a> Page<'s, 'a> {
             return Vec::new();
         };
         let spoken = self.spoken;
-        let runs = survey::runs(self.machine);
+        let runs = rent::node_runs(self.survey, self.machine);
         let name = |id: &str| spoken.name(&format!("agents:spend:{id}"));
         let figure = |id: &str, value: Option<String>| {
             let value = value?;
