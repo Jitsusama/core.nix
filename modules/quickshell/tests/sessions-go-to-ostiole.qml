@@ -28,7 +28,9 @@ pragma ComponentBehavior: Bound
 // shows the one pressed; one whose Ostiole went between the press and the
 // answer opens its own window, never its address as a program; and one
 // pressed with no wake of the press's gets its new ostiole at once, the
-// one used last not asked. It exits 0 once that holds, and otherwise 1,
+// one used last not asked. And the ostiole his Reopen Them All ends in
+// (Sessions.qml's ostioleForAll) is the one used last, raised, though
+// another is on no cell. It exits 0 once that holds, and otherwise 1,
 // saying what didn't.
 import qs
 import Quickshell
@@ -405,7 +407,16 @@ ShellRoot {
             ends: (raised, spawned, named) => root.opened("NAPEARLY", raised, spawned, named)
                 && !root.behind(spawned, named)
                 && root.find("NAPEARLY")?.presence?.title === "again"
-                && node.steers.length === 12 && node.steers[11] === "NAPEARLY wake" }
+                && node.steers.length === 12 && node.steers[11] === "NAPEARLY wake" },
+        { address: "", reopens: true,
+            path: "his Reopen Them All's ostiole, one open on no cell and another used after it",
+            sets: () => {
+                Sessions.portalWords = root.entry;
+                // 50's, on a cell, is now used after 51's, which is on none.
+                root.keep(root.terminals.map(one => one.id === 50 ? root.desk(50, 500, 30)
+                    : one));
+            },
+            ends: (raised, spawned) => raised.join() === "50" && spawned.length === 0 }
     ]
     property int step: -1
     // How much niri had been asked as the step's Go To was pressed, and
@@ -460,6 +471,11 @@ ShellRoot {
             asked: asked.length, told: told.length };
         if (one.unpressed === true)
             return;
+        if (one.reopens === true) {
+            // The ostiole his Reopen Them All ends in, asked as its press asks.
+            Sessions.ostioleForAll();
+            return;
+        }
         const napped = one.wakes === true ? Sessions.parkedAs(one.address) : null;
         const went = napped ? Sessions.wakeToGo(napped, find(one.address) ?? napped)
             : Sessions.goTo(find(one.address) ?? Sessions.parkedAs(one.address));

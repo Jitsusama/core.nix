@@ -61,6 +61,13 @@ ShellRoot {
     property var hisEntry: null
     // The boot's entry of the one its walk began, telling it nothing.
     property var begunEntry: null
+    // The boot's entry of the one another machine holds, and how often
+    // the daemon had been told one is joined as he pressed.
+    property var farEntry: null
+    property int joinedBefore: 0
+    function joinedSaid() {
+        return root.asked.filter(ask => ask === "joined").length;
+    }
     function queued() {
         return (Sessions.reopening?.queue ?? []).find(entry => entry.one.id === "s-held");
     }
@@ -323,6 +330,7 @@ ShellRoot {
             + "opening none", Sessions.portalsDue.map(one => one.cell), ["OUTRCH", "no cell"]);
         root.hisEntry = Sessions.lastBoot.find(one => one.id === "s-held");
         root.begunEntry = Sessions.lastBoot.find(one => one.id === "s-sat");
+        root.farEntry = Sessions.lastBoot.find(one => one.id === "s-far");
         // None of the boot's is left, as the daemon says once each is back.
         root.tells([], ["s-sat", "s-held", "s-adrift", "s-far", "s-fenced", "s-odd"]
             .map(id => `reopen:agents:${id}`).concat(["to-reopen:agents"]));
@@ -351,6 +359,7 @@ ShellRoot {
         Expect.same("the shell opens no portal by itself", opens(), []);
         Expect.same("both kept wait for his press",
             Sessions.portalsDue.map(one => one.cell), ["OUTRCH", "no cell"]);
+        root.keptPortals = Sessions.portalsDue;
         Expect.same("a press on another program's row is none of theirs",
             `${Sessions.portalPressed("kitty")} ${Sessions.portalsDue.length}`, "false 2");
         // His press opens the one kept in shape: on the cell it showed, under the class
@@ -446,8 +455,13 @@ ShellRoot {
             + "holds queued as the walk has it, and none it began is told",
             [held?.one.untold, held?.one.quiet, Sessions.carryingOn.pending.length],
             [true, true, 0]);
+        // The boot's portals are put back by hand, which stands this shell
+        // where his Reopen Them All comes before any press on the Portal.
+        Sessions.portalsDue = root.keptPortals;
+        root.pressedFrom = Niri.spawns.length;
+        root.joinedBefore = root.joinedSaid();
         Sessions.reopenThemAll([root.hisEntry, root.begunEntry, root.fencedEntry,
-            root.oddEntry]);
+            root.oddEntry, root.farEntry]);
         stage = "taken";
     }
 
@@ -474,8 +488,21 @@ ShellRoot {
             [walked.includes("s-fenced"), walked.includes("s-odd")], [true, false]);
         Expect.same("while his press's walk still goes the boot's aren't put off",
             root.putOffs(), 0);
+        // The one ostiole his press ends in: with an Ostiole installed the
+        // portal the boot before kept comes back on its cell, as his press
+        // on the Portal brings it, and no bare one is opened beside it.
+        const portals = Niri.spawns.slice(root.pressedFrom)
+            .filter(one => one.includes(" portal --hold --wait"));
+        Expect.expect("his press with an Ostiole installed brings back the portal the boot "
+            + "before kept, on its cell, in place of a bare one for those it reopens",
+            portals.length === 1 && portals[0].endsWith(" portal --hold --wait -- OUTRCH")
+                && Sessions.portalsDue.length === 0, JSON.stringify(portals));
         stage = "ended";
     }
+    // The portals the boot before kept, as they waited for his press, and
+    // how much niri had been asked to spawn as he pressed Reopen Them All.
+    property var keptPortals: []
+    property int pressedFrom: 0
 
     function putOffs() {
         return root.asked.filter(ask => ask === "put-off").length;
@@ -499,6 +526,13 @@ ShellRoot {
         Expect.same("his press with an Ostiole installed puts the boot's off as its walk "
             + "ends, once, since none it reached has a window to end its offer by",
             root.putOffs(), 1);
+        // The one another machine holds runs there already: his press joins
+        // it in no window, and the daemon is told it's joined all the same,
+        // so its row isn't offered again for a window it never had.
+        Expect.same("his press with an Ostiole installed joins the one another machine "
+            + "holds in no window, and says it joined, once",
+            [root.joinedSaid() - root.joinedBefore, Niri.spawns.slice(root.pressedFrom)
+                .filter(one => one.includes("lighthouse")).length], [1, 0]);
         console.log("the shell's first start in a boot reopens what the boot before ended");
         Qt.exit(0);
     }
