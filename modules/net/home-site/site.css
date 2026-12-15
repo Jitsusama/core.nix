@@ -181,12 +181,15 @@ kbd {
 }
 
 /* ---- The drawings: a dial and a screen, each the size of the column's
-   mark. ---- */
+   mark, its ink starting at the page's one left edge. Half a stroke, a
+   cold set point's tick or the dot may reach past the drawing's box, so
+   it draws there rather than being cut. ---- */
 
 .drawing {
   display: block;
   inline-size: var(--wide);
   block-size: var(--wide);
+  overflow: visible;
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
