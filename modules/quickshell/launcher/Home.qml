@@ -9,8 +9,12 @@
 // Mode, Heat To and Cool To, each saying where it stands and stepping
 // into its values, its four modes or each half degree three either side
 // of where a set point stands, which what's typed finds too, so "heat
-// 21" needs no step in. Return on a value sets it, drawn at once as it
-// will stand and put back, saying why, if the device refuses.
+// 21" needs no step in; a television's Power, on or in standby, and
+// Volume Up, Volume Down, Play and Pause, each pressed by its Return, the
+// rest of its remote waiting for a surface of its own. Return on a value
+// sets it, drawn at once as it will stand and put back, saying why, if
+// the device refuses. A value or a key found from outside says whose it
+// is after its name.
 //
 // net's daemon (modules/net, src/home/rows.rs) makes every row from the
 // house it keeps, worded in the launcher's words (words/home.json),
@@ -53,12 +57,14 @@ Provider {
     // from the device finds them; a value keeps its control's name as a
     // hidden word, so "heat 21" finds 21.0 °C from outside, and is a
     // choice, with no verbs of its own: its Return asks the daemon its
-    // change, the control's row as it will stand drawn meanwhile.
+    // change, the control's row as it will stand drawn meanwhile. A key
+    // a television's row presses, its volume's steps or play and pause,
+    // is made as a value is, its Return asking the press.
     function madeFrom(row, key) {
         if (row.kind === "control")
             return ready.thing(row, key,
                 { offers: (row.acts ?? []).some(one => one.step === "rows") });
-        if (row.kind === "choice")
+        if (row.kind === "choice" || row.kind === "press")
             return ready.thing(row, key, {
                 keywords: Fuzzy.kept(`${row.name ?? ""} ${row.held?.keywords ?? ""}`.trim()),
                 fill: row.held?.fill,

@@ -87,12 +87,69 @@
       "term": "Network/address"
     },
     {
+      "id": "home:power",
+      "in": "home:television",
+      "name": "Power"
+    },
+    {
+      "id": "home:power:on",
+      "in": "home:power",
+      "name": "On"
+    },
+    {
+      "id": "home:power:standby",
+      "in": "home:power",
+      "name": "Standby"
+    },
+    {
+      "id": "home:volume",
+      "in": "home:television",
+      "name": "Volume"
+    },
+    {
+      "id": "home:remote",
+      "in": "home:television",
+      "name": "Remote"
+    },
+    {
       "id": "verb:home-set",
       "command": "setlocal",
       "argument": "{control}={value}",
       "in": "home",
       "name": "{value}",
       "verb": "set"
+    },
+    {
+      "id": "verb:home-louder",
+      "command": "setlocal",
+      "argument": "volume+=1",
+      "in": "home:volume",
+      "name": "Volume Up",
+      "verb": "louder"
+    },
+    {
+      "id": "verb:home-quieter",
+      "command": "setlocal",
+      "argument": "volume-=1",
+      "in": "home:volume",
+      "name": "Volume Down",
+      "verb": "quieter"
+    },
+    {
+      "id": "verb:home-resume",
+      "command": "resume",
+      "in": "home:remote",
+      "name": "Play",
+      "verb": "play",
+      "glyph": "resume"
+    },
+    {
+      "id": "verb:home-pause",
+      "command": "pause",
+      "in": "home:remote",
+      "name": "Pause",
+      "verb": "pause",
+      "glyph": "pause"
     }
   ]
 }

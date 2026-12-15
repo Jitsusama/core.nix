@@ -92,6 +92,59 @@ fn a_thermostat_is_declared_with_its_mode_and_set_points_and_their_bounds() {
 }
 
 #[test]
+fn a_tv_is_declared_with_its_power_and_the_keys_it_presses() {
+    let mut network = network();
+    let house = places(&network);
+    let (place, _) = &house[1];
+    let keys = |name, keys: &[&'static str]| Control::Keys {
+        name,
+        keys: keys.to_vec(),
+    };
+    assert_eq!(
+        place.controls,
+        vec![
+            Control::Choice {
+                name: "power",
+                choices: vec!["on", "standby"],
+                now: Some("on".into()),
+            },
+            keys("volume", &["volume-down", "mute", "volume-up"]),
+            keys(
+                "remote",
+                &[
+                    "up", "down", "left", "right", "ok", "back", "home", "play", "pause"
+                ]
+            ),
+            keys("input", &["source"]),
+        ],
+        "the TV, on, isn't declared with its power standing on and its keys"
+    );
+    for (_, keys) in TELEVISION_KEYS {
+        for key in keys {
+            assert!(
+                crate::television::code(key).is_some(),
+                "{key} is declared, but press has no key by that word"
+            );
+        }
+    }
+    for device in &mut network.devices {
+        if let Some(television) = device.television.as_mut() {
+            television.answering = false;
+        }
+    }
+    let house = places(&network);
+    assert_eq!(
+        house[1].0.controls[0],
+        Control::Choice {
+            name: "power",
+            choices: vec!["on", "standby"],
+            now: None,
+        },
+        "a silent TV's power was said to stand where it last did"
+    );
+}
+
+#[test]
 fn in_auto_each_set_point_stands_at_its_end_of_the_range() {
     let mut network = network();
     let thermostat = network
@@ -107,7 +160,7 @@ fn in_auto_each_set_point_stands_at_its_end_of_the_range() {
         .iter()
         .filter_map(|control| match control {
             Control::Number { now, .. } => Some(*now),
-            Control::Choice { .. } => None,
+            Control::Choice { .. } | Control::Keys { .. } => None,
         })
         .collect();
     assert_eq!(
@@ -224,17 +277,24 @@ fn a_thermostat_shows_its_controls_then_the_house_then_its_place_on_the_network(
 }
 
 #[test]
-fn a_tv_shows_its_acts_and_whats_on() {
+fn a_tv_shows_its_power_its_keys_and_its_apps() {
     let network = network();
     let house = places(&network);
     let (place, device) = &house[1];
     for (text, words) in
         set(|room| super::device(place, device, now(&network), &Pen::plain(), room))
     {
+        for shown in [
+            "power on · on, standby",
+            "volume volume-down, mute, volume-up",
+            "input source",
+            "apps home devices 'Living Room' apps",
+        ] {
+            assert!(words.contains(shown), "{shown} isn't shown: {text}");
+        }
         assert!(
-            words.contains("press home devices 'Living Room' press KEY"),
-            "its keys' act isn't shown: {text}"
+            words.find("CONTROLS") < words.find("NOW"),
+            "its controls don't come before what it says now: {text}"
         );
-        assert!(words.contains("power on"), "its power isn't shown: {text}");
     }
 }

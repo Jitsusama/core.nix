@@ -81,10 +81,86 @@ fn each_device_comes_first_then_each_control_then_its_values() {
         (Some("22.0"), Some("28.0"), 13),
         "the cool point's levels weren't three degrees either side of 25.0"
     );
+    let power = format!("{TELEVISION}:power");
+    let mut tail = vec![
+        (TELEVISION.to_owned(), None, 0),
+        (power.clone(), Some(TELEVISION), 1),
+        (format!("{power}:on"), Some(power.as_str()), 2),
+        (format!("{power}:standby"), Some(power.as_str()), 2),
+    ];
+    for pressed in ["volume-down", "volume-up", "play", "pause"] {
+        tail.push((format!("{TELEVISION}:{pressed}"), Some(TELEVISION), 1));
+    }
+    let tail: Vec<(&str, Option<&str>, u64)> = tail
+        .iter()
+        .map(|(key, parent, depth)| (key.as_str(), *parent, *depth))
+        .collect();
     assert_eq!(
-        laid.last(),
-        Some(&("row:home:mac:02:00:00:00:00:90", None, 0)),
-        "the TV wasn't the last row, with nothing inside it"
+        laid[laid.len() - tail.len()..],
+        tail[..],
+        "the TV's rows weren't laid last: it, its power and its two words, then each key pressed"
+    );
+}
+
+const TELEVISION: &str = "row:home:mac:02:00:00:00:00:90";
+
+#[test]
+fn a_tv_sets_its_power_and_presses_its_keys_each_saying_whose() {
+    let rows = made();
+    let television = row(&rows, TELEVISION);
+    assert_eq!(
+        television["acts"][0],
+        json!({"key": "verb:more", "step": "rows"}),
+        "the TV's row didn't step into its controls first"
+    );
+    let standby = row(&rows, &format!("{TELEVISION}:power:standby"));
+    assert_eq!(
+        (
+            &standby["name"],
+            &standby["acts"][0]["ask"],
+            side(&standby["acts"][0]["becomes"]),
+        ),
+        (
+            &json!("Standby"),
+            &json!({
+                "ask": "home", "do": "set", "device": "mac:02:00:00:00:00:90",
+                "control": "power", "to": "standby",
+            }),
+            vec!["Standby"],
+        ),
+        "standby wasn't asked as the TV's power set, drawn as it'll stand"
+    );
+    assert_eq!(
+        side(&row(&rows, &format!("{TELEVISION}:power:on"))),
+        vec!["chosen"],
+        "the TV, on, didn't say its power stands on"
+    );
+    let louder = row(&rows, &format!("{TELEVISION}:volume-up"));
+    assert_eq!(
+        (
+            &louder["name"],
+            &louder["kind"],
+            &louder["acts"],
+            &louder["note"],
+        ),
+        (
+            &json!("Volume Up"),
+            &json!("press"),
+            &json!([{
+                "key": "verb:home-louder",
+                "ask": {
+                    "ask": "home", "do": "press", "device": "mac:02:00:00:00:00:90",
+                    "key": "volume-up",
+                },
+            }]),
+            &json!([{"said": "Living Room"}, {"said": "Volume"}]),
+        ),
+        "Volume Up wasn't a press of its key, saying whose it is"
+    );
+    assert_eq!(
+        row(&rows, &format!("{THERMOSTAT}:mode:cool"))["note"],
+        json!([{"said": "thermostat 1"}, {"said": "Mode"}]),
+        "a mode's value didn't say whose it is"
     );
 }
 
@@ -121,14 +197,11 @@ fn a_devices_row_says_what_it_does_now_and_when_it_was_read() {
         ]),
         "the thermostat's drawer didn't hold its figures"
     );
-    let television = row(&rows, "row:home:mac:02:00:00:00:00:90");
+    let television = row(&rows, TELEVISION);
     assert_eq!(
-        (side(&television), &television["acts"]),
-        (
-            vec!["on"],
-            &json!([{"key": "verb:details", "step": "drawer"}])
-        ),
-        "the TV's row said other than on, or offered controls it hasn't yet"
+        side(&television),
+        vec!["on"],
+        "the TV's row said other than on"
     );
     let mut network = network();
     for device in &mut network.devices {

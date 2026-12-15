@@ -62,6 +62,7 @@ fn standing(control: &Control) -> Option<String> {
             "°C" => degrees(value),
             other => format!("{value} {other}"),
         }),
+        Control::Keys { .. } => None,
     }
 }
 
@@ -144,14 +145,18 @@ fn known(facts: &[(&str, Option<&str>)], pen: &Pen, room: Room) -> Vec<String> {
     layout::facts(&known, "unknown", pen, room)
 }
 
-/// Each control: where it stands, then what it takes.
-fn controls(place: &Place, pen: &Pen, room: Room) -> Vec<String> {
-    let said: Vec<(&str, String)> = place
+/// Each control: where it stands, then what it takes; keys, which stand
+/// nowhere, by what each presses. Then each of `more`, an act whose
+/// choices are asked of the device as it's made, by the line that does
+/// it.
+fn controls(place: &Place, more: &[(&str, String)], pen: &Pen, room: Room) -> Vec<String> {
+    let mut said: Vec<(&str, String)> = place
         .controls
         .iter()
         .map(|control| {
             let now = standing(control).unwrap_or_else(|| "not said".to_owned());
             match control {
+                Control::Keys { name, keys } => (*name, keys.join(", ")),
                 Control::Choice { name, choices, .. } => {
                     (*name, format!("{now}{ITEMS}{}", choices.join(", ")))
                 }
@@ -172,6 +177,7 @@ fn controls(place: &Place, pen: &Pen, room: Room) -> Vec<String> {
             }
         })
         .collect();
+    said.extend(more.iter().cloned());
     let facts: Vec<(&str, Option<&str>)> = said
         .iter()
         .map(|(name, value)| (*name, Some(value.as_str())))
@@ -209,17 +215,13 @@ fn thermostat_figures(thermostat: &Thermostat) -> Vec<(String, Option<String>)> 
     figures
 }
 
-/// A TV's acts, each as the line that does it, since what it has to choose
-/// from is asked of the TV as the act is made.
-fn television_acts(device: &Device) -> Vec<(String, Option<String>)> {
-    let name = shell_word(&device.name);
-    ["press KEY", "apps", "wake"]
-        .into_iter()
-        .map(|act| {
-            let word = act.split(' ').next().unwrap_or(act);
-            (word.to_owned(), Some(format!("home devices {name} {act}")))
-        })
-        .collect()
+/// A TV's apps, by the line that lists them, since which it has is asked
+/// of the TV as the act is made.
+fn television_apps(device: &Device) -> (&'static str, String) {
+    (
+        "apps",
+        format!("home devices {} apps", shell_word(&device.name)),
+    )
 }
 
 /// `home devices NAME`: its controls first, then what it says now, then
@@ -232,25 +234,18 @@ pub fn device(place: &Place, device: &Device, now: u64, pen: &Pen, room: Room) -
     )]];
     let mut figures = match (place.kind, &device.thermostat, &device.television) {
         (Kind::Thermostat, Some(thermostat), _) => {
-            blocks.push(controls(place, pen, room));
+            blocks.push(controls(place, &[], pen, room));
             thermostat_figures(thermostat)
         }
         (Kind::Television, _, Some(television)) => {
-            let acts = television_acts(device);
-            let facts: Vec<(&str, Option<&str>)> = acts
-                .iter()
-                .map(|(label, value)| (label.as_str(), value.as_deref()))
-                .collect();
-            let mut block = vec![pen.label("controls")];
-            block.extend(known(&facts, pen, room));
-            blocks.push(block);
+            blocks.push(controls(place, &[television_apps(device)], pen, room));
+            // Its power stands among its controls; what's on is a figure.
             let app = television
                 .app
                 .as_ref()
                 .filter(|_| television.answering)
                 .map(|app| app.name.clone());
-            let power = television.power.clone().filter(|_| television.answering);
-            vec![("power".to_owned(), power), ("on screen".to_owned(), app)]
+            vec![("on screen".to_owned(), app)]
         }
         _ => Vec::new(),
     };

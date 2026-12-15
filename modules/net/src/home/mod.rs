@@ -88,7 +88,29 @@ pub enum Control {
         unit: &'static str,
         now: Option<f64>,
     },
+    /// Keys pressed rather than set, as a TV's volume is: it says no level
+    /// back, so nothing stands now.
+    Keys {
+        name: &'static str,
+        keys: Vec<&'static str>,
+    },
 }
+
+/// The words a TV's power is set to, as it says them itself.
+pub const POWER: [&str; 2] = ["on", "standby"];
+
+/// A TV's keys, by the control each is in, as `press` names them
+/// (src/television/mod.rs's `KEYS`, with power set rather than pressed).
+const TELEVISION_KEYS: [(&str, &[&str]); 3] = [
+    ("volume", &["volume-down", "mute", "volume-up"]),
+    (
+        "remote",
+        &[
+            "up", "down", "left", "right", "ok", "back", "home", "play", "pause",
+        ],
+    ),
+    ("input", &["source"]),
+];
 
 /// A device in the house, as Home shows it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -139,11 +161,20 @@ pub fn place(device: &Device) -> Option<Place<'_>> {
         )
     } else {
         let television = device.television.as_ref()?;
+        let mut controls = vec![Control::Choice {
+            name: "power",
+            choices: POWER.to_vec(),
+            now: television.power.clone().filter(|_| television.answering),
+        }];
+        controls.extend(TELEVISION_KEYS.iter().map(|&(name, keys)| Control::Keys {
+            name,
+            keys: keys.to_vec(),
+        }));
         (
             Kind::Television,
             television.answering,
             device.read_at,
-            Vec::new(),
+            controls,
         )
     };
     Some(Place {
