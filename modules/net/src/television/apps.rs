@@ -82,6 +82,10 @@ pub struct Screen {
     /// is looked at afresh once it wakes, and every `RESWEEP` looks while
     /// it stays on, so an app installed since is found then.
     pub installed: Option<Vec<String>>,
+    /// The ids of `installed` the TV answered as an app, at this look or
+    /// one before: the apps it says it has, not the asks a slow TV left
+    /// to make again.
+    pub has: Vec<String>,
     /// How many looks since every app net knows was asked after, or since
     /// the TV first said it has none: failed ones too, but those at a
     /// doubling sweep of a TV owning to none (`Screen::doubling`), or at
@@ -494,6 +498,11 @@ fn looked_by<'a>(
     let first = found(&likeliest, by, &ask);
     if first.apps.iter().any(|app| app.on_screen) {
         let mut screen = screen_of(&first.apps, last.installed.clone());
+        screen.has = answered(
+            last.installed.as_deref().unwrap_or_default(),
+            &first.apps,
+            last,
+        );
         screen.since_swept = last.since_swept + 1;
         screen.owned = true;
         return Ok(screen);
@@ -568,10 +577,19 @@ fn looked_by<'a>(
         && last.owned
         && last.installed.as_ref().is_some_and(|had| !had.is_empty());
     let owned = !sweep.apps.is_empty() || (last.owned && !installed.is_empty());
+    let has = answered(&installed, &sweep.apps, last);
     let mut screen = screen_of(&sweep.apps, Some(installed));
+    screen.has = has;
     screen.since_swept = if swept || emptied { 0 } else { since_swept };
     screen.owned = owned;
     Ok(screen)
+}
+
+/// The ids of `installed` the TV answered as an app, among `apps` now or
+/// at a look before, as `last` holds them.
+fn answered(installed: &[String], apps: &[App], last: &Screen) -> Vec<String> {
+    let heard = |id: &&String| apps.iter().any(|app| app.id == **id) || last.has.contains(id);
+    installed.iter().filter(heard).cloned().collect()
 }
 
 /// The screen `apps` say: the one on it, and those running, beside the
@@ -585,6 +603,7 @@ fn screen_of(apps: &[App], installed: Option<Vec<String>>) -> Screen {
             .map(|app| app.id.clone())
             .collect(),
         installed,
+        has: Vec::new(),
         since_swept: 0,
         owned: false,
     }
@@ -616,8 +635,10 @@ impl Screens {
     /// forgotten. A TV in standby, silent, gone, or answering with
     /// another's hardware address is asked nothing and forgotten, so the
     /// look once it's back starts afresh. One whose look fails says no app
-    /// this minute, since an old look's app isn't on its screen now, and
-    /// keeps its last look, so the next asks after the same apps first.
+    /// on its screen this minute, since an old look's app isn't on it now,
+    /// but still has the apps its last look found, which a busy minute
+    /// doesn't take from it, and keeps that look, so the next asks after
+    /// the same apps first.
     /// Where it keeps apps as its own, the look counts toward the hourly
     /// sweep, so a TV that says nothing of those few is asked after every
     /// one within the hour, as does one holding a cut-short sweep's asks
@@ -653,13 +674,8 @@ impl Screens {
                         id: app.id.clone(),
                         name: app.name.clone(),
                     });
-                    // Only once the TV owned to one, since until then what's
-                    // held is a cut-short sweep's asks, not its apps.
-                    tv.apps = if screen.owned {
-                        named(screen.installed.as_deref().unwrap_or_default())
-                    } else {
-                        Vec::new()
-                    };
+                    // Only those it answered as apps, not asks held to make again.
+                    tv.apps = named(&screen.has);
                     self.shown.insert(tv.mac.clone(), screen);
                     if self.failing.remove(&tv.mac).is_some() {
                         said.push(format!(
@@ -669,6 +685,7 @@ impl Screens {
                     }
                 }
                 Err(why) => {
+                    tv.apps = named(&last.has);
                     // Counted where the doc says, so asks that keep failing
                     // still reach the hour's sweep; one at a doubling isn't,
                     // so it's swept again the next minute.

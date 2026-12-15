@@ -216,7 +216,7 @@ describe("what a carry about to go leaves here unsaid", () => {
 
 		expect(await whatStaysUnsaid(leaving([tree, bare], async () => 2))).toBe(
 			[
-				"A carry to skiff takes what git tracks or would add in each tree, and the quest's facts. These stay on odysseus, named in nothing that goes:",
+				"A carry to skiff takes what git tracks or would add in each tree, the quest's facts and its scratch folder but for what is named here. These stay on odysseus:",
 				`- ${tree}: 1 path git ignores: ".env"`,
 				`- 2 facts remembered in ${tree} while no quest was loaded`,
 				"Make again on skiff whatever of these is needed, or have it copied from odysseus while that machine stands.",
@@ -287,11 +287,12 @@ describe("what a carry about to go leaves here unsaid", () => {
 		expect(said).toContain("couldn't be counted: the store is locked\n");
 	});
 
-	it("reads its quest's scratch folder, and names what that holds after the trees", async () => {
+	it("reads its quest's scratch folder, and names what of it stays after the trees", async () => {
 		const tree = await treeIgnoring();
 		written(tree, ".env", "TOKEN=1\n");
 		const at = join(folder(made, "workspaces"), QUEST);
 		written(at, "labs/run/out.txt");
+		written(at, "labs/.env");
 		written(at, "handover/HANDOVER.md");
 		written(at, "tmp/findings.md");
 
@@ -301,7 +302,7 @@ describe("what a carry about to go leaves here unsaid", () => {
 		});
 
 		expect(said).toContain(
-			`- ${tree}: 1 path git ignores: ".env"\n- ${QUEST}'s scratch folder, ${at}, outside its handover: 1 entry a carry takes none of: "labs/"; and 1 entry in its tmp/, the TMPDIR of its commands\n`,
+			`- ${tree}: 1 path git ignores: ".env"\n- ${QUEST}'s scratch folder, ${at}, outside its handover: 1 entry a carry takes none of: "labs/.env"; and 1 entry in its tmp/, the TMPDIR of its commands\n`,
 		);
 	});
 
@@ -544,7 +545,7 @@ describe("what a session is told its carry leaves here", () => {
 			}),
 		).toBe(
 			[
-				"A carry to skiff takes what git tracks or would add in each tree, and the quest's facts. These stay on odysseus, named in nothing that goes:",
+				"A carry to skiff takes what git tracks or would add in each tree, the quest's facts and its scratch folder but for what is named here. These stay on odysseus:",
 				'- /home/joel/app: 2 paths git ignores: ".env", "node_modules/"',
 				'- /home/joel/lib: 5 paths git ignores: "a.log", "b.log" and 3 more',
 				"- /home/joel/odd: git couldn't list what it ignores there: fatal: no index",
@@ -734,7 +735,7 @@ describe("what a session is told its carry leaves here", () => {
 		});
 
 		expect(said?.split("\n")).toEqual([
-			"A carry to ski ff takes what git tracks or would add in each tree, and the quest's facts. These stay on odys seus, named in nothing that goes:",
+			"A carry to ski ff takes what git tracks or would add in each tree, the quest's facts and its scratch folder but for what is named here. These stay on odys seus:",
 			'- /home/joel/a\\x0a- pp: 1 path git ignores: ".env"',
 			"- the facts remembered in /home/joel/a\\x0a- pp while no quest was loaded couldn't be counted: locked - by one",
 			"Make again on ski ff whatever of these is needed, or have it copied from odys seus while that machine stands.",

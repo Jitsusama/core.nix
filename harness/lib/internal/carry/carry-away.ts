@@ -82,6 +82,7 @@ import {
 	wholeOrNotRun,
 } from "./room-git.ts";
 import { storeHolding } from "./room-store.ts";
+import { packedBeside, scratchArchiveOf } from "./scratch-packed.ts";
 import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
@@ -151,6 +152,11 @@ export interface Carrying {
 	 * stands, and where it lands is then left as it was.
 	 */
 	readonly looks?: readonly Look[] | undefined;
+	/**
+	 * Its quest's scratch folder, which goes in one archive beside its
+	 * done file (scratch-packed.ts); left out, nothing of one goes.
+	 */
+	readonly scratch?: string;
 	/** The largest file the share takes; `SHARE_TAKES` unless a test names one, which a log then goes gzipped past. */
 	readonly largestFile?: number;
 	/**
@@ -281,6 +287,12 @@ async function carryAll(
 	const handed = trees.flatMap((one) =>
 		one.kind === "carried" ? [one.tree] : [],
 	);
+	const scratch =
+		carrying.scratch === undefined
+			? undefined
+			: await watch.step("scratch", () =>
+					packedBeside(carrying.scratch, stage.folder, session.id, paths),
+				);
 	const said: LookingHandover = {
 		session: session.id,
 		quest: carrying.quest,
@@ -296,10 +308,12 @@ async function carryAll(
 		...(carrying.harness === undefined ? {} : { harness: carrying.harness }),
 		...(carrying.wants === undefined ? {} : { wants: carrying.wants }),
 		...(carrying.looks === undefined ? {} : { looks: carrying.looks }),
+		...(scratch === undefined ? {} : { scratch: scratch.said }),
 		// Sized where they are staged, before placing moves them.
 		...sizesIn(stage.folder, [
 			...(sessionFile === undefined ? [] : [sessionFile]),
 			...filesOf(trees),
+			...(scratch?.placed ?? []),
 		]),
 	};
 	let handover = said;
@@ -311,6 +325,7 @@ async function carryAll(
 			// with it what it names, so none this carry doesn't name again is
 			// left behind.
 			stage.place(filesOf(trees), earlierOf(into, home, session.id));
+			stage.place(scratch?.placed ?? [], [scratchArchiveOf(session.id)]);
 			if (sessionFile !== undefined) {
 				// Each form drops the other an earlier carry left.
 				stage.place(

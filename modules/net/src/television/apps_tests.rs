@@ -237,8 +237,8 @@ fn a_looks_rounds_of_asks_share_one_bound() {
         showing: Some(app("a", "A", true, true)),
         running: vec!["a".to_owned()],
         installed: Some(ids.map(str::to_owned).to_vec()),
-        since_swept: 0,
         owned: true,
+        ..Screen::default()
     };
     assert_eq!(
         (
@@ -348,10 +348,9 @@ fn the_app_on_screen_at_the_last_look_is_asked_first_though_it_wasnt_running() {
     let (shown, asked) = (Mutex::new("c"), Mutex::new(Vec::new()));
     let last = Screen {
         showing: Some(app("c", "C", false, true)),
-        running: Vec::new(),
         installed: Some(its_apps()),
-        since_swept: 0,
         owned: true,
+        ..Screen::default()
     };
     let screen = looked(&ids, &last, AMPLE, screen_of_a_tv(&shown, &asked));
     assert_eq!(
@@ -371,11 +370,11 @@ fn a_screen_showing_no_app_net_knows_shows_none_and_asks_after_the_tvs_own_apps(
     let ask = screen_of_a_tv(&shown, &asked);
     let first = looked(&ids, &Screen::default(), AMPLE, &ask);
     let want = Screen {
-        showing: None,
         running: vec!["b".to_owned()],
         installed: Some(its_apps()),
-        since_swept: 0,
+        has: its_apps(),
         owned: true,
+        ..Screen::default()
     };
     assert_eq!(
         (first.clone(), taken(&asked)),
@@ -477,8 +476,9 @@ fn netflix(looks: &Mutex<usize>) -> impl Fn(IpAddr, &Screen) -> Result<Screen, S
             showing: Some(app("3201907018807", "Netflix", true, true)),
             running: vec!["3201907018807".to_owned()],
             installed: Some(vec!["3201907018807".to_owned()]),
-            since_swept: 0,
+            has: vec!["3201907018807".to_owned()],
             owned: true,
+            ..Screen::default()
         })
     }
 }
@@ -542,14 +542,14 @@ fn a_tv_on_and_answering_as_itself_has_its_screen_looked_at() {
     );
     let names: Vec<&str> = tvs[0].apps.iter().map(|app| app.name.as_str()).collect();
     assert_eq!(names, ["Netflix"], "its apps weren't named");
-    let unowned = |_: IpAddr, _: &Screen| -> Result<Screen, String> {
-        Ok(Screen {
-            installed: Some(vec!["3201907018807".to_owned()]),
-            ..Screen::default()
-        })
+    let ids = ["3201907018807", "111299001912"].map(str::to_owned);
+    let held = Screen {
+        installed: Some(ids.to_vec()),
+        has: ids[1..].to_vec(),
+        ..Screen::default()
     };
-    screens.look(&mut tvs, false, unowned);
-    assert!(tvs[0].apps.is_empty(), "a sweep's asks were its apps");
+    screens.look(&mut tvs, false, |_, _| Ok(held.clone()));
+    assert_eq!(tvs[0].apps, named(&ids[1..]), "an unheard ask was named");
 }
 
 #[test]
@@ -647,7 +647,7 @@ fn a_tv_gone_from_eeros_list_is_forgotten() {
 }
 
 #[test]
-fn a_failing_look_says_no_app_keeps_the_last_and_is_said_once() {
+fn a_failing_look_says_no_app_on_screen_keeps_its_apps_and_the_last_and_is_said_once() {
     let (mut screens, looks) = (Screens::default(), Mutex::new(0));
     screens.look(&mut [on()], false, netflix(&looks));
     let kept = screens.shown.clone();
@@ -659,15 +659,15 @@ fn a_failing_look_says_no_app_keeps_the_last_and_is_said_once() {
         let mut tvs = [on()];
         said.extend(screens.look(&mut tvs, false, failing(why)));
         // The failed look counts toward the hourly sweep, and is all
-        // that changes of the last.
+        // that changes of the last; the TV still has the apps it found.
         let mut counted = kept.clone();
         for last in counted.values_mut() {
             last.since_swept += failed;
         }
         assert_eq!(
-            (tvs[0].app.clone(), &screens.shown),
-            (None, &counted),
-            "a failing look said an old app, lost the last or wasn't counted"
+            (tvs[0].app.clone(), tvs[0].apps.clone(), &screens.shown),
+            (None, named(&["3201907018807".to_owned()]), &counted),
+            "a failing look said an old app, lost its apps or the last, or wasn't counted"
         );
     }
     said.extend(screens.look(&mut [on()], false, netflix(&looks)));

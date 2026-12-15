@@ -409,6 +409,49 @@ fn a_tv_shows_its_power_its_keys_and_its_apps() {
 }
 
 #[test]
+fn a_tvs_apps_show_by_name_beside_the_one_on_screen_only_while_it_answers() {
+    let app = |id: &str, name: &str| ScreenApp {
+        id: id.to_owned(),
+        name: name.to_owned(),
+    };
+    let apps = vec![
+        app("3201907018807", "Netflix"),
+        app("111299001912", "YouTube"),
+    ];
+    // One on screen that isn't among its apps stands by its id.
+    for (answering, on_screen, shown) in [
+        (true, "3201907018807", "apps Netflix · Netflix, YouTube"),
+        (true, "99", "apps 99 · Netflix, YouTube"),
+        (false, "3201907018807", "apps Netflix, YouTube"),
+    ] {
+        let mut network = network();
+        for device in &mut network.devices {
+            if let Some(television) = device.television.as_mut() {
+                television.answering = answering;
+                television.app = Some(app(on_screen, on_screen));
+                television.apps.clone_from(&apps);
+            }
+        }
+        let house = places(&network);
+        let (place, device) = &house[TV_AT];
+        assert_eq!(
+            place.controls[1],
+            Control::Apps {
+                name: "apps",
+                apps: apps.clone(),
+                now: answering.then(|| on_screen.to_owned()),
+            },
+            "a TV's apps, or the one on its screen while it answers, weren't declared"
+        );
+        for (text, words) in
+            set(|room| super::device(&network, place, device, now(&network), &Pen::plain(), room))
+        {
+            assert!(words.contains(shown), "{shown} isn't shown: {text}");
+        }
+    }
+}
+
+#[test]
 fn a_tvs_page_names_it_in_every_line_by_the_word_that_finds_it_again() {
     let widest = "a".repeat(32);
     for (name, by, rooms) in [

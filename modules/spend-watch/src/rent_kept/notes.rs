@@ -3,9 +3,10 @@
 
 use std::collections::BTreeSet;
 
-use super::{LAST, LINES_UNREAD, MET, NAME, NAMED, Uncounted, met_of};
+use super::gaps::Gaps;
+use super::{LAST, LINES_UNREAD, MET, NAME, NAMED, met_of};
 use crate::history::History;
-use crate::rent::{Renting, Sample, Short, UNSEEN};
+use crate::rent::{Renting, Short, UNSEEN};
 use crate::time::{Zone, rfc3339};
 
 /// Why no last sample speaks of `now`: none is `kept`, or the one kept
@@ -58,14 +59,16 @@ const HOURS_ALONE: &str = "No last sample is kept, though hours counted are, so 
 /// null; a table of another shape, left by other hands, may part them
 /// (round 000440, F11). What the last sample's rate is `short` of is
 /// handed in too, the one answer rent's own key is said by, and so
-/// are the minutes `uncounted`, which rent's key and its figures'
+/// are the gaps of the hours kept, which rent's key and its figures'
 /// floors are said by: asked again here, a note could say a day short
-/// that its figure said whole.
+/// that its figure said whole. They come with when the `last` sample
+/// was read, the one they were measured to, so there are none to say
+/// without it.
 pub(super) fn notes(
     history: &History,
     renting: &Renting,
-    (last, ahead, hours): (Option<&(f64, Sample)>, Option<f64>, bool),
-    (short, uncounted): (&Short, Option<Uncounted>),
+    (last, ahead, hours): (Option<(f64, Gaps)>, Option<f64>, bool),
+    short: &Short,
     zone: &Zone,
     now: f64,
 ) -> Vec<String> {
@@ -86,7 +89,7 @@ pub(super) fn notes(
              the clock: {passed}."
         ));
     }
-    let Some((seen, _)) = last else {
+    let Some((seen, gaps)) = last else {
         let kept = history.meta(LAST).is_some();
         let met = ahead.and_then(|at| met_of(history.meta(MET).as_deref(), at));
         // The hours speak only where no last sample is kept.
@@ -97,7 +100,6 @@ pub(super) fn notes(
         });
         return notes;
     };
-    let seen = *seen;
     let stale = now - seen > UNSEEN;
     if stale {
         notes.push(format!(
@@ -108,7 +110,7 @@ pub(super) fn notes(
     // The minutes are counted up to the last listing while it speaks
     // of now, and up to now once it doesn't, and say which.
     let upto = if stale { "now" } else { "the last listing" };
-    let unseen = uncounted.unwrap_or(Uncounted { today: 0, month: 0 });
+    let unseen = gaps.minutes;
     if unseen.today >= 1 {
         notes.push(format!(
             "Of today up to {upto}, {} minutes lay between no two samples and count nothing.",
@@ -127,6 +129,13 @@ pub(super) fn notes(
         };
         notes.push(format!(
             "Of this month up to {upto}, {span} lay between no two samples and count nothing."
+        ));
+    }
+    if gaps.over > 0 {
+        notes.push(format!(
+            "Hours kept that hold more seconds than an hour has, whose rent may be counted \
+             more than once: {}.",
+            gaps.over
         ));
     }
     if !short.unpriced.is_empty() {

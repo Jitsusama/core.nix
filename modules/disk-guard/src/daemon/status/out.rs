@@ -93,13 +93,15 @@ impl Out {
     /// more until its measure answers.
     pub(super) fn unanswered(&mut self, now: f64) -> Option<String> {
         self.found = self.found.saturating_add(1);
-        let (path, lasted) = (self.path.display(), span(now - self.since));
         let asked = self.asking.words().0;
         let waits = match self.by {
             By::Step => "the guard's steps wait on it, and its status goes unstamped",
             By::Heartbeat => "no beat measures it",
         };
+        // Its path is worked out for a line alone, here and where it
+        // returns: nearly every asking is said nothing of.
         (self.found == 2).then(|| {
+            let (path, lasted) = (crate::said(&self.path), span(now - self.since));
             format!(
                 "{WARNING_LEVEL}disk-guard: {path} hasn't answered a {asked} for \
                  {lasted}; until it does {waits}"
@@ -128,7 +130,7 @@ impl Out {
             return None;
         }
         let (out, beats, since) = run;
-        let (path, lasted) = (self.path.display(), span(now - self.since));
+        let (path, lasted) = (crate::said(&self.path), span(now - self.since));
         let asked = self.asking.words().2;
         let level = ["", WARNING_LEVEL][usize::from(Run::warns(run))];
         Some(format!(
@@ -146,13 +148,16 @@ impl Out {
     /// often than on a read, and said to have answered, its outage
     /// read as over.
     pub(super) fn answered(self, now: f64, failed: Option<&io::Error>) -> Option<String> {
-        let (path, lasted) = (self.path.display(), span(now - self.since));
         let asked = self.asking.words().0;
-        (self.found >= 2).then(|| match failed {
-            None => format!("disk-guard: {path} answered its {asked} after {lasted}"),
-            Some(why) => format!(
-                "{WARNING_LEVEL}disk-guard: {path} failed its {asked} after {lasted}: {why}"
-            ),
+        (self.found >= 2).then(|| {
+            let (path, lasted) = (crate::said(&self.path), span(now - self.since));
+            match failed {
+                None => format!("disk-guard: {path} answered its {asked} after {lasted}"),
+                Some(why) => format!(
+                    "{WARNING_LEVEL}disk-guard: {path} failed its {asked} after {lasted}: \
+                     {why}"
+                ),
+            }
         })
     }
 
@@ -161,9 +166,9 @@ impl Out {
     /// it, and not that the write answered, since a keeper says
     /// its own failure and hands none back.
     pub(super) fn back(self, now: f64) -> Option<String> {
-        let (path, lasted) = (self.path.display(), span(now - self.since));
         let asked = self.asking.words().2;
         (self.found >= 2).then(|| {
+            let (path, lasted) = (crate::said(&self.path), span(now - self.since));
             format!(
                 "disk-guard: the heartbeat's thread is back from its {asked} {path} after \
                  {lasted}"
@@ -203,21 +208,21 @@ impl Out {
             Asking::Room => self.path == path,
             Asking::Place | Asking::Write => path.starts_with(&self.path),
         };
-        let said = |&(asked, of_it, warned): &(Asking, bool, bool)| {
+        let told = |&(asked, of_it, warned): &(Asking, bool, bool)| {
             (warned && !warns) || (asked == asking && warned == warns && (of_it || !onto))
         };
-        if self.followed.iter().any(said) {
+        if self.followed.iter().any(told) {
             return None;
         }
         self.followed.push((asking, onto, warns));
-        let (silent, asked) = (self.path.display(), path.display());
+        let (silent, asked) = (crate::said(&self.path), crate::said(path));
         let (asks, (its, _, its_of)) = (asking.words().1, self.asking.words());
         let idle = "the guard does nothing, and its status goes unstamped";
         // A folder or a state is named whichever it is: only what
         // the heartbeat's thread asks of its path, the disk's room
         // or a write into the state, is asked of it "too".
         let whom = match (onto, self.path == path) {
-            (false, _) => asked.to_string(),
+            (false, _) => asked,
             (true, true) if self.asking == asking => "it too".to_owned(),
             (true, true) => format!("{asked} itself"),
             (true, false) => format!("{asked} under it"),
@@ -644,6 +649,48 @@ mod tests {
              alone, or one beside after it; or says nothing of the first disk it \
              measures after, or as it then measures that path; or that it looks up \
              \"it too\" where the folder is that very path"
+        );
+    }
+
+    // The guard asks the disk of folders another process named: one
+    // an account asks cleared, a tree a session left, the folder a
+    // collect is asked for. Named as it is in a line of the guard's
+    // own, one holding a line break wrote a second line, which read
+    // as the guard's.
+    #[test]
+    fn a_folder_a_line_cant_say_as_it_is_is_said_quoted_in_every_line_that_names_it() {
+        let odd = Path::new("/data/one\ntwo");
+        let asked = || Out::asked(odd, 100.0, By::Step).of(Asking::Place);
+        let twice = |out: &mut Out| [out.unanswered(110.0), out.unanswered(140.0)];
+        let (mut out, mut failed, mut run) = (asked(), asked(), asked());
+        let unanswered = twice(&mut out)[1].take();
+        let _ = twice(&mut failed);
+        let _ = run.unanswered(110.0);
+        let mut kept = Out::asked(odd, 100.0, By::Heartbeat).of(Asking::Write);
+        let _ = twice(&mut kept);
+        let mut silent = Out::asked(odd, 100.0, By::Heartbeat);
+        let mut beside = Out::asked(Path::new("/data"), 100.0, By::Heartbeat);
+        let lines = [
+            unanswered,
+            run.found_in_run(120.0, (3, 4, 60.0)),
+            out.answered(150.0, None),
+            failed.answered(150.0, Some(&io::Error::other("stale"))),
+            kept.back(150.0),
+            silent.followed((Path::new("/home"), Asking::Room), 103.0),
+            beside.followed((odd, Asking::Place), 103.0),
+        ];
+        let whole = |line: &Option<String>| {
+            let line = line.as_deref().unwrap_or_default();
+            line.contains(r#""/data/one\ntwo""#) && !line.contains('\n')
+        };
+        assert_eq!(
+            lines.each_ref().map(whole),
+            [true; 7],
+            "a folder whose name holds a line break was named as it is, or not at \
+             all: by the second beat to find it out, by a beat that names a run, as \
+             it answered, as it failed, as the heartbeat's thread came back from a \
+             write there, or by a step that went out behind a measure of it or \
+             looking it up: {lines:?}"
         );
     }
 }

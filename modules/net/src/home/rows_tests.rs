@@ -121,7 +121,7 @@ fn a_console_is_on_or_away_and_says_when_it_was_last_on_with_nothing_to_set() {
     );
     assert_eq!(
         (&on["thing"], &on["glyph"]),
-        (&json!("home:game-console"), &json!("gamepad")),
+        (&json!("home:mac:02:00:00:00:00:0f"), &json!("gamepad")),
         "a console isn't a game console drawn as a gamepad"
     );
     assert_eq!(
@@ -479,6 +479,58 @@ fn a_tvs_apps_open_by_return_and_the_one_on_screen_closes_too() {
             Vec::<&str>::new()
         ),
         "Return didn't open each app, or Close was offered off the screen"
+    );
+}
+
+/// The launcher keys each row it makes by its thing, so a house of two
+/// thermostats, its TV's apps and keys among it, holds no thing twice;
+/// what's done leads with its verb and what's read with the place.
+#[test]
+fn every_row_is_its_own_thing_two_thermostats_or_not() {
+    let mut network = with_apps(true);
+    let at = network
+        .devices
+        .iter()
+        .position(|device| device.thermostat.is_some())
+        .expect("the record holds a thermostat");
+    let mut second = network.devices[at].clone();
+    second.id = "mac:02:00:00:00:00:0e".to_owned();
+    second.name = "thermostat 2".to_owned();
+    network.devices.push(second);
+    let rows = rows_of(&network);
+    let things: Vec<&str> = rows
+        .iter()
+        .map(|one| one["thing"].as_str().unwrap_or_default())
+        .collect();
+    let mut once = things.clone();
+    once.sort_unstable();
+    once.dedup();
+    assert_eq!(
+        once.len(),
+        things.len(),
+        "a thing was served twice: {things:#?}"
+    );
+    for one in &rows {
+        let acted = ["choice", "press", "app"].contains(&one["kind"].as_str().unwrap_or_default());
+        let thing = one["thing"].as_str().unwrap_or_default();
+        assert!(
+            thing.starts_with(if acted { "verb:" } else { "home:" }),
+            "{thing} doesn't lead as its row does: {one:#}"
+        );
+    }
+    let second = row(&rows, "row:home:mac:02:00:00:00:00:0e:heat:21.5");
+    assert_eq!(
+        (&second["thing"], &second["acts"][0]["key"]),
+        (
+            &json!("verb:home-set:mac:02:00:00:00:00:0e:heat:21.5"),
+            &json!("verb:home-set")
+        ),
+        "a level isn't its own thing, or its act isn't the verb the words read"
+    );
+    assert_eq!(
+        second["acts"][0]["becomes"]["thing"],
+        json!("home:mac:02:00:00:00:00:0e:heat"),
+        "a level doesn't draw its own device's control"
     );
 }
 

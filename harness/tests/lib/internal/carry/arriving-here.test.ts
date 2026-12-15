@@ -190,6 +190,33 @@ describe("what the machine hands an arrival on a room", () => {
 		).toBeUndefined();
 	});
 
+	it("keeps what of its quest's scratch was laid for the arrival's records, and warns of what stayed", () => {
+		const warned: string[] = [];
+		const here = arrivingHere({
+			session: SESSION,
+			registry: folder(made, "registry"),
+			steers: folder(made, "steer"),
+			records: join(folder(made, "records"), "cut"),
+			room: undefined,
+			say: () => {},
+			warn: (line) => warned.push(line),
+		});
+		const laid = {
+			laid: true,
+			files: 2,
+			bytes: 8,
+			stayed: [{ path: "notes.md", why: "newer here" }],
+		};
+
+		expect(here.laid(), "none named, none said").toEqual({});
+		here.arriving.scratchLaid?.(laid, "skiff");
+
+		expect(here.laid()).toEqual({ scratch: laid });
+		expect(warned).toEqual([
+			"its quest's scratch was laid but for these, which stay as they stand here: notes.md (newer here)",
+		]);
+	});
+
 	it("keeps each line it says, and tells as it ends of a tree the records don't name the session on", () => {
 		const steers = folder(made, "steer");
 		const heard: ArrivalLine[] = [];

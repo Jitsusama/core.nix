@@ -118,11 +118,7 @@ pub fn answering(
                             Reply::Error(socket::NOT_THE_GUARD.to_owned())
                         }
                         Request::Collect { path, band } => {
-                            // The guard's step names the path it looks up
-                            // in its own lines, as it is: one no line can
-                            // say so is passed to no step.
-                            let said = crate::sayable(&path);
-                            if !said || store.is_none() || device(&path) != store {
+                            if store.is_none() || device(&path) != store {
                                 Reply::Error(format!(
                                     "no garbage is collected on {}",
                                     crate::quoted(&path)

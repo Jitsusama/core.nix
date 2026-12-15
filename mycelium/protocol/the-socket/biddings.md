@@ -122,6 +122,10 @@ its socket`, its log saying so once a run. It refuses, each opening
 - one that 4096 stand ahead of, and one the file can't take, each as a
   bid at the socket is refused.
 
-No link's end asks it yet, so no link carries a bidding; and a worker
-machine's node keeps none of its own asking: nothing an agent runs is
-a surface the node proves.
+A link's end the node keeps asks it, of each bidding the other end
+told that it takes, and tells the other end each bidding the node
+keeps (A Link, frame 37). The end that hears those is one the other
+machine dialled, which gives its node none yet, so no bidding crosses
+from one node to another until it does. A worker machine's node keeps
+none of its own asking: nothing an agent runs is a surface the node
+proves.
