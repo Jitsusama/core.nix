@@ -202,6 +202,23 @@ ShellRoot {
                 at.keeps = false;
                 at.answers();
             } },
+        // Asked all the same, the address would be waited out and the
+        // session said shown in no ostiole for want of a list.
+        { path: "one whose pi ran after his keys had moved, the address not answering",
+            id: "s-away", address: "ROWAWAY",
+            sets: () => {
+                at.keeps = true;
+            },
+            then: () => GoToCases.keys(Niri, 52, 52),
+            meant: () => ({ raised: [], begun: ["an ostiole on ROWAWAY without the focus"],
+                said: [root.resumed("s-away"), "opened an ostiole on ROWAWAY, held here, "
+                    + "left where it opened: the focus moved since the press"],
+                shows: [], due: [] }),
+            clears: () => {
+                GoToCases.keys(Niri, null, null);
+                at.keeps = false;
+                at.answers();
+            } },
         { path: "one with no ostiole open",
             id: "s-none", address: "ROWNONE",
             sets: () => {
