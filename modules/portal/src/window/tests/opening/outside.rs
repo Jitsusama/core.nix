@@ -358,6 +358,13 @@ fn an_open_an_ask_from_outside_began_as_the_window_turns_goes_on_to_its_own_cell
     let (_, ended) = opened.until("at the lanes");
     assert_eq!(ended, None, "the window ended on the cell asked for");
     shows_the_cell(&opened, "NEARBY");
+    // The line says which session ended, as at any turn, and then
+    // that a program chose the cell in its place: it is not the
+    // buffer the window was turning to.
+    let ended = "Rooms Link to Rooms ended";
+    let waited = "waited for 3 times in 5 min, no more";
+    let chosen = "shown from outside";
+    notes(&opened, &[ended, waited, ":bd 2 unlists it", chosen]);
 }
 
 // One ask from outside ended the window in that turn too, where the
