@@ -2589,9 +2589,13 @@ or launchd, and [`home.nix`][2] the account's.
   disk yet, and counts as healthy. A beat whose measure fails
   says the same of it, since through a pass only the beats write the
   status. A beat or a step whose measure reads says it measured at
-  once, a beat with the fill and forecasts a failed beat set aside,
-  unless the disk answers with another size or the failure is older
-  than the two hours a fill is taken over. A step's write and the
+  once, a beat with the fill and forecasts the first failed measure
+  set aside, a beat's or a step's, unless the disk answers with
+  another size or the failure is older than the two hours a fill is
+  taken over. A step sets them aside as of the measure that read
+  the room it holds, so a pass on another disk, which keeps the
+  next step hours away, leaves the beats that measure this one a
+  fill to say. A step's write and the
   beats' are weighed by the order of the guard's measures, each
   numbered as it ends, whether a step, a beat or a pass made it,
   and the newer word stands: a beat's failure after the measure

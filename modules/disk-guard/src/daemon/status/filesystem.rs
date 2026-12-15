@@ -139,7 +139,7 @@ impl FilesystemStatus {
     }
 
     /// How it fills as it says at `now`, to set aside.
-    fn ahead_at(&self, now: f64) -> Aside {
+    pub(super) fn ahead_at(&self, now: f64) -> Aside {
         Aside {
             fill_per_hour: self.fill_per_hour,
             next_at: self.forecast.map(|left| now + left),

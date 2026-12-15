@@ -575,6 +575,32 @@ fn a_step_that_writes_between_two_beats_keeps_the_fill_a_failed_beat_set_aside()
     );
 }
 
+// A step's measure fails once too, and the pass it then runs on
+// another disk keeps the next step hours away: with nothing set
+// aside at its write, no beat that measured the disk since had a
+// fill to say until that pass ended.
+#[test]
+fn a_beat_that_measures_again_says_the_fill_a_failed_step_set_aside() {
+    let (measured, after) = forecasts_about(|guard, start| {
+        guard.step(&after(start, 805.0), &CALM).unwrap();
+        guard.measure_with(Arc::new(|_| Ok(room(23))));
+        guard.beating()();
+    });
+    // The steps come 800 seconds ahead of the beat's own clock, and
+    // what is left until the next band is counted from the last
+    // measure that read, not from the step that couldn't.
+    let left = |status: &serde_json::Value| status["filesystems"][0]["forecast"].as_f64();
+    let ahead = left(&measured).map(|left| left + 800.0);
+    assert_eq!(
+        (told(&after), fills(&after), left(&after) <= ahead),
+        ([true; 3], fills(&measured), true),
+        "a beat that measured a disk again, after a step that couldn't, doesn't tell \
+         its fill and when it is full as the last step to measure it did, or counts \
+         what is left until its next band from the step that couldn't: {measured} \
+         then {after}"
+    );
+}
+
 // The fill set aside is one disk's: said of whatever answers at the
 // path, it is a forecast of something nobody measured.
 #[test]

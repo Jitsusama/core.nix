@@ -470,7 +470,12 @@ impl Guard {
                 // Nix's store's disk counts to the floor Nix keeps while
                 // above it: a straight line to empty told a Mac's builds
                 // filled it in a day while Nix collected at 50 GiB.
-                let ahead = watched.fill.forecast(space.free, device, nix_floor, now);
+                // Each is counted from the measure that read the room
+                // said, and not from this write: a step writes as its
+                // pass ends, hours after it began, and of a disk it
+                // can't measure the room is as old as its last measure.
+                let at = watched.read.wall;
+                let ahead = watched.fill.forecast(space.free, device, nix_floor, at);
                 let mut status = FilesystemStatus {
                     path: watched.path.clone(),
                     band,
@@ -506,7 +511,11 @@ impl Guard {
                     unmeasured: None,
                     read: watched.read,
                 };
-                if let Some(unmeasured) = unmeasured {
+                if let Some(mut unmeasured) = unmeasured {
+                    // A pass on another disk keeps the next step hours
+                    // away, and a beat that measures this one before
+                    // then has no fill of its own to say.
+                    unmeasured.aside = Some(status.ahead_at(at));
                     status.last_seen(unmeasured);
                 }
                 status.waiting = held_off(status.held, status.band);
