@@ -17,9 +17,13 @@
 //! to a watch that reads too slowly (../daemon-serve), and with its
 //! record let go a list would lack a window that is open until the
 //! watch opened again answers, which is long enough for whoever reads
-//! the list to open a second. So its record stays held across that one
-//! try, and the next watch says the rest: answered, the window runs;
-//! unanswered or refused, it ends like any other.
+//! the list to open a second. So that end is told the loop by no word,
+//! which leaves its record held across the one try after it, and the
+//! next watch says the rest: answered, the window runs; unanswered or
+//! refused, it ends like any other. That try is as far off as the tries
+//! before it left it, two seconds at the most (tries.rs), and a window
+//! that ended is listed for as long; a show passed to it meanwhile
+//! finds no socket and goes on to the next.
 //!
 //! What a socket says is a window's only where the process that listens
 //! on it is the one it is named for (socket.rs), so a socket another
@@ -169,8 +173,8 @@ enum Ended {
     /// in time, was refused or said something outside the interface:
     /// tried again.
     Dropped,
-    /// It answered and was then hung up on: tried again, what its
-    /// window said held meanwhile.
+    /// It answered and was then hung up on: where it's tried again the
+    /// loop is told nothing, so what its window said is held meanwhile.
     HungUp,
     /// It said a line past the longest a window says.
     SaidTooMuch,
@@ -263,12 +267,10 @@ fn followed(
         let wait = (!over)
             .then(|| tries.ended(opened, Instant::now()))
             .flatten();
-        let heard = if matches!(ended, Ended::HungUp) && wait.is_some() {
-            Heard::Dropped { process, turn }
-        } else {
-            Heard::Ended { process, turn }
-        };
-        if to.send(heard).is_err() {
+        // Held only for a window still to be tried: one that is over
+        // has no watch after this to say its record goes.
+        let held = matches!(ended, Ended::HungUp) && wait.is_some();
+        if !held && to.send(Heard::Ended { process, turn }).is_err() {
             return;
         }
         match ended {
@@ -299,7 +301,9 @@ fn followed(
             }
             _ => {}
         }
-        if over {
+        // Stopped is read again: the loop may have been waited on to
+        // take what was sent, and stopped this following meanwhile.
+        if over || window.stop.stopped() {
             return;
         }
         let Some(wait) = wait else {
