@@ -17,8 +17,9 @@ in its own `tests`, under `tests/`, and:
 - `quest_looked.rs`: a look's walk of one shared quest, what the
   look gathers of each as it goes, and how it says the quests it
   shares.
-- `session_shared.rs`: how a quest stands once a seat of its room asked
-  the room's node to share it, and what that seat is told of it.
+- `session_shared.rs`: how a quest stands once a session of its
+  worker asked the worker's node to share it, and what that session
+  is told of it.
 - `spent.rs`: whether a quest shared only as one above others is
   spent, none left under it that may name it above.
 - `taken_up.rs`: a quest taken up as the other end shares it, and
