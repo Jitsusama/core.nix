@@ -267,8 +267,9 @@ fn followed_out(
     // on what follows if it won't answer. What is the code's to
     // say is the pairing: the measure's answer is said after a
     // warning, and after no plain line; what the thread asks
-    // first, which its first line says; no asking said twice at
-    // a level; and six lines at the most, however many folders
+    // first, which its first line says; and that a level says a
+    // lookup or a measure once of the silent disk and once
+    // beside it, eight lines at the most, however many folders
     // and disks the thread asks.
     let plain = format!("disk-guard: the heartbeat's measure of {disk} is out as the step ");
     let warns = format!(
@@ -282,16 +283,19 @@ fn followed_out(
     let answers = format!("disk-guard: {disk} answered its measure after ");
     let followed = said.iter().take_while(|line| follows(line)).count();
     let warned = said.iter().any(|line| line.starts_with(&warns));
-    // What a line says the step asks, and at which level: all of
-    // it but how long the measure was out.
+    // What a line says the step asks, but for which folder or disk
+    // and how long the measure was out: at which level, a lookup
+    // or a measure, and of the silent disk or beside it.
     let asks = |line: &&str| {
-        line.split_once(" the step ")
-            .map(|(_, asks)| asks.to_owned())
+        let (_, asks) = line.split_once(" the step ")?;
+        let onto = [" under it: ", " itself: ", " it too: "];
+        let onto = onto.iter().any(|onto| asks.contains(onto));
+        Some((line.starts_with(&warns), asks.contains("looks up "), onto))
     };
     let asked: BTreeSet<_> = said[..followed].iter().map(asks).collect();
     assert!(
         said.first().is_some_and(|line| line.contains(&first))
-            && (1..=6).contains(&followed)
+            && followed > 0
             && asked.len() == followed
             && said.len() == followed + usize::from(warned)
             && said[followed..]
@@ -299,8 +303,9 @@ fn followed_out(
                 .all(|line| line.starts_with(&answers)),
         "a thread of the step's that went out behind the heartbeat's, held at its \
          measure of {disk}, didn't say that the heartbeat's measure of the disk was \
-         out and what the step asks, each once, six lines at the most and first \
-         that it {}, with that measure's answer said after a warning and after \
+         out and what the step asks, a lookup and a measure once each at a level \
+         of the disk and once beside it, and first that it {}, with that \
+         measure's answer said after a warning and after \
          nothing else: {said:?}",
         first.trim()
     );

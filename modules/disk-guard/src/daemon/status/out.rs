@@ -99,23 +99,26 @@ impl Out {
         })
     }
 
-    /// What the heartbeat's second beat running to find the step
-    /// out says of this asking at `now`, where it is another than
-    /// the beat before found: each asking is out by itself, and a
-    /// step whose folders took seconds each to look up was found
-    /// out at every beat on another, its status unstamped for as
-    /// long with no line of any. Its answer is said after.
-    pub(super) fn found_running(&mut self, now: f64) -> Option<String> {
+    /// What a beat of the heartbeat's that names a run (`Run`) of
+    /// `beats` begun at `since` says at `now`, where this asking
+    /// is another than the beat before found: each asking is out
+    /// by itself, and a step whose folders took seconds each to
+    /// look up was found out at every beat on another, its status
+    /// unstamped for as long with no line of any. Said of the run
+    /// and not of this asking, whose answer ends nothing: said to
+    /// have answered, the run read as over with the step out
+    /// still.
+    pub(super) fn found_running(&self, now: f64, (beats, since): (u32, f64)) -> Option<String> {
         if self.found != 1 {
             return None;
         }
-        self.found = 2;
         let (path, lasted) = (self.path.display(), span(now - self.since));
         let asked = self.asking.words().0;
         Some(format!(
-            "{WARNING_LEVEL}disk-guard: {path} hasn't answered a {asked} for {lasted}, at \
-             the second beat running to find the step out; until it does the guard's \
-             steps wait on it, and its status goes unstamped"
+            "{WARNING_LEVEL}disk-guard: the heartbeat's thread found the step out at \
+             {beats} beats running, over {}, with the guard's status unstamped between \
+             them: it is out now on a {asked} of {path}, for {lasted}",
+            span(now - since)
         ))
     }
 
@@ -144,22 +147,26 @@ impl Out {
     /// which they do on disks that answer: warned of there, a slow
     /// disk was said silent at every beat. Either is said of the
     /// first folder the step looks up and of the first disk it
-    /// measures, and once more as it comes to measure the silent
-    /// disk itself, after which no disk beside it is named: six
-    /// lines at the most of one measure, however many folders and
-    /// disks a step asks. Said of each, a disk slow at one measure
-    /// was warned of once for every folder the guard watches, each
-    /// line naming a folder that answered. So the last word names
-    /// the silent disk, and what the step is held at only where
-    /// that is the first it asked of its kind or the silent disk
-    /// itself. Said of a measure a pacer's second beat has named
+    /// measures, and once more of each as it comes to the silent
+    /// disk: its measure, and the first folder it looks up at or
+    /// under that disk's path, as likely on it and so the one the
+    /// step is held at. After either, none beside it is named of
+    /// that kind: eight lines at the most of one measure, however
+    /// many folders and disks a step asks. Said of each, a disk
+    /// slow at one measure was warned of once for every folder
+    /// the guard watches, each line naming a folder that answered.
+    /// So the last word names the silent disk, and what the step
+    /// is held at only where that is the first it asked of its
+    /// kind, beside the silent disk or of it. Said of a measure a
+    /// pacer's second beat has named
     /// too: that line says no beat measures the disk, and nothing
     /// of a step held beside it.
     pub(super) fn followed(&mut self, (path, asking): (&Path, Asking), now: f64) -> Option<String> {
         let warns = now - self.since >= MET;
-        // A lookup of that very path names it: only its room is
-        // asked of it "too".
-        let onto = self.path == path && asking == Asking::Room;
+        let onto = match asking {
+            Asking::Room => self.path == path,
+            Asking::Place => path.starts_with(&self.path),
+        };
         let said = |&(asked, of_it, warned): &(Asking, bool, bool)| {
             asked == asking && warned >= warns && (of_it || !onto)
         };
@@ -170,28 +177,91 @@ impl Out {
         let (silent, asked) = (self.path.display(), path.display());
         let asks = asking.words().1;
         let idle = "the guard does nothing, and its status goes unstamped";
+        // A folder is named whichever it is: only the disk's room
+        // is asked of it "too".
+        let whom = match (onto, asking) {
+            (false, _) => asked.to_string(),
+            (true, Asking::Room) => "it too".to_owned(),
+            (true, Asking::Place) if self.path == path => format!("{asked} itself"),
+            (true, Asking::Place) => format!("{asked} under it"),
+        };
         if !warns {
-            let whom = if onto {
-                "it too: should it not answer".to_owned()
-            } else {
-                format!("{asked}: should neither answer")
-            };
+            let should = ["should neither answer", "should it not answer"][usize::from(onto)];
             return Some(format!(
                 "disk-guard: the heartbeat's measure of {silent} is out as the step \
-                 {asks} {whom}, {idle}"
+                 {asks} {whom}: {should}, {idle}"
             ));
         }
         self.found = self.found.max(2);
-        let unanswered = format!(
+        let until = ["while neither answers", "until it answers"][usize::from(onto)];
+        Some(format!(
             "{WARNING_LEVEL}disk-guard: {silent} hasn't answered the heartbeat's measure \
-             for {}",
+             for {}, and the step now {asks} {whom}: {until} {idle}",
             span(now - self.since)
-        );
-        Some(if onto {
-            format!("{unanswered}, and the step now {asks} it too: until it answers {idle}")
-        } else {
-            format!("{unanswered}, and the step now {asks} {asked}: while neither answers {idle}")
-        })
+        ))
+    }
+}
+
+/// The heartbeat's beats running that found the step out with no
+/// stamp on the status since the first: how many, the status's
+/// stamp as the first was made and when it was, and whether a
+/// beat has named the run. A stamp ends it, and nothing else: a
+/// step, a pass's pacer and a pass's own measure each stamp the
+/// status, so a guard at work whose askings two beats only met is
+/// no run, where one counted by the beats alone was warned of as
+/// held with its status stamped all the while; and a beat that
+/// finds the step in and then stamps nothing, the step out again
+/// before it could, ends none.
+#[derive(Default)]
+pub(super) struct Run {
+    beats: u32,
+    stamp: Option<u64>,
+    since: f64,
+    named: bool,
+}
+
+impl Run {
+    /// Takes a beat of the heartbeat's made at `now`, which found
+    /// the step `out` or in and the status stamped `stamp`, and
+    /// answers the run where this beat is to name it
+    /// (`Out::found_running`), and what is said of a named run
+    /// that a stamp has ended. A run is named at its second beat
+    /// and at each that doubles its length after: named once, a
+    /// step that crawled for an hour left one line a minute in.
+    pub(super) fn beats(
+        &mut self,
+        out: bool,
+        stamp: Option<u64>,
+        now: f64,
+    ) -> (Option<(u32, f64)>, Option<String>) {
+        let mut ended = None;
+        if self.stamp != stamp {
+            let lasted = span(now - self.since);
+            ended = self.named.then(|| {
+                format!(
+                    "disk-guard: the guard's status is stamped again, {lasted} after the \
+                     heartbeat's thread first found the step out"
+                )
+            });
+            *self = Run {
+                stamp,
+                ..Run::default()
+            };
+        }
+        if !out {
+            return (None, ended);
+        }
+        if self.beats == 0 {
+            self.since = now;
+        }
+        self.beats = self.beats.saturating_add(1);
+        let names = self.beats >= 2 && self.beats.is_power_of_two();
+        (names.then_some((self.beats, self.since)), ended)
+    }
+
+    /// Holds the run as named, so that its end is said.
+    pub(super) fn named(&mut self) {
+        self.named = true;
     }
 }
 
@@ -313,11 +383,9 @@ mod tests {
     }
 
     // Two that only met say no answer, on a disk beside or on that
-    // very disk, and a step that asked the silent disk first names
-    // none beside it after. A measure a pacer's second beat named
-    // is warned of by the step all the same: that beat's line says
-    // nothing of a step held beside the disk. Once it has warned,
-    // a clock set back has it say nothing plainly.
+    // very disk. A measure a pacer's second beat named is warned
+    // of by the step all the same: that beat's line says nothing
+    // of a step held beside the disk.
     #[test]
     fn a_step_that_only_met_a_measure_says_no_answer_and_one_named_is_still_said() {
         let (silent, beside) = (Path::new("/data"), Path::new("/home"));
@@ -327,17 +395,11 @@ mod tests {
             met.followed((silent, Asking::Room), 100.2),
             met.answered(100.5, None),
         ];
-        let mut first = Out::asked(silent, 100.0, By::Heartbeat);
-        let onto_first = [
-            first.followed((silent, Asking::Room), 100.2),
-            first.followed((beside, Asking::Room), 100.4),
-        ];
         let mut named = Out::asked(silent, 100.0, By::Heartbeat);
         let beats = [named.unanswered(110.0), named.unanswered(120.0)];
         let after = [
             named.followed((beside, Asking::Room), 125.0),
             named.followed((silent, Asking::Room), 130.0),
-            named.followed((beside, Asking::Room), 100.5),
         ];
         let warns = crate::WARNING_LEVEL;
         let unanswered =
@@ -346,13 +408,11 @@ mod tests {
         assert_eq!(
             (
                 only_met.map(|said| said.is_some()),
-                onto_first.map(|said| said.is_some()),
                 beats.map(|said| said.is_some()),
                 after
             ),
             (
                 [true, true, false],
-                [true, false],
                 [false, true],
                 [
                     Some(format!(
@@ -362,15 +422,38 @@ mod tests {
                     Some(format!(
                         "{unanswered} for 30 s, and the step now measures it too: until it \
                          answers {idle}"
-                    )),
-                    None
+                    ))
                 ]
             ),
-            "a measure the step only met was said to have answered; or a step that \
-             asked the silent disk first named one beside it after; or the step said \
+            "a measure the step only met was said to have answered; or the step said \
              nothing of one a pacer's second beat had named, as it went out on a disk \
-             beside it or as it came to ask that very disk; or said plainly, its \
-             clock set back, that the two met after it had warned"
+             beside it or as it came to ask that very disk"
+        );
+    }
+
+    // What the step has said bounds what it says after. Once it
+    // has asked the silent disk, it names none beside it of that
+    // kind: named, the line of the silent disk was the last no
+    // longer. And once it has warned of one beside, a clock set
+    // back has it say nothing plainly of one beside: said, a plain
+    // line followed a warning, and the measure's answer a plain
+    // line.
+    #[test]
+    fn a_step_names_none_beside_the_silent_disk_after_it_nor_plainly_after_a_warning() {
+        let (silent, beside) = (Path::new("/data"), Path::new("/home"));
+        let room = Asking::Room;
+        let mut first = Out::asked(silent, 100.0, By::Heartbeat);
+        let onto_first = [(silent, 100.2), (beside, 100.4)]
+            .map(|(path, now)| first.followed((path, room), now).is_some());
+        let mut warned = Out::asked(silent, 100.0, By::Heartbeat);
+        let set_back = [(beside, 125.0), (beside, 100.5)]
+            .map(|(path, now)| warned.followed((path, room), now).is_some());
+        assert_eq!(
+            (onto_first, set_back),
+            ([true, false], [true, false]),
+            "a step that asked the silent disk first named one beside it after; or one \
+             that had warned of a disk beside said plainly, its clock set back, that \
+             the two met"
         );
     }
 
@@ -385,20 +468,37 @@ mod tests {
         let unanswered = [out.unanswered(110.0), out.unanswered(140.0)];
         let failed = out.answered(150.0, Some(&io::Error::other("stale")));
         let mut heartbeats = Out::asked(Path::new("/data"), 100.0, By::Heartbeat);
-        let silent = Path::new("/data");
+        let (silent, under) = (Path::new("/data"), Path::new("/data/builds"));
         let (place, room) = (Asking::Place, Asking::Room);
         let asks = [
-            (silent, place, 100.5),
-            (folder, place, 100.7),
+            (folder, place, 100.5),
+            (under, place, 100.6),
+            (Path::new("/data/logs"), place, 100.65),
+            (Path::new("/var/tmp"), place, 100.7),
+            (silent, place, 100.72),
             (Path::new("/home"), room, 100.75),
             (silent, room, 100.8),
             (folder, place, 103.0),
+            (under, place, 104.0),
         ];
         let follows = asks.map(|(path, asking, now)| heartbeats.followed((path, asking), now));
+        let mut itself = Out::asked(silent, 100.0, By::Heartbeat);
+        let itself = itself.followed((silent, place), 100.1);
         let warns = crate::WARNING_LEVEL;
         let idle = "the guard does nothing, and its status goes unstamped";
+        let met = |asks: &str| {
+            Some(format!(
+                "disk-guard: the heartbeat's measure of /data is out as the step {asks}, {idle}"
+            ))
+        };
+        let behind = |lasted: &str, asks: &str| {
+            Some(format!(
+                "{warns}disk-guard: /data hasn't answered the heartbeat's measure for \
+                 {lasted}, and the step now {asks} {idle}"
+            ))
+        };
         assert_eq!(
-            (unanswered, failed, follows),
+            (unanswered, failed, follows, itself),
             (
                 [
                     None,
@@ -412,32 +512,25 @@ mod tests {
                     "{warns}disk-guard: /home/cache failed its lookup after 50 s: stale"
                 )),
                 [
-                    Some(format!(
-                        "disk-guard: the heartbeat's measure of /data is out as the step \
-                         looks up /data: should neither answer, {idle}"
-                    )),
+                    met("looks up /home/cache: should neither answer"),
+                    met("looks up /data/builds under it: should it not answer"),
                     None,
-                    Some(format!(
-                        "disk-guard: the heartbeat's measure of /data is out as the step \
-                         measures /home: should neither answer, {idle}"
-                    )),
-                    Some(format!(
-                        "disk-guard: the heartbeat's measure of /data is out as the step \
-                         measures it too: should it not answer, {idle}"
-                    )),
-                    Some(format!(
-                        "{warns}disk-guard: /data hasn't answered the heartbeat's measure \
-                         for 3 s, and the step now looks up /home/cache: while neither \
-                         answers {idle}"
-                    ))
-                ]
+                    None,
+                    None,
+                    met("measures /home: should neither answer"),
+                    met("measures it too: should it not answer"),
+                    behind("3 s", "looks up /home/cache: while neither answers"),
+                    behind("4 s", "looks up /data/builds under it: until it answers"),
+                ],
+                met("looks up /data itself: should it not answer")
             ),
             "a folder the step is out looking up isn't named as a lookup at the second \
              beat to find it so, or as it fails; or a step that goes out looking one up \
-             behind the heartbeat's thread says it measures the folder, or that it looks \
-             up \"it too\" where the folder is the very path that thread measures, or \
-             names a second folder it looks up, or nothing of the first disk it \
-             measures after, or as it then measures that path"
+             behind the heartbeat's thread says it measures the folder; or names no \
+             folder of its own at or under the path that thread measures, the first \
+             alone, or one beside after it; or says nothing of the first disk it \
+             measures after, or as it then measures that path; or that it looks up \
+             \"it too\" where the folder is that very path"
         );
     }
 }
