@@ -124,6 +124,13 @@ impl Asker {
         }
     }
 
+    /// The process a case started for it: the asker itself where it is a
+    /// session's command, and otherwise the one that started the asker,
+    /// which has ended where the asker is his own press.
+    pub fn started_as(&self) -> u32 {
+        self.started.id()
+    }
+
     /// What `asked` is answered, asked by this asker.
     pub fn asks(&mut self, asked: &Value) -> Value {
         writeln!(self.asks, "{asked}").expect("the asker is handed the ask");
