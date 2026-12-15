@@ -103,7 +103,7 @@ fn branch(name: &str) -> String {
 #[test]
 fn a_checkouts_branches_are_served_while_ahead_the_one_its_on_first() {
     let running = Running::new("code-switch-listed");
-    Branched::new(&running);
+    let branched = Branched::new(&running);
     let mut watcher = running.client();
     let answer = watcher.ask(&json!({"id": 1, "ask": "watch", "kind": "row", "place": "code"}));
     let row = row_of(&answer, SWITCH)
@@ -138,6 +138,22 @@ fn a_checkouts_branches_are_served_while_ahead_the_one_its_on_first() {
         listed[&held]["side"][0],
         json!({"said": "in ~/trees/held"}),
         "a branch another tree holds doesn't name it: {listed:?}"
+    );
+    // What the shell matches a cell's folder against: the folder as git
+    // names it, never the words shown, read as one folder whichever way
+    // the disk spells the way to it.
+    let named = listed[&held]["held"]["tree"]
+        .as_str()
+        .map(std::fs::canonicalize);
+    assert_eq!(
+        named.and_then(Result::ok),
+        std::fs::canonicalize(&branched.held).ok(),
+        "a branch another tree holds doesn't hold that tree's folder: {listed:?}"
+    );
+    assert_eq!(
+        listed[&main]["held"].get("tree"),
+        None,
+        "the branch it's on holds a tree: {listed:?}"
     );
     let at = |key: &str, slot: usize| {
         listed[key]["side"][slot]["at"]
