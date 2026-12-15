@@ -5,7 +5,8 @@ pragma ComponentBehavior: Bound
 // answered with its place's records, with the launcher and Agents'
 // provider stood in. The top is its eight parts as served, a part of the
 // launcher's own standing as the row Agents lends; a step is watched only
-// once it's held and fills as its rows come; a cell's Return is the act
+// once it's held and fills as its rows come, but where the selection rested
+// on its row, which is watched ahead of it; a cell's Return is the act
 // Agents makes of its first, its other acts in reach and sent as served;
 // its page holds its parts, a cell, a network and a machine on it each a
 // door, which lands under that thing's part of the top; the shell says he
@@ -311,6 +312,8 @@ ShellRoot {
     // What the shell watches now, each as its kinds and place, and each
     // other thing it asked.
     property var watches: []
+    // Each watch of a place as it was asked, in turn, one asked again said again.
+    readonly property var watchesAsked: []
     property var said: []
     function watching() {
         return watches.slice().sort();
@@ -350,6 +353,7 @@ ShellRoot {
                         line.watched = `${ask.kind.join("+")} of ${ask.place}`
                             + (ask.every ? `, every ${ask.every}` : "");
                         root.watches = root.watches.concat([line.watched]);
+                        root.watchesAsked.push(line.watched);
                         answer = { id: ask.id, records: root.records.filter(one => ask.kind
                                 .includes(one.kind) && (one.kind === "row"
                                     ? one.row.place === ask.place
@@ -596,6 +600,18 @@ ShellRoot {
             openedAgain();
         else if (waiting === "the shut watch")
             shut();
+        else if (waiting === "a row only passed")
+            passed();
+        else if (waiting === "a place rested on")
+            restedOn();
+        else if (waiting === "the step, well after its answer")
+            steppedLate();
+        else if (waiting === "nothing told after the step")
+            steppedQuiet();
+        else if (waiting === "shut on a row")
+            shutOn();
+        else if (waiting === "opened on a row")
+            openedOn();
     }
 
     function named(rows, name) {
@@ -1342,6 +1358,103 @@ ShellRoot {
             [said.filter(one => one.ask === "pause").map(one => one.keyed),
                 said.filter(one => one.ask === "stop").map(one => "keyed" in one)],
             [[true, true], [false]]);
+        // Out at the top, the selection lands on Footprint, which no step has held. One of
+        // Machines' rows is unread in its place's whole answer, its figure never coming.
+        saidAt["row:machines:machine:tern"] = ["\u2026", ""];
+        root.waiting = "a row only passed";
+        theLauncher.held = [{ row: { key: "collection:agents" } }];
+        theLauncher.selected = named(places.rows(), "Footprint");
+    }
+
+    // A place is watched ahead of the step into it while the selection rests on its row
+    // (MyceliumPlaces.qml's `ahead`): watched only once held, its rows came a round trip
+    // after the step's own frame and were told as a second change for the key. When the
+    // selection came to rest, and how long a case waits for what a rest begins and for
+    // what should never come.
+    property real restedAt: 0
+    property int movedAtStep: 0
+    readonly property int restWait: 2000
+    readonly property int stepLate: 300
+    function aheadAsked(place) {
+        return watchesAsked.filter(one => one === `row+head of ${place}`).length;
+    }
+
+    // A turn on, sooner than a selection rests, it has moved on to Machines, as an arrow
+    // held down a list passes a row.
+    function passed() {
+        theLauncher.selected = named(places.rows(), "Machines");
+        root.restedAt = Date.now();
+        root.waiting = "a place rested on";
+    }
+
+    // Machines is watched and answered with no step held, and Footprint never asked for.
+    // Its records are held and no row is made of them.
+    function restedOn() {
+        const ready = places.watched.machines ?? null;
+        const heard = (ready?.keys.length ?? 0) > 0;
+        if (!heard && Date.now() - restedAt < restWait)
+            return;
+        Expect.same("the place the selection rests on is watched before a step holds it, one"
+            + " it only passed is not, and no row is made of what's held",
+            [watching().includes("row+head of machines"), heard, aheadAsked("footprint"),
+                Object.keys(ready?.made ?? {}).length],
+            [true, true, 0, 0]);
+        root.restedAt = Date.now();
+        root.waiting = "the step, well after its answer";
+    }
+
+    // Return, longer after the answer than an unread side waits for its figure: the step
+    // finds the rows held, and the unread one says its mark at once, as served, neither
+    // waiting on a figure nor wearing anything from before.
+    function steppedLate() {
+        if (Date.now() - restedAt < stepLate)
+            return;
+        root.movedAtStep = places.moved;
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: theLauncher.selected }];
+        const rows = places.rowsOf("machines");
+        const tern = named(rows, "tern");
+        Expect.same("a step into a place watched ahead finds its rows held as it's taken",
+            [rows.length, places.moved], [7, root.movedAtStep]);
+        Expect.same("a row unread in an answer long heard says its mark at once",
+            [tern?.side, Showing.stillRead([], [tern]),
+                lookOf(tern?.glyph, tern?.hue, tern?.graph, tern?.note)],
+            ["\u2026", false, lookUnread]);
+        root.restedAt = Date.now();
+        root.waiting = "nothing told after the step";
+    }
+
+    // No change is told once the step is held, and its place was asked for once: the
+    // watch begun ahead is the step's own.
+    function steppedQuiet() {
+        if (Date.now() - restedAt < stepLate)
+            return;
+        Expect.same("nothing is told after the step, whose place was watched once",
+            [places.moved, aheadAsked("machines")], [root.movedAtStep, 1]);
+        // Shut with the selection on Footprint, where the launcher next opens.
+        theLauncher.held = [{ row: { key: "collection:agents" } }];
+        theLauncher.selected = named(places.rows(), "Footprint");
+        theLauncher.open = false;
+        root.waiting = "shut on a row";
+    }
+
+    // Shut, nothing is watched ahead.
+    function shutOn() {
+        if (watching().join() !== "summary of mycelium, every 10000")
+            return;
+        Expect.same("a shut launcher watches no place ahead", aheadAsked("footprint"), 0);
+        theLauncher.open = true;
+        root.restedAt = Date.now();
+        root.waiting = "opened on a row";
+    }
+
+    // Opened on a row, with no key pressed since, its place is watched ahead as any
+    // rested on is: the first Return after an opening is no case apart.
+    function openedOn() {
+        const asked = aheadAsked("footprint") > 0;
+        if (!asked && Date.now() - restedAt < restWait)
+            return;
+        Expect.same("the row an opening lands on has its place watched ahead", asked, true);
         root.waiting = "the end";
         Qt.callLater(() => Qt.exit(0));
     }
