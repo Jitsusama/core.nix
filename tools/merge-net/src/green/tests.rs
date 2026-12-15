@@ -7,6 +7,8 @@ use serde_json::json;
 use super::*;
 use crate::state::Scratch;
 
+mod aside;
+
 fn names(text: &str) -> Vec<String> {
     text.split_whitespace().map(str::to_owned).collect()
 }
@@ -452,6 +454,16 @@ fn a_file_that_cant_be_written_is_said() {
         (true, false),
         "a green that could be kept nowhere was said, or the file's fault wasn't: {log}"
     );
+    // Once a write lands the green withheld is said, and said once.
+    fs::remove_dir(path(&state)).unwrap();
+    begins(&state, "j", "");
+    begins(&state, "k", "");
+    let log = said(&state);
+    assert_eq!(
+        (newest(&state).as_deref(), log.matches("h is green").count()),
+        (Some("h"), 1),
+        "a green withheld for a write wasn't said once the write landed: {log}"
+    );
 }
 
 #[test]
@@ -476,29 +488,6 @@ fn a_head_begun_after_a_head_was_let_go_waits_on_its_test_still() {
     heard(&state, "h0", "vm-0", Came::Passed);
     round(&state, "h10", "", "vm-b");
     assert_eq!(newest(&state).as_deref(), Some("h10"), "{}", said(&state));
-}
-
-#[test]
-fn a_pass_heard_at_a_head_let_go_that_kept_its_base_mends_nothing() {
-    // h0's round failed and kept its base, so no later head is
-    // compared with it: its test, heard of only after h0 is let go,
-    // is judged for none of them.
-    let state = Scratch::named("green-aside-let-go");
-    begins(&state, "h0", "vm-0");
-    failed_aside(&state, "h0", &[]);
-    for at in 1..=KEPT {
-        round(&state, &format!("h{at}"), "", "vm-a");
-    }
-    heard(&state, "h0", "vm-0", Came::Passed);
-    round(&state, "h9", "", "vm-b");
-    let log = said(&state);
-    let line = "h9 isn't green: its round passed without running what is broken and hasn't \
-                passed since: vm-0 (nothing was heard of it at h0)";
-    assert_eq!(
-        (newest(&state).as_deref(), log.contains(line)),
-        (None, true),
-        "a pass at a head no later one is compared with freed a later head: {log}"
-    );
 }
 
 #[test]

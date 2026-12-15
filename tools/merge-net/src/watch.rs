@@ -13058,6 +13058,31 @@ mod tests {
     }
 
     #[test]
+    fn a_round_a_gate_refuses_tells_green_no_pass_of_its_own() {
+        // gate-a fails twice at h, so the gate refuses it and the base
+        // stays s: gate-b, which passed in that round, mends nothing
+        // for the head after, which is compared with s.
+        let state = state("green-gate-aside");
+        crate::green::handed(&state, "g", &[]);
+        crate::green::broke(&state, "g", "gate-b", crate::green::Broke::Stalled);
+        trailing::failed_round(&state, "g", (&[], &[]), false);
+        let world = folded_at("h").exits("h", "gate-a", &[1, 1]);
+        assert_eq!(
+            (round(&world, &state, "s"), state.heads().0.as_deref()),
+            (Ok(Round::Failed("h".into())), Some("s")),
+            "a main a gate refused became the next round's base, or its round didn't fail"
+        );
+        crate::green::handed(&state, "m", &[]);
+        trailing::passed_round((&world, &state), "m", (&[], &names("vm-b")));
+        let log = said(&state);
+        assert_eq!(
+            (green(&state), log.contains("gate-b (stalled twice at g)")),
+            (serde_json::Value::Null, true),
+            "a pass in a round its gate refused mended a break for the next head: {log}"
+        );
+    }
+
+    #[test]
     fn a_main_without_checks_its_folder_s_gate_is_owed_is_refused_by_each_name() {
         // The tree that brings the crate in may name its seventeen
         // otherwise than the list: every one is then lacking at once,
