@@ -234,18 +234,23 @@ fn a_cells_page_and_its_drawer_say_one_reading_of_what_rebuilding_cost() {
     // a cent: named in its book of today, in no words.
     let inputs = contract::inputs_but(|realm| {
         realm["spend"]["sessionsToday"]["s-reef02"] = json!({"rebuilt": ""});
+        // And one it names with no word of rebuilding at all, as a
+        // watch from before that word would.
+        realm["spend"]["sessionsToday"]["s-nets01"] = json!({"graph": null});
     });
     assert_eq!(
-        ["TIDE01", "REEF02", "KELP01", "SKIF01"].map(|cell| rebuilt(&inputs, cell)),
+        ["TIDE01", "REEF02", "NETS01", "KELP01", "SKIF01"].map(|cell| rebuilt(&inputs, cell)),
         [
             (Some("$1.20".to_owned()), json!(["$1.20"]), json!(["$1.20"])),
             said("none"),
             unread.clone(),
             unread.clone(),
+            unread.clone(),
         ],
         "both say the watch's amount, which Return copies; one its book of today says \
-         in no words is none on its page and no fact in its drawer; one that book \
-         doesn't name is unread, named in its spans or nowhere"
+         in no words is none on its page and no fact in its drawer; one it names with \
+         no word of rebuilding, and one it doesn't name, in the spans or nowhere, is \
+         unread"
     );
     let spanless = contract::inputs_but(|realm| realm["spend"]["sessionsOver"] = Value::Null);
     let held = contract::inputs_but(|realm| {

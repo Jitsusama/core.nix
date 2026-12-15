@@ -124,11 +124,14 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
             .fill("more", &[("count", &unworded.to_string())]);
         side.push(json!({"said": more, "keep": 1}));
     }
-    // None is said only of a list the node's watch of its carries has
-    // answered: before that, and while that watch is away, an empty
-    // list is not a day of no carry. A list last heard keeps its
-    // counts, as every headline keeps its line while the node is away.
-    let said = if carries.is_empty() && !realm.inputs.answered.carries {
+    // None is said only of a list that is a reading of now, as Health
+    // judges its Carried: the node's watch of its carries has answered
+    // and its watch of its machines is not away. Else an empty list is
+    // not a day of no carry. A list last heard keeps its counts, as
+    // every headline keeps its line while the node is away.
+    let inputs = realm.inputs;
+    let read = inputs.answered.carries && inputs.measured.away.is_none();
+    let said = if carries.is_empty() && !read {
         words.agents.word("unread").to_owned()
     } else if carries.is_empty() {
         words.agents.word("none").to_owned()
@@ -237,14 +240,18 @@ mod tests {
             made["head:carried"]["head"]["said"], "\u{2026}",
             "and is unread until the node's watch of its carries has answered"
         );
+        let mut silent = contract::inputs_but(|realm| realm["carry"] = json!({}));
+        silent.measured.away = Some(contract::now_ms() - 90_000);
+        let made = contract::made_of(&silent, PLACE, &[]);
+        assert_eq!(
+            made["head:carried"]["head"]["said"], "\u{2026}",
+            "and while the node's watch of its machines is away, as Health's Carried is"
+        );
         let mut away = contract::inputs();
         away.answered.carries = false;
-        let (last, now) = (
-            contract::made_of(&away, PLACE, &[]),
-            contract::made(PLACE, &[]),
-        );
+        let last = contract::made_of(&away, PLACE, &[]);
         assert_eq!(
-            last["head:carried"]["head"]["said"], now["head:carried"]["head"]["said"],
+            last["head:carried"]["head"]["said"], "1 on its way \u{b7} 1 arrived \u{b7} 1 back",
             "a list last heard keeps its counts while that watch is away"
         );
     }

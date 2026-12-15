@@ -46,8 +46,10 @@ const PATIENCE: Duration = Duration::from_secs(5);
 
 /// How many asks in a row the node may leave unanswered or refuse
 /// before what it last said is no reading of now: one missed is a busy
-/// node, and a second, ten seconds on at the soonest, is a node that
-/// isn't answering, whatever its watches' sockets say.
+/// node, and a second is a node that isn't answering, whatever its
+/// watches' sockets say. That is ten seconds after its last answer
+/// where it refuses at once, and twenty where it stays silent, each
+/// silent ask waiting [`PATIENCE`] before the next [`EVERY`] on.
 const UNHEARD_AFTER: u32 = 2;
 
 /// The most of a refused start's asker or program the drawer says, since
@@ -180,51 +182,50 @@ pub fn asked(node: &Path, act: &str) -> Result<Stood, Unasked> {
 /// comparing with its own last answer alone missed a stop put back within
 /// one poll of a Let Them Start.
 pub struct Told {
-    last: Mutex<Option<Stood>>,
+    /// What was last told, and how many asks in a row have failed since
+    /// the node last answered, a poll or Let Them Start: both under one
+    /// lock, since the two are told from two threads.
+    heard: Mutex<(Option<Stood>, u32)>,
     to: Sender<Heard>,
 }
 
 impl Told {
     pub fn new(to: Sender<Heard>) -> Self {
         Self {
-            last: Mutex::new(None),
+            heard: Mutex::new((None, 0)),
             to,
         }
     }
 
-    /// Tells `stood` where it reads otherwise than the last told; false
-    /// once nothing hears.
+    /// Tells `stood`, an answer of the node's, where it reads otherwise
+    /// than the last told; false once nothing hears.
     pub fn tell(&self, stood: Stood) -> bool {
-        let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
-        if last.as_ref() == Some(&stood) {
+        let mut heard = self.heard.lock().unwrap_or_else(PoisonError::into_inner);
+        heard.1 = 0;
+        if heard.0.as_ref() == Some(&stood) {
             return true;
         }
-        let heard = self.to.send(Heard::Starts(stood.clone())).is_ok();
-        *last = Some(stood);
-        heard
+        let sent = self.to.send(Heard::Starts(stood.clone())).is_ok();
+        heard.0 = Some(stood);
+        sent
     }
 
-    /// Tells that the node no longer says how they stand, once for what
-    /// was last told, so its next answer is told again though it reads
-    /// the same; false once nothing hears.
-    pub fn lost(&self) -> bool {
-        let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
-        if last.take().is_none() {
+    /// Counts an ask the node failed. From [`UNHEARD_AFTER`] in a row
+    /// since its last answer it tells that the node no longer says how
+    /// they stand, once for what was last told, so its next answer is
+    /// told again though it reads the same; false once nothing hears.
+    fn missed(&self) -> bool {
+        let mut heard = self.heard.lock().unwrap_or_else(PoisonError::into_inner);
+        heard.1 = heard.1.saturating_add(1);
+        if heard.1 < UNHEARD_AFTER || heard.0.take().is_none() {
             return true;
         }
         self.to.send(Heard::StartsUnheard).is_ok()
     }
 
-    /// Takes one ask's answer: tells how they stand where it answered,
-    /// and after [`UNHEARD_AFTER`] in a row that didn't, counted in
-    /// `missed`, that the node no longer says; false once nothing hears.
-    fn took(&self, answer: Option<Stood>, missed: &mut u32) -> bool {
-        let Some(stood) = answer else {
-            *missed = missed.saturating_add(1);
-            return *missed < UNHEARD_AFTER || self.lost();
-        };
-        *missed = 0;
-        self.tell(stood)
+    /// Takes one ask's answer, or that it had none.
+    fn took(&self, answer: Option<Stood>) -> bool {
+        answer.map_or_else(|| self.missed(), |stood| self.tell(stood))
     }
 }
 
@@ -232,11 +233,11 @@ impl Told {
 /// each answer that reads otherwise than the last told; why one couldn't
 /// be had is journalled once until it changes. What was last heard is
 /// held through one ask that failed and is no reading after a second
-/// (`Told::took`): a node up and wedged keeps its watches' sockets
+/// (`Told::missed`): a node up and wedged keeps its watches' sockets
 /// open, so only this poll knows it stopped answering.
 pub fn follow(node: PathBuf, told: Arc<Told>) {
     thread::spawn(move || {
-        let (mut failed, mut missed) = (String::new(), 0);
+        let mut failed = String::new();
         loop {
             let answer = match asked(&node, "list") {
                 Ok(stood) => {
@@ -259,7 +260,7 @@ pub fn follow(node: PathBuf, told: Arc<Told>) {
                     None
                 }
             };
-            if !told.took(answer, &mut missed) {
+            if !told.took(answer) {
                 return;
             }
             thread::sleep(EVERY);
@@ -585,11 +586,27 @@ mod tests {
         use crate::contract;
         let (to, heard) = std::sync::mpsc::channel();
         let told = Told::new(to);
-        let (mut missed, mut said, mut served) = (0, Vec::new(), Vec::new());
+        let (mut said, mut served) = (Vec::new(), Vec::new());
         let mut inputs = contract::inputs();
-        let stopped = || Some(stood(true, json!([])));
-        for answer in [stopped(), None, stopped(), None, None, None, stopped()] {
-            assert!(told.took(answer, &mut missed), "something hears");
+        let (stopped, miss) = (|| (false, Some(stood(true, json!([])))), || (false, None));
+        // Let Them Start's answer, told from the socket's thread between
+        // two asks of the poll's.
+        let lets = (true, Some(stood(false, json!([]))));
+        let asks = [
+            stopped(),
+            miss(),
+            stopped(),
+            miss(),
+            miss(),
+            miss(),
+            stopped(),
+        ];
+        for (let_start, answer) in asks.into_iter().chain([miss(), lets, miss(), miss()]) {
+            let listened = match answer {
+                Some(stood) if let_start => told.tell(stood),
+                answer => told.took(answer),
+            };
+            assert!(listened, "something hears");
             // What the loop does with each word (`sources.rs`'s `hear`).
             for heard in heard.try_iter() {
                 inputs.stood = match heard {
@@ -599,23 +616,28 @@ mod tests {
                 said.push(inputs.stood.as_ref().map(|stood| stood.stopped));
             }
             let made = contract::made_of(&inputs, "health", &[DRAWER]);
-            let steps = made["row:health:starts"]["row"]["acts"] != json!([]);
+            let unread = made["row:health:starts"]["row"]["side"][0]["said"] == "\u{2026}";
             let lifts = made.contains_key("row:health:starts:stopped");
-            served.push((steps, lifts, made.contains_key(DRAWER)));
+            served.push((unread, lifts, made.contains_key(DRAWER)));
         }
         assert_eq!(
             said,
-            vec![Some(true), None, Some(true)],
+            vec![Some(true), None, Some(true), Some(false), None],
             "one ask missed holds what was last heard, a second tells it is no reading, \
-             once, and the same answer after is told again"
+             once, and the same answer after is told again; an answer to Let Them Start \
+             is held through one ask missed as a poll's is"
         );
-        let (there, gone) = ((true, true, true), (false, false, false));
+        let (there, gone) = ((false, true, true), (true, false, false));
+        let clear = (false, false, false);
         assert_eq!(
             served,
-            [there, there, there, there, gone, gone, there],
-            "Starts keeps its step, the row that lifts the stop and its drawer through \
-             one ask missed, loses all three at the second, and has them back with the \
-             first answer after"
+            [
+                there, there, there, there, gone, gone, there, there, clear, clear, gone
+            ],
+            "Starts keeps the row that lifts the stop and its drawer through one ask \
+             missed, is unread with neither at the second, and has them back with the \
+             first answer after; let start, it says so through one ask missed and is \
+             unread at the second, never a stale all-clear"
         );
     }
 
