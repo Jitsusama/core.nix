@@ -541,14 +541,23 @@ fn sum_up(
     let mut smaller_failures = 0;
     let mut not_before = Instant::now();
     let mut waiting = Waiting::default();
+    let mut held = None;
     calls.rests.for_the_next_call();
     loop {
         // Waiting, on a call, the charger or a time, takes the keys that
-        // come meanwhile, so none is lost.
-        while Instant::now() < not_before
-            || summarizer.stop().is_some()
-            || book.lock().record(call).is_some_and(|now| now.transcribing)
-        {
+        // come meanwhile, so none is lost. What it waits on other than
+        // a time is said once as the wait begins: a time is said as
+        // it's set.
+        loop {
+            let written = book.lock().record(call).is_some_and(|now| now.transcribing);
+            let holds = held_by(summarizer.stop(), written);
+            if let Some(what) = holds.filter(|_| holds != held) {
+                eprintln!("call-transcripts: the summary of {call} waits for {what}");
+            }
+            held = holds;
+            if held.is_none() && Instant::now() >= not_before {
+                break;
+            }
             match calls.keys.recv_timeout(LOOK) {
                 Ok(key) => calls.came(key, Some(call)),
                 Err(RecvTimeoutError::Timeout) => {}
@@ -603,6 +612,19 @@ fn sum_up(
                 not_before = Instant::now() + AFTER_FAILING;
             }
         }
+    }
+}
+
+/// What a call's summary waits for before it's begun, apart from a
+/// time, as the journal says it: the summarizer's `stop`, or the call
+/// being `written` still, rejoined.
+const fn held_by(stop: Option<Stop>, written: bool) -> Option<&'static str> {
+    match (stop, written) {
+        (Some(Stop::Call), _) => Some("the call that's on to end"),
+        (Some(Stop::Battery), _) => Some("the charger"),
+        (Some(Stop::Sleep), _) => Some("the laptop to wake"),
+        (None, true) => Some("the call to be written down"),
+        (None, false) => None,
     }
 }
 
@@ -1414,6 +1436,30 @@ mod tests {
             (Some(turn), asked),
             (rests.larger.map(Turn::Waits), vec![Larger]),
             "with no smaller model, a call the larger is short for doesn't wait out its rest"
+        );
+    }
+
+    #[test]
+    fn what_a_summary_waits_for_before_it_begins_is_said_and_nothing_where_it_waits_for_none() {
+        assert_eq!(
+            held_by(Some(Stop::Battery), true),
+            Some("the charger"),
+            "a summary off the charger isn't said to wait for it"
+        );
+        assert_eq!(
+            held_by(Some(Stop::Call), false),
+            Some("the call that's on to end"),
+            "a summary held by a call isn't said to wait for its end"
+        );
+        assert_eq!(
+            held_by(None, true),
+            Some("the call to be written down"),
+            "a summary of a call still written isn't said to wait for it"
+        );
+        assert_eq!(
+            held_by(None, false),
+            None,
+            "a summary nothing holds is said to wait"
         );
     }
 
