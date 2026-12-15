@@ -23,3 +23,6 @@ it:
   come in; the kept text's refusal is the one of a session given
   no hold; and an ask in no ask's shape is refused first, in that
   shape's own words.
+- `given_back.rs`: a turn an ask made as a session took, given
+  back. With the four reads taken a fifth is refused, and once one
+  of the four is let go the next ask is answered.

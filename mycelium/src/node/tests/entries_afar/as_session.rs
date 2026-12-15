@@ -51,7 +51,7 @@ async fn asked_by(
 /// Asks `node` for what `entries` names as the session `asker`, as
 /// the end of tern's link writes the ask, proven and made, and
 /// answers what the node says there.
-async fn asked_as(node: &Shared<Memory>, asker: &str, entries: Value) -> Said {
+pub(super) async fn asked_as(node: &Shared<Memory>, asker: &str, entries: Value) -> Said {
     asked_by(node, (MAKER, true, true), asker, entries).await
 }
 
@@ -106,7 +106,12 @@ fn seen_in(node: &Shared<Memory>, session: &str, held: &str) {
 /// by its own record, and that the hold began as a start
 /// `relayed` relayed to it, where one did, whose node said the
 /// session `asker` asked it, where it said one.
-fn began(node: &Shared<Memory>, session: &str, relayed: Option<&str>, asker: Option<&str>) {
+pub(super) fn began(
+    node: &Shared<Memory>,
+    session: &str,
+    relayed: Option<&str>,
+    asker: Option<&str>,
+) {
     booked(node, relayed, asker);
     seen_in(node, session, HOLD);
 }
@@ -430,9 +435,9 @@ async fn a_follow_asked_as_a_session_takes_a_follows_turn_and_no_reads() {
 
 /// What a read asked as a session is refused with while four asked
 /// so are being answered.
-const AS_SESSIONS_BUSY: &str = "4 asks by sessions over links for a session's entries are \
-                                being answered here already, the most at once: ask again once \
-                                one has ended";
+pub(super) const AS_SESSIONS_BUSY: &str = "4 asks by sessions over links for a session's \
+                                           entries are being answered here already, the \
+                                           most at once: ask again once one has ended";
 
 /// What a follow asked as a session is refused with while eight
 /// asked so are being answered.
