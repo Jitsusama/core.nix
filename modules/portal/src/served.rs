@@ -353,8 +353,8 @@ impl Drop for Served {
         // What answers a caller it already heard outlives the
         // window by as long as the process takes to end: it holds
         // no record from here, and each watch is sent so. A watch
-        // may not have read it before the process ends: the end of
-        // its connection is what it is sure of (the contract page).
+        // may not have read it before the process ends: it learns
+        // the window is gone at its socket (the contract page).
         if let Some(shared) = &self.shared {
             shared.change(Vec::new(), json!({}));
         }
