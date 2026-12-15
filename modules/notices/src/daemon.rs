@@ -264,7 +264,10 @@ impl State {
     /// and sounds. One a newer from its conversation took the place of
     /// before the answer came isn't lost: where it would sound, the one
     /// that took its place is judged so and raised, and where it would
-    /// lie for him, that one stands for it. Answers whether it changed.
+    /// lie for him, that one stands for it. An answer never takes the
+    /// letter one had: where notices have come to be held since, it
+    /// would sound nothing, so it's left as it was. Answers whether it
+    /// changed.
     pub fn told(&mut self, id: u32, post: Option<bool>, now: i64) -> bool {
         let quiet = self.sharing || kept_quiet(&self.quiet, now);
         let judge = &self.judge;
@@ -274,13 +277,15 @@ impl State {
         let Some(to) = judge.told(asked, post) else {
             return false;
         };
-        if asked.left.as_deref() != Some(Closed::Folded.said()) {
-            return self
-                .holding
-                .judged_again(id, now, |notice| judge.again(notice, quiet, to));
-        }
         let mut judged = asked.clone();
         judge.again(&mut judged, quiet, to);
+        if asked.left.as_deref() != Some(Closed::Folded.said()) {
+            let taken = asked.followed && !judged.chimes && !judged.followed;
+            return !taken
+                && self
+                    .holding
+                    .judged_again(id, now, |notice| judge.again(notice, quiet, to));
+        }
         let took = self.holding.notices().iter().find(|open| {
             open.live && !open.transient && open.app == judged.app && open.summary == judged.summary
         });
@@ -577,6 +582,47 @@ mod tests {
         let heard = state.holding.get(id).expect("held");
         let judged = (heard.followed, heard.chimes, heard.raised_at);
         assert_eq!(judged, (false, true, Some(20)), "no post's");
+        // An answer that comes once notices are held would sound nothing
+        // and take the letter it has, so it's left the reply it read as.
+        let later = state.notify(quiet("Grace: the freeze is on"), 30);
+        state.sharing = true;
+        assert!(
+            !state.told(later, Some(true), 31),
+            "judged again while held"
+        );
+        let held = state.holding.get(later).expect("held");
+        assert!(held.followed, "its letter went");
+    }
+
+    #[test]
+    fn a_post_folded_before_its_daemon_answered_is_knocked_for_by_what_took_its_place() {
+        let mut state = asked_of("knocked");
+        let quiet = |body: &str| Sent {
+            summary: "[work] in #quiet".into(),
+            ..busy(body)
+        };
+        let post = state.notify(quiet("Grace: the deploy is out"), 10);
+        let reply = state.notify(quiet("Alan: on it"), 11);
+        assert!(
+            state.told(post, Some(true), 12),
+            "the answer changed nothing"
+        );
+        let stands = |state: &State| {
+            let took = state.holding.get(reply).expect("held");
+            (took.chimes, took.followed, took.raised_at)
+        };
+        assert_eq!(
+            stands(&state),
+            (true, false, Some(12)),
+            "the knock was lost"
+        );
+        // Its own answer, a reply's, takes nothing from it.
+        assert!(!state.told(reply, Some(false), 13), "a reply moved it");
+        assert_eq!(
+            stands(&state),
+            (true, false, Some(12)),
+            "the knock was taken"
+        );
     }
 
     #[test]
@@ -601,6 +647,8 @@ mod tests {
             state.told(post, Some(false), 31),
             "an answer changed nothing"
         );
+        let held = state.holding.get(post).expect("held");
+        assert!(held.resting, "one held came back to the screen");
         state.sharing = false;
         let next = state.notify(busy("Grace: noon?"), 40);
         let stood = |id| state.holding.get(id).expect("held").stands_for;
@@ -641,8 +689,7 @@ mod tests {
         );
         let stands = state.holding.get(post).expect("held");
         assert_eq!(stands.stands_for, Some(10), "the reply was lost");
-        // A post folded so was one of the many: what took its place
-        // stands for the reply still, and not for the post.
+        // A post folded so was one of the many, and moves nothing.
         let first = state.notify(busy("Grace: noon?"), 20);
         let second = state.notify(busy("Grace: one?"), 21);
         assert!(
@@ -651,10 +698,15 @@ mod tests {
         );
         let stands = state.holding.get(second).expect("held");
         assert_eq!(stands.stands_for, Some(10), "a post was stood for");
-        // And a reply nothing took the place of is judged again as ever.
-        let alone = state.notify(busy("Grace: two?"), 30);
-        state.holding.mark(&[alone], true, None, 31);
-        assert!(!state.told(alone, Some(false), 32), "one read was raised");
+        // One that stands for a newer already isn't set back to an older:
+        // a mention took this reply's place, and a post the mention's.
+        let older = state.notify(busy("Grace: two?"), 30);
+        state.notify(busy("Grace: @ada three?"), 31);
+        let last = state.notify(busy("Grace: four?"), 32);
+        let stood = |state: &State| state.holding.get(last).expect("held").stands_for;
+        assert_eq!(stood(&state), Some(31), "the mention wasn't stood for");
+        assert!(!state.told(older, Some(false), 33), "an older moved it");
+        assert_eq!(stood(&state), Some(31), "set back to an older");
     }
 
     #[test]

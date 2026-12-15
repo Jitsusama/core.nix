@@ -1,10 +1,11 @@
 //! Asking a sender's daemon whether a channel's notice that names no one
 //! was one of the channel's posts, as slack-unreads answers `posted`
-//! (modules/slack's posted.rs). It's asked once, on a thread of its own.
-//! From a channel Joel reads every message of, an answer that doesn't
-//! come in time, or isn't a post's, leaves the notice a reply in a thread
-//! he follows, kept for him with no sound: losing a reply he'd want
-//! among the many costs more than a post lying for him as one (Joel,
+//! (modules/slack's posted.rs). It's asked on a thread of its own, and
+//! once more where the daemon doesn't know the channel yet. From a
+//! channel Joel reads every message of, an answer that doesn't come in
+//! time, or isn't a post's, leaves the notice a reply in a thread he
+//! follows, kept for him with no sound: losing a reply he'd want among
+//! the many costs more than a post lying for him as one (Joel,
 //! 2026-11-12: "i get major FOMO if I don't know"). From any other
 //! channel only a post's answer moves it, to one that's to him
 //! (addressed.rs).
@@ -25,6 +26,13 @@ use crate::addressed::Asked;
 /// come too long after Slack's own.
 pub const PATIENCE: Duration = Duration::from_secs(3);
 
+/// How long after a daemon said it doesn't know a channel yet it's asked
+/// once more: slack-unreads names its channels a few each 30-second
+/// round, so one a round on may know it, and the notice is still near
+/// enough its post for the daemon to match them. A knock this late is
+/// worth more than none for a post that names him.
+pub const AGAIN: Duration = Duration::from_secs(35);
+
 /// The socket `posted` names, under the runtime folder where it isn't
 /// absolute.
 #[must_use]
@@ -42,9 +50,12 @@ pub fn socket(posted: &str, runtime: &Path) -> PathBuf {
 pub enum Answer {
     /// It said which: a post, or not.
     Post(bool),
-    /// It answered that it couldn't say, as of a channel it hasn't named
-    /// yet, or with nobody signed in.
-    Unsaid,
+    /// It answered that it doesn't know the channel by that name yet: it
+    /// names each as its rounds reach it, so it may know it a round on.
+    Unknown,
+    /// It answered that it can't say, as with nobody signed in or its
+    /// program out of reach.
+    Refused,
     /// It couldn't be asked, or said nothing in time.
     Silent,
 }
@@ -55,15 +66,15 @@ impl Answer {
     pub fn post(self) -> Option<bool> {
         match self {
             Answer::Post(post) => Some(post),
-            Answer::Unsaid | Answer::Silent => None,
+            Answer::Unknown | Answer::Refused | Answer::Silent => None,
         }
     }
 }
 
-/// The daemons that last went unheard, so the journal says when one
-/// stops answering and when it's heard again, and nothing at each notice
-/// between: an ask nobody answers leaves a post Joel was named in lying
-/// with no sound, and nothing else would say why.
+/// The daemons that last didn't say, so the journal says when one stops
+/// saying and when it says again, and nothing at each notice between:
+/// an ask nobody answers leaves a post Joel was named in lying with no
+/// sound, and nothing else would say why.
 #[derive(Debug, Default)]
 pub struct Silences(Mutex<BTreeSet<PathBuf>>);
 
@@ -75,38 +86,46 @@ impl Silences {
     }
 
     /// What the journal says of the daemon at `socket` now it answered
-    /// so: a line as it falls silent, one as it's heard again, and none
-    /// while it goes on as it was. One that answers it couldn't say is
-    /// heard.
+    /// so: a line as it stops saying, which tells one that isn't
+    /// answering from one that answers it can't say, one as it says
+    /// again, and none while it goes on as it was. One that doesn't
+    /// know a channel yet says: it reached the daemon and its sign-in.
     pub fn line(&self, socket: &Path, answer: Answer) -> Option<String> {
         let mut silent = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let named = socket.display();
-        if answer == Answer::Silent {
-            silent.insert(socket.to_path_buf()).then(|| {
-                format!(
-                    "{named} isn't answering whether a channel's notice was a post; until it \
-                     does, none is told from a reply in a thread Joel follows"
-                )
-            })
-        } else {
-            silent
-                .remove(socket)
-                .then(|| format!("{named} answers again whether a channel's notice was a post"))
-        }
+        let how = match answer {
+            Answer::Silent => "isn't answering",
+            Answer::Refused => "can't say",
+            Answer::Post(_) | Answer::Unknown => {
+                return silent
+                    .remove(socket)
+                    .then(|| format!("{named} says again whether a channel's notice was a post"));
+            }
+        };
+        silent.insert(socket.to_path_buf()).then(|| {
+            format!(
+                "{named} {how} whether a channel's notice was a post; until it does, none \
+                 is told from a reply in a thread Joel follows"
+            )
+        })
     }
 }
 
 /// What the daemon at `socket` says of the notice that came `at`, in
-/// milliseconds since the epoch: whether it was a post, that it couldn't
-/// say, or nothing, when it can't be asked or says nothing in `patience`.
+/// milliseconds since the epoch: whether it was a post, that it doesn't
+/// know the channel yet, that it can't say, or nothing, when it can't be
+/// asked or says nothing in `patience`.
 #[must_use]
 pub fn post(socket: &Path, asked: &Asked, at: i64, patience: Duration) -> Answer {
     let Some(said) = answered(socket, asked, at, patience) else {
         return Answer::Silent;
     };
-    match said.get("post").and_then(Value::as_bool) {
-        Some(post) => Answer::Post(post),
-        None => Answer::Unsaid,
+    if let Some(post) = said.get("post").and_then(Value::as_bool) {
+        return Answer::Post(post);
+    }
+    match said.pointer("/error/code").and_then(Value::as_str) {
+        Some("unknown") => Answer::Unknown,
+        _ => Answer::Refused,
     }
 }
 
@@ -178,11 +197,18 @@ mod tests {
     }
 
     #[test]
-    fn an_error_is_unsaid_and_silence_or_no_daemon_is_silent() {
+    fn an_error_is_told_by_its_code_and_silence_or_no_daemon_is_silent() {
         let error = r#"{"id": 1, "error": {"code": "unknown"}}"#;
         let (path, _) = daemon("error", Some(error));
         let said = post(&path, &asked(), 10, PATIENCE);
-        assert_eq!(said, Answer::Unsaid, "an error");
+        assert_eq!(said, Answer::Unknown, "a channel not named yet");
+        for code in ["signed-out", "refused"] {
+            let error = format!(r#"{{"id": 1, "error": {{"code": "{code}"}}}}"#);
+            let error: &'static str = error.leak();
+            let (path, _) = daemon(code, Some(error));
+            let said = post(&path, &asked(), 10, PATIENCE);
+            assert_eq!(said, Answer::Refused, "{code}");
+        }
         let (path, _) = daemon("silent", None);
         let quick = Duration::from_millis(100);
         let said = post(&path, &asked(), 10, quick);
@@ -190,8 +216,8 @@ mod tests {
         let nowhere = std::env::temp_dir().join("notices-posted-nowhere.sock");
         let said = post(&nowhere, &asked(), 10, PATIENCE);
         assert_eq!(said, Answer::Silent, "no daemon");
-        let none = [Answer::Unsaid.post(), Answer::Silent.post()];
-        assert_eq!(none, [None, None], "neither says which");
+        let none = [Answer::Unknown, Answer::Refused, Answer::Silent].map(Answer::post);
+        assert_eq!(none, [None, None, None], "none says which");
     }
 
     #[test]
@@ -199,8 +225,9 @@ mod tests {
         let silences = Silences::new();
         let chat = Path::new("/run/user/7/daemons/chat.sock");
         let said = |answer| silences.line(chat, answer).unwrap_or_default();
-        // One that answers, even that it can't say, is heard.
-        let heard = [said(Answer::Post(true)), said(Answer::Unsaid)];
+        // One that answers, even that it doesn't know the channel yet, is
+        // heard.
+        let heard = [said(Answer::Post(true)), said(Answer::Unknown)];
         assert_eq!(heard, ["", ""], "one heard was told of");
         let fell = said(Answer::Silent);
         let names = fell.contains("chat.sock") && fell.contains("isn't answering");
@@ -209,9 +236,18 @@ mod tests {
         // Another's silence is its own.
         let other = silences.line(Path::new("/run/other.sock"), Answer::Silent);
         assert!(other.is_some(), "one daemon's silence hid another's");
-        let back = said(Answer::Unsaid);
-        assert!(back.contains("answers again"), "not said back: {back:?}");
+        // One that can't say, then says nothing, is one outage, said once.
+        let outage = [said(Answer::Refused), said(Answer::Silent)];
+        assert_eq!(outage, ["", ""], "an outage said again as it went on");
+        let back = said(Answer::Unknown);
+        assert!(back.contains("says again"), "not said back: {back:?}");
         assert_eq!(said(Answer::Post(false)), "", "said back twice");
+        let cant = said(Answer::Refused);
+        assert!(
+            cant.contains("can't say"),
+            "its refusing wasn't said: {cant:?}"
+        );
+        assert_eq!(said(Answer::Refused), "", "said at each notice");
     }
 
     #[test]

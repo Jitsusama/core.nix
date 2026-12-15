@@ -36,9 +36,14 @@
 //! Known wrong, each reading as a thread's reply and making no sound: a
 //! mention by a group's handle that isn't among his names, or one past
 //! where Slack cut a long notice's words short, inside a thread's reply
-//! or in a channel he reads every message of; and a direct message in a
-//! group that has a title, which can't be told from a private channel's
-//! notice, and which the sender's daemon knows by its people.
+//! or in a channel he reads every message of; a post that names him so
+//! with no other word, which isn't asked of, or whose notice words a
+//! name or an emoji otherwise than the channel's history holds it; and
+//! a direct message in a group that has a title, which can't be told
+//! from a private channel's notice, and which the sender's daemon knows
+//! by its people. And one that sounds wrongly: the ask names a channel
+//! with no workspace, so where two workspaces hold a channel of one
+//! name, the daemon's one may answer for the other's.
 
 use serde::Deserialize;
 
@@ -170,17 +175,24 @@ impl Addressed {
     /// thread he follows, and one it reads as such a reply, which may be
     /// a post that names him. None for any other, nor for a group's
     /// direct message, which the daemon knows by other names than its
-    /// notice says.
+    /// notice says. None either for one read as a reply whose words,
+    /// the names in them aside, hold no letter or digit: the daemon
+    /// could tell it from a post by its time alone, which is too little
+    /// to sound on.
     pub fn asks(&self, summary: &str, body: &str) -> Option<Asked> {
         let socket = self.posted.clone()?;
         let (_, said) = summary.strip_prefix('[')?.split_once("] ")?;
         let place = said.strip_prefix("in ")?;
         let channel = place.trim_start_matches('#');
-        let unsure = matches!(self.to(summary, body), To::Batched | To::Followed);
+        let words = body.split_once(": ").map_or(body, |(_, words)| words);
+        let unsure = match self.to(summary, body) {
+            To::Batched => true,
+            To::Followed => worded(words),
+            To::Him => false,
+        };
         if people(place) || !unsure {
             return None;
         }
-        let words = body.split_once(": ").map_or(body, |(_, words)| words);
         Some(Asked {
             socket,
             channel: channel.to_owned(),
@@ -216,6 +228,15 @@ impl Addressed {
 /// `#` before it is one.
 fn people(place: &str) -> bool {
     !place.starts_with('#') && place.contains(", ")
+}
+
+/// Whether a notice's words hold a letter or a digit outside the names
+/// in them, as the sender's daemon matches a post by those alone.
+fn worded(words: &str) -> bool {
+    words
+        .split_whitespace()
+        .filter(|word| !word.starts_with('@'))
+        .any(|word| word.chars().any(char::is_alphanumeric))
 }
 
 #[cfg(test)]
@@ -382,6 +403,14 @@ mod tests {
         assert_eq!(asked_of("[work] in #quiet"), quiet, "a quiet channel's");
         let private = Some(("proj-delta".to_owned(), "lunch?".to_owned()));
         assert_eq!(asked_of("[work] in proj-delta"), private, "a private one's");
+        // One with no words is told from a post by its time alone, which
+        // is too little to sound on, so it's asked of only where a post
+        // is the quieter answer.
+        for wordless in ["Grace: 👍", "Grace: ??", "Grace: @alan"] {
+            assert_eq!(ada.asks("[work] in #quiet", wordless), None, "{wordless}");
+            let busy = ada.asks("[work] in #busy", wordless);
+            assert!(busy.is_some(), "{wordless} in a busy channel");
+        }
         // A mention and a direct message, a person's, a group's or a
         // bot's, are known already.
         assert_eq!(ada.asks("[work] in #busy", "Grace: @ada lunch?"), None);

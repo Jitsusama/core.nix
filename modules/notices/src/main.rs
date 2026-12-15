@@ -484,24 +484,44 @@ static SILENCES: posted::Silences = posted::Silences::new();
 /// Asks a sender's daemon, on a thread of its own, whether a channel's
 /// notice was a post, and judges it again where the answer, or none in
 /// time, makes it stand otherwise to Joel, telling the loop it changed.
-/// The journal says when a daemon stops answering and when it's heard
-/// again.
+/// A daemon that doesn't know the channel yet is asked once more, a
+/// round of its naming later, and the notice judged by that answer. The
+/// journal says when a daemon stops saying and when it says again.
 fn ask(state: Arc<Mutex<State>>, changed: mpsc::Sender<()>, id: u32, asked: Asked, at: i64) {
     std::thread::spawn(move || {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR")
             .map(PathBuf::from)
             .unwrap_or_default();
         let socket = posted::socket(&asked.socket, &runtime);
-        let answer = posted::post(&socket, &asked, at, posted::PATIENCE);
-        if let Some(line) = SILENCES.line(&socket, answer) {
-            eprintln!("notices: {line}");
+        let say = || {
+            let answer = posted::post(&socket, &asked, at, posted::PATIENCE);
+            if let Some(line) = SILENCES.line(&socket, answer) {
+                eprintln!("notices: {line}");
+            }
+            answer
+        };
+        let mut answer = say();
+        if answer == posted::Answer::Unknown {
+            std::thread::sleep(posted::AGAIN);
+            answer = say();
         }
-        let moved =
-            state
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .told(id, answer.post(), now_ms());
+        let post = answer.post();
+        let moved = state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .told(id, post, now_ms());
         if moved {
+            // A post's answer moves only one from a channel he doesn't
+            // read every message of, to him. It's said by its id, as the
+            // journal holds no word of a sender's: the history has its
+            // channel, so a channel the machine should list as one he
+            // reads every message of shows by how many of these are its.
+            if post == Some(true) {
+                eprintln!(
+                    "notices: notice {id} was a post in a channel Joel doesn't read every \
+                     message of, so it's to him"
+                );
+            }
             let _ = changed.send(());
         }
     });

@@ -298,6 +298,8 @@ QtObject {
         const standing = more => notice(300, Object.assign({ chimes: false }, more));
         expect("a post standing for a reply that came since he was there waits",
             Marks.forHim([standing({ standsFor: 200 })], "slack", 100), true);
+        expect("one for him itself waits though what it stands for is from before",
+            Marks.forHim([standing({ followed: true, standsFor: 50 })], "slack", 100), true);
         expect("not for one from before he was there, nor once it's read",
             Marks.forHim([standing({ standsFor: 50 }),
                 standing({ standsFor: 200, read: true })], "slack", 100), false);
