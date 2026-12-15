@@ -89,6 +89,14 @@ function nameRead(view) {
     return view.text().trim();
 }
 
+
+// Whether a step's end is in for its case to judge: what came of it,
+// `said`, is what it `meant`, or it began ten seconds before now, long
+// past any end a stand-in that answers at once brings.
+function stepEnded(said, meant, began) {
+    return JSON.stringify(said) === JSON.stringify(meant) || Date.now() - began >= 10000;
+}
+
 // An ostiole's window as the one address lists it (modules/portal/contract),
 // on the cell at `address`, or on none for "".
 function ostiole(process, terminal, address) {
