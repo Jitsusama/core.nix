@@ -1103,9 +1103,9 @@ fn a_macs_account_status_is_where_macos_keeps_it_whatever_a_shell_says() {
     );
 }
 
-// Only a Mac names such a folder, and an answer of nothing names none:
-// heeded, either puts the status, and on Linux what lasts a boot, where
-// no daemon keeps them.
+// Only a Mac names such a folder, and an answer of nothing or of a
+// path that isn't whole names none: heeded, each puts the status, and
+// on Linux what lasts a boot, where no daemon keeps them.
 #[test]
 fn a_folder_macos_didnt_name_moves_nothing() {
     let shell = &[
@@ -1119,16 +1119,21 @@ fn a_folder_macos_didnt_name_moves_nothing() {
     };
     let by_variable = PathBuf::from("/run/u/disk-guard/status.json");
     assert_eq!(
-        (places("linux", "/var/folders/xy/T/"), places("macos", "")),
+        (
+            places("linux", "/var/folders/xy/T/"),
+            places("macos", ""),
+            places("macos", "T/")
+        ),
         (
             (
                 by_variable.clone(),
                 Some(PathBuf::from("/run/u/disk-guard"))
             ),
+            (by_variable.clone(), None),
             (by_variable, None)
         ),
-        "a folder handed over on Linux, or an empty one on a Mac, moved the account's \
-         status or what lasts a boot off where the variables say, as (status, boot)"
+        "a folder handed over on Linux, or an empty or a relative one on a Mac, moved the \
+         account's status or what lasts a boot off where the variables say, as (status, boot)"
     );
 }
 
