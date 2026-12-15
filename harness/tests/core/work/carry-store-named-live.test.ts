@@ -16,7 +16,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { bundleTree } from "../../../lib/core/work/carry.ts";
 import { git } from "../../support/git-fixture.ts";
-import { borrowing, commit, exec, folder } from "./support/borrowed-tree.ts";
+import {
+	borrowing,
+	commit,
+	exec,
+	folder,
+	STOPPED,
+} from "./support/borrowed-tree.ts";
 
 /** Real git, keeping each ask of which refs hold a commit. */
 function kept() {
@@ -185,6 +191,33 @@ describe("naming what a bundle needs by its machine's store", () => {
 		expect(outcome, "a view at another address names nothing").toEqual({
 			kind: "refused",
 			reason: `the store at ${store} named no branch holding ${main}, which a bundle of topic leaves out, so where it arrives couldn't be told what to fetch first`,
+		});
+	});
+
+	// A pin. The store's branch moved off the head as above and nothing
+	// stands there, so the one branch asked is walked again: a walk git
+	// couldn't end is why no need is named, and a store that named none
+	// would be said in its place.
+	it("says why where git couldn't end the walk of every branch", async () => {
+		const { store, tree, main } = await borrowing();
+		const walked: (readonly string[])[] = [];
+		const through = (command: string, args: readonly string[]) => {
+			if (!args.some((arg) => arg.startsWith("--contains="))) {
+				return exec(command, args);
+			}
+			const none = { code: 0, stdout: "", stderr: "" };
+			if (args.some((arg) => arg.startsWith("--points-at="))) {
+				return Promise.resolve(none);
+			}
+			walked.push(args);
+			return Promise.resolve(walked.length === 1 ? none : STOPPED);
+		};
+
+		const outcome = await bundled(through, tree, store);
+
+		expect(outcome, "the walk's end is why").toEqual({
+			kind: "refused",
+			reason: `git couldn't say which branch of the store at ${store} holds ${main}, which a bundle of topic leaves out, so where it arrives couldn't be told what to fetch first: git exited 143`,
 		});
 	});
 });
