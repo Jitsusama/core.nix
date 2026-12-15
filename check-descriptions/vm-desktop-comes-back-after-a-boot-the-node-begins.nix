@@ -12,7 +12,8 @@
   the fence, in a window, told to carry on, and still not the one whose list and node name
   two fences, said again; after a boot whose agents daemon kept no
   places the node's look begins each with no window, each is a row of Agents, and Go To on it
-  opens its window and begins none again; and where one session's start would be asked, its
+  opens no window of its own, one ostiole standing on the one pressed last, and begins none
+  again; and where one session's start would be asked, its
   node begins it and the shell asks none, that session having one pi; and where a second
   boot comes before any session of the first has said itself, the node keeps a line that a
   boot would bring back of each but the fenced one before that power-off and none is lost

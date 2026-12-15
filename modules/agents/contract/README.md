@@ -338,9 +338,10 @@ and its folder's name), the door finds no row of Code's.
 Go To is one act wherever the cell runs, and the shell does it. It ends in
 the cell's own window where one is open on this desk, raised; else in the
 ostiole he used last, where one is open and answers (`ostiole --to PID
-ADDRESS`); else, where this desk holds the cell (its hold here, or a pi
-host's viewer), in its own window, opened as before; and only a cell that
-runs on another machine opens a new ostiole, in place of its bare join.
+ADDRESS`); else in a new ostiole on the cell, wherever it runs. With an Ostiole
+installed no Go To opens a pi window of the cell's own, but for a cell
+parked here that no holder keeps this boot, which is reopened in one
+until Reopen ends in an ostiole too.
 
 ### The Standings
 
@@ -1277,22 +1278,30 @@ finds itself doing one of those asks for the row instead.
 - **Return on a cell** is the first act served. That is its ask where it
   asks, drawn and answered by For You's own machinery; else Go To; else,
   for a cell out of reach, Peek. The Void's Return opens the talk line.
-- **Go To** ends in the first of four windows that holds. (1) The cell's
+- **Go To** ends in the first of three windows that holds. (1) The cell's
   own window, where one is open on this desk, is raised. (2) Else the
   ostiole he used last shows the cell and is raised: the open ones are the
   files `$XDG_RUNTIME_DIR/portal/open/PID`, one line each, «KITTY_PID
   ADDRESS» with `-` for none; the one whose window the desk says was used
   last is asked by `ostiole --to PID ADDRESS` (0 shown, 77 refused, 69 none
-  answered, 64 asked wrongly), and one already on the cell is asked the
-  same ahead of it, never raised on its file's word, since an ostiole
-  killed outright leaves its file. (3) Else, where this desk holds the cell (its hold here, or a pi
-  host's viewer), its own window opens as before, which the next Go To
-  raises by (1). (4) Only a cell that runs on another machine opens a new
-  ostiole, or its bare join where no Ostiole is installed. An ostiole is
-  asked only for a cell (3) or (4) has a way to open: one with no hold
-  here, or no words to view or join it by, is refused as it's pressed. A
-  press the ostiole is asked for went; what (3) or (4) then can't open
-  all the same is told as it comes.
+  answered or one too slow to, 64 asked wrongly), and one already on the
+  cell is asked the same ahead of it, never raised on its file's word,
+  since an ostiole killed outright leaves its file. (3) Else a new ostiole
+  opens on the cell, wherever it runs (`ostiole -- ADDRESS`), which the
+  next Go To raises, never a second; any end of `--to` but 0 comes here.
+  With no Ostiole installed a cell this desk holds opens its own window
+  (its hold here, or a pi host's viewer) and one on another machine its
+  bare join. A cell its holder keeps parked here is woken by the press, and
+  once the node says it took the wake a new ostiole opens on it, as (3),
+  and waits for the cell to run; its wake opens no window of its own, and a
+  wake refused opens none. Where the focus moved since the press, or the
+  node answered after thirty seconds, the ostiole opens without the focus,
+  and one already on the cell isn't raised. One no holder
+  keeps this boot is reopened where it left off, in a pi window of its own.
+  An ostiole is asked only for a cell (3) has a way to open: one with no
+  hold here, or no words to view or join it by, is refused as it's pressed.
+  A press the ostiole is asked for went; what (3) then can't open all the
+  same is told as it comes.
 - **An act is sent as served.** The shell sends the act's `ask` whole, or
   opens its `open`, and adds nothing. An act that confirms does so by the
   launcher's own Y and N, read from the act's words.
