@@ -24,11 +24,10 @@ Not all of this is served yet. Each head that serves a part takes its
 line off this list.
 
 - Served today: the line door (below), and the two files beside it.
-- Served today: the one address, `ostioles`, for what is open: its
-  records, its watch and its health.
+- Served today: the one address, `ostioles`: its records, its watch and
+  its health, and `show`, which it passes on to a window.
 - Served: a window's own socket and its record.
 - Not served yet: `show` there.
-- Not served yet: `show` at the one address.
 
 ## A Window's Socket
 
