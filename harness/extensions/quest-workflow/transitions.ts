@@ -83,6 +83,7 @@ import {
 import { queueOrder } from "./verbs/queue.ts";
 import { priorityJump, priorityShift, reorder } from "./verbs/reorder.ts";
 import { reopenQuest } from "./verbs/seal.ts";
+import { sealHeld } from "./verbs/seal-asked.ts";
 import { spawn } from "./verbs/session.ts";
 import {
 	sessionAttach,
@@ -484,7 +485,10 @@ async function dispatch(
 			return stageTransition(state, params.action, params);
 		case "conclude":
 		case "retire":
-			return concludeOrRetire(state, params.action, params, signal);
+			return (
+				sealHeld(state, ctx, params.action, params) ??
+				concludeOrRetire(state, params.action, params, signal)
+			);
 		case "reopen":
 			return reopenQuest(state, params);
 		case "top":

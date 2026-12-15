@@ -56,22 +56,24 @@ impl Asked {
     }
 
     /// Each process that was started to ask this socket and still runs,
-    /// by its number: the process that started it, and what its
-    /// environment holds. One is known by the folder its environment
-    /// names, which no other process is told.
-    fn askers(&self) -> Vec<(u32, u32, String)> {
+    /// by its number: the process that started it, and which of a
+    /// session's names its environment sets. One is known by the
+    /// folder its environment names, which no other process is told.
+    /// The rest of what it carries is kept nowhere: an asker is this
+    /// program run again, so it carries what whoever runs these cases
+    /// does, and a case that fails would print that whole.
+    fn askers(&self) -> Vec<(u32, u32, Vec<&'static str>)> {
         let folder = self.folder.display().to_string();
         let processes = std::fs::read_dir("/proc").expect("the kernel lists its processes");
         let numbered = processes.flatten().filter_map(|entry| {
             let process: u32 = entry.file_name().to_str()?.parse().ok()?;
-            let environment = std::fs::read(entry.path().join("environ")).ok()?;
-            let environment = String::from_utf8_lossy(&environment).replace('\0', "\n");
+            let environment = read(&entry.path().join("environ"))?;
             let status = std::fs::read_to_string(entry.path().join("status")).ok()?;
             let started_by = status.lines().find_map(|line| line.strip_prefix("PPid:"))?;
             let started_by = started_by.trim().parse().ok()?;
             environment
                 .contains(&folder)
-                .then_some((process, started_by, environment))
+                .then(|| (process, started_by, marks(&environment)))
         });
         numbered.collect()
     }
@@ -83,10 +85,25 @@ impl Drop for Asked {
     }
 }
 
-/// Whether `environment` sets the name `mark`.
-fn carries(environment: &str, mark: &str) -> bool {
-    let set = format!("{mark}=");
-    environment.lines().any(|line| line.starts_with(&set))
+/// What the file `environ` of a process holds, a name to a line, or
+/// none where the kernel won't give it.
+fn read(environ: &Path) -> Option<String> {
+    let environment = std::fs::read(environ).ok()?;
+    Some(String::from_utf8_lossy(&environment).replace('\0', "\n"))
+}
+
+/// Each of a session's names that `environment` sets.
+fn marks(environment: &str) -> Vec<&'static str> {
+    let sets = |mark: &&str| {
+        let set = format!("{mark}=");
+        environment.lines().any(|line| line.starts_with(&set))
+    };
+    A_SESSION_S.into_iter().filter(sets).collect()
+}
+
+/// Whether `carried`, the names a process sets, holds `mark`.
+fn carries(carried: &[&str], mark: &str) -> bool {
+    carried.contains(&mark)
 }
 
 /// Whether the process `process` is one the kernel still holds.
@@ -115,7 +132,7 @@ fn his_own_press_carries_no_name_of_a_sessions_and_was_left_by_what_started_it()
     let askers = socket.askers();
     // What started it has ended, so the asker is all that is left.
     assert_eq!(askers.len(), 1, "who was started to ask: {askers:?}");
-    let (process, started_by, environment) = &askers[0];
+    let (process, started_by, carried) = &askers[0];
     assert_ne!(
         *process,
         asker.started_as(),
@@ -128,8 +145,8 @@ fn his_own_press_carries_no_name_of_a_sessions_and_was_left_by_what_started_it()
     );
     for mark in A_SESSION_S {
         assert!(
-            !carries(environment, mark),
-            "his own press carries {mark}: {environment}"
+            !carries(carried, mark),
+            "his own press carries {mark}: it sets {carried:?}"
         );
     }
     // What reads who asked reads the process the asker was left to
@@ -137,9 +154,11 @@ fn his_own_press_carries_no_name_of_a_sessions_and_was_left_by_what_started_it()
     // to one carrying a session's name, as a fence whose first
     // process a session started would, can stand in for no press
     // of his, and says so here rather than as a show refused in
-    // another crate's case.
-    let left_to = std::fs::read(format!("/proc/{started_by}/environ")).unwrap_or_default();
-    let left_to = String::from_utf8_lossy(&left_to).replace('\0', "\n");
+    // another crate's case. It reads that one process and none
+    // above it, where the reading itself goes on up: a host whose
+    // mark sits higher still is told only by the case it refuses.
+    let left_to = read(Path::new(&format!("/proc/{started_by}/environ")));
+    let left_to = marks(&left_to.unwrap_or_default());
     for mark in A_SESSION_S {
         assert!(
             !carries(&left_to, mark),
@@ -155,21 +174,21 @@ fn a_sessions_command_carries_the_name_itself() {
         let asker = socket.by(&Whose::ASessionS(mark));
         let askers = socket.askers();
         assert_eq!(askers.len(), 1, "who was started to ask: {askers:?}");
-        let (process, _, environment) = &askers[0];
+        let (process, _, carried) = &askers[0];
         assert_eq!(
             *process,
             asker.started_as(),
             "the asker isn't the process the case started"
         );
         assert!(
-            carries(environment, mark),
-            "a session's command carries no {mark}: {environment}"
+            carries(carried, mark),
+            "a session's command carries no {mark}: it sets {carried:?}"
         );
         // And no other of a session's names, which the program that
         // runs these cases carries where a session runs them.
         for other in A_SESSION_S.into_iter().filter(|other| *other != mark) {
             assert!(
-                !carries(environment, other),
+                !carries(carried, other),
                 "a session's command told to carry {mark} carries {other} too"
             );
         }

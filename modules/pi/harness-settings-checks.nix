@@ -150,31 +150,69 @@
   # `workplace` section, or a whole `config` where what it shows lies
   # outside one. The rows are read from the home's own config alone, so
   # a machine declaring them with its config home elsewhere is refused
-  # too.
+  # too, as is one declaring there the change host, the key's command or
+  # the node's word freeing a tree, which the harness reads from that file
+  # alone as well.
   pi-harness-hides-only-rows-it-reads =
     let
       hidden = import ./harness-hidden.nix { inherit lib; };
       cases = lib.importJSON ../../harness/tests/lib/internal/workplace/hidden-cases.json;
       declared = case: case.config or { sections = { inherit (case) workplace; }; };
       parted = lib.filter (case: hidden.shaped (declared case) != (case.built or case.read)) cases;
-      declaringWith =
-        more: workplace:
+      sectionsWith =
+        more: sections:
         account (
           workstation.extendModules {
             modules = [
-              { home-manager.users.someone.jitsusama.pi.harness.settings.sections = { inherit workplace; }; }
+              { home-manager.users.someone.jitsusama.pi.harness.settings = { inherit sections; }; }
               { home-manager.users.someone = more; }
             ];
           }
         );
+      declaringWith = more: workplace: sectionsWith more { inherit workplace; };
       declaring = declaringWith { };
       elsewhere = map (check: check.message) (
         refused (
-          declaringWith { xdg.configHome = "/srv/kestrel"; } {
+          declaringWith moved {
             hidden = [ { home = ".local/state/tideline/"; } ];
           }
         )
       );
+      # The change host and the key's command are read from the home's own
+      # config alone as well, so each is held to the same home.
+      keyed = {
+        changeHost = "changes.shoal.example";
+        tokenCommand = [
+          "skiff"
+          "print-key"
+        ];
+      };
+      moved = {
+        xdg.configHome = "/srv/kestrel";
+      };
+      keyedElsewhere = map (check: check.message) (refused (declaringWith moved keyed));
+      # Each setting read so, declared alone with the config home moved,
+      # by the one name its refusal says: a null among them, which the
+      # home's own config would take as the setting turned off.
+      alone = {
+        "sections.workplace.changeHost" = {
+          workplace.changeHost = keyed.changeHost;
+        };
+        "sections.workplace.tokenCommand" = {
+          workplace.tokenCommand = null;
+        };
+        "sections.work.nodeWordFrees" = {
+          work.nodeWordFrees = true;
+        };
+      };
+      unsaidAlone = lib.filter (
+        name:
+        let
+          said = map (check: check.message) (refused (sectionsWith moved alone.${name}));
+        in
+        builtins.length said != 1
+        || !lib.hasInfix "declares ${name}, which the harness reads" (lib.head said)
+      ) (lib.attrNames alone);
       refused = home: lib.filter (check: !check.assertion) home.assertions;
       # Each way the settings fail the shape, and the mend said for it.
       mends = [
@@ -260,7 +298,7 @@
       }. Mend `unshaped` in modules/pi/harness-hidden.nix.";
 
     holds "pi-harness-hides-only-rows-it-reads"
-      "A machine declaring a hidden place out of shape builds (${toString (builtins.length said)} refusals, wanted one naming the shape), or one naming its list under a slipped key isn't told that slip's mend (${toString (builtins.length slipSaid)} refusals, wanted one ending by it), or one declaring its places with its config home elsewhere does (${toString (builtins.length elsewhere)}, wanted one naming xdg.configHome), or one declaring its places in shape, or none, is refused. Mend the two assertions in modules/pi/harness-settings.nix, whose first ends by hidden.mend of the settings."
+      "A machine declaring a hidden place out of shape builds (${toString (builtins.length said)} refusals, wanted one naming the shape), or one naming its list under a slipped key isn't told that slip's mend (${toString (builtins.length slipSaid)} refusals, wanted one ending by it), or one declaring its places with its config home elsewhere does (${toString (builtins.length elsewhere)}, wanted one naming xdg.configHome), or its refusal doesn't name the setting and what goes unhidden, or one declaring its change host and its key's command there does, or isn't told what each would do without (${toString (builtins.length keyedElsewhere)} refusals, wanted one naming both), or one declaring one such setting alone there isn't refused by that setting's name (${lib.concatStringsSep ", " unsaidAlone}), or one declaring its places in shape, those settings at its own config home, an empty list of places or another setting with its config home elsewhere, or none, is refused. Mend the two assertions in modules/pi/harness-settings.nix, whose first ends by hidden.mend of the settings."
       (
         builtins.length said == 1
         && lib.hasInfix "a list of at most 16 rows" (lib.head said)
@@ -269,7 +307,20 @@
         && lib.hasSuffix "Name the list hidden, spelt so, in sections.workplace." (lib.head slipSaid)
         && builtins.length elsewhere == 1
         && lib.hasInfix "xdg.configHome is /srv/kestrel" (lib.head elsewhere)
-        && refused (declaringWith { xdg.configHome = "/srv/kestrel"; } { ownMachine = "tern"; }) == [ ]
+        && lib.hasInfix "declares sections.workplace.hidden, which the harness reads" (lib.head elsewhere)
+        && lib.hasInfix "left it: none of these places would be hidden. Leave" (lib.head elsewhere)
+        && builtins.length keyedElsewhere == 1
+        && lib.hasInfix "declares sections.workplace.changeHost, sections.workplace.tokenCommand, which" (
+          lib.head keyedElsewhere
+        )
+        && lib.hasInfix "left it: no fence token would be minted for this change host; no host would resolve its key by this command. Leave" (
+          lib.head keyedElsewhere
+        )
+        && unsaidAlone == [ ]
+        && refused (declaring keyed) == [ ]
+        && refused (sectionsWith { } { work.nodeWordFrees = true; }) == [ ]
+        && refused (declaringWith moved { hidden = [ ]; }) == [ ]
+        && refused (declaringWith moved { ownMachine = "tern"; }) == [ ]
         &&
           refused (declaring {
             hidden = [ { home = ".local/state/tideline/"; } ];

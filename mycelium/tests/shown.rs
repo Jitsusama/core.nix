@@ -1,5 +1,5 @@
-//! `mycelium shown`: the sessions rooms told this machine's node of
-//! that live on rooms beside them, asked of the node by a word of
+//! `mycelium shown`: the sessions workers told this machine's node of
+//! that live on workers beside them, asked of the node by a word of
 //! their own and printed as the node answers.
 
 use std::io::{BufRead, BufReader, Write};

@@ -242,6 +242,7 @@ fn a_refresh_merged_gives_each_repository_its_changes_and_github_a_source() {
         changes,
         unread,
         through: BTreeMap::new(),
+        unread_since: BTreeMap::new(),
     };
     let mut record = record_of(&["github:Jitsusama/core.nix", "local:~/scratch"]);
     merge(&mut record, &seen);
@@ -287,6 +288,7 @@ fn what_a_refresh_kept_is_merged_from_its_file_and_no_file_adds_nothing() {
         changes,
         unread,
         through: BTreeMap::new(),
+        unread_since: BTreeMap::new(),
     };
     let kept = Kept::new("kept");
     let file = kept.file();
@@ -356,6 +358,7 @@ fn what_a_refresh_saw_reads_back_as_it_was_written() {
         changes,
         unread,
         through: BTreeMap::from([("github:Jitsusama/core.nix".to_owned(), Through::Gh)]),
+        unread_since: BTreeMap::new(),
     };
     let written = serde_json::to_string(&seen).expect("it writes");
     let back: Seen = serde_json::from_str(&written).expect("it reads back");

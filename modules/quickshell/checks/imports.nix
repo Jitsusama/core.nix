@@ -325,6 +325,7 @@
   "launcher/MyceliumPlaces.qml" = [
     "Fuzzy.js"
     "launcher/Mycelium.js"
+    "launcher/Pressed.js"
     "launcher/ReadyRows.js"
     "launcher/StartsStopped.js"
   ];
@@ -402,6 +403,7 @@
     "launcher/KeysSaid.js"
     "launcher/Pacing.js"
   ];
+  "launcher/Pressed.js" = [ "launcher/Sprouting.js" ];
   "launcher/Program.js" = [
     "FileFacts.js"
     "launcher/Numbers.js"

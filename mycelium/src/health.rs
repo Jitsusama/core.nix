@@ -213,7 +213,7 @@ fn whole(read: &Read<'_>, mut links: Vec<Value>, summed: &Tally) -> Value {
 
 /// The line `read` makes of what its node alone answered, where the
 /// store that keeps each link's history is not the reader's to read,
-/// as it isn't a session's on a room, whose account is another than
+/// as it isn't a session's on a worker, whose account is another than
 /// its node's. It says `"kept": false` and each link only as the node
 /// holds its machine: `up`, `stopped` with since when and on whose
 /// word, or `down`, which is one out of reach or one refused, since
