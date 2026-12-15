@@ -8,8 +8,9 @@
 //!
 //! One bid at another of the person's machines is kept as a link's end
 //! hands it over ([`heard`]), with the person and the instant that
-//! machine's node wrote; and each the node keeps is handed to its
-//! links to tell the machines they reach ([`kept_beside`]).
+//! machine's node wrote, and is told to no machine; and each bid here
+//! is handed to the node's links to tell the machines they reach
+//! ([`kept_beside`]).
 
 mod heard;
 mod kept;
@@ -58,10 +59,10 @@ const BID: Asks = Asks {
 };
 
 /// The biddings `realm`'s node keeps, in its own file beside
-/// `carries`, with every one that stands handed to `links`, the
-/// links the node keeps in its own process, as it starts and each
-/// time one is kept: so each link tells the other end what the
-/// person bid here.
+/// `carries`, with every one bid here that stands handed to `links`,
+/// the links the node keeps in its own process, as it starts and each
+/// time those change: so each link tells the other end what the
+/// person bid here, and nothing another machine told.
 pub(super) fn kept_beside(carries: &Path, realm: &str, links: &link::Asks) -> Arc<Biddings> {
     let (links, now) = (links.clone(), jiff::Timestamp::now());
     let kept = Biddings::beside(carries, realm);
