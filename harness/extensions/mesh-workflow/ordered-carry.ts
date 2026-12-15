@@ -173,6 +173,27 @@ function opening(words: string): string {
 	return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/**
+ * The end of each wait a carry to `to` stops, as its session reads it
+ * where it lands; one with no id has nowhere to be said under.
+ */
+export function stoppedEnds(
+	waits: readonly StoppingJob[],
+	to: string,
+): readonly LeftEnd[] {
+	return waits.flatMap(({ id, label }) =>
+		id === undefined
+			? []
+			: [
+					{
+						jobId: id,
+						label,
+						text: `The carry to ${to} stopped \`${label}\`, a background command that only waited: it did not come with the session and ended with no result. Start it again here if this session still waits on what it watched; a file, a unit or a process of the machine it left is only there.`,
+					},
+				],
+	);
+}
+
 /** A background job running as a carried session closes. */
 export interface StoppingJob {
 	/** The job's id as the job list names it, where its end can be left. */
@@ -572,14 +593,13 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		} else return refuse(taken, ordered, `${lagged}; ${NOTHING_FOLLOWS}`);
 		// A fleet or a round is carried with it, not stopped, and one known
 		// only by a label cut short can't be told a wait, so neither is named.
-		const stopping = (host.stopping?.() ?? [])
-			.filter(
-				(job) =>
-					job.waits === true ||
-					(job.waits === undefined && wholeWait(job.label)),
-			)
-			.map((job) => job.label);
+		const waits = (host.stopping?.() ?? []).filter(
+			(job) =>
+				job.waits === true || (job.waits === undefined && wholeWait(job.label)),
+		);
+		const stopping = waits.map((job) => job.label);
 		let noted: readonly string[] = [];
+		let unleave: (() => void) | undefined;
 		try {
 			if (stopping.length > 0) {
 				await host.note?.(
@@ -590,12 +610,15 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 				);
 				noted = stopping;
 			}
+			// With no wait to stop, a result not yet said is still left.
+			unleave = host.leave?.(stoppedEnds(waits, ordered.to));
 			// A refusal is of one order, so it is dated at that order; a
 			// done file says the session left, which is so for any carry
 			// its node began before it was written, so it is dated then,
 			// and at its order only where the clock stands before that.
 			await host.carry(ordered, putEnd(ordered));
 		} catch (error) {
+			unleave?.();
 			if (noted.length > 0) await unsay(ordered, noted);
 			// A carry says why as a sentence; the refusal ends it with its own stop.
 			const why = messageOf(error).replace(/\.$/, "");

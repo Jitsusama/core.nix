@@ -38,12 +38,15 @@ export function waitsToSay(waits: readonly JobWait[]): readonly JobWait[] {
  */
 export function waitsSaid(value: unknown): { waits?: readonly JobWait[] } {
 	if (!Array.isArray(value)) return {};
-	const waits = value.filter(isJobWait).map(({ job, label, since, until }) => ({
-		job,
-		label: oneLine(label),
-		...(readsAsTime(since) ? { since } : {}),
-		...(readsAsTime(until) ? { until } : {}),
-	}));
+	const waits = value
+		.filter(isJobWait)
+		.map(({ job, label, since, until, laidAgain }) => ({
+			job,
+			label: oneLine(label),
+			...(readsAsTime(since) ? { since } : {}),
+			...(readsAsTime(until) ? { until } : {}),
+			...(laidAgain === true ? { laidAgain } : {}),
+		}));
 	return waits.length > 0 ? { waits } : {};
 }
 

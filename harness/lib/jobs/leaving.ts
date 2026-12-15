@@ -27,6 +27,7 @@
  */
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
+import { isRecord } from "../internal/record.ts";
 
 /** The end of one job a carry's close stops, as its session reads it. */
 export interface LeftEnd {
@@ -48,6 +49,16 @@ interface LeaveAsk {
 	back?: () => void;
 }
 
+/** Whether a value is one job's end, as this version says one. */
+function isLeftEnd(value: unknown): value is LeftEnd {
+	return (
+		isRecord(value) &&
+		typeof value.jobId === "string" &&
+		typeof value.label === "string" &&
+		typeof value.text === "string"
+	);
+}
+
 /**
  * Ask on `bus` that `session`'s log holds `ends` and each result not
  * yet said, for its start on another machine to say. Returns how to
@@ -61,8 +72,7 @@ export function leaveEnds(
 ): (() => void) | undefined {
 	const ask: LeaveAsk = { session, ends };
 	bus.emit(JOBS_LEAVE, ask);
-	// Not yet read: the case that asks for it comes first.
-	return undefined;
+	return typeof ask.back === "function" ? ask.back : undefined;
 }
 
 /**
@@ -76,7 +86,11 @@ export function answerLeaveEnds(
 		ends: readonly LeftEnd[],
 	) => (() => void) | undefined,
 ): () => void {
-	// Not yet answered: the case that asks for it comes first.
-	void write;
-	return bus.on(JOBS_LEAVE, () => {});
+	return bus.on(JOBS_LEAVE, (data) => {
+		if (!isRecord(data) || typeof data.session !== "string") return;
+		if (!Array.isArray(data.ends) || !data.ends.every(isLeftEnd)) return;
+		if (data.back !== undefined) return;
+		const back = write(data.session, data.ends);
+		if (back) data.back = back;
+	});
 }

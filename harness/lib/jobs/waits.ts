@@ -49,12 +49,16 @@ const JOBS_WAITS_ASK = "jobs:waits-ask:v1";
 /** Whether a value is a job wait, as this version says one. */
 export function isJobWait(value: unknown): value is JobWait {
 	if (typeof value !== "object" || value === null) return false;
-	const { job, label, since, until } = value as Record<string, unknown>;
+	const { job, label, since, until, laidAgain } = value as Record<
+		string,
+		unknown
+	>;
 	return (
 		typeof job === "string" &&
 		typeof label === "string" &&
 		(since === undefined || typeof since === "string") &&
-		(until === undefined || typeof until === "string")
+		(until === undefined || typeof until === "string") &&
+		(laidAgain === undefined || laidAgain === true)
 	);
 }
 
