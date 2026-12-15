@@ -2055,7 +2055,10 @@ A change found while hearing the other end is said at the next look:
   a worker given the quest. A file an older build laid is given the
   same where it stands, as a link first says its quest: its mode alone
   changes, so no byte is written, the time of its last write stands
-  and nothing crosses for it, and the log says on how many.
+  and nothing crosses for it, and the log says on how many, and how
+  many that lack it were left as they were and why: a file with a
+  second name, or one this account could not open or change. A walk
+  that ends before its last file says so, with what it gave.
   Each file is written under a hidden name beside it, flushed to its
   disk and then renamed into place. Where its mode can't be set, or
   its write, flush or rename fails, the hidden file is removed, tried
