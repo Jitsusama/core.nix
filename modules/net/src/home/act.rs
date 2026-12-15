@@ -255,42 +255,89 @@ fn found<'a>(
         .ok_or_else(|| ("no-device", format!("net knows no {kind} {id}")))
 }
 
-/// Turns the TV on with its wake, or to standby with its power key, which
-/// turns it either way, so it's pressed only while the TV says it's on: one
-/// in standby already is left as it is. Whether anything was sent.
+/// Sets the TV's power to `to` by the line `home devices NAME power` runs,
+/// which asks the TV now before its power key, which turns it either way,
+/// is pressed. Whether anything was sent. A word no row offers is refused
+/// before anything runs.
 fn powered(television: &Device, to: &str) -> Result<bool, Refusal> {
-    let on = television
-        .television
-        .as_ref()
-        .is_some_and(|said| said.answering && said.power.as_deref() == Some("on"));
-    match to {
-        "on" => ran(&["devices", &television.id, "wake"]).map(|()| true),
-        "standby" if on => ran(&["devices", &television.id, "press", "power"]).map(|()| true),
-        "standby" => Ok(false),
-        _ => Err((
+    if !POWER.contains(&to) {
+        return Err((
             "bad-ask",
             format!("a TV's power is {}, not {to}", POWER.join(" or ")),
-        )),
+        ));
     }
+    match power_line(television, to) {
+        Some(words) => sent(&ran_answering(&words)?),
+        None => Ok(false),
+    }
+}
+
+/// The line a row's power set to `to` runs, or none where the act before
+/// it left the TV in standby and `to` is standby: the TV may still say
+/// it's on for a moment as it goes, and a second press would turn it
+/// back on.
+fn power_line<'a>(television: &'a Device, to: &'a str) -> Option<[&'a str; 4]> {
+    let left = television
+        .television
+        .as_ref()
+        .is_some_and(|said| said.power.as_deref() == Some("standby"));
+    (!(left && to == "standby")).then_some(["devices", &television.id, "power", to])
+}
+
+/// Whether the power line's `net.powered/1` says it sent the TV anything.
+fn sent(answer: &str) -> Result<bool, Refusal> {
+    serde_json::from_str::<Value>(answer)
+        .ok()
+        .filter(|said| said["schema"] == "net.powered/1")
+        .and_then(|said| said["sent"].as_bool())
+        .ok_or_else(|| {
+            (
+                "failed",
+                "net couldn't read what its power line said".to_owned(),
+            )
+        })
 }
 
 /// Runs `home` with `words`, as typed at a terminal but with no terminal,
 /// answering what it said of its failure where it failed.
 fn ran(words: &[&str]) -> Result<(), Refusal> {
+    ran_as(words, false).map(drop)
+}
+
+/// Runs `home` with `words` as `ran` does, but answering under `--json`,
+/// and answers what it wrote.
+fn ran_answering(words: &[&str]) -> Result<String, Refusal> {
+    ran_as(words, true)
+}
+
+/// Runs `home` with `words`, under `--json` where `json` is set, answering
+/// what it wrote, or what it said of its failure where it failed.
+fn ran_as(words: &[&str], json: bool) -> Result<String, Refusal> {
     let mut refused = None;
+    let flag = json.then_some("--json");
     let ending = terminal_kit::run(
         &super::help(),
         env!("CARGO_PKG_VERSION"),
         &Environment::of([false; 3], &[]),
-        words.iter().map(|word| (*word).to_owned()).collect(),
+        words
+            .iter()
+            .copied()
+            .chain(flag)
+            .map(str::to_owned)
+            .collect(),
         |context| {
             crate::run_home_untold(context, words)
                 .inspect_err(|failure| refused = Some(why(failure)))
         },
     );
     if ending.exit == Exit::Done {
-        return Ok(());
+        return Ok(ending.stdout);
     }
+    // The row and the act's journal line keep only what failed and why;
+    // the kit's whole text has the line to try too, as a wake or the
+    // removal of what a TV allowed that can't be opened, so it goes to
+    // the daemon's stderr, which is its journal.
+    eprint!("{}", ending.stderr);
     // A refusal the kit made itself, before the body ran, is said by its
     // own first line.
     Err(refused.unwrap_or_else(|| {
