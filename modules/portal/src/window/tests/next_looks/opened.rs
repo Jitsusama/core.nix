@@ -15,6 +15,19 @@ fn told(opened: &Opened) -> usize {
     opened.lowered.try_iter().count()
 }
 
+/// A window on a desk come to the mirror's cell by the next-cell
+/// key, its session pointing him at the plan's page, and when.
+fn come_for_the_plan() -> (Opened, Instant) {
+    let (mut opened, at) = on_a_desk();
+    let seen = json!([{"value": "seen"}]);
+    opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
+    opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+    opened.until("at MIRROR");
+    let its_look = looks_at_the_plan(&[("session:s2", &seen)]);
+    opened.window.hear(its_look).expect("it hears");
+    (opened, at + Duration::from_secs(60))
+}
+
 // Return on a look's row tells its session at each opening and
 // keeps no word of it, so a look wanted seen once more by the
 // same name is one he has yet to see: the walk in kitty came to
@@ -52,13 +65,7 @@ fn a_look_return_told_and_wanted_seen_again_is_said_as_he_comes_and_told_by_the_
 // nothing, and the pair pressed again tells it once it has opened.
 #[test]
 fn g_x_that_opened_nothing_tells_nobody_and_pressed_again_tells_once_it_opens() {
-    let (mut opened, mut at) = on_a_desk();
-    let seen = json!([{"value": "seen"}]);
-    opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
-    opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
-    opened.until("at MIRROR");
-    let its_look = looks_at_the_plan(&[("session:s2", &seen)]);
-    opened.window.hear(its_look).expect("it hears");
+    let (mut opened, mut at) = come_for_the_plan();
     for (went, wanted, why) in [
         (Err("no browser".to_owned()), 0, "told of a page unopened"),
         (Ok(()), 1, "the pair pressed again didn't tell it, once"),
@@ -70,6 +77,38 @@ fn g_x_that_opened_nothing_tells_nobody_and_pressed_again_tells_once_it_opens() 
         opened.window.hear(ended).expect("it hears");
         assert_eq!(told(&opened), wanted, "{why}");
     }
+}
+
+// The pair that could hand nothing over keeps no word that its
+// session is told: once something here opens the page, it tells.
+#[test]
+fn g_x_that_only_said_where_a_look_is_tells_it_once_something_here_opens_it() {
+    let (mut opened, at) = come_for_the_plan();
+    opened.window.opener = None;
+    pair(&mut opened, at);
+    assert_eq!(opened_for_him(&opened), [""; 0], "a page was handed to no opener");
+    opened.window.opener = Some("opens-it");
+    pair(&mut opened, at + Duration::from_secs(60));
+    let ended = page_ended(PLAN, Ok(()), None, None);
+    opened.window.hear(ended).expect("it hears");
+    assert_eq!(told(&opened), 1, "the pair that opened it told nobody");
+}
+
+// A page that opened with nothing left to tell its session told
+// nobody, so the pair pressed again tells it yet.
+#[test]
+fn g_x_whose_page_opened_with_nobody_to_tell_tells_it_when_pressed_again() {
+    let (mut opened, at) = come_for_the_plan();
+    let (gone, _) = mpsc::channel();
+    opened.window.lowers = gone;
+    pair(&mut opened, at);
+    let ended = || page_ended(PLAN, Ok(()), None, None);
+    opened.window.hear(ended()).expect("it hears");
+    let (lowers, lowered) = mpsc::channel();
+    opened.window.lowers = lowers;
+    pair(&mut opened, at + Duration::from_secs(60));
+    opened.window.hear(ended()).expect("it hears");
+    assert_eq!(lowered.try_iter().count(), 1, "the pair pressed again told nobody");
 }
 
 // One that wants words of his is answered in its cell, and `dd`
