@@ -17,7 +17,8 @@
 //! its notes are kept, for Machines to fold under the mark. Every
 //! figure is priced by a table and read from no bill, so each is said
 //! as about, and one under half a cent is not said, as spend-watch
-//! says its own.
+//! says its own, but for a running machine's rate, which says the
+//! unread mark (`Rented::unsaid`).
 
 use ready_rows::money::{dollars, maybe_about};
 use serde_json::Value;

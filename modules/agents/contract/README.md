@@ -1069,7 +1069,8 @@ new watch's first pass or hold writes it again.
 AI Spend's own day holds none of rent: spend-watch sums rent beside the
 bill, and it joins no budget.
 Every amount is said as about, to the cent under ten dollars, and one
-under half a cent is not said.
+under half a cent is not said, but for the rate of a machine rent
+lists as running, which says "…" (below).
 
 A machine is matched to rent by its name, letter for letter, which is
 the cloud's name for it. Three things are known wrong in every figure
@@ -1079,7 +1080,8 @@ machine saves cash only above what the region has committed to, and
 never its disks' part, so Idle's sum is more than a stop would save.
 Two more follow from reading a sample: a machine made since the last
 one says no rate until the next, up to an hour where the sampler is
-late, and one stopped since says "…" until then (above); and a
+late, and one the node says is stopped since says "…" until then
+(above), where one it only calls out of reach says its old rate; and a
 running machine whose shape the table
 doesn't price is said at its disks' rate alone, as a floor where
 spend-watch marks it and bare where an older build wrote the
