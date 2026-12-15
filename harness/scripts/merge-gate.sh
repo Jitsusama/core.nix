@@ -25,7 +25,9 @@
 # test file the merge would take out of main is refused, unless a commit of the
 # head owns up to it: on 15 December a case turned to it.skip and a test
 # file deleted whole each passed every gate, since a run that still
-# passes says nothing of a check that stopped running. Then it hands
+# passes says nothing of a check that stopped running. Beside the counts
+# main's copy of one more rule holds the type check's settings, which a
+# head could loosen and so pass the check it loosened. Then it hands
 # the commit to lent-check-gate.sh beside it, which runs the type check,
 # knip, changed tests and load check at that commit, and that to
 # host-gate.sh, which runs the whole of test:host for anything pi hosts
@@ -94,7 +96,10 @@ rules=(
   "$code/linters-stay-on.test.ts $code/suppressions-waiting.txt counted"
   "$code/tests-stay-on.test.ts $code/skips-waiting.txt counted"
 )
-counts=()
+# The rules that hold what is set rather than a count, so have no list:
+# main's copy of each judges the merged tree all the same.
+settled=("$code/the-type-check-stays-strict.test.ts")
+counts=("${settled[@]}")
 for each in "${rules[@]}"; do
   read -r rule _ <<< "$each"
   counts+=("$rule")

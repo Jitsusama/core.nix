@@ -25,6 +25,11 @@ package's files for them as code-health does. They judge the tree the
 merge would make, so a line main took off since a branch was cut stays
 off.
 
+`the-type-check-stays-strict.test.ts` has no list, since nothing waits:
+it writes down the settings `pnpm typecheck` runs with, and the gate
+runs main's copy of it beside the three, so a change that loosens one
+is refused by a rule it can't have changed.
+
 `package-files.test.ts` holds that list to what git keeps of the package
 whether it is a repository's top or a folder of one, and the package's
 ignore file to keeping its own `result` and `target` folders where the

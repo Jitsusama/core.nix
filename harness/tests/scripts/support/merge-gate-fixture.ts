@@ -32,6 +32,7 @@ export const COUNT_RULES = [
 	"every-long-file-says-why.test.ts",
 	"linters-stay-on.test.ts",
 	"tests-stay-on.test.ts",
+	"the-type-check-stays-strict.test.ts",
 	"package-files.ts",
 ];
 /** The long-file rule's list on main: nothing waits. */

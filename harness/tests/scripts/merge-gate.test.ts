@@ -2678,6 +2678,7 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 					'{\n\t"compilerOptions"',
 					'{\n\t"extends": "./loose.json",\n\t"compilerOptions"',
 				),
+				"loose.json": '{ "compilerOptions": {} }\n',
 			},
 			"extends",
 		],
@@ -2719,9 +2720,12 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		for (const rule of COUNT_RULES.filter((file) =>
 			file.endsWith(".test.ts"),
 		)) {
-			expect(script, `the gate's rules should name ${rule}`).toContain(
-				`"$code/${rule} `,
-			);
+			// With its list after it, or alone where it has none.
+			const named = [`"$code/${rule} `, `"$code/${rule}"`];
+			expect(
+				named.some((name) => script.includes(name)),
+				`the gate's rules should name ${rule}`,
+			).toBe(true);
 		}
 	});
 
@@ -2737,6 +2741,8 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		)) {
 			const text = readFileSync(join(ROOT, CODE_RULES, rule), "utf8");
 			const own = /timeout: ([\d_]+)/.exec(text)?.[1]?.replaceAll("_", "");
+			// A rule that sets no limit of its own takes the gate's.
+			if (own === undefined) continue;
 			expect(
 				Number(own),
 				`${rule}'s own limit should be at least the gate's ${gates} ms`,

@@ -251,6 +251,12 @@ shrink-only list beside it. Main's copy of each rule runs over the whole
 tree a merge of the head with main would make, under a config the gate
 writes, and a merged list holding a line or a count main's doesn't is
 refused, so a head can neither loosen a rule nor list its own new entry.
+Beside them main's copy of a rule with no list holds the type check's
+settings (`tests/package/code/the-type-check-stays-strict.test.ts`):
+a head can turn a further flag on, and can't turn one off, take files
+out of what is checked, hand the settings to another file or have
+`pnpm typecheck` run something else. A setting held there changes in
+two changes, the rule first.
 A test file that merge would take out of main is refused too, unless a
 commit of the head owns up to it by a line of its message, `Test-Gone:`
 and the file's path from the package's top, which the gate then says in
