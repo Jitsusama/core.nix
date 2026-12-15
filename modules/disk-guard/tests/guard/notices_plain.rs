@@ -17,6 +17,7 @@ fn frozen(name: &str) -> Frozen {
         name: name.to_owned(),
         path: PathBuf::from("/"),
         at: 2.0,
+        unrecorded: false,
     }
 }
 

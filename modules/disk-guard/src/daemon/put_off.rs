@@ -165,7 +165,7 @@ pub(super) fn forget(memory: &mut Memory, still: &[Frozen]) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::Watched;
     use super::super::runaways::thaw;
     use super::{Silences, Turn, forget, turn_for};
@@ -176,7 +176,7 @@ mod tests {
     use std::collections::BTreeMap;
     use std::path::{Path, PathBuf};
 
-    const UNIT: &str = "disk-guard-freeze-900.scope";
+    pub(in crate::daemon) const UNIT: &str = "disk-guard-freeze-900.scope";
 
     /// Two writers owed longer than `UNIT`, still to be asked.
     const LONGER: [&str; 2] = [
@@ -184,7 +184,7 @@ mod tests {
         "disk-guard-freeze-1100.scope",
     ];
 
-    fn at(monotonic: f64) -> Tick {
+    pub(in crate::daemon) fn at(monotonic: f64) -> Tick {
         Tick {
             wall: 0.0,
             monotonic,
@@ -219,6 +219,7 @@ mod tests {
             name: "writer".to_owned(),
             path: PathBuf::from("/home"),
             at: 0.0,
+            unrecorded: false,
         }
     }
 
@@ -376,7 +377,7 @@ mod tests {
 
     /// A service manager that thaws the writer 900 and never answers for
     /// any other.
-    struct HalfAway;
+    pub(in crate::daemon) struct HalfAway;
 
     impl crate::freeze::Freeze for HalfAway {
         fn freeze(&mut self, _: &str, _: &[u32], _: &str) -> Result<(), String> {
@@ -510,7 +511,8 @@ mod tests {
         let mut journal = Journal::new(Path::new("/nonexistent/disk-guard/journal"), 0);
         let watched: BTreeMap<u64, Watched> = BTreeMap::new();
         let tick = at(seconds);
-        thaw(freeze, &watched, memory, &mut journal, &tick);
+        let by = (Path::new("/nonexistent/proc"), &watched);
+        thaw(freeze, by, memory, &mut journal, &tick);
     }
 
     #[test]
