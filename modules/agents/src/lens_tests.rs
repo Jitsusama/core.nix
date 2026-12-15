@@ -420,3 +420,62 @@ fn the_holds_are_asked_for_by_the_heaviest_and_a_cells_page_alone() {
         assert!(asks(place), "{place} shows a hold, and didn't ask for them");
     }
 }
+
+#[test]
+fn a_budgets_cells_are_listed_as_the_contract_writes_them() {
+    contract::holds("lens/budget/proxy", &[]);
+}
+
+// Draws On It: the cells spend-watch says draw on a budget, by each
+// session's whole id, costliest first as the lens of the costliest is.
+#[test]
+fn a_budget_lists_the_living_cells_that_draw_on_it_and_no_other() {
+    let keys = |inputs: &crate::inputs::Inputs, place: &str| -> Vec<String> {
+        let made = contract::made_of(inputs, place, &[]);
+        let mut rows: Vec<(i64, String)> = made
+            .values()
+            .filter(|record| record["row"]["kind"] == "cell")
+            .filter_map(|record| {
+                let key = record["key"].as_str()?.rsplit_once(':')?.1.to_owned();
+                Some((record["row"]["order"].as_i64()?, key))
+            })
+            .collect();
+        rows.sort();
+        rows.into_iter().map(|(_, key)| key).collect()
+    };
+    let inputs = contract::inputs();
+    assert_eq!(
+        keys(&inputs, "lens/budget/proxy"),
+        ["TIDE01", "REEF01"],
+        "those that draw on it, the one that spent the most today first"
+    );
+    assert_eq!(
+        keys(&inputs, "lens/budget/plan"),
+        Vec::<String>::new(),
+        "a budget no cell draws on lists none"
+    );
+    let ended = contract::inputs_but(|realm| {
+        realm["budgets"]["sessions"]["s-oldc01"] = json!("proxy");
+    });
+    assert_eq!(
+        keys(&ended, "lens/budget/proxy"),
+        ["TIDE01", "REEF01"],
+        "one that ended is in no budget's list, as it is in no machine's"
+    );
+    let mut unread = contract::inputs();
+    for unsaid in [None, Some(json!({"v": 1, "budgets": []}))] {
+        unread.budgets = unsaid;
+        assert!(
+            contract::made_of(&unread, "lens/budget/proxy", &[]).is_empty(),
+            "with no book of who draws on what there is no such place, never an empty list"
+        );
+    }
+    let mut shared = contract::inputs();
+    shared.sharing = true;
+    let listed = contract::made_of(&shared, "lens/budget/proxy", &[]);
+    let said: String = listed.values().map(Value::to_string).collect();
+    assert!(
+        listed.len() == 3 && !said.contains('$'),
+        "shared, the same cells under its head and no amount: {said}"
+    );
+}
