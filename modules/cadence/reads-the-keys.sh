@@ -16,7 +16,9 @@
 # side reads it from.
 # It takes cadence's unbilled.rs, unresolved.rs and watch/budgets.rs, then
 # spend-watch's collection.rs, detect/billing.rs, standing.rs, status.rs,
-# config.rs and daemon.rs, then cadence's main.rs.
+# config.rs and daemon.rs, then cadence's main.rs, then cadence's
+# listed.rs and spend-watch's rent_kept.rs, for the rent the measure of
+# the machines' list reads.
 # reads-the-keys-catches.sh shows it fails each rename it guards.
 set -euo pipefail
 
@@ -30,6 +32,8 @@ status=$7
 config=$8
 daemon=$9
 cadence=${10}
+listed=${11}
+rent=${12}
 
 line() {
   grep -qxF -- "$2" "$1" || {
@@ -122,7 +126,7 @@ line "$daemon" '    writer.write(&config.runtime()?, &shown, &collection, Some(&
 derived "$standing" Standing
 derived "$standing" Budget
 derived "$standing" Allowance
-for file in "$collection" "$detect" "$standing" "$status" "$config" "$daemon"; do
+for file in "$collection" "$detect" "$standing" "$status" "$config" "$daemon" "$rent"; do
   if grep -Eq \
     '^[[:space:]]*impl(<[^>]*>)?[[:space:]]+([[:alnum:]_:]*::)?Serialize[[:space:]]+for ' \
     "$file"; then
@@ -168,3 +172,36 @@ line "$budgets" '                        standing: text(&allowance["standing"]),
 within "$standing" Allowance '    pub resets: Option<String>,' \
   '#[serde(skip_serializing_if = "Option::is_none")];'
 line "$budgets" '                        resets: allowance["resets"].as_str().map(Into::into),'
+
+# The rent the measure of the machines' list reads from the collection:
+# the collection's key for it and for a hold, the finding a hold writes,
+# and the three fields of spend-watch's Rent the measure judges by, when
+# a list was last seen, whether rent is unread, and the hours rent that
+# is read always says. One renamed would read as no rent kept, as rent
+# unread, or as a hold that is a pass, and the measure as unmade,
+# unjudged or judged falsely, for as long as nobody looked.
+derived "$collection" Collection
+within "$collection" Collection '' '#[serde(rename_all = "camelCase")];'
+within "$collection" Collection '    pub rent: Option<crate::rent_kept::Rent>,' \
+  '#[serde(skip_serializing_if = "Option::is_none")];'
+line "$listed" '    let rent = read.get("rent")?.as_object()?;'
+derived "$rent" Rent
+within "$rent" Rent '' '#[serde(rename_all = "camelCase")];'
+within "$rent" Rent '    pub unread: bool,' \
+  '#[serde(skip_serializing_if = "std::ops::Not::not")];'
+line "$listed" '    rent.get("unread").and_then(Value::as_bool) != Some(true)'
+within "$rent" Rent '    pub seen: String,'
+line "$listed" '    let seen = rent.get("seen").and_then(Value::as_str);'
+within "$rent" Rent '    pub hours: Vec<f64>,'
+line "$listed" '    let hours = rent.get("hours").and_then(Value::as_array);'
+within "$collection" Collection '    pub hold: bool,' \
+  '#[serde(skip_serializing_if = "std::ops::Not::not")];'
+line "$listed" '    read.get("hold").and_then(Value::as_bool) == Some(true)'
+within "$collection" Collection '    pub findings: Vec<Line>,'
+line "$listed" '    let findings = read.get("findings").and_then(Value::as_array);'
+derived "$collection" Line
+within "$collection" Line '' '#[serde(rename_all = "camelCase")];'
+within "$collection" Line '    pub key: String,'
+line "$listed" \
+  '    let finding = |one: &Value| one.get("key").and_then(Value::as_str) == Some(HELD);'
+line "$listed" 'const HELD: &str = "held";'

@@ -926,8 +926,25 @@ its own began anew and nothing else, each refusal in that socket's
 words. The fence its hold was started in is not weighed, so a
 strict hold is read them too. The node's log says `the session in
 <hold> asks for session <id>'s entries` of an ask that is begun,
-each line about once a minute, and nothing of one refused, so no
-name a session makes up is written there. Asked after a presence
+each line about once a minute. Of an ask refused it names the hold
+alone, so no name a session makes up is written there, and counts:
+`an ask for a session's entries made in <hold> was refused`, then
+nothing of that hold for a minute, and the asks refused in it
+meanwhile beside its next line, `, and <n> more since the log last
+said so`. A hold that asks no more has its count said once its
+minute is over, as the next ask of any hold is refused: `<n> asks
+for a session's entries made in <hold> were refused since the log
+last said so`. No more than 16 such lines are said within a minute
+and no more than 64 holds are remembered. An ask or a count past
+either is summed and said in one line as soon as a line may be
+said again: `<n> more asks for a session's entries, made in <m>
+holds, were refused since the log last said so`. Each says `1 ask`,
+`1 hold` and `was` where it counts one. Nothing says a count while
+no ask is refused after it, and a hold pushed out of the 64 and
+remembered anew before the sum is said is counted twice among its
+holds. Of an asker in no hold, and of one in a hold whose id is
+not 64 letters and digits at the most, the log says nothing. Asked
+after a presence
 it is refused `a session's entries are asked on a connection of
 their own`, and the connection stands. A node from before this
 answers `{"Err": "not an ask of the worker socket: ..."}`, which

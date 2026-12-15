@@ -69,6 +69,7 @@ pub fn asked(ask: &Value, asker: &Asker, answer: &Value) -> String {
     let act = match ask["do"].as_str() {
         Some("set") => format!("set {} to {}", field("control"), field("to")),
         Some("press") => format!("press {}", field("key")),
+        Some(act @ ("open" | "close")) => format!("{act} the app {}", field("app")),
         _ => "an act net doesn't know".to_owned(),
     };
     let by = match &asker.caller {

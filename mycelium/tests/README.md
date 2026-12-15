@@ -201,6 +201,9 @@ reader.
   ending by who is told of it
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
+- `held_unread.rs`: `mycelium holds` asked where the realm's folder of
+  holds is there and can't be read, listing nothing, saying so and
+  ending as refused
 - `homes/`: a temporary home short enough for the sockets a test's
   processes bind under it, that `entered_as.rs` makes its own with
 - `hours.rs`: `balance --hours` saying, from the readings `--follow`
@@ -311,6 +314,10 @@ reader.
   what the weaving adds, and within 30 MB with none woven, in time
   that grows with the cells, the memory counted by
   an allocator of its own, which only a program of its own may hold
+- `library-readers.txt`: how many times each file hands a word
+  another program said to `serde_json`'s own reader of a value, a
+  path, a count and the keeper who owes its going a line, each held
+  to its file by `sources/heard.rs`, so a count only falls
 - `old-words.txt`: how many words that hold «room» or «seat» each
   Rust file may hold outside its prose, a path and a count a line,
   each held to its file by `sources/old.rs` and their sum, which only

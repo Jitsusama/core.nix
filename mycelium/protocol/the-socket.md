@@ -1891,7 +1891,27 @@ guard says all three of its `free` bytes above its `nix_floor` and
 `exhausted` false, since the guard may band it so by forecast hours
 before it fills, and `critically-full` otherwise, a guard saying less,
 or a figure in another shape, being taken at its word; no other band
-is changed),
+is changed), `work_disk`, the disk its node's data home is on, the
+one it looks in, under `mycelium`, for a queue's record another
+account keeps, whether it is told of a record elsewhere or not:
+`size` and `free`, what its node's account may still write, in
+bytes. It is said only where the system numbers that disk another
+than the one holding its account's home, as on a worker machine,
+whose node and worker share that data home; two volumes that share
+one pool's room are numbered so too. It is absent, never `null` and
+never a disk of no size, where one disk holds both, where either
+can't be read, as while a disk mounted above the data home isn't
+mounted, and from a node built before 15 December 2026; a node or
+a program older than that leaves it out of a record it passes on.
+So a reader that holds a machine to how full its work disk is takes
+none said as not known, never as one disk, wherever it knows the
+machine to have one. A data home that is itself where a disk
+mounts is read, while that disk isn't mounted, as the disk beneath.
+It says nothing of where a session's tree lies, which the node
+isn't told: a machine whose sessions work on a third disk says
+nothing of that one. A reader takes a `work_disk` in another shape,
+of no size, or with more free than its size, as none said, and its
+log is told,
 `accelerators` (each a `kind`, `gpu` or
 `npu`, and its `driver`; one of a kind a reader doesn't know is left
 out of what it reads, and a list in any other shape is read as

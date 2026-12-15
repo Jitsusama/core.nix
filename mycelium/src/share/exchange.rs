@@ -16227,6 +16227,7 @@ mod tests {
     mod emptied_then_written;
     mod ended_unread;
     mod gift_named_next;
+    mod laid_before;
     mod made_here;
     mod made_here_aside;
     mod passed_by;
@@ -46618,10 +46619,9 @@ mod tests {
         vec![false; asked.len()]
     }
 
-    // KP0L6A eb2e9250 and 87b7a8c1, 8 December 2026: what a judging
-    // reads is shared by the links that judge in one round, so a link
-    // says whether its judging may share. One a quest first said
-    // brings may not, and is judged afresh as it was; the one every
+    // What a judging reads is shared by the links that judge in one
+    // round, so a link says whether its judging may share. One a quest
+    // first said brings may not, and is judged afresh; the one every
     // tenth look brings may, and says which link judges.
     #[test]
     fn a_quest_first_said_is_judged_afresh_and_a_tenth_look_in_its_round() {

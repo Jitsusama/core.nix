@@ -399,7 +399,7 @@ fn open(
     let waiting_on = wait.clone();
     let knock = move |asked| {
         if let Some(asked) = waiting_on.hears(asked) {
-            drop(knocks.send(Told::Outside(asked)));
+            drop(knocks.send(Told::Outside(door::Outside::Show(asked))));
         }
     };
     // And how its window stands is said to each program that asks,

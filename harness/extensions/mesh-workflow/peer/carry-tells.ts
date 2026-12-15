@@ -64,7 +64,10 @@ export function carryJobs(
  * claim no lease (leases/heavy-calls.ts): any other command may hold a
  * lease by its kind, which refuses a carry whatever its label reads
  * as. A job is noted before its hand-off is answered, so its waits are
- * said again once its call is judged.
+ * said again once its call is judged. It stays too on a job its job
+ * host runs under a wait for word's kind, which claims no lease: a
+ * watch's word runs under that kind too, and the job workflow never
+ * says `laidAgain` of one.
  */
 export function waitsInPresence(
 	m: Pick<MeshState, "pi" | "waitingCalls">,
@@ -74,10 +77,13 @@ export function waitsInPresence(
 	const said =
 		waits ?? (m.pi.events ? waitsOf(m.pi.events, peer.session) : undefined);
 	if (!said) return;
-	const judged = new Set(m.waitingCalls.values());
+	const claimsNone = new Set(m.waitingCalls.values());
+	const running = m.pi.events ? findJobHost(m.pi.events)?.running?.() : [];
+	for (const { id, kind } of running ?? [])
+		if (kind === "sense") claimsNone.add(id);
 	peer.setWaits(
 		said.map(({ laidAgain, ...wait }) =>
-			laidAgain === true && judged.has(wait.job)
+			laidAgain === true && claimsNone.has(wait.job)
 				? { ...wait, laidAgain }
 				: wait,
 		),

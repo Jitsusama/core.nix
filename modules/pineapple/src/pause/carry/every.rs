@@ -466,11 +466,7 @@ impl Carrier {
         for one in &owed {
             // Read before the ask, which names it as asked: one named
             // so already may hold the stop from an ask before.
-            let before = if later::asked_before(here.state, name, one) {
-                Landed::Maybe
-            } else {
-                Landed::No
-            };
+            let before = later::asked_before(here.state, name, one);
             let asked = later::asked(here.plan, here.state, name, one, runs);
             let answered = answered_at(here, runs);
             let (failed, may) = match asked {
@@ -480,17 +476,17 @@ impl Carrier {
                     continue;
                 }
                 Err(Unasked::Shut(why)) => {
-                    // No other fares better this look, so each waits
-                    // the minute and one line tells of them all.
-                    for each in &owed {
-                        self.hold_alone(each.place(), name, answered);
-                    }
-                    carried.push(tried(name, one, Some(format!("{SHUT}: {why}")), before));
-                    break;
+                    // Nothing was sent, so only an ask before may
+                    // have landed. Each machine after this one meets
+                    // the lock itself, and is told with what the
+                    // record says of it.
+                    self.hold_alone(one.place(), name, answered);
+                    let shut = format!("{SHUT}: {why}");
+                    (Some(shut), Landed::may(false, before))
                 }
                 Err(Unasked::Unsent(why)) => {
                     self.hold_alone(one.place(), name, answered);
-                    (Some(why), before)
+                    (Some(why), Landed::may(false, before))
                 }
                 Ok(Asked {
                     took,
@@ -507,7 +503,7 @@ impl Carrier {
                     // An ask that failed where it may have landed is
                     // one the machine may hold the stop from, as much
                     // as from any before it.
-                    let may = if took.reached { Landed::Maybe } else { before };
+                    let may = Landed::may(took.reached, before);
                     let fared = (&took, fell.as_ref());
                     let failed = self.asked_later(one.place(), name, answered, fared);
                     if let Some(why) = unnoted {

@@ -116,15 +116,14 @@ impl Watched {
     }
 }
 
-/// Where the filesystem holding `path`, the pool `device`, is mounted:
-/// the highest directory above it still on that pool as `lookup`
-/// says each, which is how a person knows the disk, so a Btrfs pool
-/// is named by its topmost mount rather than by whichever subvolume
-/// a source lies in. Failing that, `path` itself.
-fn mounted(path: &Path, device: u64, lookup: impl Fn(&Path) -> io::Result<u64>) -> PathBuf {
-    let Ok(mut top) = fs::canonicalize(path) else {
-        return path.to_owned();
-    };
+/// Where the filesystem holding the folder `real`, the pool
+/// `device`, is mounted: the highest directory above it still on
+/// that pool as `lookup` says each, which is how a person knows the
+/// disk, so a Btrfs pool is named by its topmost mount rather than
+/// by whichever subvolume a source lies in. `real` names the folder
+/// with every link in its path followed.
+fn mounted(real: &Path, device: u64, lookup: impl Fn(&Path) -> io::Result<u64>) -> PathBuf {
+    let mut top = real.to_owned();
     while let Some(above) = top.parent()
         && lookup(above).is_ok_and(|above| above == device)
     {
@@ -146,17 +145,26 @@ impl Guard {
     }
 
     /// Where the disk `device` a folder at `path` is first watched
-    /// on is mounted, and the pool that backs it, looked up as one
-    /// asking of that folder, held as out as its first look is:
-    /// the looks above it are of the same disk, and what backs it
-    /// is read through it.
+    /// on is mounted, and the pool that backs it, each look held
+    /// as out as the folder's first is. What backs it and where
+    /// its links lead are one asking of the folder, read through
+    /// it; each look above is an asking of the directory asked,
+    /// as the last of them is of another disk: held as one asking
+    /// of the folder, a directory above that didn't answer was
+    /// said as a folder that had, and one that then failed as
+    /// having answered. A folder whose links can't be followed is
+    /// its own disk's name.
     fn first_watched(&self, path: &Path, device: u64) -> (PathBuf, Option<u64>) {
-        let looks = || {
-            let at = mounted(path, device, &*self.lookup);
-            Ok((at, crate::pool::backed_by(path)))
-        };
-        let looked = held_as_out(&self.beaten, (path, Asking::Place), looks);
-        looked.unwrap_or_else(|_| (path.to_owned(), None))
+        let mut backing = None;
+        let real = held_as_out(&self.beaten, (path, Asking::Place), || {
+            backing = crate::pool::backed_by(path);
+            fs::canonicalize(path)
+        });
+        let at = real.map_or_else(
+            |_| path.to_owned(),
+            |real| mounted(&real, device, |above| self.lies(above)),
+        );
+        (at, backing)
     }
 
     /// Notes every filesystem a source or the store lies on, keeping what
@@ -384,6 +392,7 @@ mod tests {
         fs::remove_dir(&scratch).unwrap();
         symlink(&scratch, &scratch).unwrap();
         guard.watch(&tick);
+        let let_go = !guard.beaten.lock().unwrap().waits();
         let again = std::mem::take(&mut *looks.lock().unwrap());
         let of_it = |path: &PathBuf| *path == scratch || real.starts_with(path);
         let above = first.iter().filter(|(path, _)| of_it(path)).count();
@@ -400,11 +409,11 @@ mod tests {
              {first:?}"
         );
         assert_eq!(
-            (asked(&again), unheld(&again), guard.watched.len()),
-            (mounted, 0, 1),
+            (asked(&again), unheld(&again), guard.watched.len(), let_go),
+            (mounted, 0, 1, true),
             "a disk whose folder failed its lookup wasn't asked where it was mounted, \
              and that alone, or was asked with the step held as out by nothing, or \
-             wasn't held"
+             wasn't held; or the step was held as out still, its looks made"
         );
     }
 

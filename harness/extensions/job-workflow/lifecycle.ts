@@ -307,6 +307,7 @@ function freshSession(
 		leaving = answerLeaveEnds(runtime.pi.events, (asked, ends) =>
 			asked === sessionIdOf(runtime.ctx)
 				? leaveBehind(
+						jobs,
 						outbox,
 						ends,
 						(type, data) => runtime.pi.appendEntry(type, data),

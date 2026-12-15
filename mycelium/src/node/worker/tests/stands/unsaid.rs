@@ -251,10 +251,7 @@ async fn a_session_whose_hold_comes_up_as_another_session_is_told_at_once() {
         text.contains("another session, 06a7, has presented in its hold"),
         "it names the session that came up: {text}"
     );
-    assert!(
-        !stands(&shared.store, "05f6"),
-        "and it is let go, as before"
-    );
+    assert!(!stands(&shared.store, "05f6"), "and it is let go");
 
     // The same session presenting is the start made again: no word.
     other.leave();
@@ -286,10 +283,7 @@ async fn a_session_whose_hold_parks_with_no_word_of_a_park_is_told_at_once() {
         "it says the hold parked: {}",
         said[0].1
     );
-    assert!(
-        !stands(&shared.store, "05f6"),
-        "and it is let go, as before"
-    );
+    assert!(!stands(&shared.store, "05f6"), "and it is let go");
 
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::worker_machine(dir.path(), None);
@@ -424,7 +418,7 @@ async fn a_session_told_at_five_minutes_is_told_of_no_more() {
         } else {
             presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
         }
-        assert!(!stands(&shared.store, "05f6"), "it is let go, as before");
+        assert!(!stands(&shared.store, "05f6"), "it is let go");
         let said = told(&shared);
         assert_eq!(
             said.len(),
@@ -470,7 +464,8 @@ pub(super) fn told_to(shared: &Shared<Memory>) -> Vec<String> {
 
 // A session told at five minutes and then kept for its own park is
 // not waited on anew once woken, nor told a second time: each notice
-// says it is said once, and once a close holds through a park.
+// says it is said once, and it is told once a close, which holds
+// through a park.
 #[tokio::test(start_paused = true)]
 async fn a_session_told_and_then_kept_for_its_park_is_told_of_no_more_once_woken() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -754,9 +749,9 @@ async fn a_title_cut_short_says_so_outside_its_quotes() {
 }
 
 // A session the book names as its own hold's starter is not told to
-// the owner alone. Its name is its session's word, so the starter is
-// told beside the owner, and each reads that the session's own
-// connection answered to the starter's address.
+// the owner alone. That name is the session's own word, so the
+// starter is told beside the owner, and each reads that the session's
+// own connection answered to the starter's address.
 #[tokio::test(start_paused = true)]
 async fn a_session_the_book_names_as_its_own_starter_has_that_starter_told_beside_the_owner() {
     let dir = tempfile::tempdir().expect("a temporary folder");

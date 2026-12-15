@@ -4120,7 +4120,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                 Tree::Held(id) => Some(id.as_str()),
                 _ => None,
             };
-            return held_on_worker(worker, &realm, only).map(|()| ExitCode::SUCCESS);
+            return held_on_worker(worker, &realm, only);
         }
         if let (Tree::Holds | Tree::Held(_), Some(why)) =
             (&asked, own_hold_unasked(named.is_some(), held))
@@ -4534,7 +4534,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             builders_of(socket).unwrap_or_default(),
             &name,
         )?),
-        Tree::Holds => hold::held(&held).iter().try_for_each(print_line),
+        Tree::Holds => return hold::listed::told(realm, &held, Exit::Refused.code()),
         Tree::Held(id) => match hold::held(&held).into_iter().find(|one| one.id == id) {
             Some(one) => print_line(&one),
             None => Err(not_held(&held, &id)),
@@ -11420,26 +11420,26 @@ const HOLD_UNREAD: &str = "mycelium: the hold this runs in wasn't read of its no
 /// of the hold it runs in, asked of its node at `worker`
 /// (`{"HeldOwn": {}}`), since the folder of holds there is the node's
 /// alone, and after it each hold the session's own account holds in
-/// `realm`, as before; or `only` the one held as that id. A node that
+/// `realm`, as [`hold::listed::told`] lists them; or `only` that id's. A node that
 /// doesn't answer the ask, as one from before it, is said, and what
 /// the account holds itself is listed as it was. An id the account
 /// held that has ended says how it ended, as anywhere ([`not_held`]):
 /// only one of which nothing is kept here is said to be another's to
 /// read.
-fn held_on_worker(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<()> {
+fn held_on_worker(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<ExitCode> {
     let dir = place::held(realm);
     let own = own_held(worker)
         .inspect_err(|why| tell!("{HOLD_UNREAD}: {why}"))
         .ok();
     let Some(id) = only else {
         own.iter().try_for_each(print_line)?;
-        return hold::held(&dir).iter().try_for_each(print_line);
+        return hold::listed::told(realm, &dir, Exit::Refused.code());
     };
     if let Some(own) = own.as_ref().filter(|own| own.id == id) {
-        return print_line(own);
+        return print_line(own).map(|()| ExitCode::SUCCESS);
     }
     match hold::held(&dir).into_iter().find(|one| one.id == id) {
-        Some(one) => print_line(&one),
+        Some(one) => print_line(&one).map(|()| ExitCode::SUCCESS),
         None => Err(match (own, hold::outcome::read(&dir, id)) {
             (Some(own), Ok(None)) => io::Error::other(format!(
                 "{id} isn't read from here: this runs in {}, and a session on a room \

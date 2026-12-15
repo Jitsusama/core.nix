@@ -11,19 +11,19 @@ helpers:
   who presents it: `byNode`, true, whatever its session said of
   that, and of a park kept before that word once a node started
   since takes it up.
-- `carried.rs`: a seat whose session was carried from here. One
+- `carried.rs`: a session that was carried from here. One
   this node's carries say was carried is let go as its connection
   closes in a hold that lives, or at the look that first reads its
   carry, so the word of the machine it went to is kept; one no
   carry took stands as it did; across a start again in place while
   its carry is in flight nobody is told of it; and brought back
-  after a carry that failed before a start, it is the one seat.
-- `drawn.rs`: how a seat kept for a parked hold stands in the
+  after a carry that failed before a start, it is the one session.
+- `drawn.rs`: how a session kept for a parked hold stands in the
   node's own records of sessions, which a launcher sorts them by:
   parked, by what the node kept, whatever its account marked.
 - `filed.rs`: a line the store holds as filed, found by a read of
-  the store whole, wakes no seat and is held by the node.
-- `held_back.rs`: what a hold's pace held back of a seat nothing
+  the store whole, wakes no session and is held by the node.
+- `held_back.rs`: what a hold's pace held back of a session nothing
   said again, told as the pace ends, the last of a hold and the
   older first, saying from when and how many before it nobody was
   told.
@@ -32,10 +32,10 @@ helpers:
   its leases go, until the program its hold wakes takes it over or
   the hold ends; the node marks which it kept beside the hold, and
   one started after it takes the presence up by that mark alone.
-- `left_unsaid.rs`: what the telling of a seat nothing said again
-  said untruly or to the seat itself: the reason the log gives
-  where a seat this node can not read is told to nobody, and a seat
-  that names its own session as its orchestrator, is unread and
+- `left_unsaid.rs`: what the telling of a session nothing said again
+  said untruly or to the session itself: the reason the log gives
+  where a session this node can not read is told to nobody, and a
+  session that names itself as its orchestrator, is unread and
   named by the book as the starter of its own hold, is named by
   the book alone, names an address past those kept of it, lists
   as its own a name another session answers to, names a lead no
@@ -62,7 +62,7 @@ helpers:
   names a lead passed over for the book and says a lead told alone
   is alone, the log says a short reading told both, a lead is told
   beside the book's starter and owner and once where it is that
-  starter, a notice says on whose word a seat answered to a cell
+  starter, a notice says on whose word a session answered to a cell
   it is told, and a finding held back says so too.
 - `refused.rs`: what the store refused of that telling: a finding
   it refuses for a cell is told that cell once more as its hold's
@@ -82,45 +82,45 @@ helpers:
 - `path_named.rs`: a start named for a hold by the path of a
   session's record holds the end of the session that record is
   of, and one named by another session's record holds none.
-- `raced.rs`: what that node owes a seat where a judgement of the
+- `raced.rs`: what that node owes a session where a judgement of the
   sessions meets a look at what is owed, where a line its store
-  held as it started meets a seat that ran across the start or a
+  held as it started meets a session that ran across the start or a
   line that landed as it was read, where its watch lost a line,
   and where a look can't list the folder of holds.
 - `outlived.rs`: a hold that outlives the session it was for. Its
   end is no word of that session later than the session last said
-  anything in its seat, so one carried away whose hold ended hours
+  anything itself, so one carried away whose hold ended hours
   after is kept as having left: one that hung up in a living hold,
   one that left its hold parked, one a program of another hold
-  says, and by a node started since. What a seat last said is
+  says, and by a node started since. What a session last said is
   written once its presence is gone, and an end keeps the rules it
   was judged by. One that spoke on past its carry's hour, or with
-  no word of leaving, is ended by its hold's end as before, a seat
+  no word of leaving, is ended by its hold's end as before, a session
   is taken to have spoken no later than its hold ended, and a
-  claimed seat is read one way in one look.
-- `rouse.rs`: a room's parked seat woken by its node for a line
-  that lands. Only a line that gives it a turn as its sender would
-  judge at home, only through the wake of the hold the node's own mark
-  names, six a minute with the rest owed, the one owed longest
-  first, and a line that landed before it parked as one after,
+  claimed session is read one way in one look.
+- `rouse.rs`: a worker machine's parked session woken by its node for
+  a line that lands. Only a line that gives it a turn as its sender
+  would judge at home, only through the wake of the hold the node's
+  own mark names, six a minute with the rest owed, the one owed
+  longest first, and a line that landed before it parked as one after,
   unless it ran on long enough since to have taken it.
-- `rouse_home.rs`: that seat woken for what one at home is. A
+- `rouse_home.rs`: that session woken for what one at home is. A
   pivot that reaches it wakes it, and so does a question to a
-  named group it is in where the seat says its sender leads it,
+  named group it is in where the session says its sender leads it,
   by any name that sender goes by among the sessions that stand,
-  and while its node still holds the question, whenever the seat
+  and while its node still holds the question, whenever the session
   says so or its leader comes to be held; news the other way is
   matched by an address alone, by the word of the session that
   stands; what gives no turn at home wakes none, nor a line to a group it
   is not in, nor one it sent; and a pivot to every session wakes
-  six seats a minute and owes the rest.
+  six sessions a minute and owes the rest.
 - `rouse_leads.rs`: which sessions that node reads a leader's
   names and a leader's word from. A leader that parked lends its
   names, and one out of reach where none in reach goes by the name
-  a seat says, less each name a session in reach goes by; one
+  a parked session says, less each name a session in reach goes by; one
   that ended lends none, nor one out of reach whose presence says
   it ended. A park this machine wrote a boot ago is out of reach,
-  so a question from before the boot wakes the seat its leader
+  so a question from before the boot wakes the session its leader
   led by another name. Of the sessions that list one address, the
   word of who leads it is read from one in reach over one out of
   reach, and from either over one that ended; a word that names
@@ -135,8 +135,8 @@ helpers:
   reach lends a name still where the end beside it is no later
   by the time each presence says, read as a time, or where
   either says none that reads. Where the end is later the name
-  is lent no more, and where it is the one a seat says the
-  session lends that seat none; its word of who leads the
+  is lent no more, and where it is the one a parked session says,
+  the one out of reach lends it none; its word of who leads the
   address gives way to the ended one's where that one lists the
   address letter for letter, and is read still under letters no
   later end lists, name by name where it lists more than one;
@@ -145,7 +145,7 @@ helpers:
   one's.
 - `roused.rs`: what that node keeps toward it, and how far. What
   it settled, kept beside its holds for the node started after
-  it, with a floor no line holds back for good; what a seat is
+  it, with a floor no line holds back for good; what a session is
   owed while a reading of the presences comes up short; and the
   most it keeps of each.
 - `held_for.rs`: which session a hold is for, through the worker socket
@@ -165,7 +165,7 @@ helpers:
   a session parked there: each wakes it through the wake file the
   presence its node keeps names, and a park dated before now
   leaves it asleep.
-- `unsaid.rs`: a seat whose program hung up and that nothing in
+- `unsaid.rs`: a session whose program hung up and that nothing in
   its hold said again, told once a close to its hold's starter and
   owner and the orchestrator it named: at five minutes in a hold
   that lives, and at once where another

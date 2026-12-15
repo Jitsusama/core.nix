@@ -53,11 +53,17 @@
 //! a person told to write one that names each machine is told what
 //! is amiss in the one there, and how a note names a machine. Each
 //! line is worded to be said whole, under the most the journal
-//! keeps of one (`one_line`), at a state folder and a stop's name
-//! as long as they get, which a case holds.
+//! keeps of one (`one_line`), at a home's state folder, a stop's
+//! name as long as its kind gets, and each reason worded here or
+//! a long one of the machine's. Under a longer folder a line
+//! loses its middle, so each keeps its way out in its end, which
+//! that leaves whole: what ends the line, or the shape a note
+//! names a machine in. Cases hold both, and the words whole.
 //!
 //! Each is told again hourly while it stays so, and a path's words
-//! that change at most four times an hour (`Rations` in `look.rs`). A
+//! that change at most four times an hour (`Rations` in `look.rs`),
+//! the reason among them: a note amiss another way is told at
+//! once, as the next of its path's four. A
 //! note is one stop's, kept only while a machine holds the stop or is
 //! owed something of it, so an hour's lines are a few for each such
 //! stop at most. Nothing is said of a note this daemon holds in mind
@@ -141,8 +147,8 @@ impl Carrier {
             };
             let follows = match record {
                 Some(record) if stands(record) => afresh(name),
-                Some(_) => unowed("the resume", name),
-                None => unowed("the end", name),
+                Some(_) => unowed("the resume"),
+                None => unowed("the end"),
             };
             let note = folder.join(format!("{name}.json"));
             whys.push(of_note(&note, &why, &follows));
@@ -152,9 +158,10 @@ impl Carrier {
 }
 
 /// The way out of the folder's line where the folder lists, and
-/// what it costs.
-const TAKEN_AWAY: &str = "; taking the notes away ends this line, and a machine in them is \
-                          given nothing until given the stop afresh";
+/// what it costs: no longer than a line cut for its length keeps
+/// of its end.
+const TAKEN_AWAY: &str = "; taking the notes away ends this line, and a machine in them \
+                          gets nothing until given the stop afresh";
 
 /// The line of the notes' `folder` under a plan that names no
 /// mycelium that is there, ending as `unknown` has it: with the way
@@ -178,12 +185,14 @@ fn of_note(note: &Path, why: &str, follows: &str) -> String {
 }
 
 /// What follows where the stop kept under `name` stands and its
-/// note reads as none, with what ends its line.
+/// note reads as none, with what ends its line, which is no longer
+/// than a line cut for its length keeps of its end. The stop is
+/// named by the note's path alone.
 fn afresh(name: &str) -> String {
     format!(
-        "the stop {name} is owed afresh to each machine it goes to now, and one it goes \
+        "its stop is owed afresh to each machine it goes to now, and one it goes \
          to no longer is given no more of it; \
-         this line ends once a machine is noted for the stop{}, or the note \
+         this line ends once a machine is noted for it{}, or the note \
          is taken away",
         if every::is(name) { PRESSS } else { "" }
     )
@@ -198,18 +207,24 @@ const PRESSS: &str = ", as none its press holds is";
 
 /// How a note names a machine, as a person writing one by hand is
 /// told it: `holds` left out reads as a machine that may hold the
-/// stop, which is owed its resume and its end.
-const SHAPE: &str = r#"{"machines": [{"machine": NAME, "realm": REALM}]}"#;
+/// stop, which is owed its resume and its end; the realm is the
+/// one the machine was given the stop in, null, or left out, for
+/// a machine in none; and the stamp left out reads as nought, so
+/// what such a note gives is ordered by the clock alone
+/// (`note.rs`).
+const SHAPE: &str = r#"{"machines": [{"machine": "NAME", "realm": "REALM" or null}]}"#;
 
-/// What follows for `what` of the stop kept under `name`, its resume
-/// or its end, where its note reads as none, with both ways a person
-/// has out of it: the note isn't written again here, so its line
-/// comes back hourly until one is taken.
-fn unowed(what: &str, name: &str) -> String {
+/// What follows for `what` of a note's stop, its resume or its
+/// end, where the note reads as none, with both ways a person has
+/// out of it: the note isn't written again here, so its line
+/// comes back hourly until one is taken. The shape comes last, so
+/// a line cut for its length keeps it whole. The stop is named by
+/// the note's path alone.
+fn unowed(what: &str) -> String {
     format!(
-        "no machine noted in it is given {what} of {name}; a note there naming each as \
-         {SHAPE} \
-         gives it, and taking the note away ends this line and gives none"
+        "no machine noted in it is given {what} of its stop: \
+         taking the note away ends this line and gives none, \
+         and a note there gives it, naming each as {SHAPE}"
     )
 }
 
@@ -226,47 +241,4 @@ pub(super) fn told(nth: usize, why: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::path::Path;
-
-    use super::super::look::BROKE;
-    use super::{CARRIED, TAKEN_AWAY, afresh, of_note, of_plan, unowed};
-    use crate::pause::one_line;
-
-    #[test]
-    fn each_line_is_said_whole_at_a_state_folder_and_a_stops_name_as_long_as_they_get() {
-        // A person's state folder, and a stop on everything by the
-        // millisecond it was pressed at.
-        let name = "stop-all-1796412993123";
-        let home = Path::new("/home/a-longer-name/.local/state");
-        let folder = home.join("pineapple").join(CARRIED);
-        let note = folder.join(format!("{name}.json"));
-        let whys = [
-            "no JSON",
-            "no list of machines",
-            "entry 12 names no machine",
-            "the realm of entry 12 is no text",
-            "not read: Permission denied (os error 13)",
-        ];
-        let mut lines = vec![of_plan(&folder, TAKEN_AWAY)];
-        for why in whys {
-            let follows = [
-                afresh(name),
-                unowed("the resume", name),
-                unowed("the end", name),
-            ];
-            lines.extend(follows.map(|follows| of_note(&note, why, &follows)));
-        }
-        let cut: Vec<&String> = lines
-            .iter()
-            .filter(|line| one_line(line, BROKE) != **line)
-            .collect();
-        assert!(
-            cut.is_empty(),
-            "the folder's line with its way out, and a note's line for each reason \
-             this daemon words and each thing that follows, is said whole: none \
-             loses its middle, where what ends it is said, to the most a line \
-             keeps of one path's words: {cut:#?}"
-        );
-    }
-}
+mod tests;

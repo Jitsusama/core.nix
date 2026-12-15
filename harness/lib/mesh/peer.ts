@@ -61,6 +61,7 @@ import {
 	yieldsTo,
 } from "./address.ts";
 import type { Receiver } from "./attention.ts";
+import { heldAsSaid } from "./held-as-said.ts";
 import { takeHeldAtStart } from "./kept-holding.ts";
 import type { LandingKeeper } from "./landing-history.ts";
 import type { Look } from "./looks/looks.ts";
@@ -82,6 +83,7 @@ import {
 	type StandsAtTop,
 	workOf,
 } from "./presence.ts";
+import { type CarrySaid, carryToSay, stepsToSay } from "./presence-carry.ts";
 import { type Code, codeToSay } from "./presence-code.ts";
 import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
@@ -313,6 +315,11 @@ export interface Peer {
 	 * once; none says it waits on nothing (see Presence's `waits`).
 	 */
 	setWaits(waits: readonly JobWait[]): void;
+	/**
+	 * Say how a carry ordered of it stands, at once; none says no order
+	 * stands (see Presence's `carry`).
+	 */
+	setCarry(carry: CarrySaid | undefined): void;
 	/**
 	 * Say its strip as it stands, at once; one with no line says none
 	 * (see Presence's `strip`).
@@ -549,21 +556,6 @@ function doingOf(
 /** A presence's title field, when there is a title to say. */
 function titled(title: string | undefined): { title?: string } {
 	return title ? { title } : {};
-}
-
-/**
- * Whether a presence names the process and host this peer runs in: the
- * same owner pid, and the same host and conversation or none.
- */
-function heldAsSaid(
-	presence: Presence,
-	at: Pick<Surroundings, "owner" | "hosted">,
-): boolean {
-	return (
-		presence.owner?.pid === at.owner?.pid &&
-		presence.hosted?.host === at.hosted?.host &&
-		presence.hosted?.conversation === at.hosted?.conversation
-	);
 }
 
 /** This session's peer, with the groups it last joined. */
@@ -854,6 +846,8 @@ export function localPeer(at: Surroundings): Peer {
 	// Never carried from its last presence: its job host says them again
 	// at each start, and a start asks it (lib/jobs/waits.ts).
 	let waits: readonly JobWait[] = [];
+	// Never carried by a start: an order is of the process that took it.
+	let carry: CarrySaid | undefined;
 	// Never carried either: whoever keeps the strip says it again as the
 	// session starts (lib/internal/session/strip.ts).
 	let strip: Strip | undefined;
@@ -928,6 +922,8 @@ export function localPeer(at: Surroundings): Peer {
 			...(usage ? { usage } : {}),
 			// An ended session runs nothing, whatever its job host last said.
 			...(waits.length > 0 && !ended ? { waits } : {}),
+			// An ended session carries nothing and refuses nothing more.
+			...(carry && !ended ? { carry } : {}),
 			...(Object.keys(lines).length > 0 ? { strip: lines } : {}),
 			// An ended session draws no line, and a parked one's pi has
 			// gone until it is woken, so none is said for either: what
@@ -996,9 +992,7 @@ export function localPeer(at: Surroundings): Peer {
 			...(at.fence ? { fence: at.fence } : {}),
 			// Said by an ended session too: its node may still be writing
 			// the word that its carry failed.
-			...(at.carryFailedSteps && at.carryFailedSteps.length > 0
-				? { carryFailedSteps: at.carryFailedSteps }
-				: {}),
+			...stepsToSay(at.carryFailedSteps),
 			...(at.leases ? { leases: at.leases } : {}),
 		};
 		const text = JSON.stringify(said);
@@ -1261,6 +1255,10 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		setWaits(next) {
 			waits = waitsToSay(next);
+			publish();
+		},
+		setCarry(next) {
+			carry = next && carryToSay(next);
 			publish();
 		},
 		setStrip(next) {

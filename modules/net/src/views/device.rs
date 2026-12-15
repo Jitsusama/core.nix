@@ -716,6 +716,7 @@ mod tests {
             power: Some("on".into()),
             answering: false,
             app: Some(netflix()),
+            apps: Vec::new(),
         });
         let tv = find(&network, "Living Room").expect("the television");
         let text = device(&network, tv, now(), &Pen::plain(), ROOMS[0]);
@@ -750,6 +751,7 @@ mod tests {
             power: Some("on".into()),
             answering: true,
             app: Some(netflix()),
+            apps: Vec::new(),
         });
         let tv = find(&network, "Living Room").expect("the television");
         for room in ROOMS {
@@ -777,6 +779,7 @@ mod tests {
             power: None,
             answering: true,
             app: None,
+            apps: Vec::new(),
         });
         let tv = find(&network, "Living Room").expect("the television");
         for room in ROOMS {

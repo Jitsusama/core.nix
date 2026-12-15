@@ -12,8 +12,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 mod offline;
+mod television;
 mod thermostat;
 pub use offline::Offline;
+pub use television::{ScreenApp, Television};
 pub use thermostat::{RoomSensor, Thermostat};
 
 /// The schema the record names, so a reader can tell it can read it.
@@ -459,28 +461,6 @@ pub struct Modem {
     /// last started, and none until that reaches back an hour.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lately_s: Option<u64>,
-}
-
-/// What a television says of itself.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Television {
-    /// Whether it's on or in standby, in its own word; none in a minute
-    /// it didn't answer, or, while it's answering, when it didn't say.
-    pub power: Option<String>,
-    /// Whether it answered as a TV this minute; a TV heard before keeps
-    /// its name and role while it's silent or answers as something else.
-    pub answering: bool,
-    /// The app on its screen, asked while it's on; none while it shows
-    /// none net knows, such as an input or its own home screen.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub app: Option<ScreenApp>,
-}
-
-/// An app on a TV's screen: Samsung's id for it, and its name.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ScreenApp {
-    pub id: String,
-    pub name: String,
 }
 
 /// What a receiver says it's doing.

@@ -132,7 +132,8 @@ fn asks_outside(opened: &mut Opened, address: &str) {
         at: Instant::now(),
         answer,
     };
-    let ended = opened.window.hear(Told::Outside(asked)).expect("it hears");
+    let asked = Told::Outside(crate::door::Outside::Show(asked));
+    let ended = opened.window.hear(asked).expect("it hears");
     assert_eq!(ended, None, "an ask from outside ended the window");
 }
 

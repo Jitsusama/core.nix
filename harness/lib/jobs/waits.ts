@@ -25,7 +25,9 @@ export interface JobWait {
 	 * Said, and only as `true`, of a wait an ordered carry to another
 	 * machine loses nothing of: the carry stops it, and the session's start
 	 * where it lands says its end, which begins the turn that lays it
-	 * again (leaving.ts). Left out of any other, which reads as not.
+	 * again, or runs it again there where its job's work is one any
+	 * machine takes up (leaving.ts). Left out of any other, which reads
+	 * as not.
 	 */
 	readonly laidAgain?: true;
 }

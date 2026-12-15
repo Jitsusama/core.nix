@@ -27,7 +27,8 @@ fn asked_outside_at(opened: &mut Opened, address: &str, at: Instant) -> Answered
         at,
         answer,
     };
-    let ended = opened.window.hear(Told::Outside(asked)).expect("it hears");
+    let asked = Told::Outside(door::Outside::Show(asked));
+    let ended = opened.window.hear(asked).expect("it hears");
     assert_eq!(ended, None, "an ask from outside ended the window");
     answered
 }
@@ -113,7 +114,8 @@ fn a_cell_the_window_can_t_show_is_refused_from_outside_and_his_typing_is_left()
         at: Instant::now(),
         answer,
     };
-    let ended = opened.window.hear(Told::Outside(asked));
+    let asked = Told::Outside(door::Outside::Show(asked));
+    let ended = opened.window.hear(asked);
     assert_eq!(ended.expect("it hears"), None, "a caller that left");
     // An ask heard only once its caller was told the window didn't
     // answer, as by a window that waited on its node, shows nothing.
@@ -161,19 +163,24 @@ fn a_cell_asked_for_from_outside_over_a_list_has_the_list_left_for_it() {
 }
 
 #[test]
-fn what_came_of_an_ask_from_outside_is_journalled_in_a_word_of_three() {
+fn what_came_of_an_ask_from_outside_is_journalled_in_a_word_of_four() {
     let mut opened = opened_in("echo ready; sleep 30", (80, 15));
     opened.until("ready");
     let (heard, journal, folder) = journal::tests::listening("asked-outside");
     opened.window.journal = journal;
     asks_outside(&mut opened, "GATE01");
     asks_outside(&mut opened, "NOPE01");
+    // A cell it began to open isn't shown yet, and its socket
+    // tells the caller so: the journal says the same, and says
+    // it again of an ask that finds the cell opening already.
+    asks_outside(&mut opened, "MIRROR");
+    asks_outside(&mut opened, "MIRROR");
     // An ask heard late was refused nothing its caller heard of:
     // the caller was told the window didn't answer.
     let long = door::PATIENCE + Duration::from_secs(1);
     let late = Instant::now().checked_sub(long);
     if let Some(since) = late {
-        asked_outside_at(&mut opened, "MIRROR", since);
+        asked_outside_at(&mut opened, "LATE01", since);
     }
     let entries: Vec<_> = std::iter::from_fn(|| journal::tests::next(&heard)).collect();
     let came = |address: &str| {
@@ -185,8 +192,14 @@ fn what_came_of_an_ask_from_outside_is_journalled_in_a_word_of_three() {
     };
     assert_eq!(came("GATE01"), "shown", "the cell shown already");
     assert_eq!(came("NOPE01"), "refused", "a cell it holds none of");
+    assert_eq!(came("MIRROR"), "opening", "a cell it began to open");
+    let opening = |entry: &&String| {
+        entry.contains("PORTAL_ASKED=MIRROR\n") && entry.contains("PORTAL_ASKED_CAME=opening\n")
+    };
+    let twice = entries.iter().filter(opening).count();
+    assert_eq!(twice, 2, "both asks for the cell opening: {entries:?}");
     if late.is_some() {
-        assert_eq!(came("MIRROR"), "unanswered", "an ask heard late");
+        assert_eq!(came("LATE01"), "unanswered", "an ask heard late");
     }
     journal::tests::gone(&folder);
 }
@@ -423,6 +436,33 @@ fn an_open_an_ask_from_outside_began_as_the_window_turns_goes_on_to_its_own_cell
     let (_, ended) = opened.until("at the lanes");
     assert_eq!(ended, None, "the window ended on the cell asked for");
     shows_the_cell(&opened, "NEARBY");
+    // The line says which session ended, as at any turn, and then
+    // that a program chose the cell in its place: it is not the
+    // buffer the window was turning to.
+    let ended = "Rooms Link to Rooms ended";
+    let waited = "waited for 3 times in 5 min, no more";
+    let chosen = "shown from outside";
+    notes(&opened, &[ended, waited, ":bd 2 unlists it", chosen]);
+}
+
+// What a cell asks of him is said before who chose it, in no turn
+// as in one: the line of a cell that asks keeps the ask alone.
+#[test]
+fn a_cell_shown_from_outside_that_asks_of_him_says_its_ask_alone() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 15));
+    opened.until("ready");
+    opened.gives();
+    let mut lanes = says("NEARBY", "lanes Are Woven", "needs-you");
+    lanes["asks"] = json!("Shall I land it?");
+    node_says(&mut opened, &[lanes]);
+    opened.waits(&[]);
+    let answered = asks_outside(&mut opened, "NEARBY");
+    let opening = Ok(Ok(Came::Opening));
+    assert_eq!(answered.try_recv(), opening, "the lanes, asked for");
+    opened.hears_joined("NEARBY", "echo at NEARBY; sleep 30");
+    opened.until("at NEARBY");
+    shows_the_cell(&opened, "NEARBY");
+    notes(&opened, &["Shall I land it?", "i types to the cell"]);
 }
 
 // One ask from outside ended the window in that turn too, where the
@@ -479,6 +519,7 @@ fn a_window_s_record_says_what_an_ask_from_outside_made_of_it_as_its_caller_is_a
     // The window's answer alone, with nothing of what follows each
     // thing it hears: a caller that reads the record as it is
     // answered reads what it was just told.
+    let asked = door::Outside::Show(asked);
     opened.window.asked_from_outside(&asked);
     let opening = Ok(Ok(Came::Opening));
     assert_eq!(answered.try_recv(), opening, "what its caller is told");

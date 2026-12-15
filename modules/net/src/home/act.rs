@@ -1,13 +1,15 @@
 //! The asks Home's rows send back to net's daemon (src/home/rows.rs): a
 //! change, `{ "ask": "home", "do": "set", "device", "control", "to" }`,
-//! or a key pressed, `{ "ask": "home", "do": "press", "device", "key" }`.
+//! a key pressed, `{ "ask": "home", "do": "press", "device", "key" }`,
+//! or a TV's app opened or closed, `{ "ask": "home", "do": "open", "device",
+//! "app" }`, by its id.
 //! The device is found in the house the daemon serves now, and the act
 //! made as `home devices NAME ...` makes it: a thermostat's change through
 //! its `HomeKit` pairing, and a TV's by running that very line, so a row
 //! does what the command does, word for word. The daemon answers each on
 //! a thread of its own, since a `HomeKit` write can wait seconds a step and
-//! a TV's wake fifteen, and takes one act of a device at a time, in the
-//! order they came, so two quick presses land as pressed. What a done act
+//! a TV's wake fifteen, and takes one act of a device at a time, each
+//! deciding on the house as the act before it left it. What a done act
 //! changed is served before it's answered (`Served::mended`), so the row
 //! the launcher holds as it will stand is served so at once, not at the
 //! next round. Each is told to the daemon's journal with the process that
@@ -24,8 +26,9 @@ use terminal_kit::{Environment, Exit, Failure};
 use super::{POWER, told};
 use crate::homekit;
 use crate::homekit::heard::Reading;
-use crate::model::{Device, Network};
+use crate::model::{Device, Network, ScreenApp, Television};
 use crate::serve::{Mend, Served};
+use crate::television::apps::plain_id;
 
 /// What a row's act asks by, the daemon's own ask.
 pub const ASK: &str = "home";
@@ -50,6 +53,12 @@ enum Asked<'a> {
     Press {
         device: &'a str,
         key: &'a str,
+    },
+    /// An app opened, or closed where `open` is false, by its id.
+    App {
+        device: &'a str,
+        app: &'a str,
+        open: bool,
     },
 }
 
@@ -121,6 +130,14 @@ fn parsed(asked: &Value) -> Option<Asked<'_>> {
                 .contains(&key)
                 .then_some(Asked::Press { device, key })
         }
+        (act @ ("open" | "close"), device) => {
+            let app = field("app").filter(|app| plain_id(app))?;
+            Some(Asked::App {
+                device,
+                app,
+                open: act == "open",
+            })
+        }
         _ => None,
     }
 }
@@ -129,13 +146,21 @@ fn parsed(asked: &Value) -> Option<Asked<'_>> {
 fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal> {
     let act =
         parsed(asked).ok_or_else(|| ("bad-ask", "net doesn't know that change".to_owned()))?;
-    let network = served
-        .house()
-        .ok_or_else(|| ("no-record", "net hasn't read the house yet".to_owned()))?;
-    let (Asked::Set { device, .. } | Asked::Press { device, .. }) = act;
-    let lock = acting.of(device);
+    let (Asked::Set { device, .. } | Asked::Press { device, .. } | Asked::App { device, .. }) = act;
+    // Only a device of the house takes a turn, so the locks are the
+    // house's, not every id an asker sends.
+    let known = held_house(served)?
+        .devices
+        .iter()
+        .any(|listed| listed.id == device);
+    let lock = known.then(|| acting.of(device));
     // A lock a panicking act left is still the device's turn to give.
-    let _turn = lock.lock().unwrap_or_else(PoisonError::into_inner);
+    let _turn = lock
+        .as_deref()
+        .map(|turn| turn.lock().unwrap_or_else(PoisonError::into_inner));
+    // Read under the turn, so an act decides on what the one before it
+    // left: a second standby finds the TV in standby and presses nothing.
+    let network = held_house(served)?;
     match act {
         Asked::Set {
             device,
@@ -143,9 +168,9 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
             to,
         } => {
             let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
-            powered(television, to)?;
-            let power = if to == "on" { "on" } else { "standby" };
-            served.mended(&television.id, Mend::Power(power));
+            if powered(television, to)? {
+                mended(served, television, |said| set_to(said, to));
+            }
             Ok(())
         }
         Asked::Set {
@@ -168,6 +193,51 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
             let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
             ran(&["devices", &television.id, "press", key])
         }
+        Asked::App { device, app, open } => {
+            let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
+            let act = if open { "open" } else { "close" };
+            ran(&["devices", &television.id, "apps", act, app])?;
+            mended(served, television, |said| shown(said, app, open));
+            Ok(())
+        }
+    }
+}
+
+/// The house the daemon serves now, or why not.
+fn held_house(served: &Served) -> Result<Network, Refusal> {
+    served
+        .house()
+        .ok_or_else(|| ("no-record", "net hasn't read the house yet".to_owned()))
+}
+
+/// A TV's figures once its power was set to `to` and it answered the act,
+/// so it's said to answer, as the launcher drew its row: one woken from a
+/// standby it doesn't answer in, left not answering, would serve no power.
+fn set_to(said: &mut Television, to: &str) {
+    said.power = Some(if to == "on" { "on" } else { "standby" }.to_owned());
+    said.answering = true;
+}
+
+/// Serves `television` as `change` leaves its figures, where it has them.
+fn mended(served: &Served, television: &Device, change: impl FnOnce(&mut Television)) {
+    if let Some(mut said) = television.television.clone() {
+        change(&mut said);
+        served.mended(&television.id, Mend::Television(said));
+    }
+}
+
+/// A TV's figures once `app` was opened, on its screen now, or closed,
+/// off it where it was on it.
+fn shown(said: &mut Television, app: &str, open: bool) {
+    if open {
+        let known = said.apps.iter().find(|one| one.id == app);
+        let name = known.map_or_else(|| app.to_owned(), |one| one.name.clone());
+        said.app = Some(ScreenApp {
+            id: app.to_owned(),
+            name,
+        });
+    } else if said.app.as_ref().is_some_and(|one| one.id == app) {
+        said.app = None;
     }
 }
 
@@ -187,16 +257,16 @@ fn found<'a>(
 
 /// Turns the TV on with its wake, or to standby with its power key, which
 /// turns it either way, so it's pressed only while the TV says it's on: one
-/// in standby already is left as it is.
-fn powered(television: &Device, to: &str) -> Result<(), Refusal> {
+/// in standby already is left as it is. Whether anything was sent.
+fn powered(television: &Device, to: &str) -> Result<bool, Refusal> {
     let on = television
         .television
         .as_ref()
         .is_some_and(|said| said.answering && said.power.as_deref() == Some("on"));
     match to {
-        "on" => ran(&["devices", &television.id, "wake"]),
-        "standby" if on => ran(&["devices", &television.id, "press", "power"]),
-        "standby" => Ok(()),
+        "on" => ran(&["devices", &television.id, "wake"]).map(|()| true),
+        "standby" if on => ran(&["devices", &television.id, "press", "power"]).map(|()| true),
+        "standby" => Ok(false),
         _ => Err((
             "bad-ask",
             format!("a TV's power is {}, not {to}", POWER.join(" or ")),

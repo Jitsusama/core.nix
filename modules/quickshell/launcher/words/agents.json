@@ -877,7 +877,11 @@
       "id": "agents:health:carried",
       "in": "agents:health",
       "name": "Carried",
-      "said": { "good": "none today" }
+      "said": {
+        "good": "none from here today",
+        "here": "{count} from here today",
+        "others": "carries kept by another machine's node are not counted yet"
+      }
     },
     {
       "id": "agents:health:budgets",

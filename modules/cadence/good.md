@@ -223,8 +223,17 @@ holding a space, as one broken across two lines does, is counted too.
   his screen before his opening it was stamped can be. A look that names who opened it in
   any other way is none either, and the hour's journal and `cadence landed` say how many
   were passed over that would else have been one he opened, the opener the most of their
-  files give, said as what the files give and not as who opened them, and the first of
-  those by its id and its session. A
+  files give, said as what the files give and not as who opened them, the first of
+  those by its id and its session, and what to do, which no count of files settles: an
+  opener the harness's source writes is cadence's to learn, and a file that gives any
+  other names the session to ask whether it wrote it. Where no one opener is given by the
+  most of them the line says so, names none as if it were and no look as the first of
+  them all, and gives the first few of the openers tied, each with the first look that
+  gives it. It is a warning and no count rests on it: a look's id, its opener and its
+  session are its file's words, and whoever writes the folder can write as many files as
+  it likes, outvote the rest, or fill the few openers a tie names. Nor are the openers
+  known a guard against a written file, since one that names no opener is read as his
+  opening it: they tell a word from away from his screen. A
   look that waits on his answer, opened in the launcher, says when the launcher opened it,
   and is read by that on the machine it was opened on. That is the launcher's time and no
   proof of a key of his: the launcher writes it at his press and at an Open a program
@@ -241,7 +250,9 @@ holding a space, as one broken across two lines does, is counted too.
   so such a look opened just before a change reached him can read as opened after it and
   see it. So can a look carried from another machine, which comes without the launcher's
   time and with a clock's stamp, or is stamped where it arrives. Where two looks show one
-  landing, the one the launcher dated is the one said. A machine rolled back by hand
+  landing, the one the launcher dated is the one said, with its own time: the look said
+  for a landing, and how long after the landing it is said to have been opened, can so
+  differ between two hours, which changes no count. A machine rolled back by hand
   behind a merge still reads as holding it, since no journal says a rollback. A page he
   opens by a press that is no look leaves no record
   yet, so a landing he saw only there still counts. A landing seen one hour can count again
@@ -614,6 +625,15 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 6 Nov 20:5x: "we need to treat token budgets as first class citizens ... this can't be
   a dirty hack, it needs to be clean and integrated and work for all the things"
 - Over costs him: a team's work going on his default key from the hour it starts.
+
+## Machines List Stale
+
+- Measures: `machines-list-stale`
+- Target: 0 lists of rented machines over an hour old.
+- Joel, 15 Dec 00:05, of rented machines left idle and costing: "I have been shouting about
+  this for weeks."
+- Over costs him: hours in which what the rented machines cost is said nowhere, and nobody
+  is asked why. The measure is made only where spend-watch's collection holds rent.
 
 ## Spent Landing Nothing
 
