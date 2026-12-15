@@ -120,7 +120,8 @@ fragment open on Repository {{
       author {{ __typename login }}
       reviewDecision
       reviewRequests(first: {REVIEWERS}) {{ nodes {{ requestedReviewer {{
-        ... on User {{ login }} }} }} }}
+        ... on User {{ login }}
+        ... on Team {{ slug organization {{ login }} }} }} }} }}
       commits(last: 1) {{ nodes {{ commit {{ statusCheckRollup {{
         contexts(first: {CHECKS}) {{ nodes {{ __typename
           ... on CheckRun {{ name status conclusion }}
@@ -249,7 +250,7 @@ fn change(node: &Value) -> Option<Change> {
             url: node["url"].as_str()?.to_owned(),
         }),
         review_asked_of: asked_of(&node["reviewRequests"]),
-        review_asked_through: Vec::new(),
+        review_asked_through: asked_through(&node["reviewRequests"]),
         // An App's author is its bare slug here, shaped as a login.
         author_is_person: node["author"]["__typename"].as_str() == Some("User"),
         asks_your_review: false,
@@ -265,6 +266,22 @@ fn asked_of(requests: &Value) -> Vec<String> {
         .flatten()
         .filter_map(|request| request["requestedReviewer"]["login"].as_str())
         .map(str::to_owned)
+        .collect()
+}
+
+/// Which teams' review a change asks, each as `org/slug`: only a team
+/// GitHub names whole, since one whose organisation or slug the token
+/// is refused is no team the machine could declare.
+fn asked_through(requests: &Value) -> Vec<String> {
+    requests["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|request| {
+            let team = &request["requestedReviewer"];
+            let organisation = team["organization"]["login"].as_str()?;
+            Some(format!("{organisation}/{}", team["slug"].as_str()?))
+        })
         .collect()
 }
 

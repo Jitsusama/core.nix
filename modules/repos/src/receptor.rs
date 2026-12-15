@@ -22,11 +22,14 @@
 //! daemon's receptors share (../receptor-say).
 //!
 //! Whose review counts, and which owners are the realm's, are declared by
-//! the machine's config alone, in `REPOS_RECEPTOR_LOGIN` and
-//! `REPOS_RECEPTOR_OWNERS` (home.nix), never read from a record, a
-//! checkout or any file a refresh writes. Each fails closed: with no login
-//! nothing is said, a repository of an owner the realm doesn't list counts
-//! nowhere, and an owner listed for two realms counts in neither.
+//! the machine's config alone, in `REPOS_RECEPTOR_LOGIN`,
+//! `REPOS_RECEPTOR_TEAMS` and `REPOS_RECEPTOR_OWNERS` (home.nix), never
+//! read from a record, a checkout or any file a refresh writes. A change
+//! asking a declared team's review counts as one asking the login's
+//! (whose.rs). Each fails closed: with no login nothing is said, a team
+//! not declared whole counts for nobody, a repository of an owner the
+//! realm doesn't list counts nowhere, and an owner listed for two realms
+//! counts in neither.
 //!
 //! A refresh that couldn't read one of the owners' repositories names no
 //! change, so mycelium keeps those it had, and is said failing once that
@@ -253,7 +256,8 @@ impl Receptor {
         })
     }
 
-    /// The receptor the service's environment declares.
+    /// The receptor the service's environment declares, with the teams
+    /// `REPOS_RECEPTOR_TEAMS` names.
     pub fn from_env() -> Option<Self> {
         Self::named(
             std::env::var_os("MYCELIUM"),
@@ -261,6 +265,7 @@ impl Receptor {
             std::env::var_os("REPOS_RECEPTOR_LOGIN"),
             std::env::var_os("REPOS_RECEPTOR_OWNERS"),
         )
+        .map(|receptor| receptor.with_teams(std::env::var_os("REPOS_RECEPTOR_TEAMS")))
     }
 
     /// This receptor, also counting a change that asks the review of a
@@ -269,8 +274,13 @@ impl Receptor {
     /// whole declares no team.
     #[must_use]
     pub fn with_teams(self, teams: Option<OsString>) -> Self {
-        let _ = teams;
-        todo!()
+        Self {
+            whose: Whose {
+                teams: Teams::of(teams),
+                ..self.whose
+            },
+            ..self
+        }
     }
 
     /// What mycelium is given for what a refresh saw at `now`, said for

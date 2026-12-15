@@ -2,6 +2,8 @@
 //! and that of each team the machine declares, as GitHub spells a team by
 //! its organisation's login and its slug.
 
+use std::ffi::OsString;
+
 use receptor_say::Declared;
 
 use crate::model::Change;
@@ -25,11 +27,39 @@ impl Asks for Declared {
 pub struct Teams(Vec<String>);
 
 impl Teams {
+    /// The teams `declared` names, separated by commas: each word naming
+    /// an organisation's login and a slug whole, and no other.
+    pub fn of(declared: Option<OsString>) -> Self {
+        // A value that isn't unicode names no team GitHub could spell, so
+        // it declares none, as an unset one does.
+        let declared = declared.and_then(|said| said.into_string().ok());
+        Self(
+            declared
+                .iter()
+                .flat_map(|said| said.split(','))
+                .filter(|word| is_team(word))
+                .map(str::to_owned)
+                .collect(),
+        )
+    }
+
     /// Whether `said`, as GitHub spells a team, is one declared, ASCII
     /// case aside, as GitHub matches organisations and slugs.
     fn holds(&self, said: &str) -> bool {
         self.0.iter().any(|team| team.eq_ignore_ascii_case(said))
     }
+}
+
+/// Whether `word` names a team whole: an organisation's login, as GitHub
+/// letters one, then `/` and a slug of letters, digits, `-`, `_` and `.`.
+fn is_team(word: &str) -> bool {
+    word.split_once('/').is_some_and(|(organisation, slug)| {
+        Declared::login(Some(organisation.into())).is_some()
+            && !slug.is_empty()
+            && slug
+                .bytes()
+                .all(|letter| letter.is_ascii_alphanumeric() || b"-_.".contains(&letter))
+    })
 }
 
 /// The declared login and teams, either of whose review a change may ask.
