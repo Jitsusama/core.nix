@@ -806,7 +806,11 @@ of her and all the gap's height she doesn't fill, and a hop along her window's t
 four, where they were one or two, then three while her rising and falling drawings
 stood taller. Her
 crouch is three rows down from standing, where it was five, and her gallop's drawings keep
-her whole trunk too.
+her whole trunk too. Through her gallop her head keeps near level, her ears' tips within
+two rows from one drawing to the next, where they fell six from her launch to her flight:
+launched she's two rows lower over her push, and in flight she holds her head up over her
+reach. Her head's edge and her tail's tip, which the side of two of its drawings cut off,
+are drawn whole.
 
 The yarn's thread was a few pixels drawn on the ball, the same wherever it rolled. No end
 is drawn on the ball now: the shell lays its thread from the edge the ball came out from to
@@ -939,10 +943,13 @@ turns about only where the play is the other way.
 - Owed since 2026-12-15: a case of the view's wiring, that her screen tells a walk and a
   play the way she sits; it's `MarginCatScreen.qml`'s, which needs Quickshell and niri.
 - Owed since 2026-12-14: "every frame transition looks beautiful" for the changes between
-  drawings not yet gone over: a walk's last stride into its stop, her turn of the head to
-  her yarn, a moving play's way back to her sit, and her gallop, whose head swings six rows
-  between two of its drawings; and "evaluate all of the frames" for the drawings this pass
-  and the last didn't redraw.
+  drawings not yet gone over: a walk's last stride into its stop and her turn of the head
+  to her yarn; and "evaluate all of the frames" for the drawings this pass and the last
+  didn't redraw. A moving play's end was gone over on 2026-12-15 and left: she stops
+  crouched, half turns and looks about or sits, each drawing seen.
+- Held by `margin-cat-chases.qml`: "through her gallop her head keeps within two rows from
+  a drawing to the next"
+- Held by `margin-cat-chases.qml`: "and none of its four is cut off at her drawing's side"
 
 ### What He Saw on the Page of Her Every Move
 
@@ -967,6 +974,13 @@ comes up a pixel or two at a time, a wash draws the paw down from her ear (`wash
 cheek, through the middle (`battingMid`) and out low. A swat at the pointer toward her
 tail is her right fore paw (`battingRight`). A play in place keeps one pace throughout,
 drawn once for the whole of it, where each drawing's time was drawn apart.
+
+After a fall, when a window closes under her, she "shook it off" by turning to face him
+and freezing a third of a second in the drawing she washes in: the same cleaning, where
+none belongs. She shakes on her feet now, in profile as she landed (`MarginCatFalls.js`'s
+`shakes()`): from her crouch, two drawings of her stand turn and turn about six times,
+her eyes shut, her head and ears tossed one way and her tail the other, the fur along her
+back up in tufts (`shakingA`, `shakingB`), and she walks on from there.
 
 The butterfly at rest was seen from behind with its wings laid flat, a wide low oval with
 two feelers: a beetle. It rests seen from above with four wings open, the upper pair wide
@@ -1040,8 +1054,10 @@ none begins in her walk's last 33 ms (`MarginCatWays.js`'s `on`).
   its top, she keeps her pace"
 - Held by `margin-cat-journeys.qml`: "across a gap onto a side she leaps in her stride,
   rearing to it as she reaches it"
-- Owed since 2026-12-15: "jumping on to any surface makes sense": her landing from a fall,
-  and a window that floats, whose corners she still rounds in her old drawings.
+- Held by `margin-cat-rides.qml`: "landed from a fall she shakes it off on her feet, never
+  frozen in a wash"
+- Owed since 2026-12-15: "jumping on to any surface makes sense": a window that floats,
+  whose corners she still rounds in her old drawings.
 - Held by `margin-cat.qml`: "up to five of her lengths she ambles, 30 cells a second, and
   past it trots at 60"
 - Held by `margin-cat.qml`: "at a trot she's a pixel of her drawing on each frame of 120 Hz,

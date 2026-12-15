@@ -170,6 +170,8 @@ let
     "scratchingA"
     "scratchingB"
     "scruffed"
+    "shakingA"
+    "shakingB"
     "sitting"
     "standing"
     "stretching"
