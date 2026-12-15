@@ -9,7 +9,10 @@
 //! another machine than the one that said it, this machine's own
 //! sessions among them: so such a machine speaks for its own sessions,
 //! and for one nothing here has heard of yet, and never names a
-//! session of this machine's or of another's.
+//! session of this machine's or of another's. Said again, its word is
+//! kept too where the row kept of that lane from that machine names
+//! the same starter, so a cell carried to another machine stays the
+//! starter of the lanes it left.
 
 use super::*;
 
@@ -380,5 +383,29 @@ async fn a_lent_machine_never_names_a_starter_by_a_row_another_machine_carries()
         unkept_said(before).len(),
         1,
         "kestrel carries the row that names OAR001, so tern's word of it is said unkept"
+    );
+}
+
+// A cell that sprouted a lane on the lent machine is carried to
+// another machine, which shows its address from then on. The row kept
+// of the lane names it already, so the lent machine's word of it,
+// said again, is kept: the lane's starter is told of it still.
+#[tokio::test]
+async fn a_lent_machine_still_names_the_starter_its_lanes_row_keeps() {
+    assert_eq!(
+        kept_said_again("OAR001", "OAR001").await,
+        json!("OAR001"),
+        "the row kept of the lane names OAR001, whatever shows it since"
+    );
+}
+
+// The starter the row names is the one said again whatever its case,
+// as every address is compared.
+#[tokio::test]
+async fn a_lent_machine_still_names_the_starter_its_lanes_row_keeps_in_another_case() {
+    assert_eq!(
+        kept_said_again("OAR001", "oar001").await,
+        json!("oar001"),
+        "the row names OAR001, which oar001 is"
     );
 }
