@@ -69,17 +69,49 @@ struct Trust<'a> {
     read_at: i64,
 }
 
+/// Why a collection earns no trust, as the vocabulary's word that says
+/// it: what a sum short of a cell on the watch's own machine says as
+/// its cause.
+pub type Untrusted = &'static str;
+
+/// No collection is held, or the node names no machine as its own.
+const UNHELD: Untrusted = "agents:spend/noReading";
+
+/// No heartbeat vouches for the watch.
+const UNVOUCHED: Untrusted = "agents:spend/unvouched";
+
+/// The book doesn't say it names the month's spenders.
+const UNNAMED: Untrusted = "agents:spend/unnamed";
+
+/// The watch says no read that passed over no log, as text.
+const UNSTAMPED: Untrusted = "agents:spend/unstamped";
+
+/// That read began over fifteen minutes ago, or ahead of now.
+const STALE: Untrusted = "agents:spend/stale";
+
 impl<'a> Trust<'a> {
-    /// The trust `realm`'s collection earns, none where it earns none.
-    fn of(realm: &Realm<'a>) -> Option<Self> {
+    /// The trust `realm`'s collection earns, or why it earns none: the
+    /// first cause that holds, in this order.
+    fn of(realm: &Realm<'a>) -> Result<Self, Untrusted> {
         let inputs = realm.inputs;
-        let spend = inputs.spend.as_ref()?;
-        let here = inputs.measured.here()?["name"].as_str()?;
+        let spend = inputs.spend.as_ref().ok_or(UNHELD)?;
+        let here = inputs.measured.here().map(|machine| &machine["name"]);
+        let here = here.and_then(Value::as_str).ok_or(UNHELD)?;
+        if !inputs.spend_watch.vouched() {
+            return Err(UNVOUCHED);
+        }
+        if spend["sessionsOverNames"] != NAMED {
+            return Err(UNNAMED);
+        }
         let stamp = &spend["logsReadAt"];
-        let read_at = stamp.is_string().then(|| clock::ms_of(stamp))??;
-        let age = realm.now_ms.checked_sub(read_at)?;
-        let held = (0..=STALE_MS).contains(&age) && spend["sessionsOverNames"] == NAMED;
-        (held && inputs.spend_watch.vouched()).then_some(Self { here, read_at })
+        let read_at = stamp.is_string().then(|| clock::ms_of(stamp)).flatten();
+        let read_at = read_at.ok_or(UNSTAMPED)?;
+        let age = realm.now_ms.checked_sub(read_at);
+        if age.is_some_and(|age| (0..=STALE_MS).contains(&age)) {
+            Ok(Self { here, read_at })
+        } else {
+            Err(STALE)
+        }
     }
 
     /// Whether `session`, which the book doesn't name, is one whose log
@@ -106,7 +138,7 @@ impl<'a> Trust<'a> {
 /// the two never say different things of one cell's month.
 #[must_use]
 pub fn quiet<'a>(realm: &Realm<'a>) -> HashSet<&'a str> {
-    let Some(trust) = Trust::of(realm) else {
+    let Ok(trust) = Trust::of(realm) else {
         return HashSet::new();
     };
     let sessions = || realm.cells().iter().map(|cell| cell.session);
@@ -116,6 +148,21 @@ pub fn quiet<'a>(realm: &Realm<'a>) -> HashSet<&'a str> {
     }
     quiet.remove("");
     quiet
+}
+
+/// Why `realm`'s collection is trusted of no cell it leaves out, where
+/// it is of none.
+#[must_use]
+pub fn untrusted(realm: &Realm) -> Option<Untrusted> {
+    Trust::of(realm).err()
+}
+
+/// Whether neither of `watch`'s books names `session`: its spans' nor
+/// its day's. One the day's book names spent today, so a book of spans
+/// that leaves it out is trusted of nothing about it.
+#[must_use]
+pub fn unnamed(watch: &Value, session: &str) -> bool {
+    !watch["sessionsOver"][session].is_object() && watch["sessions"][session].is_null()
 }
 
 /// What a span of a cell's spend says, or what rebuilding its context
@@ -157,13 +204,9 @@ fn span<'a>(inputs: &'a Inputs, session: &str, period: &str) -> Span<'a> {
 /// What `session` spent over `period`, as its own page says it: what
 /// the watch says, and none, in no words, of a session neither of its
 /// books names that is `quiet`, among those a month's sum counts as
-/// nothing. One the day's book names spent today, so a book of spans
-/// that leaves it out is trusted of nothing about it.
+/// nothing.
 pub fn over<'a>(inputs: &'a Inputs, quiet: bool, session: &str, period: &str) -> Span<'a> {
-    let named = |watch: &Value| {
-        watch["sessionsOver"][session].is_object() || !watch["sessions"][session].is_null()
-    };
-    let unnamed = || read(inputs).is_some_and(|watch| !named(watch));
+    let unnamed = || read(inputs).is_some_and(|watch| unnamed(watch, session));
     if quiet && unnamed() {
         return Span::Said("", 0.0);
     }
