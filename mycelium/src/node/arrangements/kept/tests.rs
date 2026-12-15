@@ -304,9 +304,12 @@ fn an_arrangement_the_file_cant_take_is_refused_and_the_one_held_stands() {
     let refused = kept.arranged_here(arranged(TIDE, State::Ended, now), now);
     let why = refused.expect_err("an ending the file didn't take was answered as kept");
     assert!(
-        why.starts_with("this node's file of arrangements couldn't be written (")
-            && why.ends_with("), so what it held stands; ask again once it can be"),
-        "the refusal doesn't say the file and what stands: {why}"
+        why.starts_with("this node's file of arrangements couldn't be written ("),
+        "the refusal doesn't name the file: {why}"
+    );
+    assert!(
+        why.ends_with("), so what it held stands; ask again once it can be"),
+        "the refusal doesn't say what stands: {why}"
     );
     assert_eq!(
         of(&kept, TIDE),
@@ -352,15 +355,17 @@ fn an_arrangement_whose_folder_cant_be_flushed_is_kept_and_the_log_says_so() {
         1,
         "the log doesn't say the folder once: {logged:?}"
     );
+    let line = logged.first().map_or("", String::as_str);
     assert!(
-        logged.first().is_some_and(|line| {
-            line.contains("arrangements.json's folder")
-                && line.ends_with(
-                    "; the arrangement is kept, and a power loss before the disk settles \
-                     may bring back what stood there",
-                )
-        }),
-        "the log doesn't name the file and say what a power loss may do: {logged:?}"
+        line.contains("arrangements.json's folder"),
+        "the log doesn't name the file: {logged:?}"
+    );
+    assert!(
+        line.ends_with(
+            "; the arrangement is kept, and a power loss before the disk settles may bring \
+             back what stood there",
+        ),
+        "the log doesn't say what a power loss may do: {logged:?}"
     );
     drop(kept);
     assert_eq!(
@@ -472,6 +477,26 @@ fn an_entry_a_later_one_replaces_is_not_counted_as_one_that_doesnt_read() {
     assert!(
         logged.is_empty(),
         "two that read were said as unread: {logged:?}"
+    );
+}
+
+#[test]
+fn the_log_counts_the_entry_that_doesnt_read_and_not_the_one_replaced_beside_it() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let earlier = arranged(TIDE, State::Stands, at("2026-12-14T15:00:00Z"));
+    let later = arranged(TIDE, State::Ended, at("2026-12-14T15:00:01Z"));
+    let first = serde_json::to_string(&earlier).expect("it writes");
+    let second = serde_json::to_string(&later).expect("it writes");
+    let text = format!("[{first},7,{second}]");
+    fs::write(dir.path().join("arrangements.json"), text).expect("a file");
+    let kept = arrangements(dir.path());
+    assert_eq!(all(&kept), [later], "the later isn't the one kept");
+    let logged = crate::lines::said_holding("read as no arrangement");
+    assert_eq!(logged.len(), 1, "the log doesn't say so once: {logged:?}");
+    let line = logged.first().map_or("", String::as_str);
+    assert!(
+        line.contains("holds 1 entries"),
+        "the log counts other than the one that doesn't read: {logged:?}"
     );
 }
 
