@@ -1045,6 +1045,7 @@ Scope {
         // leaves it (pageWalk), and the walk ends in the page itself (`onto`): from
         // inside Agents it then goes on from the steps he stands on, where it walked
         // from home and listed the part on its way (B3QV1X, 2026-12-15).
+        const before = { door: doors[part], walked: walked[part] };
         doors[part] = page;
         walked[part] = true;
         launcher.oneJump(() => launcher.walkTo({ onto: page, spot: "",
@@ -1054,11 +1055,17 @@ Scope {
         // "← is where you came from"); a door on a page is climbed out of step by step.
         // Only on the page's own step: a walk that stopped short stands on a step he held
         // before it, which the way back holds too, and marked, - from it led back to
-        // itself for good. Nor is the page offered on by a part he never reached it in.
+        // itself for good. Nor is the page offered on by a part he never reached it in:
+        // the part's door stands as it did before the press.
         const stood = launcher.held;
         const reached = stood.length > 0 && stood[stood.length - 1].row === page;
         if (!reached) {
-            delete walked[part];
+            for (const [kept, was] of [[doors, before.door], [walked, before.walked]]) {
+                if (was === undefined)
+                    delete kept[part];
+                else
+                    kept[part] = was;
+            }
             return false;
         }
         if ((came.here?.typed ?? "") !== "" && stood !== came.held)

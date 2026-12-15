@@ -927,10 +927,9 @@ ShellRoot {
         theLauncher.stopsShort = true;
         const stayed = wreck.run();
         const short = theLauncher.held[theLauncher.held.length - 1];
-        theLauncher.held = [];
         Expect.same("a walk that stops short of its page answers that it stayed and marks no "
-            + "step with where he came from; and once its part is left, the part offers "
-            + "the page he never reached no more",
+            + "step with where he came from; and the part he stands in offers no page "
+            + "he never reached",
             [stayed, short?.row.key, short?.came,
                 places.rowsOf("cells").some(row => row.key === wreck.key)],
             [false, "row:mycelium:cells", undefined, false]);
