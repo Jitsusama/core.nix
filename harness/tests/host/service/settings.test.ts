@@ -465,7 +465,7 @@ describe("the host's settings", () => {
 			"a command that printed no key is read again",
 		).rejects.toThrow(unfound("/opt/skiff/bin/another"));
 		const late = (command: string) =>
-			`The host's key is resolved from now on by the launcher's command ${path} names: ${command}. The host started told none and read it at a request; it reads it again at each request until the command prints a key, keeps it then, and reads it again once the gateway refuses that key.`;
+			`The host's key is resolved from now on by the launcher's command ${path} names: ${command}. The host started told none and read it at a request; it reads it again at each request until the command prints a key, keeps it then, and reads it again once the command fails or the gateway refuses that key.`;
 		expect(said.slice(2)).toEqual([
 			late(`${never} and 1 word after it`),
 			late(`${never} and 1 word after it`),

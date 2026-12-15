@@ -48,6 +48,9 @@ What a session reads where it can't open the node's own socket:
 - `hyphae.rs`, `hyphae/`: the quests its node's store holds.
 - `sensed.rs`: what cells sense, said by a reader and read by a lane.
 - `wanted.rs`: the units this machine's cells are taken to sense.
+- `entries.rs`: the entries of a session it started, read to the
+  one session its hold lists, where the node's own record keeps
+  that session alone there.
 
 What a session asks the node to start or carry:
 

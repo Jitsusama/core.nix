@@ -364,11 +364,11 @@ and its folder's name), the door finds no row of Code's.
 
 Go To is one act wherever the cell runs, and the shell does it. It ends in
 the cell's own window where one is open on this desk, raised; else in the
-ostiole he used last, where one is open and answers (`ostiole --to PID
-ADDRESS`); else in a new ostiole on the cell, wherever it runs. With an Ostiole
-installed no Go To opens a pi window of the cell's own, but for a cell
-parked here that no holder keeps this boot, which is reopened in one
-until Reopen ends in an ostiole too.
+ostiole he used last, where one is open and takes the show asked of it at
+the one address; else in a new ostiole on the cell, wherever it runs. With
+an Ostiole installed no Go To opens a pi window of the cell's own, but for
+a cell parked here that no holder keeps this boot, which is reopened in
+one until Reopen ends in an ostiole too.
 
 ### The Standings
 
@@ -811,8 +811,9 @@ it says nothing, whatever was read, the row keeping its
 place with an empty side and its drawer leaving the fact out, since
 none is an amount and a false one there. Under it stand rent's figures first, each
 only where rent says it: Rent (`spend:rent`, the rate an hour), a Note
-(`spend:rent-note`) under it only where that rate is said as a floor,
-saying some of it has no rate, Rent Today (`spend:rent-today`), Rent
+(`spend:rent-note`) under it only where spend-watch marks that rate
+short and it isn't withheld, so under a floor or under "…" for one too
+small to say, saying some of it has no rate, Rent Today (`spend:rent-today`), Rent
 This Month (`spend:rent-month`), each as rent sums it and bare, so
 short by what the rate leaves out where the Note stands,
 Rented Since (`spend:rented-since`, the cloud's making time as a
@@ -1011,7 +1012,8 @@ daemon's own first hearing, kept in memory: one started since the stop
 counts it from its start. Of one
 out of reach the node says neither, and rent's word stands. What it
 cost today and this month stay as rent says them, and on its page the
-withheld mark gives way first where the row is short of room. Where
+withheld mark gives way first where the row is short of room beside a
+day that is said, and is kept where it stands alone. Where
 spend-watch marks a rate as leaving out something its table has no
 rate for (`rent.unpriced` true for the whole, a machine's own
 `unpriced` for its row), the figure is a floor and wears a plus,
@@ -1086,7 +1088,7 @@ AI Spend's own day holds none of rent: spend-watch sums rent beside the
 bill, and it joins no budget.
 Every amount is said as about, to the cent under ten dollars, and one
 under half a cent is not said, but for the rate of a machine rent
-lists as running, which says "…" (below).
+lists as running or marks `unpriced`, which says "…" (below).
 
 A machine is matched to rent by its name, letter for letter, which is
 the cloud's name for it. Three things are known wrong in every figure
@@ -1533,15 +1535,21 @@ finds itself doing one of those asks for the row instead.
   for a cell out of reach, Peek. The Void's Return opens the talk line.
 - **Go To** ends in the first of three windows that holds. (1) The cell's
   own window, where one is open on this desk, is raised. (2) Else the
-  ostiole he used last shows the cell and is raised: the open ones are the
-  files `$XDG_RUNTIME_DIR/portal/open/PID`, one line each, «KITTY_PID
-  ADDRESS» with `-` for none; the one whose window the desk says was used
-  last is asked by `ostiole --to PID ADDRESS` (0 shown, 77 refused, 69 none
-  answered or one too slow to, 64 asked wrongly), and one already on the
-  cell is asked the same ahead of it, never raised on its file's word,
-  since an ostiole killed outright leaves its file. (3) Else a new ostiole
-  opens on the cell, wherever it runs (`ostiole -- ADDRESS`), which the
-  next Go To raises, never a second; any end of `--to` but 0 comes here.
+  ostiole he used last shows the cell and is raised, by the road a row's
+  Reopen takes: the open ones are those the one address lists
+  (modules/portal/contract, The One Address); the one whose window the desk
+  says was used last is asked there to show the cell, by its window's name,
+  and one already on the cell is asked the same ahead of it, never raised
+  unasked. It is raised only where no key or pointer of his came since the
+  press. Where one came while the show was out, or the ostiole is on the
+  cell already, it is left where it is, and the foot says it is up; where
+  one came before the show was asked of an ostiole on another cell, that
+  ostiole is not turned under him, and (3) opens one without the focus.
+  (3) Else a new ostiole opens on the cell, wherever it runs (`ostiole --
+  ADDRESS`), which the next Go To raises, never a second; a list or a show
+  that is refused, unanswered or answered by nothing at the address comes
+  here, as does a cell whose only open ostiole began before the update
+  that brought its socket, which the address does not list.
   With no Ostiole installed a cell this desk holds opens its own window
   (its hold here, or a pi host's viewer) and one on another machine its
   bare join. A cell its holder keeps parked here is woken by the press, and

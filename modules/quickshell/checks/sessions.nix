@@ -634,33 +634,19 @@ in
   # Go To ends in the cell's own window, else in the ostiole Joel used last,
   # else in a new ostiole on the cell, one parked here as its wake is taken
   # (modules/quickshell/tests/sessions-go-to-ostiole.qml), with the
-  # node and niri stood in and a program standing in for the Ostiole's own.
+  # node, niri and the one address every ostiole answers at stood in. The
+  # files ostioles also lay are laid as one killed outright would leave
+  # them, saying it is on a cell the address lists nothing on, and beside
+  # it a pipe, which read would never end: Go To reads none of them.
   go-to-ends-in-the-ostiole-used-last =
-    let
-      # What the Ostiole's entry runs, asked to turn a window to a cell: it
-      # ends as the cell's name says a window answered.
-      ostiole = pkgs.writeShellScript "ostiole" (builtins.readFile ../tests/stand-ins/ostiole-asked.sh);
-    in
-    goToCaseHeard "go-to-ends-in-the-ostiole-used-last" ../tests/sessions-go-to-ostiole.qml ''
-      # Two ostioles that run, each saying its terminal and its cell, the
-      # second on none yet and the one used last, and the file of a third
-      # killed outright, which answers nothing; and what is no ostiole's
-      # file beside them: a line of another shape, a link to the second's,
-      # which read would give its terminal two, a pipe, which read would
-      # never end, and a name that is no process's, which read would put an
-      # ostiole in the window used after both.
-      open=$XDG_RUNTIME_DIR/portal/open
-      mkdir -p $open
-      echo "500 LATELYSHOWN" > $open/9001
-      echo "600 -" > $open/9002
-      echo "650 STALENONE" > $open/9008
-      echo "a line of no ostiole" > $open/9003
-      ln -s 9002 $open/9004
-      mkfifo $open/9005
-      echo "700 LATELYSHOWN" > $open/notes
-      export OSTIOLE_STANDS_IN=${ostiole} OSTIOLE_USED_LAST=9002
-      export OSTIOLES_ON="9001 LATELYSHOWN,9008 STALENONE"
-    '' (import ./go-to-ends.nix).ostiole;
+    goToCaseHeard "go-to-ends-in-the-ostiole-used-last" ../tests/sessions-go-to-ostiole.qml
+      ''
+        open=$XDG_RUNTIME_DIR/portal/open
+        mkdir -p $open
+        echo "700 HELDNONE" > $open/9008
+        mkfifo $open/9005
+      ''
+      (import ./go-to-ends.nix).ostiole;
 
   # The ostiole his Reopen Them All ends in is one the one address lists,
   # asked as he presses (modules/quickshell/tests/sessions-reopen-asks-ostioles.qml),

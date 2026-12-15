@@ -271,12 +271,8 @@ pub(super) async fn serve<S: Store>(
         }
         Ok(Asked::StartedOwn { named }) => own::tell_started(&shared, client, named, writing).await,
         Ok(Asked::SproutedOwn(named)) => sprout::tell_own(&shared, client, &named, writing).await,
-        Ok(Asked::Sprout(asked)) => {
-            let reply = sprout::sprout(&shared, client, &asked)
-                .await
-                .map(|started| Said::Sprouted(started.into()));
-            let _ = write(&mut writing, &reply).await;
-        }
+        Ok(Asked::Sprout(asked)) => sprout::tell(&shared, client, &asked, writing).await,
+        Ok(Asked::Entries(asked)) => entries::keep(&shared, client, asked, lines, writing).await,
         Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,
         Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
         Ok(Asked::CarryOwn(asked)) => holdings.carry(&shared, client, asked, writing).await,
@@ -395,6 +391,9 @@ impl<S: Store> Present<'_, S> {
                     ) => Err(
                         "a sprout, its end, a lend, a run or naming opens a connection".to_owned(),
                     ),
+                    Ok(Asked::Entries(_)) => {
+                        Err("a session's entries are asked on a connection of their own".to_owned())
+                    }
                     Err(_) if reads::First::of(&line).is_some() => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
                     }
@@ -607,6 +606,7 @@ use watch::Watch;
 
 pub(super) mod carry;
 mod cells;
+mod entries;
 mod hyphae;
 mod leases;
 mod lend;

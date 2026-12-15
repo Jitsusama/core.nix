@@ -1018,7 +1018,7 @@ mod tests {
             rent_rows(made).into_iter().map(said).collect()
         };
         let unread = ("rent".to_owned(), json!("\u{2026}"));
-        let made_for = said(&made)[1].clone();
+        let made_for = ("made-for".to_owned(), json!("Tide Tables"));
         assert_eq!(
             said(&made),
             [unread.clone(), made_for.clone()],
@@ -1028,8 +1028,6 @@ mod tests {
         // A shape the table doesn't price, its disks' rate too small to say.
         spend["rent"]["machines"]["heron"]["rate"] = json!(0.003);
         spend["rent"]["machines"]["heron"]["unpriced"] = json!(true);
-        // Out of reach and stopped by rent's word: no running rate stands there.
-        spend["rent"]["machines"]["skiff"]["rate"] = json!(0.004);
         let survey = Survey {
             rent: Rent::read(Some(&spend), NOW),
             ..read.survey()
@@ -1039,12 +1037,6 @@ mod tests {
             said(&place(&survey, "heron").expect("heron is listed")),
             [unread, note, made_for],
             "a rate marked short and too small to say keeps its Note, all that says why"
-        );
-        let skiff = place(&survey, "skiff").expect("skiff is listed");
-        assert!(
-            said(&skiff).iter().all(|(id, _)| id != "rent"),
-            "a stopped machine's rate too small to say is not said, nor marked: its \
-             disks may cost that little"
         );
         // Stopped by rent's word and reached by the node: its rate is withheld.
         spend["rent"]["machines"]["heron"] = json!({"rate": 2.05, "today": 0.0, "running": false});
@@ -1056,6 +1048,49 @@ mod tests {
             row(&place(&survey, "heron").expect("heron is listed"), "spend")["side"][0],
             json!({"said": "\u{2026}", "keep": 3}),
             "a rate withheld with no day to say is the part unread, kept as any is"
+        );
+    }
+
+    /// Skiff is out of reach and stopped by rent's word, so no running
+    /// rate stands there and none is withheld.
+    #[test]
+    fn a_stopped_machines_small_rate_is_marked_only_where_it_is_short() {
+        let read = Read::new();
+        let mut spend = read.spend().clone();
+        spend["rent"]["machines"]["skiff"]["rate"] = json!(0.004);
+        let page = |spend: &Value| -> (Vec<String>, Value) {
+            let survey = Survey {
+                rent: Rent::read(Some(spend), NOW),
+                ..read.survey()
+            };
+            let made = place(&survey, "skiff").expect("skiff is listed");
+            let ids = rent_rows(&made).into_iter().map(|(id, _)| id.to_owned());
+            (ids.collect(), row(&made, "spend")["side"][0].clone())
+        };
+        let day = json!({"said": "about $0.96 today", "keep": 2});
+        assert_eq!(
+            page(&spend),
+            (
+                vec![
+                    "rent-today".to_owned(),
+                    "rent-month".to_owned(),
+                    "rented-since".to_owned()
+                ],
+                day
+            ),
+            "priced whole, a rate too small to say is not said, nor marked: its disks \
+             may cost that little"
+        );
+        spend["rent"]["machines"]["skiff"]["unpriced"] = json!(true);
+        let (ids, side) = page(&spend);
+        assert_eq!(
+            (ids[..2].to_vec(), side),
+            (
+                vec!["rent".to_owned(), "rent-note".to_owned()],
+                json!({"said": "\u{2026}", "keep": 0})
+            ),
+            "marked short, its floor too small to say is unread over the Note that \
+             says why, never a Note under no rate"
         );
     }
 

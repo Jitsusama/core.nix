@@ -230,27 +230,36 @@ export function commandSaid(
  * started: its `program` and how many words come `after` it, never
  * the words. A command changed in its words alone is said again, in
  * the same line where their count is the same, since the host holds
- * the command it last said and compares that.
+ * the command it last said and compares that. `unchanged` says it
+ * is, word for word, the command a refusal just let go, so whoever
+ * mended the config can tell whether the host read the mend.
  */
 export function commandToldLate(
 	program: string,
 	after: number,
 	path: string,
+	unchanged = false,
 ): string {
 	const words =
 		after === 0
 			? "alone"
 			: `and ${after} ${after === 1 ? "word" : "words"} after it`;
-	return `The host's key is resolved from now on by the launcher's command ${path} names: ${program} ${words}. The host started told none and read it at a request; it reads it again at each request until the command prints a key, keeps it then, and reads it again once the gateway refuses that key.`;
+	const same = unchanged
+		? ", word for word the command the refusal let go"
+		: "";
+	return `The host's key is resolved from now on by the launcher's command ${path} names: ${program} ${words}${same}. The host started told none and read it at a request; it reads it again at each request until the command prints a key, keeps it then, and reads it again once the command fails or the gateway refuses that key.`;
 }
 
 /**
- * What a host says each time the gateway's refusal lets a command it
- * was told late go: that the key was the command's, and that `path`
- * is read again, which is where a command named wrongly is mended.
+ * What a host says each time a refusal lets a command it was told
+ * late go: what it goes by, which is a 401 in a request's error and
+ * says no key, how it reads that, and that `path` is read again,
+ * which is where a command named wrongly is mended. It says the
+ * other readings too: a command named rightly whose key grew old,
+ * and a refusal come late of a key an earlier command printed.
  */
 export function keyRefusedLate(path: string): string {
-	return `The gateway refused the key the launcher's command ${path} names printed. The host started told none, so it lets that command go and reads ${path} again at its next request: a command named wrongly is mended there, with no restart.`;
+	return `A request's error named a 401, which the host reads as the gateway refusing the key the launcher's command ${path} names printed. The host started told none, so it lets that command go and reads ${path} again at its next request: a command named wrongly is mended there with no restart, and one named rightly is kept again once it prints a key. A request still out with an older key says this once more as its own refusal comes.`;
 }
 
 /**
@@ -323,10 +332,10 @@ export interface HostStart {
  * beside it, from the home folder's own config, and said on a line of
  * its own. A host told none reads that config again at each request
  * its key is resolved for, until a command it is told prints a key,
- * and again once the gateway refuses that key, and says each command
- * it is so told once, by its program and the count of its words. It
- * says each such refusal too, and the command it reads after one
- * whether or not it changed.
+ * and again once that command fails or the gateway refuses its key,
+ * and says each command it is so told once, by its program and the
+ * count of its words. It says each such refusal too, and the command
+ * it reads after one, saying where that is unchanged.
  */
 export async function hostStart(options: {
 	readonly env: NodeJS.ProcessEnv;
@@ -351,6 +360,8 @@ export async function hostStart(options: {
 	 * what a journal shouldn't.
 	 */
 	let saidLate: string | undefined;
+	/** The command a refusal last let go, until the next is said. */
+	let letGo: string | undefined;
 	const key = gatewayKey({
 		env,
 		keyVariables,
@@ -363,11 +374,15 @@ export async function hostStart(options: {
 			const whole = JSON.stringify(now.command);
 			if (program !== undefined && whole !== saidLate) {
 				saidLate = whole;
-				report(commandToldLate(program, words.length, again.path));
+				report(
+					commandToldLate(program, words.length, again.path, whole === letGo),
+				);
+				letGo = undefined;
 			}
 			return now;
 		},
 		refusedLate: () => {
+			letGo = saidLate;
 			saidLate = undefined;
 			report(keyRefusedLate(own.path));
 		},
