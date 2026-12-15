@@ -630,6 +630,9 @@ reader.
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly
+- `standing/`: what a machine declares of itself to the node a test
+  starts under a home of its own, a worker's, that `siblings.rs` and
+  `ways.rs` share
 - `stands.rs`: `mycelium stands` asking how sessions stand by their
   ids, of the node's own socket and of the worker socket a room's
   session was told, by one line: a line printed for each in the order
