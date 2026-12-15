@@ -279,3 +279,24 @@ fn two_nodes_that_dont_hear_each_other_both_act() {
         );
     }
 }
+
+// A machine whose record the store holds no longer is forgotten, and
+// met anew where the store holds it again: what a node keeps of the
+// others is bounded by the records it holds.
+#[test]
+fn a_node_whose_record_is_gone_is_forgotten_and_met_anew() {
+    let began = Instant::now();
+    let mut looks = Looks::default();
+    looks.see(&[saying("heron", Some(0))], began);
+    looks.see(&[saying("heron", Some(1))], began + LOOK);
+    let gone = began + LOOK + LOOK;
+    looks.see(&[], gone);
+    assert_eq!(looks.seen(gone), Vec::new(), "its record is gone");
+    let back = gone + LOOK;
+    looks.see(&[saying("heron", Some(1))], back);
+    assert_eq!(
+        looks.seen(back),
+        stands("heron", Seen::Unknown),
+        "its word of before forgotten with its record"
+    );
+}
