@@ -269,7 +269,11 @@ def test_a_call_neither_model_has_memory_for_waits_and_asks_the_larger_no_new_ro
     assert review is None, f"a call no model had memory for holds a summary: {review}"
     assert desk.starts("larger") == LARGER_STARTS
     assert desk.starts("smaller") == SMALLER_STARTS
-    its_own = desk.journal().split("summing up call:review", 1)[1]
+    # Said once: a call that waited out no rest would be summed up again and again.
+    [_, its_own] = desk.journal().split("summing up call:review")
+    assert "the larger model is asked no more for" in its_own, (
+        "the daemon doesn't say the larger model is in its rest"
+    )
     assert "summing up waits 5 min for memory, no cache asked for" in its_own, (
         "the daemon doesn't say the call waits for the smaller model's next look"
     )

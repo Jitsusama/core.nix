@@ -56,7 +56,8 @@ onLinux {
   # smaller model's program follows it, as the daemon takes the two,
   # and is barred-smaller.nix's around that model's command, which the
   # VM test of calls summed up runs around a stand-in; it ends where
-  # it's named no cache folder, so the service must name one.
+  # it's named no cache folder, and a load lets go of whatever else
+  # its folder holds, so the service must name each model its own.
   the-model-is-run-held-to-its-bar =
     let
       xps = bareNixos [
@@ -74,10 +75,11 @@ onLinux {
       smaller = pkgs.callPackage ./barred-smaller.nix { } (asks ./summarizer-smaller.nix);
     in
     holds "the-model-is-run-held-to-its-bar"
-      "The XPS 14's call-transcripts isn't given barred.nix's program around the larger model's command and then barred-smaller.nix's around the smaller's, or names the smaller no cache folder."
+      "The XPS 14's call-transcripts isn't given barred.nix's program around the larger model's command and then barred-smaller.nix's around the smaller's, or doesn't name each a cache folder of its own."
       (
         lib.hasInfix (builtins.unsafeDiscardStringContext "${barred} ${smaller} ") given
-        && lib.any (lib.hasPrefix "SUMMARIZER_SMALLER_CACHE=%C/") service.Environment
+        && lib.elem "SUMMARIZER_CACHE=%C/call-transcripts/gemma" service.Environment
+        && lib.elem "SUMMARIZER_SMALLER_CACHE=%C/call-transcripts/gemma-smaller" service.Environment
       );
 
   # How the shell says each call written down, when it was and for how

@@ -202,6 +202,15 @@ impl Rest {
         let left = self.until.saturating_duration_since(Instant::now());
         left.as_secs().div_ceil(60)
     }
+
+    /// This rest or `other`, whichever is over sooner.
+    fn or_sooner(self, other: Self) -> Self {
+        if other.until < self.until {
+            other
+        } else {
+            self
+        }
+    }
 }
 
 /// The rests the two models are in.
@@ -216,30 +225,26 @@ impl Rests {
     /// for no cache: another look costs nothing, and memory may have
     /// come free while the last call was summed up. A round of asks
     /// cost what runs in the background its cache, so it's followed by
-    /// none whichever call is next.
+    /// none whichever call is next. The rest after the smaller's
+    /// failure ends with the call as well, whose own count it was.
     fn for_the_next_call(&mut self) {
         for rest in [&mut self.larger, &mut self.smaller] {
             *rest = rest.filter(|rest| rest.after == After::Short(Short::Spent));
         }
     }
-
-    /// The rest that's over first of those not over yet, which a call
-    /// neither model summed up waits out.
-    fn over_first(&self) -> Option<Rest> {
-        let rests = [self.larger, self.smaller];
-        let standing = rests.into_iter().flatten().filter_map(Rest::standing);
-        standing.min_by_key(|rest| rest.until)
-    }
 }
 
-/// `tried`, what came of asking a model, its `rest` begun where it was
-/// short of memory and ended otherwise.
-fn noted(rest: &mut Option<Rest>, tried: Tried) -> Tried {
-    *rest = match tried {
-        Tried::Short(short) => Some(Rest::begun(short.waits(), After::Short(short))),
-        _ => None,
-    };
-    tried
+/// The `rest` a model begins where `tried`, what came of asking it,
+/// is that it was short of memory; otherwise its rest is ended, and
+/// what came of the try is the turn's own end.
+fn rested(rest: &mut Option<Rest>, tried: Tried) -> Result<Rest, Turn> {
+    *rest = None;
+    match tried {
+        Tried::Short(short) => Ok(*rest.insert(Rest::begun(short.waits(), After::Short(short)))),
+        Tried::Summed(written) => Err(Turn::Summed(written)),
+        Tried::Stopped(stop) => Err(Turn::Stopped(stop)),
+        Tried::Failed(why) => Err(Turn::Failed(why)),
+    }
 }
 
 /// Which of the two models a turn asks.
@@ -254,20 +259,12 @@ enum Which {
 enum Turn {
     Summed(String),
     Stopped(Stop),
-    /// Neither model summed it up, and a rest is to be waited out.
-    Waits,
+    /// Neither model summed it up, and the call waits out this rest,
+    /// the first to be over of the models' it may still turn to. It's
+    /// over already where the other model's try outlasted it, and
+    /// then the next turn, which asks that model, is taken at once.
+    Waits(Rest),
     Failed(String),
-}
-
-impl From<Tried> for Turn {
-    fn from(tried: Tried) -> Self {
-        match tried {
-            Tried::Summed(written) => Self::Summed(written),
-            Tried::Stopped(stop) => Self::Stopped(stop),
-            Tried::Short(_) => Self::Waits,
-            Tried::Failed(why) => Self::Failed(why),
-        }
-    }
 }
 
 /// One turn of a call at the models, each asked through `ask` unless
@@ -283,38 +280,38 @@ fn turn(
     failures: Option<&mut u32>,
     mut ask: impl FnMut(Which) -> Tried,
 ) -> Turn {
-    let (larger, after) = match rests.larger.and_then(Rest::standing) {
-        Some(rest) => (
-            format!("is asked no more for {} min", rest.minutes()),
-            rest.after,
-        ),
-        None => match noted(&mut rests.larger, ask(Which::Larger)) {
-            Tried::Short(short) => ("has no memory to load into".to_owned(), After::Short(short)),
-            tried => return tried.into(),
+    let (why, larger) = match rests.larger.and_then(Rest::standing) {
+        Some(rest) => (format!("is asked no more for {} min", rest.minutes()), rest),
+        None => match rested(&mut rests.larger, ask(Which::Larger)) {
+            Ok(rest) => ("has no memory to load into".to_owned(), rest),
+            Err(ended) => return ended,
         },
     };
     let Some(failures) = failures.filter(|failures| **failures < TRIES) else {
-        return Turn::Waits;
+        return Turn::Waits(larger);
     };
-    if rests.smaller.and_then(Rest::standing).is_some() {
-        return Turn::Waits;
+    if let Some(smaller) = rests.smaller.and_then(Rest::standing) {
+        return Turn::Waits(larger.or_sooner(smaller));
     }
     eprintln!(
-        "call-transcripts: the larger model {larger}, {}, so the call goes to the smaller one",
-        after.said()
+        "call-transcripts: the larger model {why}, {}, so the call goes to the smaller one",
+        larger.after.said()
     );
-    match noted(&mut rests.smaller, ask(Which::Smaller)) {
-        Tried::Failed(why) => {
+    match rested(&mut rests.smaller, ask(Which::Smaller)) {
+        Ok(smaller) => Turn::Waits(larger.or_sooner(smaller)),
+        Err(Turn::Failed(why)) => {
             *failures += 1;
             eprintln!(
                 "call-transcripts: summing up with the smaller model failed ({failures}): {why}"
             );
             if *failures < TRIES {
-                rests.smaller = Some(Rest::begun(AFTER_FAILING, After::Failure));
+                let smaller = Rest::begun(AFTER_FAILING, After::Failure);
+                Turn::Waits(larger.or_sooner(*rests.smaller.insert(smaller)))
+            } else {
+                Turn::Waits(larger)
             }
-            Turn::Waits
         }
-        tried => tried.into(),
+        Err(ended) => ended,
     }
 }
 
@@ -540,11 +537,10 @@ fn sum_up(
                     not_before = Instant::now() + AFTER_SLEEP;
                 }
             }
-            Turn::Waits => {
-                // Until the first of the models may be asked again. None
-                // is in a rest only where the one it waited on ended
-                // this instant, and it's asked again at once.
-                if let Some(rest) = calls.rests.over_first() {
+            Turn::Waits(rest) => {
+                // Until the first of the models may be asked again,
+                // which is now where its rest is over already.
+                if let Some(rest) = rest.standing() {
                     eprintln!(
                         "call-transcripts: summing up waits {} min for memory, {}",
                         rest.minutes(),
@@ -1280,25 +1276,37 @@ mod tests {
     #[test]
     fn a_model_short_of_memory_rests_and_one_that_ended_otherwise_doesnt() {
         let mut rest = None;
-        noted(&mut rest, spent());
-        let begun = rest.expect("a round of asks that fell short began no rest");
+        let begun = rested(&mut rest, spent()).expect("a round of asks that fell short isn't one");
+        assert_eq!(rest, Some(begun), "the rest begun isn't the model's");
         assert_eq!(
             (begun.after, begun.minutes()),
             (After::Short(Short::Spent), 30),
             "a round of asks isn't followed by half an hour's rest"
         );
         assert_eq!(begun.standing(), Some(begun), "a rest just begun is over");
-        for tried in [summed(), failed(), Tried::Stopped(Stop::Call)] {
+        for (tried, ended) in [
+            (summed(), Turn::Summed("- a quote".to_owned())),
+            (failed(), Turn::Failed("it died".to_owned())),
+            (Tried::Stopped(Stop::Call), Turn::Stopped(Stop::Call)),
+        ] {
             let mut rest = Some(begun);
-            noted(&mut rest, tried);
+            assert_eq!(
+                rested(&mut rest, tried),
+                Err(ended),
+                "what came of a try that wasn't short of memory isn't the turn's end"
+            );
             assert_eq!(
                 rest, None,
-                "a model that wasn't short of memory is kept in its rest, and a call \
-                 waits on what's over"
+                "a model that wasn't short of memory is kept in its rest"
             );
         }
         let over = Rest::begun(Duration::ZERO, After::Short(Short::Spent));
         assert_eq!(over.standing(), None, "a rest that's over still stands");
+        assert_eq!(
+            (begun.or_sooner(over), over.or_sooner(begun)),
+            (over, over),
+            "the later of two rests is the one over sooner"
+        );
     }
 
     #[test]
@@ -1308,11 +1316,6 @@ mod tests {
             larger: rest(30, After::Short(Short::Spent)),
             smaller: rest(5, After::Short(Short::Unasked)),
         };
-        assert_eq!(
-            rests.over_first(),
-            rests.smaller,
-            "a call neither model had memory for waits out the longer rest"
-        );
         rests.for_the_next_call();
         assert_eq!(
             rests.smaller, None,
@@ -1322,16 +1325,11 @@ mod tests {
             rests.larger.is_some(),
             "a round of asks is followed by another for the next call in the queue"
         );
+        rests.smaller = rest(5, After::Failure);
+        rests.for_the_next_call();
         assert_eq!(
-            rests.over_first(),
-            rests.larger,
-            "the one rest left isn't what a call waits out"
-        );
-        rests.smaller = rest(0, After::Failure);
-        assert_eq!(
-            rests.over_first(),
-            rests.larger,
-            "a call waits on a rest that's over, which is no wait at all"
+            rests.smaller, None,
+            "the smaller model's failure for one call keeps the next from it"
         );
     }
 
@@ -1361,10 +1359,12 @@ mod tests {
                 "a call the larger model had no memory for isn't the smaller's"
             );
         }
+        let mut rests = Rests::default();
+        let (turn, asked) = turned(&mut rests, None, spent, summed);
         assert_eq!(
-            turned(&mut Rests::default(), None, spent, summed),
-            (Turn::Waits, vec![Larger]),
-            "with no smaller model, a call the larger is short for doesn't wait"
+            (Some(turn), asked),
+            (rests.larger.map(Turn::Waits), vec![Larger]),
+            "with no smaller model, a call the larger is short for doesn't wait out its rest"
         );
     }
 
@@ -1392,23 +1392,40 @@ mod tests {
     fn a_call_both_models_are_short_for_waits_out_the_first_rest_and_asks_neither_in_it() {
         let mut rests = Rests::default();
         let (first, _) = turned(&mut rests, Some(&mut 0), spent, looked);
+        let Turn::Waits(waits) = first else {
+            panic!("a call neither model had memory for doesn't wait: {first:?}");
+        };
         assert_eq!(
-            first,
-            Turn::Waits,
-            "a call neither model had memory for doesn't wait"
-        );
-        let waits = rests.over_first().expect("both short, and neither rests");
-        assert_eq!(
-            (waits.after, waits.minutes()),
-            (After::Short(Short::Unasked), 5),
+            (Some(waits), waits.after, waits.minutes()),
+            (rests.smaller, After::Short(Short::Unasked), 5),
             "the call waits out the larger's half hour, where the smaller looks again \
              in five minutes"
         );
         assert_eq!(
             turned(&mut rests, Some(&mut 0), summed, summed),
-            (Turn::Waits, Vec::new()),
-            "a model in its rest was asked"
+            (Turn::Waits(waits), Vec::new()),
+            "a model in its rest was asked, or the call waits out another rest"
         );
+    }
+
+    #[test]
+    fn a_call_waits_out_the_larger_models_rest_where_the_smaller_ones_ends_no_sooner() {
+        // Each rests five minutes, the larger's begun first: so it's the
+        // larger's a call is told to wait out, which is over already
+        // where the smaller's try outlasted it, and then is no wait.
+        for smaller in [failed as fn() -> Tried, looked] {
+            let mut rests = Rests::default();
+            let (turn, _) = turned(&mut rests, Some(&mut 0), looked, smaller);
+            assert!(
+                rests.smaller.is_some(),
+                "a smaller model that failed or fell short is in no rest"
+            );
+            assert_eq!(
+                Some(turn),
+                rests.larger.map(Turn::Waits),
+                "the call waits out the smaller's rest, though the larger's is over first"
+            );
+        }
     }
 
     #[test]
@@ -1418,8 +1435,8 @@ mod tests {
         let mut rests = Rests::default();
         let (first, asked) = turned(&mut rests, Some(&mut failures), looked, failed);
         assert_eq!(
-            (first, asked, failures),
-            (Turn::Waits, vec![Larger, Smaller], 1),
+            (Some(first), asked, failures),
+            (rests.larger.map(Turn::Waits), vec![Larger, Smaller], 1),
             "a call that waited for the larger model is failed by the smaller's failure"
         );
         let rested = rests
@@ -1435,20 +1452,20 @@ mod tests {
             rests = Rests::default();
             let (turn, asked) = turned(&mut rests, Some(&mut failures), looked, failed);
             assert_eq!(
-                (turn, asked, failures),
-                (Turn::Waits, vec![Larger, Smaller], count),
+                (Some(turn), asked, failures),
+                (rests.larger.map(Turn::Waits), vec![Larger, Smaller], count),
                 "the smaller model's failure {count} isn't the call's wait"
             );
         }
         assert_eq!(
-            rests.over_first(),
-            rests.larger,
-            "a call that turns to the smaller model no more waits on its rest"
+            rests.smaller, None,
+            "a smaller model the call turns to no more is left in a rest"
         );
         rests = Rests::default();
+        let (turn, asked) = turned(&mut rests, Some(&mut failures), looked, summed);
         assert_eq!(
-            turned(&mut rests, Some(&mut failures), looked, summed),
-            (Turn::Waits, vec![Larger]),
+            (Some(turn), asked),
+            (rests.larger.map(Turn::Waits), vec![Larger]),
             "a call the smaller model failed {TRIES} times still turns to it"
         );
     }

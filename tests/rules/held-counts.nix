@@ -441,7 +441,8 @@
 # call, a stand-in that ends as either shortage does and says the cache
 # it was given show both: VM tests' lines rose by 45, to 49642. That
 # the smaller's program is told of no room root makes, the larger's by
-# its size, shows there too: by 6 more, to 49648.
+# its size, shows there too, and that a call waiting out a rest is
+# summed up once: by 9 more, to 49651.
 # On 15 December a node keeping a rolled session's senses gave each cell
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
@@ -462,7 +463,7 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49648;
+    vm-test-lines = 49651;
   };
   setOn = {
     duplicated-lines = "2026-12-15";
