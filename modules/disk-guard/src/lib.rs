@@ -196,6 +196,7 @@ mod tests {
             ("/data/a\u{a0}b", Some(r#""/data/a\u{a0}b""#)),
             ("/data/a\u{200d}b", Some(r#""/data/a\u{200d}b""#)),
             ("/data/one\ntwo", Some(r#""/data/one\ntwo""#)),
+            ("/data/it's\ntwo", Some(r#""/data/it\'s\ntwo""#)),
             ("/data/one\u{7f}two", Some(r#""/data/one\u{7f}two""#)),
             ("/data/one\u{2028}two", Some(r#""/data/one\u{2028}two""#)),
             ("/data/one\u{202e}two", Some(r#""/data/one\u{202e}two""#)),
@@ -209,8 +210,8 @@ mod tests {
             "a name of quotes, a backslash, an accent set on its letter or letters \
              of another script about a plain space wasn't said as it is; or one \
              holding a wide space, a space that doesn't break, a joiner, a line \
-             break, a delete, a line separator or a mark that turns the text about \
-             was; or one that isn't UTF-8 was"
+             break, a quote beside a line break, a delete, a line separator or a \
+             mark that turns the text about was; or one that isn't UTF-8 was"
         );
     }
 }

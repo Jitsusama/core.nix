@@ -363,8 +363,17 @@ fn power() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "the TV didn't wake or answer, there's no record yet, or it's a console off",
+        "the TV didn't wake or take its key, what answers at its address isn't it or says no \
+         power, this machine is likely away, it's a console off, or there's no record yet",
     )
-    .exit(Exit::Failed, "the wake couldn't be sent")
+    .exit(
+        Exit::TryAgain,
+        "the TV broke off, or still said it was on after its key went",
+    )
+    .exit(
+        Exit::Failed,
+        "the wake couldn't be sent, what the TV allowed can't be opened, or what answered \
+         doesn't speak as a TV",
+    )
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }

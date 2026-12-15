@@ -20,7 +20,9 @@ reader.
   goes, as a session is where the node on its machine runs as
   another account: a read that socket takes, what the holds ask of
   it and what asks no node each asked as before and refused
-  nothing, and an act, and `holds kept`, asked where the worker
+  nothing, but the list of its holds, refused where nothing answers
+  there and none is held, saying the hold it runs in wasn't read;
+  and an act, and `holds kept`, asked where the worker
   socket is the asker's own, or its holder can't be told, each asked
   of its node's socket; an act a node alone does refused
   whole, by each word of the command and whichever realm it is held
@@ -464,8 +466,10 @@ reader.
   on a room, which may not read the folder of holds: the record of the
   hold it runs in asked of its node's worker socket and listed, ahead
   of an older hold of its account's, another hold of the room's
-  refused with its own named, and a node from before the ask said so
-  with the list as it was; a process told no hold whose worker socket
+  refused with its own named, a node from before the ask said so with
+  the list refused where its account holds none, and its own folder
+  shut refused in one whole line that names nobody to ask as; a
+  process told no hold whose worker socket
   is not asked told on its error output that its hold was not read;
   and a hold of its own account's that ended still told how it ended
 - `shared.rs`: a quest shared and waited for, printing one JSON line

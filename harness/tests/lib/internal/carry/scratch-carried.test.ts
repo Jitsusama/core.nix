@@ -56,6 +56,9 @@ const LAID = {
 	packed: HIDDEN,
 };
 
+/** What a done file says of a scratch that held nothing to pack. */
+const NOTHING_HELD = { files: 0, bytes: 0, stayed: [], stayedNeeded: 0 };
+
 /** What the done file in `from` says, as it was written. */
 const doneIn = (from: string) =>
 	JSON.parse(readFileSync(doneFileOf(from, SESSION), "utf8"));
@@ -91,16 +94,72 @@ describe("a quest's scratch, going with a carried session", () => {
 		expect(doneIn(from).sizes[ARCHIVE], "its own bytes are said").toBe(2560);
 	});
 
-	it("is said nowhere, and no archive written, where the carry names none or it holds nothing", async () => {
-		const none = await carried();
-		const empty = await carried(undefined, {
-			scratch: join(folder(made, "left"), QUEST),
-		});
+	it("is said nowhere, and no archive written, where the carry names none", async () => {
+		const { from } = await carried();
 
-		for (const { from } of [none, empty]) {
-			expect(doneIn(from)).not.toHaveProperty("scratch");
+		expect(doneIn(from)).not.toHaveProperty("scratch");
+		expect(existsSync(join(from, ARCHIVE)), "an archive").toBe(false);
+	});
+
+	it("is said to have held nothing, and no archive written, where the carry names one that is empty, isn't there or holds only its handover", async () => {
+		const empty = folder(made, "left");
+		const own = folder(made, "left");
+		wrote(own, "handover/skiff/one.done.json");
+		const carries = [
+			await carried(undefined, { scratch: empty }),
+			await carried(undefined, { scratch: join(empty, "none") }),
+			await carried(undefined, { scratch: own }),
+		];
+
+		for (const { from } of carries) {
+			expect(doneIn(from).scratch).toEqual(NOTHING_HELD);
 			expect(existsSync(join(from, ARCHIVE)), "an archive").toBe(false);
 		}
+	});
+
+	it("is told that nothing stayed where its done file says its scratch held nothing", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		const done = doneIn(from);
+		const says = (scratch: Record<string, unknown>) =>
+			writeFileSync(
+				doneFileOf(from, SESSION),
+				JSON.stringify({ ...done, scratch }),
+			);
+
+		says(NOTHING_HELD);
+		const { whole, told } = await arriving(from);
+		says({ ...NOTHING_HELD, files: 3 });
+		const outOfShape = await arriving(from);
+		says({ ...NOTHING_HELD, file: "other.tar" });
+		const misnamed = await arriving(from);
+
+		expect(whole, "the arrival ended whole").toBe(true);
+		expect(told).toEqual([
+			{ laid: true, ...NOTHING_HELD, packed: { stayed: [] } },
+		]);
+		expect(outOfShape.told).toEqual([]);
+		expect(misnamed.told).toEqual([]);
+	});
+
+	it("is told nothing of where its done file says no file went yet not that none stayed", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		const done = doneIn(from);
+		const told: ScratchLaid[][] = [];
+
+		for (const scratch of [
+			{ files: 0, bytes: 0 },
+			{ files: 0, bytes: 0, stayedNeeded: 0 },
+			{ ...NOTHING_HELD, stayed: [{ path: ".env", why: "a hidden name" }] },
+			{ ...NOTHING_HELD, stayedNeeded: 2 },
+		]) {
+			writeFileSync(
+				doneFileOf(from, SESSION),
+				JSON.stringify({ ...done, scratch }),
+			);
+			told.push((await arriving(from)).told);
+		}
+
+		expect(told).toEqual([[], [], [], []]);
 	});
 
 	it("is laid where its session arrives, and the arrival is told what was", async () => {
@@ -160,7 +219,7 @@ describe("a quest's scratch, going with a carried session", () => {
 		]);
 	});
 
-	it("is told nothing of where its done file names no archive, or one under another name", async () => {
+	it("is told nothing of where its done file says nothing of a scratch, or names an archive under another name", async () => {
 		const { from } = await carried(undefined, { scratch: left() });
 		const done = doneIn(from);
 		const { scratch, ...older } = done;

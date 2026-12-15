@@ -73,20 +73,29 @@ function oneAsked(realm, hold) {
 }
 
 // Whether `said`, what the ask of the one hold `hold` wrote of its
-// failing, says it ended: the node's own word of how, which it gives
-// only of a hold whose holder kept how it ended (`nothing is held as
-// ID: it exited 1 at ...`). Its other word (`nothing is held as ID;
-// ...`) is what it says of a hold its listing passed over as well, so
-// it tells nothing, and nor does an ask that wrote none. The node's own
-// cases hold both words (mycelium/tests/ended.rs).
+// failing, says it ended: the node's own word of how its holder kept
+// it ended (`nothing is held as ID: it exited 1 at ...`). Its other
+// word (`nothing is held as ID; ...`) is what it says of a hold its
+// listing passed over as well, so it tells nothing, and nor does an
+// ask that wrote none. Nor does its word that how it ended can't be
+// read, which it says wherever the kept end won't open, one being
+// there or not: what shut a hold's record to its listing shuts that
+// too, and taken as an end it let go a session whose pi was loading.
+// The node's own cases hold the first two words (mycelium/tests/ended.rs).
 function endedSaid(said, hold) {
-    return String(said ?? "").split("\n")
-        .some(line => line.includes(`nothing is held as ${hold}: it `));
+    const word = `nothing is held as ${hold}: it `;
+    return String(said ?? "").split("\n").some(line => {
+        const at = line.indexOf(word);
+        return at >= 0 && !line.startsWith("ended, but how can't be read", at + word.length);
+    });
 }
 
 // Those of `begun`, the sessions begun with no window that are looked
-// for, by id, whose mark in `marks` is no more the one each was begun
-// under: let go since, or laid anew by a later begin.
+// for, by id, that a later begin laid a mark of its own for in
+// `marks`. One whose mark only went is looked for still: a pi that
+// says it ended as it started takes its mark with it, and let go with
+// that mark its end was said at no foot.
 function unmarked(begun, marks) {
-    return Object.keys(begun).filter(id => begun[id].mark !== marks[id]);
+    return Object.keys(begun)
+        .filter(id => marks[id] !== undefined && marks[id] !== begun[id].mark);
 }

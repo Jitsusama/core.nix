@@ -51,7 +51,7 @@ export interface ArrivesHere {
 	>;
 	/**
 	 * What of the quest's scratch the arrival laid, as its records say
-	 * it; nothing of it where its done file named no archive.
+	 * it; nothing of it where the arrival was told nothing of one.
 	 */
 	readonly laid: () => { readonly scratch?: ScratchLaid };
 	/** Every line the arrival said, in order. */

@@ -40,9 +40,8 @@
   held is listed has that listing's answer begin none, and so has one let go then and begun
   again by a press since, said, while one let go with no press since is begun by that
   answer; the shell's own asking, run for once, tells what a program printed with how it
-  ended and what it wrote of its failing, an end by a signal as no exit of its own; one that runs inside a start's time tells
-  the foot
-  nothing; a
+  ended and what it wrote of its failing, an end by a signal as no exit of its own; one
+  that runs inside a start's time tells the foot nothing; a
   start to orchestrate a quest is another than one on it; where the machine's pi is
   found not to run, or the folder is gone, a window of its own opens as it did and nothing is
   held for it; the journal's line of each such end is one the shell itself wrote, read to its

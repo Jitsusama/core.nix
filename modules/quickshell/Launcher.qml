@@ -100,6 +100,7 @@ import "launcher/Collector.js" as Collector
 import "launcher/Makings.js" as Makings
 import "launcher/Presented.js" as Presented
 import "launcher/ActsSaid.js" as ActsSaid
+import "launcher/Ahead.js" as Ahead
 import "launcher/ChangesPresented.js" as ChangesPresented
 import "launcher/Thrown.js" as Thrown
 import "launcher/OnceGone.js" as OnceGone
@@ -6241,6 +6242,7 @@ Scope {
         // found there): the next chord drew that place's rows as home
         // until its fill found home again (a council, 2026-12-12). So the
         // kept rows are put back first, as a closed card holds them.
+        placesAheadEnd("by an opening");
         if (!open && !opening && !homeHeld && homeKept.length > 0)
             homePut(homeKept);
         open = true;
@@ -11218,6 +11220,29 @@ Scope {
                 console.info("launcher: wakeEachAlone refused, as this shell doesn't report");
         }
 
+        // Hold the places' drawing ahead on the first place it draws
+        // (placeAheadDrawn), or let it go on, for a test to send a chord
+        // while the shut card holds a place however long its own calls
+        // take. Only a shell that reports takes it. It answers what it
+        // did, and "late" where the drawing was already tried, so a case
+        // knows the hold came in time before it leans on it.
+        function holdPlacesAhead(held: bool): string {
+            if (!Options.reports) {
+                console.info("launcher: holdPlacesAhead refused, as this shell doesn't report:"
+                    + " one built with jitsusama.quickshell.reports set takes it");
+                return "refused";
+            }
+            const late = root.placesAheadTried;
+            root.placesAheadHeld = held;
+            if (!held && root.placeAheadAt >= 0 && !primeOver.running) {
+                primeOver.restart();
+                root.placeAheadNext();
+            }
+            if (late)
+                return "late";
+            return held ? "held" : "let go";
+        }
+
         // Hold the slice that finds what a kept opening's fill left to it
         // (findHeld), or let it go; only a shell that reports takes it,
         // and another says it didn't. It answers what it did, so a case
@@ -13216,6 +13241,7 @@ Scope {
     // the place typed them at home (two councils, 2026-12-13). So the kept
     // rows are put back first, as a viewer's line does (viewerCommandLine).
     function into(name, way, asks) {
+        placesAheadEnd("by an opening");
         // Gone into while the launcher is a viewer's, as by a chord pressed
         // over what its command line said, it shuts first, as :help on the
         // line does, so the place opens as it does from closed. What makes
@@ -13446,6 +13472,7 @@ Scope {
     // (keptListing) and a place a source leads to by ledListing, rather
     // than drawn as kept.
     function intoKept(name, listedNow) {
+        placesAheadEnd("by an opening");
         const underNow = keptUnder(name);
         const kept = Wanted.keptOver(placesKept[name], placesKeptOver[name], underNow);
         const refused = Wanted.keptRefused({ kept: !!kept, homeHeld, parting,
@@ -14431,6 +14458,7 @@ Scope {
         // found unheld is held again from rows that may be others than
         // those judged (homeRescued, keepHome), so what it then holds is
         // judged too, and no card is drawn that wasn't.
+        placesAheadEnd("by an opening");
         let drawn = homeKeptSeen();
         if (drawn && !homeHeld)
             drawn = homeRescued() && homeKeptSeen();
@@ -14467,6 +14495,7 @@ Scope {
     onScreenMayBeSharedChanged: {
         shareSpell += 1;
         Qt.callLater(sharedMidOpening);
+        placesAheadEnd("as the screen came to be shared");
     }
     // niri saying its casts, or no longer saying them, turns the spell
     // too, though the screen may be shared on both sides of it: Asks makes
@@ -14649,10 +14678,145 @@ Scope {
     property bool primeEnding: false
     // The frames swapped since priming began: the second has the card.
     property int primedFrames: 0
+    // Each chord's place is drawn so too, once home is, since only home
+    // was: a shell's first chord into a place was Qt Quick's first drawing
+    // of that place's rows. Of 47 shells' first openings over five days,
+    // those into home took 6 to 8 ms to their frames against 3 to 4
+    // later, and those into a chord's place 16 to 35 against 12 to 14:
+    // FM's and FN's took 35 and 32, 13 and 7 of it rendering, and stood
+    // on a 60 Hz screen 59 and 58 ms from the chord (Joel's journal,
+    // 2026-12-15). It waits for home's own two frames, which say frames
+    // are coming: a shell an update starts is held, its windows unshown,
+    // until the pass has kept home and the old shell has gone
+    // (shell-hands-over.sh), so a place drawn as the pass kept it would
+    // wait on frames that can't come. Each place's kept rows are put in
+    // the shut card for two frames, as an opening into it lays them
+    // (intoKept), and home is put back and drawn last, so the card is
+    // left as the pass left it. One wait bounds them all (primeOver). An
+    // opening ends it at once, and so does a share beginning, the card
+    // being whole. It's tried once a start, so the places an opening cut
+    // it short of are first drawn by their own chords, as before. Only
+    // the plain places are drawn (chordPlaces): Shortcuts, kept over each
+    // window, and the places a source leads to are not.
+    //
+    // The turn among placesAhead of the place the card holds, home's
+    // being the one past them (Ahead.turn); -1 while none is being drawn.
+    property int placeAheadAt: -1
+    property var placesAhead: []
+    property int placesAheadDrawn: 0
+    // Whether it was tried since the shell started, drawn or not, so the
+    // journal says it once.
+    property bool placesAheadTried: false
+    // Whether a test holds it on the first place it draws
+    // (holdPlacesAhead).
+    property bool placesAheadHeld: false
+    // Begins it as home's own drawing ends, or says why no place is
+    // drawn: `unable` where that drawing's frames didn't come.
+    function placesAheadBegin(unable) {
+        if (placesAheadTried)
+            return;
+        placesAheadTried = true;
+        const why = Ahead.undrawn({ unable: unable, opened: openingsDrawn > 0,
+            shut: !cardUp && parting === "" && !fading, homeHeld: homeHeld,
+            shared: screenShared() });
+        // What's kept is read only where the card may be drawn, which an
+        // opening's own handler, asking here, never finds.
+        const names = why !== "" ? [] : Ahead.places(chordPlaces.map(
+            name => ({ name: name, rows: placesKept[name]?.matches.length ?? 0 })));
+        if (names.length === 0) {
+            console.info(`launcher: ${Ahead.said({ drawn: 0, of: 0, at: "", why: why })}`);
+            return;
+        }
+        placesAhead = names;
+        placesAheadDrawn = 0;
+        placeAheadAt = -1;
+        // A led place's rows are laid once the card is shut and holds
+        // home (layLedAhead), which the drawing's end asks for again.
+        ledAhead.stop();
+        primedWhole = true;
+        priming = true;
+        primeOver.restart();
+        placeAheadNext();
+    }
+    // Puts the next place in the card for its two frames, or home after
+    // the last.
+    function placeAheadNext() {
+        placeAheadAt += 1;
+        const what = Ahead.turn(placeAheadAt, placesAhead.length);
+        if (what === "") {
+            placesAheadEnd("");
+            return;
+        }
+        // Worked out afresh at each, as every gate on a share is
+        // (screenShared), so none is put in whole on a binding's word.
+        if (screenShared()) {
+            placesAheadEnd("as the screen came to be shared");
+            return;
+        }
+        if (what === "home") {
+            keepHome();
+        } else {
+            const kept = placesKept[placesAhead[placeAheadAt]];
+            // At each, not once: nothing holds home again meanwhile as
+            // this file stands, and were something to, the card would
+            // hold this place as home.
+            unhold("its places were being drawn ahead");
+            cardPut(kept.held, kept.depth, kept.matches, homeKept);
+        }
+        primedFrames = 0;
+        card.Window.window?.update();
+    }
+    // Its second frame is swapped: the place is drawn, and the next has
+    // its turn, unless a test holds it there, the wait stopped with it.
+    // A frame swapped while it's held so has been counted.
+    function placeAheadDrawn() {
+        if (!primeOver.running)
+            return;
+        if (Ahead.turn(placeAheadAt, placesAhead.length) === "place")
+            placesAheadDrawn += 1;
+        if (placesAheadHeld)
+            primeOver.stop();
+        else
+            placeAheadNext();
+    }
+    // Ends the places' drawing, after home's last frame ("") or cut
+    // short, `why` saying by what. Home is held again first, so a chord
+    // that cut it short is drawn from what's kept rather than made whole
+    // over a card left on a place: each road that judges what's kept
+    // asks here before it does (toggled, intoKept, into, the viewer's
+    // line). A walk from outside opens before it asks, through the
+    // card's own rise (primeEnd), where home can't be held again, and
+    // its opening finds home afresh as it does over a card the warm pass
+    // left on a place. It does nothing while none is drawn.
+    function placesAheadEnd(why) {
+        if (placeAheadAt < 0)
+            return;
+        primeOver.stop();
+        const at = Ahead.cutAt(placeAheadAt, placesAhead);
+        placeAheadAt = -1;
+        if (!homeHeld)
+            keepHome();
+        primeEnding = true;
+        try {
+            priming = false;
+        } finally {
+            primeEnding = false;
+        }
+        console.info(`launcher: ${Ahead.said({ drawn: placesAheadDrawn,
+            of: placesAhead.length, at: at, why: why })}`);
+        ledSoon();
+    }
 
     // Ends priming, saying `how` it ended, so a first opening that still
-    // draws long can be told from one the drawing didn't reach.
-    function primeEnd(how) {
+    // draws long can be told from one the drawing didn't reach. Ended by
+    // its frames (`drawn`), the places' drawing follows it; ended any
+    // other way, the journal says why none is drawn.
+    function primeEnd(how, drawn) {
+        // While the places are drawn only an opening ends it here.
+        if (placeAheadAt >= 0) {
+            placesAheadEnd("by an opening");
+            return;
+        }
         primeOver.stop();
         if (!priming) {
             return;
@@ -14666,6 +14830,8 @@ Scope {
             primeEnding = false;
         }
         ledSoon();
+        placesAheadBegin(drawn === true ? ""
+            : cardUp ? "an opening came as home was drawn" : "home's own frames didn't come");
     }
 
     // An opening while priming ends it, since the card is then drawn
@@ -14689,7 +14855,12 @@ Scope {
     Timer {
         id: primeOver
         interval: 3000
-        onTriggered: root.primeEnd(`after 3 s, ${root.primedFrames} frames swapped`)
+        onTriggered: {
+            if (root.placeAheadAt >= 0)
+                root.placesAheadEnd("as its frames were slow or didn't come");
+            else
+                root.primeEnd(`after 3 s, ${root.primedFrames} frames swapped`);
+        }
     }
     property real warmedTook: 0
     // Where the pass's time went between its turns, said as it ends: at a
@@ -14824,6 +14995,8 @@ Scope {
             priming = true;
             primedWhole = !screenShared();
             primeOver.restart();
+        } else {
+            placesAheadBegin("");
         }
         // Home not held as the pass ends says why, since its first chord
         // is then made whole with nothing saying so: Joel's first after
@@ -16072,19 +16245,26 @@ Scope {
     // Home's rows put under an empty line with nothing held, as a closed
     // card holds them, searching nothing.
     function homePut(home) {
+        cardPut([], 0, home, home);
+    }
+    // What's `listed` put in the shut card under an empty line, searching
+    // nothing: home's rows, or a kept place's under the `steps` to it and
+    // at its `depth`, at the height of the rows `sized`, which for a
+    // place is home's, as an opening into it is sized (intoKept).
+    function cardPut(steps, depth, listed, sized) {
         keeping = true;
         try {
-            held = [];
-            homeDepth = 0;
+            held = steps;
+            homeDepth = depth;
             listing = false;
             listedInDrawer = false;
             steadying = false;
             typed = "";
             candidates = [];
             prompt.text = "";
-            matches = home;
+            matches = listed;
             current = 0;
-            tall = sizedFor(matches);
+            tall = sizedFor(sized);
         } finally {
             keeping = false;
         }
@@ -17787,10 +17967,12 @@ Scope {
 
             function onFrameSwapped() {
                 root.primedFrames += 1;
-                if (root.primedFrames >= 2) {
-                    root.primeEnd(`in ${root.primedFrames} frames`);
-                } else {
+                if (root.primedFrames < 2) {
                     card.Window.window.update();
+                } else if (root.placeAheadAt >= 0) {
+                    root.placeAheadDrawn();
+                } else {
+                    root.primeEnd(`in ${root.primedFrames} frames`, true);
                 }
             }
         }

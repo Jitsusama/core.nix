@@ -327,12 +327,21 @@ pub(super) type Looks = Arc<Mutex<Vec<(PathBuf, bool)>>>;
 /// Has `guard` note each look it makes from here on, and answers
 /// where they are noted. Each is answered as the machine does.
 pub(super) fn looks_of(guard: &mut super::Guard) -> Looks {
+    looks_answered(guard, crate::pool::pool)
+}
+
+/// Has `guard` note each look it makes from here on, as `looks_of`
+/// does, each answered by `answer` and not by the machine.
+pub(super) fn looks_answered(
+    guard: &mut super::Guard,
+    answer: impl Fn(&std::path::Path) -> std::io::Result<u64> + Send + Sync + 'static,
+) -> Looks {
     let looks = Looks::default();
     let (looked, beaten) = (Arc::clone(&looks), Arc::clone(&guard.beaten));
     guard.lookup_with(Arc::new(move |path| {
         let held = beaten.lock().unwrap().waits();
         looked.lock().unwrap().push((path.to_owned(), held));
-        crate::pool::pool(path)
+        answer(path)
     }));
     looks
 }

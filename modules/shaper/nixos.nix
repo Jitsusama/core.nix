@@ -97,6 +97,7 @@ let
   vpns = config.jitsusama.shaper.vpns;
   networks = config.jitsusama.shaper.networks;
   networksFile = pkgs.writeText "shaper-networks.json" (builtins.toJSON networks);
+  networksFlag = "--networks ${networksFile}";
   # The port src/house.rs hears another machine's reports on.
   housePort = 47110;
   houses = lib.filter (house: house != null) (lib.catAttrs "house" (lib.attrValues networks));
@@ -245,6 +246,7 @@ in
             nothing.
           '';
         };
+        options.modem = import ./modem.nix lib;
         options.house = lib.mkOption {
           type = lib.types.nullOr (
             lib.types.submodule {
@@ -716,7 +718,7 @@ in
     };
   };
 
-  # What the shaper sets its rates from (src/record.rs): each direction's
+  # What the shaper sets its rates from (src/record/): each direction's
   # own delay from ICMP timestamps, the gateway's round trip and what the
   # link carried, a file a day for eight days, so a change to the
   # controller is replayed over a real week before it shapes anything. It
@@ -741,7 +743,7 @@ in
     # shaper's restart, the very moment worth seeing, fell inside.
     stopIfChanged = false;
     serviceConfig = {
-      ExecStart = "${shaper}/bin/shaper record --state /var/lib/shaper-record";
+      ExecStart = "${shaper}/bin/shaper record --state /var/lib/shaper-record ${networksFlag}";
       Restart = "always";
       RestartSec = 5;
       User = "shaper-record";

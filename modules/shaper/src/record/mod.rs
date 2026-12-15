@@ -11,10 +11,17 @@
 //! Probes go every 0.3 s while the link carries anything, and every 5 s
 //! once it has carried under 1 Mbit/s for a minute, so an idle machine
 //! wakes for it rarely while the baselines still follow the path.
+//!
+//! On a network that names its cable modem, the modem's word on the line
+//! goes in the same file, every five minutes and at once when reflector
+//! probes start being lost (src/record/modem.rs).
+
+pub mod modem;
 
 use crate::icmp::{self, Socket};
 use crate::reflectors::{Asking, ENOUGH, Pool, candidates, operators};
 use crate::stamp;
+use modem::{Losses, Reader};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
@@ -144,7 +151,7 @@ impl Counted {
     }
 }
 
-fn now_ms() -> u64 {
+pub fn now_ms() -> u64 {
     u64::try_from(
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -274,6 +281,11 @@ struct Recorder<'a> {
     next: Instant,
     window: ((u64, u64), Instant),
     asking: Option<Asking>,
+    /// The network's cable modem being read, where it names one, and the
+    /// last reflector probes, which ask for a read at once when enough
+    /// are lost.
+    modem: Option<Reader>,
+    losses: Losses,
 }
 
 impl Recorder<'_> {
@@ -365,6 +377,7 @@ impl Recorder<'_> {
             && let Some((operator, address)) = sent.to
         {
             self.pool.heard(address);
+            self.losses.heard(false);
             let finished = stamp::since_midnight(SystemTime::now());
             let rtt = ms(arrived.duration_since(sent.at));
             let mut line = json!({
@@ -411,6 +424,11 @@ impl Recorder<'_> {
             let line = match sent.to {
                 Some((operator, address)) => {
                     self.pool.missed(address, sent.at);
+                    if self.losses.heard(true)
+                        && let Some(modem) = &self.modem
+                    {
+                        modem.ask();
+                    }
                     json!({"at": now_ms(), "reflector": address.to_string(),
                            "operator": operator, "lost": true})
                 }
@@ -427,6 +445,13 @@ impl Recorder<'_> {
         let mut line = pool_line(self.pool.reflectors(), self.pool.kept());
         line["link"] = json!(self.link);
         self.journal.write(&line);
+    }
+
+    /// Writes the modem's read, once one has come.
+    fn write_modem(&mut self) {
+        if let Some(line) = self.modem.as_ref().and_then(Reader::told) {
+            self.journal.write(&line);
+        }
     }
 
     /// Choose the pool again when it's due (src/reflectors.rs says when),
@@ -456,11 +481,13 @@ fn counted_links(link: &str, mut beside: Vec<String>) -> Vec<String> {
 /// Record a link's signal while `still` says it's the uplink it was, then
 /// return so the caller finds the next, with a pool of its own. What it
 /// carried counts with what the links `beside` name carried, those that
-/// reach the same router.
+/// reach the same router. A network's `modem`, as `host:port`, is read
+/// beside it.
 pub fn record(
     link: &str,
     network: &str,
     gateway: Option<Ipv4Addr>,
+    modem: Option<String>,
     folder: &Path,
     (still, beside): (&dyn Fn() -> bool, &dyn Fn() -> Vec<String>),
 ) {
@@ -509,6 +536,8 @@ pub fn record(
         next: Instant::now(),
         window,
         asking: None,
+        modem: modem.map(Reader::start),
+        losses: Losses::default(),
     };
     recorder.ask(Instant::now());
     let mut buffer = [0_u8; 1_500];
@@ -535,6 +564,7 @@ pub fn record(
         recorder.probe(now);
         recorder.hear(&mut buffer);
         recorder.expire();
+        recorder.write_modem();
         recorder.repool(now);
     }
 }
