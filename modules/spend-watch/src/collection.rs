@@ -201,6 +201,18 @@ pub struct Collection {
     /// watch on hold or hours unsummed say it unread, with why.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rent: Option<crate::rent_kept::Rent>,
+    /// Whether a watch on hold wrote this, with nothing read behind
+    /// it: a key of its own, so a reader needn't tell a hold by how its
+    /// row is worded, which no case of the reader's could hold to this
+    /// one's. Left out of the collection a pass makes.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hold: bool,
+    /// On hold, whether the config rents machines: `rent` is then
+    /// unread, and where none are rented it is left out, as an older
+    /// build's hold left it out of both. The watch's turn on hold sets
+    /// it, and the collection a pass makes leaves it out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rents: Option<bool>,
     /// How today stands on AI spend's own row, wherever it's listed: its
     /// dollars with their period, as All AI Spend says them, and how that
     /// is against usual, "$412 today" (VKCF3Z, 2026-11-08). While the
@@ -1175,6 +1187,8 @@ pub fn collection(
         sessions: report::by_session(picture, Period::Today),
         sessions_over: report::spans_by_session(picture),
         rent: None,
+        hold: false,
+        rents: None,
         today: today_said(picture),
         agents_today: report::by_sessions(picture, Period::Today),
         sessions_today: report::today_by_session(picture),
@@ -1262,7 +1276,8 @@ fn quiet(
 /// The collection while a newer spend-watch keeps the history: one row
 /// saying so, the same while the screen is shared, since it holds no
 /// amount, and no reports to step into, since none were read, but the
-/// summary that answers "spend" at home, which says so too.
+/// summary that answers "spend" at home, which says so too. It says
+/// `hold` as a key, for a reader that isn't the shell.
 pub fn held(shape: i64) -> Collection {
     let mut made = line("held", "Watch on hold", "newer history");
     made.note = "a newer spend-watch keeps it; run that one".into();
@@ -1293,6 +1308,8 @@ pub fn held(shape: i64) -> Collection {
         sessions: BTreeMap::new(),
         sessions_over: BTreeMap::new(),
         rent: None,
+        hold: true,
+        rents: None,
         today: String::new(),
         agents_today: String::new(),
         sessions_today: BTreeMap::new(),
