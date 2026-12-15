@@ -1,11 +1,11 @@
-//! How a quest stands once a session of its room asked the room's node
+//! How a quest stands once a session of its worker asked the worker's node
 //! to share it, and what that session is told of it.
 
 use serde::Serialize;
 
 use super::MOST_BEGUN;
 
-/// How a quest stands once a session of this room asked its node to
+/// How a quest stands once a session of this worker asked its node to
 /// share it ([`Places::offer_for_a_session`]).
 ///
 /// [`Places::offer_for_a_session`]: super::Places::offer_for_a_session
@@ -15,7 +15,7 @@ pub enum SessionShared {
     Now(String),
     /// Shared here before the ask, and so left as it was: whether
     /// only as a quest above another, and how many of its files the
-    /// machine that made this room has said it holds or was seen to
+    /// machine that made this worker has said it holds or was seen to
     /// take, none where it has said nothing of it.
     Already {
         /// Whether it is shared only as a quest above another.
@@ -76,7 +76,7 @@ impl SessionShared {
     }
 
     /// What the session that asked is told of `quest`, where `maker`
-    /// made this room: never that that machine holds it, which this
+    /// made this worker: never that that machine holds it, which this
     /// one can't know, nor that every link carries it.
     #[must_use]
     pub fn said(&self, quest: &str, maker: &str) -> String {
