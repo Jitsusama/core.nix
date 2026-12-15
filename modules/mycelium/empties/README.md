@@ -24,14 +24,25 @@ carry QUEST --to MACHINE --why WORDS` asks the carry, which costs the
 session no turn, and `mycelium sessions -o json` is read each five seconds
 until the session stands on the landing machine and on no other. Where a
 folder of arrivals is named, the arrival's file must say it came whole, in a
-file written since the carry was asked. Only then is the next asked.
+file written since the carry was asked. Only then is the next asked. Its
+last lines count the sessions moved, those read back whole by an arrival's
+file apart from those read back by the list alone.
 
 ## What It Never Does
 
 - **It forces nothing.** A session in a turn, one that holds a lease or has
   a command out, one a terminal is joined to, one the person spoke to inside
-  a day, one with no quest and one whose quest has a second session, on the
-  machine or on another, is passed over with a line saying why.
+  a day, one whose presence the list doesn't hold, one with no quest and one
+  whose quest has a second session, on the machine or on another, is passed
+  over with a line saying why.
+- **It judges each session twice.** Once from the list the run first reads,
+  and again from a list read just before the session's own asking, since a
+  carry takes minutes and a session may take up work, or the person sit down
+  at it, while the ones before it move.
+- **Asked for every session, it moves none the person may have spoken to
+  inside a day.** When they spoke is a presence's own word, which only a
+  newer build says, so `--all` passes over a session they wrote in that
+  says no time; `--only` still moves one it names.
 - **It asks no session a third time inside an hour**, by the askings it
   keeps in its state folder; a later run asks one passed over.
 - **It leaves at most one carry in doubt.** A carry not read back whole
@@ -43,7 +54,7 @@ file written since the carry was asked. Only then is the next asked.
   of no living session may hold work that was never pushed, so a machine it
   emptied of sessions is not thereby safe to delete.
 
-## What It Doesn't Do
+## What It Leaves to Others
 
 It chooses neither machine: both are named to it. It makes no unit and no
 timer, and nothing in core runs it. It moves a quest's sessions only where
