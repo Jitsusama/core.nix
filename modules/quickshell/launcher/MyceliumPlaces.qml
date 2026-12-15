@@ -209,6 +209,8 @@ Scope {
             // how they stand, so they move as any cell does, which is what asks again
             // for the cells found (ReadyRows' `findsApart`).
             live: places.open && (places.shows(one) || places.ahead === one.place)
+            // Only ahead, it asks its rows and head and no drawer (B3QV1X, 2026-12-15).
+            drawersToo: places.shows(one)
             make: (row, key) => places.made(one, row, key)
             actMade: (key, act, row) => places.own(one, key, act, row)
             stamp: (key, ask) => places.sent(ask)

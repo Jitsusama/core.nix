@@ -316,6 +316,8 @@ ShellRoot {
     readonly property var watchesAsked: []
     // And each as it was asked, whole.
     readonly property var watchAsks: []
+    // The keys each place's line watches ahead now, by its place: its drawers served apart.
+    readonly property var keyed: ({})
     property var said: []
     // A place whose watch is asked and never answered, as one whose answer is still being
     // made: the daemon answers one after another (D6X6P1, 82066097).
@@ -337,6 +339,8 @@ ShellRoot {
             id: line
 
             property string watched: ""
+            // The place it last watched, kept once that watch is let go.
+            property string place: ""
 
             function unwatched() {
                 if (line.watched !== "")
@@ -348,6 +352,8 @@ ShellRoot {
                 onRead: read => {
                     const ask = JSON.parse(read);
                     let answer = { id: ask.id, ok: true };
+                    if (ask.id === "ahead")
+                        root.keyed[line.place] = ask.ask === "watch" ? ask.keys : [];
                     if (ask.ask === "hello") {
                         answer = { id: ask.id, version: 1, domain: "agents", state: "running" };
                     } else if (ask.ask === "watch" && ask.keys) {
@@ -355,6 +361,7 @@ ShellRoot {
                                 .filter(one => ask.keys.includes(one.key)) };
                     } else if (ask.ask === "watch") {
                         line.unwatched();
+                        line.place = ask.place;
                         line.watched = `${ask.kind.join("+")} of ${ask.place}`
                             + (ask.every ? `, every ${ask.every}` : "");
                         root.watches = root.watches.concat([line.watched]);
@@ -618,6 +625,8 @@ ShellRoot {
             aheadKept();
         else if (waiting === "a step past an answer kept back")
             steppedPast();
+        else if (waiting === "a drawer drawn in Cells")
+            drawerDrawn();
         else if (waiting === "rows rested on in turn")
             restedInTurn();
         else if (waiting === "a place rested on")
@@ -1581,16 +1590,33 @@ ShellRoot {
             [aheadAsked("footprint"), rows > 0,
                 (places.watched[root.keptBack]?.keys.length ?? 0)], [1, true, 0]);
         root.keptBack = "";
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: named(places.rows(), "Cells") }];
+        root.restedAt = Date.now();
+        root.waiting = "a drawer drawn in Cells";
+    }
+
+    // Stepped into Cells and a row's drawer drawn, the drawers of the rows beside it are
+    // asked ahead on the place's line, as ever. Then he steps out.
+    function drawerDrawn() {
+        named(places.rowsOf("cells"), "Tide Tables")?.drawer?.();
+        const asked = (root.keyed.cells ?? []).length > 0;
+        if (!asked && Date.now() - restedAt < restWait)
+            return;
+        Expect.expect("a place a step holds asks the drawers beside the row drawn", asked,
+            "Cells asked for no drawer by its key");
         theLauncher.held = [{ row: { key: "collection:agents" } }];
         root.turn = -1;
         root.waiting = "rows rested on in turn";
     }
 
-    // Rested on five rows in turn with only Agents held, each answered: the watches live
-    // at the daemon are the top's and the one rested on last. Each earlier one is let go
-    // there as the next rests, since the daemon makes every place watched again at each
-    // of its turns and every step waits on that (B3QV1X, 2026-12-15).
-    readonly property var turns: ["networks", "machines", "health", "footprint", "machines"]
+    // Rested on six rows in turn with only Agents held, each answered: the watches live at
+    // the daemon are the top's and the one rested on last, its rows and head and no drawer,
+    // Cells' too, whose drawers were asked while a step held it. Each earlier one is let go
+    // there as the next rests, since the daemon makes every place and key watched again at
+    // each of its turns and every step waits on that (B3QV1X, 2026-12-15).
+    readonly property var turns: ["networks", "machines", "health", "footprint", "machines",
+        "cells"]
     property int turn: -1
     function restedInTurn() {
         const place = turns[turn] ?? "";
@@ -1598,12 +1624,14 @@ ShellRoot {
             .sort();
         const answered = watching().join() === live.join()
             && (places.watched[place]?.keys.length ?? 0) > 0;
-        if (turn >= 0 && !answered && Date.now() - restedAt < restWait)
+        const waited = Date.now() - restedAt;
+        if (turn >= 0 && !(answered && waited >= settled) && waited < restWait)
             return;
         if (turn >= 0) {
             Expect.same(`rested on ${place}, row ${turn + 1} in turn, the daemon is asked to`
-                + " watch the top and that place and no place rested on before it",
-                [watching(), answered], [live, true]);
+                + " watch the top and that place's rows and head, and no place rested on"
+                + " before it and no drawer",
+                [watching(), answered, root.keyed[place] ?? []], [live, true, []]);
         }
         root.turn += 1;
         if (turn < turns.length) {

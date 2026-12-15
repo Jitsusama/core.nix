@@ -1507,9 +1507,10 @@ finds itself doing one of those asks for the row instead.
   row steps to, by Return or by l where its Return is an act, once the
   launcher says the selection has rested on that row (its one rest, kept
   for every place), so the step finds its rows held. It is the watch the
-  step would ask, made sooner; nothing is drawn or told of it until the
-  step is taken. A drawer is read from the thing's own record, never from
-  a second watch.
+  step would ask, made sooner, of its rows and head and no drawer's key;
+  nothing is drawn or told of it until the step is taken, and the one
+  rested on before is let go as the next rests. A drawer is read from
+  the thing's own record, never from a second watch.
 - **A step follows `to`.** A `to` this page lists under The Places opens
   under the row. Where the row is another thing's own (a cell in a
   network's list, a machine on a cell's page) it is followed as Ctrl+] is,

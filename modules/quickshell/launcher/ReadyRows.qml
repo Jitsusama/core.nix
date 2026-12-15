@@ -74,6 +74,11 @@ Scope {
     // step into it, finds its drawer held, so it comes in its own frame rather than a round trip
     // after its row (bcbe9a24).
     property var drawersAhead: []
+    // Whether those drawers are asked while it's live: not of a place watched only ahead of
+    // a step into it, which draws no row yet (MyceliumPlaces.qml). The daemon makes every
+    // key held again at each of its turns, so nothing is asked that the step's first frame
+    // doesn't draw. The list is kept, and asked again once a step holds the place.
+    property bool drawersToo: true
     // Whether it's watched: false where there's no runtime folder, as in
     // a test with no session, so nothing is asked of a socket never made.
     property bool active: !!Quickshell.env("XDG_RUNTIME_DIR")
@@ -174,7 +179,7 @@ Scope {
             keptThroughGap: ready.keptThroughGap
             live: ready.live
             paced: ready.paced
-            ahead: ready.live && ready.drawersAhead.length > 0
+            ahead: ready.live && ready.drawersToo && ready.drawersAhead.length > 0
                 ? ready.ahead.concat(ready.drawersAhead) : ready.ahead
             onHeard: (changed, gone) => ready.took(changed, gone)
         }

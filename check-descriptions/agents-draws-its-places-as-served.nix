@@ -14,8 +14,9 @@
   row unread seconds before saying its mark at once, and
   a cell's page is watched ahead from its row though the row's Return is an act, a step's
   watch is asked at the step though a place asked ahead has not answered,
-  rested on five rows in turn the daemon is asked to watch the steps held and the one
-  rested on last and no place rested on before it, and
+  rested on six rows in turn the daemon is asked to watch the steps held and the rows and
+  head of the one rested on last, no place rested on before it and no drawer, though a
+  place a step holds asks the drawers beside the row drawn, and
   the places kept for it are the eight held lately and no more, one only watched ahead let go
   before any he stepped into; a cell's Return
   is what Agents makes of its first act, its other acts are in reach of its row in the order
