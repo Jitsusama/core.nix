@@ -1,0 +1,213 @@
+//! The tests of what a machine says the harness its sessions start
+//! under was built from: the commit the build its profile names
+//! says, since when the profile names it, what it says and tells its
+//! log where that build's file is not read, and how such a word is
+//! read when another node says it.
+
+use std::path::{Path, PathBuf};
+
+use serde_json::{Value, json};
+
+use super::super::{Sources, measure};
+use super::says_what_it_was_built_from::{heard_from_text, held_first, said_with};
+
+/// A commit, whole.
+const COMMIT: &str = "89abcdef0123456789abcdef0123456789abcdef";
+
+/// The profile under `home`: a link to the build a machine's
+/// sessions start under.
+fn profile(home: &Path) -> PathBuf {
+    home.join("node-harness")
+}
+
+/// What is measured of a machine whose harness's profile is
+/// `profile`.
+fn a_machine_whose_profile_is(profile: &Path) -> Sources {
+    let _ = profile;
+    Sources::nowhere()
+}
+
+/// A build under `home` named `name`, which names `commit` as the
+/// commit it was built from where one is given, and the profile
+/// pointed at it.
+fn pointed_at(home: &Path, name: &str, commit: Option<&str>) -> PathBuf {
+    let build = home.join(name);
+    let says = build.join("share/agentic-harness");
+    std::fs::create_dir_all(&says).expect("a build");
+    if let Some(commit) = commit {
+        std::fs::write(says.join("commit"), commit).expect("the file that names its commit");
+    }
+    let profile = profile(home);
+    if profile.symlink_metadata().is_ok() {
+        std::fs::remove_file(&profile).expect("the profile let go");
+    }
+    std::os::unix::fs::symlink(&build, &profile).expect("the profile pointed");
+    build
+}
+
+/// What a machine whose profile is the one under `home` says its
+/// sessions start under, as its record holds it, null where it says
+/// nothing; and each line its log was told that names a file under
+/// `home`. It is measured on a thread of its own, which has told its
+/// log nothing yet, as a process just begun.
+fn measured(home: &Path) -> (Value, Vec<String>) {
+    let sources = a_machine_whose_profile_is(&profile(home));
+    let under = home.display().to_string();
+    std::thread::scope(|scope| {
+        let measuring = scope.spawn(|| {
+            let machine = serde_json::to_value(measure("tern", &sources));
+            let says = machine.expect("a machine's record")["starts_under"].clone();
+            let told = crate::lines::said();
+            (
+                says,
+                told.into_iter()
+                    .filter(|line| line.contains(&under))
+                    .collect(),
+            )
+        });
+        measuring.join().expect("the measuring ended")
+    })
+}
+
+/// The second the link `link` was pointed, by its own time.
+fn second_of(link: &Path) -> u64 {
+    let at = link
+        .symlink_metadata()
+        .and_then(|link| link.modified())
+        .expect("the link's own time");
+    at.duration_since(std::time::UNIX_EPOCH)
+        .expect("a time since 1970 began")
+        .as_secs()
+}
+
+// A machine says the commit the build its profile names was built
+// from, and since when by the profile's own time: the link's, never
+// that of the build it names, which a store keeps at its first
+// second.
+#[test]
+fn a_machine_says_the_commit_its_sessions_start_under_and_since_when() {
+    let home = tempfile::tempdir().expect("a folder");
+    let build = pointed_at(home.path(), "build", Some(&format!("{COMMIT}\n")));
+    let long_ago = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1);
+    for kept in [build.join("share/agentic-harness/commit"), build] {
+        std::fs::File::open(&kept)
+            .and_then(|kept| kept.set_modified(long_ago))
+            .expect("the build's time set");
+    }
+    let pointed = second_of(&profile(home.path()));
+    assert!(pointed > 1, "the link's own time is now's, not its build's");
+    let (says, told) = measured(home.path());
+    assert_eq!(says, json!({"commit": COMMIT, "since": pointed}));
+    assert_eq!(told, Vec::<String>::new(), "and the log is told nothing");
+}
+
+// A profile pointed at another build says that build's commit at the
+// next measure: nothing of the last is kept.
+#[test]
+fn a_profile_pointed_at_another_build_says_that_builds_commit() {
+    let other = "fedcba9876543210fedcba9876543210fedcba98";
+    let home = tempfile::tempdir().expect("a folder");
+    pointed_at(home.path(), "first", Some(COMMIT));
+    let (says, _) = measured(home.path());
+    assert_eq!(
+        says["commit"], COMMIT,
+        "a commit with no line's end is read"
+    );
+    pointed_at(home.path(), "second", Some(other));
+    let (says, _) = measured(home.path());
+    assert_eq!(says["commit"], other);
+}
+
+// A build whose file names no commit whole is no fact, and the log is
+// told why, the file named: a short commit, one in capitals, one with
+// a word after it, two lines, and a file past the bytes read of one.
+#[test]
+fn a_builds_file_that_names_no_commit_whole_is_no_fact_and_the_log_is_told_why() {
+    const NAMES_NONE: &str = "names no commit of forty of 0-9 and a-f alone";
+    let long = format!("{COMMIT}{}\n", " ".repeat(4096));
+    for (laid, why) in [
+        ("89abcdef\n", NAMES_NONE),
+        ("89ABCDEF0123456789ABCDEF0123456789ABCDEF\n", NAMES_NONE),
+        (
+            "89abcdef0123456789abcdef0123456789abcdef main\n",
+            NAMES_NONE,
+        ),
+        ("89abcdef0123456789abcdef0123456789abcdef\n\n", NAMES_NONE),
+        (" 89abcdef0123456789abcdef0123456789abcdef\n", NAMES_NONE),
+        ("", NAMES_NONE),
+        (long.as_str(), "holds more than 4096 bytes"),
+    ] {
+        let home = tempfile::tempdir().expect("a folder");
+        let build = pointed_at(home.path(), "build", Some(laid));
+        let file = profile(home.path()).join("share/agentic-harness/commit");
+        assert!(build.join("share/agentic-harness/commit").exists());
+        let (says, told) = measured(home.path());
+        assert_eq!(says, Value::Null, "{laid:.50?} names no commit");
+        assert_eq!(
+            told,
+            [format!(
+                "{} {why}, so this machine says nothing of the commit its harness was built from",
+                file.display()
+            )],
+            "{laid:.50?}"
+        );
+    }
+}
+
+// A record keeps what another node said a machine's sessions start
+// under, and writes no such key where none was said. A word that
+// names no commit whole is none said; a moment that counts no
+// seconds is left out alone; and a word that can't be read at all
+// costs a record read from text only itself.
+#[test]
+fn a_record_keeps_what_another_node_said_its_sessions_start_under() {
+    let heard = serde_json::to_value(measure("tern", &Sources::nowhere())).expect("a record");
+    assert_eq!(
+        heard.get("starts_under"),
+        None,
+        "a machine that says nothing of it writes no such key"
+    );
+    let kept = |word: &Value| heard_from_text("starts_under", &word.to_string());
+    let whole = json!({"commit": COMMIT, "since": 1_797_180_485_u64});
+    assert_eq!(kept(&whole), whole, "a word said whole is kept");
+    let alone = json!({"commit": COMMIT});
+    assert_eq!(kept(&alone), alone, "a commit alone is kept alone");
+    assert_eq!(
+        kept(&json!({"commit": COMMIT, "since": 0})),
+        alone,
+        "a moment that counts no seconds is left out alone"
+    );
+    for word in [
+        json!({"commit": "89abcdef"}),
+        json!({"since": 1_797_180_485_u64}),
+        json!(COMMIT),
+        json!(7),
+        Value::Null,
+    ] {
+        assert_eq!(kept(&word), Value::Null, "{word} is none said");
+    }
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    for word in ["1e999", deep.as_str()] {
+        assert_eq!(
+            heard_from_text("starts_under", word),
+            Value::Null,
+            "{word:.60} is none said"
+        );
+    }
+}
+
+// A reader that holds a record whole before it reads it hands the
+// word as a value: it is kept there as through a plain read.
+#[test]
+fn what_its_sessions_start_under_is_kept_through_each_reader_that_holds_the_record_first() {
+    let whole = json!({"commit": COMMIT, "since": 1_797_180_485_u64});
+    for (reader, read) in held_first(&said_with("starts_under", &whole.to_string())) {
+        let machine =
+            read.unwrap_or_else(|why| panic!("{whole} under {reader} costs the record: {why}"));
+        assert_eq!(
+            serde_json::to_value(machine).expect("a record")["starts_under"],
+            whole,
+            "{whole} under {reader}"
+        );
+    }
+}
