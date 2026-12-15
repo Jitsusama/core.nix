@@ -51,35 +51,41 @@ function way(to, along, inward) {
     return Trots.lasts(across) <= LONGEST * to.slow ? across : beside;
 }
 
-// It turns about with its bag on, where it stands: half down and half up
-// again the other way, as it turns without one (Mail.turns).
+// It turns about with its bag on, where it stands: through the one
+// drawing between, the way it faced and then the other.
 function about(to) {
     const { x, faces } = to.now.puppy;
     Mail.show(to, Mail.HELD.settles, "turns",
-        { puppy: Mail.posed(Mail.DRAWN.settles, x + faces, "laden", faces) });
+        { puppy: Mail.posed(Mail.DRAWN.abouts, x + faces, "laden", faces) });
     Mail.show(to, Mail.HELD.settles, "turns",
-        { puppy: Mail.posed(Mail.DRAWN.settles, x + (Mail.TURNS - 1) * faces, "laden", -faces) });
+        { puppy: Mail.posed(Mail.DRAWN.abouts, x + (Mail.TURNS - 1) * faces, "laden", -faces) });
     to.now.puppy = Mail.posed(Mail.DRAWN.posts[Trots.STOOD], x + Mail.TURNS * faces, "laden",
         -faces);
 }
 
-// It sets its bag down before it, where the bag stays.
+// It sets its bag down before it, where the bag stays: swung off its
+// flank, lowered by the strap in its mouth, and let go, the bag its own
+// drawing only from there.
 function unloads(to) {
-    const [takes, puts] = Mail.DRAWN.shoulders;
-    Mail.show(to, Mail.HELD.shoulders[1], "unloads", { puppy: Mail.posed(puts, Mail.NOSES) });
-    Mail.show(to, Mail.HELD.shoulders[0], "unloads",
-        { puppy: Mail.posed(takes, Mail.NOSES), bag: Letters.BAG });
+    const [lifted, swung] = Mail.DRAWN.shoulders;
+    Mail.show(to, Mail.HELD.shoulders[1], "unloads", { puppy: Mail.posed(swung, Mail.NOSES) });
+    Mail.show(to, Mail.HELD.shoulders[0], "unloads", { puppy: Mail.posed(lifted, Mail.NOSES) });
+    Mail.show(to, Mail.HELD.stands, "unloads",
+        { puppy: Mail.posed(Mail.DRAWN.stands, Mail.NOSES), bag: Letters.BAG });
 }
 
-// It takes its bag up and stands with it on, where the script may stop:
-// it sets off after her only once she's off its top.
+// It takes its bag up, the setting down backwards, and stands with it on,
+// where the script may stop: it sets off after her only once she's off
+// its top.
 function loads(to) {
     Mail.rises(to, "loads");
     Mail.walks(to, Mail.NOSES, "loads");
-    const [takes, puts] = Mail.DRAWN.shoulders;
-    Mail.show(to, Mail.HELD.shoulders[0], "loads", { puppy: Mail.posed(takes, Mail.NOSES) });
-    Mail.show(to, Mail.HELD.shoulders[1], "loads",
-        { puppy: Mail.posed(puts, Mail.NOSES, "laden"), bag: null });
+    const [lifted, swung] = Mail.DRAWN.shoulders;
+    Mail.show(to, Mail.HELD.shoulders[0], "loads",
+        { puppy: Mail.posed(lifted, Mail.NOSES), bag: null });
+    Mail.show(to, Mail.HELD.shoulders[1], "loads", { puppy: Mail.posed(swung, Mail.NOSES) });
+    Mail.show(to, Mail.HELD.stands, "loads",
+        { puppy: Mail.posed(Mail.DRAWN.posts[Trots.STOOD], Mail.NOSES, "laden") });
     to.steps[to.steps.length - 1].rest = true;
 }
 
@@ -143,16 +149,18 @@ function stows(lie) {
 
 // Letters slide under the bag's lip or out from under it, the pile as it
 // lies in each of `drawings`, and the puppy is seen to do it: its nose
-// lifts the flap, holds it up from the first of them to the last, and
-// lets it fall only then.
+// goes down into the bag's mouth and lifts the flap, holds it up from the
+// first of them to the last, and comes up only then.
 function slides(to, drawings, beat) {
-    const [lifts, holds, falls] = Mail.DRAWN.packs;
-    Mail.show(to, Mail.HELD.packs, beat,
-        { puppy: Mail.posed(lifts, Mail.NOSES), shut: Letters.LIP });
+    const [dips, lifts, holds] = Mail.DRAWN.bagNoses;
+    const nosed = pose => ({ puppy: Mail.posed(pose, Mail.NOSES) });
+    Mail.show(to, Mail.HELD.noses[0], beat, nosed(dips));
+    Mail.show(to, Mail.HELD.noses[1], beat, Object.assign(nosed(lifts), { shut: Letters.LIP }));
     for (const lie of drawings) {
-        Mail.show(to, Mail.HELD.slides, beat, { puppy: Mail.posed(holds, Mail.NOSES), lie });
+        Mail.show(to, Mail.HELD.slides, beat, Object.assign(nosed(holds), { lie }));
     }
-    Mail.show(to, Mail.HELD.packs, beat, { puppy: Mail.posed(falls, Mail.NOSES), shut: null });
+    Mail.show(to, Mail.HELD.noses[1], beat, Object.assign(nosed(lifts), { shut: null }));
+    Mail.show(to, Mail.HELD.noses[0], beat, nosed(dips));
 }
 
 // It packs up: the letter it held out back in the bag, the pile slid in

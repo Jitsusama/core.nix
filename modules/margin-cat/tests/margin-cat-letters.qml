@@ -132,7 +132,7 @@ QtObject {
                 Letters.BAG + Letters.BAG_INK.left - Letters.LIP,
                 Letters.SEAT + across(Mail.DRAWN.sits)[0] - bagEnds - 1], [2, 0, 2]);
         expect("so the pile grows toward the bag and nothing else shifts as the count changes",
-            [Letters.LIP, Letters.BAG, Letters.SEAT, Letters.REACH], [56, 47, 66, 94]);
+            [Letters.LIP, Letters.BAG, Letters.SEAT, Letters.REACH], [56, 46, 66, 94]);
         const onLeft = Letters.laid(sat({ count: 4, side: -1 }));
         expect("each drawing is put by how far out it begins, on her left as far the other way",
             [Letters.put(row(4), 14), Letters.put(onLeft, 14)], [614, 554]);
@@ -228,11 +228,12 @@ QtObject {
         expect("his trot stops over two shorter steps, and the bag is set down where it stays",
             [during("comes").slice(-3).map(on => on.stands.puppy.x),
                 during("unloads").map(on => on.stands.bag), one.done.bag],
-            [[56, 55, 54], [null, 47], 47]);
+            [[56, 55, 54], [null, null, 46], 46]);
         const taken = during("takes").map(on => on.stands.held);
         expect("the letter comes out of the bag in his jaws, seen nowhere before",
-            [taken.map(held => held !== null), taken[2]],
-            [[false, false, true], { x: 41, y: -3, over: false }]);
+            [taken.map(held => held !== null), taken[3], posed(during("takes"))],
+            [[false, false, false, true, true], { x: 41, y: -3, over: false },
+                Mail.DRAWN.bagNoses.concat(["puppyCarryingA", "puppyCarryingB"])]);
         const set = during("sets")[0].stands;
         expect("an empty ledge's letter is carried to her side and seated with three short nudges",
             [during("lowers").map(on => [on.stands.held.x, on.stands.held.y]), set.lie,
@@ -251,7 +252,7 @@ QtObject {
         expect("and there he sits, his bag beside him, for as long as a letter lies",
             one.done, { side: 1, lie: [14], shut: null,
                 puppy: { pose: "puppyWaiting", x: 66, faces: -1, set: "sat" },
-                held: null, bag: 47, offers: false, seen: 0 });
+                held: null, bag: 46, offers: false, seen: 0 });
         const several = [2, 3, 4].map(count => plan(Mail.bare(), count, false));
         expect("of several he lays all but the last out of the bag in one go",
             [beats(several[0]), several.map(showing =>
@@ -283,7 +284,7 @@ QtObject {
             want(2, false), want(1, false), want(4, false), want(4, true), want(2, true), away,
             want(4, false, { enters: -1 }), want(1, true), want(1, false), want(0, false)];
         const square = [Mail.DRAWN.fronts, Mail.DRAWN.offers];
-        const moves = [Mail.DRAWN.noses[1], Mail.DRAWN.packs[1]];
+        const moves = [Mail.DRAWN.noses[1], Mail.DRAWN.bagNoses[2]];
         const broken = [];
         let furthest = 0;
         let backed = 0;
@@ -391,7 +392,7 @@ QtObject {
         const leaves = Posts.shows(held, away({}), pace);
         const all = drawn(leaves);
         const packing = all.filter(on => on.beat === "packs" && on.stands.shut !== null);
-        const laden = { pose: Mail.DRAWN.shoulders[1], x: 54, faces: -1, set: "laden" };
+        const laden = { pose: Mail.DRAWN.posts[Trots.STOOD], x: 54, faces: -1, set: "laden" };
         expect("the letter he held goes back in the bag, the pile after it, and he takes it up",
             [beats(leaves), leaves.steps[leaves.steps.length - 1].rest, leaves.done],
             [["tucks", "packs", "loads"], true,
@@ -400,7 +401,7 @@ QtObject {
             [posed(packing.slice(0, 1)), Array.from(new Set(posed(packing.slice(1)))),
                 packing.every(on => on.stands.shut === Letters.LIP),
                 all[all.indexOf(packing[packing.length - 1]) + 1].stands.shut],
-            [[Mail.DRAWN.packs[0]], [Mail.DRAWN.packs[1]], true, null]);
+            [[Mail.DRAWN.bagNoses[1]], [Mail.DRAWN.bagNoses[2]], true, null]);
         const slid = packing.slice(1).map(on => on.stands.lie);
         expect("the outermost goes in first, and the one after it only once that meets the lip",
             [slid.slice(0, 5), slid[slid.length - 1]],
@@ -439,7 +440,7 @@ QtObject {
         const out = drawn(Posts.shows(packed, want(3, false), pace))
             .filter(on => on.beat === "unpacks").map(on => on.stands.lie);
         expect("out of the bag as they went in, the one nearest her first",
-            [out[1], out[out.length - 1]], [[48], [14, 19, 24]]);
+            [out[2], out[out.length - 1]], [[48], [14, 19, 24]]);
         const more = Posts.shows(packed, want(4, false), pace);
         expect("one more for him since, and only that one is brought with the whole ceremony",
             [beats(more).includes("nudges"), more.done.lie], [true, [14, 19, 24, 29]]);

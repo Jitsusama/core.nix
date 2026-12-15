@@ -29,7 +29,9 @@ function strides(named) {
 // drawings of the bag are still being made, and until each is in the theme
 // a drawing that is stands in its place and AWAITED says so: a stand-in is
 // never one to ship, since a letter comes out of nothing where no bag is
-// drawn.
+// drawn. Its nose goes into the bag in the drawings it crouches in, stood
+// where the bag's layer covers its muzzle (NOSES), as they read on the
+// bench of the one who draws them (2026-12-15): no drawing of its own.
 const DRAWN = {
     trots: Puppy.TROTS,
     posts: Puppy.TROTS,
@@ -45,9 +47,9 @@ const DRAWN = {
     fronts: "puppyCarryingFacing",
     offers: "puppyCarryingFacing",
     offersWag: "puppyCarryingFacing",
-    bagNoses: ["puppyLoweringA", "puppyLoweringB"],
-    packs: ["puppyLoweringA", "puppyLoweringB", "puppyLoweringA"],
+    bagNoses: ["puppyCrouchingA", "puppyCrouchingB", "puppyCrouchingC"],
     shoulders: ["puppyLoweringB", "puppyLoweringA"],
+    abouts: "puppySettling",
     bag: ""
 };
 // What each stand-in above waits for, by the name its drawing will have.
@@ -55,9 +57,8 @@ const AWAITED = {
     posts: "puppyPostingA to DOn, the trot with the bag worn",
     offers: "puppyOffering, sat up holding the letter out",
     offersWag: "puppyOfferingWag",
-    bagNoses: "puppyBagNosingA and B, its nose down in the bag's mouth",
-    packs: "puppyPackingA, B and C, its nose holding the bag's flap up",
-    shoulders: "puppyShoulderingA and B, the bag taken up and set down",
+    shoulders: "puppyShoulderingA and B, the strap in its mouth and the bag swung to its flank",
+    abouts: "puppyPostingAbout, turned three quarters about with the bag on",
     bag: "mailbag, the bag lying on the ledge"
 };
 
@@ -105,10 +106,11 @@ const CLEARS = Letters.LIP - 1 - Letters.INK.right;
 // before it crouches and each drawing of the crouch; the nudge, gathering
 // before the first push and before each later one, the push, and the rest
 // after the last; and sitting down, with the sit before its first wag and
-// each drawing of the wag, so the stop is content and not a freeze.
+// each drawing of the wag, so the stop is content and not a freeze. Into
+// the bag its nose goes down as it crouches and stays a moment longer.
 const HELD = {
     lowers: [6, 8], lets: 8, stands: 6, crouches: 4, gathers: [10, 7], pushes: 8, rests: 14,
-    settles: 10, sits: 30, wags: 6, perks: 30, noses: [6, 8], packs: 6, slides: 2,
+    settles: 10, sits: 30, wags: 6, perks: 30, noses: [4, 4, 8], slides: 2,
     shoulders: [8, 6], turns: 5, swings: 8
 };
 
@@ -287,16 +289,19 @@ function takes(to) {
     DRAWN.bagNoses.forEach((pose, nose) => {
         show(to, HELD.noses[nose], "takes", { puppy: posed(pose, NOSES) });
     });
-    show(to, HELD.stands, "takes",
-        { puppy: posed(DRAWN.carries[Trots.STOOD], NOSES), held: jaws(NOSES, CARRIED) });
+    show(to, HELD.crouches, "takes",
+        { puppy: posed(DRAWN.carries[0], NOSES), held: jaws(NOSES, CARRIED) });
+    show(to, HELD.stands, "takes", { puppy: posed(DRAWN.carries[Trots.STOOD], NOSES) });
 }
 
 // It puts the letter in its jaws back in the bag: the taking, backwards.
 function tucks(to) {
     rises(to, "tucks");
     walks(to, NOSES, "tucks");
-    show(to, HELD.noses[1], "tucks", { puppy: posed(DRAWN.bagNoses[1], NOSES), held: null });
-    show(to, HELD.noses[0], "tucks", { puppy: posed(DRAWN.bagNoses[0], NOSES) });
+    show(to, HELD.crouches, "tucks", { puppy: posed(DRAWN.carries[0], NOSES) });
+    DRAWN.bagNoses.slice().reverse().forEach((pose, nose) => {
+        show(to, HELD.noses[2 - nose], "tucks", { puppy: posed(pose, NOSES), held: null });
+    });
     show(to, HELD.stands, "tucks", { puppy: posed(DRAWN.stands, NOSES) });
 }
 

@@ -35,8 +35,9 @@ const MOST = 4;
 // a full pile from the bag's mouth, and the bag from the puppy as it sits.
 const AIR = 2;
 // Where the mailbag's ink lies in its drawing (modules/theme/animals.nix),
-// its mouth on her side: 14 across in the middle of its square.
-const BAG_INK = { left: 9, right: 22 };
+// its mouth on her side: a body 12 across and 8 tall on the ground line,
+// and its strap slack over the far end, two more.
+const BAG_INK = { left: 10, right: 23, tall: 8 };
 // The lip of the bag's mouth, its first ink on her side: AIR past a full
 // pile's last ink, fixed there however many lie, so nothing shifts as
 // letters come. A letter is drawn only on her side of it, so one going
