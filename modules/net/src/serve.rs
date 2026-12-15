@@ -153,7 +153,9 @@ impl Served {
     }
 
     /// Serves `network` as a round that asked its TVs after every act so
-    /// far, as `round` does.
+    /// far, as `round` does: the tests' round, since the daemon's says
+    /// when it asked.
+    #[cfg(test)]
     pub fn network(&self, network: &Network) {
         self.round(network, u64::MAX);
     }
