@@ -997,6 +997,13 @@ areas sharing one would hide one from a reader:
   the line keeps the steps its harness believes. Where the line and
   the presence name different folders, the resume is given in the
   line's.
+- `carries_counted.rs`: what a node says in its log of its record
+  of carries as it starts, each case a node run and stopped and its
+  one line held whole: the lines the record holds, none where no
+  record stands, a last line no newline ends counted as one, and
+  the 10000 past which a trim is owed; one past that mark said so;
+  one longer than the bytes a start counts lines in said by the
+  lines those bytes hold; and one that can't be read said with why.
 - `named_before.rs`: a carry's start asked under a name an earlier
   ask went out by and was never answered. The first ask may have
   begun where it went, so the name stays one to ask again under
