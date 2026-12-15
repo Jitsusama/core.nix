@@ -322,20 +322,34 @@ fn passed(
     }
 }
 
-/// Whether the window of `process` still listens at `socket`, asked by
-/// `by` of one that hung up on a show it took: one that ended listens
-/// no more, and one not heard from in time is taken to run on, since
-/// what may yet show the cell is asked of no second window.
+/// Whether the window of `process` still runs behind `socket`, asked by
+/// `by` of one that hung up on a show it took. A socket that takes a
+/// connection doesn't say so: a window killed outright leaves its name,
+/// and nothing here holds that what it listened with goes before the
+/// connection it hung up on does, so one more may be taken that nothing
+/// will answer. So the window is asked a hello, which
+/// one that runs answers and one that ended hangs up on. One that can't
+/// be reached, hangs up or is another process's by now has ended; one
+/// not heard from in time is taken to run on, since what may yet show
+/// the cell is asked of no second window.
 fn listens(
     socket: &Path,
     process: u32,
     by: Instant,
     its: &dyn Fn(&UnixStream, u32) -> bool,
 ) -> bool {
-    match socket::reached(socket, by.saturating_duration_since(Instant::now())) {
-        Ok(stream) => its(&stream, process),
-        Err(why) => ran_out(&why),
+    let stream = match socket::reached(socket, by.saturating_duration_since(Instant::now())) {
+        Ok(stream) => stream,
+        Err(why) => return ran_out(&why),
+    };
+    if !its(&stream, process) {
+        return false;
     }
+    let hello = json!({"id": 1, "ask": "hello"});
+    if let Err(why) = socket::sent(&stream, format!("{hello}\n").as_bytes(), by) {
+        return ran_out(&why);
+    }
+    socket::line(&mut BufReader::new(&stream), Some(by)) != Line::Ended
 }
 
 /// A refusal in the interface's shape, with no id yet.
