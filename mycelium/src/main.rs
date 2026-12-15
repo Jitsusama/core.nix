@@ -899,7 +899,7 @@ enum Action {
     /// Says what the program that made a machine did to it.
     ///
     /// For a provider's program, once after each stop, start or release.
-    #[command(after_help = "Example:\n  mycelium made wren-7 stopped --by its-provider")]
+    #[command(override_usage = made_said::USAGE, after_help = made_said::EXAMPLE)]
     Made(made_said::MadeAsked),
     /// Prints the latest messages on the mesh.
     ///
