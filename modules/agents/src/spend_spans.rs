@@ -18,7 +18,7 @@
 //! days'), and then only of a cell whose log the watch has surely read:
 //! one on the watch's own machine, begun before the oldest collection
 //! such a heartbeat can stand over, under a heartbeat that says the
-//! watch still runs. That rule is `cell_spend.rs`'s `Trust`, which a
+//! watch still runs. That rule is `cell_spend.rs`'s `quiet`, which a
 //! cell's own page reads too, so a cell a sum counts as nothing says
 //! none there. A
 //! month over any other unnamed cell is unread: a sum short of a cell
@@ -31,11 +31,10 @@ use std::collections::HashSet;
 use ready_rows::money::{dollars, maybe_about};
 use serde_json::Value;
 
-use crate::cell_spend::Trust;
+use crate::cell_spend;
 use crate::page::{Row, figure};
 use crate::ready;
 use crate::realm::Realm;
-use crate::session::Session;
 use crate::survey::{Cell, SpendSeen, Survey};
 use crate::surveyed;
 
@@ -44,33 +43,25 @@ use crate::surveyed;
 pub struct Book<'a> {
     /// The collection, none while the screen is shared.
     spend: Option<&'a Value>,
-    /// Those cells, by pi's id for each, and the machine they run on,
-    /// the watch's own: a cell elsewhere that says one of their ids is
-    /// trusted of nothing.
+    /// Those cells, by pi's id for each.
     quiet: HashSet<&'a str>,
-    here: Option<&'a str>,
 }
 
 impl<'a> Book<'a> {
     /// The book in `spend` with no cell trusted to have spent nothing.
     #[must_use]
     pub fn bare(spend: Option<&'a Value>) -> Self {
-        let (quiet, here) = (HashSet::new(), None);
-        Self { spend, quiet, here }
+        let quiet = HashSet::new();
+        Self { spend, quiet }
     }
 
     /// The book in `spend` for `realm`, trusted of the cells a cell's
     /// own page takes as having spent nothing (`cell_spend.rs`'s
-    /// `Trust`), which is of none where the collection earns no trust.
+    /// `quiet`), which is of none where the collection earns no trust.
     #[must_use]
     pub fn of(realm: &Realm<'a>, spend: Option<&'a Value>) -> Self {
-        let Some(trust) = Trust::of(realm) else {
-            return Self::bare(spend);
-        };
-        let sessions = realm.cells().iter().map(|cell| cell.session);
-        let quiet = sessions.filter(|session| trust.quiet(*session));
-        let (quiet, here) = (quiet.map(Session::id).collect(), Some(trust.here()));
-        Self { spend, quiet, here }
+        let quiet = cell_spend::quiet(realm);
+        Self { spend, quiet }
     }
 }
 
@@ -87,8 +78,7 @@ const MONTH: &str = "month";
 /// to have left it out.
 fn summed(book: &Book, cells: &[&Cell], span: &str) -> Option<(f64, bool)> {
     let spans = book.spend?.get("sessionsOver")?;
-    let quiet = |cell: &Cell| book.here == Some(cell.machine) && book.quiet.contains(cell.session);
-    let known = |cell: &&Cell| spans[cell.session].is_object() || quiet(cell);
+    let known = |cell: &&Cell| spans[cell.session].is_object() || book.quiet.contains(cell.session);
     if span == MONTH && !cells.iter().all(known) {
         return None;
     }
@@ -281,13 +271,12 @@ mod tests {
         let now = contract::now_ms();
         let mut inputs = contract::inputs_but(|realm| {
             realm["spend"]["sessionsOverNames"] = json!("month");
-            for (id, ago) in [("s-void01", 3_600_000), ("s-chan01", 60_000)] {
+            for id in ["s-void01", "s-chan01", "s-skif01", "s-hlog01"] {
                 let presence = &mut realm["session"][id]["presence"];
-                presence["owner"]["startedAt"] = json!(now - ago);
-                presence["session"] = Value::Null;
+                presence["owner"]["startedAt"] = json!(now - 3_600_000);
             }
-            for id in ["s-skif01", "s-hlog01"] {
-                realm["session"][id]["presence"]["owner"]["startedAt"] = json!(now - 3_600_000);
+            for id in ["s-void01", "s-chan01"] {
+                realm["session"][id]["presence"]["session"] = Value::Null;
             }
         });
         contract::vouching(&mut inputs);
@@ -295,8 +284,30 @@ mod tests {
         assert_eq!(
             made["row:machine/harbour:spend:month"]["row"]["side"],
             json!([{"said": "\u{2026}"}]),
-            "a cell begun a minute ago that says no id leaves the month unread, though \
-             another with no id began an hour ago"
+            "two cells that say no id leave the month unread, though each began an hour \
+             ago on the watch's machine: nothing looks them up in the book"
+        );
+    }
+
+    // The book names a session by its id alone, so an id two cells say
+    // is trusted only where both earn it.
+    #[test]
+    fn an_id_a_cell_elsewhere_says_too_is_trusted_of_nothing() {
+        let now = contract::now_ms();
+        let mut inputs = contract::inputs_but(|realm| {
+            realm["spend"]["sessionsOverNames"] = json!("month");
+            for id in ["s-void01", "s-chan01", "s-skif01", "s-hlog01", "s-dory01"] {
+                realm["session"][id]["presence"]["owner"]["startedAt"] = json!(now - 3_600_000);
+            }
+            realm["session"]["s-dory01"]["presence"]["session"] = json!("s-void01");
+        });
+        contract::vouching(&mut inputs);
+        let made = contract::made_of(&inputs, "machine/harbour", &[]);
+        assert_eq!(
+            made["row:machine/harbour:spend:month"]["row"]["side"],
+            json!([{"said": "\u{2026}"}]),
+            "VOID01's id is said by a cell on dory too, whose log the watch may not be \
+             brought, so harbour's month is unread"
         );
     }
 
@@ -355,7 +366,6 @@ mod tests {
             spans: Book {
                 spend: Some(&unnamed),
                 quiet: HashSet::from(["s-nets01"]),
-                here: Some("heron"),
             },
             ..read.survey()
         };
@@ -363,19 +373,6 @@ mod tests {
             said(&trusted, SpendSeen::Read)[2],
             ("Month".to_owned(), json!([{"said": "about $1,350"}]), 1),
             "and adds nothing to a month where the book is trusted to have left it out"
-        );
-        let elsewhere = Survey {
-            spans: Book {
-                spend: Some(&unnamed),
-                quiet: HashSet::from(["s-nets01"]),
-                here: Some("harbour"),
-            },
-            ..read.survey()
-        };
-        assert_eq!(
-            said(&elsewhere, SpendSeen::Read)[2],
-            ("Month".to_owned(), json!([{"said": "\u{2026}"}]), 1),
-            "an id trusted of a cell on the watch's machine says nothing of one elsewhere"
         );
         let quieter = Survey {
             spans: Book::bare(Some(&quiet)),

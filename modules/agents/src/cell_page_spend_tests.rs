@@ -116,7 +116,9 @@ fn a_cell_its_machines_month_counts_as_nothing_says_none_on_its_own_page() {
     let now = contract::now_ms();
     let mut inputs = contract::inputs_but(|realm| {
         realm["spend"]["sessionsOverNames"] = json!("month");
-        for id in ["s-void01", "s-chan01", "s-skif01", "s-hlog01", "s-dory01"] {
+        for id in [
+            "s-void01", "s-chan01", "s-skif01", "s-hlog01", "s-dory01", "s-oldc01",
+        ] {
             realm["session"][id]["presence"]["owner"]["startedAt"] = json!(now - 3_600_000);
         }
     });
@@ -140,6 +142,18 @@ fn a_cell_its_machines_month_counts_as_nothing_says_none_on_its_own_page() {
          and SKIF01's own page says none of each span and of its runs"
     );
     assert_eq!(
+        spend(&inputs, "OLDC01"),
+        every(&json!(["none"])),
+        "an ended cell there says none too: the watch read its log as it did the rest"
+    );
+    inputs.sharing = true;
+    assert_eq!(
+        spend(&inputs, "SKIF01"),
+        every(&json!([])),
+        "and nothing at all while the screen is shared"
+    );
+    inputs.sharing = false;
+    assert_eq!(
         (month(&inputs, "dory"), spend(&inputs, "DORY01")),
         (json!("\u{2026}"), unread),
         "a cell on another machine leaves that machine's month unread, and its own \
@@ -157,6 +171,20 @@ fn a_cell_its_machines_month_counts_as_nothing_says_none_on_its_own_page() {
         [&dots, &dots, &dots, &json!(["$40"]), &dots].map(Clone::clone),
         "a cell the book names says what the book says of it: a span it leaves out \
          is unread, since the trust is only of a cell it doesn't name"
+    );
+    let mut today = contract::inputs_but(|realm| {
+        realm["spend"]["sessionsOverNames"] = json!("month");
+        realm["spend"]["sessions"]["s-skif01"] = json!("$3.00");
+        realm["session"]["s-skif01"]["presence"]["owner"]["startedAt"] = json!(now - 3_600_000);
+    });
+    contract::vouching(&mut today);
+    let day = [json!(["$3.00 today"]), json!(["$3.00"])];
+    assert_eq!(
+        spend(&today, "SKIF01"),
+        [&day[0], &day[1], &dots, &dots, &json!(["none"])].map(Clone::clone),
+        "a cell only the day's book names says its day, and its week and month are \
+         unread: a book of spans that leaves out one that spent today is trusted of \
+         nothing about it"
     );
     let mut held = contract::inputs_but(|realm| {
         realm["spend"]["sessionsOverNames"] = json!("month");

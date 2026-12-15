@@ -818,8 +818,12 @@ A session carried in brings its file, so the watch reads its month
 from the start. While the page holds any other cell the watch doesn't
 name, Month says "…": the watch doesn't say which other machines' logs
 it is brought or how lately, and a sum short of a cell is never the
-whole. A cell's own page reads the same rule: a cell a sum counts as
-nothing says "none" of each span there.
+whole. A cell's own page reads the same rule: a cell a month's sum
+counts as nothing says "none" of each span there. The trust is kept by
+pi's id, which is what the book names a session by, so an id two cells
+say is trusted only where both earn it. The hour's and the week's sums
+are over the cells the watch has a figure for, as today's is, so they
+say an amount over a cell whose own page says "…".
 Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
 says "…" while one of them is unread; Health says how many of its cells are stuck and how
