@@ -29,7 +29,7 @@
 //! summed here too (`summed`), by the one rule. The watch names the machines whose
 //! logs it looks at (`machinesRead`), which says where it looks and
 //! not that a brought log had arrived, so a cell elsewhere that it
-//! doesn't name leaves the month unread.
+//! doesn't name leaves each sum short of it.
 
 use std::collections::HashSet;
 
@@ -51,10 +51,12 @@ pub struct Book<'a> {
     spend: Option<&'a Value>,
     /// Those cells, by pi's id for each.
     quiet: HashSet<&'a str>,
-    /// Why it is trusted of none, where it is of none, and the machine
-    /// its watch runs on: the cause of a cell unread there, since one
-    /// elsewhere is unread whatever the book earns.
-    untrusted: Option<(Untrusted, &'a str)>,
+    /// Why it is trusted of none, where it is of none: the cause of a
+    /// cell it leaves out being unread on its watch's own machine.
+    untrusted: Option<Untrusted>,
+    /// The machine its watch runs on, where the node names one: a cell
+    /// it leaves out elsewhere is unread whatever the book earns.
+    here: Option<&'a str>,
 }
 
 impl<'a> Book<'a> {
@@ -69,11 +71,11 @@ impl<'a> Book<'a> {
     /// spent nothing.
     #[must_use]
     pub fn trusting(spend: Option<&'a Value>, quiet: HashSet<&'a str>) -> Self {
-        let untrusted = None;
         Self {
             spend,
             quiet,
-            untrusted,
+            untrusted: None,
+            here: None,
         }
     }
 
@@ -83,10 +85,9 @@ impl<'a> Book<'a> {
     #[must_use]
     pub fn of(realm: &Realm<'a>, spend: Option<&'a Value>) -> Self {
         let here = realm.inputs.measured.here();
-        let here = here.and_then(|machine| machine["name"].as_str());
-        let untrusted = cell_spend::untrusted(realm).map(|why| (why, here.unwrap_or_default()));
         Self {
-            untrusted,
+            untrusted: cell_spend::untrusted(realm),
+            here: here.and_then(|machine| machine["name"].as_str()),
             ..Self::trusting(spend, cell_spend::quiet(realm))
         }
     }
@@ -118,9 +119,11 @@ pub struct Sum {
     read: usize,
     /// How many cells there are.
     of: usize,
-    /// Why the book is trusted of none, where one of the cells unread
-    /// runs on its watch's own machine.
+    /// Why the book is trusted of none, where a cell it leaves out is
+    /// unread on its watch's own machine.
     cause: Option<Untrusted>,
+    /// Whether a cell it leaves out is unread on another machine.
+    elsewhere: bool,
 }
 
 impl Sum {
@@ -156,8 +159,11 @@ impl Sum {
     }
 
     /// Why it is short of a cell, where it is: how many of the cells
-    /// the watch has read, and why its book is trusted of none where
-    /// that is what leaves a cell on its own machine unread.
+    /// the watch has read; why its book is trusted of none, where it
+    /// leaves a cell on its own machine out; and that it vouches for
+    /// no cell elsewhere, where it leaves one there out. A cell it
+    /// names with no figure over the span is counted and has no cause
+    /// here to say.
     #[must_use]
     pub fn why(&self, spoken: &Spoken) -> Option<String> {
         if self.whole() {
@@ -166,7 +172,11 @@ impl Sum {
         let (read, count) = (self.read.to_string(), self.of.to_string());
         let short = spoken.say("agents:spend/readOf", &[("read", &read), ("count", &count)]);
         let cause = self.cause.map(|cause| spoken.word(cause));
-        Some(Spoken::dotted(&[short, cause.unwrap_or_default()]))
+        let elsewhere = self
+            .elsewhere
+            .then(|| spoken.word("agents:spend/elsewhere"));
+        let causes = [cause, elsewhere].map(Option::unwrap_or_default);
+        Some(Spoken::dotted(&[&[short], &causes[..]].concat()))
     }
 }
 
@@ -190,18 +200,25 @@ pub fn summed(book: &Book, cells: &[&Cell], span: &str) -> Option<Sum> {
         read: 0,
         of: cells.len(),
         cause: None,
+        elsewhere: false,
     };
     for cell in cells {
         let quiet =
             || book.quiet.contains(cell.session) && cell_spend::unnamed(watch, cell.session);
-        if let Some((spent, estimated)) = surveyed::spent_over(book.spend, cell.session, span) {
+        // A figure under nothing is none the watch counted.
+        let figure = surveyed::spent_over(book.spend, cell.session, span);
+        if let Some((spent, estimated)) = figure.filter(|(spent, _)| *spent >= 0.0) {
             sum.spent += spent;
             sum.about |= estimated;
             sum.read += 1;
         } else if quiet() {
             sum.read += 1;
-        } else if let Some((why, _)) = book.untrusted.filter(|(_, here)| *here == cell.machine) {
-            sum.cause = Some(why);
+        } else if cell_spend::unnamed(watch, cell.session) {
+            match book.here {
+                Some(here) if here == cell.machine => sum.cause = sum.cause.or(book.untrusted),
+                Some(_) => sum.elsewhere = true,
+                None => {}
+            }
         }
     }
     Some(sum)
@@ -220,6 +237,9 @@ pub fn rows(survey: &Survey, place: &str, cells: &[&Cell], seen: SpendSeen) -> V
         let unread = || (spoken.unread(), Some(spoken.word("agents:spend/noReading")));
         let said = match (seen, summed(&survey.spans, cells, span)) {
             (SpendSeen::Hidden, _) => None,
+            // A page of no cells spent none, whatever was read, as its
+            // own AI Spend says.
+            (SpendSeen::Read, None) if cells.is_empty() => Some((spoken.word("agents/none"), None)),
             (SpendSeen::Unread, _) | (SpendSeen::Read, None) => Some(unread()),
             (SpendSeen::Read, Some(sum)) => Some((sum.said(spoken), sum.why(spoken))),
         };
@@ -435,12 +455,18 @@ mod tests {
         );
     }
 
-    // A figure short of a cell was a dead end: a mark, or a floor, with
-    // nothing to say what stood between it and the whole.
-    #[test]
-    fn a_span_short_of_a_cell_says_in_its_drawer_what_stands_between_it_and_the_whole() {
-        type Change = fn(&mut Value);
-        let why = |change: Change, vouched: bool, machine: &str| {
+    /// What a case changes of the contract's realm.
+    type Change = fn(&mut Value);
+
+    /// A case of Month's drawer: what it is, its change, whether a
+    /// heartbeat vouches, the machine whose page it is, and what the
+    /// drawer's fact says, null where there is no drawer.
+    type Short = (&'static str, Change, bool, &'static str, Value);
+
+    /// Holds each of `cases` to what Month's drawer says on its page,
+    /// where the cells the book leaves out on harbour began an hour ago.
+    fn holds(cases: Vec<Short>) {
+        for (case, change, vouched, machine, said) in cases {
             let mut inputs = contract::inputs_but(|realm| {
                 for id in ["s-void01", "s-chan01", "s-skif01", "s-hlog01"] {
                     let began = contract::now_ms() - 3_600_000;
@@ -455,9 +481,21 @@ mod tests {
             let made = contract::made_of(&inputs, &place, &[]);
             let row = &made[&format!("row:{place}:spend:month")]["row"];
             let acts = row["acts"].as_array().map_or(0, Vec::len);
-            (row["drawer"]["facts"][0]["said"].clone(), acts)
-        };
-        let cases: [(&str, Change, bool, &str, Value); 8] = [
+            let peeks = if said.is_null() { 1 } else { 2 };
+            assert_eq!(
+                (&row["drawer"]["facts"][0]["said"], acts),
+                (&said, peeks),
+                "{case}: Month's drawer on {machine}'s page, and Peek beside Copy only \
+                 where it has one"
+            );
+        }
+    }
+
+    // A figure short of a cell was a dead end: a mark, or a floor, with
+    // nothing to say what stood between it and the whole.
+    #[test]
+    fn a_span_short_of_a_cell_on_the_watchs_machine_says_why_its_book_is_untrusted() {
+        holds(vec![
             ("every cell read", |_| {}, true, "harbour", Value::Null),
             (
                 "a watch no heartbeat vouches for",
@@ -499,6 +537,50 @@ mod tests {
                      of every log isn't of the last 15 minutes"
                 ),
             ),
+        ]);
+    }
+
+    // The README promises the first cause that holds, and a cause only
+    // of a cell the trust is about.
+    #[test]
+    fn the_first_cause_is_said_and_none_of_a_cell_the_book_names() {
+        holds(vec![
+            (
+                "no heartbeat and a book of the week's: the heartbeat is said first",
+                |realm| realm["spend"]["sessionsOverNames"] = json!("week"),
+                false,
+                "harbour",
+                json!(
+                    "of the cells here, spend-watch has read 1 of 5 \u{b7} nothing says it \
+                     still runs"
+                ),
+            ),
+            (
+                "a book of the week's and no whole read: the book is said first",
+                |realm| {
+                    realm["spend"]["sessionsOverNames"] = json!("week");
+                    realm["spend"]["logsReadAt"] = Value::Null;
+                },
+                true,
+                "harbour",
+                json!(
+                    "of the cells here, spend-watch has read 1 of 5 \u{b7} its book doesn't \
+                     say it names the month's spenders"
+                ),
+            ),
+            (
+                "a span the book leaves out of a cell it names, which no trust is about",
+                |realm| realm["spend"]["sessionsOver"]["s-tide01"]["month"] = Value::Null,
+                false,
+                "heron",
+                json!("of the cells here, spend-watch has read 2 of 3"),
+            ),
+        ]);
+    }
+
+    #[test]
+    fn a_cell_unread_elsewhere_or_begun_since_the_read_says_so_and_no_book_says_that() {
+        holds(vec![
             (
                 "a cell begun since the read under a book that is trusted",
                 |realm| {
@@ -514,7 +596,10 @@ mod tests {
                 |_| {},
                 false,
                 "dory",
-                json!("of the cells here, spend-watch has read 0 of 1"),
+                json!(
+                    "of the cells here, spend-watch has read 0 of 1 \u{b7} it vouches only \
+                     for cells on its own machine"
+                ),
             ),
             (
                 "no collection held",
@@ -523,16 +608,38 @@ mod tests {
                 "harbour",
                 json!("spend-watch has no reading now"),
             ),
-        ];
-        for (case, change, vouched, machine, said) in cases {
-            let acts = if said.is_null() { 1 } else { 2 };
-            assert_eq!(
-                why(change, vouched, machine),
-                (said, acts),
-                "{case}: Month's drawer on {machine}'s page, and Peek beside Copy only \
-                 where it has one"
-            );
-        }
+        ]);
+    }
+
+    #[test]
+    fn the_trust_reads_a_cell_over_every_span_and_today() {
+        // The trust reads a cell over every span, not the month alone.
+        let spans = |vouched: bool| {
+            let mut inputs = contract::inputs_but(|realm| {
+                for id in ["s-void01", "s-chan01", "s-skif01", "s-hlog01"] {
+                    let began = contract::now_ms() - 3_600_000;
+                    realm["session"][id]["presence"]["owner"]["startedAt"] = json!(began);
+                }
+            });
+            if vouched {
+                contract::vouching(&mut inputs);
+            }
+            let made =
+                contract::made_of(&inputs, "machine/harbour", &["row:machine/harbour:spend"]);
+            let said = |id: &str| {
+                made[&format!("row:machine/harbour:{id}")]["row"]["side"][0]["said"].clone()
+            };
+            ["spend", "spend:hour", "spend:week", "spend:month"].map(said)
+        };
+        assert_eq!(
+            [spans(true), spans(false)],
+            [
+                ["its cells $4.50", "$0.90", "$31", "$95"],
+                ["its cells $4.50+", "$0.90+", "$31+", "$95+"]
+            ],
+            "harbour's today, hour, week and month are LAMP01's whole where the book is \
+             trusted to have left the rest out, and floors where it isn't"
+        );
     }
 
     // Trust is kept by pi's id, so a cell that says none must put none

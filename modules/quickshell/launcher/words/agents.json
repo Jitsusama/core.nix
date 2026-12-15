@@ -757,6 +757,7 @@
         "itsCells": "its cells {spent}",
         "readOf": "of the cells here, spend-watch has read {read} of {count}",
         "noReading": "spend-watch has no reading now",
+        "elsewhere": "it vouches only for cells on its own machine",
         "unvouched": "nothing says it still runs",
         "unnamed": "its book doesn't say it names the month's spenders",
         "unstamped": "it says no read of every log yet",

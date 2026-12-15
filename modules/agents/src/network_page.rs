@@ -9,8 +9,8 @@
 //! What a network spends and holds is its cells' sum, each cell once.
 //! What it holds is said only when every cell has a reading: one
 //! missing makes it "…", never a smaller figure that reads as the whole.
-//! What it spent today sums the cells spend-watch has a figure for,
-//! since a cell that called no model today has none.
+//! What it spent is summed by the same care (`spend_spans.rs`): a sum
+//! short of a cell is a floor, and one over no cell read is unread.
 
 use ready_rows::time::{Form, at};
 use serde_json::{Value, json};
@@ -217,8 +217,10 @@ impl<'s, 'a> Page<'s, 'a> {
     fn spend(&self) -> Row {
         let seen = self.seen();
         let sum = spend_spans::summed(&self.survey.spans, &self.cells, "today");
-        // A shared screen is told no amount, nor a mark in one's place.
-        let sum = sum.filter(|_| seen != SpendSeen::Hidden);
+        // Of a day read alone: a shared screen is told no amount, nor a
+        // mark in one's place, and a collection that read no day says
+        // none whatever figures it holds, as the spans under it.
+        let sum = sum.filter(|_| seen == SpendSeen::Read);
         let side = match sum.map(|sum| (sum.amount(), sum.whole())) {
             Some((Some(spent), _)) => {
                 vec![said(self.spoken.say("agents/today", &[("spent", &spent)]))]
@@ -417,6 +419,33 @@ mod tests {
         &found.unwrap_or_else(|| panic!("the page holds {key}"))["side"]
     }
 
+    // A day's sum and the spans under it read how the collection
+    // stands by one rule.
+    #[test]
+    fn todays_sum_follows_how_the_collection_stands_as_the_spans_under_it_do() {
+        let read = Read::new();
+        let unread = Survey {
+            spend_seen: SpendSeen::Unread,
+            ..read.survey()
+        };
+        let spent = place(&unread, "ties.reef02").expect("the network is listed");
+        assert_eq!(
+            json!([side(&spent, "spend"), side(&spent, "spend:week")]),
+            json!([[{"said": "\u{2026}"}], [{"said": "\u{2026}"}]]),
+            "a collection that read no day says each unread, whatever figures it holds"
+        );
+        let bookless = Survey {
+            spans: spend_spans::Book::bare(None),
+            ..read.survey()
+        };
+        let mail = place(&bookless, "outside.mail").expect("the mail's network is listed");
+        assert_eq!(
+            json!([side(&mail, "spend"), side(&mail, "spend:week")]),
+            json!([[{"said": "none"}], [{"said": "none"}]]),
+            "and a network of no cells spent none over every span, with no book held"
+        );
+    }
+
     // Unknown is never said as nothing: a network the watch reads no
     // cell of said none today.
     #[test]
@@ -432,6 +461,9 @@ mod tests {
         };
         let mut short = read.spend().clone();
         short["sessionsOver"]["s-reef02"] = Value::Null;
+        // A figure under nothing is none the watch counted.
+        let mut under = read.spend().clone();
+        under["sessionsOver"]["s-reef02"]["today"]["dollars"] = json!(-5.0);
         let mut cheap = short.clone();
         for (_, spans) in cheap["sessionsOver"].as_object_mut().into_iter().flatten() {
             spans["today"]["dollars"] = json!(0.001);
@@ -440,16 +472,19 @@ mod tests {
             [
                 today(read.spend()),
                 today(&short),
+                today(&under),
                 today(&cheap),
                 today(&json!({"sessionsOver": {}}))
             ],
             [
                 json!([{"said": "$37 today"}]),
                 json!([{"said": "$25+ today"}]),
+                json!([{"said": "$25+ today"}]),
                 json!([{"said": "\u{2026}"}]),
                 json!([{"said": "\u{2026}"}])
             ],
-            "every cell read is the amount; one unread makes it a floor; a floor under \
+            "every cell read is the amount; one unread, or said to have spent less than \
+             nothing, makes it a floor; a floor under \
              a cent is no amount to say, and with no cell read it is unread, never none"
         );
     }

@@ -841,6 +841,7 @@
         "aTurn": "{usual} · {high} at the 95th",
         "anHour": "{rate} an hour",
         "asUsual": "as usual",
+        "elsewhere": "it vouches only for cells on its own machine",
         "itsCells": "its cells {spent}",
         "noReading": "spend-watch has no reading now",
         "overUsual": "{share}% over the usual",

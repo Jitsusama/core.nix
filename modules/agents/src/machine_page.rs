@@ -356,8 +356,14 @@ impl<'s, 'a> Page<'s, 'a> {
         };
         let unread = spoken.unread();
         let marks = |side: &[Value]| side.iter().all(|item| item["said"] == unread.as_str());
-        // A shared screen is told no amount, nor a mark in one's place.
-        let cells = self.cells_spent().filter(|_| seen != SpendSeen::Hidden);
+        // A shared screen is told no amount, nor a mark in one's place;
+        // and a collection that read no day says its cells unread,
+        // whatever figures it holds, as the spans under it.
+        let cells = match seen {
+            SpendSeen::Hidden => None,
+            SpendSeen::Unread => (!self.cells.is_empty()).then(|| unread.clone()),
+            SpendSeen::Read => self.cells_spent(),
+        };
         match cells {
             // Unread beside nothing, or beside rent unread, is the one
             // mark that says the part unread.
@@ -1206,10 +1212,11 @@ mod tests {
         );
     }
 
+    // Unknown is never said as nothing: a machine the watch read no
+    // cell of said nothing of its cells, which read as none.
     #[test]
-    fn ai_spend_is_unread_where_spend_watch_was_not_read_and_none_where_it_says_none() {
+    fn its_cells_today_is_a_floor_or_unread_where_the_watch_has_not_read_each() {
         let read = Read::new();
-        let unspent = |_: &str| None;
         let nothing = json!({"sessionsOver": {}});
         let spend = |survey: &Survey, machine: &str| {
             let made = place(survey, machine).expect("the machine is listed");
@@ -1240,6 +1247,45 @@ mod tests {
             Some(&json!({"said": "its cells \u{2026}", "keep": 1})),
             "and beside rent that is said, its cells are said unread"
         );
+        let held = Survey {
+            spend_seen: SpendSeen::Unread,
+            ..read.survey()
+        };
+        assert_eq!(
+            ["harbour", "heron"].map(|machine| {
+                let side = spend(&held, machine);
+                side.as_array().and_then(|side| side.last()).cloned()
+            }),
+            [
+                Some(json!({"said": "\u{2026}"})),
+                Some(json!({"said": "its cells \u{2026}", "keep": 1}))
+            ],
+            "a collection that read no day says its cells unread whatever figures it \
+             holds: by the one mark, and beside rent that is said"
+        );
+        // Kestrel holds no cell, and is rented as heron is.
+        let kestrel = json!({"name": "kestrel", "state": "ready"});
+        let mut rented = read.spend().clone();
+        rented["rent"]["machines"]["kestrel"] = rented["rent"]["machines"]["heron"].clone();
+        let empty = Survey {
+            machines: vec![&kestrel],
+            rent: Rent::read(Some(&rented), NOW),
+            rent_listed: rent::listed(Some(&rented)),
+            ..held
+        };
+        let side = spend(&empty, "kestrel");
+        assert_eq!(
+            side.as_array().and_then(|side| side.last()),
+            Some(&json!({"said": "about $41 today", "keep": 2})),
+            "and of a machine that holds no cell it says rent alone"
+        );
+    }
+
+    #[test]
+    fn ai_spend_is_unread_where_spend_watch_was_not_read_and_none_where_it_says_none() {
+        let read = Read::new();
+        let unspent = |_: &str| None;
+        let nothing = json!({"sessionsOver": {}});
         let quiet = Survey {
             rent: None,
             spent: &unspent,

@@ -48,11 +48,15 @@ pub fn a_day(machine: &Value) -> Option<u64> {
 
 /// When `machine` booted, in milliseconds since 1970, as its node
 /// says it; none of one the node no longer reaches, which may have
-/// booted since, and of one whose node says no boot.
+/// booted since, of one whose node says no boot, and of a boot after
+/// the record's own measure, which Traffic refuses too.
 #[must_use]
 pub fn booted(machine: &Value) -> Option<i64> {
     let at = machine["booted"]["at"].as_str().map(Value::from)?;
-    clock::ms_of(&at).filter(|_| survey::reached(machine))
+    let before = |at: &i64| survey::measured(machine).is_none_or(|measured| *at <= measured);
+    clock::ms_of(&at)
+        .filter(|_| survey::reached(machine))
+        .filter(before)
 }
 
 /// The bytes a day `machines` carry together, summed over those that
@@ -131,14 +135,17 @@ mod tests {
         lost["state"] = json!("unreachable");
         let mut counted = machine.clone();
         counted["booted"]["at"] = json!(1_797_076_800_000_i64);
+        let mut ahead = machine.clone();
+        ahead["booted"]["at"] = json!("2026-12-14T12:00:01Z");
         let mut silent = machine;
         silent["booted"] = Value::Null;
         assert_eq!(
-            [booted(&lost), booted(&counted), booted(&silent)],
-            [None, None, None],
+            [&lost, &counted, &ahead, &silent].map(booted),
+            [None, None, None, None],
             "none of one the node no longer reaches, which may have booted since, of \
              a bare count, which would be read as milliseconds whatever it counted, \
-             or of one that says no boot"
+             of a boot a second after the record's own measure, or of one that says \
+             no boot"
         );
     }
 

@@ -806,7 +806,8 @@ of that span for the cells the page holds now, said by the rule its
 today is: a cell that ended or left since the span began is in no sum.
 
 A sum never says what is unknown as nothing. A cell is read where the
-watch says a figure of it over the span, or names it in neither of its
+watch says a figure of it over the span, one under nothing being no
+figure, or names it in neither of its
 books and is trusted to have left it out for having spent nothing. A
 sum over cells all read says the amount, or none. One over some read
 and some not says what those read spent as a floor, "$95+", and "…"
@@ -814,12 +815,17 @@ where that is under half a cent, since a floor of nothing says
 nothing. One over no cell read says "…": so does every span of a
 machine whose logs the watch isn't brought. A span that is "…" or a
 floor has a drawer of its own (Peek, `verb:details`, beside Copy)
-whose one fact says how many of the cells the watch has read and, where
-a cell on the watch's own machine is unread because its book earns no
-trust, which cause holds, the first of: nothing says it still runs,
-its book doesn't say it names the month's spenders, it says no read
-of every log yet, that read isn't of the last 15 minutes. With no
-collection read the fact says spend-watch has no reading now.
+whose one fact says how many of the cells the watch has read; then,
+where a cell it names in neither book is unread on its own machine
+and its book earns no trust, which cause holds, the first of: nothing
+says it still runs, its book doesn't say it names the month's
+spenders, it says no read of every log yet, that read isn't of the
+last 15 minutes; then, where such a cell is unread on another machine,
+that it vouches only for cells on its own. A cell it names with no
+figure over the span is counted and has no cause to say. With no
+collection read, or one that read no day, each sum says "…" whatever
+figures the file holds, and the fact says spend-watch has no reading
+now; a page of no cells says none over every span all the same.
 
 A cell the watch leaves out is so trusted only where the watch's log of it was surely
 read: the collection says `"sessionsOverNames": "month"` (the value,
@@ -895,7 +901,8 @@ that word. Footprint holds Processor, Memory, Disk, the three
 pressures (`footprint:pressure:cpu`, `:memory`, `:io`, each a whole
 percent), Agents' Slice, Traffic, Queue, What Holds Disk and Up Since
 (`footprint:up-since`, when the node's `booted` says it booted, as a
-moment; "…" of a machine that says no boot or is out of reach). Traffic
+moment; "…" of a machine that says no boot, is out of reach, or says
+a boot after its own measure). Traffic
 is what its network carried a day since it booted ("42.0 GB a day"):
 the bytes the node's `booted` says it received and sent, over the
 time from that boot to the record's own measure. It is the mean of
