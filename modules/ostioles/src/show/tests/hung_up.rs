@@ -234,6 +234,12 @@ fn a_window_that_hung_up_and_says_nothing_to_a_hello_is_taken_to_run_on() {
         words_of(&said).contains("and hung up with no answer"),
         "the show's wait ran out before the window hung up, so no hello was asked: {said}"
     );
+    // A window that hangs up may have read none of what it was sent.
+    assert!(
+        words_of(&said).contains("was passed the show of")
+            && !words_of(&said).contains("took the show"),
+        "a window that hung up is said to have taken a show it may never have read: {said}"
+    );
     assert_eq!(of, Some(11), "the window asked is the one that took it");
     assert!(
         second.try_recv().is_err(),
