@@ -94,7 +94,7 @@ Scope {
         trial = Trials.timed(trial, { searched, drawn, heard: frame?.heardLate ?? 0,
             pressed: frame?.pressed ?? -1 }, parts);
         const whole = Options.reports || own === true;
-        if (Trials.felt(drawn))
+        if (Trials.felt(drawn, Options.feltPast))
             console.info(`launcher: ${Presented.timedShown(typed, step, whole, stepKey)} took`
                 + ` ${drawn} ms to its frame, ${searched} ms`
                 + " searching" + (parts
@@ -135,7 +135,7 @@ Scope {
     // written, so the launcher knows whether a frame's newest key says
     // anything before choosing whose line the frame's is (Arrowed.framed).
     function felt(drawn) {
-        return Trials.felt(drawn);
+        return Trials.felt(drawn, Options.feltPast);
     }
 
     // How long after its press the shell heard a key, where it was late,
@@ -176,7 +176,7 @@ Scope {
     // waiting for its frame to begin, then drawing it, its key quoted as the
     // drawer's other lines are, and past the bar what held it (DrawerSaid.took).
     function drawerTimed(key, drawn, parts) {
-        if (Trials.felt(drawn))
+        if (Trials.felt(drawn, Options.feltPast))
             console.info(DrawerSaid.took(key, drawn, parts,
                 Trials.makingSplit(parts.making, parts.split)));
     }
