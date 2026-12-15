@@ -47,7 +47,7 @@ use super::worker::{asker_record, reads_starts, still_the_asker};
 use super::{Processes, Shared};
 use crate::hold::Held;
 use crate::store::Store;
-use crate::wire::{Asked, Asker, By, Typed};
+use crate::wire::{Asked, Asker, By, Maker, Start, Typed};
 
 /// Which ask carries a session's words of the person. Each is the
 /// word of another process, and a line of the log names it.
@@ -637,4 +637,85 @@ pub(super) fn said_asking(
         asker,
     }
     .fit()
+}
+
+/// The hash this node says of what `command` hands the session it
+/// starts to tell who asked by: its seed's
+/// ([`crate::sprout::seed_hash`]), or, of a sprout's own command
+/// that hands no seed ([`crate::sprout::is_a_sprouts`]), the one a
+/// seed of the first words it tells its lane and no link would have
+/// ([`crate::sprout::hash_of`]), which is what the node that counted
+/// such a sprout says and what its session hashes. None of any
+/// other command.
+fn handed_hash(command: &[String]) -> Option<String> {
+    let unseeded = || {
+        let words = crate::sprout::less_its_model(command).unwrap_or(command);
+        let [.., first, pi] = words else {
+            return None;
+        };
+        let first = first.strip_prefix(super::FIRST_TEXT)?;
+        let a_sprouts = pi == "pi" && crate::sprout::is_a_sprouts(command);
+        a_sprouts.then(|| crate::sprout::hash_of(first, ""))
+    };
+    crate::sprout::seed_hash(command).or_else(unseeded)
+}
+
+/// Who asked a start a machine beside relayed here, as this node
+/// says it: the cell the start's own `made_by` names, when this
+/// node counts it, `at`, and the hash of what its command hands
+/// its session ([`handed_hash`]), each as this node reads it, and
+/// with them the one word it takes of the `said` that machine's
+/// node handed with the start, which session asked, where that
+/// names one as a session is said ([`Asked::is_a_session`]). None
+/// where `relayed` says no key proved the relay or its asker isn't
+/// that link's own end, where the start names no cell, and where
+/// its command hands its session nothing this node hashes. The
+/// node that counted the start proved which of its sessions asked,
+/// and this one goes by its word: worth what that machine's node
+/// is, and never a proof here. How the asking hold stood and which
+/// surface asked are told to the session a start begins, so of a
+/// relay that is no maker's neither is kept; and a line keeps none
+/// that says no session ([`Asked::kept_by_its_counter`]).
+pub(super) fn relayed_asking(
+    said: Option<&Asked>,
+    asked: &Start,
+    at: i64,
+    relayed: Option<(&str, bool)>,
+) -> Option<Asked> {
+    if !relayed.is_some_and(|(_, ends)| ends) {
+        return None;
+    }
+    let cell = |by: &Maker| matches!(by, Maker::Cell(_));
+    let by = asked.made_by.clone().filter(cell)?;
+    Asked {
+        by,
+        at,
+        words: handed_hash(&asked.command),
+        surface: None,
+        asking_session: said.and_then(|said| said.asking_session.clone()),
+        asker: None,
+    }
+    .fit()
+}
+
+impl<S: Store> Shared<S> {
+    /// Has `asked` say who asked it as this node counts it at `at`,
+    /// whatever the ask itself said: a sprout this node itself asks
+    /// as [`Self::sprout_asked`] says it, any other start asked
+    /// here as [`said_asking`] does, and one a machine beside
+    /// relayed as [`relayed_asking`] does.
+    pub(super) fn says_asked(
+        &self,
+        asked: &mut Start,
+        who: (By, Option<&str>),
+        at: i64,
+        relayed: Option<(&str, bool)>,
+    ) {
+        let said = asked.asked.take();
+        let afar = relayed_asking(said.as_ref(), asked, at, relayed);
+        let sprouted = self.sprout_asked(said, who, at);
+        let asking = self.sprout_asking.as_deref();
+        let here = || said_asking(who, at, &asked.command, relayed, asking);
+        asked.asked = sprouted.or_else(here).or(afar);
+    }
 }

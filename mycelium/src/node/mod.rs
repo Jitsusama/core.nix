@@ -21489,23 +21489,6 @@ impl<S: Store> Shared<S> {
         vouched.sprouted_from.clone()
     }
 
-    /// Has `asked` say who asked it as this node counts it at `at`,
-    /// whatever the ask itself said: a sprout this node itself asks
-    /// as [`Self::sprout_asked`] says it, and any other start as
-    /// [`asking_hold::said_asking`] does.
-    fn says_asked(
-        &self,
-        asked: &mut Start,
-        who: (By, Option<&str>),
-        at: i64,
-        relayed: Option<(&str, bool)>,
-    ) {
-        let sprouted = self.sprout_asked(asked.asked.take(), who, at);
-        let asking = self.sprout_asking.as_deref();
-        asked.asked =
-            sprouted.or_else(|| asking_hold::said_asking(who, at, &asked.command, relayed, asking));
-    }
-
     /// What this node says asked a sprout it asks itself, for a
     /// session the kernel showed it below a hold of its own: what
     /// the sprout `said` of it as it read that hold, the hash of what
@@ -21513,9 +21496,11 @@ impl<S: Store> Shared<S> {
     /// ([`crate::wire::Asker`]), with
     /// who asked as this start judged its asker and when it counts
     /// it, `at`. None of any other start, so whatever an ask that
-    /// came by a socket or a link says of its asker is dropped
-    /// ([`asking_hold::said_asking`]); and none where the sprout read no hold or
-    /// its asker is no cell.
+    /// came by a socket says of its asker is dropped
+    /// ([`asking_hold::said_asking`]), and all one that came by a
+    /// link says but which session asked
+    /// ([`asking_hold::relayed_asking`]); and none where the sprout
+    /// read no hold or its asker is no cell.
     fn sprout_asked(
         &self,
         said: Option<crate::wire::Asked>,
@@ -23866,7 +23851,9 @@ impl<S: Store> Shared<S> {
     /// in the book only of its maker's, and only where this node reads
     /// for itself that its asker speaks for a link and that `from` made
     /// this machine ([`Self::keeps_who_asked`]), and is taken off every
-    /// start before it goes on. The starter that node says its carried
+    /// such start before it goes on; of an agent's it is cut to which
+    /// session asked ([`asking_hold::relayed_asking`]). The starter
+    /// that node says its carried
     /// session left with ([`Start::starter`]) is kept as
     /// [`Self::starter_relayed`] keeps one, of the person's relay
     /// ([`Self::persons_relay_left_with`]) and of an agent's
@@ -23883,6 +23870,7 @@ impl<S: Store> Shared<S> {
         let (taken, ((by, claims, charged), unlisted)) = judged;
         match taken {
             Taken::AnAgents { kept } => {
+                asked.asked = said_asked;
                 let above = (claims.as_slice(), unlisted.as_ref());
                 return self
                     .relayed_as_an_agents((from, proven, kept), (by, above, charged), asked)
