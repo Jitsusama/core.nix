@@ -639,6 +639,12 @@ ShellRoot {
         Expect.same("one it holds no row for, left with no act, is a line whose Return holds"
             + " still", [start.idle, start.still, start.stillWhy, typeof start.run, !start.verbs],
             [true, true, "nothing more here", "undefined", true]);
+        // AI Spend is left with its drawer's step, which the launcher steps into from no
+        // row, so it has no act either; its drawer still shows beside it.
+        Expect.same("one left with its drawer's step alone is a line too, its drawer kept",
+            [spend.idle, spend.still, typeof spend.drawer], [true, true, "function"]);
+        Expect.same("a row with no act and rows under it is no line",
+            [places.lineOf(null, { verbs: () => [] }), places.lineOf(null, {}).idle], [{}, true]);
         Expect.same("Home's record, as the daemon says it",
             [places.summary.said, places.summary.waits, places.summary.side.length],
             ["1 answer \u00b7 3 of 12 moving \u00b7 $214 today", true, 3]);

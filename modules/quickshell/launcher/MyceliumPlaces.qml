@@ -689,7 +689,7 @@ Scope {
                 ready, row), row);
         if (how !== "door")
             return stood(ready.thing(row, key,
-                Object.assign(actless(first, cell), ending(first, cell))), row);
+                Object.assign(lineOf(first, cell), ending(first, cell))), row);
         const door = paged(ready.thing(row, key, Object.assign(stepping(to), cell, {
             lands: true,
             stays: true,
@@ -711,9 +711,10 @@ Scope {
     // more (Choice.qml's idle), where it alone wore its hue (B3QV1X, 2026-12-14). Its
     // Return holds still, the launcher open and the cursor where it was, and the foot
     // says there's nothing more: Return shut the launcher on a line he'd only come to
-    // read, as on any row with no act (B3QV1X, 2026-12-14). `first` is its first act, null
-    // for none, and `fields` what it is given beside the served row.
-    function actless(first, fields) {
+    // read, as on any row with no act (B3QV1X, 2026-12-14). What makes such a row a line,
+    // and nothing for any other: `first` is its first act, null for none, and `fields`
+    // what it is given beside the served row, its rows under it among them.
+    function lineOf(first, fields) {
         return first === null && typeof fields.verbs !== "function"
             ? { idle: true, still: true, stillWhy: places.nothingMore } : {};
     }
@@ -838,12 +839,15 @@ Scope {
         const own = lend();
         // While the launcher holds none, the row as served without its step. One the step
         // was all of is left with no act, so it's a line as any served row with none is
-        // (actless): made as served it alone wore its hue on its page, and Return on it
-        // shut the launcher (B3QV1X, 2026-12-15).
+        // (lineOf): made as served it alone wore its hue on its page, and Return on it
+        // shut the launcher (B3QV1X, 2026-12-15). So is one left with its drawer's step
+        // alone, which this launcher steps into from no row (ReadyRows.qml's actsOf): its
+        // drawer still shows beside it. The word is said of now: a place the launcher
+        // holds no row for yet, or keeps back while the screen is shared, reads the same.
         if (own === null) {
             const left = ready.actsOf(row).filter(one => one.step !== "rows");
             return ready.thing(Object.assign({}, row, { acts: left }), key,
-                actless(left[0] ?? null, {}));
+                lineOf(left[0] ?? null, {}));
         }
         // One thing of a collection's, as a cell's quest, stands as served and holds what
         // its own row holds, read as it's asked for: that row is made again as its thing
