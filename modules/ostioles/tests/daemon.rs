@@ -875,6 +875,9 @@ fn handed_its_socket_carrying_a_sessions_name_it_says_how_the_name_is_taken_out(
             "systemd-socket-activate",
             "--listen={socket}",
             "--setenv=PI_BASH_CALL=1",
+            // What a subagent runs carries more than the one name, and
+            // a service manager that took one in took each.
+            "--setenv=SUBAGENT_RUN_ID=7",
         ],
         |_| (),
     );
@@ -890,9 +893,9 @@ fn handed_its_socket_carrying_a_sessions_name_it_says_how_the_name_is_taken_out(
         || running.told("it carries PI_BASH_CALL") > 0,
     );
     assert_eq!(
-        running.told("`systemctl --user unset-environment PI_BASH_CALL`"),
+        running.told("`systemctl --user unset-environment PI_BASH_CALL SUBAGENT_RUN_ID`"),
         1,
-        "one its unit started is told the command that takes the name out"
+        "one its unit started is told the one command that takes out each name it carries"
     );
     assert_eq!(
         running.told("so end it, process"),

@@ -29,6 +29,9 @@ enum Does {
     /// Ends as it takes the ask, its socket first: no answer, and no
     /// connection taken after.
     Ends,
+    /// Ends as it takes the ask and takes its name away first, as a
+    /// window that closes in order does: no answer, and no socket.
+    Leaves,
     /// Ends as it takes the ask, its socket last: no answer, and one
     /// connection more is taken that nothing answers, as a window
     /// killed outright may leave it.
@@ -65,8 +68,8 @@ fn connected_to(listener: &UnixListener) {
 /// on what this answers. It answers a hello, as any window that runs
 /// does.
 fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
-    let listener =
-        UnixListener::bind(sockets.join(process.to_string())).expect("its socket is made");
+    let socket = sockets.join(process.to_string());
+    let listener = UnixListener::bind(&socket).expect("its socket is made");
     let (tells, asked_of_it) = mpsc::channel();
     thread::spawn(move || {
         // Kept so a window saying nothing doesn't hang up either.
@@ -98,6 +101,12 @@ fn window(sockets: &Path, process: u32, does: Does) -> Receiver<Value> {
                 // hang-up is read with nothing listening; the name it
                 // was bound at is left behind.
                 Does::Ends => {
+                    drop(listener);
+                    drop((lines, stream));
+                    return;
+                }
+                Does::Leaves => {
+                    std::fs::remove_file(&socket).expect("its name is taken away");
                     drop(listener);
                     drop((lines, stream));
                     return;
