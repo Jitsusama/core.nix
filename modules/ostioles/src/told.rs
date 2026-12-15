@@ -15,6 +15,8 @@
 //! is kept apart is the session that asks and waits, as most do.
 
 use serde_json::Value;
+// What was said written so it breaks no line, as a program's path is.
+use who_asked::written;
 
 use crate::caller::{Asker, Caller, NOT_THE_PERSONS, Refused};
 use crate::journal::Journal;
@@ -37,13 +39,6 @@ pub fn tell(journal: &Journal, by: &Asker, asked: &Value, said: &Value, of: Opti
 /// How much of a word an ask or a window said the journal is told, in
 /// bytes.
 const WORD: usize = 64;
-
-/// The first `most` bytes of what was `said`, each that isn't a plain
-/// letter written as its escape, so a line's end or a tab in it is none
-/// in the journal.
-pub(crate) fn written(said: &[u8], most: usize) -> String {
-    said[..said.len().min(most)].escape_ascii().to_string()
-}
 
 /// The kind of line the journal is told of a show answered as `said`,
 /// which the line is paced by, or none where each is said; `why` is

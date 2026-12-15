@@ -1,6 +1,7 @@
 # daemon-client: a daemon of the launcher's daemon interface started for a
-# test, and a client asking it over its socket, a library each daemon's
-# tests name by path, so one copy serves them all (src/lib.rs says how).
+# test, and a client asking it over its socket, from a process of its own
+# where who asks is what is answered, a library each daemon's tests name
+# by path, so one copy serves them all (src/lib.rs says how).
 [package]
 name = "daemon-client"
 version = "0.1.0"
