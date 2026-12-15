@@ -149,7 +149,7 @@ impl Guard {
     /// as out as the folder's first is. What backs it and where
     /// its links lead are one asking of the folder, read through
     /// it; each look above is an asking of the directory asked,
-    /// as the last of them is of another disk: held as one asking
+    /// as the last of them may be of another disk: held as one asking
     /// of the folder, a directory above that didn't answer was
     /// said as a folder that had, and one that then failed as
     /// having answered. A folder whose links can't be followed is
@@ -277,7 +277,7 @@ impl Guard {
 
 #[cfg(test)]
 mod tests {
-    use super::{lies_on, still_at};
+    use super::{lies_on, mounted, still_at};
     use crate::band::{Band, Space};
     use crate::clock::Tick;
     use crate::config::{Dedupe, Garbage, System};
@@ -328,6 +328,44 @@ mod tests {
             [true, false, true],
             "a disk isn't held where it answers still, is held where another does, or \
              isn't where nothing answers"
+        );
+    }
+
+    // A disk is named by the topmost directory above its folder
+    // still on it, each asked once and in turn: the walk ends
+    // below the first on another disk, below the first that
+    // can't be looked up, and at the root, past which nothing is
+    // asked. Run on past another disk's directory, a pool was
+    // named by a mount of another's.
+    #[test]
+    fn a_disk_is_named_by_the_topmost_directory_above_its_folder_still_on_it() {
+        let real = Path::new("/mnt/pool/home/cache");
+        let walk = |answers: &dyn Fn(&Path) -> io::Result<u64>| {
+            let asked = std::cell::RefCell::new(Vec::new());
+            let top = mounted(real, 7, |above| {
+                asked.borrow_mut().push(above.to_owned());
+                answers(above)
+            });
+            (top, asked.into_inner())
+        };
+        let other = walk(&|above| Ok(if above == Path::new("/mnt") { 8 } else { 7 }));
+        let failed = walk(&|above| match above.to_str() {
+            Some("/mnt/pool") => Err(io::Error::other("stale")),
+            _ => Ok(7),
+        });
+        let paths = |paths: &[&str]| paths.iter().map(PathBuf::from).collect::<Vec<_>>();
+        let above = paths(&["/mnt/pool/home", "/mnt/pool", "/mnt", "/"]);
+        assert_eq!(
+            [other, failed, walk(&|_| Ok(7))],
+            [
+                (PathBuf::from("/mnt/pool"), above[..3].to_vec()),
+                (PathBuf::from("/mnt/pool/home"), above[..2].to_vec()),
+                (PathBuf::from("/"), above.clone()),
+            ],
+            "a disk wasn't named by the directory below the first above its folder \
+             that lies on another disk, or that can't be looked up, or by the root \
+             where every directory above is on it; or a directory was asked twice, \
+             out of turn, or past where the walk ends"
         );
     }
 
@@ -392,6 +430,9 @@ mod tests {
         fs::remove_dir(&scratch).unwrap();
         symlink(&scratch, &scratch).unwrap();
         guard.watch(&tick);
+        // A hold left standing would hide a look held by nothing:
+        // what the seam reads is whether any asking of the step's
+        // is out, so every look after it would read as held.
         let let_go = !guard.beaten.lock().unwrap().waits();
         let again = std::mem::take(&mut *looks.lock().unwrap());
         let of_it = |path: &PathBuf| *path == scratch || real.starts_with(path);
