@@ -12,17 +12,23 @@
 # first meets a commit before it was made, so a clock that reads earlier
 # is wrong, as one can be at a boot before anything has set it, and a
 # moment taken from it would be kept for as long as the commit runs.
-# Such a run writes nothing and fails; the next activation tries again.
+# Such a run writes nothing and fails; the next run tries again, a
+# boot's unit after its activation and a switch's activation after
+# that.
 #
 # The commit is one as git writes it, forty of 0-9 and a-f: the node's
 # reader takes no other, so any other first word would keep a line
 # nothing reads.
 #
 # The folder is the run's own, and root runs it at a switch and a boot.
-# In a folder that is a link, another account's or shared under a sticky
-# mark, root's write, its change of mode and its removal of what a cut
-# run left would land where an account chose. Such a folder is refused
-# as it stands, before anything in it is read or changed.
+# In a folder that is a link, another account's or one other accounts
+# may write in, under a sticky mark or under none, root's write, its
+# change of mode and its removal of what a cut run left would land
+# where an account chose. Such a folder is refused as it stands, before
+# anything in it is read or changed, and so is a line that is a link,
+# which the mode the line is given would follow. The tests read the
+# folder as it stands when the run begins: one swapped while it runs
+# is for whoever may write beside it, which on a machine is root.
 #
 # The line is written to a file beside it and renamed over it, so a
 # reader meets the old line or the new one and never half of either; its
@@ -42,9 +48,10 @@ mycelium-system-since  keep when a system met its commit
   COMMIT there, and leaves a whole line as it is. A
   clock that reads before FLOOR, the second the commit
   was made, writes nothing. FILE's folder is this run's
-  own: one that is a link, another account's or shared
-  under a sticky mark is refused as it stands. A
-  system's activation runs it.
+  own: one that is a link, another account's or one
+  other accounts may write in is refused as it stands,
+  as is a FILE that is a link. A system's activation
+  runs it, and a unit once more in each boot.
 
 USAGE
   mycelium-system-since COMMIT FILE [FLOOR]
@@ -52,7 +59,8 @@ USAGE
 EXIT
   0   the line is kept
   1   the line couldn't be written, the clock reads
-      before FLOOR, or FILE's folder isn't its own
+      before FLOOR, FILE's folder isn't its own, or
+      FILE is a link
   64  fewer words than COMMIT and FILE, a COMMIT
       that isn't forty of 0-9 and a-f, or a FLOOR
       that is no count
@@ -83,20 +91,35 @@ commit=$1
 file=$2
 folder=$(dirname "$file")
 
-mend="name a FILE in a folder this account made for it"
+# Each refusal ends on what its asker does: a machine's keeper, whose
+# FILE the module names, mends the folder; a hand names another.
+mend="or name a FILE in a folder this account made for it"
 if [ -L "$folder" ]; then
   echo "mycelium-system-since: $folder is a link, and the line is kept only in a" \
-    "folder of its own: $mend" >&2
+    "folder of its own: mount what it leads to there in its place, $mend" >&2
   exit 1
 fi
 if [ -e "$folder" ] && [ ! -O "$folder" ]; then
   echo "mycelium-system-since: $folder is another account's, not the one this" \
-    "runs as: $mend" >&2
+    "runs as: give it to this account, $mend" >&2
   exit 1
 fi
-if [ -k "$folder" ]; then
-  echo "mycelium-system-since: $folder bears a sticky mark, so other accounts" \
-    "write in it: $mend" >&2
+if [ -e "$folder" ]; then
+  mode=$(stat -c %a "$folder")
+  # The last two figures are the group's leave and every other
+  # account's; 2, 3, 6 and 7 are the ones that write.
+  case "$mode" in
+  *[2367]? | *[2367])
+    echo "mycelium-system-since: $folder is one other accounts may write in:" \
+      "take their leave to write there away, $mend" >&2
+    exit 1
+    ;;
+  *) ;;
+  esac
+fi
+if [ -L "$file" ]; then
+  echo "mycelium-system-since: $file is a link, and the line is kept only in a" \
+    "file of its own: remove the link" >&2
   exit 1
 fi
 
