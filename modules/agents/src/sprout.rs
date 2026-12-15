@@ -350,8 +350,9 @@ pub(crate) fn refusal_of(reply: &Value) -> Option<(Option<&str>, &str)> {
     Some((code, why))
 }
 
-/// Why the node gave no answer: it couldn't be reached, so nothing was
-/// asked, or it took the ask and fell silent, so the work may yet start.
+/// Why the node gave no answer: it couldn't be reached, or the ask
+/// couldn't be written to it, so nothing was asked; or it took the ask
+/// and fell silent or hung up, so the work may yet start.
 pub(crate) enum Unanswered {
     Unreached(io::Error),
     Silent,
@@ -394,7 +395,9 @@ fn asked_over(
         .set_read_timeout(Some(patience))
         .and_then(|()| stream.set_write_timeout(Some(patience)))
         .map_err(Unanswered::Unreached)?;
-    writeln!(stream, "{request}").map_err(|_| Unanswered::Silent)?;
+    // A line that couldn't be written whole is one the node never read
+    // as an ask, so it began nothing: unreached, not silent.
+    writeln!(stream, "{request}").map_err(Unanswered::Unreached)?;
     let mut line = String::new();
     match BufReader::new(stream).read_line(&mut line) {
         Ok(read) if read > 0 => Ok(serde_json::from_str(&line).unwrap_or(Value::Null)),
