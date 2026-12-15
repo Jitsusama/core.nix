@@ -19,6 +19,7 @@ import {
 	commandToldLate,
 	hostStart,
 	keyFailedLate,
+	keyGaveNone,
 	keyRefusedLate,
 	noneToldLate,
 } from "../../../host/service/settings.ts";
@@ -532,9 +533,11 @@ describe("the host's key, resolved by the launcher's command", () => {
 		const failing = join(dir, "print-none.mjs");
 		await writeFile(failing, "process.exit(3);\n");
 		await written([process.execPath, failing]);
+		const whyUnkept = await failureOf(key);
 		await failureOf(key);
-		// That one was never kept, and none told after it is said all
-		// the same: the journal would end on a command no longer named.
+		// That one was never kept, so its giving no key is said once,
+		// and none told after it is said all the same: the journal
+		// would end on a command no longer named.
 		await written();
 		await failureOf(key);
 		await failureOf(key);
@@ -574,6 +577,10 @@ describe("the host's key, resolved by the launcher's command", () => {
 		const refused = keyRefusedLate(path);
 		const failed = keyFailedLate(path, why);
 		const none = noneToldLate(path);
+		const gaveNone = keyGaveNone(path, whyUnkept, true);
+		expect(gaveNone).toBe(
+			`The launcher's command ${path} names gave no key at a request, which failed saying: Gateway key could not be resolved: the launcher's command (${process.execPath}), which tokenCommand in the workplace section of this machine's package config names, ended 3 and said nothing of why; it is for the person to run by hand, as the host's user, to see why. The host started told none, so it reads ${path} again at its next request, and a command named wrongly is mended there with no restart. This is said once for each command, until it prints a key.`,
+		);
 		const misshapen = noneToldLate(path, whyNoTokenCommand("shape"));
 		expect(said.slice(2)).toEqual([
 			late,
@@ -583,6 +590,7 @@ describe("the host's key, resolved by the launcher's command", () => {
 			same,
 			refused,
 			late,
+			gaveNone,
 			none,
 			late,
 			failed,
@@ -615,6 +623,37 @@ describe("the host's key, resolved by the launcher's command", () => {
 		expect(said.join("\n")).not.toContain("print-");
 		// Nine commands are started, each a node of its own.
 	}, 30_000);
+
+	// A command the host hasn't kept fails at its requests alone, so
+	// the first of a run of failures is told for the journal, and the
+	// next only once the command has printed a key since.
+	it("tells once that a command told as the host started gave no key, and again once it has printed one since", async () => {
+		const program = join(dir, "print-key.mjs");
+		await writeFile(program, "process.exit(3);\n");
+		const told: [string, boolean][] = [];
+		const key = gatewayKey({
+			env: {},
+			tokenCommand: [process.execPath, program],
+			stampFile: join(dir, "expires_at"),
+			gaveNone: (why, late) => told.push([why, late]),
+		});
+
+		const first = await failureOf(key);
+		await failureOf(key);
+		await writeFile(program, 'console.log("the-key");\n');
+		expect(await key.current()).toBe("the-key");
+		await writeFile(program, "process.exit(3);\n");
+		const again = await failureOf(key);
+
+		expect(first).toContain("ended 3 and said nothing of why");
+		expect(told).toEqual([
+			[first, false],
+			[again, false],
+		]);
+		expect(keyGaveNone("the config", "why", false)).toBe(
+			"The launcher's command the config names gave no key at a request, which failed saying: why. The host was told that command as it started, so it runs it again at each request, and a command named wrongly is mended there and by a restart of the host. This is said once for each command, until it prints a key.",
+		);
+	});
 
 	it("says a command told as the host started and not found waits for a restart", async () => {
 		const key = gatewayKey({

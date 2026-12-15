@@ -283,6 +283,23 @@ export function keyFailedLate(path: string, why: string): string {
 }
 
 /**
+ * What a host says the first time a command it hasn't kept gives no
+ * key, and again only once that command has printed one since or
+ * another is run: `why`, as the request that ran it fails saying,
+ * and when the command is run or read again, by whether the host
+ * was told it `late`. Without it such a command's failures reach
+ * their requests alone, and nothing beside those sessions could
+ * read that the host has no key; the read of a machine after each
+ * harness is laid on it counts these lines.
+ */
+export function keyGaveNone(path: string, why: string, late: boolean): string {
+	const next = late
+		? `The host started told none, so it reads ${path} again at its next request, and a command named wrongly is mended there with no restart`
+		: `The host was told that command as it started, so it runs it again at each request, and a command named wrongly is mended there and by a restart of the host`;
+	return `The launcher's command ${path} names gave no key at a request, which failed saying: ${why}. ${next}. This is said once for each command, until it prints a key.`;
+}
+
+/**
  * What a host says once where its config tells none after a command
  * it was told late, kept or not, let go or not: why, and that every
  * request fails until one is named, since the command last said is
@@ -426,6 +443,7 @@ export async function hostStart(options: {
 		},
 		refusedLate: () => letGoBy("refusal", keyRefusedLate(own.path)),
 		failedLate: (why) => letGoBy("failure", keyFailedLate(own.path, why)),
+		gaveNone: (why, late) => report(keyGaveNone(own.path, why, late)),
 	});
 	report(commandSaid(told.command?.[0], told.untold, key.inherited, own.path));
 	return {

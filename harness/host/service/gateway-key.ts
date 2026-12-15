@@ -106,6 +106,15 @@ export interface GatewayKeyOptions {
 	 * the command's program and never its words.
 	 */
 	failedLate?: (why: string) => void;
+	/**
+	 * Told the first time a command the host hasn't kept gives no
+	 * key, and again only once it has printed one since or another
+	 * command is run: one told as the host started, or one told late
+	 * and never kept, whose failures reach their requests alone
+	 * otherwise. `why` is what the request fails saying, and `late`
+	 * whether the config is read again at the next request.
+	 */
+	gaveNone?: (why: string, late: boolean) => void;
 	/** Resolves the cached personal key; defaults to the command told. */
 	resolve?: ResolveKey;
 	/** How long the command told may take, for tests; half a minute otherwise. */
@@ -146,7 +155,11 @@ export function gatewayKey(options: GatewayKeyOptions): GatewayKey {
 		},
 		options.toldNow,
 		options.resolveWithinMs ?? RESOLVE_TIMEOUT_MS,
-		{ refused: options.refusedLate, failed: options.failedLate },
+		{
+			refused: options.refusedLate,
+			failed: options.failedLate,
+			gaveNone: options.gaveNone,
+		},
 	);
 	return renewingKey(told.resolve, stampFile, now, told.refused);
 }
@@ -280,7 +293,10 @@ export const NO_TOKEN_COMMAND =
  * telling `failed`: it brings no key the gateway could refuse, so
  * nothing else would send the host to its config. Each is told at
  * the letting go alone, so a command that keeps failing is said
- * once. A refusal says no key, so one that
+ * once. A command that isn't kept and gives no key, told as the
+ * host started or told late, tells `gaveNone` the first time, so
+ * the host's journal holds what its requests fail saying.
+ * A refusal says no key, so one that
  * comes late, of a key an earlier command printed, lets the command
  * kept since go too, at the cost of one more run. A command told as
  * the host started is the host's until it restarts, refused or not.
@@ -292,6 +308,7 @@ function resolverOf(
 	letGo: {
 		readonly refused: (() => void) | undefined;
 		readonly failed: ((why: string) => void) | undefined;
+		readonly gaveNone: ((why: string, late: boolean) => void) | undefined;
 	},
 ): { readonly resolve: ResolveKey; readonly refused: () => void } {
 	let told = started;
@@ -302,6 +319,9 @@ function resolverOf(
 	// started, or one told since that has printed a key the gateway
 	// hasn't refused and hasn't failed since.
 	let kept = !late;
+	// The command last said to have given no key, whole, until it
+	// prints one: each is said once for a run of failures.
+	let saidFailing: string | undefined;
 	const refused = () => {
 		if (!late || !kept) return;
 		kept = false;
@@ -325,12 +345,18 @@ function resolverOf(
 		try {
 			key = await printedBy(program, words, withinMs, late);
 		} catch (error) {
+			const why = error instanceof Error ? error.message : String(error);
+			const whole = JSON.stringify(told.command);
 			if (late && kept) {
 				kept = false;
-				letGo.failed?.(error instanceof Error ? error.message : String(error));
+				letGo.failed?.(why);
+			} else if (whole !== saidFailing) {
+				letGo.gaveNone?.(why, late);
 			}
+			saidFailing = whole;
 			throw error;
 		}
+		saidFailing = undefined;
 		if (asking) kept = true;
 		return key;
 	};

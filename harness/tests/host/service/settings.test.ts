@@ -466,11 +466,21 @@ describe("the host's settings", () => {
 		).rejects.toThrow(unfound("/opt/skiff/bin/another"));
 		const late = (command: string) =>
 			`The host's key is resolved from now on by the launcher's command ${path} names: ${command}. The host started told none and read it at a request; it reads it again at each request until the command prints a key, keeps it then, and reads it again once the command fails or the gateway refuses that key.`;
+		// Each gave no key, which is said once after it, with what its
+		// request failed saying.
+		const gaveNone = (program: string) =>
+			expect.stringContaining(
+				`The launcher's command ${path} names gave no key at a request, which failed saying: Gateway key could not be resolved: ${unfound(program)}`,
+			);
 		expect(said.slice(2)).toEqual([
 			late(`${never} and 1 word after it`),
+			gaveNone(never),
 			late(`${never} and 1 word after it`),
+			gaveNone(never),
 			late(`${never} and 2 words after it`),
+			gaveNone(never),
 			late("/opt/skiff/bin/another alone"),
+			gaveNone("/opt/skiff/bin/another"),
 		]);
 	});
 
