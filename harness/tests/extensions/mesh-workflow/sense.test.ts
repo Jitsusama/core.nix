@@ -658,6 +658,7 @@ describe("a wait a move carries", () => {
 		expect(sensing.state.waiting).toBeUndefined();
 		expect(finished, "handed on, it says nothing here").toEqual([]);
 		expect(carries[0]?.what(), "nothing is left to carry").toBeUndefined();
+		expect(carries[0]?.anywhere, "on any machine").toBe(true);
 
 		const still = cell({ waits: [later().wait] });
 		await still.call({ action: "want", said: UNIT });

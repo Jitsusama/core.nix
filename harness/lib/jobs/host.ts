@@ -64,6 +64,12 @@ export interface JobCarry {
 	what(): CarriedWork | undefined;
 	/** It has been handed over: let it run on, and say nothing of it here. */
 	handed(): void;
+	/**
+	 * Its work is taken up on another machine as on this one, from what
+	 * `what` says alone: a carry there leaves the work in the session's
+	 * log, and the job is run again where the session lands.
+	 */
+	readonly anywhere?: true;
 }
 
 /** A running job that holds its session's move, named. */
