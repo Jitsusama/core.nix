@@ -623,10 +623,11 @@ fn no_screen_is_looked_at_where_the_tv_may_be_a_strangers_or_asleep() {
             (
                 *looks.lock().expect("held"),
                 tvs[0].app.clone(),
+                tvs[0].apps.is_empty(),
                 screens.shown.len()
             ),
-            (1, None, 0),
-            "a TV {how} was looked at, or its last look kept"
+            (1, None, true, 0),
+            "a TV {how} was looked at, or kept its last look or that look's apps"
         );
     }
 }
@@ -681,9 +682,10 @@ fn a_failing_look_says_no_app_on_screen_keeps_its_apps_and_the_last_and_is_said_
         for last in counted.values_mut() {
             last.since_swept += failed;
         }
+        let names: Vec<&str> = tvs[0].apps.iter().map(|app| app.name.as_str()).collect();
         assert_eq!(
-            (tvs[0].app.clone(), tvs[0].apps.clone(), &screens.shown),
-            (None, named(&["3201907018807".to_owned()]), &counted),
+            (tvs[0].app.clone(), names, &screens.shown),
+            (None, vec!["Netflix"], &counted),
             "a failing look said an old app, lost its apps or the last, or wasn't counted"
         );
     }
@@ -697,6 +699,41 @@ fn a_failing_look_says_no_app_on_screen_keeps_its_apps_and_the_last_and_is_said_
             line("is looked at again"),
         ],
         "a failing look isn't said once a cause, and again once it's looked at"
+    );
+}
+
+// A failing look keeps only the apps the last look answered as apps, not
+// its asks held to make again, and only through a busy few minutes; a
+// look that answers again starts the count afresh.
+#[test]
+fn a_failing_look_keeps_the_apps_answered_and_those_only_a_few_looks() {
+    let mut screens = Screens::default();
+    // Netflix's ask is held to make again; YouTube answered as an app.
+    let ids = ["3201907018807", "111299001912"].map(str::to_owned);
+    let held = Screen {
+        installed: Some(ids.to_vec()),
+        has: ids[1..].to_vec(),
+        owned: true,
+        ..Screen::default()
+    };
+    let mut apps = |answer: Result<(), &str>| {
+        let mut tvs = [on()];
+        let look = |_: IpAddr, _: &Screen| answer.map(|()| held.clone()).map_err(str::to_owned);
+        screens.look(&mut tvs, false, look);
+        let names: Vec<String> = tvs[0].apps.iter().map(|app| app.name.clone()).collect();
+        names.join(" ")
+    };
+    let (mut said, mut wanted) = (vec![apps(Ok(()))], vec!["YouTube"]);
+    for _ in 0..KEPT_THROUGH {
+        said.push(apps(Err("timed out")));
+        wanted.push("YouTube");
+    }
+    said.extend([apps(Err("timed out")), apps(Ok(())), apps(Err("timed out"))]);
+    wanted.extend(["", "YouTube", "YouTube"]);
+    assert_eq!(
+        said, wanted,
+        "a failing look named a held ask, kept the apps past a few looks, or a look \
+         answering didn't start the count afresh"
     );
 }
 
