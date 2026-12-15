@@ -10,7 +10,7 @@ use crate::history::{History, sql};
 use crate::money::{dollars, maybe_about};
 use crate::rent::{Renting, Sample, UNSEEN, hours};
 use crate::report::Period;
-use crate::time::{Zone, hour_of, hour_start, parse, rfc3339};
+use crate::time::{Zone, hour_of, hour_start, minute_of, parse, rfc3339};
 use rusqlite::params;
 use rustix::fs::{Mode, OFlags};
 use rustix::io::{Errno, retry_on_intr};
@@ -668,14 +668,11 @@ fn uncounted(history: &History, zone: &Zone, upto: f64, now: f64) -> Result<Unco
     })
 }
 
-/// Seconds as whole minutes, the nearest, and none where they're
-/// under nought.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "the rounding is already whole, and a month's minutes are far inside i64"
-)]
+/// Seconds as whole minutes, the nearest, a half going up, and none
+/// where they're under nought: the minute that half a minute later
+/// falls in, which [`minute_of`] floors to.
 fn whole_minutes(seconds: f64) -> i64 {
-    (seconds / 60.0).round().max(0.0) as i64
+    minute_of(seconds + 30.0).max(0)
 }
 
 /// Each name's rent today and this month, the loose disks' under no

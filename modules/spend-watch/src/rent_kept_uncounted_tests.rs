@@ -172,6 +172,27 @@ fn a_list_read_before_midnight_says_no_minutes_under_nought() {
     );
 }
 
+// The bar of a minute uncounted is half a minute: a first sample 29
+// seconds into the day leaves none and the figures bare, and one 31
+// seconds in leaves one and both a floor (round 000529, F13).
+#[test]
+fn half_a_minute_before_the_first_sample_is_the_bar_of_a_minute_uncounted() {
+    let said = |seconds: f64| {
+        let rent = said_at(&[seconds / 60.0, 40.0], 45.0);
+        let (today, month, uncounted) = floors(&rent);
+        let floor = (today.ends_with('+'), month.ends_with('+'));
+        (floor, uncounted.clone())
+    };
+    assert_eq!(
+        [said(29.0), said(31.0)],
+        [
+            ((false, false), json!({"today": 0, "month": 0})),
+            ((true, true), json!({"today": 1, "month": 1}))
+        ],
+        "29 seconds uncounted were said as a minute, or 31 as none"
+    );
+}
+
 // The day after an outage the day is counted whole and the month
 // still holds the hole: each figure wears its own span's sign, the
 // day's bare and the month's a floor, and the month's line is said
