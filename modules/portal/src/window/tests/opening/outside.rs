@@ -303,6 +303,31 @@ fn an_ask_from_outside_for_a_session_that_ended_leaves_the_window_its_turn_to_an
     assert_eq!(on, "GATE01", "the buffer it turned to");
 }
 
+// Two asks from outside inside one join's wait ended the window all
+// the same: the first, for another cell, made the turn's open its
+// own, and the second then called it off.
+#[test]
+fn two_asks_from_outside_as_the_window_turns_from_a_session_that_ended_leave_it_open() {
+    let mut opened = on_rooms_that_end_with(0);
+    super::super::naming::falls_a_fourth_time(&mut opened);
+    // A program asks for the gate, the very buffer it turns to: the
+    // open is that ask's now, and still all that keeps the window.
+    let answered = asks_outside(&mut opened, "GATE01");
+    let opening = Ok(Ok(Came::Opening));
+    assert_eq!(answered.try_recv(), opening, "the buffer it turns to");
+    // Asked next for the rooms, shown until the gate comes, it calls
+    // nothing off: with no open left the window would end.
+    let answered = asks_outside(&mut opened, "ROOMS1");
+    let shown = Ok(Ok(Came::Shown));
+    assert_eq!(answered.try_recv(), shown, "the cell shown still");
+    let turning = Some("GATE01".to_owned());
+    assert_eq!(opened.window.opening, turning, "the open that keeps it");
+    opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+    opened.until("the gate again");
+    let on = &opened.window.cell.address;
+    assert_eq!(on, "GATE01", "the buffer it came to");
+}
+
 #[test]
 fn a_window_s_record_says_what_an_ask_from_outside_made_of_it_as_its_caller_is_answered() {
     let mut opened = opened_in("echo ready; sleep 30", (80, 15));
