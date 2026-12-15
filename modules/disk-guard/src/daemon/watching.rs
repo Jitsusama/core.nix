@@ -135,12 +135,13 @@ fn mounted(path: &Path, device: u64, lookup: impl Fn(&Path) -> io::Result<u64>) 
 
 impl Guard {
     /// The pool `path` lies on, as the step's thread looks it up
-    /// beside its first look of a folder: held as out for as long
-    /// as the look is, as that one and the step's measures are. A
-    /// look that won't answer holds the step where it is made, and
-    /// held as out by nothing, the heartbeat's thread stamped the
-    /// status of a guard that did nothing.
-    fn lies(&self, path: &Path) -> io::Result<u64> {
+    /// wherever it does beside its first look of a folder: held
+    /// as out for as long as the look is, as that one and the
+    /// step's measures are. A look that won't answer holds the
+    /// step where it is made, and held as out by nothing, the
+    /// heartbeat's thread stamped the status of a guard that did
+    /// nothing.
+    pub(super) fn lies(&self, path: &Path) -> io::Result<u64> {
         held_as_out(&self.beaten, (path, Asking::Place), || (self.lookup)(path))
     }
 
@@ -271,14 +272,16 @@ mod tests {
     use super::{lies_on, still_at};
     use crate::band::{Band, Space};
     use crate::clock::Tick;
-    use crate::daemon::tests::watched_at;
+    use crate::config::{Dedupe, Garbage, System};
+    use crate::daemon::tests::{looks_of, watched_at};
     use crate::daemon::unmeasured::Missing;
     use crate::pool::pool;
+    use crate::socket::Reply;
     use std::fs;
-    use std::io;
+    use std::io::{self, BufRead, BufReader, Write};
     use std::os::unix::fs::symlink;
+    use std::os::unix::net::UnixListener;
     use std::path::{Path, PathBuf};
-    use std::sync::{Arc, Mutex};
 
     // Which lookups say a folder is gone and which that it couldn't be
     // looked up is the whole of what keeps a disk watched: gone, it
@@ -364,13 +367,7 @@ mod tests {
         let scratch = home.path().join("scratch");
         let mut guard = crate::daemon::tests::watching(home.path());
         let real = fs::canonicalize(&scratch).unwrap();
-        let looks = Arc::new(Mutex::new(Vec::new()));
-        let (looked, beaten) = (Arc::clone(&looks), Arc::clone(&guard.beaten));
-        guard.lookup_with(Arc::new(move |path| {
-            let held = beaten.lock().unwrap().waits();
-            looked.lock().unwrap().push((path.to_owned(), held));
-            pool(path)
-        }));
+        let looks = looks_of(&mut guard);
         let tick = Tick {
             wall: 0.0,
             monotonic: 0.0,
@@ -408,6 +405,88 @@ mod tests {
             "a disk whose folder failed its lookup wasn't asked where it was mounted, \
              and that alone, or was asked with the step held as out by nothing, or \
              wasn't held"
+        );
+    }
+
+    // The looks a step makes for a disk beside those of its watch
+    // go through the one door, each held as out: the store's disk
+    // as its generations, its garbage, its floor and its dedupe
+    // are judged, the disk an account's collecting pass is asked
+    // for, the disks of the guard's state and of a resting pass's
+    // folder, and the disk of each path the machine's guard says
+    // it collects on. Held as out by nothing, one that didn't
+    // answer left the heartbeat's thread stamping the status of a
+    // guard held there.
+    #[test]
+    fn the_looks_a_step_makes_beside_its_watch_are_held_as_out_as_those_are() {
+        let home = tempfile::tempdir().unwrap();
+        let mut guard = crate::daemon::tests::watching(home.path());
+        let looks = looks_of(&mut guard);
+        let took = || std::mem::take(&mut *looks.lock().unwrap());
+        let tick = Tick {
+            wall: 0.0,
+            monotonic: 0.0,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        let (store, state) = (guard.config.nix.store.clone(), guard.state().to_owned());
+        fs::create_dir_all(&state).unwrap();
+        guard.config.nix.profiles = Some(home.path().join("profiles"));
+        drop(guard.generation_offers(&tick));
+        drop(guard.garbage_offers(&tick));
+        drop(guard.collect(&tick, home.path(), Band::Filling));
+        guard.min_free = Some((0.0, Some(1), 0));
+        let floored = guard.nix_floor().is_some();
+        let alone = took();
+        drop(guard.probe(home.path()));
+        let probed = took();
+        guard.config.system = Some(System {
+            garbage: Garbage::default(),
+            dedupe: Dedupe::default(),
+            boot: home.path().join("boot"),
+        });
+        let stored = guard.store().is_some();
+        guard.dedupe(&tick, false, false).unwrap();
+        let systems = took();
+        // The machine's guard, which answers one asker that the
+        // home is collected on.
+        let socket = home.path().join("socket");
+        let listener = UnixListener::bind(&socket).unwrap();
+        let collects = Reply::Collects(vec![home.path().to_owned()]);
+        let mut collects = serde_json::to_vec(&collects).unwrap();
+        collects.push(b'\n');
+        let answering = std::thread::spawn(move || {
+            let (mut asker, _) = listener.accept().unwrap();
+            BufReader::new(&asker)
+                .read_line(&mut String::new())
+                .unwrap();
+            asker.write_all(&collects).unwrap();
+        });
+        guard.system = Some(socket);
+        let nowhere = watched_at("/one", Band::Healthy, None);
+        guard.watched.insert(1, nowhere);
+        guard.heartbeat();
+        answering.join().unwrap();
+        let held = |folders: &[&Path]| -> Vec<(PathBuf, bool)> {
+            let held = |folder: &&Path| (folder.to_path_buf(), true);
+            folders.iter().map(held).collect()
+        };
+        let home = home.path();
+        let resting = [state.as_path(), home];
+        let resting = &resting[..if cfg!(target_os = "linux") { 2 } else { 0 }];
+        assert_eq!(
+            (floored == stored, alone, probed, systems, took()),
+            (
+                true,
+                held(&[&store, &store, home, &store]),
+                held(resting),
+                held(&[&store, &store]),
+                held(&[home])
+            ),
+            "a look for the store's disk, for the disk a collecting pass is asked \
+             for, for a resting pass's disks or for one the machine's guard \
+             collects on wasn't made, or was made with the step held as out by \
+             nothing"
         );
     }
 

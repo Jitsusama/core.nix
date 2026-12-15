@@ -9,7 +9,6 @@ use crate::disk_reads::Walked;
 use crate::host::{FRESH, Scan};
 use crate::pass::{End, Goal};
 use crate::plan::{Candidate, Class};
-use crate::pool::pool;
 use crate::socket::Reply;
 use crate::survey::{Action, Offer, named};
 use std::collections::BTreeSet;
@@ -312,7 +311,7 @@ impl Guard {
         (band, why): (Option<Band>, Why),
     ) -> bool {
         let first = paths.into_iter().find_map(|path| {
-            let watched = self.watched.get(&pool(path).ok()?)?;
+            let watched = self.watched.get(&self.lies(path).ok()?)?;
             Some((watched.path.clone(), band.unwrap_or(watched.band)))
         });
         let told = first.is_some();
@@ -523,7 +522,9 @@ impl Guard {
         if held_off(self.writers_held, band) {
             return Ok(End::Waiting);
         }
-        let device = pool(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let device = self
+            .lies(path)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
         let mount = match (self.store(), self.watched.get(&device)) {
             (Some((_, store)), Some(watched)) if store == device => watched.path.clone(),
             _ => return Err(format!("no garbage is collected on {}", path.display())),
@@ -579,4 +580,41 @@ fn lies(candidate: &Candidate) -> PathBuf {
 /// lies in the tree that holds the link.
 fn lies_in(path: &Path, tree: &Path) -> bool {
     super::surveying::where_it_lies(path).starts_with(tree)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::clock::Tick;
+    use crate::daemon::Why;
+    use crate::daemon::tests::{looks_of, watching};
+    use std::path::PathBuf;
+
+    // The disk a pass is told at work on before its survey walks
+    // is looked for through the step's one door, each folder in
+    // turn until one lies on a watched disk, and each held as out:
+    // held by nothing, a folder that didn't answer held the step
+    // there with its status stamped as at work.
+    #[test]
+    fn the_disk_a_pass_is_told_on_before_its_survey_is_looked_for_held_as_out() {
+        let home = tempfile::tempdir().unwrap();
+        let mut guard = watching(home.path());
+        let looks = looks_of(&mut guard);
+        let tick = Tick {
+            wall: 0.0,
+            monotonic: 0.0,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        let folders = [home.path().join("scratch"), home.path().to_owned()];
+        let asked = folders.iter().map(PathBuf::as_path);
+        let told = guard.tell_before_survey(&tick, asked, (None, Why::Clear));
+        let looked = std::mem::take(&mut *looks.lock().unwrap());
+        let held: Vec<(PathBuf, bool)> = folders.into_iter().map(|folder| (folder, true)).collect();
+        assert_eq!(
+            (told, looked),
+            (false, held),
+            "a pass was told at work on a disk nothing watches, or a folder's disk \
+             wasn't looked for, or was with the step held as out by nothing"
+        );
+    }
 }

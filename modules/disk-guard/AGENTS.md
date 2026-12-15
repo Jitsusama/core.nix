@@ -2803,12 +2803,17 @@ or launchd, and [`home.nix`][2] the account's.
   of a folder that failed its lookup is mounted where it was,
   asked of that place; and where a disk first watched is
   mounted and which image backs it, one asking of the folder
-  it was found through. Other looks the step's thread makes
-  are held by nothing, among them: the store's disk asked
-  again for its garbage, the disk of each path the machine's
-  guard says it collects on, the disks of a pass's own folder
-  and of the guard's state as its pacer is made, and the disk
-  of each file a writer has open.
+  it was found through. So are the looks it makes beside its
+  watch, each through the one door (`Guard::lies`): the
+  store's disk as its generations, its garbage, its floor and
+  its dedupe are judged, the disk an account's collecting pass
+  is asked for, the disk of each folder a pass is told at work
+  on before its survey, the disks of the guard's state and of
+  a resting pass's folder as its probe is made, and the disk
+  of each path the machine's guard says it collects on. Held
+  by nothing still, among others: the disk of each file a
+  writer has open, the disk of each root the hourly marks
+  walk, and the disks a survey looks up as it walks.
   The lines that name a disk out and its answer are said with
   the status held, so that neither is said after the other's
   news; on a Mac the guard's standard error is a file on a disk

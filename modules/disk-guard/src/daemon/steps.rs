@@ -17,7 +17,6 @@ use crate::holders::{LastMeasure, Taken};
 use crate::journal::{Journal, Line};
 use crate::pass::Outcome;
 use crate::plan::Candidate;
-use crate::pool::pool;
 use crate::replaced::Uses;
 use crate::socket::{Reply, Request};
 use crate::state::Memory;
@@ -532,7 +531,10 @@ impl Guard {
         let heard = crate::socket::ask(socket, &watching, HEARTBEAT_TIMEOUT);
         self.system_heard = heard.is_ok();
         self.collected_on = match heard {
-            Ok(Reply::Collects(held)) => held.iter().filter_map(|path| pool(path).ok()).collect(),
+            Ok(Reply::Collects(held)) => held
+                .iter()
+                .filter_map(|path| self.lies(path).ok())
+                .collect(),
             _ => BTreeSet::new(),
         };
     }
