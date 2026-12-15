@@ -356,11 +356,24 @@ fn a_look_above_a_disk_first_watched_that_fails_is_said_as_failed() {
         return;
     }
     let said = crate::said_in(name, SAYING, name);
+    let opens = format!("{}disk-guard: ", disk_guard::WARNING_LEVEL);
+    let short = |line: &str| {
+        let named = " names its disk, whose mount may lie above it: ";
+        let (disk, failed) = line.strip_prefix(&opens)?.split_once(named)?;
+        let above = failed.strip_suffix(" couldn't be looked up: stale")?;
+        Some(disk == format!("{above}/scratch"))
+    };
+    assert_eq!(
+        said.lines().filter_map(short).collect::<Vec<_>>(),
+        [true],
+        "a disk named below its mount, the look above its folder having failed, \
+         wasn't said once as named by its folder, with the directory that failed \
+         and why: {said}"
+    );
     let said: Vec<_> = said
         .lines()
         .filter(|line| line.contains(" lookup "))
         .collect();
-    let opens = format!("{}disk-guard: ", disk_guard::WARNING_LEVEL);
     let of = |line: &str, says: &str| {
         let (path, _) = line.strip_prefix(&opens)?.split_once(says)?;
         Some(path.to_owned())

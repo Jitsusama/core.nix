@@ -2844,11 +2844,17 @@ or launchd, and [`home.nix`][2] the account's.
   mounted where it was, asked of that place; where a disk
   first watched is mounted, each directory above its folder
   an asking of its own, up to the first on another disk, the
-  first that fails, or the root; and which image backs it and
-  where its links lead, one asking of the folder, which no
-  case sees made. A look above that fails ends the walk there,
-  and is said as failed where it had been said out. So are
-  the looks it makes beside its
+  first that fails, or the root; which image it lives in and
+  where its links lead, one asking of the folder; the disk
+  that image lies on, asked of the image, which no case sees
+  made on a guard; and the place its links lead to, asked
+  before the walk above it. A folder names its own disk
+  where its links lead off that disk, or to a name no line
+  may say. A look above that fails ends the walk there: it
+  is said as failed where it had been said out, and the
+  disk is said as named below its mount whichever. An image
+  that can't be looked up is said, and backs nothing the
+  guard counts. So are the looks it makes beside its
   watch, each through the one door (`Guard::lies`): the
   store's disk as its generations, its garbage, its floor and
   its dedupe are judged, the disk an account's collecting pass

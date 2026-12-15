@@ -83,7 +83,7 @@ struct Watched {
     /// unless the band gets worse than it was.
     rest: Option<Rest>,
     /// The pool this filesystem's freed blocks go back to, as an image on
-    /// it that discards (`pool::backed_by`).
+    /// it that discards (`pool::image_of`).
     backing: Option<u64>,
     /// The band the pass last due for it reached for, when it reached: a
     /// forecast's is past the band the disk is in (`short::calm`).
