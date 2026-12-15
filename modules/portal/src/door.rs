@@ -17,7 +17,8 @@
 //! A caller says one line, `show ADDRESS`, a plain address, and is
 //! answered one: `shown`, or `refused: ` and why, or `unanswered: `
 //! and why where its window was too slow to say or let the ask go
-//! unheard, as one that is ending does: that is no word on the
+//! unheard, as one that is ending or still waits for another cell
+//! does: that is no word on the
 //! cell, so its caller may ask another window. An address is 64
 //! letters at the most, here as at every door. One caller is
 //! heard at a time, on a thread of the door's own, and each is
@@ -54,8 +55,8 @@ const REFUSED: &str = "refused: ";
 const UNANSWERED: &str = "unanswered: ";
 
 /// What follows it where the window let the ask go with nothing
-/// said, which a window that is ending does: no answer will come
-/// however long its caller waits.
+/// said, which a window that is ending or still waits for another
+/// cell does: no answer will come however long its caller waits.
 const LET_GO: &str = "its window let the ask go unheard; ask it again, or ask another";
 
 /// What a line that asks nothing the door takes is refused by,
