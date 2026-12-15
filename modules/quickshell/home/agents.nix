@@ -56,6 +56,8 @@
   "launcher/Wheres.js"
   "launcher/Cloud.js"
   "launcher/StartsStopped.js"
+  # What a press says of the key that made it, as it's sent.
+  "launcher/Pressed.js"
   # Where a step of Agents goes, by the place its row names.
   "launcher/Mycelium.js"
   # The places the agents daemon serves, each watched while it's held.

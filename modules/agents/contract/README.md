@@ -337,7 +337,8 @@ and its folder's name), the door finds no row of Code's.
   it sends a press (a session's act, a talk, an answer, Withdraw):
   `"keyed": true`, where a key of the person's made the press in the
   launcher, and never for an act a walk from outside or a terminal asked
-  it for. No served `ask` bears it. The daemon tells the node the
+  it for, nor for what the talk line says, which is no press in the
+  launcher. No served `ask` bears it. The daemon tells the node the
   launcher pressed a steer only where the ask says so and the shell's
   main process sent it, and passes the word to no session. Go To
   carries its ask too, which the shell reads the address from and never
