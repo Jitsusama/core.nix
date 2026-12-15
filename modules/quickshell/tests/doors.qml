@@ -13,7 +13,8 @@ pragma ComponentBehavior: Bound
 // where it was pressed; Its Cell is second among a row's acts and opens
 // the cell's page; a launcher shut watches nothing and no door says a row
 // it held; and Machine's Cells, once known, stands unread wherever the
-// launcher is, found by its place alone, and says its row in Machine.
+// launcher is, found by its place alone, and says its row in Machine,
+// until an answer says this machine holds no cell, when it is gone.
 // It exits 0 once every case holds, and otherwise 1, saying which didn't.
 import Quickshell
 import Quickshell.Io
@@ -37,6 +38,15 @@ ShellRoot {
         blockLoading: true
     }
     readonly property var records: JSON.parse(seam.text())
+    // What the agents daemon's stand-in serves: the seam's records, until
+    // a case has this machine's last cell end.
+    property var served: records
+    // The seam's records with this machine's row holding no cell.
+    function idled() {
+        return records.map(one => one.key !== "row:machines:machine:harbour" ? one
+            : Object.assign({}, one, { row: Object.assign({}, one.row,
+                { held: Object.assign({}, one.row.held, { cells: 0 }) }) }));
+    }
 
     // What the shell watches now, each as its kinds and place.
     property var watches: []
@@ -95,7 +105,7 @@ ShellRoot {
     }
     Stood {
         domain: "agents"
-        records: root.records
+        records: root.served
         told: true
     }
     // The programs daemon's Code, of two repositories: one whose cells
@@ -254,6 +264,8 @@ ShellRoot {
             again();
         else if (waiting === "Machine's door read again")
             machineAgain();
+        else if (waiting === "Machine's door gone")
+            machineIdle();
     }
     function wait(what) {
         waiting = what;
@@ -300,8 +312,11 @@ ShellRoot {
     }
 
     // Open at home, no host held: nothing is watched and no door is drawn.
+    // Read once Code's own watch of the programs daemon has answered, so
+    // a watch wrongly begun at home has had a socket's round trip to be
+    // told in, however loaded the machine.
     function unheld() {
-        if (moments < 10)
+        if (theCode.everything().length < 2)
             return;
         read();
         Expect.same("nothing is watched until a host is held", watching(), []);
@@ -427,6 +442,8 @@ ShellRoot {
     function shut() {
         if (watches.length > 0)
             return;
+        // True of a repository by the launcher being shut alone; the case
+        // that an earlier answer isn't said again is the one after it opens.
         Expect.same("shut, no door says anything of the rows it held",
             [doors.repositoryDoor(kelp), doors.things.map(door => door.side)],
             [null, ["\u2026"]]);
@@ -460,6 +477,22 @@ ShellRoot {
             return;
         Expect.same("read again, it says this machine's row as it stands now",
             doors.things.map(door => door.side), [root.harbour]);
+        Expect.same("Code left with the launcher open, its watches ended and Machines' alone "
+            + "is held", watching(), ["row of machines"]);
+        root.served = idled();
+        theLauncher.held = [];
+        theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } } }];
+        wait("Machine's door gone");
+    }
+
+    // This machine's last cell ended: once an answer says it holds none,
+    // the name kept for the door is forgotten and no door is drawn, where
+    // one kept would stand unread for good with nothing behind it.
+    function machineIdle() {
+        if (doors.things.length > 0)
+            return;
+        Expect.same("a machine the node says holds no cell has no door, and its name is "
+            + "kept no longer", [doors.hereName, doors.machineDoor], ["", null]);
         Qt.exit(0);
     }
 }
