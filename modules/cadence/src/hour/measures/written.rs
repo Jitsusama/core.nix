@@ -238,8 +238,8 @@ mod tests {
         let root = &dir.path().join("pi/agentic-harness.pi");
         // Landed forty hours before the hour, and forty-nine, the second
         // spoken of again within the two days.
-        let wide = "WRITER1 landed core.nix#11. For the person: none.";
-        put(root, "2026-12-06", TEN, "WRITER1", wide);
+        let wide = mesh("WRITER1", "core.nix#11", None, true);
+        put(root, "2026-12-06", TEN, "WRITER1", &wide);
         let third = mesh("WRITER2", "core.nix#13", None, false);
         put(root, "2026-12-05", TEN - 9 * HOUR, "WRITER2", &third);
         let recap = "WRITER2 landed core.nix#13 yesterday. For the person: none.";
@@ -269,32 +269,47 @@ mod tests {
         let root = &dir.path().join("pi/agentic-harness.pi");
         let now = (TEN + 2 * HOUR) / 1000;
         let health = health("files-per-change");
-        // The mesh's note of the merge, which names who merged it.
-        let merge = mesh("GATE01", "core.nix#11", None, true);
-        put(root, "2026-12-06", TEN, "GATE01", &merge);
+        // A gate merges two changes and says whose the second was: it
+        // merges for others, by its own word. A writer merges its own.
+        for (minutes, by, change) in [
+            (0, "GATE01", "core.nix#11"),
+            (1, "GATE01", "core.nix#12"),
+            (3, "WRITER3", "core.nix#13"),
+        ] {
+            let merge = mesh(by, change, None, true);
+            put(root, "2026-12-06", TEN + minutes * MINUTE, by, &merge);
+        }
+        let slow = "WRITER2 landed core.nix#12. For the person: none.";
+        put(root, "2026-12-06", TEN + 2 * MINUTE, "GATE01", slow);
+        let unsaid = [
+            "aaaaaaaaaaaa Wide: 24 files · KEEPER1",
+            "bbbbbbbbbbbb Slow: 9 files · WRITER2",
+            "cccccccccccc Third: 15 files · WRITER3",
+        ];
         assert_eq!(
-            read(&health, LOG, dir.path(), now),
-            health,
-            "a change whose merger named no writer left its folders' owner for the \
-             session that merged it, which neither wrote it nor keeps its folders"
+            clean(&read(&health, LOG, dir.path(), now))[0].behind,
+            unsaid,
+            "a change a gate merged and named no writer of left its folders' owner for \
+             the gate, which neither wrote it nor keeps its folders; or one whose writer \
+             the gate said, or one its writer merged, wasn't asked of that writer"
         );
         let decoy = "DECOY01 landed core.nix#11. For the person: none.";
-        put(root, "2026-12-06", TEN + MINUTE, "STRANGE1", decoy);
+        put(root, "2026-12-06", TEN + 4 * MINUTE, "STRANGE1", decoy);
         assert_eq!(
-            read(&health, LOG, dir.path(), now),
-            health,
+            clean(&read(&health, LOG, dir.path(), now))[0].behind,
+            unsaid,
             "a session that didn't land a change said whose it was and was believed"
         );
-        let whose = "WRITER1 landed core.nix#11. For the person: none.";
-        put(root, "2026-12-06", TEN + 2 * MINUTE, "GATE01", whose);
+        let wide = "WRITER1 landed core.nix#11. For the person: none.";
+        put(root, "2026-12-06", TEN + 5 * MINUTE, "GATE01", wide);
         assert_eq!(
             clean(&read(&health, LOG, dir.path(), now))[0].behind,
             [
-                "bbbbbbbbbbbb Slow: 9 files · KEEPER1",
-                "cccccccccccc Third: 15 files · PORTAL1",
                 "aaaaaaaaaaaa Wide: 24 files · WRITER1",
+                "bbbbbbbbbbbb Slow: 9 files · WRITER2",
+                "cccccccccccc Third: 15 files · WRITER3",
             ],
-            "a change its merger said the writer of wasn't asked of that writer"
+            "a change its gate said the writer of wasn't asked of that writer"
         );
     }
 }
