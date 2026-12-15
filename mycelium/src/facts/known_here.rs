@@ -88,6 +88,19 @@ where
     Ok(Some(known))
 }
 
+/// Tells the log that `what` was said in the shape `word` has, as
+/// [`unknown`] does, where no word of that shape is one a later
+/// build would mean: text is told as text and never by its words,
+/// so what a machine says there spends no more of the log's lines
+/// than there are shapes.
+pub(super) fn misshapen(what: &str, word: &serde_json::Value, reads: &str) {
+    if word.is_string() {
+        super::said_unknown(what, "text", reads);
+    } else {
+        unknown(what, word, reads);
+    }
+}
+
 /// Tells the log that `what` was said as `word`, as
 /// [`super::passed_over`] does. A word that came as null is said as
 /// null or past reading: a word that can't be read at all is read as
