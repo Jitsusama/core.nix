@@ -458,6 +458,16 @@ describe("a quest's name under the cache's own workspaces", () => {
 		expect(readlinkSync(join(cache, QUEST))).toBe(join(workspaces, QUEST));
 	});
 
+	it("leaves a link there whose end can't be read", () => {
+		const name = join(cache, QUEST);
+		mkdirSync(cache);
+		symlinkSync(name, name);
+
+		named(workspaces, QUEST, links, cache);
+
+		expect(readlinkSync(name)).toBe(name);
+	});
+
 	it("is taken away once the scratch folder is gone, and only where it led there", () => {
 		const other = "QEST-20260101-OTHERS";
 		mkdirSync(cache);
