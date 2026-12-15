@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { type Control, controlsOf, levels, placeSaid } from "../outline.ts";
-import { HALL, house, LIVING, mended, place, renamed } from "./house.ts";
+import { DECK, HALL, house, LIVING, mended, place, played, renamed, SWITCH } from "./house.ts";
 
 /** The control `name` of the place `id`, in the house `these` make. */
 function controlOf(id: string, name: string, read = house()): Control {
@@ -201,6 +201,21 @@ it("names an app by its id where its name doesn't draw as written, and none by a
       undefined,
     ],
   );
+});
+
+it("says a game console on or away in one word, with no age and no control", () => {
+  const read = played();
+  for (const [id, doing] of [
+    [SWITCH, "on"],
+    [DECK, "away"],
+  ] as const) {
+    const said = placeSaid(place(id, read));
+    assert.deepEqual(
+      [said.doing, said.says, said.readAt, said.points],
+      [doing, doing, undefined, []],
+    );
+    assert.deepEqual(controlsOf(read, place(id, read)), []);
+  }
 });
 
 it("offers no apps of a TV that told none", () => {

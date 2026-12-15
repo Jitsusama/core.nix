@@ -5,9 +5,9 @@
 // marks.ts's. The cursor is never in the markup: the kit's walk marks it
 // on the rows drawn, so moving it draws nothing.
 
-import { CHOSEN, control, dial, screen } from "./marks.ts";
+import { CHOSEN, control, dial, pad, screen } from "./marks.ts";
 import type { House, Place, Sensor } from "./model.ts";
-import { type Control, controlsOf, placeSaid, type Value } from "./outline.ts";
+import { type Control, controlsOf, type PlaceSaid, placeSaid, type Value } from "./outline.ts";
 import { age, degrees, escaped, fragmentOf } from "./words.ts";
 
 /** What the reader has opened, the outermost first: each row holds the next. */
@@ -135,6 +135,9 @@ function sensorFact(sensor: Sensor): Fact {
  */
 function readFact(place: Place): Fact | undefined {
   const { is } = place;
+  if (is.kind === "console") {
+    return undefined;
+  }
   const by = is.kind === "thermostat" ? "the thermostat itself" : "the TV itself";
   const silent = is.kind === "television" && !is.answering;
   return is.readAt === undefined || silent ? undefined : ["Read", `from ${by}`];
@@ -142,12 +145,20 @@ function readFact(place: Place): Fact | undefined {
 
 /**
  * What a device says under its controls. How many apps a TV has, its Apps control says, and a
- * TV not answering offers none to count, so no fact says it again.
+ * TV not answering offers none to count, so no fact says it again. A game console on says its
+ * model and address; one away, when it was last on, in the kit's own age words, or nothing
+ * where it was never seen on, and no address, as it holds none while it's away.
  */
-function placeFacts(place: Place): string {
+function placeFacts(place: Place, now: number): string {
   const { is } = place;
   const address = place.addresses[0];
   const at: Fact | undefined = address === undefined ? undefined : ["Address", code(address)];
+  if (is.kind === "console") {
+    const model: Fact | undefined = is.model === undefined ? undefined : ["Model", named(is.model)];
+    const last: Fact | undefined =
+      is.lastOn === undefined ? undefined : ["Last on", age(is.lastOn, now)];
+    return is.on ? facts([model, at]) : facts([last]);
+  }
   if (is.kind === "thermostat") {
     const humidity: Fact | undefined =
       is.humidity === undefined ? undefined : ["Humidity", `${Math.round(is.humidity)}\u00a0%`];
@@ -162,10 +173,26 @@ function ways(house: House, place: Place): string {
   return `<p class="ways"><i>open</i> <a href="${escaped(href)}" data-way="n">its entry on the network <kbd>n</kbd></a></p>`;
 }
 
-/** A device in the house: its drawing, name, what it's doing and when it was read. */
+/** A device's drawing: a thermostat's dial, a TV's screen, a game console's pad. */
+function drawingOf(place: Place, said: PlaceSaid): string {
+  switch (place.is.kind) {
+    case "thermostat":
+      return dial(said);
+    case "television":
+      return screen(said.doing);
+    default:
+      return pad(said.doing);
+  }
+}
+
+/**
+ * A device in the house: its drawing, name, what it's doing and when it was read. A console
+ * away has no entry on the network to lead to, so it offers no way there.
+ */
 function placeNode(place: Place, drawing: Drawing): string {
   const said = placeSaid(place);
-  const drawn = place.is.kind === "thermostat" ? dial(said) : screen(said.doing);
+  const drawn = drawingOf(place, said);
+  const away = place.is.kind === "console" && !place.is.on;
   const when = said.readAt === undefined ? "" : age(said.readAt, drawing.now);
   return node(
     {
@@ -177,8 +204,8 @@ function placeNode(place: Place, drawing: Drawing): string {
         controlsOf(drawing.house, place)
           .map((each) => controlNode(each, drawing.shown))
           .join("") +
-        placeFacts(place) +
-        ways(drawing.house, place),
+        placeFacts(place, drawing.now) +
+        (away ? "" : ways(drawing.house, place)),
     },
     drawing.shown,
   );
