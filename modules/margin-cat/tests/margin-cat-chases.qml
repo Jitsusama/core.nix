@@ -166,7 +166,7 @@ QtObject {
     }
 
     // Hops along its window's top: each from a crouch, half its length
-    // on and two cells up, to a crouch, three where there's room.
+    // on and three cells up, to a crouch, three where there's room.
     function hops(expect) {
         const played = Chases.play("hops", Seated.sat());
         const all = frames(played);
@@ -181,7 +181,10 @@ QtObject {
         // rises its whole height and is never cut by its edge (Joel,
         // 2026-12-14: "the cat's jump looks very low").
         expect("no higher than her leap's drawings leave clear over her ears",
-            [Chases.HOPS.rises <= Ways.ROOM_OVER], [true]);
+            [["leaping", "tucked", "falling"].every(name => Chases.HOPS.rises * MarginCat.FINE
+                <= MarginCat.clearOver(Drawings.poses[name])),
+                all.filter(frame => frame.beat === "hops").every(frame => frame.clears)],
+            [true, true]);
         expect("each rising three cells and landing on the top again",
             [Math.min(...all.map(frame => frame.y)), all[all.length - 1].y], [17, 20]);
         expect("in whole cells, no drawing for less than two frames at 60 Hz",
@@ -260,12 +263,30 @@ QtObject {
             [Math.min(...of("follows").map(frame => frame.yarn.y)), of("follows")[0].yarn.y,
                 of("eyes").every(frame => frame.yarn.y === 20),
                 all.some(frame => frame.yarn.thread !== undefined)], [14, 20, true, false]);
+        // Flying in and off it's up already as it crosses its room's edge, never
+        // along the ground there, and its wings beat by the clock, 90 ms a
+        // drawing or within half of that, so it never glides on still wings
+        // as it slows (a review, 2026-12-15).
+        const inRoom = of("sends").filter(frame => frame.yarn.x < 1000);
+        expect("it flies in over the edge six cells up and off over it as high",
+            [of("waits")[0].yarn.y, inRoom[inRoom.length - 1].yarn.y,
+                of("waits")[of("waits").length - 1].yarn.y, of("sends")[0].yarn.y],
+            [14, 14, 20, 20]);
+        let run = 0;
+        let longest = 0;
+        for (const [t, frame] of all.entries()) {
+            const same = t > 0 && frame.yarn.y < 20 && all[t - 1].yarn.pose === frame.yarn.pose;
+            run = same ? run + 1 : 0;
+            longest = Math.max(longest, run);
+        }
+        expect("off the ground its wings never hold still longer than a beat and a half",
+            longest <= 135, true);
         const lands = of("lands");
         const landed = [lands[0], lands[lands.length - 1]];
         expect("it flits three of the cat's lengths on each time, and no nearer",
             [of("eyes")[0].yarn.x, ...Array.from(new Set(lands.map(frame => frame.yarn.x)))],
             [110, 158, 206, 254]);
-        expect("the cat runs after it and lands its front paws by it, each time",
+        expect("the cat runs after it and lands at it, its front paws on its square, each time",
             [landed.map(frame => frame.yarn.x - frame.x), played.to], [[4, 4], { x: 250, y: 20 }]);
         expect("running in a gallop's drawings, never sliding",
             [Array.from(new Set(of("runs").map(frame => frame.pose))).sort(), neverSlides(all)],

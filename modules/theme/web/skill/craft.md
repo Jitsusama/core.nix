@@ -132,16 +132,20 @@ coincidence:
   display: grid;
   grid-template-columns:
     [full-start] minmax(var(--screen), 1fr)
-    [wide-start] minmax(0, 6em)
     [content-start] min(var(--measure), 100%) [content-end]
-    minmax(0, 6em) [wide-end]
     minmax(var(--screen), 1fr) [full-end];
   row-gap: var(--groups);
 }
 .page > * { grid-column: content; }
-.page > :is(.wide, figure:has(table)) { grid-column: wide; }
 .page > .bleed { grid-column: full; }
 ```
+
+Two lines and no third: the column, which every block sits on, a table
+and a drawing as wide as the words, and the window's own, for a drawing
+or a band that needs the whole screen. No line sits between them
+(`rulings.md`, Measure, Grid and Space; `column.js`). A table spans the
+column (`inline-size: 100%`), and so does a drawing; a drawing taller
+than it is wide sits beside its words in a row that spans it.
 
 - **Values that line up down a list share columns through subgrid**, never
   fixed widths:

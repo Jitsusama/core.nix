@@ -789,7 +789,11 @@ which is the squish. Her leap's three drawings keep her whole trunk, tipped nose
 rises, level at the top with her eyes open, nose down as she comes in; they stand low in
 their square, seven rows or more clear over her ears; and in a leap the screen puts her
 square over its top as far as her drawing is clear in it, so none of her is cut. In any
-other drawing it's held to the top as it was. A hop, alone or along
+other drawing it's held to the top as it was, and so is a leap that begins or ends over
+the screen's top, which is drawn at the top throughout, so she never snaps up and back as
+its drawings change. A key that ends a play mid-leap finds her in the air over her
+window: she comes down onto it and lands, as the leap would have, and neither grabs at a
+corner nor shakes a fall off. A hop, alone or along
 her window's top, is three cells high, six rows of her, where it was one or two. Her
 crouch is three rows down from standing, where it was five, and her gallop's drawings keep
 her whole trunk too.
@@ -798,15 +802,26 @@ The yarn's thread was a few pixels drawn on the ball, the same wherever it rolle
 is drawn on the ball now: the shell lays its thread from the edge the ball came out from to
 the ball, so it's as long as the ball has rolled, and winds back up as the ball rolls back.
 The ball turns as a wheel does, an eighth of a turn a drawing, forward as it rolls one way
-and back the other, and lies as it stopped. It still rolls in by itself; if that is what
-read as weird, rather than the thread, his eye says.
+and back the other, and lies as it stopped: a belt of strands through its middle turns with
+it, level, rising, upright, falling, with its other windings lying across the belt, so each
+of its four drawings is plainly another. The shell lays the thread to under the ball's
+middle from either edge, and none of it shows while the ball is still behind the edge. It
+still rolls in by itself; if that is what read as weird, rather than the thread, his eye
+says.
+
+A play that brings its own thing where her yarn lies shows that thing from its first
+frame, coming in from the edge, while the lying yarn fades beside it: nothing waits behind
+the fade and then appears (his word of ~18:27Z, "I want to make sure that things don't ever
+just pop into view, I want them to be brought in").
 
 The snake was her string, a line lying in waves and drawn thicker that afternoon, which
 made it worse. A string couldn't be drawn to read as one at her size, so what she chases is
 a butterfly: it flies in six cells off the ground, comes down by her paws with its wings
 spread, and each time she runs after it and leaps at it, it's off again from under her
-nose, then away behind the edge. She never pins it; what she catches is her yarn. His
-"chasing string" is kept as the play it named.
+nose, then away behind the edge. It's up already as it comes over the edge and still up as
+it goes off over it, never along the ground there, and its wings beat about 90 ms a
+drawing however slowly it's going, so it never glides on still wings. She never pins it;
+what she catches is her yarn. His "chasing string" is kept as the play it named.
 
 The stretch he saw was still the one drawing snapped to; the bow she goes into (A Stretch
 She Goes Into and Comes Out Of) reached his laptop after he said this.
@@ -817,6 +832,13 @@ She Goes Into and Comes Out Of) reached his laptop after he said this.
   and more"
 - Held by `margin-cat-games.qml`: "in no other drawing is its square put over the screen's
   top"
+- Held by `margin-cat-games.qml`: "so the screen draws that hop whole, three cells over its
+  top"
+- Held by `margin-cat-games.qml`: "and a leap from a top over the screen's is drawn at the
+  screen's top throughout"
+- Held by `margin-cat-rides.qml`: "cut at the top of a hop, it comes down onto its window
+  and lands, then walks"
+- Held by `margin-cat-rides.qml`: "by its window's end too, where a corner is in reach"
 - Held by `margin-cat-chases.qml`: "each rising three cells and landing on the top again"
 - Held by `margin-cat.qml`: "on the top row it rises to three cells over the screen's top and
   no further"
@@ -828,17 +850,32 @@ She Goes Into and Comes Out Of) reached his laptop after he said this.
   never mirrored"
 - Held by `margin-cat-games.qml`: "batted on, it turns back the other way, and lies as it
   stopped again"
+- Held by `margin-cat-games.qml`: "rolling the other way it turns back through them, from
+  the first to the last"
+- Held by `margin-cat-games.qml`: "each drawing of its turn differs from every other in
+  forty pixels or more"
+- Held by `margin-cat-games.qml`: "the screen lays it from that edge to under the ball's
+  middle, from either side"
+- Held by `margin-cat-games.qml`: "and none of it in its room while the ball is still
+  behind the edge"
 - Held by `margin-cat-games.qml`: "a click's play takes it up as it lay, its thread held
   where it was"
 - Held by `margin-cat-chases.qml`: "drawn as a butterfly, its wings beating as it flies and
   spread as it rests"
 - Held by `margin-cat-chases.qml`: "it flies six cells off the ground, up from where it rested
   and down to rest"
+- Held by `margin-cat-chases.qml`: "it flies in over the edge six cells up and off over it
+  as high"
+- Held by `margin-cat-chases.qml`: "off the ground its wings never hold still longer than a
+  beat and a half"
 - Held by `margin-cat-pets.qml`: "her mouth turns up at its corners, her brow's stripes
   apart, wherever she faces him"
 - Owed since 2026-12-14: on nested niri, a hop's rise seen on the screen's top row, the
   thread's length seen to follow the ball, and the butterfly seen off the ground; the Qt
   cases hold where the scripts put each, not what the screen draws.
+- Owed since 2026-12-15: a case of the view's wiring, that a play bringing its own thing
+  over a lying yarn shows it from its first frame while the yarn fades; it's
+  `MarginCatScreen.qml`'s, which needs Quickshell and niri.
 - Owed since 2026-12-14: "every frame transition looks beautiful" for the changes between
   drawings this pass didn't redraw: sitting to standing, a walk's stop, a groom's strokes.
 

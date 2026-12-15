@@ -79,6 +79,21 @@ fn the_record_says_the_cell_shown_whose_the_keys_are_the_focus_and_the_buffers_a
 }
 
 #[test]
+fn the_record_says_the_machine_of_a_cell_that_runs_as_the_node_s_watch_names_it() {
+    let (mut opened, mut caller, _state) = served("r");
+    // The node's watch of its cells names the machine a session
+    // runs on, on one line whatever the record held.
+    let cell = json!({"key": "cell:GATE01", "kind": "cell", "type": "session",
+        "name": "GATE01", "title": "π - Gate on a Room - core.nix", "id": "s1",
+        "standing": "moving", "machine": "kestrel\n"});
+    let heard = Told::Node(Heard::Answer(json!({"changed": [cell]})));
+    opened.window.hear(heard).expect("it hears");
+    let stands = record(&mut caller);
+    let named = &stands["shows"]["machine"];
+    assert_eq!(*named, "kestrel", "the machine its cell names: {stands}");
+}
+
+#[test]
 fn the_record_says_the_machine_its_cell_runs_on_once_the_node_has_named_it() {
     let (mut opened, mut caller, _state) = served("m");
     let stands = record(&mut caller);

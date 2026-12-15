@@ -103,14 +103,15 @@ function goes(way, x, y) {
 
 // A leap to `to`, as a thing thrown falls, its height `rises` cells above the higher end, and
 // where both ends are on the screen never more than ROOM_OVER cells above its top, where her
-// leap's drawings are still whole, but by the cell every leap leaves the ground by.
+// leap's drawings are still whole, but by the cell every leap leaves the ground by. Only such
+// a leap `clears` the screen's top; one with an end over it is held at the top throughout.
 function leap(way, to, rises, name) {
     const highest = Math.min(way.y, to.y);
     const top = highest - rises * way.at.cell;
     const held = Math.min(highest - Math.min(rises, 1) * way.at.cell,
         Math.max(-ROOM_OVER * way.at.cell, top));
     const apex = highest >= 0 ? held : top;
-    leg(way, "leaps", to, { name: name ?? "leaps", apex, pose: "leaping" });
+    leg(way, "leaps", to, { name: name ?? "leaps", apex, pose: "leaping", clears: highest >= 0 });
 }
 
 // A leap across a gap to `to`, a beat named `name` or leaps: as high as a third of the ground
@@ -411,6 +412,7 @@ function frame(route, t) {
     const drawing = stands ? STAND : strides && !beat.held ? Posed.stepsOn(pose, drawn) : pose;
     return { x: spot.x, y: spot.y, pose, drawing, turn: beat.turn, facing: beat.facing,
         beat: beat.name, aboard: beat.aboard === true, done: false, into: drawn ?? kept,
+        clears: beat.clears === true,
         past: strides ? spot.past : 0,
         atPace: Boolean(strides) && spot.p >= ramps[0] / half && spot.p <= 1 - ramps[1] / half };
 }

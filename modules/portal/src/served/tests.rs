@@ -14,6 +14,7 @@ use crate::last::State;
 
 mod contract;
 mod hung_up;
+mod show;
 
 /// Where this process's socket is under a runtime folder. A test's
 /// name is short: a socket's path holds a hundred letters or so.
@@ -180,6 +181,11 @@ fn many_callers_are_answered_at_once_and_each_watch_is_told() {
     for caller in &mut callers {
         let told = caller.changed(&key());
         assert_eq!(told["shows"]["address"], "GATE01", "each told: {told}");
+    }
+    // Nor does a line that is no ask end what serves it: in a
+    // window, a thread that broke would end the window with it.
+    for no_ask in [json!(7), json!(["list"]), json!({"id": 2})] {
+        silent.send(&no_ask);
     }
     let record = listed(&mut silent);
     assert_eq!(record["focused"], true, "the one that waited: {record}");
