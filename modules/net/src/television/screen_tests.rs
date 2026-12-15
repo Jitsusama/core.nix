@@ -685,3 +685,79 @@ fn one_answer_among_failures_keeps_every_share_asking() {
         "one share's failures were counted as every share's"
     );
 }
+
+/// A TV that answered `a` to `d` as its apps, at `since` looks since its
+/// hourly one, its screen on `showing` if any.
+fn answered_all(since: u32, showing: Option<&str>) -> Screen {
+    Screen {
+        showing: showing.map(|id| app(id, &id.to_uppercase(), true, true)),
+        running: showing.map(str::to_owned).into_iter().collect(),
+        installed: Some(its_apps()),
+        has: its_apps(),
+        since_swept: since,
+        owned: true,
+    }
+}
+
+// An app the TV refuses with a 403 it may give at each ask, as for one it
+// no longer has, leaves the list at once; one met with a 500, which may
+// mean later, stays. Both stay among those it may have, asked again, so
+// the refused one is back the look it answers.
+#[test]
+fn an_app_refused_for_good_leaves_the_list_until_it_answers_again() {
+    let ids = ["a", "b", "c", "d", "e"];
+    let refusing = Mutex::new(true);
+    let ask = |id: &str| match id {
+        "b" if *refusing.lock().expect("held") => Err(format!("{REFUSED}: 403")),
+        "c" => Err(format!("{REFUSED}: 500")),
+        _ => Ok(Some(app(id, &id.to_uppercase(), false, false))),
+    };
+    let refused = looked(&ids, &answered_all(1, None), AMPLE, ask).expect("the TV answered");
+    assert_eq!(
+        (refused.installed.clone(), refused.has.clone()),
+        (Some(its_apps()), owned(&["a", "c", "d"])),
+        "an app refused for good stayed listed, or one put off left, or either wasn't kept"
+    );
+    *refusing.lock().expect("held") = false;
+    let back = looked(&ids, &refused, AMPLE, ask).expect("the TV answered");
+    assert_eq!(
+        back.has,
+        its_apps(),
+        "an app refused once didn't come back when it answered"
+    );
+}
+
+// An app the TV answered once and fails on at every ask after is listed
+// until the hourly look, which asks each and lists only those it answers:
+// on an input, and while an app holds the screen, whose looks between
+// ask only that app.
+#[test]
+fn an_app_failing_at_every_ask_leaves_the_list_at_the_hourly_look() {
+    let ids = ["a", "b", "c", "d", "e"];
+    let asked = Mutex::new(Vec::new());
+    let ask = |id: &'static str| {
+        asked.lock().expect("held").push(id);
+        match id {
+            "c" => Err(format!("{REFUSED}: 500")),
+            "e" => Ok(None),
+            _ => Ok(Some(app(id, &id.to_uppercase(), id == "a", id == "a"))),
+        }
+    };
+    let mut has = Vec::new();
+    for since in [RESWEEP - 2, RESWEEP - 1] {
+        let input = looked(&ids, &answered_all(since, None), AMPLE, ask).expect("answered");
+        let watched = looked(&ids, &answered_all(since, Some("a")), AMPLE, ask);
+        let watched = watched.expect("the TV answered");
+        has.push((input.has, watched.has, taken(&asked)));
+    }
+    let (kept, every) = (owned(&["a", "b", "d"]), "a a b b c c d d e".split(' '));
+    assert_eq!(
+        has,
+        [
+            (its_apps(), its_apps(), vec!["a", "a", "b", "c", "d"]),
+            (kept.clone(), kept, every.collect::<Vec<_>>())
+        ],
+        "an app failing at every ask outlived the hourly look, or left before it, or a \
+         watched look between asked more than its app"
+    );
+}
