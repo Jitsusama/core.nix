@@ -21,9 +21,9 @@ fn turning_to_the_gate() -> Opened {
 #[test]
 fn a_buffer_turned_to_that_can_t_be_joined_is_turned_on_from_until_none_is_left() {
     let mut opened = turning_to_the_gate();
-    // Escape there leaves no open, and the window ends by it.
-    let closes = "Esc closes the window";
-    notes(&opened, &["opening Gate on a Room", closes]);
+    // Escape there leaves the turn, and closes nothing.
+    let leaves = "Esc leaves it";
+    notes(&opened, &["opening Gate on a Room", leaves]);
     // The node has nothing to join the gate by: the lanes are
     // a buffer too, and the line says both.
     let refused = refuses(&opened, "GATE01");
@@ -31,7 +31,7 @@ fn a_buffer_turned_to_that_can_t_be_joined_is_turned_on_from_until_none_is_left(
     assert_eq!(ended, None, "a buffer refused ended the window");
     assert_eq!(opened.asked(), ["join NEARBY"], "the buffer it turns on to");
     let cant = "GATE01 has nothing to join";
-    notes(&opened, &[cant, "opening lanes Are Woven", closes]);
+    notes(&opened, &[cant, "opening lanes Are Woven", leaves]);
     // Nor the lanes: with no buffer left it ends as its join did.
     let refused = refuses(&opened, "NEARBY");
     let ended = opened.window.hear(refused).expect("it hears");
@@ -60,8 +60,8 @@ fn a_turn_s_note_keeps_why_the_buffer_before_it_couldn_t_be_opened() {
     assert_eq!(ended, None, "a buffer refused ended the window");
     let cant = "can't open Gate on a Room";
     let opening = "opening lanes Are Woven";
-    let closes = "Esc closes the window";
-    notes(&opened, &[cant, opening, closes, what, why]);
+    let leaves = "Esc leaves it";
+    notes(&opened, &[cant, opening, leaves, what, why]);
     // Sixty columns hold the first two, whole.
     opened.window.draw().expect("it draws");
     let rows = opened.rows();
@@ -150,10 +150,10 @@ fn a_node_that_stops_answering_in_a_turn_strikes_no_buffer_and_is_asked_again() 
     assert_eq!(ended, None, "a silent node ended the window");
     assert_eq!(opened.asked(), [""; 0], "it struck a buffer unrefused");
     let opening = "opening Gate on a Room";
-    let closes = "Esc closes the window";
+    let leaves = "Esc leaves it";
     // The line says once that the node isn't answering, and last
     // where and why, as the failure had them.
-    let held = [SILENT, opening, closes, AT, REFUSED];
+    let held = [SILENT, opening, leaves, AT, REFUSED];
     notes(&opened, &held);
     // It is asked for again a second on, by a wake the window asks
     // for, and not before.
@@ -279,10 +279,37 @@ fn a_buffer_whose_machine_is_out_of_reach_is_turned_on_from_and_not_held() {
     assert_eq!(opened.asked(), ["join NEARBY"], "the buffer it turns on to");
 }
 
-// While a turn is held the window hears no key but Escape, as
-// while any buffer opens, and Escape closes it as the line says.
+// Escape closed the window with every buffer it held where it
+// turned from a session that ended, the one place Escape closed
+// anything of his. It leaves the turn as it leaves any open: the
+// window stays on the session that ended, as his editor keeps a
+// terminal's buffer whose job ended, and the keys are his.
 #[test]
-fn a_turn_held_hears_no_key_but_escape_which_closes_the_window() {
+fn escape_as_a_window_turns_leaves_the_turn_and_the_window_stays_on_what_ended() {
+    let mut opened = turning_to_the_gate();
+    let ended = opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(ended, None, "Escape as it turned ended the window");
+    let on = opened.window.cell.address.clone();
+    assert_eq!(on, "ROOMS1", "the cell it stays on");
+    notes(&opened, &["Rooms Link to Rooms ended", ":bd 2 unlists it"]);
+    let mode = &opened.window.modes.mode;
+    assert_eq!(*mode, Mode::Normal, "whose the keys are");
+    // The gate's answer comes for an open he left: nothing opens.
+    opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+    let on = opened.window.cell.address.clone();
+    assert_eq!(on, "ROOMS1", "an open he left was shown");
+    // The keys are his: a command is typed.
+    let ended = opened.press(KeyCode::Char(':'), KeyModifiers::NONE);
+    assert_eq!(ended, None, "a key after it ended the window");
+    let typing = matches!(opened.window.modes.mode, Mode::Command(_));
+    assert!(typing, "the key after Escape wasn't his");
+}
+
+// While a turn is held the window hears no key but Escape, as
+// while any buffer opens, and Escape leaves the turn there too:
+// the buffer it was held for is asked for no more.
+#[test]
+fn a_turn_held_hears_no_key_but_escape_which_leaves_it_and_closes_nothing() {
     let mut opened = turning_to_the_gate();
     let silent = unanswered(&opened, "GATE01");
     let ended = opened.window.hear(silent).expect("it hears");
@@ -293,10 +320,12 @@ fn a_turn_held_hears_no_key_but_escape_which_closes_the_window() {
     assert_eq!(opened.window.modes.note, held, "a key moved the line");
     assert_eq!(opened.asked(), [""; 0], "a key in the hold asked the node");
     let ended = opened.press(KeyCode::Esc, KeyModifiers::NONE);
-    assert!(
-        matches!(ended, Some(Ended::Went { code: Some(0), .. })),
-        "Escape in the hold didn't end the window as its join did: {ended:?}"
-    );
+    assert_eq!(ended, None, "Escape in the hold ended the window");
+    notes(&opened, &["Rooms Link to Rooms ended", ":bd 2 unlists it"]);
+    // The hold is over with the turn: no second on asks again.
+    let later = Instant::now() + Duration::from_secs(2);
+    assert_eq!(woken_at(&mut opened, later), None, "a wake ended it");
+    assert_eq!(opened.asked(), [""; 0], "a turn he left was asked for");
 }
 
 // Outside a turn nothing rides on the open, and he asks again
@@ -329,10 +358,10 @@ fn a_buffer_turned_to_whose_join_can_t_start_is_turned_on_from_too() {
     assert_eq!(ended, None, "a join that couldn't start ended the window");
     assert_eq!(opened.asked(), ["join NEARBY"], "the buffer it turns on to");
     let cant = "couldn't join Gate on a Room";
-    let closes = "Esc closes the window";
+    let leaves = "Esc leaves it";
     // And last, why it couldn't, in the system's own words.
     let note = opened.window.modes.note.as_deref().unwrap_or_default();
     let (why, said) = note.split_last().expect("a note");
-    assert_eq!(said, [cant, "opening lanes Are Woven", closes], "the line");
+    assert_eq!(said, [cant, "opening lanes Are Woven", leaves], "the line");
     assert!(!why.is_empty(), "it says no why: {note:?}");
 }
