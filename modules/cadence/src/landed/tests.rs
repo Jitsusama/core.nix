@@ -350,21 +350,15 @@ fn the_look_behind_a_seen_landing_is_said_short_and_by_whose_time_it_is() {
     let (landed, known) = seeing();
     let seen = |read: &Read| Answer::of(&landed, read, NOON).json()["seen"][0].clone();
     // No look is said as opened by him, the launcher's time being a
-    // walk's as much as his press's.
+    // walk's as much as his press's: not in the line of the landing
+    // seen, and not in the one under it of how the card reads.
     let dated = knowing(&landed, known.clone());
+    let said = told(&landed, &dated);
+    let his = ["you opened", "he opened", "you pressed", "he pressed"];
     assert!(
-        !told(&landed, &dated).contains("you opened") && seen(&dated)["pressed"].is_null(),
-        "a look the launcher dated was said to him, or given to a script, as his press"
-    );
-    // Nor does the line under the rows say whose opening a look's was.
-    assert!(
-        told(&landed, &dated).ends_with(
-            "\nevery session is read alike here; on the card one with work named for it \
-             is counted apart, by its landings, whatever look was opened\n"
-        ),
-        "the line that says how the card reads named work changed its words, or said \
-         who opened a look: {}",
-        told(&landed, &dated)
+        !his.iter().any(|claim| said.contains(claim)) && seen(&dated)["pressed"].is_null(),
+        "a look the launcher dated was said to him, or given to a script, as his \
+         press or his opening it: {said}"
     );
     // A look whose time is a session's clock's isn't said as opened
     // in the launcher: one read by its stamp, and one resolved as seen.
@@ -472,8 +466,9 @@ fn what_the_machine_didnt_read_is_said_above_the_rows_it_changes_the_reading_of(
         said.contains(
             "its own words\nlooks at /looks that name an opener this cadence doesn't know, \
              and so see no landing: 3, 2 of them whose files give a?press as the opener, \
-             the first of those b?b of GATE01; if a harness wrote them, cadence is to \
-             learn that opener\n\nnone of"
+             the first of those b?b of GATE01; an opener the harness's source writes is \
+             cadence's to learn, and a file that gives any other is for the session it \
+             names to be asked of\n\nnone of"
         ),
         "the looks passed over weren't said above the rows, after what didn't read, \
          with how many, the opener the most of their files give, the first of \

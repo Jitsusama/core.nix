@@ -10,8 +10,9 @@ use serde_json::json;
 use super::super::*;
 use super::{landing, never, ten};
 
-/// What the line ends with where several looks give one opener.
-const LEARN: &str = "; if a harness wrote them, cadence is to learn that opener";
+/// What the line ends with, however it says the looks.
+const ENDS: &str = "; an opener the harness's source writes is cadence's to learn, and a \
+    file that gives any other is for the session it names to be asked of";
 
 /// The look `look` of `by`, passed over for what its file gives as
 /// the `opener`.
@@ -41,51 +42,76 @@ fn the_looks_passed_over_are_said_by_the_opener_the_most_of_them_give() {
         said(&[odd.clone(), later("c"), later("b")]),
         format!(
             "3, 2 of them whose files give press as the opener, the first of those b of \
-             GATE?01{LEARN}"
+             GATE?01{ENDS}"
         ),
         "the looks passed over weren't said by the opener the most of them give with \
          how many give it, as what their files give and not as who opened them, or \
          the first of those wasn't the first by its id, or its session wasn't said \
-         as one short word, or what to do of several giving one opener wasn't said"
+         as one short word, or what to do of them wasn't said"
     );
-    // Openers as many give: none is said as the most given, whichever
-    // word sorts first and whatever the folder's order, and the look
-    // named is the first of them all.
-    for looks in [[later("b"), odd.clone()], [odd.clone(), later("b")]] {
+    assert_eq!(
+        said(&[odd]),
+        format!("1, 0 of FORGER1, whose file gives x as the opener{ENDS}"),
+        "one look passed over wasn't said by its id, the session its file names and \
+         the opener it gives, with what to do of it"
+    );
+    assert_eq!(
+        passed_over(Path::new("/looks"), &[]),
+        None,
+        "with no look passed over something was said of them"
+    );
+}
+
+#[test]
+fn where_no_one_opener_is_given_by_the_most_none_is_said_as_if_it_were_nor_a_look_named() {
+    let odd = passed("0", "FORGER1", json!("x"));
+    let real = passed("b", "GATE01", json!("press"));
+    // One forged file against one real look: neither its word nor its
+    // id gets it named, whatever the folder's order.
+    for looks in [[real.clone(), odd.clone()], [odd.clone(), real.clone()]] {
         assert_eq!(
             said(&looks),
-            "2, no one opener given by the most of them: 2 openers are each given by 1, \
-             the first of them all 0 of FORGER1; ask the sessions they name of those files",
-            "of two openers as many looks give, one was said as the most given, by the \
-             word its file's writer chose or by the folder's order"
+            format!(
+                "2, no one opener given by the most of them: 2 openers are each given \
+                 by 1 (press, x){ENDS}"
+            ),
+            "of two openers as many looks give, one was said as the most given or a \
+             look was named, by a word its file's writer chose or the folder's order"
         );
     }
-    // Three openers, two of them each given by two: the tie is of two.
+    // Three openers, two of them each given by two: the tie is of the
+    // two, and the one fewer give is neither counted nor named.
     let two = |look: &str, name: &str| passed(look, "GATE01", json!(name));
     let tied = [
         two("e", "a"),
         two("d", "a"),
         two("c", "b"),
         two("b", "b"),
-        odd.clone(),
+        odd,
     ];
     assert_eq!(
         said(&tied),
-        "5, no one opener given by the most of them: 2 openers are each given by 2, \
-         the first of them all 0 of FORGER1; ask the sessions they name of those files",
-        "a tie among the openers the most looks give counted an opener fewer give"
+        format!(
+            "5, no one opener given by the most of them: 2 openers are each given by 2 \
+             (a, b){ENDS}"
+        ),
+        "a tie among the openers the most looks give counted or named an opener \
+         fewer give"
     );
+    // More openers than the line names: the first few by their words,
+    // and the rest counted.
+    let each: Vec<Passed> = ["t", "s", "r", "q", "p"]
+        .iter()
+        .map(|name| two(name, name))
+        .collect();
     assert_eq!(
-        said(&[odd]),
-        "1, 0 of FORGER1, whose file gives x as the opener; ask the session it names of \
-         that file",
-        "one look passed over wasn't said by its id, the session its file names and \
-         the opener it gives, with whom to ask of it"
-    );
-    assert_eq!(
-        passed_over(Path::new("/looks"), &[]),
-        None,
-        "with no look passed over something was said of them"
+        said(&each),
+        format!(
+            "5, no one opener given by the most of them: 5 openers are each given by 1 \
+             (p, q, r and 2 more){ENDS}"
+        ),
+        "a tie of more openers than the line names named them all, or didn't count \
+         the rest"
     );
 }
 
@@ -108,11 +134,11 @@ fn looks_whose_openers_are_said_alike_are_counted_as_giving_one() {
         [
             format!(
                 "4, 3 of them whose files give a record and no name as the opener, the \
-                 first of those b of GATE01{LEARN}"
+                 first of those b of GATE01{ENDS}"
             ),
             format!(
                 "3, 2 of them whose files give a?press as the opener, the first of those b \
-                 of GATE01{LEARN}"
+                 of GATE01{ENDS}"
             ),
         ],
         "looks whose openers are said alike were counted apart, so one odd file was \
@@ -146,7 +172,7 @@ fn a_name_that_spells_a_kind_is_counted_apart_from_openers_of_that_kind() {
                 false,
                 format!(
                     "3, 2 of them whose files give {phrase} as the opener, the first of \
-                     those b of GATE01{LEARN}"
+                     those b of GATE01{ENDS}"
                 )
             ),
             "a file naming the words `{phrase}` as its opener was said as an opener of \
@@ -175,8 +201,7 @@ fn the_hours_journal_is_told_the_looks_passed_over_once_and_apart_from_what_didn
     let named = read(root.path(), root.path(), ten(0), &landed, never);
     let of_looks = format!(
         "looks at {} that name an opener this cadence doesn't know, and so see no \
-         landing: 1, b of WRITER1, whose file gives press as the opener; ask the \
-         session it names of that file",
+         landing: 1, b of WRITER1, whose file gives press as the opener{ENDS}",
         looks.display()
     );
     assert_eq!(

@@ -517,7 +517,7 @@ fn a_landing_seen_ends_the_run_and_no_mend_after_brings_back_what_it_cut_off() {
         format!(
             "core.nix#4 by WRITER1 is read as seen and ends that session's run: it reached \
              his machine at {} and the look a (opened, by its openedAt) was stamped as \
-             opened after, at {} by a session's clock, which can run late, each in seconds",
+             opened after, at {}, by a session's clock, which can run late, each in seconds",
             at(3),
             at(4)
         ),

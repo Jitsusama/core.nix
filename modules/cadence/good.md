@@ -224,11 +224,13 @@ holding a space, as one broken across two lines does, is counted too.
   any other way is none either, and the hour's journal and `cadence landed` say how many
   were passed over that would else have been one he opened, the opener the most of their
   files give, said as what the files give and not as who opened them, the first of
-  those by its id and its session, and what to do: several files giving one opener are a
-  harness's to have written and cadence's to learn, and one alone is for the session it
-  names to be asked of. Where no one opener is given by the most of them the line says
-  so, and names none as if it were. It is a warning and no count rests on it: whoever
-  writes the folder can write as many files as it likes, each naming any session. A
+  those by its id and its session, and what to do, which no count of files settles: an
+  opener the harness's source writes is cadence's to learn, and a file that gives any
+  other is for the session it names to be asked of. Where no one opener is given by the
+  most of them the line says so, names none as if it were and no look, and gives the
+  first few of the openers tied. It is a warning and no count rests on it: a look's id,
+  its opener and its session are its file's words, and whoever writes the folder can
+  write as many files as it likes. A
   look that waits on his answer, opened in the launcher, says when the launcher opened it,
   and is read by that on the machine it was opened on. That is the launcher's time and no
   proof of a key of his: the launcher writes it at his press and at an Open a program

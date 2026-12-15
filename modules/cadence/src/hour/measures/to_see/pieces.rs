@@ -153,6 +153,21 @@ impl Opened {
         self.state == "opened" && self.field == "resolvedAt"
     }
 
+    /// How the look's opening is said, `when` being the words for
+    /// when: as marked as opened in the launcher where its time is
+    /// the launcher's, and else as stamped by a session's clock that
+    /// can run late, so the time isn't taken for when it was opened.
+    /// The hour's journal and `cadence landed` both say it with
+    /// these words, so the two can't come to say one fact two ways.
+    #[must_use]
+    pub fn opened_said(&self, when: &str) -> String {
+        if self.in_launcher() {
+            format!("was marked as opened in the launcher {when}")
+        } else {
+            format!("was stamped as opened {when}, by a session's clock, which can run late")
+        }
+    }
+
     /// The look's id as a line for a person or the hour's journal may
     /// say it ([`short`]). The folder's reader hands over only a
     /// look whose id is its file's name, of letters, digits, dashes and
@@ -422,23 +437,18 @@ impl Seen {
     /// file. The run it ends is the one read back from the session's
     /// newest landing: what that session landed after it still counts.
     /// How the opening is dated is said in the words `cadence landed`
-    /// gives a person, so the two say one fact alike: marked as opened
-    /// in the launcher, which is the file's word and no more, or
-    /// stamped by a session's clock, and never that he opened it or
-    /// that the launcher wrote the time, since neither is proof of a
-    /// key of his and a session can write either
-    /// ([`Opened::in_launcher`]).
+    /// gives a person ([`Opened::opened_said`]): marked as opened in
+    /// the launcher, which is the file's word and no more, or stamped
+    /// by a session's clock, and never that he opened it or that the
+    /// launcher wrote the time, since neither is proof of a key of
+    /// his and a session can write either ([`Opened::in_launcher`]).
     #[must_use]
     pub fn journal(&self) -> String {
         let Opened {
             state, field, at, ..
         } = &self.look;
         let look = self.look.named();
-        let opened = if self.look.in_launcher() {
-            format!("was marked as opened in the launcher after, at {at}")
-        } else {
-            format!("was stamped as opened after, at {at} by a session's clock, which can run late")
-        };
+        let opened = self.look.opened_said(&format!("after, at {at}"));
         format!(
             "{} by {} is read as seen and ends that session's run: it reached his \
              machine at {} and the look {look} ({state}, by its {field}) {opened}, \

@@ -253,30 +253,46 @@ fn opener_said(opener: &Value) -> String {
     }
 }
 
+/// How many openers the line of looks passed over names where no one
+/// of them is given by the most, before it counts the rest.
+const OPENERS_NAMED: usize = 3;
+
+/// What the line of looks passed over ends with, however it says
+/// them, since no count of files tells which of the two is so: any
+/// session can write the folder, and as many files as it likes. What
+/// the reader can check is the harness's own source. An opener it
+/// writes is a later harness's, and cadence's to learn; one it
+/// doesn't write is a file some session wrote, and learning it would
+/// have that session's looks read as his opening them.
+const TO_DO: &str = "; an opener the harness's source writes is cadence's to learn, and a \
+    file that gives any other is for the session it names to be asked of";
+
 /// What is said of the looks `passed` over in the folder at `list`, to
 /// a person and in the hour's journal; nothing where there are none.
-/// The count alone wouldn't say what to do about it: several looks
-/// naming one opener mean a harness that names openers another way,
-/// which is cadence's to learn, and one odd file is for the session
-/// it names to be asked of. So the opener the most of them give is
-/// said ([`opener_said`]) with how many give it, the first of those by
-/// its id and session, each as one short word ([`pieces::short`]),
-/// and which of the two to do: one odd file among many can then
-/// neither hide what the rest name nor be taken for them. The looks
-/// are counted by the opener as it is said, so the count is of the
-/// words beside it: records that each hold a time of their own, as a
-/// later harness may write, are one kind and not each an odd file.
-/// It is said as what the files give, never as who opened a look,
-/// which is what they aren't trusted for.
+/// The count alone wouldn't say what to do about it, so the opener
+/// the most of them give is said ([`opener_said`]) with how many give
+/// it and the first of those by its id and session, each as one short
+/// word ([`pieces::short`]), and then what to do of either kind
+/// ([`TO_DO`]): one odd file among many can then neither hide what
+/// the rest name nor be taken for them. The looks are counted by the
+/// opener as it is said, so the count is of the words beside it:
+/// records that each hold a time of their own, as a later harness may
+/// write, are one kind and not each an odd file. It is said as what
+/// the files give, never as who opened a look, which is what they
+/// aren't trusted for. One look alone is said as that look and what
+/// its file gives.
 ///
 /// Where no one opener is given by the most of them, none is said as
-/// if it were: the line says how many are each given by as many, and
-/// the first look of them all, so a file can't be the one named by
-/// the word its writer chose for it. That is as far as it holds.
-/// Whoever writes the folder can write as many files as it likes and
-/// outvote the rest, and the session a look is said to be of is the
-/// one its file names; the line is a warning nothing is counted by,
-/// and a script is given each look whole.
+/// if it were, and no look is named: the line says how many openers
+/// are each given by as many, and the first few of those by their
+/// words ([`OPENERS_NAMED`]), so a later harness that writes two
+/// openers is still seen by them. That is as far as it holds. A
+/// look's id, its opener and the session it is said to be of are all
+/// its file's words, and whoever writes the folder can write as many
+/// files as it likes: it can outvote the rest, choose the look the
+/// line names first, or fill the few openers a tie names. The line
+/// is a warning nothing is counted by, the look it names a place to
+/// start, and a script is given each look whole.
 #[must_use]
 pub fn passed_over(list: &Path, passed: &[Passed]) -> Option<String> {
     let mut giving: BTreeMap<String, Vec<&Passed>> = BTreeMap::new();
@@ -285,38 +301,39 @@ pub fn passed_over(list: &Path, passed: &[Passed]) -> Option<String> {
         giving.entry(said).or_default().push(one);
     }
     let most = giving.values().map(Vec::len).max()?;
-    let mut given = giving.iter().filter(|(_, looks)| looks.len() == most);
-    let (opener, looks) = given.next()?;
-    let as_many = given.count();
-    let first = |looks: &[&Passed]| {
-        let one = looks.iter().min_by_key(|one| (&one.look, &one.by))?;
-        let (look, by) = (pieces::short(&one.look), pieces::short(&one.by));
-        Some(format!("{look} of {by}"))
-    };
-    let which = if as_many > 0 {
-        let all: Vec<&Passed> = passed.iter().collect();
+    let given: Vec<(&String, &Vec<&Passed>)> = giving
+        .iter()
+        .filter(|(_, looks)| looks.len() == most)
+        .collect();
+    let which = if let [(opener, looks)] = given.as_slice() {
+        let first = looks.iter().min_by_key(|one| (&one.look, &one.by))?;
+        let (look, by) = (pieces::short(&first.look), pieces::short(&first.by));
+        if passed.len() == 1 {
+            format!("{look} of {by}, whose file gives {opener} as the opener")
+        } else {
+            format!(
+                "{most} of them whose files give {opener} as the opener, the first of \
+                 those {look} of {by}"
+            )
+        }
+    } else {
+        let named: Vec<&str> = given.iter().map(|(opener, _)| opener.as_str()).collect();
+        let (said, rest) = named.split_at(named.len().min(OPENERS_NAMED));
+        let more = if rest.is_empty() {
+            String::new()
+        } else {
+            format!(" and {} more", rest.len())
+        };
         format!(
             "no one opener given by the most of them: {} openers are each given by \
-             {most}, the first of them all {}; ask the sessions they name of those files",
-            as_many + 1,
-            first(&all)?
-        )
-    } else if passed.len() == 1 {
-        format!(
-            "{}, whose file gives {opener} as the opener; ask the session it names of \
-             that file",
-            first(looks)?
-        )
-    } else {
-        format!(
-            "{most} of them whose files give {opener} as the opener, the first of those \
-             {}; if a harness wrote them, cadence is to learn that opener",
-            first(looks)?
+             {most} ({}{more})",
+            named.len(),
+            said.join(", ")
         )
     };
     Some(format!(
         "looks at {} that name an opener this cadence doesn't know, and so see no \
-         landing: {}, {which}",
+         landing: {}, {which}{TO_DO}",
         list.display(),
         passed.len(),
     ))

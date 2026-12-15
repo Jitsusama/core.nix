@@ -294,21 +294,15 @@ impl<'a> Answer<'a> {
     /// since the launcher dates a walk's Open as it does his press and
     /// the mark is a file's, which a session can write; one a
     /// session's clock dated is said as stamped by a clock that can
-    /// run late, so he doesn't take the span for when it was opened.
+    /// run late, so he doesn't take the span for when it was opened
+    /// (`Opened::opened_said`, whose words the hour's journal says too).
     fn under(&self) -> Vec<String> {
         let said = self.seen.iter().map(|one| {
-            let (named, after) = (one.look.named(), lasting(one.look.at - one.reached));
-            let opened = if one.look.in_launcher() {
-                format!("the look named {named} was marked as opened in the launcher {after} after")
-            } else {
-                format!(
-                    "the look named {named} was stamped as opened {after} after, by a \
-                     session's clock, which can run late"
-                )
-            };
+            let after = format!("{} after", lasting(one.look.at - one.reached));
+            let (named, opened) = (one.look.named(), one.look.opened_said(&after));
             format!(
                 "{} by {} is read as seen, so that session's run is counted from after \
-                 it: it reached this machine {} ago and {opened}",
+                 it: it reached this machine {} ago and the look named {named} {opened}",
                 one.change,
                 one.by,
                 lasting(self.now - one.reached),
