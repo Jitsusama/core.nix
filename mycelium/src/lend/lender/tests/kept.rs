@@ -10,7 +10,7 @@ use super::*;
 /// A day, in seconds.
 const DAY: i64 = 24 * 60 * 60;
 
-/// A login's runtime folder kept in memory, as a room's is.
+/// A login's runtime folder kept in memory, as a worker machine's is.
 fn in_memory() -> tempfile::TempDir {
     tempfile::tempdir_in("/dev/shm").expect("a folder kept in memory")
 }
