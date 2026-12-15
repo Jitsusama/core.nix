@@ -65,12 +65,18 @@ impl Watched {
     }
 
     /// Takes a step's measure of it that failed at `tick` with `error`.
-    /// The step's band stands and it has no room to judge by; what the
-    /// status last said of it is kept as left, the newest thing known,
-    /// through every step that fails. Said as it begins and a day on,
-    /// and not at every step, which come five seconds apart.
+    /// It has no room to judge by; what the status last said of it is
+    /// kept as left, the newest thing known, through every step that
+    /// fails, and its band is the step's too: held as the last step
+    /// to measure found it, a disk its pass then cleared was short
+    /// of room to everything but the thaw for as long as the outage
+    /// ran. Said as it begins and a day on, and not at every step,
+    /// which come five seconds apart.
     fn wont_measure(&mut self, tick: &Tick, error: &io::Error) {
         (self.left, self.space) = (self.as_left().or(self.left), None);
+        if let Some((_, band)) = self.left {
+            self.band = band;
+        }
         let why = error.to_string();
         let said = self.unmeasured.said.take();
         let since = said.map_or(tick.wall, |said| said.since);
