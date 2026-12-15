@@ -76,12 +76,11 @@ async fn a_twice_line_out_of_shape_leaves_the_word_as_it_was() {
     );
 }
 
-// A facts lead's row of 14 December 2026: an answer whose record
-// this build can't read failed whole in the node's reader of its
-// link's lines and was told to no log, so whoever asked waited its
-// time out and nothing said why. The line says how long the line
-// was and its keys, each with the one key under it where there is
-// one, so an answer shows what kind it was; and no value, since a
+// An answer whose record this build can't read fails whole in the
+// node's reader of its link's lines, and whoever asked waits its
+// time out, so the log is told of it. The line says how long the
+// line was and its keys, each with the one key under it where there
+// is one, so an answer shows what kind it was; and no value, since a
 // line carries what another machine's sessions say.
 #[tokio::test]
 async fn a_line_out_of_shape_is_told_by_its_length_and_its_keys_and_by_no_value() {
@@ -101,8 +100,8 @@ async fn a_line_out_of_shape_is_told_by_its_length_and_its_keys_and_by_no_value(
     );
 }
 
-// The same row: the asker of an ask whose answer can't be read
-// hears nothing by it, so the line names the ask that waits.
+// The asker of an ask whose answer can't be read hears nothing by
+// it, so the line names the ask that waits.
 #[tokio::test]
 async fn an_answer_out_of_shape_names_the_ask_that_hears_no_answer_by_it() {
     let asks = Asks::default();
@@ -194,12 +193,11 @@ async fn keys_past_eight_are_counted_and_a_long_key_is_cut_with_its_length() {
     );
 }
 
-// Rows of 15 December 2026, a desk's and an owner's: a key is the
-// other machine's to write as a value is, and one holding a
-// backtick would end the line's quoting, so the words after it
-// would read as the node's own. A key is named only where it is
-// letters, figures, `_` and `-`, as each key a build writes is; any
-// other is told by its length alone, and no key under it is
+// A key is the other machine's to write as a value is, and one
+// holding a backtick would end the line's quoting, so the words
+// after it would read as the node's own. A key is named only where
+// it is letters, figures, `_` and `-`, as each key a build writes
+// is; any other is told by its length alone, and no key under it is
 // followed.
 #[tokio::test]
 async fn a_key_that_is_no_plain_name_is_told_by_its_length_alone() {
@@ -226,12 +224,11 @@ async fn a_key_that_is_no_plain_name_is_told_by_its_length_alone() {
     );
 }
 
-// A facts lead's row of 14 December 2026, the other side of it: an
-// answer in shape goes through the same reader, so a record that
+// An answer in shape goes through the same reader, so a record that
 // says what its system was built from and when it booted reaches
 // whoever asked with both words as the machine said them, and the
-// log is told of no line unread. Until this case only a look-alike
-// of the reader had read such a record.
+// log is told of no line unread. The case reads it by the reader
+// the node itself runs.
 #[tokio::test]
 async fn an_answer_holding_a_machine_that_says_its_build_and_its_boot_is_read_whole() {
     let asks = Asks::default();
