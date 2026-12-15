@@ -63,7 +63,7 @@ in
       "group"
     ]
   ))
-  (holds ./tells/unneeded.sh [ ''balance --hours "$hours" -o json)'' ] "balance" (
+  (holds ./tells/needed.sh [ ''balance --hours "$hours" -o json)'' ] "balance" (
     realm
     ++ [
       "balance"
