@@ -429,24 +429,17 @@ async fn a_machine_besides_run_begins_nowhere_without_a_scratch_of_its_quests_ow
 // taken began anywhere else.
 //
 // A run says where it began by the mark it finds beside it or above
-// it, which the kernel answers from the folder it stands in, so one
-// begun in any folder but one of its quest's scratch says so, the
-// link's end among them. Until 10 December 2026 it was asked `pwd -P`,
-// which a shell may answer by reading again, by name, the path it was
-// started under: with the scratch swapped for the link between its
-// readings, a run standing in its scratch said the link's end, and a
-// writer's gate went red by it once.
+// it, which the kernel answers from the folder it stands in: a shell
+// asked `pwd -P` may read again, by name, the path it was started
+// under, and say the link's end of a run that stands in its scratch.
 //
 // A swap is refused in one of three sentences, by where the node met
 // it ([`Met`]), and which one is a race inside the node, so all three
-// count toward the twenty. Until 8 December 2026 only the read-back's
-// did, and a loaded Mac, refusing 110 asks for a swap in its thirty
-// seconds, said that one 19 times (DU4LUY's reading of the run). Only
-// the read-back's shows a swap landed between the node's making the
-// scratch and the run's entering it, so the asking goes on until it
-// was met once, and until one run was taken: twenty refusals as the
-// scratch was opened would else pass a node that never read back, or
-// one that took nothing.
+// count toward the twenty. Only the read-back's shows a swap landed
+// between the node's making the scratch and the run's entering it, so
+// the asking goes on until it was met once and one run was taken. It
+// ends by a count of asks ([`ASKS`]) and by no clock, so a busy
+// machine's load fails nothing; each ask has its own patience.
 #[tokio::test]
 async fn a_machine_besides_run_enters_the_scratch_of_its_quest_itself() {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -491,12 +484,15 @@ async fn a_machine_besides_run_enters_the_scratch_of_its_quest_itself() {
         })
     };
     let met = std::cell::RefCell::new(Met::default());
-    // Where one taken began, if anywhere but its scratch: said once
-    // the swapping has ended, so a failure leaves no thread going.
+    // Where one taken began, if anywhere but its scratch, or an ask with
+    // no answer: said once the swapping has ended, so no thread is left.
     let strayed = async {
-        while !met.borrow().enough() {
-            match link.run(handed_on(BESIDE, WHERE)).await {
-                Ok((_, said)) => {
+        let mut asks = 0..ASKS;
+        while !met.borrow().enough() && asks.next().is_some() {
+            let ask = tokio::time::timeout(PATIENCE, link.run(handed_on(BESIDE, WHERE)));
+            match ask.await {
+                Err(_) => return Some(format!("no answer in {PATIENCE:?}")),
+                Ok(Ok((_, said))) => {
                     // One that can't read the folder above its own, as
                     // one swapped away under it may not, says nothing.
                     let (out, _) = heard(said).await;
@@ -506,24 +502,28 @@ async fn a_machine_besides_run_enters_the_scratch_of_its_quest_itself() {
                         other => return Some(other.to_owned()),
                     }
                 }
-                Err(why) => met.borrow_mut().refused(why),
+                Ok(Err(why)) => met.borrow_mut().refused(why),
             }
             tokio::task::yield_now().await;
         }
         None
     };
-    let strayed = tokio::time::timeout(PATIENCE, strayed).await;
+    let strayed = strayed.await;
     done.store(true, Ordering::Relaxed);
     swaps.join().expect("the swapping ends");
     let met = met.into_inner();
-    let Ok(strayed) = strayed else {
-        panic!("the asks met too little of the swapping in {PATIENCE:?}: {met:?}");
-    };
     assert_eq!(
         strayed, None,
-        "one taken begins in the scratch of its quest: {met:?}"
+        "one taken begins in the scratch of its quest, and each ask is answered: {met:?}"
+    );
+    assert!(
+        met.enough(),
+        "the asks met too little of the swapping in {ASKS} asks: {met:?}"
     );
 }
+
+/// The most asks the case makes: twenty for each refusal it wants.
+const ASKS: u32 = 400;
 
 /// Says `strayed` where the folder it runs in holds a file of that
 /// name, `here` where the folder above it holds one named `within`,
@@ -533,8 +533,8 @@ async fn a_machine_besides_run_enters_the_scratch_of_its_quest_itself() {
 const WHERE: &str = "if [ -e ./strayed ]; then echo strayed; \
      elif [ -e ../within ]; then echo here; elif [ -d .. ]; then echo neither; fi";
 
-/// What a room beside's asks met while the scratch of their quest was
-/// swapped for a link and back: each refusal a swap earns, counted by
+/// What a machine beside's asks met while the scratch of their quest
+/// was swapped for a link and back: each refusal a swap earns, counted by
 /// where the node met the swap, the runs taken, and what was refused
 /// in any other words, which no swap earns. Said whole where the case
 /// fails, so a wait that runs out says what it heard.
