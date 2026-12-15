@@ -8,6 +8,7 @@ use super::*;
 
 use daemon_serve::serve::Shared;
 
+use crate::home::rows::rows;
 use crate::home::words::Words;
 use crate::serve::DOMAIN;
 
@@ -273,5 +274,75 @@ fn a_devices_acts_take_turns_and_another_devices_dont_wait() {
     assert!(
         acting.of(TELEVISION).try_lock().is_ok(),
         "the TV's act waited on the thermostat's"
+    );
+}
+
+#[test]
+fn a_waiting_act_decides_on_the_house_the_act_before_it_left() {
+    let served = serving(Some(&golden()));
+    let acting = Acting::default();
+    let television = acting.of(TELEVISION);
+    let turn = television.lock().expect("the TV's turn");
+    std::thread::scope(|scope| {
+        let waiting = scope.spawn(|| answered(&served, &acting, &set_power("standby")));
+        // Long enough for the act to start and wait its turn.
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let before = served.house().expect("a round was served");
+        let on = before
+            .devices
+            .iter()
+            .find(|device| device.id == TELEVISION)
+            .expect("the golden record holds its TV");
+        mended(&served, on, |said| set_to(said, "standby"));
+        drop(turn);
+        // Decided on the house from before the mend, the act would press
+        // the power key, which turns the TV on and which no case may do.
+        assert_eq!(
+            waiting.join().expect("the waiting act ended"),
+            json!({"done": true}),
+            "a waiting standby didn't find the TV as the act before it left it"
+        );
+    });
+}
+
+#[test]
+fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() {
+    let mut asleep = golden();
+    for device in &mut asleep.devices {
+        if let Some(said) = device.television.as_mut() {
+            said.power = None;
+            said.answering = false;
+            said.app = None;
+        }
+    }
+    let served = serving(Some(&asleep));
+    let words = Words::launchers();
+    let keyed = |among: &[Value], wanted: &str| {
+        among
+            .iter()
+            .find(|row| row["key"] == wanted)
+            .cloned()
+            .unwrap_or_else(|| panic!("no row is keyed {wanted}"))
+    };
+    let power = format!("row:home:{TELEVISION}:power");
+    let drawn = keyed(&rows(&asleep, &words), &format!("{power}:on"))["acts"][0]["becomes"].clone();
+    let woken = asleep
+        .devices
+        .iter()
+        .find(|device| device.id == TELEVISION)
+        .expect("the golden record holds its TV");
+    mended(&served, woken, |said| set_to(said, "on"));
+    let after = rows(&served.house().expect("a round was served"), &words);
+    assert_eq!(
+        keyed(&after, &power)["side"],
+        drawn["side"],
+        "the woken TV's power wasn't served as its row drew it"
+    );
+    let silent = words.said("home:television", "silent", &[]);
+    assert!(
+        !keyed(&after, &format!("row:home:{TELEVISION}"))["side"]
+            .to_string()
+            .contains(&silent),
+        "the woken TV was still said not to answer"
     );
 }
