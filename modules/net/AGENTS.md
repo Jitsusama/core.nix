@@ -602,8 +602,11 @@ is left in standby with nothing sent.
   about a second on the home network. A name with a control in it, or
   past 100 characters, is no app's, since it's said on a terminal. A
   TV that says nothing of any app within ten seconds, or fails the
-  first ask of each four with none answered, fails the list as a TV in
-  standby, offering `wake`; one that says some lists them, and
+  first ask of each four with none answered, is listed again, with a
+  wait shown, for up to 45 seconds, since a TV just woken says nothing
+  of its apps for ten to forty seconds after its page says it's on; one
+  that refused or answered otherwise is not. Still silent, it fails the
+  list as a TV in standby, offering `wake`; one that says some lists them, and
   says how many ids net didn't learn either way of, refused, cut short or not
   reached in time. Away from home nothing is asked. They're said with
   the app on screen first, then those running, then the rest by name.
