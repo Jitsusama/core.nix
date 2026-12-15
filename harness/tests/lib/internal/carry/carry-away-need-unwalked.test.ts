@@ -7,6 +7,7 @@
  * commit that trunk stands at or has moved past. Through real git.
  */
 
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
@@ -67,6 +68,51 @@ describe("a carry names a need with no walk of every remote branch its tree view
 		);
 		expect(went?.needs).toEqual([{ commit: base, on: "origin/main" }]);
 		expect(walked).toEqual([]);
+	});
+
+	it("by that branch though another of origin's stands at its commit and sorts first", async () => {
+		const { origin, room, base } = await twoRooms();
+		const led = await cloneAt(origin, join(folder(made, "cloned"), "src"));
+		await git(led, "checkout", "-q", "-b", "topic");
+		await git(led, "update-ref", "refs/remotes/origin/alpha", base);
+		await commit(led, "work.txt", "never pushed\n");
+		const { walked, through } = hearing();
+
+		const { tree: went } = await carried(room, led, false, through);
+
+		expect(went?.needs).toEqual([{ commit: base, on: "origin/main" }]);
+		expect(walked).toEqual([]);
+	});
+
+	it("by the first by name of those standing at its commit where the branch origin's HEAD names lacks it", async () => {
+		const { origin, room } = await twoRooms();
+		const side = await branchMade(origin, "side");
+		const led = await cloneAt(origin, join(folder(made, "cloned"), "src"));
+		await git(led, "checkout", "-q", "-b", "topic", "origin/side");
+		await git(led, "update-ref", "refs/remotes/origin/aside", side);
+		await commit(led, "work.txt", "never pushed\n");
+		const { walked, through } = hearing();
+
+		const { tree: went } = await carried(room, led, false, through);
+
+		expect(went?.needs).toEqual([{ commit: side, on: "origin/aside" }]);
+		expect(walked).toEqual([]);
+	});
+
+	// What works in a tree may write the file origin's HEAD is kept in.
+	it("by no word of origin's HEAD that is none of its views", async () => {
+		const { origin, room, base } = await twoRooms();
+		const led = await cloneAt(origin, join(folder(made, "cloned"), "src"));
+		await git(led, "checkout", "-q", "-b", "topic");
+		writeFileSync(
+			join(led, ".git", "refs", "remotes", "origin", "HEAD"),
+			"ref: refs/remotes/origin/main~0\n",
+		);
+		await commit(led, "work.txt", "never pushed\n");
+
+		const { tree: went } = await carried(room, led, false);
+
+		expect(went?.needs).toEqual([{ commit: base, on: "origin/main" }]);
 	});
 
 	it("and by a walk of them where origin says no HEAD and none of its branches stands there", async () => {

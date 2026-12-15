@@ -147,6 +147,35 @@ it("offers a TV's remote keys as it takes them, and nothing but power while it's
   ]);
 });
 
+// net refuses an app opened, or a key pressed, on a TV in standby, so neither is offered then.
+it("offers a TV answering in standby its power alone", () => {
+  const standby = house(mended(LIVING, "television", { power: "standby" }));
+  const names = controlsOf(standby, place(LIVING, standby)).map((each) => each.name);
+  assert.deepEqual(names, ["Power"]);
+});
+
+// net's finder takes an id before a name, and a word opening with a dash reads as an option.
+it("names an app by its id where its name is another's id or reads as an option", () => {
+  const read = house(
+    mended(LIVING, "television", {
+      app: { id: "111299001912", name: "YouTube" },
+      apps: [
+        { id: "111299001912", name: "YouTube" },
+        { id: "3201512006785", name: "111299001912" },
+        { id: "3201907018807", name: "--json" },
+      ],
+    }),
+  );
+  assert.deepEqual(
+    controlOf(LIVING, "Apps", read).values.map((each) => each.line),
+    [
+      "home devices 'Living Room' apps close YouTube",
+      "home devices 'Living Room' apps open 3201512006785",
+      "home devices 'Living Room' apps open 3201907018807",
+    ],
+  );
+});
+
 it("offers no apps of a TV that told none", () => {
   const read = house(mended(LIVING, "television", { apps: [] }));
   const names = controlsOf(read, place(LIVING, read)).map((each) => each.name);

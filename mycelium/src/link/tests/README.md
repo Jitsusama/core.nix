@@ -293,7 +293,10 @@ module:
   documents home stays kept, and a machine beside this one, or a
   worker whose name was only said, is never read to so. The words
   of where the session runs cross from the asking end's node to the
-  frame.
+  frame. The log says of an ask that named no hold that it named
+  none, and of a quest kept home from a session read as here that
+  it is; of an id shaped as no quest's and of a machine beside it
+  says only that the quest isn't reached.
 - `refused_roads.rs`: what a refusal ends by where this end starts
   nothing for a worker, where the other end is too old for an ask
   and where the person's run comes over a link nothing proved. How

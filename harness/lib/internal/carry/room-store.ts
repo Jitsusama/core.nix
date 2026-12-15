@@ -51,13 +51,14 @@ const SAID_OFF = /^(false|no|off|0|)$/i;
  * can't be read, none of the remotes they name is at that address, or
  * it keeps only part of its repository, so a tree borrowing it would
  * lack what it left out and fail later in git's own words. Its
- * settings are read as a file.
+ * settings are read as a file. One whose settings, read, name no
+ * remote at that address is `ofAnother`: another repository's store.
  */
 export async function storeOf(
 	exec: Exec,
 	store: string,
 	origin: string,
-): Promise<Store | { readonly refused: string }> {
+): Promise<Store | { readonly refused: string; readonly ofAnother?: true }> {
 	const no = (why: string) => ({ refused: `${why}, ${ONLY_FROM_STORE}` });
 	const listed = await exec("git", [
 		"config",
@@ -92,9 +93,12 @@ export async function storeOf(
 			remotes.length === 0
 				? ""
 				: `, only ${remotes.map(({ name }) => name).join(" and ")}`;
-		return no(
-			`The room's store at ${store} names no remote at ${origin}${named}`,
-		);
+		return {
+			...no(
+				`The room's store at ${store} names no remote at ${origin}${named}`,
+			),
+			ofAnother: true,
+		};
 	}
 	const partial = settings.some(
 		([key, value]) =>
@@ -112,18 +116,19 @@ export async function storeOf(
 
 /**
  * The store at `store` for the bundle of a tree whose origin is
- * `origin`: the store itself where it is a store of that origin, as
- * {@link storeOf} reads it, and nothing for any other tree, or where
- * no store is named. A carry away asks the store what it holds of a
- * tree's commits (lib/core/work/carry.ts), and a store holds none of
- * another repository's. Asked of the commit each of 9,657 remote
- * branches of such a tree stood at, a store of 8,387 packs took 285
- * seconds to say so, git looking through its packs again for each
- * commit it lacked (run on git 2.56.1, 15 December 2026). What it
- * costs: one read of the store's settings file for each tree carried,
- * and a tree of a store that keeps only part of its repository, or
- * whose settings can't be read, is bundled as for a machine that
- * fetches, where an arrival refuses that store anyway.
+ * `origin`: the store itself, and nothing where no store is named or
+ * where it is another repository's, as {@link storeOf} reads it. A
+ * carry away asks the store what it holds of a tree's commits
+ * (lib/core/work/carry.ts), and a store holds none of another
+ * repository's. Asked of the commit each of 9,657 remote branches of
+ * such a tree stood at, a store of 8,387 packs took 285 seconds to
+ * say so, about 30 ms for each commit it lacked (run on git 2.56.1,
+ * 15 December 2026). A store whose settings can't be read, or that
+ * keeps only part of its repository, is named all the same: a tree
+ * that views no remote's branch leaves out only what the store's own
+ * branch holds, and told no store it would leave as its whole
+ * history. What it costs: one read of the store's settings file for
+ * each tree carried.
  */
 export async function storeHolding(
 	exec: Exec,
@@ -132,7 +137,7 @@ export async function storeHolding(
 ): Promise<string | undefined> {
 	if (store === undefined) return undefined;
 	const asked = await storeOf(exec, store, origin);
-	return "refused" in asked ? undefined : asked.at;
+	return "ofAnother" in asked ? undefined : store;
 }
 
 /**

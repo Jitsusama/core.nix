@@ -1041,29 +1041,30 @@ Scope {
     // Goes through a door: to the top's part the thing's pages stand under, then into its
     // page, as one jump. `tagged` keeps where it was pressed for Ctrl+T, which the launcher
     // does itself for Tab and Ctrl+]. Where the top serves no such part, the page opens
-    // under its row.
+    // under its row. It answers whether it went: a row served no more reaches nothing,
+    // and Ctrl+], whose way back the launcher keeps, keeps none of a press that stayed
+    // (Held.js's ofLanding), as a door from outside Agents answers (Doors.qml).
     function door(ready, key, to, tagged) {
         const row = ready.served(key);
         const page = row ? ready.thing(row, key, stepping(to)) : null;
-        if (page !== null)
-            through(page, Mycelium.partOf(row.thing), tagged);
+        return page !== null && through(page, Mycelium.partOf(row.thing), tagged);
     }
 
-    // Lands on `page`, a thing's own, under `part` of the top, as a door does.
+    // Lands on `page`, a thing's own, under `part` of the top, as a door does, and
+    // answers whether it went.
     function through(page, part, tagged) {
         const launcher = maker.launcher;
         if (!launcher)
-            return;
+            return false;
         const under = partRow(part);
-        if (under === null) {
-            launcher.enter(page);
-            return;
-        }
+        if (under === null)
+            return launcher.enter(page) !== false;
         const came = { held: launcher.held, here: launcher.placeLeft() };
         // The part offers the page before it's stepped into, as a walk from outside
         // leaves it (pageWalk), and the walk ends in the page itself (`onto`): from
         // inside Agents it then goes on from the steps he stands on, where it walked
         // from home and listed the part on its way (B3QV1X, 2026-12-15).
+        const before = { door: doors[part], walked: walked[part] };
         doors[part] = page;
         walked[part] = true;
         launcher.oneJump(() => launcher.walkTo({ onto: page, spot: "",
@@ -1071,10 +1072,28 @@ Scope {
         // Walked to from what he typed, - goes back to that in one, past the steps the
         // walk took, as it did from a session found in the old tree (VKCF3Z, 2026-10-29:
         // "← is where you came from"); a door on a page is climbed out of step by step.
+        // Only on the page's own step: a walk that stopped short stands on a step he held
+        // before it, which the way back holds too, and marked, - from it led back to
+        // itself for good. Nor is the page offered on by a part he never reached it in:
+        // the part's door stands as it did before the press.
         const stood = launcher.held;
-        if ((came.here?.typed ?? "") !== "" && stood !== came.held && stood.length > 0)
+        const reached = stood.length > 0 && stood[stood.length - 1].row === page;
+        if (!reached) {
+            for (const [kept, was] of [[doors, before.door], [walked, before.walked]]) {
+                if (was === undefined)
+                    delete kept[part];
+                else
+                    kept[part] = was;
+            }
+            // Still on the steps he pressed it from, the press stayed; moved to a step
+            // short of the page, it went, and its way back is kept as any walk's is.
+            if (stood === came.held)
+                return false;
+        } else if ((came.here?.typed ?? "") !== "" && stood !== came.held) {
             stood[stood.length - 1].came = came;
+        }
         if (tagged)
             launcher.tagsBack = launcher.tagsBack.concat([came]);
+        return true;
     }
 }

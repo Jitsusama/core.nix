@@ -825,10 +825,14 @@ QtObject {
         check("and where no step lists one, nothing is made again",
             [Held.sided(stood, row("elsewhere", "")), Held.sided([], busier)].map(String)
                 .join(" "), "null null");
-        const keyless = [{ row: row("answer", ""), rows: [{ name: "figure" }, clock] }];
-        check("nor is a row with no key handed into the place of the rows that have none",
+        const keyless = [{ row: row("answer", ""), rows: [{ name: "figure" }, clock,
+            { key: "", name: "blank" }, { key: null, name: "none" }] }];
+        check("nor is a row with no key handed into the place of the rows that have none, "
+            + "whichever way it says it has none",
             [Held.sided(keyless, { name: "other" }), Held.sided(keyless, null),
-                Held.sided(keyless, undefined)].map(String).join(" "), "null null null");
+                Held.sided(keyless, undefined), Held.sided(keyless, { key: "", name: "other" }),
+                Held.sided(keyless, { key: null, name: "other" })].map(String).join(" "),
+            "null null null null null");
 
         // Ctrl+] on a row that lands keeps a way back only where its
         // landing went somewhere: a door that reached no row of Agents

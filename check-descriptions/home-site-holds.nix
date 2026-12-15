@@ -6,8 +6,12 @@
   that stopped answering said so first and drawn silent, what each is doing and where it's set
   with its dial's points, a range by both ends, each mode but the one it's in and set points on
   the half degree inside their bounds offered by the line that sets each, a TV's power by its
-  key only while on and by its wake otherwise, each app opened and the one on screen closed, an
-  app two share named by its id, its remote keys only while it answers, each line naming the
+  key only while on and by its wake otherwise, its standby said out of reach while it doesn't
+  say it's on, each app opened and the one on screen closed, an app two share, one named as
+  another's id or as an option named by its id, its apps and remote keys only while on, a TV
+  not answering said with no reading of its own, what the watch couldn't read said until a
+  whole answer comes in a later turn, an auto thermostat's arc heading for its own end, a
+  record hostile in every word drawn as words in every control, each line naming the
   device by the word net's finder takes back to it (its name, else its address, else its id)
   and quoted as terminal-kit quotes, the dial's arc lit only while it runs, a standby light only
   in standby, a device opened in place to its controls, facts and its entry on the network, a

@@ -2650,7 +2650,9 @@ The lines are:
     answered any quest that machine holds, as its node answers it,
     but one that keeps its documents home, which stays a quest this
     end doesn't reach, as above, and so does one that machine
-    doesn't hold. A no is refused in one line, the same whether
+    doesn't hold. The log says which on that quest's line, and of
+    an ask that names no hold that it named none. A no is refused
+    in one line, the same whether
     that machine holds the quest or not: ``<here> reads a quest to
     a session of <machine>'s as it would to the same session here,
     by the fence <here>'s own book of starts wrote for its hold,

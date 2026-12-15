@@ -152,7 +152,7 @@ fn its_line_tells_a_door_whose_window_said_nothing_from_no_door_at_all() {
     assert!(said.contains(takes), "65 letters said: {said}");
 }
 
-/// Starts `portal gate` on a pseudo-terminal, in `home` and against
+/// Starts `portal GATE01` on a pseudo-terminal, in `home` and against
 /// the node at `socket`, with what it says of itself sent to the
 /// socket `journal` under its runtime folder, as Joel runs it.
 fn started(home: &Folder, socket: &Path) -> Joined {
@@ -373,9 +373,97 @@ fn a_portal_still_waiting_for_its_cell_says_at_once_that_it_is_the_one_opening_i
     let runtime = home.0.join("run");
     std::fs::create_dir(&runtime).expect("a runtime folder");
     let _portal = begun(&home, &node.socket, &["--wait"]);
-    let waited = Timed::start();
     // Its door is there before its cell is.
-    let door = loop {
+    let door = door_of_one_that_waits(&runtime);
+    // Its node holds no cell yet and none comes while it is asked,
+    // so what its callers are told is the wait's own answer.
+    told_at_once(&runtime, &door);
+}
+
+/// How long an idle host may take to ask a waiting portal's door
+/// twice and be answered: two programs begun and ended, far short
+/// of the five seconds a caller gives a window that says nothing.
+const TWO_ASKS: Duration = Duration::from_secs(1);
+
+/// Asks the `door` of a portal that waits for the gate to show the
+/// gate and then the mirror, and holds that each is told as it
+/// asks: the gate that it is opening there, the mirror let go.
+fn told_at_once(runtime: &Path, door: &str) {
+    let asked = Timed::start().short_of(portal::door::PATIENCE);
+    let (_, code, said) = asks(runtime, &["--to", door, "GATE01"], None);
+    assert_eq!(code, Some(0), "the cell it waits for: {said}");
+    let (_, code, said) = asks(runtime, &["--to", door, "MIRROR"], None);
+    assert_eq!(code, Some(69), "a cell it doesn't wait for: {said}");
+    assert!(
+        said.contains("let the ask go unheard"),
+        "a show of another cell wasn't let go: {said}"
+    );
+    assert!(
+        asked.within(TWO_ASKS),
+        "a caller was held: the two {}",
+        asked.said(TWO_ASKS)
+    );
+}
+
+// A node that took the wait's connection and said nothing held the
+// wait's one thread for as long as a node may take to say anything,
+// and a show was heard only between two such asks: its caller gave
+// up first, and his Go To opened a second window.
+#[test]
+fn a_portal_waiting_on_a_node_that_says_nothing_answers_a_show_all_the_same() {
+    let home = Folder::new();
+    let runtime = home.0.join("run");
+    std::fs::create_dir(&runtime).expect("a runtime folder");
+    let socket = home.0.join("node.sock");
+    let silent = UnixListener::bind(&socket).expect("a node to stand in");
+    // Each connection is taken and kept, and nothing is said on it.
+    std::thread::spawn(move || {
+        let kept: Vec<_> = silent.incoming().map_while(Result::ok).collect();
+        drop(kept);
+    });
+    let _portal = begun(&home, &socket, &["--wait"]);
+    let door = door_of_one_that_waits(&runtime);
+    told_at_once(&runtime, &door);
+}
+
+// A portal started to wait is a window like any other once its cell
+// is there: a show of another cell is its window's to answer, and
+// no longer let go as the wait let it.
+#[test]
+fn a_portal_that_waited_shows_the_cell_its_door_is_asked_for_once_its_own_is_there() {
+    let gate = cell("GATE01", "\u{3c0} - Gate on a Room - core.nix", "moving");
+    let mirror = cell("MIRROR", "\u{3c0} - The Mirror Builds - world", "quiet");
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "echo the held cell; cat"]});
+    let node = start(json!([gate, mirror]), session);
+    let home = Folder::new();
+    let runtime = home.0.join("run");
+    std::fs::create_dir(&runtime).expect("a runtime folder");
+    let _portal = begun(&home, &node.socket, &["--wait"]);
+    let door = door_of_one_that_waits(&runtime);
+    let asked = Timed::start();
+    // Its door is open before its wait is over, and an ask that
+    // comes first is let go: its caller asks again.
+    loop {
+        let (_, code, said) = asks(&runtime, &["--to", &door, "mirror"], None);
+        if code == Some(0) {
+            break;
+        }
+        assert!(
+            asked.within(PATIENCE),
+            "a portal that waited never showed the mirror: it {} and last said: {said}",
+            asked.said(PATIENCE)
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// The door of the one portal under `runtime`, named as its line
+/// names it, once that portal has opened it: one that waits has as
+/// it begins to.
+fn door_of_one_that_waits(runtime: &Path) -> String {
+    let waited = Timed::start();
+    loop {
         assert!(
             waited.within(PATIENCE),
             "no door of a portal that waits: it {}",
@@ -387,25 +475,7 @@ fn a_portal_still_waiting_for_its_cell_says_at_once_that_it_is_the_one_opening_i
             break door.file_name().to_string_lossy().into_owned();
         }
         std::thread::sleep(Duration::from_millis(20));
-    };
-    // Its node holds no cell yet and none comes while it is asked,
-    // so what its callers are told is the wait's own answer.
-    let asked = Timed::start();
-    let (_, code, said) = asks(&runtime, &["--to", &door, "GATE01"], None);
-    assert_eq!(code, Some(0), "the cell it waits for: {said}");
-    let (_, code, said) = asks(&runtime, &["--to", &door, "MIRROR"], None);
-    assert_eq!(code, Some(69), "a cell it doesn't wait for: {said}");
-    assert!(
-        said.contains("let the ask go unheard"),
-        "a show of another cell wasn't let go: {said}"
-    );
-    // Each was told as it asked, and neither after the five
-    // seconds a caller gives a window that says nothing.
-    assert!(
-        asked.within(portal::door::PATIENCE),
-        "a caller was held: the two {}",
-        asked.said(portal::door::PATIENCE)
-    );
+    }
 }
 
 /// A portal begun on the gate, against a node standing in that

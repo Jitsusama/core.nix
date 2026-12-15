@@ -117,6 +117,19 @@ it("a thermostat opens to its target, the humidity and each sensor, as pairs", (
   assert.deepEqual(pairs(resting)[0], ["target", "off"]);
 });
 
+it("a thermostat opens to its place on the home page, named as this page names it", () => {
+  const office = row(
+    drawn({ path: [UPSTAIRS, idOf("device", IDS.office)] }),
+    idOf("device", IDS.office),
+  );
+  assert.ok(
+    office.includes(
+      '<a href="../home/#device=office" data-way="c">its controls on the home page <kbd>c</kbd></a>',
+    ),
+    office,
+  );
+});
+
 it("a thermostat gone quiet opens to what it last read and when, ahead of the rest", () => {
   const quiet = thermostat({ answering: false, read_at: NOW - QUARTER_HOUR });
   const office = row(

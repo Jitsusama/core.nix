@@ -335,10 +335,12 @@ holding a space, as one broken across two lines does, is counted too.
   or one over ten minutes ahead of the hour, stands over every such link where its own row is
   over its room while another has room; elsewhere it stands over a link with no time known
   alone, and a machine counted past it says in its line that the stop's time isn't known,
-  or that it is stamped over ten minutes ahead, whatever other stop it passed. One ahead of
+  whatever other stop it passed, or, where every such stop's record says a time, that it is
+  stamped over ten minutes ahead. One ahead of
   the hour by ten minutes or less stands as one said at the hour. A known wrong: a machine
   just stopped, noted by a node whose clock is over ten minutes fast, is counted on what a
-  link carried before the stop until the hour passes that stamp. A row over its room where
+  link carried before the stop, for as long as that carry is within the hour and the hour is
+  over ten minutes short of the stamp: an hour at most. A row over its room where
   its realm has no room for it still says what its
   node holds on the machine, and never words the line nor unsays a stop. A machine that is
   off is no room for another, whatever its stop says of when. Each
@@ -350,7 +352,10 @@ holding a space, as one broken across two lines does, is counted too.
   while a pi host
   here resumes, whose sessions are listed as ended until each is back, nor where its hosts
   couldn't be listed; none is where a realm's sessions went unread, a session names no
-  machine, or no node names this machine in such an hour, and the line says which.
+  machine, or no node names this machine in such an hour, and the line says which. A line
+  says the first three things its machine is over, each by twelve letters at most, and
+  counts the rest; a word with no letter a name is made of, or one said twice, takes no
+  place and isn't counted.
 - Joel, 21 Nov: "I need more machines ... i need for sessions to take less resources and i need
   more things to run them on"
 - Over costs him: the machine under his hands slows while another sits with room to spare.
