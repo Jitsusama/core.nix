@@ -28,6 +28,7 @@ mod named;
 mod passed;
 mod refusals;
 mod rest;
+mod rolled;
 mod sources;
 mod taken;
 mod ties;
