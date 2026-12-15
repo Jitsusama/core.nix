@@ -6,11 +6,12 @@
  * one's history: 54 seconds in a tree that views 9,657 (run on git
  * 2.56.1, 15 December 2026). A tree cut from origin's trunk needs a
  * commit that trunk stands at or has moved past, and git says either
- * in one reading. What it costs: where the branch origin's own HEAD
- * names and another of origin's both hold the commit, and none of
- * origin's stands at it, that branch is named though the other's name
- * sorts first. A trunk outlives a branch made for one change, and the
- * machine a tree arrives on fetches the branch named.
+ * in one reading. The trunk is asked first: a view of origin's stays
+ * in a tree after origin drops its branch, as it drops the branch of
+ * every merged change, and the machine a tree arrives on fetches the
+ * branch named. What it costs: where the branch origin's own HEAD
+ * names holds the commit, it is named though another of origin's
+ * stands there or sorts first by name.
  */
 
 import type { Exec } from "../exec/index.ts";
@@ -24,18 +25,57 @@ const VIEWS = `refs/remotes/${ORIGIN}`;
 const said = (ref: string): string => ref.replace(/^refs\/remotes\//, "");
 
 /**
+ * The view of origin's that origin's own HEAD names in the tree at
+ * `treePath`, where that view stands. What works in a tree may write
+ * the file that word is kept in, so it is taken only where git reads
+ * it as the whole name of a ref the tree holds.
+ */
+async function trunkOf(
+	exec: Exec,
+	treePath: string,
+): Promise<string | undefined> {
+	const named = await ask(exec, treePath, [
+		"symbolic-ref",
+		"-q",
+		`${VIEWS}/HEAD`,
+	]);
+	if (named === undefined || !named.startsWith(`${VIEWS}/`)) return undefined;
+	const stands = await exec("git", [
+		"-C",
+		treePath,
+		"show-ref",
+		"--verify",
+		"--quiet",
+		named,
+	]);
+	return stands.code === 0 ? named : undefined;
+}
+
+/**
  * The branch of origin's that the need at `commit` is named by in the
- * tree at `treePath`, read with no walk of every branch: the first by
- * name of origin's that stands at the commit, or else the branch
- * origin's own HEAD names where that holds it. Nothing where neither
+ * tree at `treePath`, read with no walk of every branch: the branch
+ * origin's own HEAD names where that holds the commit, or else the
+ * first by name of origin's that stands at it. Nothing where neither
  * does or git can't say, and the tree's every remote branch is then
- * asked, as before.
+ * asked.
  */
 export async function namedUnwalked(
 	exec: Exec,
 	treePath: string,
 	commit: string,
 ): Promise<string | undefined> {
+	const trunk = await trunkOf(exec, treePath);
+	if (trunk !== undefined) {
+		const holds = await exec("git", [
+			"-C",
+			treePath,
+			"merge-base",
+			"--is-ancestor",
+			commit,
+			trunk,
+		]);
+		if (holds.code === 0) return said(trunk);
+	}
 	const standing = (
 		(await ask(exec, treePath, [
 			"for-each-ref",
@@ -47,20 +87,5 @@ export async function namedUnwalked(
 	)
 		.split("\n")
 		.find((ref) => ref !== "" && !ref.endsWith("/HEAD"));
-	if (standing !== undefined) return said(standing);
-	const trunk = await ask(exec, treePath, [
-		"symbolic-ref",
-		"-q",
-		`${VIEWS}/HEAD`,
-	]);
-	if (trunk === undefined || !trunk.startsWith(`${VIEWS}/`)) return undefined;
-	const holds = await exec("git", [
-		"-C",
-		treePath,
-		"merge-base",
-		"--is-ancestor",
-		commit,
-		trunk,
-	]);
-	return holds.code === 0 ? said(trunk) : undefined;
+	return standing === undefined ? undefined : said(standing);
 }

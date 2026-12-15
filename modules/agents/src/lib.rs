@@ -63,6 +63,7 @@
 //! - `tally`: how many cells of a list stand each way, and how it's said.
 //! - `cell_row`: a cell's row, the same in every place that shows one.
 //! - `cell_spend`: what spend-watch says one cell spent, for its page and its row.
+//! - `started_by`: who started a cell, as the node reads it, for its page.
 //! - `cells_place`: the place Cells, three groups of cells then counts.
 //! - `lens`: one list of cells for a holder, twelve rows then a fold.
 //! - `mycelium`: the top of Agents, eight rows, and Home's row for it.
@@ -71,6 +72,7 @@
 //! - `asks`: the places' own asks: a star, a going to, a search.
 //! - `named`: the ask whether a name is a network's, and its place.
 //! - `carried_place`: the place Carried, every carry the node keeps.
+//! - `starts_refused`: why Let Them Start wasn't done, in words for the foot.
 //! - `typed`: whom Joel wrote to, from the harness's record of his lines.
 //! - `contract`: the seam with the shell, as the cases hold it.
 //! - `scale`: the places held to their rows at thousands of cells.
@@ -178,7 +180,9 @@ pub mod spend_beat;
 pub mod spoken;
 pub mod sprout;
 pub mod standing;
+pub mod started_by;
 pub mod starts;
+pub mod starts_refused;
 pub mod starts_stopped;
 pub mod survey;
 pub mod surveyed;

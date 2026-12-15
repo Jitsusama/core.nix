@@ -8,8 +8,9 @@ The tests of a hold that named its next program, past those in
   stood, what that hold's session said was typed and whether it
   said the person is behind it, as the book's line keeps them of a
   sprout counted here and of its maker's relay; no hash of a seed
-  of a start that handed its session none; and none of them
-  once the hold named another program.
+  of a start that handed its session none; none of them once the
+  hold named another program; and nothing of who asked a relay
+  taken as an agent's, though its line keeps which session did.
 - `hosted.rs`: a pi host asking who is joined to a conversation
   it holds, by naming it where a session asks who started its hold.
   The host proved to hold it is answered how many joins of it

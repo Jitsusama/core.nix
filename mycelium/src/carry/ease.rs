@@ -41,9 +41,7 @@ use std::collections::{BTreeSet, VecDeque};
 use jiff::{SignedDuration, Timestamp};
 use serde::Serialize;
 
-use super::ground;
-use super::refusal::one_line;
-use super::{Arose, START_UNSENT, Step, step_said};
+use super::{Arose, START_UNSENT, Step, ground, refusal::one_line, step_said};
 use crate::balance::{Flag, HELD_FROM, Reading, WINDOW};
 use crate::declared::{Declared, Kind};
 use crate::facts::Machine;
@@ -51,6 +49,8 @@ use crate::guarded::Guarded;
 use crate::placement::{self, Loads, Need, Placement, Work};
 use crate::record::{Session, State};
 use crate::room::Limit;
+
+pub(super) mod empties;
 
 /// How long the readings must say a machine is over by its own pressure
 /// before it eases itself, through lone readings saying otherwise

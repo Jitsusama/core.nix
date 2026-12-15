@@ -143,7 +143,8 @@ const NOT_ONE: &str = "a show names the cell to show by its address, of at most 
 /// the window that was asked and didn't end, where one was. It holds a
 /// place of `waiting` while a window is asked, and tells `over` of each
 /// window that took the show and ended, by its process and how its end
-/// was read.
+/// was read, and `unasked` of one that hung up on it and couldn't be
+/// asked whether it runs, by its process and why.
 #[must_use]
 pub fn shown(
     sockets: &Path,
@@ -152,16 +153,15 @@ pub fn shown(
     waits: Duration,
     waiting: &Waiting,
     over: &dyn Fn(u32, Ended),
+    unasked: &dyn Fn(u32, &io::Error),
 ) -> (Value, Option<u32>) {
     let its = |stream: &UnixStream, process: u32| socket::other_end(stream) == Some(process);
-    passing(
-        sockets,
-        windows,
-        asked,
-        waits,
-        waiting,
-        &Reads { its: &its, over },
-    )
+    let reads = Reads {
+        its: &its,
+        over,
+        unasked,
+    };
+    passing(sockets, windows, asked, waits, waiting, &reads)
 }
 
 /// What a show reads of the windows it tries.
@@ -171,6 +171,9 @@ struct Reads<'a> {
     its: &'a dyn Fn(&UnixStream, u32) -> bool,
     /// What is told of a window that took the show and ended.
     over: &'a dyn Fn(u32, Ended),
+    /// What is told of a window that hung up on the show and couldn't
+    /// be asked a hello, for a reason that is none of its socket's.
+    unasked: &'a dyn Fn(u32, &io::Error),
 }
 
 /// Answers a show as [`shown`] does, a window's socket taken as that
@@ -234,7 +237,10 @@ fn passing(
                 (reads.over)(process, *how);
                 continue;
             }
-            Passed::HungUp => {
+            Passed::HungUp(unasked) => {
+                if let Some(why) = unasked {
+                    (reads.unasked)(process, why);
+                }
                 let message = format!(
                     "{key} took the show of {cell} and hung up with no answer, so the cell \
                      may yet come up in it: list the kind \"window\" to read what it shows, \
@@ -309,8 +315,9 @@ enum Passed {
     /// this way.
     Ended(Ended),
     /// It took the ask and hung up with no answer, and nothing says
-    /// it has ended.
-    HungUp,
+    /// it has ended; with why, where it couldn't be asked whether it
+    /// has.
+    HungUp(Option<io::Error>),
     /// It took the ask and said nothing that answers it in time.
     Silent,
     /// It took the connection and not the ask, in time.
@@ -355,7 +362,11 @@ fn passed(
         let line = match socket::line(&mut lines, Some(by)) {
             Line::Said(line) => line,
             Line::Ended => {
-                return ended(socket, process, by, its).map_or(Passed::HungUp, Passed::Ended);
+                return match ended(socket, process, by, its) {
+                    Ok(Some(how)) => Passed::Ended(how),
+                    Ok(None) => Passed::HungUp(None),
+                    Err(why) => Passed::HungUp(Some(why)),
+                };
             }
             Line::Silent => return Passed::Silent,
             // What is no answer is passed over for one: its window took
@@ -395,14 +406,20 @@ pub enum Ended {
 /// a name gone, another process at it, or the hello hung up on. One not
 /// heard from in time is taken to run on, and so is one the hello
 /// couldn't be asked of for a reason of the daemon's own, as where it
-/// can make no socket: what may yet show the cell is asked of no second
-/// window.
+/// can make no socket, which is the error answered: what may yet show
+/// the cell is asked of no second window.
+///
+/// Two readings here go past what a socket says. A name is laid and
+/// taken by any program of the account, so one gone is its window's end
+/// only as far as nothing else took it. And the hello's answer is read
+/// as hung up on where reading it fails in any way that is no wait run
+/// out (socket.rs), which on a connection made is the other end going.
 fn ended(
     socket: &Path,
     process: u32,
     by: Instant,
     its: &dyn Fn(&UnixStream, u32) -> bool,
-) -> Option<Ended> {
+) -> io::Result<Option<Ended>> {
     let refused = |why: &io::Error| {
         matches!(
             why.kind(),
@@ -417,16 +434,22 @@ fn ended(
     };
     let stream = match socket::reached(socket, by.saturating_duration_since(Instant::now())) {
         Ok(stream) => stream,
-        Err(why) => return refused(&why).then_some(Ended::Refused),
+        Err(why) if refused(&why) => return Ok(Some(Ended::Refused)),
+        Err(why) if ran_out(&why) => return Ok(None),
+        Err(why) => return Err(why),
     };
     if !its(&stream, process) {
-        return Some(Ended::Anothers);
+        return Ok(Some(Ended::Anothers));
     }
     let hello = json!({"id": 1, "ask": "hello"});
-    if let Err(why) = socket::sent(&stream, format!("{hello}\n").as_bytes(), by) {
-        return hung_up(&why).then_some(Ended::HungUp);
+    match socket::sent(&stream, format!("{hello}\n").as_bytes(), by) {
+        Ok(()) => {}
+        Err(why) if hung_up(&why) => return Ok(Some(Ended::HungUp)),
+        Err(why) if ran_out(&why) => return Ok(None),
+        Err(why) => return Err(why),
     }
-    (socket::line(&mut BufReader::new(&stream), Some(by)) == Line::Ended).then_some(Ended::HungUp)
+    let answer = socket::line(&mut BufReader::new(&stream), Some(by));
+    Ok((answer == Line::Ended).then_some(Ended::HungUp))
 }
 
 /// A refusal in the interface's shape, with no id yet.

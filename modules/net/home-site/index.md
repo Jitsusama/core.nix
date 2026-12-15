@@ -42,8 +42,9 @@ copy and run.
 | TV         | Apps    | `home devices NAME apps open APP`, or `close` the one on screen |
 | TV         | Remote  | `home devices NAME press volume-up`, and the rest   |
 
-A TV's apps and keys are offered only while it answers, and its power key
-only while it says it's on, since the key turns it either way.
+A TV's apps and keys are offered only while it says it's on, since net
+refuses them in standby, and so is its power key, since the key turns it
+either way. A value no line is sure to reach says so in its line's place.
 
 ## Keys
 
