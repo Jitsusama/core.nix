@@ -17,7 +17,7 @@ import { pointed, pressed } from "../../local-sites/kit/pressed.ts";
 import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { said, tell } from "../../local-sites/kit/status.ts";
 import { minus, Walk } from "../../local-sites/kit/walk.ts";
-import { outline, UNTOLD } from "./draw.ts";
+import { outline, UNTOLD, unlinedSaid } from "./draw.ts";
 import { Away, Heard } from "./heard.ts";
 import { type House, houseOf } from "./model.ts";
 import { agesAgain, element, write } from "./page.ts";
@@ -204,16 +204,6 @@ function press(id: string): void {
   } else {
     walk.toggle(id);
   }
-}
-
-/** What a press on a value with no line says, by why it has none. */
-function unlinedSaid(classes: DOMTokenList): string {
-  if (classes.contains("unnamed")) {
-    return "Net can't name that app in a line, as its id isn't one net takes.";
-  }
-  return classes.contains("chosen")
-    ? "It stands there already."
-    : "No line is sure to reach that now.";
 }
 
 /**
