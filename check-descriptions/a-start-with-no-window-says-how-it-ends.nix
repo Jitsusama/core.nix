@@ -9,10 +9,22 @@
   late, one with nothing begun for it and one found running by then each in words of its own,
   the last said up and shown by no hand of the shell's; a press that asks to hear
   its end is told it once, by one word, for one raised, left where it is, opened without the
-  focus or with it; a key is since a press only past the letting go of the press's own; the same
+  focus or with it; a key is since a press only past the letting go of the press's own, and a
+  stretch of use the press was made in only once it has outlasted the press by a second and a
+  half; nothing ever heard of his keys is read as keys in use from before the press, so one
+  shown at its press is raised and one that comes later opens without the focus, said; a
+  raise's line says the word of his keys it went by; one that says a start's id and was
+  running before the press is not shown as the session it began, said once, and stays due for
+  its own, which is shown though its start reads as a moment before the press; nor is one
+  begun since the press that is held elsewhere than its start answered, though one a host
+  runs, or one listed in no hold at all, is taken by when it began alone, said; the same
   start, or the same words in the same folder, pressed while the first is due begins nothing
   and says so, a second press at once included, and begins another once the first is due no
-  more or was said not shown yet; one that runs inside a start's time tells the foot nothing; a
+  more; pressed once the first was said not shown yet it begins nothing while a hold still
+  runs the first, while what is held is listed to no answer, or while that listing is still
+  out, and another once none does, the first then let go in the journal alone and
+  shown by no hand of the shell's; one that runs inside a start's time tells the foot
+  nothing; a
   start to orchestrate a quest is another than one on it; where the machine's pi is
   found not to run, or the folder is gone, a window of its own opens as it did and nothing is
   held for it; the journal's line of each such end is one the shell itself wrote, read to its

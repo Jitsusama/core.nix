@@ -83,6 +83,14 @@ function touched(before, inUse, now) {
         : { inUse, came: before.came, went: now - STILL_AFTER };
 }
 
+// Whether nothing was ever told of his keys: `touch` as it stands until
+// the monitor's first word of them. Not his keys still: read as still,
+// a shell whose word of them never came raised every session over
+// what he typed in, with every check passing (a council, 2026-12-15).
+function unheard(touch) {
+    return touch.came === 0 && touch.went === 0;
+}
+
 // Whether a key or the pointer of his came since `at`, a press of his,
 // as far as `touch` tells at `now`, in whatever window: an ostiole's
 // list says nothing of a browser or an editor he types on in, and the
@@ -91,11 +99,29 @@ function touched(before, inUse, now) {
 // use, one came inside the monitor's wait before now, and where that
 // reaches back to the press it may be the press's own, so it counts
 // only once the stretch began after the press or has outlasted it: a
-// session shown within a moment of its press is raised, and one who
-// types on is caught from then.
+// session shown within a second and a half of a press made mid-stretch
+// is raised (the monitor's second and the letting go), and one who
+// types on is caught from then. Nothing heard of them is read as in
+// use from before the press, the most that may be so: a session shown
+// at once is raised all the same, as his Go To must be, and one that
+// comes later is not.
 function touchedSince(touch, at, now) {
-    const last = touch.inUse ? Math.max(touch.came, now - STILL_AFTER) : touch.went;
+    const last = touch.inUse || unheard(touch)
+        ? Math.max(touch.came, now - STILL_AFTER) : touch.went;
     return last > at + PRESS_LETS_GO;
+}
+
+// What `touch` told of his keys at `now`, beside a press at `at`, as
+// the journal says it of a session raised: the word a raise went by,
+// so one that lands over him tells a rule that read them wrong from
+// word of them that never came (a council, 2026-12-15).
+function touchSaid(touch, at, now) {
+    if (unheard(touch)) {
+        return `nothing heard of his keys, ${now - at} ms after the press`;
+    }
+    const since = touch.inUse ? touch.came : touch.went;
+    return `his keys ${touch.inUse ? "in use" : "still"} since ${Math.abs(since - at)} ms `
+        + `${since > at ? "after" : "before"} the press`;
 }
 
 // What an answer of the one address holds in a list's place: "" for one

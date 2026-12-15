@@ -46,6 +46,15 @@ function held(machine, id, address) {
     return record(machine, id, { held: id, presence: { session: id, addresses: [address] } });
 }
 
+// What the node answers a start it took: the hold it began, named here
+// by the session the start's words name, as a session held here says its
+// own (held), so one begun is found sitting in the hold its start
+// answered.
+function startTook(command) {
+    const at = command.findIndex(word => word === "--session-id" || word === "--session");
+    return JSON.stringify({ Ok: { Started: { held: at < 0 ? "h-start" : command[at + 1] } } });
+}
+
 // One its holder keeps parked here, as it went to sleep.
 function napping(machine, id, address) {
     return record(machine, id, { held: id, state: "ended", standing: "parked",
@@ -54,8 +63,11 @@ function napping(machine, id, address) {
 
 // The desk as niri and the windows daemon tell of it, laid on the shell's
 // `sessions` and on niri's stand-in `niri`: each window a terminal's one,
-// given as [id, pid, order], `order` greater the later he used it.
+// given as [id, pid, order], `order` greater the later he used it. His
+// keys are laid as heard of and long still, since nothing heard of them
+// is raised over nothing.
 function desk(sessions, niri, given) {
+    sessions.keysTouch = { inUse: false, came: 1, went: 2 };
     const kept = Object.create(null);
     const listed = Object.create(null);
     for (const [id, pid, order] of given) {

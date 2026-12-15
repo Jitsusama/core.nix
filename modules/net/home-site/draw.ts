@@ -63,23 +63,27 @@ function code(words: string): string {
   return `<code class="code" translate="no">${escaped(words)}</code>`;
 }
 
-/** What a value with no line says instead: where the device stands, or that none reaches it. */
+/**
+ * What a value with no line says instead: that net can't name it, where the device stands, or
+ * that none reaches it from what the device said.
+ */
+const UNNAMED = "net can't name it in a line";
 const STANDS = "where it stands";
 const UNREACHED = "no line is sure to reach it now";
 
 /**
  * A value a control may take: where it stands marked, and the line that sets it shown whole,
- * or, where it has none, whether that is because it stands there or because no line is sure to
- * reach it from what the device said.
+ * or, where it has none, whether that is because net can't name it, because it stands there
+ * or because no line is sure to reach it from what the device said.
  */
 function valueNode(value: Value, shown: Shown): string {
-  const unlined = value.chosen ? STANDS : UNREACHED;
+  const unlined = value.unnamed ? UNNAMED : value.chosen ? STANDS : UNREACHED;
   const says = value.line === undefined ? unlined : code(value.line);
   return node(
     {
       id: value.id,
       level: 3,
-      classes: `value${value.chosen ? " chosen" : ""}`,
+      classes: `value${value.chosen ? " chosen" : ""}${value.unnamed ? " unnamed" : ""}`,
       cells: `<span class="g">${value.chosen ? CHOSEN : ""}</span><span class="what">${named(value.name)}</span><span class="says">${says}</span>`,
       ...(value.line === undefined ? {} : { line: value.line }),
     },
@@ -147,7 +151,7 @@ function readFact(place: Place): Fact | undefined {
  * What a device says under its controls. How many apps a TV has, its Apps control says, and a
  * TV not answering offers none to count, so no fact says it again. A game console on says its
  * model and address; one away, when it was last on, in the kit's own age words, or nothing
- * where it was never seen on, and no address, as it holds none while it's away.
+ * where it was never seen on, and neither model nor address, whatever its place holds.
  */
 function placeFacts(place: Place, now: number): string {
   const { is } = place;
@@ -187,25 +191,28 @@ function drawingOf(place: Place, said: PlaceSaid): string {
 
 /**
  * A device in the house: its drawing, name, what it's doing and when it was read. A console
- * away has no entry on the network to lead to, so it offers no way there.
+ * away has no entry on the network to lead to, so it offers no way there, and one never seen
+ * on holds nothing at all, so its row says nothing of opening.
  */
 function placeNode(place: Place, drawing: Drawing): string {
   const said = placeSaid(place);
   const drawn = drawingOf(place, said);
   const away = place.is.kind === "console" && !place.is.on;
+  const empty = away && place.is.kind === "console" && place.is.lastOn === undefined;
   const when = said.readAt === undefined ? "" : age(said.readAt, drawing.now);
+  const inside = (): string =>
+    controlsOf(drawing.house, place)
+      .map((each) => controlNode(each, drawing.shown))
+      .join("") +
+    placeFacts(place, drawing.now) +
+    (away ? "" : ways(drawing.house, place));
   return node(
     {
       id: place.id,
       level: 1,
       classes: `place ${place.is.kind} ${said.doing}`,
       cells: `<span class="sap">${drawn}</span><span class="name">${named(place.name)}</span><span class="says">${escaped(said.says)}</span><span class="when">${when}</span>`,
-      inside: () =>
-        controlsOf(drawing.house, place)
-          .map((each) => controlNode(each, drawing.shown))
-          .join("") +
-        placeFacts(place, drawing.now) +
-        (away ? "" : ways(drawing.house, place)),
+      ...(empty ? {} : { inside }),
     },
     drawing.shown,
   );

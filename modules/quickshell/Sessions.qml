@@ -347,13 +347,17 @@ Singleton {
     // the same start while one is due begins nothing, said, since with
     // no window to tell him the first took, a second Return began a
     // second session beside it. Once the first is said not shown yet it
-    // has had a start's time, and a press then begins another: a pi
+    // has had a start's time, and a press then may begin another: a pi
     // that died unseen left every press of that start refused for five
-    // minutes (a council, 2026-12-15). The first stays due, and is
-    // shown too should it come. Where the machine's pi can't be run, or
-    // the folder is gone, nothing begun with no window would ever show,
-    // so it opens its window as it did (`windowed`), the journal saying
-    // why.
+    // minutes (a council, 2026-12-15). But a pi slow to load is not
+    // one that died, and begun again at every such press it ended as
+    // two sessions on the one quest, so what is held here is listed
+    // first: while a hold still runs the first, nothing is begun, said;
+    // with none, another is, and the first is let go (passedOver). A
+    // listing with no answer tells neither, so nothing is begun. Where
+    // the machine's pi can't be run, or the folder is gone, nothing
+    // begun with no window would ever show, so it opens its window as
+    // it did (`windowed`), the journal saying why.
     function begunHeld(one, press, told, windowed) {
         if (root.piRuns === false) {
             console.warn(`sessions: opened a window of its own for ${press.act}: the machine's `
@@ -362,35 +366,84 @@ Singleton {
             return;
         }
         const first = root.startsDue[press.key];
-        if (first !== undefined && root.rowsDue[first.id]?.unseen !== true) {
+        const begins = { one, told, windowed };
+        if (first === undefined) {
+            root.begunFresh(begins, press, "");
+            return;
+        }
+        if (root.rowsDue[first.id]?.unseen !== true || first.looked === true) {
             console.info(`sessions: began none for ${press.act}: the same was begun a moment `
                 + "ago and isn't shown yet");
             root.unhosted(press.said, "heldAlready");
             return;
         }
-        if (first !== undefined)
-            console.info(`sessions: begins another for ${press.act}: the one begun before `
-                + "was said not shown yet");
+        // Marked in place, as a press is (pressBegan): a press that
+        // comes while what is held is listed begins nothing either.
+        first.looked = true;
+        root.nodeAsked(SessionStarts.holdsAsked(realm), listed => {
+            first.looked = false;
+            const holding = SessionStarts.holdResuming(listed, first.id, root.seatedHere());
+            if (listed !== null && !root.holdResumes(holding)) {
+                root.begunFresh(begins, press, first.id);
+                return;
+            }
+            console.info(`sessions: began none for ${press.act}: the one begun before `
+                + (listed === null ? "may be held still, what is held here listed to no answer"
+                    : `is held still, as ${root.holdSaid(holding)}, its pi yet to say it runs`)
+                + `: ${Viewers.idSaid(first.id, wordsShown)}`);
+            root.unhosted(press.said, "heldAlready");
+        });
+    }
+    // Begins what `begins` says (begunHeld's `one`, `told` and
+    // `windowed`) under an id minted here, its folder looked for first.
+    // `passed` is the id of one begun before by the same start that
+    // nothing holds any more, "" where there is none: it is let go once
+    // this one's folder is found, so a start whose folder went since
+    // lets nothing go.
+    function begunFresh(begins, press, passed) {
         const id = Places.freshId(Date.now(), Math.random);
         root.startsDue = Places.byName(root.startsDue, { [press.key]: { id, begun: false } });
-        root.lookFor([one.cwd], there => {
+        root.lookFor([begins.one.cwd], there => {
             if (!there[0]) {
                 root.startsDue = Reopening.without(root.startsDue, [press.key]);
                 console.warn(`sessions: opened a window of its own for ${press.act}: its `
                     + "folder is gone, so one begun with no window would never show");
-                windowed();
+                begins.windowed();
                 return;
             }
+            if (passed !== "")
+                root.passedOver(passed, press);
             root.startsDue = Places.byName(root.startsDue, { [press.key]: { id, begun: true } });
-            root.rowReopened(Object.assign({ id, fresh: true }, one), press, told);
+            root.rowReopened(Object.assign({ id, fresh: true }, begins.one), press, begins.told);
             root.unhosted(press.said, "heldBegun");
         });
+    }
+    // Lets go of the start `id`, which nothing holds any more, as
+    // another is begun in its place by `press`: left due, the foot said
+    // at five minutes that it never came up, under the name of the one
+    // that did (a council, 2026-12-15). Said to the journal alone,
+    // since the foot's line for this press is the one begun.
+    function passedOver(id, press) {
+        root.rowsDue = Reopening.without(root.rowsDue, [id]);
+        console.info(`sessions: began another for ${press.act}, the one begun before being `
+            + `held no more, and let that one go: ${Viewers.idSaid(id, wordsShown)}`);
+    }
+    // Keeps on a start's press the hold its node answered the start
+    // with, so one that says the start's id is taken for it only where
+    // it sits in that hold (pressBegan). Marked in place, as a press's
+    // other marks are. A start its node began none of, begun by a
+    // holder of the shell's own, keeps none.
+    function startHeld(id, hold) {
+        const press = root.rowsDue[id];
+        if (hold !== "" && press?.said !== undefined)
+            press.hold = hold;
     }
     // Each start begun with no window that is due an ostiole still, by
     // what it starts (pressSaid's key), to the id minted for it and
     // whether it was begun yet, its folder looked for first: a press of
-    // the same while it stands begins nothing (begunHeld). It goes as its
-    // session is due no more, shown or let go (startsLooked).
+    // the same while it stands begins nothing (begunHeld), nor does one
+    // that comes while what is held is listed for it (`looked`). It goes
+    // as its session is due no more, shown or let go (startsLooked).
     property var startsDue: Places.byName()
     // A press of his that starts a session afresh, as pressOf reads it,
     // with what it starts (`key`: its quest, else its words and folder)
@@ -1082,6 +1135,7 @@ Singleton {
         const how = one.fresh === true ? "started unsaved" : "resumed";
         if (said.began !== undefined) {
             opens.racing = false;
+            root.startHeld(one.id, said.began);
             Report.say(`${how} session ${one.id}${opens.window ? "" : " without a window"}`);
             if (said.began === "")
                 root.listedAgain(one, opens, relistTries);
@@ -5192,6 +5246,9 @@ Singleton {
     // whenever it came, a session his press began an hour ago would
     // bring a window up by the shell's own hand. Looked at as the node
     // tells of a session moving, and by a clock for one that never does.
+    // One that says a start's id is taken for the session it began only
+    // where its pi began since the press and it sits in the hold the
+    // start answered (pressBegan).
     function rowsShown() {
         const due = root.rowsDue;
         const ids = Object.keys(due);
@@ -5201,14 +5258,15 @@ Singleton {
         const found = ids.map(id => Places.foundHere(id, root.running, [], listed));
         const late = ids.filter(id => !Reopening.begunLately({ [id]: due[id].at }, id,
             Date.now()));
-        const runs = ids.filter((id, nth) => !late.includes(id) && found[nth].as === "running"
-            && PiSource.capitals(found[nth].session.address) !== "");
+        const said = (id, nth) => found[nth].as === "running"
+            && PiSource.capitals(found[nth].session.address) !== ""
+            && root.pressBegan(id, due[id], found[nth].session);
+        const runs = ids.filter((id, nth) => !late.includes(id) && said(id, nth));
         if (runs.length + late.length === 0)
             return;
         root.rowsDue = Reopening.without(due, runs.concat(late));
         for (const id of late) {
-            const one = found[ids.indexOf(id)];
-            const up = one.as === "running" && PiSource.capitals(one.session.address) !== "";
+            const up = said(id, ids.indexOf(id));
             root.rowsUnshown(id, due[id], up ? "its pi said it runs too late to show it unasked"
                 : "its pi didn't say it runs in time", up ? "up" : "late");
         }
@@ -5219,6 +5277,60 @@ Singleton {
                 root.unhosted(due[id].said, "heldCame");
             root.rowShown(found[ids.indexOf(id)].session, due[id]);
         }
+    }
+    // How far before it was a process's start may read: the node counts
+    // it from the second the machine booted, said whole, so a pi begun
+    // at a press can read as begun up to a second before it.
+    readonly property int startReadWithin: 2000
+    // Whether `session`, which says it is the one `press` began as `id`,
+    // may be: a start's id is minted at the press, so nothing that ran
+    // before it is the session it began, whatever id it says, and shown
+    // as that, anything that learnt the id was raised as his start (a
+    // council, 2026-12-15). Read off its presence's own word of when its
+    // pi began (Reopening.startedSince), with the slack a process's
+    // start is read by; one that names no start is taken as before.
+    // On his own machine that word is the presence's own, which any
+    // program of his writes, so where the start's node answered which
+    // hold it began (startHeld), the session must be said to sit in
+    // that hold too, which is the node's word (KP0L6A, 2026-12-15).
+    // One a host of pi's runs is never said held, its process being
+    // the host's, and one whose pi is a child of what its hold runs is
+    // listed in no hold for good, which program a machine names as its
+    // pi being the machine's word: each is taken by when its pi began
+    // alone, said, so none stays unshown. Only one listed in another
+    // hold is refused.
+    // Asked only of a start: a row's Reopen and a reopening carry the
+    // session's own id, and one living under it is the one to show. One
+    // not taken stays due, each why said to the journal once.
+    function pressBegan(id, press, session) {
+        if (press.said === undefined)
+            return true;
+        const since = !Reopening.startedSince(session.presence, 0)
+            || Reopening.startedSince(session.presence, press.at - root.startReadWithin);
+        const hosted = Boolean(session.presence?.hosted);
+        const loose = press.hold !== undefined && (hosted || typeof session.held !== "string");
+        // Each marked in place: the press stands as it is, and a mark
+        // laid by a new map would look at those due again from here.
+        if (since && loose && press.loose !== true) {
+            press.loose = true;
+            console.info(`sessions: one that says it is the session ${press.act} began is `
+                + (hosted ? "run by a host, which sits in no hold of its own"
+                    : "listed in no hold, as one whose pi is a child of what its hold runs is")
+                + `, so it is taken by when its pi began alone: ${Viewers.idSaid(id, wordsShown)}`);
+        }
+        if (since && (press.hold === undefined || loose || session.held === press.hold))
+            return true;
+        const why = since ? "unheld" : "before";
+        if (press[why] !== true) {
+            press[why] = true;
+            console.warn(`sessions: one that says it is the session ${press.act} began `
+                + (since ? "is held elsewhere than its start answered"
+                    : "was running before the press")
+                + `, so it is not shown as that: ${Viewers.idSaid(id, wordsShown)}`
+                + (since ? `, held as ${Viewers.wordsSaid(session.held, wordsShown)}`
+                    + ` where its start answered ${press.hold}` : ""));
+        }
+        return false;
     }
     // Shows `session`, which a row's Reopen or another press of his
     // (`press`, as pressOf read it) began with no window: in the ostiole
@@ -5232,7 +5344,8 @@ Singleton {
     // want anything stopping his typing (Joel, 2026-12-14): where his
     // keys moved since the press, where a key or the pointer of his
     // came since it in whatever window (Ostioles.touchedSince, which a
-    // window that is no ostiole tells of too), or where the list says
+    // window that is no ostiole tells of too, and which reads nothing
+    // ever heard of them as in use from before it), or where the list says
     // an ostiole was typed in or begun since (Ostioles.usedSince), read
     // again at each end, so one that began while an ask was out counts.
     // The list is read first all the same: one on the cell already is
@@ -5249,14 +5362,17 @@ Singleton {
     // once to the press where it asks to hear it (`ended`, a function
     // given one word: "raised", "left" for one left where it is,
     // "behind" for one opened without the focus, "own" for one opened
-    // with it, and "refused" where none could be).
+    // with it or asked for before and coming still, and "refused" where
+    // none could be). It is told only of a session that came to be
+    // shown: one let go while due (rowsUnshown) tells the foot alone.
     function rowShown(session, press) {
         const address = PiSource.capitals(session.address);
         const act = press.act;
         let used = "";
         const away = () => root.keysWent(press.from) ? "the focus moved since the press"
-            : Ostioles.touchedSince(root.keysTouch, press.at, Date.now())
-                ? "his keys or pointer were used since the press" : used;
+            : !Ostioles.touchedSince(root.keysTouch, press.at, Date.now()) ? used
+            : Ostioles.unheard(root.keysTouch) ? "nothing was heard of his keys yet"
+            : "his keys or pointer were used since the press";
         // Each road below comes to one end, told to the press, and to
         // the foot where it was shown and nothing raised.
         const end = word => {
@@ -5331,7 +5447,8 @@ Singleton {
                     return;
                 }
                 Niri.act({ FocusWindow: { id: one.window } });
-                root.rowSaid(`${did} and raised it`, "", act);
+                root.rowSaid(`${did} and raised it`,
+                    Ostioles.touchSaid(root.keysTouch, press.at, Date.now()), act);
                 end("raised");
             });
         });

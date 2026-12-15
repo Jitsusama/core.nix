@@ -248,8 +248,9 @@ describe("a real-model answer, as it comes back", () => {
 
 	// Each row is a way a gateway says a key back; the last three are
 	// what the scrub leaves, so its reach is held from both sides. The
-	// three before those are keys whose own characters spell an
-	// escape: each is read whole only where a character may be read
+	// rows before those, from the percent on, are keys whose own
+	// characters spell an escape, and the places a row may begin and
+	// end: each is read whole only where a character may be read
 	// either way, as it stands or as its escape spells it.
 	it.each([
 		[
@@ -305,6 +306,38 @@ describe("a real-model answer, as it comes back", () => {
 			'ab%41cd"ef',
 			'{"error":"no key ab%41cd\\"ef"}',
 			`{"error":"no key ${KEY_SAID_BACK}"}`,
+		],
+		// The walk stands at two places after the percent, and each of
+		// these two needs the other one.
+		[
+			"a percent's own code after it, as it stands",
+			"a%25bcdefg",
+			"key a%25bcdefg.",
+			`key ${KEY_SAID_BACK}.`,
+		],
+		[
+			"a percent's own code after it, the percent spelt by it",
+			"a%25bcdefg",
+			"key a%2525bcdefg.",
+			`key ${KEY_SAID_BACK}.`,
+		],
+		[
+			"its first character behind a backslash, none of which is left",
+			"/osprey-tern",
+			"key \\/osprey-tern.",
+			`key ${KEY_SAID_BACK}.`,
+		],
+		[
+			"its last character an escaped backslash, both halves taken",
+			"osprey-tern\\",
+			"key osprey-tern\\\\ refused",
+			`key ${KEY_SAID_BACK} refused`,
+		],
+		[
+			"an escaped backslash just before it, which stays a pair",
+			"(osprey-tern",
+			'{"error":"no key \\\\(osprey-tern"}',
+			`{"error":"no key \\\\${KEY_SAID_BACK}"}`,
 		],
 		[
 			"seven of its characters, which are left",
@@ -606,8 +639,13 @@ describe("a real-model answer, as it comes back", () => {
 			answer.text(),
 			"pi's side ends as the upstream's did, so no half answer reads as a whole one",
 		).rejects.toThrow();
+		// The failure's own words follow, which tell a hang-up from a stall.
 		expect(side.refusals).toEqual([
-			{ tag: "c0-t1", status: 200, said: ANSWER_CUT_OFF },
+			{
+				tag: "c0-t1",
+				status: 200,
+				said: `${ANSWER_CUT_OFF} Its stream ended saying: terminated: other side closed`,
+			},
 		]);
 	});
 });

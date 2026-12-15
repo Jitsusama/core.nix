@@ -67,6 +67,10 @@ mod giving_way;
 #[cfg(target_os = "linux")]
 mod giving_way_steps;
 #[cfg(target_os = "linux")]
+mod giving_way_thaws;
+#[cfg(target_os = "linux")]
+mod giving_way_unmeasured;
+#[cfg(target_os = "linux")]
 mod held_step;
 mod holders;
 #[cfg(target_os = "linux")]

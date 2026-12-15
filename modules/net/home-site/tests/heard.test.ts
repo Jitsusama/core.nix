@@ -1,10 +1,13 @@
-// What the home page heard of net's device watch beside its records: what
-// it couldn't read, said until a whole answer comes in a later turn.
+// What the home page heard of net's watches beside their records: what
+// each couldn't read, said until a whole answer comes in a later turn, and
+// whether the consoles away are drawn, as their own watch stands.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { STRAY } from "../../../local-sites/kit/feed.ts";
-import { Heard } from "../heard.ts";
+import { STRAY, type Standing } from "../../../local-sites/kit/feed.ts";
+import { Away, Heard } from "../heard.ts";
+import { houseOf } from "../model.ts";
+import { AWAY, DECK, RECORDS } from "./house.ts";
 
 const GARBLED = "the feed sent a line that isn't JSON";
 const KEYLESS = "1 of what the feed told had no key";
@@ -46,4 +49,100 @@ it("keeps saying a line that may hide a record when a stray answer follows it", 
   heard.problem(GARBLED);
   heard.problem(`${STRAY}: {"id":9}`);
   assert.equal(heard.said(), `Couldn't read what net said: ${GARBLED}.`);
+});
+
+const SINCE = 1_700_000_000;
+const LIVE: Standing = { state: "live", since: SINCE };
+const UNREACHED = "the sites' server can't be reached";
+
+/** The consoles away as the house draws them while `away` stands as it does. */
+function drawnAway(away: Away): readonly string[] {
+  return houseOf(RECORDS, away.now(AWAY))
+    .places.filter((place) => place.is.kind === "console")
+    .map((place) => place.id);
+}
+
+// What a watch that broke or went stale last held may be a console switched on since, and the
+// sites' server may say live a message before it tells the records again.
+it("draws the consoles away only while their watch is live and told whole since it broke", () => {
+  const away = new Away();
+  assert.deepEqual(drawnAway(away), [], "drawn before the watch stood");
+  assert.equal(away.stands({ state: "connecting", since: SINCE }), false);
+  assert.equal(away.stands(LIVE), false, "live with nothing told changed what's drawn");
+  assert.deepEqual(drawnAway(away), [], "drawn live before the watch told them");
+  away.moved(false);
+  assert.deepEqual(drawnAway(away), [], "drawn on a change, not a whole answer");
+  away.moved(true);
+  assert.deepEqual(drawnAway(away), [DECK]);
+  for (const state of ["stale", "broken"] as const) {
+    assert.equal(away.stands({ state, since: SINCE }), true, `${state} left what's drawn`);
+    assert.deepEqual(drawnAway(away), [], `drawn while ${state}`);
+    assert.equal(away.stands(LIVE), false, `live again after ${state} drew what it last held`);
+    assert.deepEqual(drawnAway(away), [], `the last held drawn on live after ${state}`);
+    away.moved(true);
+    assert.deepEqual(drawnAway(away), [DECK], `not drawn when told whole after ${state}`);
+  }
+  assert.equal(away.stands({ state: "connecting", since: SINCE }), true);
+  assert.deepEqual(drawnAway(away), [], "drawn while connecting");
+});
+
+// The sites' server tells a page joining a watch already followed its records, then live.
+it("draws what the watch told whole before it said it was live, once it does", () => {
+  const away = new Away();
+  away.stands({ state: "connecting", since: SINCE });
+  away.moved(true);
+  assert.deepEqual(drawnAway(away), [], "drawn before the watch said it was live");
+  assert.equal(away.stands(LIVE), true, "live after a whole answer didn't draw it");
+  assert.deepEqual(drawnAway(away), [DECK]);
+  away.stands({ state: "stale", since: SINCE, reason: UNREACHED });
+  away.moved(true);
+  assert.equal(away.stands(LIVE), true, "told whole again after a break, live didn't draw it");
+});
+
+// An address naming a console away waits for its watch to have drawn once, and no longer.
+it("says it has told once only when what it holds is drawn, and keeps saying so", () => {
+  const away = new Away();
+  away.moved(true);
+  assert.equal(away.told(), false, "told by an answer before the watch stood live");
+  away.stands(LIVE);
+  assert.equal(away.told(), true);
+  away.stands({ state: "stale", since: SINCE, reason: UNREACHED });
+  assert.equal(away.told(), true, "forgot it had told once when it went stale");
+  const later = new Away();
+  later.stands(LIVE);
+  assert.equal(later.told(), false, "told by live alone");
+  later.moved(true);
+  assert.equal(later.told(), true);
+});
+
+it("says the consoles away aren't shown while their watch can't be read, and why", () => {
+  const away = new Away();
+  assert.equal(away.said(), "", "said something before the watch stood");
+  away.stands({ state: "connecting", since: SINCE });
+  assert.equal(away.said(), "", "said something while it connects");
+  away.stands(LIVE);
+  assert.equal(away.said(), "", "said something while live, about to tell");
+  away.stands({ state: "stale", since: SINCE, reason: UNREACHED });
+  assert.equal(away.said(), `Consoles away aren't shown: ${UNREACHED}.`);
+  away.stands({ state: "broken", since: SINCE, reason: "net refused the kind away." });
+  assert.equal(away.said(), "Consoles away aren't shown: net refused the kind away.");
+  away.stands({ state: "broken", since: SINCE });
+  assert.equal(away.said(), "Consoles away aren't shown.");
+});
+
+it("says what the consoles away's watch couldn't read, naming it", async () => {
+  const away = new Away();
+  away.stands(LIVE);
+  away.heard.problem(GARBLED);
+  assert.equal(away.said(), `Couldn't read what net said of the consoles away: ${GARBLED}.`);
+  await Promise.resolve();
+  away.moved(true);
+  assert.equal(away.said(), "");
+  away.heard.problem(KEYLESS);
+  away.stands({ state: "stale", since: SINCE, reason: UNREACHED });
+  assert.equal(
+    away.said(),
+    `Consoles away aren't shown: ${UNREACHED}. ` +
+      `Couldn't read what net said of the consoles away: ${KEYLESS}.`,
+  );
 });

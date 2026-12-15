@@ -45,9 +45,9 @@
 #
 # Neither machine is taken on trust. The one left and the landing one
 # must both be ready and say `arrives_fenced`, and the landing one must
-# lack nothing a session needs and be neither over nor saturated, read
-# again before each session; where it stops taking arrivals the run
-# stops asking.
+# carry no taint whose effect is `never`, lack nothing a session needs
+# and be neither over nor saturated, read again before each session;
+# where it stops taking arrivals the run stops asking.
 #
 # Asked with a word it doesn't take, or without two machines and which
 # sessions, it ends 64 and asks nothing. Where a machine is not fit it
@@ -277,6 +277,10 @@ unfit() {
 				elif ($m.declared.arrives_fenced // false) != true
 				then "it doesn'"'"'t say `arrives_fenced`; "
 					+ "lay a build that says it there first, or name another"
+				elif ($m.declared.taints // [] | map(select(.effect == "never")) | length) > 0
+				then ($m.declared.taints | map(select(.effect == "never") | .key)) as $keys
+					| "it carries a taint whose effect is never (\($keys | join(", "))); "
+					+ "name a machine that carries none"
 				elif (($m.room.lacks // []) | length) > 0
 				then "a session there would lack \($m.room.lacks | join(", ")); "
 					+ "name a machine that lacks nothing"

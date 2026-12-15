@@ -9,6 +9,7 @@ import type { Record } from "../../../local-sites/kit/records.ts";
 import { outline, UNTOLD } from "../draw.ts";
 import { dial, screen } from "../marks.ts";
 import {
+  CONSOLES,
   DECK,
   DEN,
   HALL,
@@ -27,6 +28,7 @@ import {
 const ID = /data-id="(?<id>[^"]*)"/gu;
 const STANDING = /data-id="mac:02:00:00:00:00:0d mode heat"[^>]*>/u;
 const STANDBY = /data-id="mac:02:00:00:00:00:90 power standby".*?<\/div>/u;
+const DOTS = /<div class="[^"]*"[^>]*data-id="mac:02:00:00:00:00:90 apps \.\.".*?<\/div>/u;
 const RUN = /<path class="run [a-z]+" d="(?<d>[^"]*)"/u;
 // Words a device might choose that are markup, in both quotes.
 const HOSTILE = `<b>"x'</b>`;
@@ -138,7 +140,9 @@ it("draws every word of every record as words, in every control opened", () => {
     },
   });
   const both = thermostat.map((each) => (each.key === `device:${LIVING}` ? on(each) : each));
-  const read = house(renamed(HALL, HOSTILE, both));
+  const lit = { ...CONSOLES[0], name: HOSTILE, model: HOSTILE, addresses: [HOSTILE] };
+  const gone = { key: `away:${HOSTILE}`, kind: "away", id: HOSTILE, name: HOSTILE, since: NOW };
+  const read = house([...renamed(HALL, HOSTILE, both), lit as Record], [gone]);
   const odd = house(mended(LIVING, "television", { power: HOSTILE }));
   const shown = [
     drawn([HALL, `${HALL} mode`], read),
@@ -146,11 +150,15 @@ it("draws every word of every record as words, in every control opened", () => {
     drawn([LIVING, `${LIVING} apps`], read),
     drawn([LIVING, `${LIVING} remote`], read),
     drawn([LIVING, `${LIVING} power`], odd),
+    drawn([SWITCH], read),
+    drawn([HOSTILE], read),
   ];
   for (const html of shown) {
     assert.ok(!html.includes("<b>"), html);
   }
   holds(shown[2] ?? "", "&lt;b&gt;&quot;x'&lt;/b&gt;");
+  holds(shown[5] ?? "", '<dt>Model</dt><dd><span translate="no">&lt;b&gt;&quot;x\'&lt;/b&gt;');
+  holds(shown[6] ?? "", 'data-id="&lt;b&gt;&quot;x\'&lt;/b&gt;"');
 });
 
 // A TV that doesn't say it's on may be on or not, so no line is sure to put it in standby.
@@ -215,23 +223,52 @@ it("opens a console on to its model, address and way, and one away to when it wa
   holds(on, '<dt>Address</dt><dd><code class="code" translate="no">10.0.0.47</code></dd>');
   holds(on, 'data-way="n"');
   assert.ok(!on.includes('class="node control"'), "a console offered a control");
-  const away = drawn([DECK], played());
+  // A place away handed a model and an address, which the house never gives one, to show the
+  // drawing's own rule leaves them out.
+  const read = played();
+  const deck = read.places.find((each) => each.id === DECK);
+  assert.ok(deck !== undefined, "the console away wasn't a place");
+  const held = { ...deck, addresses: ["10.0.0.48"], is: { ...deck.is, model: "Steam Deck" } };
+  const places = read.places.map((each) => (each.id === DECK ? held : each));
+  const away = drawn([DECK], { ...read, places });
   holds(away, '<dt>Last on</dt><dd><span class="age" data-at="1699989200">3 hours ago</span>');
-  assert.ok(!away.includes("10.0.0."), "a console away gave an address");
+  assert.ok(!away.includes("10.0.0.48"), "a console away gave an address");
+  assert.ok(!away.includes("<dt>Model</dt>"), "a console away gave a model");
   assert.ok(!away.includes('data-way="n"'), "a console away led to an entry it has none of");
 });
 
-it("says no line reaches an app on screen whose id net wouldn't take, not where it stands", () => {
+// net gives a console away no time where eero's last_active won't parse.
+it("offers no opening on a console away never seen on, as it holds nothing", () => {
+  const never = house(RECORDS, [{ key: `away:${DECK}`, kind: "away", id: DECK, name: "Deck" }]);
+  for (const path of [[], [DECK]]) {
+    const row = drawn(path, never).split(`data-id="${DECK}"`)[1] ?? "";
+    assert.ok(row !== "", "the console away wasn't drawn");
+    assert.ok(!row.includes("aria-expanded"), `it offered to open on ${path.join()}: ${row}`);
+    assert.ok(!row.includes('role="group"'), `it opened to nothing on ${path.join()}: ${row}`);
+  }
+});
+
+// An id net won't take stays so, so the row says why it has no line, never that a wait mends
+// it or that nothing is left to do, and still marks the app on screen.
+it("says net can't name an app on screen whose id it wouldn't take, still marked", () => {
   const read = house(
     mended(LIVING, "television", {
       app: { id: "..", name: "Dots" },
-      apps: [{ id: "..", name: "Dots" }],
+      apps: [
+        { id: "111299001912", name: "YouTube" },
+        { id: "..", name: "Dots" },
+      ],
     }),
   );
   const html = drawn([LIVING, `${LIVING} apps`], read);
-  holds(html, "no line is sure to reach it now");
-  assert.ok(!html.includes("where it stands"), "an app no line closes said nothing was left");
-  assert.ok(!html.includes("data-line"), "an app net wouldn't take gave a line");
+  const row = DOTS.exec(html)?.[0] ?? "";
+  assert.match(html, DOTS);
+  holds(row, 'class="node value chosen unnamed"');
+  holds(row, '<span class="says">net can\'t name it in a line</span>');
+  holds(row, 'aria-label="where it stands"');
+  assert.ok(!row.includes("data-line"), "an app net wouldn't take gave a line");
+  assert.ok(!row.includes("no line is sure to reach it now"), "it said a wait would mend it");
+  holds(html, "apps open YouTube");
 });
 
 it("draws a TV's standby light only while it waits in standby", () => {

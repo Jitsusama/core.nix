@@ -119,7 +119,7 @@ pub fn resume_owed(state: &Path) -> (Vec<Reached>, Option<String>) {
     for name in noted {
         let file = format!("{name}.json");
         let unsaid = match crate::record::in_place(&stops, &name) {
-            _ if note::unread(state, &name) => Some(folder.join(&file)),
+            _ if note::unread(state, &name).is_some() => Some(folder.join(&file)),
             Ok(Some(kept)) if stands(&kept) => None,
             Ok(Some(_)) => {
                 machines.extend(holding(state, &name));
@@ -173,13 +173,19 @@ fn holding(state: &Path, name: &str) -> Vec<Reached> {
         .collect()
 }
 
-/// Whether something is kept at `path` that can't be read as what
-/// `reads` takes: there and not to be opened, no JSON, or JSON it
-/// doesn't take.
-pub(super) fn unread_as(path: &Path, reads: impl Fn(&Value) -> bool) -> bool {
+/// Why what is kept at `path` can't be read as what `reads` takes,
+/// in words a journal line gives for it: there and not to be read,
+/// by the machine's own word of it; no JSON; or JSON that `reads`
+/// doesn't take, by its word. None where it reads, or nothing is
+/// there.
+pub(super) fn unread_as(path: &Path, reads: impl Fn(&Value) -> Option<String>) -> Option<String> {
     match fs::read_to_string(path) {
-        Ok(kept) => !serde_json::from_str::<Value>(&kept).is_ok_and(|kept| reads(&kept)),
-        Err(why) => why.kind() != io::ErrorKind::NotFound,
+        Ok(kept) => match serde_json::from_str::<Value>(&kept) {
+            Ok(kept) => reads(&kept),
+            Err(_) => Some("no JSON".to_owned()),
+        },
+        Err(why) if why.kind() == io::ErrorKind::NotFound => None,
+        Err(why) => Some(format!("not read: {why}")),
     }
 }
 

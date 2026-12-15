@@ -1,10 +1,10 @@
 //! What a machine says in a word this build may not know, read as
-//! the nearest this build can act on: its state, and whom it is held
-//! for.
+//! the nearest this build can act on: its state, whom it is held
+//! for, and its accelerators.
 
 use serde::Deserialize as _;
 
-use super::{HeldFor, Readiness};
+use super::{Accelerator, AcceleratorKind, HeldFor, Readiness};
 
 /// The state a machine says, where this build knows it. One it
 /// doesn't, a word or any other shape a later build may say, reads as
@@ -51,6 +51,40 @@ where
         unknown("whom a machine is held for", &held, reads);
         HeldFor::AsBooked
     }))
+}
+
+/// A machine's accelerators as it says them, those of a kind this
+/// build knows. One of a kind it doesn't is left out, since no work
+/// asks for a kind this build can't name, where read strictly it cost
+/// a reader the machine and every other in the answer ([`state`]).
+/// The log is told ([`super::passed_over`]). A word that is no list,
+/// or holds one that names no kind or no driver in text, is none
+/// said: its accelerators read as unknown, as they do where it says
+/// none, and the rest of its record is read.
+pub(super) fn accelerators<'de, D>(from: D) -> Result<Option<Vec<Accelerator>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let serde_json::Value::Array(said) = crate::heard::word(from)? else {
+        return Ok(None);
+    };
+    let mut known = Vec::new();
+    for one in said {
+        let (Some(kind), Some(driver)) = (
+            one.get("kind"),
+            one.get("driver").and_then(serde_json::Value::as_str),
+        ) else {
+            return Ok(None);
+        };
+        match AcceleratorKind::deserialize(kind) {
+            Ok(kind) => known.push(Accelerator {
+                kind,
+                driver: driver.to_owned(),
+            }),
+            Err(_) => super::passed_over("an accelerator's kind", kind, "is left out"),
+        }
+    }
+    Ok(Some(known))
 }
 
 /// Tells the log that `what` was said as `word`, as
