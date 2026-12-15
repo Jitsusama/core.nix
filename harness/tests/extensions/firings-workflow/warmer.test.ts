@@ -7,17 +7,11 @@
  * the fault of 15 December 2026, must raise the one notice.
  */
 
-import {
-	existsSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type FakePi, fakePi } from "../../support/fake-pi.ts";
+import { keptIn, scratchFolder } from "../../support/firings-scratch.ts";
 
 const completeSimple = vi.fn();
 vi.mock("@earendil-works/pi-ai/compat", () => ({ completeSimple }));
@@ -61,9 +55,7 @@ const { default: firingsWorkflow } = await import(
 const { registerWarmerCount } = await import(
 	"../../../extensions/firings-workflow/warmer.ts"
 );
-const { firingsFile, firingsFolder } = await import(
-	"../../../lib/internal/firings/kept.ts"
-);
+const { firingsFolder } = await import("../../../lib/internal/firings/kept.ts");
 const { HARNESS_WARM } = await import("../../../lib/internal/firings/rest.ts");
 const { silentMark } = await import("../../../lib/internal/firings/silence.ts");
 const { COMPACTION_STATUS } = await import("../../../lib/compaction/status.ts");
@@ -88,12 +80,21 @@ function request(ttl?: "1h") {
 	};
 }
 
+/** The model every session here runs on. */
+const MODEL = {
+	id: "claude-opus-5-5",
+	api: "anthropic-messages",
+	provider: "anthropic",
+	maxTokens: 128_000,
+	cost: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+};
+
 /** A warm's reply: the prompt read from cache, one token out. */
 const warmReply = {
 	role: "assistant",
 	content: [],
-	provider: "anthropic",
-	model: "claude-opus-5-5",
+	provider: MODEL.provider,
+	model: MODEL.id,
 	stopReason: "length",
 	usage: {
 		input: 3,
@@ -130,18 +131,11 @@ function session(id: string, mode = "tui", hasUI = true) {
 			});
 		},
 	});
-	const model = {
-		id: "claude-opus-5-5",
-		api: "anthropic-messages",
-		provider: "anthropic",
-		maxTokens: 128_000,
-		cost: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
-	};
 	const ctx = {
 		mode,
 		hasUI,
 		ui: { notify: (text: string) => said.push(text) },
-		model,
+		model: MODEL,
 		isIdle: () => true,
 		hasPendingMessages: () => false,
 		getContextUsage: () => ({ tokens: 188_000 }),
@@ -203,18 +197,7 @@ async function wait(ms: number) {
 }
 
 /** The machine's file, a holding a line. */
-function kept(): Record<string, unknown>[] {
-	let text = "";
-	try {
-		text = readFileSync(firingsFile(firingsFolder()), "utf8");
-	} catch {
-		// Nothing has been kept yet.
-	}
-	return text
-		.split("\n")
-		.filter((line) => line !== "")
-		.map((line) => JSON.parse(line));
-}
+const kept = () => keptIn(firingsFolder());
 
 /**
  * The harness as a session loads it, as far as warming goes: idle
@@ -228,12 +211,11 @@ function harness(id: string, mode = "tui") {
 	return { ...made, count };
 }
 
-let root: string;
+const root = scratchFolder("firings-warmer-");
 beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime(new Date("2026-12-15T12:00:00.000Z"));
-	root = mkdtempSync(join(tmpdir(), "firings-warmer-"));
-	vi.stubEnv("XDG_STATE_HOME", join(root, "state"));
+	vi.stubEnv("XDG_STATE_HOME", join(root(), "state"));
 	// Nothing here may write a session's request to the state folder.
 	vi.stubEnv("PI_COMPACTION_KEEP_REQUEST", "off");
 	raised.length = 0;
@@ -242,7 +224,6 @@ beforeEach(() => {
 afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllEnvs();
-	rmSync(root, { recursive: true, force: true });
 });
 
 describe("the seeded cases", () => {
@@ -676,7 +657,7 @@ describe("hurting nothing", () => {
 	});
 
 	it("breaks no turn where its file can't be written", async () => {
-		writeFileSync(join(root, "state"), "a file where the state folder goes");
+		writeFileSync(join(root(), "state"), "a file where the state folder goes");
 		const { pi, fire, ctx, said } = session("fenced");
 		const count = registerWarmerCount(pi);
 		await fire("session_start", { reason: "startup" }, ctx);

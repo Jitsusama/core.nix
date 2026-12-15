@@ -3,10 +3,9 @@
  * and its silence is raised once, by one session, until it fires again.
  */
 
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { Held } from "../../../../lib/internal/firings/kept.ts";
 import {
 	countHeld,
@@ -16,6 +15,7 @@ import {
 	silenceUntold,
 	silentMark,
 } from "../../../../lib/internal/firings/silence.ts";
+import { scratchFolder } from "../../../support/firings-scratch.ts";
 
 const HOUR = 60 * 60_000;
 const NOON = Date.parse("2026-12-15T12:00:00.000Z");
@@ -76,12 +76,10 @@ describe("whether a mechanism is silent", () => {
 });
 
 describe("counting a holding", () => {
+	const root = scratchFolder("firings-silence-");
 	let folder: string;
 	beforeEach(() => {
-		folder = join(mkdtempSync(join(tmpdir(), "firings-silence-")), "firings");
-	});
-	afterEach(() => {
-		rmSync(join(folder, ".."), { recursive: true, force: true });
+		folder = join(root(), "firings");
 	});
 
 	it("raises a silence once, however many holdings follow it", async () => {

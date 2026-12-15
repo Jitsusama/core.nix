@@ -4,17 +4,9 @@
  * a reason for anything to fail.
  */
 
-import {
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	statSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
 	FIRINGS_MAX_BYTES,
 	firingsFile,
@@ -22,13 +14,12 @@ import {
 	heldSince,
 	keepHeld,
 } from "../../../../lib/internal/firings/kept.ts";
+import { scratchFolder } from "../../../support/firings-scratch.ts";
 
+const root = scratchFolder("firings-kept-");
 let folder: string;
 beforeEach(() => {
-	folder = join(mkdtempSync(join(tmpdir(), "firings-kept-")), "firings");
-});
-afterEach(() => {
-	rmSync(join(folder, ".."), { recursive: true, force: true });
+	folder = join(root(), "firings");
 });
 
 const held = (at: string, fired: number, more: Partial<Held> = {}): Held => ({
