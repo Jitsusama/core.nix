@@ -191,9 +191,10 @@ pub struct Collection {
     /// launcher's Agents to say beside it. While the screen is shared the
     /// shell shows none of it.
     pub sessions: BTreeMap<String, String>,
-    /// What each pi session that spent in the last seven days spent in
-    /// the last hour, today, this week and this month, as figures, for
-    /// the launcher's Agents to cut by session, network and machine.
+    /// What each pi session that spent this month, or in the last seven
+    /// days, spent in the last hour, today, this week and this month,
+    /// as figures, for the launcher's Agents to cut by session, network
+    /// and machine.
     pub sessions_over: BTreeMap<String, report::Spans>,
     /// What the machines rented for the work cost, where the config says
     /// how they're listed and priced, before a first sample too, with

@@ -48,10 +48,15 @@ pub struct Spans {
     pub month: Figure,
 }
 
-/// What each pi session that spent a cent or more in the last seven days
-/// spent over each span, by its whole id. An older session is left out:
-/// the collection is written whole each pass, and a month names
-/// thousands of sessions nothing draws any more.
+/// What each pi session that spent a cent or more this month, or in
+/// the last seven days, spent over each span, by its whole id. Named
+/// for the seven days alone, a session that spent earlier in the month
+/// was left out, so a reader that sums a network's or a machine's
+/// month couldn't tell it from one that spent nothing and said no
+/// month while it held one (the agents daemon's word of 15 December).
+/// The seven days stay, for a month's first days: they reach into the
+/// month before. An older session is left out: the collection is
+/// written whole each pass.
 pub fn spans_by_session(picture: &Picture) -> BTreeMap<String, Spans> {
     let whole = |period: Period| {
         let (from, to) = period.days(&picture.zone, picture.now);
@@ -59,17 +64,19 @@ pub fn spans_by_session(picture: &Picture) -> BTreeMap<String, Spans> {
     };
     let (hour, today) = (last_hour(picture), whole(Period::Today));
     let (week, month) = (whole(Period::ThisWeek), whole(Period::ThisMonth));
-    spent_of(picture.pieces_week().iter().map(|piece| (piece, 1.0)))
-        .into_iter()
+    let lately = spent_of(picture.pieces_week().iter().map(|piece| (piece, 1.0)));
+    lately
+        .iter()
+        .chain(&month)
         .filter(|(_, (spent, _))| *spent >= 0.005)
         .map(|(session, _)| {
             let spans = Spans {
-                hour: Figure::of(hour.get(&session)),
-                today: Figure::of(today.get(&session)),
-                week: Figure::of(week.get(&session)),
-                month: Figure::of(month.get(&session)),
+                hour: Figure::of(hour.get(session)),
+                today: Figure::of(today.get(session)),
+                week: Figure::of(week.get(session)),
+                month: Figure::of(month.get(session)),
             };
-            (session, spans)
+            (session.clone(), spans)
         })
         .collect()
 }
