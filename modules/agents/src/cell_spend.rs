@@ -178,46 +178,29 @@ pub const EARLIER: &str = "agents:spend/earlier";
 /// The sixty minutes the watch's last hour is, in milliseconds.
 const HOUR_MS: i64 = 60 * 60 * 1000;
 
-/// When pi made the session id `id`, in milliseconds since 1970: its ids
-/// are UUIDs of version 7, whose first twelve hex digits are that
-/// instant. None of an id of any other shape.
-fn minted(id: &str) -> Option<i64> {
-    let hex: String = id.chars().filter(|part| *part != '-').collect();
-    let shaped = hex.len() == 32 && hex.bytes().all(|digit| digit.is_ascii_hexdigit());
-    if !shaped || hex.as_bytes()[12] != b'7' {
-        return None;
-    }
-    i64::from_str_radix(&hex[..12], 16).ok()
-}
-
-/// The date of `ms` since 1970 where Joel is, `2026-12-15`, as the watch
-/// cuts its days; in UTC where the C library can't say.
-fn date_of(ms: i64) -> String {
-    let local = clock::date_of(ms);
-    if local.is_empty() {
-        clock::text_of(ms)[..10].to_owned()
-    } else {
-        local
-    }
-}
-
 /// When the id of `session` began, where an earlier id held its address:
 /// it is on its own quest, whose id ends in its address and holds the
 /// day that address began, and that day is before the id's own, in UTC
-/// and where Joel is alike, since nothing says which the quest's is. A
-/// second id begun on the quest's own day is taken as the first, so its
-/// spans say whole what is short of a day's spend at most.
+/// and where Joel is alike, since nothing says which the quest's is.
+///
+/// It is an inference, and wrong three ways, each said in the contract.
+/// A second id begun on the quest's own day is taken as the first, so
+/// its spans say whole what is short of a day's spend at most. A quest
+/// whose id holds no day, as one a presence names bare, is never read
+/// as resumed. And a quest filed a day before its cell's first id began
+/// reads as resumed, a floor of what is in truth the whole.
 #[must_use]
 pub fn resumed(session: Session) -> Option<i64> {
-    let at = minted(session.id())?;
+    let at = clock::stamped(session.id())?;
     let (day, address) = session.quest().strip_prefix("QEST-")?.split_once('-')?;
     let dated = day.len() == 8 && day.bytes().all(|digit| digit.is_ascii_digit());
     if !dated || !address.eq_ignore_ascii_case(session.address()) {
         return None;
     }
     let plain = |date: &str| date.replace('-', "");
-    let (utc, local) = (plain(&clock::text_of(at)[..10]), plain(&date_of(at)));
-    (day < utc.as_str() && day < local.as_str()).then_some(at)
+    let (utc, local) = (plain(&clock::text_of(at)[..10]), plain(&clock::date_of(at)));
+    // Where the C library can't say the day, UTC's alone is weighed.
+    (day < utc.as_str() && (local.is_empty() || day < local.as_str())).then_some(at)
 }
 
 /// Each session of `realm` an earlier id held the address of, by pi's id
@@ -237,14 +220,17 @@ fn day_of(date: &str) -> Option<i64> {
 }
 
 /// Whether an id begun at `began` began inside the watch's span `period`
-/// as it stands at `now_ms`: its last sixty minutes, today, this week
-/// from Monday and this month from its first, each where Joel is. A
-/// date that can't be read is taken as inside, which says a floor.
+/// as it stands at `now_ms`: today, this week from Monday and this
+/// month from its first, each where Joel is, and its last hour, which
+/// it sums by the clock hour, so from the start of the clock hour
+/// before this one. A date the C library can't say is taken as inside,
+/// which says a floor. The spans are weighed at the daemon's moment and
+/// not the one the book was written at, a pass behind at most.
 #[must_use]
 pub fn inside(began: i64, now_ms: i64, period: &str) -> bool {
-    let (date, today) = (date_of(began), date_of(now_ms));
+    let (date, today) = (clock::date_of(began), clock::date_of(now_ms));
     match period {
-        "hour" => now_ms.saturating_sub(began) < HOUR_MS,
+        "hour" => began >= now_ms.div_euclid(HOUR_MS) * HOUR_MS - HOUR_MS,
         "today" => date >= today,
         "week" => day_of(&date)
             .zip(day_of(&today))
@@ -265,10 +251,12 @@ pub fn short(session: Session, now_ms: i64, period: &str) -> bool {
     resumed(session).is_some_and(|began| inside(began, now_ms, period))
 }
 
-/// The same of today, for a reader that holds the date and no clock.
+/// The same of today, for a reader that holds today's date where Joel
+/// is (`clock::date_of`) and no clock: the one rule `inside` weighs
+/// today by.
 #[must_use]
 pub fn short_today(session: Session, today: &str) -> bool {
-    resumed(session).is_some_and(|began| date_of(began).as_str() >= today)
+    resumed(session).is_some_and(|began| clock::date_of(began).as_str() >= today)
 }
 
 /// An amount as a floor says it.
@@ -424,23 +412,38 @@ mod tests {
         let id = contract::id_begun(noon);
         let began = |id: &str, quest: &str| resumed(Session(&cell(id, quest)));
         assert_eq!(
-            minted("01a27224-b416-77a4-86c2-678378b8a4b6"),
+            clock::stamped("01a27224-b416-77a4-86c2-678378b8a4b6"),
             Some(1_797_211_337_750),
             "an id of pi's opens with the instant it was made"
         );
         assert_eq!(
             [
                 began(&id, "QEST-20261202-LAMP01"),
+                began(&id, "QEST-20261202-lamp01"),
                 began(&id, "QEST-20261214-LAMP01"),
+                began(&id, "QEST-20261220-LAMP01"),
+                began(&id, "LAMP01"),
                 began(&id, "QEST-20261202-REEF01"),
                 began(&id, ""),
                 began(&id, "QEST-2026122-LAMP01"),
                 began("s-lamp01", "QEST-20261202-LAMP01"),
                 began(&id.replace("-7000", "-4000"), "QEST-20261202-LAMP01"),
             ],
-            [Some(noon), None, None, None, None, None, None],
-            "only an id begun after the day its own quest was: not one begun that day, one \
-             on another's quest, on none or on one of no day, nor an id that says no instant"
+            [
+                Some(noon),
+                Some(noon),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None
+            ],
+            "only an id begun after the day its own quest was, however the address is \
+             cased: not one begun that day or before it, one on a quest named bare, on \
+             another's quest, on none or on one of no day, nor an id that says no instant"
         );
     }
 
@@ -456,6 +459,7 @@ mod tests {
             [
                 spans(now - HOUR_MS / 2),
                 spans(now - HOUR_MS),
+                spans(now - HOUR_MS - 1),
                 spans(now - 2 * DAY),
                 spans(now - 3 * DAY),
                 spans(now - 16 * DAY),
@@ -463,14 +467,22 @@ mod tests {
             ],
             [
                 [true, true, true, true, false],
+                [true, true, true, true, false],
                 [false, true, true, true, false],
                 [false, false, true, true, false],
                 [false, false, false, true, false],
                 [false, false, false, false, false],
                 [true, true, true, true, false],
             ],
-            "half an hour ago, an hour ago, Monday, Sunday, the 30th of November and \
-             tomorrow, against the hour, the day, the week from Monday, the month and no span"
+            "half an hour ago, at eleven, just before it, Monday, Sunday, the 30th of \
+             November and tomorrow, against the hour, the day, the week from Monday, the \
+             month and no span"
+        );
+        let later = now + HOUR_MS / 3;
+        assert!(
+            inside(later - 75 * 60 * 1000, later, "hour"),
+            "at twenty past, an id begun at five past eleven began inside the hour the \
+             watch sums: the clock hour before is part of it"
         );
     }
 

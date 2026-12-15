@@ -703,8 +703,13 @@ impl<'a> Page<'_, 'a> {
         // it has none is said only beside a Today that was read, of a
         // watch that keeps such a book.
         let runs = match (&today, watch) {
-            (Says::Words(_) | Says::Floor(_), Some(watch)) if watch["helpers"].is_object() => {
-                Says::words(drawer::helpers(Some(watch), id))
+            (Says::Words(_), Some(watch)) if watch["helpers"].is_object() => {
+                Says::words(drawer::helpers(Some(watch), id, false))
+            }
+            // Beside a Today that is a floor its runs are floors too,
+            // and none said of them is unread, never none.
+            (Says::Floor(_), Some(watch)) if watch["helpers"].is_object() => {
+                Says::Floor(drawer::helpers(Some(watch), id, true))
             }
             _ => unseen(),
         };

@@ -234,7 +234,7 @@ impl<'s, 'a> Page<'s, 'a> {
 
     /// Spend's figures: its costliest cells, each by what it spent today.
     fn spenders(&self) -> Vec<Row> {
-        page::spenders(&self.place, &self.spent())
+        page::spenders(&self.place, &self.spent(), &self.survey.spans)
     }
 
     /// What its cells hold together, processors as cores and memory in

@@ -387,7 +387,8 @@ impl<'s, 'a> Page<'s, 'a> {
     /// AI Spend's figures: the costliest of its cells, each by what it
     /// spent today.
     fn spent(&self) -> Vec<Row> {
-        page::spenders(&self.place, &self.survey.costliest(&self.cells))
+        let spent = self.survey.costliest(&self.cells);
+        page::spenders(&self.place, &spent, &self.survey.spans)
     }
 
     /// What it uses of its memory, "71.0 GB of 384 GB", and that share.

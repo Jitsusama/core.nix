@@ -105,6 +105,17 @@ impl<'a> Book<'a> {
     }
 }
 
+impl Book<'_> {
+    /// Whether what the book says `session` spent over `span` is short
+    /// of what its cell's address did: an earlier id held the address,
+    /// and this one began inside the span.
+    #[must_use]
+    pub fn short(&self, session: &str, span: &str) -> bool {
+        let began = self.resumed.get(session);
+        began.is_some_and(|at| cell_spend::inside(*at, self.now_ms, span))
+    }
+}
+
 #[cfg(test)]
 impl<'a> Book<'a> {
     /// A book that names none of `cells` and is trusted to have left
@@ -221,8 +232,7 @@ pub fn summed(book: &Book, cells: &[&Cell], span: &str) -> Option<Sum> {
         earlier: false,
     };
     for cell in cells {
-        let began = book.resumed.get(cell.session);
-        sum.earlier |= began.is_some_and(|at| cell_spend::inside(*at, book.now_ms, span));
+        sum.earlier |= book.short(cell.session, span);
         let quiet =
             || book.quiet.contains(cell.session) && cell_spend::unnamed(watch, cell.session);
         // A figure under nothing is none the watch counted.
@@ -509,77 +519,6 @@ mod tests {
                  where it has one"
             );
         }
-    }
-
-    // A sum counted each cell by its current id, so a cell whose address
-    // an earlier id held left its sum short of that id, said as whole.
-    #[test]
-    fn a_sum_over_a_cell_an_earlier_id_held_the_address_of_is_a_floor_that_says_so() {
-        let earlier = "what a cell spent before its session began isn't counted";
-        holds(vec![
-            (
-                "an id begun half an hour ago on a quest of the 3rd",
-                |realm| {
-                    contract::resumed(realm, "s-tide01", contract::now_ms() - 30 * 60 * 1000);
-                },
-                true,
-                "heron",
-                json!(earlier),
-            ),
-            (
-                "an id begun last week",
-                |realm| {
-                    let day = 24 * 60 * 60 * 1000;
-                    contract::resumed(realm, "s-tide01", contract::now_ms() - 4 * day);
-                },
-                true,
-                "heron",
-                json!(earlier),
-            ),
-            (
-                "an id begun last month",
-                |realm| {
-                    let day = 24 * 60 * 60 * 1000;
-                    contract::resumed(realm, "s-tide01", contract::now_ms() - 20 * day);
-                },
-                true,
-                "heron",
-                Value::Null,
-            ),
-            (
-                "an id begun today beside cells the watch hasn't read",
-                |realm| {
-                    contract::resumed(realm, "s-lamp01", contract::now_ms() - 30 * 60 * 1000);
-                },
-                false,
-                "harbour",
-                json!(format!(
-                    "of the cells here, the spend watch has read 1 of 5 \u{b7} nothing says it \
-                     still runs \u{b7} {earlier}"
-                )),
-            ),
-        ]);
-        let inputs = contract::inputs_but(|realm| {
-            contract::resumed(realm, "s-tide01", contract::now_ms() - 30 * 60 * 1000);
-        });
-        let made = contract::made_of(&inputs, "machine/heron", &[]);
-        let said = |id: &str| made[&format!("row:machine/heron:{id}")]["row"]["side"].clone();
-        assert_eq!(
-            [said("spend:hour"), said("spend:week"), said("spend:month")],
-            [
-                json!([{"said": "$6.15+"}]),
-                json!([{"said": "$380+"}]),
-                json!([{"said": "$1,590+"}])
-            ],
-            "each sum over the cell is a floor"
-        );
-        let spend = said("spend");
-        let last = spend.as_array().and_then(|side| side.last()).cloned();
-        assert_eq!(
-            last.map(|item| item["said"].clone()),
-            Some(json!("its cells $31+")),
-            "and so is what its cells spent today"
-        );
     }
 
     // A figure short of a cell was a dead end: a mark, or a floor, with

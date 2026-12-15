@@ -756,15 +756,24 @@ On a cell's page as the daemon makes it today:
   id began inside says a floor, "$16+", and "…" where the id spent
   under a cent, with a drawer of its own (Peek, `verb:details`, after
   Copy) whose one fact says that what a cell spent before its session
-  began isn't counted; its row in a list and its drawer's Spent Today
-  say the same floor. A span that began after the id did says the
-  amount. An earlier id is known only so: the cell is on a quest whose
-  id ends in its address, pi's id opens with the instant it was made
-  (a UUID of version 7), and the day in the quest's id is before that
-  instant's day, in UTC and where Joel is alike. An id begun on the
-  quest's own day is taken as the address's first. The spans are the
-  watch's: its last sixty minutes, today, the week from Monday and the
-  month, each where Joel is.
+  began isn't counted; its row in a list, its drawer's Spent Today and
+  its figure among a machine's or a network's costliest say the same
+  floor. Beside a Today that is a floor Its Runs is one too, each of
+  its parts ("councils $4.00+"), in its drawer as on its page, and
+  "…" with the same drawer where the watch says none. A span that
+  began after the id did says the amount. An earlier id is known only
+  so: the cell is on a quest whose id ends in its address, pi's id
+  opens with the instant it was made (a UUID of version 7), and the
+  day in the quest's id is before that instant's day, in UTC and where
+  Joel is alike. It is an inference, wrong three ways: an id begun on
+  the quest's own day is taken as the address's first, so a second
+  begun that day says whole what is short; a quest whose id holds no
+  day, as one a presence names bare, is never read so; and a quest
+  filed a day before its cell's first id began says a floor of what
+  is the whole. The spans are the watch's, weighed at the daemon's
+  moment: today, the week from Monday and the month, each where Joel
+  is, and its last hour from the start of the clock hour before this
+  one, since it sums by the clock hour.
 - Among its identifying facts the quest's id is named Quest Id
   (`quest-id`), so no page says Quest twice.
 - Standing's bar, and Context's, is the share of its context that is
