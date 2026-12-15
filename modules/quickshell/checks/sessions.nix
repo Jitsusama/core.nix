@@ -697,9 +697,7 @@ in
   # (modules/quickshell/tests/sessions-start-says-its-end.qml), with niri,
   # the node and the one address stood in.
   a-start-with-no-window-says-how-it-ends =
-    goToCaseHeard "a-start-with-no-window-says-how-it-ends"
-      ../tests/sessions-start-says-its-end.qml
-      ""
+    goToCaseHeard "a-start-with-no-window-says-how-it-ends" ../tests/sessions-start-says-its-end.qml ""
       (wroteIn ../tests/sessions-start-ends.txt);
 
   # A fresh session the harness hands over is asked of its spawn decider before
