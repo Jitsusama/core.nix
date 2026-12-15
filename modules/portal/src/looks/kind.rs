@@ -5,7 +5,8 @@
 pub enum Kind {
     /// A pull request, on the web.
     Pull,
-    /// Any other page on the web.
+    /// Any other page on the web, or one of this machine's own
+    /// sites.
     Page,
     /// A file whose words the want carries.
     File,
