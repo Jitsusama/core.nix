@@ -173,13 +173,34 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 		).toEqual({ status: 0, said: "", out: "" });
 	});
 
-	it("says nothing of the names passed where it is told none", () => {
-		naming(BASE);
+	// The sentence sends its reader after a key to move, which mends
+	// nothing where the whole shell would be refused as well.
+	it.each([
+		[
+			"the machine names no base",
+			false,
+			BEARER_ONLY,
+			(): string => namesNone(),
+		],
+		[
+			"the shell holds no key under any name",
+			true,
+			{},
+			(): string =>
+				"soak-real: usage: --real needs the key its requests carry,",
+		],
+	])(
+		"refuses in the soak's words alone, passed names or none, where %s",
+		(_where, named, env, refusal) => {
+			if (named) naming(BASE);
 
-		const { said } = asked({});
+			const { status, said } = run([...GATE_COMMAND, PASSED], env);
 
-		expect(said).not.toContain("This was asked of");
-	});
+			expect(said).toContain(refusal());
+			expect(said).not.toContain("This was asked of");
+			expect(status).toBe(2);
+		},
+	);
 
 	// A space for a comma is the likely slip: the names after it would
 	// go unasked, and the refusal would send the reader after a key
