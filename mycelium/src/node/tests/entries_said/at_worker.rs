@@ -137,8 +137,9 @@ async fn a_held_session_is_read_the_entries_of_a_session_it_started_at_the_worke
 // own that brought a session back, or that says it arrived, began
 // nothing anew, and a hold the book keeps no start of is nobody's:
 // each is refused in the standing words, which say the book keeps
-// no word of who started it. No reader hears of any, and the log
-// says nothing of an ask refused, which names what its asker likes.
+// no word of who started it. No reader hears of any. An ask
+// refused names what its asker likes, so the log names the hold
+// alone, in one line for the four.
 #[tokio::test]
 async fn a_held_session_is_refused_each_session_it_did_not_begin_anew_at_the_worker_socket() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -184,7 +185,12 @@ async fn a_held_session_is_refused_each_session_it_did_not_begin_anew_at_the_wor
     assert_eq!(
         crate::lines::said_holding("asks for session"),
         [""; 0],
-        "wanted the log to say nothing of an ask the judge refused"
+        "wanted the log to name no session of an ask the judge refused"
+    );
+    assert_eq!(
+        crate::lines::said_holding("for a session's entries"),
+        ["an ask for a session's entries made in 5e551011 was refused"],
+        "wanted one line of the hold for the four asks refused"
     );
 }
 
@@ -192,8 +198,10 @@ async fn a_held_session_is_refused_each_session_it_did_not_begin_anew_at_the_wor
 // hold it lists no session in has none to read, and a hold it lists
 // two in doesn't say which of them asks: each is refused in words
 // that name the hold and end on whose quest to ask, before the
-// judge or any reader hears of it. An asker in no hold is refused
-// as every ask of an asker's own hold is.
+// judge or any reader hears of it, and counted for the log by the
+// hold as one the judge refuses is. An asker in no hold is refused
+// as every ask of an asker's own hold is, and the log, which has
+// no hold to count it by, says nothing of it.
 #[tokio::test]
 async fn a_hold_that_lists_no_session_or_more_than_one_and_no_hold_are_read_no_entries() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -234,6 +242,11 @@ async fn a_hold_that_lists_no_session_or_more_than_one_and_no_hold_are_read_no_e
         "wanted an asker in no hold refused as every ask of an asker's own hold is"
     );
     assert_eq!(handed(dir.path()), None, "wanted no reader to hear of any");
+    assert_eq!(
+        crate::lines::said_holding("for a session's entries"),
+        ["an ask for a session's entries made in 5e551011 was refused"],
+        "wanted one line for the hold's two asks and none for the asker in no hold"
+    );
 }
 
 // A presence says its own id, so the one session a hold lists may
@@ -275,11 +288,12 @@ async fn a_session_the_record_does_not_keep_alone_in_its_hold_is_read_no_entries
 // An ask is held to an ask's shape after its session is proved, so
 // a name that is no id is refused in that shape's words, which say
 // nothing of it back, as at the node's own socket. The log says
-// nothing of it either: its line is said of an ask begun, which
-// names a session in an id's shape, so no name a session makes up
-// is written there.
+// nothing of the name either: a line that names a session is said
+// of an ask begun, which names one in an id's shape, and an ask
+// refused is counted by its hold alone, so no name a session makes
+// up is written there.
 #[tokio::test]
-async fn a_name_in_no_ids_shape_is_refused_in_that_shapes_words_and_the_log_says_nothing() {
+async fn a_name_in_no_ids_shape_is_refused_in_that_shapes_words_and_the_log_names_its_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     reader_saying(dir.path(), &entry("e1", 5), "true");
     let here = skiff_given_a_session_alone(&dir.path().join("skiff"), &Memory::default()).await;
@@ -297,6 +311,11 @@ async fn a_name_in_no_ids_shape_is_refused_in_that_shapes_words_and_the_log_says
         crate::lines::said_holding("asks for session"),
         [""; 0],
         "wanted the log to say nothing of a name that is no id"
+    );
+    assert_eq!(
+        crate::lines::said_holding("for a session's entries"),
+        ["an ask for a session's entries made in 5e551011 was refused"],
+        "wanted the ask counted by its hold alone"
     );
     assert_eq!(handed(dir.path()), None, "wanted no reader to hear of it");
 }

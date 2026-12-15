@@ -1371,9 +1371,18 @@ what one ask may hold, and for how long.
    socket (`src/node/worker/entries.rs`) is counted as the session
    its hold is proved for and takes these same turns; the node's
    log says a line of each ask begun there about once a minute
-   (`TOLD_AGAIN` in `src/node/worker/reads.rs`) and none of one
-   refused. An ask made as a session over a link that the book of
-   starts refuses as another's has the node's record of carries
+   (`TOLD_AGAIN` in `src/node/worker/reads.rs`). Of the asks
+   refused there it says one line of a hold and then none of that
+   hold for 60 s (`SAID_AGAIN` in `src/node/entries/refused.rs`),
+   and 16 lines within any 60 s over all holds (`LINES_MOST`); the
+   asks past either are counted and said beside a later line. It
+   remembers 64 holds (`REMEMBERED_MOST`), each by an id of 64
+   bytes at the most, which `hold::is_an_id` bounds: an ask in a
+   hold of any other id is counted by nothing. That is 8,192 bytes
+   at the most in all. It keeps no clock: a count stands unsaid
+   until the next ask is refused. An ask made as a session over a
+   link that the book of starts refuses as another's has the
+   node's record of carries
    read once, whole, on the node's thread, to judge whether the
    node carried the asker to the machine that asks (`carried_to`
    in `src/node/entries/as_session.rs`): as often as such an ask
