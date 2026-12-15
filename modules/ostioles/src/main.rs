@@ -39,17 +39,18 @@
 //! A show is the person's own press, so before one is passed on the
 //! process that asked is read, as the kernel names it, and one that runs
 //! for a pi session is refused (../who-asked). The journal is told who
-//! asked a show and how it was answered: each one passed on, and the
-//! refused ones paced by their kind (told.rs). What is open is
-//! anyone's of his account to read, as its socket's mode has it.
+//! asked a show, how it was answered and how long the daemon held it:
+//! each one passed on, and the refused ones paced by their kind
+//! (told.rs). What is open is anyone's of his account to read, as its
+//! socket's mode has it.
 //!
 //! And it takes a line to say on one window's row, which it passes to
 //! the window named and answers as that window did (say.rs): what a
 //! program of his has to tell him of a press that brought that window
 //! up and no cell. It is held to whom a show is held, answered on a
 //! thread of its own as a show is, and counted apart from the shows.
-//! The journal is told who asked one and how it was answered, and
-//! never its words.
+//! The journal is told who asked one, how it was answered and how
+//! long it was held, and never its words.
 //!
 //! A window reads who passed it a show in the same way, and that is
 //! this daemon. Started by a session's command it carries what one
@@ -90,6 +91,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Instant;
 
 use daemon_serve::serve::{self, Shared};
 use ostioles::caller;
@@ -333,7 +335,7 @@ impl Daemon {
 /// What answers a show and a line to say: who asked is read from the
 /// connection each came on, and one that is the person's is passed to
 /// a window at its socket in `sockets`, of the windows as last
-/// `listed`. `journal` is told of each.
+/// `listed`. `journal` is told of each, and how long it was held.
 fn passing_on(
     sockets: PathBuf,
     listed: Arc<Mutex<Vec<Value>>>,
@@ -343,6 +345,9 @@ fn passing_on(
     // apart from them, so neither keeps the other out.
     let (showing, saying) = (show::Waiting::default(), show::Waiting::default());
     Box::new(move |asked: &Value, stream: &UnixStream| {
+        // Read first, so what is said of how long an ask was held
+        // leaves out nothing the daemon did with it.
+        let taken = Instant::now();
         let by = caller::asker(stream);
         let windows = || {
             listed
@@ -356,7 +361,7 @@ fn passing_on(
                 Some(why) => (caller::line::refusal(why), None),
                 None => say::said(&sockets, &windows(), asked, waits, &saying),
             };
-            say::told::tell(&journal, &by, asked, &said, of);
+            say::told::tell(&journal, &by, asked, (&said, of), taken.elapsed());
             return Some(said);
         }
         let (said, of) = if let Some(why) = &by.refused {
@@ -369,7 +374,7 @@ fn passing_on(
             let windows = windows();
             show::shown(&sockets, &windows, asked, waits, &showing, &over, &unasked)
         };
-        told::tell(&journal, &by, asked, &said, of);
+        told::tell(&journal, &by, asked, (&said, of), taken.elapsed());
         Some(said)
     })
 }

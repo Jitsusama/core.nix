@@ -28,11 +28,18 @@
 //! with the rest that would hold back a fault of the daemon's own,
 //! whose reason is in the line left unsaid.
 //!
+//! Each line of a show ends on how long the daemon held its ask, from
+//! taking it off its socket to having its answer. The journal stamps
+//! a line as it is told, which is as the ask is answered, so the two
+//! together say when the ask came: what whoever times a press from
+//! his launcher to the frame has no other word of.
+//!
 //! And of its own start, once, where the daemon itself reads as a
 //! session's: every show it passes on is then refused by its window,
 //! and nothing else would say why.
 
 use std::io;
+use std::time::Duration;
 
 use serde_json::Value;
 // What was said written so it breaks no line, as a program's path is.
@@ -50,10 +57,17 @@ const INFO: u8 = 6;
 const WARNING: u8 = 4;
 
 /// Tells `journal` of one show `asked` by `by`, answered as `said` by
-/// the window of the process `of`, where one was asked.
-pub fn tell(journal: &Journal, by: &Asker, asked: &Value, said: &Value, of: Option<u32>) {
+/// the window of the process `of`, where one was asked, once the
+/// daemon had `held` it so long.
+pub fn tell(
+    journal: &Journal,
+    by: &Asker,
+    asked: &Value,
+    (said, of): (&Value, Option<u32>),
+    held: Duration,
+) {
     let why = by.refused.as_ref();
-    let line = journalled(by.caller.as_ref(), asked, said, why, of);
+    let line = journalled(by.caller.as_ref(), asked, said, why, of) + &held_for(held);
     match paced_as(said, why, of) {
         Some(kind) => journal.say(INFO, kind, line),
         None => journal.tell(INFO, &line),
@@ -185,6 +199,13 @@ pub fn journalled(
     };
     let of = of.map_or_else(String::new, |of| format!(", asked of process {of}"));
     format!("a show of {cell} asked by {by} was {how}{of}{since}")
+}
+
+/// How the line of an ask ends: how long the daemon `held` it, in
+/// milliseconds, to the hundredth, since a show is passed on in about
+/// one.
+pub(crate) fn held_for(held: Duration) -> String {
+    format!("; the daemon held it {:.2} ms", held.as_secs_f64() * 1000.0)
 }
 
 /// A word the ask or a window said, as the journal is told it: between
@@ -620,6 +641,25 @@ mod tests {
             journalled(None, &asked, &refusal(&unnamed), Some(&unnamed), None),
             "a show of \"K7QF2M\" asked by no process the kernel names was refused as \
              \"not-the-persons\""
+        );
+    }
+
+    #[test]
+    fn how_long_an_ask_was_held_is_said_in_milliseconds_to_the_hundredth() {
+        assert_eq!(
+            held_for(Duration::from_micros(8_753)),
+            "; the daemon held it 8.75 ms",
+            "a show passed on in a few milliseconds"
+        );
+        assert_eq!(
+            held_for(Duration::from_secs(6)),
+            "; the daemon held it 6000.00 ms",
+            "one a window took for all of the daemon's wait"
+        );
+        assert_eq!(
+            held_for(Duration::from_micros(4)),
+            "; the daemon held it 0.00 ms",
+            "one refused before any window was looked for"
         );
     }
 
