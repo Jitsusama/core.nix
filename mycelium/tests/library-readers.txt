@@ -7,7 +7,7 @@
 # lowers the file's line in the same change; a line goes at 0. The
 # sum of the counts is what is left.
 src/acts/unread.rs 1 WT3NC4
-src/balance/pack.rs 1 DU4LUY
+src/balance/part.rs 1 DU4LUY
 src/carry/cell.rs 3 VTE40Q
 src/declared.rs 9 FCF1K1
 src/declared/basin.rs 1 FCF1K1

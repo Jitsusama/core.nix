@@ -49,6 +49,7 @@ mod hours;
 mod moves;
 mod pack;
 mod paid;
+mod part;
 mod shown;
 mod would;
 
@@ -171,7 +172,7 @@ pub struct Reading {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "pack::or_none"
+        deserialize_with = "part::or_none"
     )]
     pub pack: Option<Box<Pack>>,
     /// What is wrong now.

@@ -56,6 +56,7 @@ use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
 
+use super::part::or_none;
 use super::{HELD_FROM, Load, ROOM_MEMORY, STALE_SECONDS, WINDOW};
 use crate::facts::{Machine, Readiness};
 use crate::placement;
@@ -362,19 +363,6 @@ pub enum Verdict {
     OneMore,
     /// Neither: they stay as they are.
     AsIs,
-}
-
-/// A part of a reading as a line kept says it, the pack or what is
-/// held in it, or none where this build can't read it, as with a word
-/// a later build wrote: it spoils its own part, never what is beside
-/// it in the line.
-pub(super) fn or_none<'de, D, Part>(said: D) -> Result<Option<Part>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-    Part: serde::de::DeserializeOwned,
-{
-    let part = serde_json::Value::deserialize(said)?;
-    Ok(serde_json::from_value(part).ok())
 }
 
 /// What one machine weighed says now.
