@@ -231,9 +231,12 @@ pub fn held(
 /// dropped unsaid, which its caller hears at once and asks
 /// elsewhere. A wait for whichever session comes names none.
 fn answer(named: Option<&str>, asked: Asked) {
-    if named.is_some_and(|named| named.eq_ignore_ascii_case(&asked.address)) {
+    let Asked {
+        address, answer, ..
+    } = asked;
+    if named.is_some_and(|named| named.eq_ignore_ascii_case(&address)) {
         // A caller that has gone hears nothing.
-        drop(asked.answer.send(Ok(Came::Opening)));
+        drop(answer.send(Ok(Came::Opening)));
     }
 }
 
