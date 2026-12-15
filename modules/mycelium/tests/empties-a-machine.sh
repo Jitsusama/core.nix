@@ -288,6 +288,17 @@ passed_over "spoken to lately" "the person spoke to it inside a day" \
 	"{\"presence\":{\"spoken_at\":\"$lately\"}}"
 passed_over "a command out" "it has a command out: a long build" \
 	'{"presence":{"waits":[{"label":"a long build"}]}}'
+# A command its harness lays again where the session arrives keeps no
+# session: the one beside it that isn't laid again does, and is the one
+# said. Only `true` says so, and an entry that is no object says nothing.
+passed_over "a command out beside one laid again" "it has a command out: a long build" \
+	'{"presence":{"waits":[{"label":"a watch","laidAgain":true},{"label":"a long build"}]}}'
+passed_over "a command out said laid again in a word" "it has a command out: a watch" \
+	'{"presence":{"waits":[{"label":"a watch","laidAgain":"true"}]}}'
+passed_over "a command out said not laid again" "it has a command out: a watch" \
+	'{"presence":{"waits":[{"label":"a watch","laidAgain":false}]}}'
+passed_over "a command out that is no object" "it has a command out: " \
+	'{"presence":{"waits":["a watch"]}}'
 passed_over "no presence listed" \
 	"its presence isn't in the list, so what it is at can't be read" '{"presence":null}'
 passed_over "spoken to at no time that reads" \
@@ -304,7 +315,8 @@ passed_over "a second of its quest beside it" \
 passed_over "a second of its quest elsewhere" \
 	"its quest has a session on a second machine" '{}' Q-ONE "$elsewhere"
 
-# One spoken to more than a day ago and, with --with-waits, one with a
+# One spoken to more than a day ago, one whose every command out is
+# laid again where it arrives and, with --with-waits, one with any
 # command out are asked. So is one whose harness says what it leases:
 # that is its word that each command it has out holds a lease, so the
 # commands it lists are all it is at, and no lease held.
@@ -320,6 +332,13 @@ listing "$leasing"
 run --all
 ends 0 "a harness that says what it leases"
 says "moved skiff to osprey" "a harness that says what it leases"
+fresh
+watches='[{"label":"a watch","laidAgain":true},{"label":"a poll","laidAgain":true}]'
+watching=$(session skiff kestrel Q-ONE "{\"presence\":{\"waits\":$watches}}")
+listing "$watching"
+run --all
+ends 0 "each command out laid again"
+says "moved skiff to osprey" "each command out laid again"
 fresh
 waiting=$(session skiff kestrel Q-ONE '{"presence":{"waits":[{"label":"a long build"}]}}')
 listing "$waiting"
