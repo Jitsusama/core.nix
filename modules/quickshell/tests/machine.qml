@@ -85,7 +85,9 @@ ShellRoot {
             // beside it, and says its size and how long it has; a healthy
             // one, its room beside it alone, has no drawer.
             const guard = { shown: bytes => `${bytes} B`, duration: () => "1 h",
-                banded: band => band };
+                banded: band => band, roomOf: disk => `${disk.free} B free`,
+                sideOf: (disk, doing) => `${disk.free} B free \u00b7 ${doing ?? disk.band}`,
+                fullIn: disk => typeof disk.full_at === "number" ? 3600 : 0 };
             const short = machine.disked(guard, { path: "/nix", band: "filling", free: 7,
                 total: 9, full_at: Date.now() / 1000 + 3600, says: "" }, { name: "/nix" });
             const facts = (short.drawer?.facts ?? []).map(fact => `${fact.label}=${fact.value}`);
@@ -103,6 +105,22 @@ ShellRoot {
                 total: 9, waiting: true, exhausted: true, says: "" }, { name: "/" });
             expect("a held disk with nothing left to clear says so",
                 spent.side === "7 B free \u00b7 nothing left to clear", spent.side);
+            // A disk no guard measures is said in the guard's own words for
+            // it, its room as held and nothing of what the guard does there
+            // or of when it is full, whatever its held figures say.
+            const blind = Object.assign({}, guard, { fullIn: () => 0,
+                roomOf: disk => `unmeasured, ${disk.free} B free 1 h ago`,
+                sideOf: disk => `unmeasured, ${disk.free} B free 1 h ago` });
+            const dark = machine.disked(blind, { path: "/", band: "filling", free: 7, total: 9,
+                full_at: Date.now() / 1000 + 3600, says: "" }, { name: "/" });
+            const darkFacts = (dark.drawer?.facts ?? []).map(fact => `${fact.label}=${fact.value}`);
+            expect("a short disk no guard measures says so beside it, and no time it is full in",
+                dark.side === "unmeasured, 7 B free 1 h ago" && darkFacts.join("; ") === "Size=9 B",
+                `${dark.side}; ${darkFacts}`);
+            const darkWell = machine.disked(blind, { path: "/", band: "healthy", free: 7,
+                total: 9 }, { name: "/" });
+            expect("a healthy disk no guard measures says so beside it",
+                darkWell.side === "unmeasured, 7 B free 1 h ago", darkWell.side);
             const healthy = machine.disked(guard, { path: "/", band: "healthy", free: 7,
                 total: 9 }, { name: "/" });
             expect("a healthy disk says its room beside it, with no drawer",
@@ -121,6 +139,10 @@ ShellRoot {
             expect("Space says the room on / while every disk has room",
                 even.side === "300 B free" && even.note === "on /, one of 2",
                 `${even.side}; ${even.note}`);
+            const unseen = machine.guardParts(Object.assign(guarding([build("healthy"), root]),
+                { roomOf: disk => `unmeasured, ${disk.free} B free 1 h ago` }))[0];
+            expect("Space says the room held of a disk no guard measures as held",
+                unseen.side === "unmeasured, 300 B free 1 h ago", unseen.side);
             const filling = space([root, build("filling")]);
             expect("a disk in a worse band speaks for the rest",
                 filling.side === "10 B free"
