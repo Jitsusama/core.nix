@@ -10,7 +10,7 @@
 //! account's alone: by each that writes a status, which is what names
 //! the disks it watches, so a guard run with none keeps no day.
 
-use super::status::Beaten;
+use super::status::{Beaten, By};
 use super::{Guard, wall_now};
 use crate::config::Scope;
 use std::path::{Path, PathBuf};
@@ -69,7 +69,7 @@ impl Guard {
     pub fn beats(&self) -> Box<dyn FnMut() + Send> {
         let (beaten, read) = (Arc::clone(&self.beaten), Read::default());
         let measure = reading(Arc::clone(&self.measure), Arc::clone(&read));
-        let mut beat = self.beating_by(measure, false);
+        let mut beat = self.beating_by(measure, By::Heartbeat);
         // The machine's is for every account to read; an account's
         // guard keeps its own to its account, as it does swap's most.
         let shared = self.config.scope == Scope::System;

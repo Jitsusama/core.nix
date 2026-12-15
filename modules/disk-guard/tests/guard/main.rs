@@ -66,6 +66,7 @@ mod git;
 mod giving_way;
 #[cfg(target_os = "linux")]
 mod giving_way_steps;
+mod held_step;
 mod holders;
 #[cfg(target_os = "linux")]
 mod holders_by_night;

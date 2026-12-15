@@ -521,7 +521,7 @@ impl Guard {
     /// neither on a nearly full one. A hold it heeds as [`heeds`] says.
     pub(super) fn gives_way(&self, now: f64, device: u64, band: Band, why: Why) -> GivingWay {
         let measured = (self.watched.get(&device)).map_or(band, |watched| watched.band);
-        let measure = std::sync::Arc::clone(&self.measure);
+        let measure = self.stepping();
         let giving = GivingWay::new(band.max(measured), self.elsewhere(device))
             .measured_by(Box::new(move |path| measure(path)));
         if why == Why::Clear {

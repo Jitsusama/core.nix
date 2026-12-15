@@ -2236,7 +2236,9 @@ or launchd, and [`home.nix`][2] the account's.
   least each disk it watches had in use each day, thirty days of them
   by the day in UTC, in its state folder's `least.json`
   (`src/least.rs`): each place its status names is measured at each
-  heartbeat, with its disk asked before the measure and after, so
+  heartbeat, but one another's measure is out on, which has no
+  reading at that beat, with its disk asked before the measure and
+  after, so
   the bytes of one disk are never kept as a day of another where a
   mount lands between them: no reading is kept at such a beat.
   Beside each day's least stands its most (`most`, by the day as
@@ -2531,7 +2533,9 @@ or launchd, and [`home.nix`][2] the account's.
   again every 30 seconds for as long as the daemon runs, from its first
   moment, on what the last daemon left until it has its own, each stamped
   as it's written: so the heartbeat says what the unit's state does, and
-  neither a restart nor a long step reads as a guard that stopped. The
+  neither a restart nor a long step reads as a guard that stopped, but
+  a step that waits on a disk's measure, through which that thread
+  writes nothing. The
   desktop asks the unit before it says one has. Its second version says
   things in sentences the desktop shows as they are: one for the machine,
   one for each disk beside its size, use, fill an hour and when it fills,
@@ -2671,11 +2675,23 @@ or launchd, and [`home.nix`][2] the account's.
   a newer word in the status, a pass's or a step's told in the
   instant before the answer is taken, says nothing. A step
   measures each disk itself as it begins, and a pass its own
-  disk as it works and at each look of a rest, held as out by
-  nothing: each waits there for one that won't answer, the
-  heartbeat's thread goes out on that disk after it, nothing
-  names the disk, and the status goes unstamped until the
-  desktop calls the guard silent.
+  disk as it works and each other at each look of a rest. Each
+  of those measures is held as out too, as the step's: it waits
+  there for a disk that won't answer, and while it does the
+  heartbeat's thread asks that disk of nothing, writes no
+  status, the one the last guard left at a first step among
+  them, and names the disk at its second beat to find it so,
+  whether the status says that disk yet or not. A thread heeds
+  only the other's measures, since it makes its own one after
+  another. It gives up no
+  measure: the guard does nothing more until the disk answers.
+  The lines that name a disk out and its answer are said with
+  the status held, so that neither is said after the other's
+  news; on a Mac the guard's standard error is a file on a disk
+  it watches, and a write there that waits holds the status as
+  the state folder's reads do. A beat of the heartbeat's thread
+  that unwinds ends that beat alone, and the next is made all
+  the same.
   A measure is numbered once it returns, under no lock the other
   thread shares, so two that end within an instant of each other
   may be numbered backwards, which the next measure mends. The
@@ -3518,6 +3534,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/status/beaten.rs` | the status the beats keep between a step's writes, and what is told to it |
 | `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |
 | `src/daemon/status/weighed.rs` | its cases of a step's word of a disk weighed with the beats' |
+| `src/daemon/status/stepped.rs` | its cases of a step out on its own measure, and the status of two disks its cases share |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |

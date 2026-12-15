@@ -108,7 +108,9 @@ fn each_guard_keeps_the_least_of_the_disks_it_watches_at_its_heartbeat() {
 // beat. Both are of one measure: asked a second time for its day, a
 // disk that stopped answering held the heartbeat's thread on a
 // measure no beat counts as out, and no beat was left to stamp the
-// status.
+// status. One that fails is the answer all the same: asked again
+// for it, the disk that stops answering, which ends on a failure
+// more often than on a read, was the one asked twice.
 #[test]
 fn a_guard_s_heartbeat_measures_as_its_guard_was_handed() {
     use crate::daemon::{CALM, Home, tick};
@@ -123,11 +125,14 @@ fn a_guard_s_heartbeat_measures_as_its_guard_was_handed() {
     let asks = Arc::clone(&asked);
     guard.measure_with(Arc::new(move |_| {
         asks.fetch_add(1, Ordering::Relaxed);
-        Ok(disk_guard::band::Space {
-            total: 100 * GIB,
-            free: read.load(Ordering::Relaxed) * GIB,
-            btrfs: None,
-        })
+        match read.load(Ordering::Relaxed) {
+            0 => Err(std::io::Error::other("no room read")),
+            free => Ok(disk_guard::band::Space {
+                total: 100 * GIB,
+                free: free * GIB,
+                btrfs: None,
+            }),
+        }
     }));
     guard.step(&tick(), &CALM).unwrap();
     free.store(57, Ordering::Relaxed);
@@ -145,5 +150,16 @@ fn a_guard_s_heartbeat_measures_as_its_guard_was_handed() {
         (Some(57 * GIB), vec![43 * GIB], 1),
         "a beat read the machine's own disk under a guard handed a measure, or asked \
          the disk more than the once: {kept:?}"
+    );
+    free.store(0, Ordering::Relaxed);
+    guard.beats()();
+    let failed = asked.load(Ordering::Relaxed) - stepped - beaten;
+    let status = home.status();
+    let why = status["filesystems"][0]["unmeasured"]["why"].as_str();
+    assert_eq!(
+        (failed, why),
+        (1, Some("no room read")),
+        "a heartbeat whose measure failed asked the disk again, or left it said \
+         measured: {status}"
     );
 }
