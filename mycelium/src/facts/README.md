@@ -13,3 +13,5 @@ What `../facts.rs` keeps apart from itself for its length:
   graphics and neural processors, and what it runs on.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as
   one nobody attends, as the program that would begin it says.
+- `stopped.rs`: since when a machine reads stopped, and on whose
+  word.
