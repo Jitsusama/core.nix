@@ -46,9 +46,10 @@
 #
 # Neither machine is taken on trust. The one left and the landing one
 # must both be ready and say `arrives_fenced`, and the landing one must
-# carry no taint whose effect is `never`, lack nothing a session needs
-# and be neither over nor saturated, read again before each session;
-# where it stops taking arrivals the run stops asking.
+# carry no taint whose effect is `never`, say that a carry onto it
+# lays a session's trees, lack nothing a session needs and be neither
+# over nor saturated, read again before each session; where it stops
+# taking arrivals the run stops asking.
 #
 # Asked with a word it doesn't take, or without two machines and which
 # sessions, it ends 64 and asks nothing. Where a machine is not fit it
@@ -261,7 +262,12 @@ unready() {
 }
 
 # Why the landing machine takes no arrival now, or nothing; `unlisted`
-# where the list of machines can't be read.
+# where the list of machines can't be read. What a carry onto it takes
+# is the machine's own line, handed on as it said it, and read as a
+# session's carry reads it: it lays a session's trees only where it is
+# an object of 400 characters or fewer whose `takes` is the number 1
+# and whose `roomTrees` is `true`. The program can't tell which session
+# holds a tree, so a machine that doesn't say so is refused for each.
 unfit() {
 	local list
 	list=$(listed machines)
@@ -283,6 +289,15 @@ unfit() {
 				then ($m.declared.taints | map(select(.effect == "never") | .key)) as $keys
 					| "it carries a taint whose effect is never (\($keys | join(", "))); "
 					+ "name a machine that carries none"
+				elif ($m.declared.carry_takes // "") | (. == "" or . == "unsaid")
+				then "it doesn'"'"'t say what a carry onto it takes, so a session holding "
+					+ "a tree would refuse to land there; name a machine that says it"
+				elif $m.declared.carry_takes
+					| (type == "string" and length <= 400 and ((try fromjson catch null)
+						| (type == "object" and .takes == 1 and .roomTrees == true)))
+					| not
+				then "it doesn'"'"'t say a carry onto it lays a session'"'"'s trees, so a session "
+					+ "holding a tree would refuse to land there; name a machine that says it"
 				elif (($m.room.lacks // []) | length) > 0
 				then "a session there would lack \($m.room.lacks | join(", ")); "
 					+ "name a machine that lacks nothing"
@@ -312,8 +327,9 @@ judged() {
 		# The commands a session has out that its harness does not say
 		# it lays again where the session arrives: only `true` says so,
 		# and what is no list is one command not laid again.
-		def kept: (.presence.waits // [])
-			| if type == "array"
+		def kept: (try .presence.waits catch null)
+			| if . == null then []
+				elif type == "array"
 				then map(select((try .laidAgain catch null) != true))
 				else [.] end;
 		.Ok.Sessions as $every

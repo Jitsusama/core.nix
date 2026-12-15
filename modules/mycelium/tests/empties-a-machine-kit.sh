@@ -60,12 +60,14 @@ listing() {
 	printf '%s\n' "$@" | jq -sc '{Ok: {Sessions: .}}' >"$WORK/sessions"
 }
 
-# A machine as the node lists one, ready, saying `arrives_fenced`,
-# lacking nothing, and whatever MORE lays over that.
+# A machine as the node lists one, ready, saying `arrives_fenced` and
+# that a carry onto it lays a session's trees, lacking nothing, and
+# whatever MORE lays over that.
 machine() {
 	jq -nc --arg name "$1" --argjson more "${2:-{\}}" '
 		{name: $name, state: "ready", room: {lacks: [], over: [], saturated: false},
-			declared: {arrives_fenced: true}} * $more'
+			declared: {arrives_fenced: true,
+				carry_takes: ({takes: 1, roomTrees: true} | tojson)}} * $more'
 }
 
 # The list of machines holds these.
