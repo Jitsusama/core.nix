@@ -6,6 +6,8 @@ What `../wire.rs` keeps apart from itself for its length:
   run is between nodes.
 - `agent_machines.rs`: the machines made for agents to share, as a
   socket is asked of them and answers by the word they are to have.
+- `arrange.rs`: what the person arranges with an author, as a
+  surface asks the node to keep it.
 - `asked.rs`: who asked a start, as the node that counted it says
   it, and how those words are read.
 - `bid.rs`: what the person bids on a change, as a surface asks the
@@ -35,6 +37,8 @@ What `../wire.rs` keeps apart from itself for its length:
 - `started.rs`: a program started held, as a node answers the start
   that began it.
 - `starts_act.rs`: what a node's book of starts is asked to do.
+- `stay.rs`: a mark asked laid or lifted on a machine, as a socket
+  and a link carry it.
 - `taking.rs`: the starts a carry would ask, as a node is asked
   whether it would take them.
 - `tell.rs`: a steer as a socket is asked for it, which is the

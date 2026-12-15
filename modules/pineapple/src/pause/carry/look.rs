@@ -122,6 +122,11 @@ impl Looking {
         for line in self.carrier.take_aside() {
             tell(line);
         }
+        // A machine let go is owed nothing of its stop, so what was
+        // told of it failing there holds back no later line.
+        for (machine, name) in self.carrier.take_let_go() {
+            self.told.forget(&machine, &name);
+        }
         for one in gives {
             if self.told.tells(&one, at) {
                 let wait = self
@@ -311,7 +316,10 @@ impl Told {
     /// [`TELLS_AN_HOUR`] were. A give that worked starts its machine and
     /// stop afresh in the realm it was asked in, and in no other, and
     /// what was told an hour ago is forgotten, so a stop
-    /// gone or a machine no longer listed holds nothing for long. A line
+    /// gone or a machine no longer listed holds nothing for long. The
+    /// note that takes its write at last starts its own failure afresh
+    /// the same way (`noted_since` in `note.rs`), and a machine let go
+    /// unasked is forgotten by [`Told::forget`]. A line
     /// told ahead of the clock is read as told at the look after, by
     /// [`Told::read_as_now`], which it runs itself as well.
     fn tells(&mut self, one: &Carried, at: u64) -> bool {
@@ -344,6 +352,20 @@ impl Told {
         }
         fresh
     }
+
+    /// Forgets what was told of `machine` failing to take the stop
+    /// kept under `name`, in the realm it was asked in: it was let go
+    /// unasked, owed nothing more of that stop, so a stop kept under
+    /// the name again that fails there is told at once, and not held
+    /// back as the same words of a failure that still stood.
+    fn forget(&mut self, machine: &Reached, name: &str) {
+        let named = (
+            machine.machine.clone(),
+            machine.realm.clone(),
+            name.to_owned(),
+        );
+        self.last.remove(&(false, named));
+    }
 }
 
 /// The journal line for `one`, given or not, where one that couldn't be
@@ -370,9 +392,11 @@ impl Told {
 /// a machine of whose name nothing is drawn as one of no name, and
 /// not as nothing or as blanks. And
 /// only what `unnoted` in `note.rs` made is said as the note's own
-/// failure, whatever a machine is called and wherever it was asked.
-/// That line opens `gave` whether or not a give of that look took:
-/// it is the note of what was given or tried that took no write.
+/// failure, whatever a machine is called and wherever it was asked:
+/// it is the note of what was given or tried that took no write,
+/// whether or not a give of that look took, and its line says no
+/// more than that. Once the note is as it stands again, written or
+/// forgotten with no machine left to name, a line says so.
 fn carried_line(one: &Carried, wait: u64) -> String {
     let what = one.gift.said();
     let asked = one.realm.as_deref();
@@ -385,9 +409,13 @@ fn carried_line(one: &Carried, wait: u64) -> String {
     };
     let why = one.failed.as_deref().map(|why| one_line(why, BROKE));
     match (why, &one.by_hand) {
+        (None, _) if one.unnoted => format!(
+            "noted what was given or tried of {what} {name} as it stands, so it is kept in \
+             mind no longer"
+        ),
         (None, _) => format!("gave {machine} {what} {name}"),
         (Some(why), _) if one.unnoted => {
-            format!("<4>gave {what} {name}, but {why}")
+            format!("<4>couldn't note what was given or tried of {what} {name}: {why}")
         }
         (Some(why), by_hand) => format!(
             "<4>couldn't give {machine} {what} {name}, tried again in {}, told again \

@@ -109,6 +109,9 @@ pub enum Heard {
     StartsMoved,
     /// How agents' starts stand, as the node says (`starts_stopped.rs`).
     Starts(Stood),
+    /// The node stopped saying how they stand: what it last said is no
+    /// reading of now.
+    StartsUnheard,
     /// Joel asked something of the daemon that it passes to the node, a
     /// line told, a want answered or a row's act, which moves nothing here
     /// until the node says what came of it.
@@ -206,7 +209,8 @@ impl Heard {
             | Self::Files(_)
             | Self::Inboxes(_)
             | Self::JoinShut(..)
-            | Self::Starts(_) => Whose::Eithers,
+            | Self::Starts(_)
+            | Self::StartsUnheard => Whose::Eithers,
             Self::Sharing(_)
             | Self::PutOff
             | Self::Forget(_)
@@ -555,12 +559,9 @@ impl Inputs {
             // in any of them, most of which change nothing still waiting.
             Heard::Inboxes(waiting) => return took(&mut self.unsent, waiting),
             // Asked of the node each few seconds, they mostly stand as
-            // they did.
-            Heard::Starts(stood) => {
-                let moved = self.stood.as_ref() != Some(&stood);
-                self.stood = Some(stood);
-                return moved;
-            }
+            // they did; one it no longer says is no reading.
+            Heard::Starts(stood) => return took(&mut self.stood, Some(stood)),
+            Heard::StartsUnheard => return took(&mut self.stood, None),
             Heard::PutOffWant(known, sum, now) => {
                 if let Some(line) = self.put_off.put(&known, &sum, now) {
                     eprintln!("{line}");
@@ -1533,6 +1534,7 @@ pub(crate) mod tests {
             Heard::Files(Vec::new()),
             Heard::Inboxes(HashMap::new()),
             Heard::Starts(Stood::default()),
+            Heard::StartsUnheard,
             Heard::JoinShut(String::new(), 0),
         ];
         let his = [
@@ -1571,11 +1573,15 @@ pub(crate) mod tests {
             (
                 inputs.hear(Heard::Asked, &paths),
                 inputs.hear(stopped(), &paths),
-                inputs.hear(stopped(), &paths)
+                inputs.hear(stopped(), &paths),
+                inputs.hear(Heard::StartsUnheard, &paths),
+                inputs.hear(Heard::StartsUnheard, &paths),
+                inputs.stood.is_none()
             ),
-            (false, true, false),
+            (false, true, false, true, false, true),
             "that he asked moves nothing by itself, the starts stopped do, and said again \
-             as they stand they don't"
+             as they stand they don't; the node no longer saying moves them once, to no \
+             reading"
         );
     }
 

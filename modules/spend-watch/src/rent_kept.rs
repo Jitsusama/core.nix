@@ -134,6 +134,11 @@ pub struct Rented {
     pub today: f64,
     pub month: f64,
     pub running: bool,
+    /// Whether it runs on a shape the table has no rate for, so its
+    /// `rate` is its disks' alone and a reader may withhold a sum of
+    /// the rows; left out where its shape is priced or it doesn't run.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unpriced: bool,
     /// Who asked for it, where its name says.
     pub asked_by: String,
     /// When it was made.
@@ -390,7 +395,7 @@ fn took(
         .meta(LAST)
         .and_then(|line| serde_json::from_str::<Sample>(&line).ok());
     let read = place::resumed(history, &mut file, length, (&renting.samples, now), say)?;
-    place::met_short(history, &renting.samples, (length, read), say)?;
+    place::met_short(history, (&renting.samples, now), (length, read), say)?;
     if read == length {
         return Ok(0);
     }
@@ -535,6 +540,7 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
     for machine in last.iter().flat_map(|(_, last)| &last.machines) {
         let (today, month) = spent.get(&machine.name).copied().unwrap_or_default();
         let (rate, running) = (renting.rate(machine), machine.state == "RUNNING");
+        let unpriced = running && !renting.shapes.contains_key(&machine.shape);
         // Machines of one name, as two zones may hold, are one here as
         // they are in the hours: their rates summed, the first's making.
         machines
@@ -542,12 +548,14 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
             .and_modify(|rented| {
                 rented.rate += rate;
                 rented.running |= running;
+                rented.unpriced |= unpriced;
             })
             .or_insert_with(|| Rented {
                 rate,
                 today,
                 month,
                 running,
+                unpriced,
                 asked_by: renting.asker(&machine.name),
                 since: parse(&machine.made).map_or_else(|| machine.made.clone(), rfc3339),
             });
@@ -775,3 +783,7 @@ mod edge_tests;
 #[cfg(test)]
 #[path = "rent_kept_said_tests.rs"]
 mod said_tests;
+
+#[cfg(test)]
+#[path = "rent_kept_short_tests.rs"]
+mod short_tests;

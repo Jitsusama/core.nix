@@ -297,7 +297,7 @@ impl Lies {
 /// it (round 000440, F14, F10). So the line says which the pass knows
 /// ([`Lies`]), and claims a second count only within what the file
 /// has held since that reading began: past it, as at a clock put right
-/// over a file only added to, it says what follows was gained since
+/// over a file only added to, it says what follows was written since
 /// (F7), and what the length can't tell, that a writer may have
 /// written again what was counted. Said as gained since alone, the
 /// line told its reader nothing was counted twice of a file written
@@ -340,9 +340,22 @@ pub(super) fn first_taken(samples: &Path, (at, lies): (u64, Lies), why: Unmarked
 /// first sample taken past the lowered length reads as a healthy
 /// recovery's does (round 000454, F21). A reading that begins again
 /// says its own line ([`said`]) and keeps the length it then has.
+///
+/// The length it is lowered from is the one last kept, which only at
+/// a first cut is the one the reading began over, so the line says
+/// it as held to. What comes of the cut turns on what of the last
+/// sample stands at `now`, as the line of a place forgotten says it
+/// ([`Mark::says`]): under one that stands nothing past the cut is
+/// counted twice, and said as «may be one counted before» whatever
+/// stood, the line warned of a count that state rules out. Under a
+/// stamp ahead it is the lowered length that lets the stamp go, by
+/// where a line ends (`took`), and the line says that (round 000457,
+/// F1, F2, F8). It is said once the lowered length is kept, so a
+/// pass whose history can't be written says nothing and fails, and
+/// the pass that keeps it says it (F9).
 pub(super) fn met_short(
     history: &History,
-    samples: &Path,
+    (samples, now): (&Path, f64),
     (length, read): (u64, u64),
     say: &mut dyn FnMut(String),
 ) -> Result<(), String> {
@@ -352,10 +365,18 @@ pub(super) fn met_short(
     };
     history.set_meta(ANEW, &length.to_string())?;
     if read != 0 {
+        let comes = match Mark::of(history, now) {
+            Mark::Ahead => format!(
+                "the last sample counted is stamped ahead of the clock: while it stays \
+                 ahead it is let go for the first line that ends past {length} bytes, so \
+                 a sample on that line or after may be one counted before"
+            ),
+            mark => mark.says().to_owned(),
+        };
         say(format!(
             "{OPENS}{} is met holding {length} bytes, fewer than the {until} its reading \
-             from the start began over: it was cut short or written anew inside that \
-             reading, so a sample taken past {length} bytes may be one counted before",
+             from the start was last held to: it was cut short or written anew inside \
+             that reading; {comes}",
             samples.display()
         ));
     }

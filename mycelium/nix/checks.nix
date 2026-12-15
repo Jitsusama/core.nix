@@ -206,7 +206,7 @@ let
   # notes with the code, which the package a machine takes leaves out
   # (nix/package.nix). Every check here that runs a test, lints one or
   # type-checks one is made from this, so none passes by reading a
-  # source the tests aren't in. It holds no page and neither of the two
+  # source the tests aren't in. It holds no page and none of the
   # tests that read the pages, so a change of pages builds none of
   # those checks anew: `mycelium-says-its-pages` is made from a source
   # of its own, which holds them.
@@ -380,6 +380,7 @@ let
       assert !builtins.pathExists "${tested.src}/protocol";
       assert !builtins.pathExists "${tested.src}/tests/written.rs";
       assert !builtins.pathExists "${tested.src}/tests/mission_written.rs";
+      assert !builtins.pathExists "${tested.src}/tests/idle_written.rs";
       assert
         profile == {
           inherits = "release";
@@ -475,7 +476,7 @@ let
     # stood red at main from the 797th to the 800th, every merge's
     # checks green, since none of them builds the library's tests,
     # and building those here took 326 seconds where the check takes
-    # 202; as a test of their own they add none. The two that read
+    # 202; as a test of their own they add none. The tests that read
     # PROTOCOL.md's pages against the crate are not in this check's
     # source and run in `mycelium-says-its-pages`, so a change of
     # pages never builds this anew. No test of the library and no other
@@ -509,35 +510,34 @@ let
       judged;
 
     # What PROTOCOL.md and its pages say of the node's own words and
-    # limits holds against the code: tests/written.rs and
-    # tests/mission_written.rs pass, and clippy finds nothing in them
-    # at the lints Cargo.toml sets. It is made from the code, those two
-    # and the pages (nix/package.nix), the one source here that holds a
-    # page, so a head of pages alone builds this anew and none of the
-    # checks that lint, type-check or run the other tests: those took
-    # most of what such a head waited for. A red is clippy not ending
-    # clean, a test that failed, tests that did not build or a run of
-    # none of one of the two. The two run nowhere else among the
-    # checks: not optimised, not in the dev or the static build, and
-    # no Mac's types are read against them, which is what the split
-    # gives up.
+    # limits holds against the code: the three programs under tests/
+    # that read them pass, and clippy finds nothing in them at the lints
+    # Cargo.toml sets. It is made from the code, those three and the
+    # pages (nix/package.nix), the one source here that holds a page, so
+    # a head of pages alone builds this anew and none of the checks that
+    # lint, type-check or run the other tests: those took most of what
+    # such a head waited for. A red is clippy not ending clean, a test
+    # that failed, tests that did not build or a run of none of one of
+    # the three. The three run nowhere else among the checks: not
+    # optimised, not in the dev or the static build, and no Mac's types
+    # are read against them, which is what the split gives up.
     mycelium-says-its-pages =
       let
         paged = lintsThenRuns {
           name = "mycelium-says-its-pages";
           from = package.override { pageTests = true; };
-          lint = "--test written --test mission_written";
-          run = "--test written --test mission_written";
-          count = 2;
-          whose = "the written's tests and the mission's";
+          lint = "--test written --test mission_written --test idle_written";
+          run = "--test written --test mission_written --test idle_written";
+          count = 3;
+          whose = "the written's tests, the mission's and the idle page's";
         };
       in
-      # The pages and the two that read them are in its source, and no
-      # other test is.
+      # Its source holds the pages, the three that read them and no other program under tests/.
       assert builtins.pathExists "${paged.src}/PROTOCOL.md";
       assert builtins.pathExists "${paged.src}/protocol";
       assert builtins.pathExists "${paged.src}/tests/written.rs";
       assert builtins.pathExists "${paged.src}/tests/mission_written.rs";
+      assert builtins.pathExists "${paged.src}/tests/idle_written.rs";
       assert !builtins.pathExists "${paged.src}/tests/sources";
       paged;
 

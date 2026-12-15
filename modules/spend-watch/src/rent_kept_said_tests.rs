@@ -82,10 +82,10 @@ pub(super) fn held(history: &History) {
 }
 
 /// How a failing to write a key kept from it ends ([`held_at`]).
-const HELD: &str = "held";
+pub(super) const HELD: &str = "held";
 
 /// Keeps `key` from being written, as [`held`] does the place.
-fn held_at(history: &History, key: &str) {
+pub(super) fn held_at(history: &History, key: &str) {
     let held = format!(
         "CREATE TRIGGER held BEFORE INSERT ON meta WHEN NEW.key = '{key}' \
          BEGIN SELECT RAISE(ABORT, '{HELD}'); END"
@@ -150,17 +150,6 @@ pub(super) const PAST: &str = "it lies past the least the file has been met hold
                                since, and is counted again only if the writer wrote again \
                                what was counted before";
 
-/// What a pass says as it meets the file holding `to` bytes, fewer
-/// than the `from` its reading from the start began over, where that
-/// reading goes on.
-fn met_short(from: u64, to: u64) -> String {
-    format!(
-        "the machines' samples file samples is met holding {to} bytes, fewer than the {from} \
-         its reading from the start began over: it was cut short or written anew inside \
-         that reading, so a sample taken past {to} bytes may be one counted before"
-    )
-}
-
 /// What such a line says where the history keeps no such length.
 const UNHELD: &str = "any span after it that was counted before is counted again";
 
@@ -173,7 +162,7 @@ pub(super) fn begun(at: u64, after: &str) -> String {
 /// What a pass says as it takes a first sample `at` bytes in past a
 /// last sample stamped ahead of the clock, let go, and what comes
 /// `after`.
-fn freed(at: u64, after: &str) -> String {
+pub(super) fn freed(at: u64, after: &str) -> String {
     let why = "the last sample counted, stamped ahead of the clock, is let go";
     taken(at, why, after)
 }
@@ -243,7 +232,7 @@ fn the_pass_that_lets_a_stamp_ahead_go_says_where_and_the_line_before_claims_no_
 /// a history that counted seventy minutes back to fifty-five, and the
 /// month after: each step writes the file anew or adds to it, and
 /// takes at most so many bytes.
-fn heard_under_a_stamp_ahead(
+pub(super) fn heard_under_a_stamp_ahead(
     steps: &[(bool, String, u64)],
 ) -> (Vec<Told<Result<usize, String>>>, f64) {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -261,55 +250,6 @@ fn heard_under_a_stamp_ahead(
         }));
     }
     (passes, month(&history, &renting))
-}
-
-// A file cut and written again inside a reading from the start is
-// said by the length it has then, as it is counted by it: five lines
-// read again a line at a pass, cut to the first after one pass, then
-// grown by what it held. The pass that meets it short lowers the
-// length kept, so the sample that lets the stamp go lies past it,
-// though the file held it as the reading began, and seventy to
-// fifty-five is counted a second time. The line says «past» with what
-// the length can't know, and no case heard it: every case that lowers
-// the length took without a journal (round 000448, F1). The pass that
-// lowers the length says so, from what to what, since it alone knows
-// the file was cut: said by the later line alone, a healthy recovery
-// and a second count read the same (round 000454, F21, F2). Cut inside
-// a line, the sample lies within the lowered length, and the line
-// says that number (F9). The month is a second count kept on purpose:
-// the watch can't know the writer wrote again what it held (F11).
-#[test]
-fn a_file_cut_and_grown_again_inside_a_reading_is_said_by_the_length_it_has() {
-    let five = lines(&[85.0, 70.0, 55.0, 40.0, 25.0]);
-    let ending = lines(&[70.0]);
-    let (half, rest) = ending.split_at(ending.len() / 2);
-    let at_a_line = heard_under_a_stamp_ahead(&[
-        (true, five.clone(), a_line()),
-        (true, lines(&[85.0]), MOST),
-        (false, lines(&[70.0, 55.0]), MOST),
-    ]);
-    let inside_a_line = heard_under_a_stamp_ahead(&[
-        (true, five, a_line()),
-        (true, lines(&[85.0]) + half, MOST),
-        (false, rest.to_owned() + &lines(&[55.0]), MOST),
-    ]);
-    let half = u64::try_from(half.len()).expect("half a line's length is a count of bytes");
-    let wanted = |to: u64, after: &str| {
-        let forgot = left(AGAIN.0, 2 * a_line(), AGAIN.1, AHEAD_OF);
-        let short = vec![met_short(5 * a_line(), to)];
-        let first = vec![freed(a_line(), after)];
-        (vec![(Ok(0), forgot), (Ok(0), short), (Ok(1), first)], 1.75)
-    };
-    assert_eq!(
-        (at_a_line, inside_a_line),
-        (
-            wanted(a_line(), PAST),
-            wanted(a_line() + half, &within(a_line() + half))
-        ),
-        "a file cut and grown again inside a reading from the start wasn't said as it \
-         was met short, or its first sample wasn't said by the length it has, with what \
-         that length can't know, as it counted seventy to fifty-five a second time"
-    );
 }
 
 // A clock put right over a file only added to lets the stamp ahead go

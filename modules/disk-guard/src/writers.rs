@@ -46,6 +46,11 @@ pub struct Frozen {
     pub path: std::path::PathBuf,
     /// When, in wall seconds.
     pub at: f64,
+    /// Whether the guard found it frozen with nothing remembering it:
+    /// which disk it was frozen for is then a guess, so it is thawed
+    /// only once every disk it writes on has room.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unrecorded: bool,
 }
 
 /// The frozen writers as the status tells them: each as the memory

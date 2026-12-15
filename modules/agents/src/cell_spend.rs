@@ -12,8 +12,9 @@ use crate::inputs::Inputs;
 use crate::survey::SpendSeen;
 use crate::surveyed::spend_seen;
 
-/// What a span of a cell's spend says.
-#[derive(Debug, PartialEq)]
+/// What a span of a cell's spend says, or what rebuilding its context
+/// cost today (`rebuilt`), which is said the same three ways.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Span<'a> {
     /// The screen is shared: no amount is said, and none is.
     Hidden,
@@ -35,8 +36,7 @@ pub fn read(inputs: &Inputs) -> Option<&Value> {
 }
 
 /// The same of the collection `spend`, for a reader that holds it and
-/// whether the screen is shared apart from the rest it reads: a drawer
-/// reads what rebuilding a cell's context cost only of such a day.
+/// whether the screen is shared apart from the rest it reads.
 pub fn seen(spend: Option<&Value>, sharing: bool) -> Option<&Value> {
     spend.filter(|_| spend_seen(spend, sharing) == SpendSeen::Read)
 }
@@ -59,6 +59,25 @@ pub fn amount<'a>(
     match span_of(spend, sharing, session, "today") {
         Span::Said(said, dollars) if !said.is_empty() => Some((said, dollars)),
         _ => None,
+    }
+}
+
+/// What the watch says rebuilding `session`'s context cost today, for
+/// its page's Context Rebuilt and its drawer's alike. Its book of today
+/// says it of each session that spent a cent today, in words, and in no
+/// words where that came under a cent. Of a session that book doesn't
+/// name nothing is read, whatever its spans say: one whose turns today
+/// drew on a plan spent nothing and may have rebuilt all the same, and
+/// one on a machine whose logs weren't brought today can't be told from
+/// one at rest. Nothing orders by it, so its amount is nothing.
+pub fn rebuilt<'a>(spend: Option<&'a Value>, sharing: bool, session: &str) -> Span<'a> {
+    if sharing {
+        return Span::Hidden;
+    }
+    let day = seen(spend, sharing).map(|watch| &watch["sessionsToday"][session]);
+    match day.and_then(|day| day["rebuilt"].as_str()) {
+        Some(said) => Span::Said(said, 0.0),
+        None => Span::Unread,
     }
 }
 

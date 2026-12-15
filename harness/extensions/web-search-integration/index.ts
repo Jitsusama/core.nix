@@ -43,6 +43,7 @@ import { runOrHandOff, runsNested } from "../../lib/jobs/hand-off.ts";
 import { count } from "../../lib/ui/count.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
 import { formatManifest } from "./manifest.ts";
+import { lending, tokenRules } from "./tokens.ts";
 
 /** Details returned by web_read on success. */
 interface ReaderDetails {
@@ -136,10 +137,11 @@ async function readAnswer(
 ): Promise<AgentToolResult<unknown>> {
 	const reads = readsUnderWay();
 	reads.running += 1;
+	const lent = lending();
 	try {
-		const bundle = await readPage(url, signal, session);
+		const bundle = await readPage(url, signal, session, lent.tokenFor);
 		return {
-			content: [{ type: "text", text: formatManifest(bundle) }],
+			content: [{ type: "text", text: lent.said(formatManifest(bundle)) }],
 			details: {
 				title: bundle.title,
 				url: bundle.url,
@@ -157,14 +159,16 @@ async function readAnswer(
 			err instanceof KeyringSetupNeeded
 		) {
 			return {
-				content: [{ type: "text", text: err.message }],
+				content: [{ type: "text", text: lent.said(err.message) }],
 				details: { error: true, authSetupNeeded: true },
 				isError: true,
 			};
 		}
 		const msg = err instanceof Error ? err.message : String(err);
 		return {
-			content: [{ type: "text", text: `Failed to read page: ${msg}` }],
+			content: [
+				{ type: "text", text: lent.said(`Failed to read page: ${msg}`) },
+			],
 			details: { error: true },
 			isError: true,
 		};
@@ -427,6 +431,13 @@ export default function webSearch(pi: ExtensionAPI) {
 		} catch {
 			// Reaping is best-effort housekeeping; never block session start.
 		}
+	});
+
+	// A token rule that can't be taken sends no token anywhere, which
+	// reads as a machine never set unless its window is told.
+	pi.on("session_start", async (_event, ctx) => {
+		const { warning } = await tokenRules();
+		if (warning !== undefined) ctx.ui.notify(warning, "warning");
 	});
 
 	// We clean up the browser and this session's page bundles only when

@@ -7,11 +7,15 @@ part that stands by itself are here, a file each:
   an author, read from its text. Written again as it was said; kept
   by its person and its host's names whatever their case; each mode
   and state by its word; none where either is another word, no
-  surface was proved, a name is past its bound, a path lies outside
-  its repository or is past the most, its time is no instant or it
-  says more than this node knows; replaced only by one made later;
-  and of two made at one instant the same one standing whichever is
-  heard first.
+  surface was proved, a name is past its bound or holds a letter
+  that is no ASCII letter that shows, a host ends with a dot, a path
+  lies outside its repository, is no whole steps or is past the
+  most, its time is no instant or it says more than this node knows,
+  what it refuses naming the field, or the path by its place;
+  replaced only by one made later; of two made at one instant the
+  same one standing whichever is heard first, the narrowed one over
+  the whole repository's; and posting only where it stands and bids
+  a post.
 - `bidding.rs`: what a node keeps of a person's bidding on a change,
   read from its text. Written again as it was said; each mode by its
   word; none where its mode is another word, no surface was proved,

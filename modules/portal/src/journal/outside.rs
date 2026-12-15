@@ -13,6 +13,21 @@ impl Journal {
     /// the process `by`, where the socket said which, and why it
     /// wasn't shown where it `refused`.
     pub fn outside(&self, address: &str, by: Option<u32>, refused: Option<&str>) {
+        let came = refused.map_or(("shown", None), |why| ("refused", Some(why)));
+        self.asked(address, by, came);
+    }
+
+    /// Says that the cell at `address` was asked for at the door by
+    /// the process `by` and that nothing was said of it, and `why`:
+    /// an ask the window heard too late refused nothing, and its
+    /// caller was told the window didn't answer.
+    pub fn unanswered(&self, address: &str, by: Option<u32>, why: &str) {
+        self.asked(address, by, ("unanswered", Some(why)));
+    }
+
+    /// The entry of an ask from outside: what `came` of it in one
+    /// word a program reads, and why where it wasn't shown.
+    fn asked(&self, address: &str, by: Option<u32>, came: (&str, Option<&str>)) {
         let address = kept(address);
         let name = by.and_then(door::called).unwrap_or_default();
         let who = match by {
@@ -20,9 +35,9 @@ impl Journal {
             Some(pid) => format!("{} ({pid})", kept(&name)),
             None => "a process the door didn't name".to_owned(),
         };
-        let came = refused.map_or_else(String::new, |why| format!(": refused, {}", kept(why)));
-        let message = format!("asked from outside by {who} to show {address}{came}");
-        let came = refused.map_or("shown", |_| "refused");
+        let (came, why) = came;
+        let why = why.map_or_else(String::new, |why| format!(": {came}, {}", kept(why)));
+        let message = format!("asked from outside by {who} to show {address}{why}");
         let fields = [
             ("PORTAL_ASKED", address),
             (
@@ -55,7 +70,8 @@ mod tests {
             assert!(entry.contains(field), "{field:?} unsaid: {entry}");
         }
         // A process that has gone has no name to say: its number does.
-        journal.outside("NOPE01", Some(u32::MAX), Some("it holds no cell at NOPE01"));
+        let none = "it holds no cell at NOPE01";
+        journal.outside("NOPE01", Some(u32::MAX), Some(none));
         let entry = next(&heard).expect("an entry for one refused");
         let refused = format!(
             "MESSAGE=asked from outside by process {} to show NOPE01: refused, it holds no cell at NOPE01\n",
@@ -66,6 +82,15 @@ mod tests {
         for field in [by.as_str(), "PORTAL_ASKED_CAME=refused\n"] {
             assert!(entry.contains(field), "{field:?} unsaid: {entry}");
         }
+        // One heard too late refused nothing: its caller was told
+        // the window didn't answer, and the journal says the same.
+        journal.unanswered("MIRROR", None, "its window heard too late to answer");
+        let entry = next(&heard).expect("an entry for one heard late");
+        let unanswered = "MESSAGE=asked from outside by a process the door didn't name to show \
+            MIRROR: unanswered, its window heard too late to answer\n";
+        assert!(entry.starts_with(unanswered), "what it says: {entry}");
+        let came = "PORTAL_ASKED_CAME=unanswered\n";
+        assert!(entry.contains(came), "{came:?} unsaid: {entry}");
         gone(&folder);
     }
 }

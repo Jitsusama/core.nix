@@ -42,13 +42,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Book, HOUR, KEPT_MOST, Kept, NODE_AN_HOUR, RESUMED_AN_HOUR, Starts};
 
-// Built for its cases alone: nothing else calls the reading.
-#[cfg(test)]
 mod began;
 mod first;
 mod names;
 
-#[cfg(test)]
 pub use began::Began;
 
 /// How long the newest start of a hold is held past the bound after

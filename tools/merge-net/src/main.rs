@@ -69,6 +69,7 @@ mod elsewhere;
 mod gated;
 mod gits;
 mod going;
+mod green;
 mod holds;
 mod lists;
 mod macs;
@@ -84,13 +85,13 @@ mod rules;
 mod running;
 mod stall;
 mod state;
+mod status;
 mod subtests;
 mod watch;
 mod whole;
 mod world;
 
 use std::env;
-use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{ExitCode, Stdio};
@@ -129,7 +130,7 @@ fn main() -> ExitCode {
         } => watching(from, branch, once, follow),
         Asked::Needs { base, touched } => needs::needs(&base, touched),
         Asked::Ready { commit } => ready::stands::asked(&commit, &ready),
-        Asked::Status => Ok(status()),
+        Asked::Status => Ok(status::say()),
         Asked::RunAgain { commit } => rerun::again(&commit),
     };
     done.unwrap_or_else(|why| {
@@ -605,42 +606,6 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
     Ok(ExitCode::FAILURE)
 }
 
-/// Say where the net is: the head it last passed, what it looked at last,
-/// any hold, how many findings it has written, and the count it last
-/// started at with what was wrong with the one its environment said.
-fn status() -> ExitCode {
-    let state = State::from_env();
-    let (passed, seen) = state.heads();
-    let name = |head: Option<String>| {
-        head.map_or_else(|| "none".to_owned(), |head| short(&head).to_owned())
-    };
-    println!("passed  {}", name(passed));
-    println!("seen    {}", name(seen));
-    match state.hold() {
-        // One its search couldn't settle leaves switches alone, and says so.
-        Some(hold) if hold["unsettled"] == true => println!("unsettled {hold}, switches go on"),
-        Some(hold) if hold["already_runs"] == true => {
-            println!("hold    {hold}, which the machine already runs, so switches go on");
-        }
-        Some(hold) => println!("hold    {hold}"),
-        None => println!("hold    none"),
-    }
-    let findings = fs::read_dir(state.root.join("findings")).map_or(0, Iterator::count);
-    println!(
-        "findings {findings}, in {}",
-        state.root.join("findings").display()
-    );
-    match state.count() {
-        Some((count, Some(wrong))) => println!("at once {count}, as {wrong}"),
-        Some((count, None)) => println!("at once {count}"),
-        None => {}
-    }
-    if state.paused() {
-        println!("paused");
-    }
-    ExitCode::SUCCESS
-}
-
 /// The files `to` changes from `from` in the repo at `repo`, renames
 /// apart, so a file moved away is named on both sides and a lock renamed
 /// out of the way is still seen as touched. They're read as git writes
@@ -725,6 +690,8 @@ fn said_at(repo: &Path, arguments: &[&str]) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     /// Runs git in `repo` with no user's or system's config, so the test

@@ -1,0 +1,155 @@
+/**
+ * Which hosts a read sends a token to, and how each is asked for.
+ *
+ * Some pages let a reader in by a token a command on the machine
+ * hands out, where no cookie of a signed-in browser is to be had: a
+ * machine with no browser profile of the person's has only that. The
+ * package's config names each such host:
+ *
+ *     "sections": { "web": { "tokens": [
+ *       { "host": "pages.example", "under": true,
+ *         "command": ["mint", "token", "pages.example"] },
+ *       { "host": "data.example", "cookie": "NAME",
+ *         "command": ["mint", "token", "data.example"] }
+ *     ] } }
+ *
+ * `host` is the host's name, and with `under` every host under it
+ * too: for a host whose every name is its owner's, since a name
+ * under it that another party serves is sent the token as well.
+ * `command` is run as written, with no shell, and what it prints is
+ * the token; its program is a bare name, found as the machine finds
+ * any, or a whole path, never one that starts from the folder a read
+ * happens to run in. `cookie` names the cookie the token is sent as;
+ * left out, it is sent as `Authorization: Bearer`.
+ *
+ * A rule that can't be taken as written, or a key of the section
+ * that is not read, leaves the whole section unread, so that a slip
+ * sends a token nowhere it wasn't meant for.
+ */
+
+import type { SectionParse } from "../../internal/config/loader.ts";
+import { isRecord } from "../../internal/record.ts";
+
+/** The section of the package's config the rules are in. */
+export const WEB_SECTION = "web";
+
+/** One host's rule. */
+export interface TokenRule {
+	/** The host's name, in lower case, with no port. */
+	readonly host: string;
+	/** Whether every host under it is meant too. */
+	readonly under?: true;
+	/** The command that prints the token, run with no shell. */
+	readonly command: readonly string[];
+	/** The cookie it is sent as; left out, a bearer header. */
+	readonly cookie?: string;
+}
+
+/** What the section holds. */
+export interface WebSettings {
+	readonly tokens: readonly TokenRule[];
+}
+
+/** A host's name: labels of letters, digits and dashes, two or more. */
+const HOST =
+	/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+
+/** A cookie's name, as a header takes one unquoted. */
+const COOKIE = /^[A-Za-z0-9_.-]+$/;
+
+/** The keys of a rule that are read. */
+const RULE_KEYS = new Set(["host", "under", "command", "cookie"]);
+
+/** A word a command can be started with: some letters, none a NUL. */
+const isWord = (word: unknown): word is string =>
+	typeof word === "string" && word !== "" && !word.includes("\0");
+
+/** Whether `program` is a bare name or a whole path. */
+const isFound = (program: string): boolean =>
+	!program.includes("/") || program.startsWith("/");
+
+/** One rule as written, or why it isn't taken. */
+function ruleIn(value: unknown, where: string): TokenRule | string {
+	if (!isRecord(value)) return `${where} must be an object`;
+	const stray = Object.keys(value).find((key) => !RULE_KEYS.has(key));
+	if (stray !== undefined) return `${where}.${stray} is not a key of a rule`;
+	const { host, under, command, cookie } = value;
+	if (typeof host !== "string" || !HOST.test(host)) {
+		return `${where}.host must be a host's name in lower case, with no port`;
+	}
+	if (under !== undefined && typeof under !== "boolean") {
+		return `${where}.under must be true or false`;
+	}
+	if (
+		!Array.isArray(command) ||
+		command.length === 0 ||
+		!command.every(isWord)
+	) {
+		return `${where}.command must be a list of words, the program first`;
+	}
+	if (!isFound(command[0] ?? "")) {
+		return `${where}.command must name its program bare or by its whole path`;
+	}
+	if (
+		cookie !== undefined &&
+		(typeof cookie !== "string" || !COOKIE.test(cookie))
+	) {
+		return `${where}.cookie must be a cookie's name: letters, digits, dots, dashes and underscores`;
+	}
+	return {
+		host,
+		...(under === true ? { under } : {}),
+		command,
+		...(cookie === undefined ? {} : { cookie }),
+	};
+}
+
+/** Read the section, absent or not. */
+export const parseWebSettings: SectionParse<WebSettings> = (value) => {
+	if (value === undefined) return { ok: true, value: { tokens: [] } };
+	if (!isRecord(value)) {
+		return { ok: false, error: `${WEB_SECTION} must be an object` };
+	}
+	const stray = Object.keys(value).find((key) => key !== "tokens");
+	if (stray !== undefined) {
+		return {
+			ok: false,
+			error: `${WEB_SECTION}.${stray} is not a key of the section`,
+		};
+	}
+	const { tokens } = value;
+	if (tokens === undefined) return { ok: true, value: { tokens: [] } };
+	if (!Array.isArray(tokens)) {
+		return { ok: false, error: `${WEB_SECTION}.tokens must be a list` };
+	}
+	const rules: TokenRule[] = [];
+	for (const [index, written] of tokens.entries()) {
+		const rule = ruleIn(written, `${WEB_SECTION}.tokens[${index}]`);
+		if (typeof rule === "string") return { ok: false, error: rule };
+		rules.push(rule);
+	}
+	return { ok: true, value: { tokens: rules } };
+};
+
+/**
+ * The rule a read of `url` goes by, the first that names its host:
+ * none for a URL that is not https on its usual port, so a token
+ * never leaves in the clear or for another program on the host.
+ */
+export function ruleFor(
+	rules: readonly TokenRule[],
+	url: string,
+): TokenRule | undefined {
+	let read: URL;
+	try {
+		read = new URL(url);
+	} catch {
+		return undefined;
+	}
+	if (read.protocol !== "https:" || read.port !== "") return undefined;
+	const host = read.hostname.toLowerCase();
+	return rules.find(
+		(rule) =>
+			rule.host === host || (rule.under && host.endsWith(`.${rule.host}`)),
+	);
+}

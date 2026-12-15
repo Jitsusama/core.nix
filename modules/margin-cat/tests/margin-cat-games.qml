@@ -425,6 +425,16 @@ QtObject {
         const played = chased(0);
         expect("the cat's eyes follow it, it walks up to it and bats it on",
             played.beats.map(each => each.name), ["follows", "goes", "bats", "watches"]);
+        // She walks up to it straight from watching it roll, sat, and bats it
+        // as she stops, with no stand at either end, so the watch's last
+        // frames and the bat's first are the half turn (Joel, 2026-12-14:
+        // "ensure every frame transition looks beautiful").
+        const walks = played.beats.find(each => each.name === "goes");
+        const drawnAt = t => at(played, t).drawing;
+        expect("she turns half round out of her watch to walk up to it, and into her bat",
+            [drawnAt(walks.begins - 67), drawnAt(walks.begins - 66), drawnAt(walks.begins - 1),
+                drawnAt(walks.ends), drawnAt(walks.ends + 65), drawnAt(walks.ends + 66)],
+            ["earFlick", "halfTurned", "halfTurned", "halfTurned", "halfTurned", "battingLeft"]);
         expect("two cells short of it, and the bat sends it three more",
             [played.to, rested(played), at(played, played.ends).done],
             [{ x: 104, y: 20 }, 117, true]);
@@ -517,6 +527,21 @@ QtObject {
                 hopping.every(frame => frame.x === 100), played.to], [15, true, { x: 100, y: 20 }]);
         expect("drawn as a leap is",
             hopping.every(frame => ["leaping", "tucked", "falling"].includes(frame.pose)), true);
+        // From her sit into her crouch, and from her landing back to her
+        // sit, she's half turned between (Joel, 2026-12-14: "ensure every
+        // frame transition looks beautiful").
+        const drawn = t => Games.frame(played, t).drawing;
+        expect("she goes into its crouch and comes out of its landing half turned",
+            [drawn(0), drawn(65), drawn(66), drawn(played.ends - 67), drawn(played.ends - 66),
+                drawn(played.ends - 1)],
+            ["halfTurned", "halfTurned", "pouncing", "pouncing", "halfTurned", "halfTurned"]);
+        const pounced = Games.play("pounce", Seated.sat());
+        const [crouch, land] = ["crouches", "lands"].map(name =>
+            pounced.beats.find(each => each.name === name));
+        expect("as she does from watching her yarn into a crouch, and from landing on it to pin it",
+            [Games.frame(pounced, crouch.begins).drawing, Games.frame(pounced, crouch.ends - 1).drawing,
+                Games.frame(pounced, land.begins).drawing, Games.frame(pounced, land.ends - 1).drawing],
+            ["halfTurned", "pouncing", "pouncing", "halfTurned"]);
         expect("crouched either side of it",
             [Games.frame(played, 0).pose, Games.frame(played, played.ends - 1).pose],
             ["pouncing", "pouncing"]);
