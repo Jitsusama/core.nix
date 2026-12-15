@@ -223,8 +223,12 @@ holding a space, as one broken across two lines does, is counted too.
   his screen before his opening it was stamped can be. A look that names who opened it in
   any other way is none either, and the hour's journal and `cadence landed` say how many
   were passed over that would else have been one he opened, the opener the most of their
-  files give, said as what the files give and not as who opened them, and the first of
-  those by its id and its session. A
+  files give, said as what the files give and not as who opened them, the first of
+  those by its id and its session, and what to do: several files giving one opener are a
+  harness's to have written and cadence's to learn, and one alone is for the session it
+  names to be asked of. Where no one opener is given by the most of them the line says
+  so, and names none as if it were. It is a warning and no count rests on it: whoever
+  writes the folder can write as many files as it likes, each naming any session. A
   look that waits on his answer, opened in the launcher, says when the launcher opened it,
   and is read by that on the machine it was opened on. That is the launcher's time and no
   proof of a key of his: the launcher writes it at his press and at an Open a program
@@ -241,7 +245,9 @@ holding a space, as one broken across two lines does, is counted too.
   so such a look opened just before a change reached him can read as opened after it and
   see it. So can a look carried from another machine, which comes without the launcher's
   time and with a clock's stamp, or is stamped where it arrives. Where two looks show one
-  landing, the one the launcher dated is the one said. A machine rolled back by hand
+  landing, the one the launcher dated is the one said, with its own time: the look said
+  for a landing, and how long after the landing it is said to have been opened, can so
+  differ between two hours, which changes no count. A machine rolled back by hand
   behind a merge still reads as holding it, since no journal says a rollback. A page he
   opens by a press that is no look leaves no record
   yet, so a landing he saw only there still counts. A landing seen one hour can count again

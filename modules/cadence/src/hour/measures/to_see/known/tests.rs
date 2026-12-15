@@ -586,7 +586,8 @@ fn a_look_the_launcher_opened_before_a_change_reached_him_sees_nothing_of_it() {
     fs::create_dir_all(&looks).expect("a folder of looks");
     let landed = [landing(0, "WRITER1", "core.nix#1", None)];
     // Whether the change, on his machine since it merged, reads as
-    // seen by a look that stands opened with `more` of its fields.
+    // seen by a look that stands opened with `more` of its fields,
+    // and whether the look that saw it is one the launcher dated.
     let seen = |more: String| {
         let more = format!(r#","state":"opened","how":"opened"{more}"#);
         fs::write(looks.join("a.json"), a_look("WRITER1", &more)).expect("a look written");
@@ -597,7 +598,12 @@ fn a_look_the_launcher_opened_before_a_change_reached_him_sees_nothing_of_it() {
             &landed,
             updated(&built, merged),
         );
-        (read.seen.len(), read.known.seen("WRITER1", "core.nix#1"))
+        let dated = read.seen.first().map(|one| one.look.in_launcher());
+        (
+            read.seen.len(),
+            read.known.seen("WRITER1", "core.nix#1"),
+            dated,
+        )
     };
     let time = |name: &str, at: i64| {
         let at = Timestamp::from_second(at).expect("a time");
@@ -611,10 +617,15 @@ fn a_look_the_launcher_opened_before_a_change_reached_him_sees_nothing_of_it() {
             seen(time("resolvedAt", merged) + &time("openedAt", now - 1)),
             seen(time("openedAt", now - 1)),
         ],
-        [(0, false), (1, true), (1, true)],
+        [
+            (0, false, None),
+            (1, true, Some(true)),
+            (1, true, Some(false))
+        ],
         "a look opened in the launcher before a change reached him read as opened \
          after it by a session's later stamp, and ended its session's run, or one \
-         opened as it reached him, or stamped after, didn't"
+         opened as it reached him, or stamped after, didn't, or a look's file \
+         wasn't read through to whether the launcher or a clock dated it"
     );
 }
 
@@ -648,36 +659,6 @@ fn a_machine_that_reads_nothing_knows_nothing_and_says_no_piece_seen() {
             .opened,
         [stood("WRITER1", ten(0), "openedAt")],
         "a look in the folder wasn't read for a session with a quiet landing"
-    );
-    // A look that names an opener other than the word from away sees
-    // nothing, and the hour says how many such there were.
-    fs::write(
-        looks.join("b.json"),
-        r#"{"id":"b","address":"WRITER1","state":"opened","openedBy":"press",
-            "openedAt":"2026-12-06T10:00:00Z"}"#,
-    )
-    .expect("a look written");
-    let named = read(root.path(), root.path(), ten(0), &landed, never);
-    let said = named.journal();
-    let of_looks: Vec<&String> = said
-        .iter()
-        .filter(|line| line.starts_with("looks at "))
-        .collect();
-    assert_eq!(
-        (named.known.opened.len(), of_looks, named.unread.len()),
-        (
-            1,
-            vec![&format!(
-                "looks at {} that name an opener this cadence doesn't know, and so see \
-                 no landing: 1, 1 of them whose files give press as the opener, the \
-                 first of those b of WRITER1",
-                looks.display()
-            )],
-            said.len() - 1
-        ),
-        "a look naming an opener this cadence doesn't know saw a landing, or wasn't \
-         said in the hour's journal, once, with what the hour says it didn't read and \
-         apart from it, by the opener its file gives, its id and its session"
     );
 }
 

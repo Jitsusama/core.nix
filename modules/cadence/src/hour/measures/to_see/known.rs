@@ -133,11 +133,12 @@ fn main_read(core: &Path, now: i64) -> Result<Main, String> {
 /// (`Opened::in_launcher`). The harness's each-minute clock then
 /// stamps an `openedAt` on a look that waits on his answer, keeping
 /// the launcher's time beside it (`stampOpenedLooks`, which spreads
-/// the record it read; only a case of the harness's can hold it to
-/// that, and cadence has none that could), so a look that stands
-/// opened is read by the earlier of the two: the launcher's where it
-/// opened the look, the stamp where a session did. A look that only
-/// shows the
+/// the record it read, and is held to that by a case of the
+/// harness's own in harness/tests/lib/mesh/looks/leaving.test.ts,
+/// since no case of cadence's could), so a look that stands opened
+/// is read by the earlier of the two: the launcher's where it opened
+/// the look, the stamp where a session did. A look that only shows
+/// the
 /// clock resolves as seen first, writing its own time over the
 /// launcher's, so it never gets an `openedAt` (`leaveSeenLooks`, then
 /// `stampOpenedLooks`) and is read by when it was resolved; until the
@@ -254,21 +255,28 @@ fn opener_said(opener: &Value) -> String {
 
 /// What is said of the looks `passed` over in the folder at `list`, to
 /// a person and in the hour's journal; nothing where there are none.
-/// The count alone wouldn't say what to do about it: every look
-/// naming one opener means a harness that names openers another way,
-/// which is cadence's to learn, and one odd file is a session's to be
-/// asked of. So the opener the most of them give is said
-/// ([`opener_said`]) with how many give it, and the first of those by
-/// its id and session, each as one short word ([`pieces::short`]): one
-/// odd file among many can then neither hide what the rest name nor
-/// be taken for them. The looks are counted by the opener as it is
-/// said, so the count is of the words beside it: records that each
-/// hold a time of their own, as a later harness may write, are one
-/// kind and not each an odd file. It is said as what the files give,
-/// never as who opened a look, which is what they aren't trusted
-/// for. Of openers as many looks give, the one said is the first by
-/// its words, so the line is the same from hour to hour; a script is
-/// given each look whole.
+/// The count alone wouldn't say what to do about it: several looks
+/// naming one opener mean a harness that names openers another way,
+/// which is cadence's to learn, and one odd file is for the session
+/// it names to be asked of. So the opener the most of them give is
+/// said ([`opener_said`]) with how many give it, the first of those by
+/// its id and session, each as one short word ([`pieces::short`]),
+/// and which of the two to do: one odd file among many can then
+/// neither hide what the rest name nor be taken for them. The looks
+/// are counted by the opener as it is said, so the count is of the
+/// words beside it: records that each hold a time of their own, as a
+/// later harness may write, are one kind and not each an odd file.
+/// It is said as what the files give, never as who opened a look,
+/// which is what they aren't trusted for.
+///
+/// Where no one opener is given by the most of them, none is said as
+/// if it were: the line says how many are each given by as many, and
+/// the first look of them all, so a file can't be the one named by
+/// the word its writer chose for it. That is as far as it holds.
+/// Whoever writes the folder can write as many files as it likes and
+/// outvote the rest, and the session a look is said to be of is the
+/// one its file names; the line is a warning nothing is counted by,
+/// and a script is given each look whole.
 #[must_use]
 pub fn passed_over(list: &Path, passed: &[Passed]) -> Option<String> {
     let mut giving: BTreeMap<String, Vec<&Passed>> = BTreeMap::new();
@@ -276,18 +284,41 @@ pub fn passed_over(list: &Path, passed: &[Passed]) -> Option<String> {
         let said = opener_said(&one.opener);
         giving.entry(said).or_default().push(one);
     }
-    // The last of the most given is taken, so they are read backwards.
-    let (opener, most) = giving.iter().rev().max_by_key(|(_, looks)| looks.len())?;
-    let first = most.iter().min_by_key(|one| (&one.look, &one.by))?;
+    let most = giving.values().map(Vec::len).max()?;
+    let mut given = giving.iter().filter(|(_, looks)| looks.len() == most);
+    let (opener, looks) = given.next()?;
+    let as_many = given.count();
+    let first = |looks: &[&Passed]| {
+        let one = looks.iter().min_by_key(|one| (&one.look, &one.by))?;
+        let (look, by) = (pieces::short(&one.look), pieces::short(&one.by));
+        Some(format!("{look} of {by}"))
+    };
+    let which = if as_many > 0 {
+        let all: Vec<&Passed> = passed.iter().collect();
+        format!(
+            "no one opener given by the most of them: {} openers are each given by \
+             {most}, the first of them all {}; ask the sessions they name of those files",
+            as_many + 1,
+            first(&all)?
+        )
+    } else if passed.len() == 1 {
+        format!(
+            "{}, whose file gives {opener} as the opener; ask the session it names of \
+             that file",
+            first(looks)?
+        )
+    } else {
+        format!(
+            "{most} of them whose files give {opener} as the opener, the first of those \
+             {}; if a harness wrote them, cadence is to learn that opener",
+            first(looks)?
+        )
+    };
     Some(format!(
         "looks at {} that name an opener this cadence doesn't know, and so see no \
-         landing: {}, {} of them whose files give {opener} as the opener, the first \
-         of those {} of {}",
+         landing: {}, {which}",
         list.display(),
         passed.len(),
-        most.len(),
-        pieces::short(&first.look),
-        pieces::short(&first.by),
     ))
 }
 
