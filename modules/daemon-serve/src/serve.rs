@@ -59,10 +59,12 @@ use crate::asks::{Ask, Domain, VERSION, error, place_of, trimmed};
 mod change;
 mod demand;
 mod hang_up;
+mod threads;
 
 use demand::joined;
 pub use demand::{Begun, Fresh, HealthToo, Read, Wanted};
 use hang_up::{Peer, Saying, Unqueued, queue};
+pub use threads::accept;
 
 /// How many lines a connection may have waiting to be written before
 /// it's taken as no longer reading and hung up on.
@@ -226,6 +228,8 @@ pub struct Shared {
     said: OnceLock<Saying>,
     /// What writes each hang-up's line to standard error.
     saying: Saying,
+    /// What begins each thread, when a case says; the system otherwise.
+    start: OnceLock<threads::Start>,
 }
 
 fn lock(shared: &Shared) -> MutexGuard<'_, Held> {
@@ -268,6 +272,7 @@ impl Shared {
             read: OnceLock::new(),
             said: OnceLock::new(),
             saying,
+            start: OnceLock::new(),
         })
     }
 
@@ -403,23 +408,6 @@ fn handed() -> Option<UnixListener> {
     given.try_clone().ok()
 }
 
-/// Takes each connection on a thread of its own, for as long as the
-/// program runs, and tells paced watches on another.
-pub fn accept(shared: Arc<Shared>, listener: UnixListener) {
-    let pacing = Arc::clone(&shared);
-    std::thread::spawn(move || pacing.pace());
-    std::thread::spawn(move || {
-        for (connection, stream) in (1u64..).zip(listener.incoming()) {
-            let Ok(stream) = stream else {
-                std::thread::sleep(ACCEPT_BACKOFF);
-                continue;
-            };
-            let shared = Arc::clone(&shared);
-            std::thread::spawn(move || serve(&shared, stream, connection));
-        }
-    });
-}
-
 fn serve(shared: &Arc<Shared>, stream: UnixStream, connection: u64) {
     let Ok(reading) = stream.try_clone() else {
         return;
@@ -429,13 +417,14 @@ fn serve(shared: &Arc<Shared>, stream: UnixStream, connection: u64) {
     };
     let (told, lines) = mpsc::sync_channel::<String>(QUEUED);
     let mut writing = stream;
-    std::thread::spawn(move || {
+    let writes = move || {
         for line in lines {
             if writeln!(writing, "{line}").is_err() {
                 break;
             }
         }
-    });
+    };
+    shared.started("writer", writes).expect("a thread to write");
     // How the sources stood as this connection's hello said them, so a
     // watch it asks for after is told once they've moved since, when no
     // watch was there to be told.
@@ -576,14 +565,18 @@ fn apart(
     let (shared, told) = (Arc::clone(shared), told.clone());
     let (id, said, stream) = (id.clone(), said.clone(), Arc::clone(stream));
     let peer = Arc::clone(peer);
-    std::thread::spawn(move || {
+    let asked = Arc::clone(&shared);
+    let answers = move || {
         // One whose answer can't be queued is hung up on here, since the
         // next line it might be told may never come.
         if let Err(why) = queue(&told, &owned(&shared, &id, &said, &stream)) {
             shared.say_once(&peer, why, "a slow ask was answered");
             let _ = stream.shutdown(Shutdown::Both);
         }
-    });
+    };
+    asked
+        .started("slow ask", answers)
+        .expect("a thread to answer");
 }
 
 /// Each source by its word, as every line but health says it: one given

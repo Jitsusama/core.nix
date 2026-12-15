@@ -1,0 +1,102 @@
+//! The cases of a thread the system refuses: the caller it was wanted
+//! for is hung up on, which is said once, and whoever asks next is
+//! answered, where the program that served them went down before.
+
+use std::io::Read;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use super::hang_ups::hearing;
+use super::*;
+
+/// A daemon served as `served` serves one, its hang-ups heard, where the
+/// system refuses the first thread asked for by the name `refused` and
+/// grants each after it. Its own ask `wait` is a slow one.
+fn short_of(name: &str, refused: &'static str) -> (Arc<Shared>, Folder, Receiver<String>) {
+    let folder = std::env::temp_dir().join(format!("daemon-serve-{name}-{}", std::process::id()));
+    let socket = folder.join("daemon.sock");
+    let own: Own = Box::new(|said| (said["ask"] == "wait").then(|| json!({"waited": true})));
+    let shared = Shared::new(ROWS, own);
+    shared.slow(&["wait"]);
+    let said = hearing(&shared);
+    let once = AtomicBool::new(false);
+    shared.starts_by(Box::new(move |name, work| {
+        if name == refused && !once.swap(true, Ordering::Relaxed) {
+            return Err(std::io::Error::from(std::io::ErrorKind::WouldBlock));
+        }
+        std::thread::Builder::new()
+            .name(name.to_owned())
+            .spawn(work)
+            .map(drop)
+    }));
+    accept(
+        Arc::clone(&shared),
+        listen(&socket).expect("the socket is bound"),
+    );
+    (shared, Folder(folder), said)
+}
+
+/// What a caller that asks `asked` of the daemon in `folder` reads to
+/// the end of its connection, or why it read none within its patience.
+fn read_out(folder: &Folder, asked: &Value) -> std::io::Result<String> {
+    let mut caller = UnixStream::connect(folder.0.join("daemon.sock"))?;
+    caller.set_read_timeout(Some(Duration::from_secs(10)))?;
+    // One hung up on already may refuse the write: what it reads says so.
+    let _ = writeln!(caller, "{asked}");
+    let mut told = String::new();
+    caller.read_to_string(&mut told).map(|_| told)
+}
+
+/// Whether what a caller read out says it was hung up on unanswered: it
+/// read nothing to its connection's end, or its connection was reset,
+/// as one shut with its ask still unread is.
+fn hung_up(told: &std::io::Result<String>) -> bool {
+    match told {
+        Ok(told) => told.is_empty(),
+        Err(why) => why.kind() == std::io::ErrorKind::ConnectionReset,
+    }
+}
+
+#[test]
+fn a_caller_no_thread_could_be_had_for_is_hung_up_on_and_the_next_is_answered() {
+    for (name, refused) in [("thread-c", "connection"), ("thread-w", "writer")] {
+        let (_shared, folder, said) = short_of(name, refused);
+        let told = read_out(&folder, &json!({"id": 1, "ask": "hello"}));
+        let unanswered = hung_up(&told);
+        assert!(unanswered, "with no {refused} thread one read {told:?}");
+        let line = in_time(&said).unwrap_or_default();
+        let named = line.starts_with("agents: hung up on connection 1 (");
+        let why = line.ends_with("), for which no thread could be had");
+        assert!(named && why, "with no {refused} thread it said {line:?}");
+        let mut next = Client::connect(&folder.0.join("daemon.sock"));
+        let hello = next.ask(&json!({"id": 2, "ask": "hello"}));
+        assert_eq!(
+            hello["state"], "answering",
+            "the next caller, after no {refused} thread: {hello}"
+        );
+    }
+}
+
+#[test]
+fn a_slow_ask_no_thread_could_be_had_for_hangs_its_caller_up_and_the_next_is_answered() {
+    let (_shared, folder, said) = short_of("thread-s", "slow ask");
+    let told = read_out(&folder, &json!({"id": 1, "ask": "wait"}));
+    let unanswered = hung_up(&told);
+    assert!(
+        unanswered,
+        "with no thread for its slow ask one read {told:?}"
+    );
+    let line = in_time(&said).unwrap_or_default();
+    let named = line.starts_with("agents: hung up on connection 1 (");
+    let why = line.ends_with("), for which no thread could be had");
+    assert!(
+        named && why,
+        "with no thread for a slow ask it said {line:?}"
+    );
+    assert_eq!(said.try_recv().ok(), None, "it was said a second time");
+    let mut next = Client::connect(&folder.0.join("daemon.sock"));
+    let waited = next.ask(&json!({"id": 2, "ask": "wait"}));
+    assert_eq!(
+        waited["waited"], true,
+        "the next caller's slow ask: {waited}"
+    );
+}
