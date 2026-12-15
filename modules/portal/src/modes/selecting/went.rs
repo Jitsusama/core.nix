@@ -13,8 +13,8 @@
 //! terminal and left to stand a moment. While it stands, each key
 //! that does one thing over a selection and with none types to
 //! the cell or puts into it is spent, named on the line beside
-//! why: `o`, `O`, Return and Insert, `g` then `i` or `I`, `p`,
-//! `P` and Ctrl+V. `i` and `a` wait for the object they would
+//! why, as `o once more`: `o`, `O`, Return and Insert, `g` then
+//! `i` or `I`, `p`, `P` and Ctrl+V. `i` and `a` wait for the object they would
 //! have taken, and the key after either is spent with it as an
 //! object's is where nothing is selected (`object`). `I` and
 //! `A` type over a selection too, so they type. A key spent is
@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::super::{Modes, Pressed, Span, named, not_here, parts};
+use super::super::{Modes, Pressed, Span, named, parts};
 
 /// What the line says of a selection the screen ended.
 const CHANGED: &str = "the screen changed under what was selected";
@@ -33,6 +33,13 @@ const CHANGED: &str = "the screen changed under what was selected";
 /// How long a frame drawn since it went has stood on his terminal
 /// before he can have seen it: chosen, not measured.
 const UNSEEN: Duration = Duration::from_millis(500);
+
+/// What a key spent for a selection he hasn't seen go says, by
+/// its name: the way is the key again. "Not here" is kept for a
+/// key that does nothing here however often it is pressed.
+fn once_more(key: &str) -> Vec<String> {
+    vec![format!("{key} once more")]
+}
 
 /// How far a selection the screen ended is from his having seen
 /// it go.
@@ -130,8 +137,8 @@ impl Modes {
                 self.waits_on(way, None, now);
                 vec![]
             }
-            (Some(first), _) => not_here(&format!("{first} {}", named(key))),
-            (None, _) => not_here(&named(key)),
+            (Some(first), _) => once_more(&format!("{first} {}", named(key))),
+            (None, _) => once_more(&named(key)),
         };
         self.note = Some([said, why].concat());
         self.asked = Some((key.code, now, Pressed::Once));
