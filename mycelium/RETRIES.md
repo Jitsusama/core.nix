@@ -1367,10 +1367,16 @@ what one ask may hold, and for how long.
    its hold is proved for and takes these same turns; the node's
    log says a line of each ask begun there about once a minute
    (`TOLD_AGAIN` in `src/node/worker/reads.rs`) and none of one
-   refused. `mycelium entries` asks there for a session that has
-   no node socket, once, and with `--follow` again as item 7 says
-   and nowhere else. ITS COST: four asks by sessions
-   that a machine's reader took and never answered refuse every
+   refused. An ask made as a session over a link that the book of
+   starts refuses as another's has the node's record of carries
+   read once, whole, to judge whether the node carried the asker
+   to the machine that asks (`carried_to` in
+   `src/node/entries/as_session.rs`): one read of a file that
+   holds a line of each carry the node kept, on that ask alone,
+   and nothing is asked again. `mycelium entries` asks there for
+   a session that has no node socket, once, and with `--follow`
+   again as item 7 says and nowhere else. ITS COST: four asks by
+   sessions that a machine's reader took and never answered refuse every
    other session's read of that machine for up to 330 s, and never
    the person's. NOTHING ASKS AGAIN BUT `mycelium entries --follow`,
    as item 7 says: no harness tool asks a node for a session's
