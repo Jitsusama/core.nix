@@ -319,7 +319,8 @@ fn tables(history: &History) -> Result<(), String> {
 /// samples, so under a clock gone back what it grew by is counted
 /// again; so too one met short part-way through such a reading, as one
 /// written again in place or cut at its tail, that grows back to what
-/// it held. Only a pass that meets the file short lowers the length:
+/// it held. Only a pass that meets the file short lowers the length,
+/// and says so where the reading goes on (`place::met_short`):
 /// one cut and grown past it between two passes is held to the old
 /// one, and what it gained inside that is passed over.
 /// Every byte read counts toward the length, a blank line's too, and a
@@ -389,9 +390,7 @@ fn took(
         .meta(LAST)
         .and_then(|line| serde_json::from_str::<Sample>(&line).ok());
     let read = place::resumed(history, &mut file, length, (&renting.samples, now), say)?;
-    if kept(ANEW).is_some_and(|until| length < until) {
-        history.set_meta(ANEW, &length.to_string())?;
-    }
+    place::met_short(history, &renting.samples, (length, read), say)?;
     if read == length {
         return Ok(0);
     }
