@@ -413,8 +413,8 @@ def test_with_no_call_on_agents_download_unpaced(rig: Rig) -> None:
     """With no call on the jobs download past the cap, and once one starts, to it.
 
     On 15 December a model an update waited on came down at 0.9 MiB/s held and 15 to 19
-    MiB/s without; outside a call nothing of Joel's needs the cap, as his CAKE holds the
-    download under the line with bulk in its lowest tin.
+    MiB/s without; outside a call nothing of Joel's needs the cap, so the download passes
+    CAKE by and is shared flow by flow at the router, as it was before the cap.
     """
     since = journal_cursor(rig.client.succeed("journalctl --sync; journalctl -n 0 --show-cursor"))
     rig.calling(on=False)
