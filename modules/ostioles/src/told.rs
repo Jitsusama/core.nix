@@ -56,16 +56,19 @@ const INFO: u8 = 6;
 /// The journal's priority for what a person would want to look into.
 const WARNING: u8 = 4;
 
-/// Tells `journal` of one show `asked` by `by`, answered as `said` by
-/// the window of the process `of`, where one was asked, once the
-/// daemon had `held` it so long.
-pub fn tell(
-    journal: &Journal,
-    by: &Asker,
-    asked: &Value,
-    (said, of): (&Value, Option<u32>),
-    held: Duration,
-) {
+/// How an ask was answered: what was `said` to it, the process of the
+/// window it was asked `of`, where one was, and how long the daemon
+/// `held` it.
+pub struct Answered<'a> {
+    pub said: &'a Value,
+    pub of: Option<u32>,
+    pub held: Duration,
+}
+
+/// Tells `journal` of one show `asked` by `by` and `how` it was
+/// answered.
+pub fn tell(journal: &Journal, by: &Asker, asked: &Value, how: &Answered) {
+    let Answered { said, of, held } = *how;
     let why = by.refused.as_ref();
     let line = journalled(by.caller.as_ref(), asked, said, why, of) + &held_for(held);
     match paced_as(said, why, of) {

@@ -349,6 +349,11 @@ fn passing_on(
         // leaves out nothing the daemon did with it.
         let taken = Instant::now();
         let by = caller::asker(stream);
+        let answered = |said, of| told::Answered {
+            said,
+            of,
+            held: taken.elapsed(),
+        };
         let windows = || {
             listed
                 .lock()
@@ -361,7 +366,7 @@ fn passing_on(
                 Some(why) => (caller::line::refusal(why), None),
                 None => say::said(&sockets, &windows(), asked, waits, &saying),
             };
-            say::told::tell(&journal, &by, asked, (&said, of), taken.elapsed());
+            say::told::tell(&journal, &by, asked, &answered(&said, of));
             return Some(said);
         }
         let (said, of) = if let Some(why) = &by.refused {
@@ -374,7 +379,7 @@ fn passing_on(
             let windows = windows();
             show::shown(&sockets, &windows, asked, waits, &showing, &over, &unasked)
         };
-        told::tell(&journal, &by, asked, (&said, of), taken.elapsed());
+        told::tell(&journal, &by, asked, &answered(&said, of));
         Some(said)
     })
 }

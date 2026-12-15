@@ -17,30 +17,22 @@
 //! those. Each ends on how long the daemon held its ask, as a show's
 //! does (../told.rs).
 
-use std::time::Duration;
-
 use serde_json::Value;
 
 use crate::caller::{Asker, NOT_THE_PERSONS, Refused};
 use crate::folder;
 use crate::interface::WINDOW;
 use crate::journal::Journal;
-use crate::told::{asked_by, held_for, word};
+use crate::told::{Answered, asked_by, held_for, word};
 
 /// The journal's priority for what went as it should, as syslog
 /// numbers it.
 const INFO: u8 = 6;
 
-/// Tells `journal` of one line `asked` by `by`, answered as `said` by
-/// the window of the process `of`, where one was asked, once the
-/// daemon had `held` it so long.
-pub fn tell(
-    journal: &Journal,
-    by: &Asker,
-    asked: &Value,
-    (said, of): (&Value, Option<u32>),
-    held: Duration,
-) {
+/// Tells `journal` of one line `asked` by `by` and `how` it was
+/// answered.
+pub fn tell(journal: &Journal, by: &Asker, asked: &Value, how: &Answered) {
+    let Answered { said, of, held } = *how;
     let line = journalled(by, asked, said, of) + &held_for(held);
     match paced_as(said, by.refused.as_ref(), of) {
         Some(kind) => journal.say(INFO, kind, line),
