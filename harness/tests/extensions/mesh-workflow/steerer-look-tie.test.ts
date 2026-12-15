@@ -32,6 +32,7 @@ import {
 	type Pointing,
 	pointAt,
 } from "../../../lib/mesh/looks/looks.ts";
+import { onLookLeft } from "../../../lib/mesh/looks/raised.ts";
 import { inboxOf } from "../../../lib/mesh/steer.ts";
 
 const ADDRESS = "A1B2C3";
@@ -123,18 +124,30 @@ function raisedAsWant(look: Look): WantEvent[] {
 	return heard;
 }
 
+/** Each look whose want the session is told was lowered, and how. */
+function lowerings(): string[] {
+	const told: string[] = [];
+	withSession(SESSION, () =>
+		onLookLeft(sessionWants(), (look, answered) => {
+			told.push(`${look?.target}: ${answered ? "answered" : "left"}`);
+		}),
+	);
+	return told;
+}
+
 /** Hand the session his answer to `look` from away, as its inbox does. */
 function answered(
 	one: ReturnType<typeof sessionHolding>,
 	look: Look,
 	given: GivenAnswer,
 	raised = look.raised,
+	from = "joel",
 ): void {
 	createSteerer(one.m).answerFromAway(
 		{
 			text: "",
 			act: "answer",
-			from: "joel",
+			from,
 			look: look.id,
 			given,
 			...(raised === undefined ? {} : { raised }),
@@ -164,6 +177,67 @@ describe("an answer from away that names a look also said as a want", () => {
 			said: null,
 		});
 		expect(one.said.at(-1)).toEqual(["The tie: resolved"]);
+	});
+
+	it("tells what asked of the look's want that he answered it", () => {
+		const looks = folder();
+		const look = pointAt(looks, asking, { session: SESSION });
+		raisedAsWant(look);
+		const told = lowerings();
+
+		answered(sessionHolding(looks), look, { value: "Keep It" });
+
+		expect(told).toEqual([`${asking.target}: answered`]);
+	});
+
+	it("tells a look a peer answered as left: no word of his ended it", () => {
+		const looks = folder();
+		const look = pointAt(looks, asking, { session: SESSION });
+		raisedAsWant(look);
+		const told = lowerings();
+
+		answered(
+			sessionHolding(looks),
+			look,
+			{ value: "Keep It" },
+			look.raised,
+			"P9R1KI",
+		);
+
+		expect(told).toEqual([`${asking.target}: left`]);
+	});
+
+	it("tells a look that ended beside the one he answered as left", () => {
+		const looks = folder();
+		const look = pointAt(looks, asking, { session: SESSION });
+		const other = pointAt(
+			looks,
+			{ ...asking, target: "https://example.test/other", title: "Other" },
+			{ session: SESSION },
+		);
+		raisedAsWant(look);
+		withSession(SESSION, () => raiseLook(other, () => undefined));
+		const told = lowerings();
+		clearLook(looks, other.id);
+
+		answered(sessionHolding(looks), look, { value: "Keep It" });
+
+		expect([...told].sort()).toEqual([
+			"https://example.test/other: left",
+			`${asking.target}: answered`,
+		]);
+	});
+
+	it("tells a look gone before an answer that nothing took as left", () => {
+		const looks = folder();
+		const look = pointAt(looks, asking, { session: SESSION });
+		raisedAsWant(look);
+		const told = lowerings();
+		clearLook(looks, look.id);
+
+		answered(sessionHolding(looks), look, { value: "Keep It" }, 7);
+
+		expect(told).toEqual([`${asking.target}: left`]);
 	});
 
 	it("takes a look he saw off his list then, its want with it", () => {
