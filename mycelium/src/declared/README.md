@@ -11,6 +11,9 @@ What `../declared.rs` keeps apart from itself for its length:
   wait on a disk, and its cases.
 - `kept_sealed.rs`: what the file declares to a reader that takes its
   word only where the file is sealed, and its cases.
+- `lends.rs`: the share of its cores a machine lends to runs while
+  it holds sessions, read by itself and left out alone where it is no
+  number from none to one.
 - `raw.rs`: one reading of a machine's file in two steps, what its
   disk gave and what that declares.
 - `seal.rs`: whether a file is sealed, its path's walk and the
