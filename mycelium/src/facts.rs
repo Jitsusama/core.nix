@@ -635,6 +635,17 @@ pub struct Machine {
         deserialize_with = "built_from::heard"
     )]
     pub built_from: Option<BuiltFrom>,
+    /// The commit of core the harness the next session on it starts
+    /// under was built from, and since when its profile names that
+    /// build ([`BuiltFrom::starts_under`]): never what a session that
+    /// runs there began under. None as `built_from` is, and where
+    /// the profile names no build or the build no commit.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "built_from::heard"
+    )]
+    pub starts_under: Option<BuiltFrom>,
 }
 
 /// The runs a machine takes for the machines beside it: what a worker
@@ -1425,6 +1436,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         here_mark: None,
         booted: Booted::read(&sources.procs),
         built_from: BuiltFrom::read(&sources.system),
+        starts_under: BuiltFrom::starts_under(&sources.system.harness),
     }
 }
 

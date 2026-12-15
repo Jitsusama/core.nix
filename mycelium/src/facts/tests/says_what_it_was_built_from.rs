@@ -119,6 +119,7 @@ fn a_system_under(home: &Path) -> Sources {
         system: SystemFiles {
             commit: names(home),
             since: moment(home),
+            ..SystemFiles::nowhere()
         },
         ..Sources::nowhere()
     }
