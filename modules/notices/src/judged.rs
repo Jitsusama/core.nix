@@ -4,10 +4,11 @@
 //! levels are Levels.js's, and the senders that only answer what Joel
 //! just did are those Notices.qml never counts as missed, read from
 //! senders.json beside this crate. A chat program the machine says who's
-//! Joel in (`addressed`) sounds only for what's to him, and counts the
-//! rest without a card ([`crate::addressed`]). The machine may keep every
-//! sender to a level too (`jitsusama.quickshell.notices.reach`), as it
-//! does where no notice is drawn over Joel's windows: what a notice
+//! Joel in (`addressed`) sounds only for what's to him, keeps a reply in
+//! a thread he follows as it keeps one to him but without the sound, and
+//! counts the rest without a card ([`crate::addressed`]). The machine may
+//! keep every sender to a level too (`jitsusama.quickshell.notices.reach`),
+//! as it does where no notice is drawn over Joel's windows: what a notice
 //! sounds is then what it would have sounded were its card shown, so
 //! taking the card away takes no bell with it.
 
@@ -133,9 +134,12 @@ impl Judge {
     /// held back, kept from the screen by its level or by Quiet, which an
     /// urgent one passes, and whether it waits to be seen. One sent at low
     /// urgency, or saying it answers with the `x-answers` hint, never does.
-    /// From a sender the machine says who's Joel in, one not to him is
+    /// From a sender the machine says who's Joel in, one of the many is
     /// counted at most, and one to him that's shown `chimes`, so the shell
-    /// sounds it. One the safe word sends, critical, `alarms`, so the shell
+    /// sounds it. A reply in a thread he follows reaches as far as one to
+    /// him and is `followed` where that one would chime, so it lies for
+    /// him the same way, and never chimes: nobody is stuck until he reads
+    /// it. One the safe word sends, critical, `alarms`, so the shell
     /// sounds it even while notices are held or a call is on. Where the
     /// machine keeps every sender to a level, the notice is held and
     /// counted by that level, and sounds as it would have without it. One
@@ -151,9 +155,9 @@ impl Judge {
     }
 
     /// Judges again one batched that its sender's daemon said wasn't a
-    /// post, as a reply in a thread Joel follows: to him.
-    pub fn to_him(&self, notice: &mut Notice, quiet: bool) {
-        self.judge_as(notice, quiet, Some(To::Him));
+    /// post, as a reply in a thread Joel follows.
+    pub fn followed(&self, notice: &mut Notice, quiet: bool) {
+        self.judge_as(notice, quiet, Some(To::Followed));
     }
 
     /// Keeps one judged before, as those open when the daemon starts were,
@@ -202,6 +206,7 @@ impl Judge {
         notice.urgent = reach.urgent;
         notice.held = !reach.shows(quiet);
         notice.chimes = to == Some(To::Him) && shown;
+        notice.followed = to == Some(To::Followed) && shown;
         // Someone stopping Joel's agents with his safe word is heard
         // through Quiet and a call, since someone is unhappy with what
         // they did (2026-11-14); one its sender's level keeps from the
@@ -214,10 +219,14 @@ impl Judge {
             && !answers
             && !notice.hints.contains_key("x-answers");
         // One asked to pass unkept that only the machine keeps from the
-        // screen has no card to pass on. Where it needs him now or
-        // sounds, it's kept after all, so it's counted and has a row;
-        // any other passes unseen, as under Quiet.
-        let pressing = notice.urgency == Urgency::Critical || notice.chimes || notice.alarms;
+        // screen has no card to pass on. Where it needs him now, sounds
+        // or is a reply in a thread he follows, it's kept after all, so
+        // it's counted and has a row; any other passes unseen, as under
+        // Quiet.
+        let pressing = notice.urgency == Urgency::Critical
+            || notice.chimes
+            || notice.followed
+            || notice.alarms;
         if shown && notice.held && pressing {
             notice.transient = false;
         }
@@ -355,17 +364,80 @@ mod tests {
         assert_eq!((kept.level.as_str(), kept.chimes), ("history", false));
     }
 
+    /// What's judged of one that bears on what sounds and what lies for
+    /// him: its level, then whether it's held, missed, chimes and is a
+    /// reply in a thread he follows.
+    fn stands(one: &Notice) -> (&str, bool, bool, bool, bool) {
+        let Notice {
+            level,
+            held,
+            missed,
+            chimes,
+            followed,
+            ..
+        } = one;
+        (level.as_str(), *held, *missed, *chimes, *followed)
+    }
+
+    /// How a notice said as Slack says one stands, judged with notices
+    /// not held.
+    fn heard(summary: &str, body: &str) -> (String, bool, bool, bool, bool) {
+        let mut one = said(summary, body);
+        addressing().judge(&mut one, false);
+        let (level, held, missed, chimes, followed) = stands(&one);
+        (level.to_owned(), held, missed, chimes, followed)
+    }
+
     #[test]
-    fn one_from_a_busy_channel_its_daemon_said_was_a_reply_chimes() {
+    fn a_reply_in_a_thread_he_follows_makes_no_sound_and_is_kept_and_counted() {
+        let reply = heard("[work] in #quiet", "Grace: done");
+        assert_eq!(reply, ("card".into(), false, true, false, true));
+    }
+
+    #[test]
+    fn a_mention_a_direct_message_and_a_shape_not_known_each_sound() {
+        let sounds = ("card".into(), false, true, true, false);
+        let named = heard("[work] in #quiet", "Grace: @ada done?");
+        assert_eq!(named, sounds, "a mention by name");
+        let here = heard("[work] in #quiet", "Grace: @here done");
+        assert_eq!(here, sounds, "everyone here named");
+        let everyone = heard("[work] in #quiet", "Grace: @everyone done");
+        assert_eq!(everyone, sounds, "everyone named");
+        let direct = heard("[work] from Grace", "lunch?");
+        assert_eq!(direct, sounds, "a direct message");
+        let unknown = heard("Slack", "You have a new message");
+        assert_eq!(unknown, sounds, "a shape not known");
+    }
+
+    #[test]
+    fn a_post_in_a_busy_channel_is_silent_and_no_reply() {
+        let busy = heard("[work] in #busy", "Grace: lunch?");
+        assert_eq!(busy, ("count".into(), true, true, false, false));
+    }
+
+    #[test]
+    fn quiet_or_a_lower_level_keeps_a_reply_from_standing_as_one() {
+        let mut quiet = said("[work] in #quiet", "Grace: done");
+        addressing().judge(&mut quiet, true);
+        assert_eq!(stands(&quiet), ("card", true, true, false, false));
+        let mut kept = said("[work] in #quiet", "Grace: done");
+        let mut levels = addressing();
+        levels.levels.insert("slack".into(), "history".into());
+        levels.judge(&mut kept, false);
+        assert_eq!(stands(&kept), ("history", true, false, false, false));
+    }
+
+    #[test]
+    fn one_from_a_busy_channel_its_daemon_said_was_a_reply_is_one_and_makes_no_sound() {
         let mut busy = said("[work] in #busy", "Grace: on it");
         let judge = addressing();
         judge.judge(&mut busy, false);
-        judge.to_him(&mut busy, false);
-        let judged = (busy.level.as_str(), busy.held, busy.chimes);
-        assert_eq!(judged, ("card", false, true), "a reply stayed batched");
+        judge.followed(&mut busy, false);
+        let judged = stands(&busy);
+        assert_eq!(judged, ("card", false, true, false, true), "no reply's");
         let mut quiet = said("[work] in #busy", "Grace: on it");
-        judge.to_him(&mut quiet, true);
-        assert!(!quiet.chimes, "a reply held by quiet chimed");
+        judge.followed(&mut quiet, true);
+        assert_eq!(stands(&quiet), ("card", true, true, false, false));
     }
 
     #[test]
@@ -460,23 +532,29 @@ mod tests {
         };
         let direct = || said("[work] from Grace", "lunch?");
         let busy = || said("[work] in #busy", "Grace: lunch?");
+        let reply = || said("[work] in #quiet", "Grace: done");
         assert_eq!(sounds(&direct), [(true, false), (false, false)]);
         assert_eq!(sounds(&busy), [(false, false), (false, false)]);
+        assert_eq!(sounds(&reply), [(false, false), (false, false)]);
         assert_eq!(sounds(&stop), [(false, true), (false, true)]);
-        // And as a judge that keeps no sender back sounds it, each way.
-        for notice in [&direct as &dyn Fn() -> Notice, &busy, &stop] {
+        // And as a judge that keeps no sender back sounds it, each way,
+        // a reply standing as one wherever it would with its card.
+        for notice in [&direct as &dyn Fn() -> Notice, &busy, &reply, &stop] {
             for quiet in [false, true] {
                 let (mut capped, mut free) = (notice(), notice());
                 cardless().judge(&mut capped, quiet);
                 addressing().judge(&mut free, quiet);
                 assert_eq!(
-                    (capped.chimes, capped.alarms),
-                    (free.chimes, free.alarms),
+                    (capped.chimes, capped.alarms, capped.followed),
+                    (free.chimes, free.alarms, free.followed),
                     "{} sounds another way with no card, quiet {quiet}",
                     capped.app
                 );
             }
         }
+        let mut lying = reply();
+        cardless().judge(&mut lying, false);
+        assert_eq!(stands(&lying), ("count", true, true, false, true));
         let mut kept = stop();
         let mut levels = cardless();
         levels.levels.insert("pineapple".into(), "history".into());
@@ -509,6 +587,14 @@ mod tests {
         assert!(
             !judged(&cardless(), direct, false),
             "one that knocks, asked to pass, wasn't kept"
+        );
+        let reply = Notice {
+            transient: true,
+            ..said("[work] in #quiet", "Grace: done")
+        };
+        assert!(
+            !judged(&cardless(), reply, false),
+            "a reply in a thread he follows, asked to pass, wasn't kept"
         );
         // With cards, and under a sender's own level, it passes as asked.
         assert!(

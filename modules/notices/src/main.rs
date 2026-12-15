@@ -479,8 +479,8 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
 }
 
 /// Asks a sender's daemon, on a thread of its own, whether a notice it
-/// batched was a post, and judges it to Joel where it wasn't or no answer
-/// came in time, telling the loop it changed.
+/// batched was a post, and judges it a reply in a thread Joel follows
+/// where it wasn't or no answer came in time, telling the loop it changed.
 fn ask(state: Arc<Mutex<State>>, changed: mpsc::Sender<()>, id: u32, asked: Asked, at: i64) {
     std::thread::spawn(move || {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR")

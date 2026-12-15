@@ -105,6 +105,11 @@ pub struct Notice {
     /// Whether the shell sounds it as it's shown: one to Joel himself from
     /// a chat program the machine says who he is in (judged.rs).
     pub chimes: bool,
+    /// Whether it's a reply in a thread Joel follows, from a chat program
+    /// the machine says who he is in, that its card would show: his to
+    /// read with no one waiting on him, so it lies for him as one to him
+    /// does and the shell makes no sound for it (judged.rs).
+    pub followed: bool,
     /// Whether the shell sounds it even while notices are held or a call
     /// is on: one Joel's safe word sends when someone stops his agents
     /// (judged.rs).

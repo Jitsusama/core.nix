@@ -246,13 +246,14 @@ impl State {
     }
 
     /// Its sender's daemon said one batched wasn't a post, or couldn't say:
-    /// it's to Joel, judged so again and raised, while it's still open and
-    /// unread. Answers whether it changed.
+    /// it's a reply in a thread Joel follows, judged so again and raised,
+    /// with no sound, while it's still open and unread. Answers whether it
+    /// changed.
     pub fn replied(&mut self, id: u32, now: i64) -> bool {
         let quiet = self.sharing || kept_quiet(&self.quiet, now);
         let judge = &self.judge;
         self.holding
-            .judged_again(id, now, |notice| judge.to_him(notice, quiet))
+            .judged_again(id, now, |notice| judge.followed(notice, quiet))
     }
 
     /// Its sender withdrew one, `CloseNotification`.
@@ -478,7 +479,7 @@ mod tests {
     }
 
     #[test]
-    fn a_busy_channels_notice_is_asked_of_and_one_said_a_reply_chimes() {
+    fn a_busy_channels_notice_is_asked_of_and_one_said_a_reply_is_raised_with_no_sound() {
         let mut state = state("asked");
         let addressed = r#"{"slack": {"everyMessage": ["busy"], "posted": "chat.sock"}}"#;
         state.judge = Judge::default().addressing(addressed).expect("it reads");
@@ -492,12 +493,13 @@ mod tests {
         let asking = (*whose, asked.words.as_str(), *at);
         assert_eq!(asking, (id, "on it", 10), "not asked of");
         let held = state.holding.get(id).expect("held");
-        let early = held.chimes || held.raised_at.is_some();
-        assert!(!early, "chimed before it was heard");
+        let early = held.followed || held.raised_at.is_some();
+        assert!(!early, "a reply before it was heard");
         assert!(state.replied(id, 20), "a reply changed nothing");
         let heard = state.holding.get(id).expect("held");
-        let judged = (heard.level.as_str(), heard.chimes, heard.raised_at);
-        assert_eq!(judged, ("card", true, Some(20)), "a reply wasn't to him");
+        let judged = (heard.level.as_str(), heard.followed, heard.raised_at);
+        assert_eq!(judged, ("card", true, Some(20)), "no reply's");
+        assert!(!heard.chimes, "a reply in a thread he follows chimed");
         // One gone or read by then is left as it is.
         state.holding.mark(&[id], true, None, 21);
         assert!(!state.replied(id, 22), "one read was raised");

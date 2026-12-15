@@ -2,9 +2,10 @@
 //! reads every message of was one of its posts, as slack-unreads answers
 //! `posted` (modules/slack's posted.rs). It's asked once, on a thread of
 //! its own, and an answer that doesn't come in time, or isn't a post's,
-//! leaves the notice to him: staying silent on a reply he'd want costs
-//! more than one knock for a post (Joel, 2026-11-12: "i get major FOMO
-//! if I don't know").
+//! leaves the notice a reply in a thread he follows, kept for him with
+//! no sound: losing a reply he'd want among the many costs more than a
+//! post lying for him as one (Joel, 2026-11-12: "i get major FOMO if I
+//! don't know").
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
