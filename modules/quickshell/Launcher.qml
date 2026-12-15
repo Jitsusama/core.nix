@@ -5893,8 +5893,10 @@ Scope {
         const came = { held: held, here: placeLeft() };
         const went = live ? followed(live) : false;
         if (went) {
-            traces.began("follow", { from: came.held.length, into: true });
-            if (Held.keepsWayBack(went))
+            // A landing that stayed went into nothing, and his trace says so.
+            const into = Held.keepsWayBack(went);
+            traces.began("follow", { from: came.held.length, into: into });
+            if (into)
                 tagsBack = tagsBack.concat([came]);
             return;
         }
