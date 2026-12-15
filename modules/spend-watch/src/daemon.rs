@@ -6,9 +6,10 @@
 //! out how things stand, settles its findings, writes the shell's files
 //! and gives notices. A heartbeat thirty seconds after the status was
 //! last written says it still runs, between passes and inside one, as
-//! it begins and as a step of it ends. A socket in the runtime directory answers `refresh`, and
-//! tells the shell the collection as it changes (`interface`), taking its
-//! acts on it (`acts`).
+//! it begins and as a step of it ends (`beats`). A socket in the
+//! runtime directory answers `refresh`, and tells the shell the
+//! collection as it changes (`interface`), taking its acts on it
+//! (`acts`).
 
 use crate::acts::{self, Act, Doer};
 use crate::config::{Config, FeedConfig};
@@ -29,6 +30,10 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
+
+#[path = "daemon_beats.rs"]
+mod beats;
+use beats::{Beat, said_again, until_beat};
 
 /// What wakes the loop.
 enum Wake {
@@ -1212,73 +1217,6 @@ fn feeds(config: &Config) -> Vec<Feed> {
 fn beat(config: &Config, status: &mut status::Status, now: f64) {
     let path = config.runtime().unwrap_or_default().join("status.json");
     said_again(&path, status, now);
-}
-
-/// Writes `status` to `path` again under the heartbeat `now`.
-fn said_again(path: &Path, status: &mut status::Status, now: f64) {
-    status.heartbeat = now;
-    let text = serde_json::to_string(&*status).unwrap_or_default();
-    if let Err(error) = status::write_atomic(path, &text) {
-        eprintln!("{error}");
-    }
-}
-
-/// How long until the status is said again: a heartbeat after it was
-/// last `said`, while a pass `worked` within `FAILING`; past that none
-/// is owed, and this answers a whole heartbeat, never nothing left. The
-/// loop asks this both to say the status again and to sleep until it
-/// does, so the two can't disagree and spin.
-fn until_beat(said: Duration, worked: Duration) -> Duration {
-    if worked < FAILING {
-        HEARTBEAT.saturating_sub(said)
-    } else {
-        HEARTBEAT
-    }
-}
-
-/// The status last written, where and when, for a pass to say again
-/// while it works: a pass wrote no status until it ended, so one of
-/// much over a minute read as a watch that stopped to a reader that
-/// gives it two minutes of silence.
-struct Beat {
-    path: PathBuf,
-    status: status::Status,
-    /// When it was last written or said again.
-    at: Instant,
-}
-
-impl Beat {
-    /// The status `last` written, said again at once as a pass begins at
-    /// `now`, whenever its last beat was: the pass's first step may be
-    /// long. None where no status is written yet, where no pass has
-    /// worked for `FAILING`, as between passes, or with no folder to
-    /// write it in.
-    fn begun(
-        config: &Config,
-        last: Option<&(status::Status, Instant, Instant)>,
-        now: Instant,
-    ) -> Option<Self> {
-        let (status, _, worked) = last?;
-        if now.saturating_duration_since(*worked) >= FAILING {
-            return None;
-        }
-        let Ok(runtime) = config.runtime() else {
-            return None;
-        };
-        let mut beat = Self {
-            path: runtime.join("status.json"),
-            status: status.clone(),
-            at: now,
-        };
-        beat.say(now);
-        Some(beat)
-    }
-
-    /// Says the status again, stamped by the wall's clock, as of `at`.
-    fn say(&mut self, at: Instant) {
-        said_again(&self.path, &mut self.status, time::now());
-        self.at = at;
-    }
 }
 
 /// Who a refresh owes an answer: those waiting on it, and the feeds it
