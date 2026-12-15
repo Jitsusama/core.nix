@@ -95,6 +95,21 @@ describe("the token a command prints", () => {
 		expect(token).toBeUndefined();
 	});
 
+	it("is none in its time where what the command started holds its output", async () => {
+		const holds =
+			'require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 20000)"], { detached: true, stdio: "inherit" }).unref(); process.stdout.write("abc");';
+		const late = new Promise<string>((resolve) => {
+			setTimeout(resolve, 8_000, "still asked");
+		});
+
+		const token = await Promise.race([
+			minted(node(holds), undefined, 200),
+			late,
+		]);
+
+		expect(token).toBeUndefined();
+	}, 15_000);
+
 	it("is none where the read was stopped as it asked", async () => {
 		const stop = new AbortController();
 		const asked = minted(node("setTimeout(() => {}, 30000)"), stop.signal);

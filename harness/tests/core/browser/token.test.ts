@@ -27,6 +27,8 @@ interface Kept {
 	bearer(path: string): string | undefined;
 	/** The `cookie` header a path was asked with, if any. */
 	cookie(path: string): string | undefined;
+	/** Forget what was asked, so a read is judged by its own asks alone. */
+	forget(): void;
 	close(): Promise<void>;
 }
 
@@ -55,6 +57,7 @@ async function keeping(
 		paths: () => [...asked.keys()],
 		bearer: (path) => asked.get(path)?.bearer,
 		cookie: (path) => asked.get(path)?.cookie,
+		forget: () => asked.clear(),
 		close: () =>
 			new Promise<void>((resolve) => {
 				server.close(() => resolve());
@@ -83,12 +86,22 @@ const hop = (location: string) => ({
 	body: "",
 });
 
-/** Go to `path` of the page's own server, with `sent` sent as a read sends it. */
-async function read(path: string, sent: Sent): Promise<void> {
+/**
+ * Go to `path` of the page's own server, with `sent` sent as a read
+ * sends it, judged by what this read asks alone. The tab stays until
+ * the page's own server was asked `last`, where a page moves the tab
+ * on after it has loaded.
+ */
+async function read(path: string, sent: Sent, last?: string): Promise<void> {
 	const url = `http://127.0.0.1:${own.port}${path}`;
+	own.forget();
+	other.forget();
 	await withTab({ wallMs: 30_000, what: `reading ${url}` }, async (page) => {
 		await sendToken(page, url, sent);
 		await page.goto(url, { waitUntil: "networkidle0" });
+		while (last !== undefined && !own.paths().includes(last)) {
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		}
 	});
 }
 
@@ -99,6 +112,15 @@ describe("a token a read sends, in a real browser", () => {
 		other = await keeping((path) => {
 			if (path === "/back")
 				return hop(`http://127.0.0.1:${own.port}/came-back`);
+			if (path === "/back-for-page")
+				return hop(`http://127.0.0.1:${own.port}/came-back-for-page`);
+			if (path === "/back-to-page")
+				return hop(`http://127.0.0.1:${own.port}/landed-back`);
+			if (path === "/returns") {
+				return shown(
+					`<script>location = "http://127.0.0.1:${own.port}/returned";</script>`,
+				);
+			}
 			if (path === "/frame") {
 				return shown(
 					`<p>Theirs</p><img alt="" src="http://127.0.0.1:${own.port}/for-frame.png">`,
@@ -116,6 +138,15 @@ describe("a token a read sends, in a real browser", () => {
 			if (path === "/hop") return hop(`${theirs}/landed`);
 			if (path === "/hop-back") return hop(`${theirs}/back`);
 			if (path === "/hop-own") return hop("/page");
+			if (path === "/hop-return") return hop(`${theirs}/returns`);
+			if (path === "/hop-to-page") return hop(`${theirs}/back-to-page`);
+			if (path === "/returned")
+				return shown('<h1>Own</h1><img alt="" src="/after-return.png">');
+			if (path === "/landed-back")
+				return shown('<h1>Own</h1><img alt="" src="/after-back.png">');
+			if (path === "/loads-back") {
+				return shown(`<h1>Own</h1><img alt="" src="${theirs}/back-for-page">`);
+			}
 			if (path === "/framed") {
 				return shown(
 					`<h1>Own</h1><iframe src="${theirs}/frame"></iframe><iframe src="/inner"></iframe>`,
@@ -201,6 +232,30 @@ describe("a token a read sends, in a real browser", () => {
 		expect(own.bearer("/hop-back")).toBe("Bearer tok-3d");
 		expect(own.paths()).toContain("/came-back");
 		expect(own.bearer("/came-back")).toBeUndefined();
+	});
+
+	it("goes with no way back another origin sends what the page loads", async () => {
+		await read("/loads-back", { token: "tok-3f" });
+
+		expect(own.bearer("/loads-back")).toBe("Bearer tok-3f");
+		expect(own.paths()).toContain("/came-back-for-page");
+		expect(own.bearer("/came-back-for-page")).toBeUndefined();
+	});
+
+	it("is spent for a page of the origin that another origin sent the read to", async () => {
+		await read("/hop-to-page", { token: "tok-3g" });
+
+		expect(own.bearer("/hop-to-page")).toBe("Bearer tok-3g");
+		expect(own.paths()).toContain("/after-back.png");
+		expect(own.bearer("/after-back.png")).toBeUndefined();
+	});
+
+	it("is spent once the tab has been on another origin's page", async () => {
+		await read("/hop-return", { token: "tok-3h" }, "/after-return.png");
+
+		expect(own.bearer("/hop-return")).toBe("Bearer tok-3h");
+		expect(own.bearer("/returned")).toBeUndefined();
+		expect(own.bearer("/after-return.png")).toBeUndefined();
 	});
 
 	it("goes with nothing a frame inside the page asks of the origin", async () => {
