@@ -176,17 +176,20 @@ function keyOf(
 	const section = loaded.ok ? loaded.config.sections[HOST_SECTION] : undefined;
 	const { settings } = readHostSection(section);
 	const key = inheritedKey(env, settings.keyVariables);
-	if (key !== undefined) {
-		if (PLAIN_KEY.test(key)) return key;
-		throw usage(
-			"--real holds a key that is no single line of plain characters: a line break, a space or a character no key holds is inside it, and each request would be refused before it is sent. Release the key alone to this command, as one line.",
-		);
-	}
 	const names = [
 		OWN_KEY_VARIABLE,
 		`a bearer in ${AUTH_HEADER_VARIABLE}`,
 		...settings.keyVariables,
 	].join(" or ");
+	if (key !== undefined) {
+		if (PLAIN_KEY.test(key)) return key;
+		// A line break is refused by what sends the request, in words
+		// that quote the key; a space or a letter of another script is
+		// sent, and is a slip in what was released all the same.
+		throw usage(
+			`--real holds a key, in the first of ${names} to hold one, that is no single line of plain characters: a line break, a space or a character no key holds is inside it, as when more than the key was released. Release the key alone there, as one line.`,
+		);
+	}
 	const slip = untaken(section, settings.keyVariables);
 	const unread =
 		slip === ""
