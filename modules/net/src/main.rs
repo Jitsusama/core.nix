@@ -225,7 +225,7 @@ fn outside(network: &Network, device: &Device) -> Failure {
             device.name
         ),
     )
-    .because("the house holds the thermostats and the TVs net hears from")
+    .because("the house holds the thermostats, TVs and game consoles net hears of")
     .try_this(format!(
         "net devices {}",
         terminal_kit::failure::shell_word(&views::naming(network, device))
