@@ -32,6 +32,36 @@ fn held_under(home: &Path) -> PathBuf {
     home.join("r").join("mycelium").join("work.held")
 }
 
+/// Holds `ran`, the listing where `what` lay at `held`, to its
+/// refusal: it ends as refused, lists nothing, and says by the name
+/// of what lay there that it can't be read and that this tells
+/// nothing of whether anything is held.
+fn refused_unread(ran: &Output, held: &Path, what: &str) {
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(
+        ran.status.code(),
+        Some(REFUSED),
+        "{what} ends the listing as refused: {stderr}"
+    );
+    assert!(
+        ran.stdout.is_empty(),
+        "{what} lists nothing: {}",
+        String::from_utf8_lossy(&ran.stdout)
+    );
+    let named = format!(
+        "mycelium: what is held in work can't be read ({}: ",
+        held.display()
+    );
+    assert!(
+        stderr.contains(&named),
+        "{what} is said unread, by its name: {stderr}"
+    );
+    assert!(
+        stderr.contains("so this lists nothing and says nothing of whether anything is held"),
+        "{what} is said to tell nothing of what is held: {stderr}"
+    );
+}
+
 #[test]
 fn a_folder_of_holds_that_cant_be_read_is_said_and_ends_refused() {
     // Root reads any folder, so a mode shuts none to it and proves
@@ -84,6 +114,27 @@ fn a_folder_of_holds_that_cant_be_read_is_said_and_ends_refused() {
             "a folder of mode {mode:o} is said with who can read it: {stderr}"
         );
     }
+}
+
+// A plain file where the folder of holds lies reads as a folder to
+// no account, root among them, so the refusal is judged here whoever
+// runs the case.
+#[test]
+fn a_folder_of_holds_that_is_a_plain_file_is_said_and_ends_refused() {
+    let home = tempfile::tempdir().expect("a home");
+    let held = held_under(home.path());
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(held.parent().expect("the folder the holds lie in"))
+        .expect("the realm's folder");
+    fs::write(&held, "").expect("a plain file where the folder of holds lies");
+    let ran = holds(home.path());
+    refused_unread(&ran, &held, "a plain file there");
+    assert!(
+        held.is_file(),
+        "the listing leaves the plain file as it lay"
+    );
 }
 
 #[test]
