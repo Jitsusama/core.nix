@@ -33,7 +33,7 @@ use std::time::{Duration, Instant};
 
 #[path = "daemon_beats.rs"]
 mod beats;
-use beats::{Beat, said_again, until_next};
+use beats::{Beat, Lapse, said_again, until_next};
 
 /// What wakes the loop.
 enum Wake {
@@ -1117,7 +1117,7 @@ pub fn run(config: &Config) -> Result<(), String> {
         let due = until_pass(dirty, took, last_pass.elapsed()).is_zero()
             || (!refresh.waiting.is_empty() && answered);
         if due {
-            let mut steps = Steps::begun_beating(config, last_status.as_ref());
+            let mut steps = Steps::begun_beating(config, last_status.as_ref(), Mark::now());
             read_logs(&history, config, &mut walks, watches.as_deref(), now);
             steps.ended("logs");
             let told = Told {
@@ -1137,7 +1137,7 @@ pub fn run(config: &Config) -> Result<(), String> {
         } else if until_next(last_status.as_ref(), Instant::now()).is_zero()
             && let Some((status, at, _)) = &mut last_status
         {
-            beat(config, status, now);
+            beat(config, status);
             *at = Instant::now();
         }
         let owed = until_next(last_status.as_ref(), Instant::now());
@@ -1212,9 +1212,9 @@ fn feeds(config: &Config) -> Vec<Feed> {
 
 /// Writes the status last written again with a new heartbeat, so the shell
 /// sees the watch still runs between passes.
-fn beat(config: &Config, status: &mut status::Status, now: f64) {
+fn beat(config: &Config, status: &mut status::Status) {
     let path = config.runtime().unwrap_or_default().join("status.json");
-    said_again(&path, status, now);
+    said_again(&path, status, time::now());
 }
 
 /// Who a refresh owes an answer: those waiting on it, and the feeds it
@@ -1420,6 +1420,8 @@ pub struct Steps {
     /// The status last written, said again as a step ends a heartbeat
     /// or more after it: none for a start, or a pass with none to say.
     beat: Option<Beat>,
+    /// Whether the journal has been told this pass says no status.
+    lapse: Lapse,
 }
 
 /// What had been used up at one moment.
@@ -1463,20 +1465,27 @@ impl Steps {
             last: mark,
             spent: Vec::new(),
             beat: None,
+            lapse: Lapse::default(),
         }
     }
 
-    /// A pass beginning now, which says the watch still runs as it
-    /// begins and as its steps end ([`Beat::begun`]).
-    fn begun_beating(config: &Config, last: Option<&(status::Status, Instant, Instant)>) -> Self {
-        let mut steps = Self::begun();
-        steps.beat = Beat::begun(config, last, steps.began.at);
+    /// A pass beginning at `mark`, which says the watch still runs as
+    /// it begins and as its steps end ([`Beat::begun`]).
+    fn begun_beating(
+        config: &Config,
+        last: Option<&(status::Status, Instant, Instant)>,
+        mark: Mark,
+    ) -> Self {
+        let mut steps = Self::begun_at(mark);
+        steps.beat = Beat::begun(config, last, mark.at);
+        steps.lapse = Lapse::after(last);
         steps
     }
 
-    /// Holds `status` as the one a pass wrote to `path` at `at`.
+    /// Holds `status` as the one the pass wrote to `path` at `at`.
     fn holds(&mut self, path: PathBuf, status: &status::Status, at: Instant) {
         self.beat = Some(Beat::written(path, status, at));
+        self.lapse.wrote(at);
     }
 
     /// The pass wrote `shown` as its status just now, so that is what a
@@ -1505,20 +1514,28 @@ impl Steps {
 
     /// The step `name` ended now.
     pub fn ended(&mut self, name: &'static str) {
-        self.ended_at(name, Mark::now());
+        if let Some(line) = self.ended_at(name, Mark::now()) {
+            eprintln!("{line}");
+        }
     }
 
     /// The step `name` ended at `mark`, charged what was used since the
-    /// step before it.
-    fn ended_at(&mut self, name: &'static str, mark: Mark) {
+    /// step before it. The status is said again where that is owed;
+    /// where it no longer is, this answers the journal's line, once a
+    /// pass ([`Lapse::line`]).
+    fn ended_at(&mut self, name: &'static str, mark: Mark) -> Option<String> {
         self.spent.push(Spent {
             name,
             took: mark.at.saturating_duration_since(self.last.at),
             used: mark.used.since(self.last.used),
         });
         self.last = mark;
-        if let Some(beat) = &mut self.beat {
-            beat.step(name, mark.at);
+        match &mut self.beat {
+            Some(beat) if beat.owed(mark.at) => {
+                beat.say(mark.at);
+                None
+            }
+            _ => self.lapse.line(name, mark.at),
         }
     }
 

@@ -741,7 +741,11 @@ feed speaks.
   minutes in, nine while the logs grow, reads as a stopped watch from
   eleven minutes after the last pass ended until it writes; the
   journal says so once a pass, as the first step ends past that, where
-  a pass that fails says so only at its end. Every pi
+  a pass that fails says so only at its end. A pass that begins past
+  the eleven minutes says it as its first step ends; one slow for
+  eleven minutes after its own write says it in words of its own,
+  that it wrote and when, unless it has said the line already. The
+  first pass after a start says none before it writes. Every pi
   session asks
   `budgets --json` as it starts, all of them at once when an update
   reloads them, so without a session it answers with the last pass's
