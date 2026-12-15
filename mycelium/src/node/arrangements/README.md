@@ -11,3 +11,4 @@ What `../arrangements.rs` keeps apart from itself:
   one ended longest ago and refused where none is ended; one the file
   can't take is refused, what stood standing; and each kept, ended
   ones among them, as a record of the kind `arrangement`.
+- `kept/`: its cases.
