@@ -21,6 +21,7 @@ use crate::facts::Machine;
 use crate::link::tally::Tally;
 
 mod gate;
+mod gone;
 mod reads;
 
 use gate::Gate;
@@ -1462,16 +1463,7 @@ impl Store for Memory {
         if held.carries(session, machine) {
             if let Some(presence) = held.presences.remove(session) {
                 held.stuck.forget_far(session);
-                // The latest of each session a machine ran, as Folders
-                // keeps it.
-                held.gone.retain(|one| {
-                    one.session != session || one.elsewhere.as_deref() != Some(machine)
-                });
-                held.gone.push(Presence {
-                    lives: false,
-                    unreachable_since: None,
-                    ..presence
-                });
+                held.let_go(session, machine, presence);
             }
             let late = held.removes_fail_late;
             if late.is_none() && held.holds_for(session, machine) {

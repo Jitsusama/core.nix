@@ -2842,28 +2842,7 @@ impl Store for Folders {
     }
 
     fn gone(&self) -> Vec<Presence> {
-        let Ok(entries) = fs::read_dir(&*self.claims) else {
-            return Vec::new();
-        };
-        let since = now() - GONE_KEPT;
-        entries
-            .filter_map(Result::ok)
-            .filter_map(|entry| {
-                let machine = entry.file_name().to_str()?.strip_suffix(GONE)?.to_owned();
-                Some((machine, read::<BTreeMap<String, Gone>>(&entry.path())?))
-            })
-            .flat_map(|(machine, gone)| {
-                gone.into_iter().filter(move |(_, one)| one.at > since).map(
-                    move |(session, one)| Presence {
-                        session,
-                        body: Arc::new(one.presence),
-                        elsewhere: Some(machine.clone()),
-                        lives: false,
-                        unreachable_since: None,
-                    },
-                )
-            })
-            .collect()
+        self.let_go()
     }
 
     fn holdings(&self) -> Vec<Value> {
