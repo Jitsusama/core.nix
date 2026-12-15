@@ -56,10 +56,6 @@ pub enum Kind {
     Needs,
 }
 
-/// The action a sender offers only so its notice opens what it's about,
-/// by the specification's key for it: no answer for Joel to give.
-const OPENS: &str = "default";
-
 /// One of the actions its sender offers, by the key the sender hears it
 /// by and the words it's offered in.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -140,8 +136,9 @@ pub struct Notice {
     pub alarms: bool,
     /// Which of his four kinds it is (judged.rs), whatever its level or
     /// Quiet kept from the screen. None, and then left out of what's
-    /// served, for one judged before the daemon said a kind and for the
-    /// shell's own that For You lists as what they ask: the shell places
+    /// served, for one judged before the daemon said a kind, for the
+    /// shell's own that For You lists as what they ask, and for a
+    /// sender's the daemon can't tell the kind of: the shell places
     /// those itself.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notice_kind: Option<Kind>,
@@ -308,12 +305,6 @@ impl Notice {
         LISTED.contains(&self.app.as_str())
     }
 
-    /// Whether it offers Joel an answer to give: an action past the one
-    /// that only opens it, or a line to reply on.
-    pub fn offers(&self) -> bool {
-        self.reply.is_some() || self.actions.iter().any(|action| action.id != OPENS)
-    }
-
     /// Whether For You's History keeps it: read, kept, and not the shell's
     /// own, which For You lists as what they ask.
     pub fn in_history(&self) -> bool {
@@ -415,28 +406,6 @@ mod tests {
         // The kinds stand in the order of how much each asks of him.
         assert!(Kind::NoReaction < Kind::Interest && Kind::Interest < Kind::Important);
         assert!(Kind::Important < Kind::Needs && None < Some(Kind::NoReaction));
-    }
-
-    #[test]
-    fn only_an_action_past_the_one_that_opens_it_or_a_reply_line_is_an_answer_to_give() {
-        let acts = |ids: &[&str]| Notice {
-            actions: ids
-                .iter()
-                .map(|id| Action {
-                    id: (*id).to_owned(),
-                    text: String::new(),
-                })
-                .collect(),
-            ..Notice::default()
-        };
-        assert!(!acts(&[]).offers(), "one with no action");
-        assert!(!acts(&["default"]).offers(), "one that only opens");
-        assert!(acts(&["default", "snooze"]).offers(), "one to snooze");
-        let replies = Notice {
-            reply: Some("Reply".into()),
-            ..Notice::default()
-        };
-        assert!(replies.offers(), "one with a reply line");
     }
 
     fn hinted(cell: &str) -> Notice {

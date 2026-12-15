@@ -92,6 +92,12 @@ pub struct Senders {
     /// as the battery's and the disk guard's do.
     #[serde(default)]
     pub stopping: BTreeSet<String>,
+    /// Those whose notices the daemon can't tell the kind of, so it says
+    /// none and the shell places them as it did: the calendar's, whose
+    /// notice doesn't say whether others are in the meeting or whether
+    /// it has begun.
+    #[serde(default)]
+    pub unsaid: BTreeSet<String>,
 }
 
 /// What every arrival is judged by.
@@ -178,29 +184,28 @@ impl Judge {
     /// from the screen. Any other program's needs him only where it's
     /// critical and says the machine is about to stop, as the battery's
     /// and the disk guard's do, or is the safe word's stop, the one
-    /// sound Quiet lets through; one saying it failed, or critical with
-    /// no answer for him to give, is important; the rest only happened.
-    /// A critical one that asks him something is no row of his table
-    /// yet, so it's left with the rest rather than guessed upward. The
-    /// calendar's and mail's rows can't be told here: a meeting's
-    /// notice doesn't say whether others are in it or whether it has
-    /// begun, and mail's own comes signed by the browser. The shell's
-    /// own that For You lists as what they ask say none, since the shell
-    /// places a session's thing itself.
+    /// sound Quiet lets through; any other critical one, and one saying
+    /// it failed, is important, since a program that said critical must
+    /// never lie in History; the rest only happened. Mail's own notice
+    /// comes signed by the browser, so it's one of the rest here, and
+    /// mail's kind is the Google daemon's to say of its own rows. None
+    /// is said for those the shell places itself: its own that For You
+    /// lists as what they ask, and a sender's the daemon can't tell the
+    /// kind of (`unsaid`).
     fn kind_as(&self, notice: &Notice, to: Option<To>) -> Option<Kind> {
-        if notice.listed() {
+        let name = notice.app.to_lowercase();
+        if notice.listed() || self.senders.unsaid.contains(&name) {
             return None;
         }
         let critical = notice.urgency == Urgency::Critical;
-        let stopping = self.senders.stopping.contains(&notice.app.to_lowercase());
-        let stopped = notice.category == SAFE_WORD;
+        let stops = self.senders.stopping.contains(&name) || notice.category == SAFE_WORD;
         let failed = notice.category.ends_with(FAILED);
         Some(match to {
             Some(To::Him) => Kind::Needs,
             Some(To::Followed) => Kind::Important,
             Some(To::Batched) => Kind::Interest,
-            None if critical && (stopping || stopped) => Kind::Needs,
-            None if failed || (critical && !notice.offers()) => Kind::Important,
+            None if critical && stops => Kind::Needs,
+            None if critical || failed => Kind::Important,
             None => Kind::NoReaction,
         })
     }
@@ -329,7 +334,8 @@ mod tests {
     fn judge() -> Judge {
         Judge::read(
             r#"{"chatty": "history", "counter": "count", "loud": "card"}"#,
-            r#"{"answering": ["recorder"], "stopping": ["battery", "disk guard"]}"#,
+            r#"{"answering": ["recorder"], "stopping": ["battery", "disk guard"],
+                "unsaid": ["calendar"]}"#,
         )
         .expect("they read")
     }
@@ -381,17 +387,10 @@ mod tests {
     }
 
     /// The kind another program's notice is judged: from `app`, at
-    /// `urgency`, in `category`, offering the actions named.
-    fn kind_of(app: &str, urgency: Urgency, category: &str, actions: &[&str]) -> Option<Kind> {
+    /// `urgency`, in `category`.
+    fn kind_of(app: &str, urgency: Urgency, category: &str) -> Option<Kind> {
         let mut one = Notice {
             category: category.into(),
-            actions: actions
-                .iter()
-                .map(|id| crate::notice::Action {
-                    id: (*id).to_owned(),
-                    text: String::new(),
-                })
-                .collect(),
             ..from(app, urgency)
         };
         addressing().judge(&mut one, false);
@@ -402,37 +401,34 @@ mod tests {
     fn another_programs_notice_needs_him_only_where_the_machine_is_about_to_stop() {
         use Urgency::{Critical, Low, Normal};
         let needs = Some(Kind::Needs);
-        assert_eq!(kind_of("Battery", Critical, "", &["0"]), needs);
-        assert_eq!(kind_of("Disk guard", Critical, "", &[]), needs);
+        assert_eq!(kind_of("Battery", Critical, ""), needs);
+        assert_eq!(kind_of("Disk guard", Critical, ""), needs);
         // The safe word's stop is the one sound Quiet lets through.
-        assert_eq!(kind_of("pineapple", Critical, "pineapple.stop", &[]), needs);
+        assert_eq!(kind_of("pineapple", Critical, "pineapple.stop"), needs);
         let passes = Some(Kind::NoReaction);
-        assert_eq!(kind_of("Battery", Normal, "", &["0"]), passes, "only low");
-        assert_eq!(kind_of("pineapple", Normal, "pineapple.stop", &[]), passes);
-        assert_eq!(kind_of("mail", Normal, "", &[]), passes, "an ordinary one");
-        assert_eq!(kind_of("mail", Low, "", &[]), passes, "a low one");
+        assert_eq!(kind_of("Battery", Normal, ""), passes, "only low");
+        assert_eq!(kind_of("pineapple", Normal, "pineapple.stop"), passes);
+        assert_eq!(kind_of("mail", Normal, ""), passes, "an ordinary one");
+        assert_eq!(kind_of("mail", Low, ""), passes, "a low one");
     }
 
     #[test]
-    fn a_failure_or_a_critical_one_with_no_answer_to_give_is_important() {
-        use Urgency::{Critical, Normal};
+    fn a_failure_or_any_other_critical_one_is_important() {
+        use Urgency::{Critical, Low, Normal};
         let important = Some(Kind::Important);
-        assert_eq!(kind_of("mail", Critical, "", &[]), important);
-        assert_eq!(kind_of("mail", Critical, "", &["default"]), important);
-        assert_eq!(kind_of("recorder", Normal, "device.error", &[]), important);
-        assert_eq!(
-            kind_of("mail", Normal, "device.error", &["retry"]),
-            important
-        );
-        // One that asks him something is no row of the table yet.
-        let asks = kind_of("mail", Critical, "", &["default", "snooze"]);
-        assert_eq!(asks, Some(Kind::NoReaction), "a critical one that asks");
+        assert_eq!(kind_of("mail", Critical, ""), important);
+        assert_eq!(kind_of("recorder", Normal, "device.error"), important);
+        assert_eq!(kind_of("mail", Low, "transfer.error"), important);
     }
 
     #[test]
-    fn the_shells_own_that_for_you_lists_as_what_they_ask_say_no_kind() {
-        assert_eq!(kind_of("pi", Urgency::Critical, "", &[]), None);
-        assert_eq!(kind_of("waiting", Urgency::Normal, "", &[]), None);
+    fn one_the_shell_places_itself_says_no_kind() {
+        // The shell's own that For You lists as what they ask.
+        assert_eq!(kind_of("pi", Urgency::Critical, ""), None);
+        assert_eq!(kind_of("waiting", Urgency::Normal, ""), None);
+        // A meeting's notice, which can't say who's in it or that it began.
+        assert_eq!(kind_of("Calendar", Urgency::Normal, ""), None);
+        assert_eq!(kind_of("Calendar", Urgency::Critical, ""), None);
     }
 
     #[test]
