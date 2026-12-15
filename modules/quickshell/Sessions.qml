@@ -394,18 +394,22 @@ Singleton {
     property int goToPatience: 30000
     // How many times a surface of the shell's own that he types in, the
     // launcher's card or the talk line, has taken the keys since the
-    // shell began, and how many have them now, each told by the surface
-    // as it takes them and as it gives them back. niri says the same of
-    // a layer with the keys and of an empty workspace, so a guard on his
-    // focus reads these beside what niri says.
+    // shell began, and those up now, each by its name with which take
+    // was its: told by the surface as it takes them and as it gives
+    // them back. A count and a level can't say which take is up still,
+    // so a launcher come and gone while the talk line stayed up read as
+    // one taken since. niri says the same of a layer with the keys and
+    // of an empty workspace, so a guard on his focus reads these beside
+    // what niri says.
     property int layersTaken: 0
-    property int layersUp: 0
-    function layerTook() {
+    property var layersUp: []
+    function layerTook(whose) {
         layersTaken += 1;
-        layersUp += 1;
+        layersUp = layersUp.filter(one => one.whose !== whose)
+            .concat([{ whose, take: layersTaken }]);
     }
-    function layerLeft() {
-        layersUp = Math.max(0, layersUp - 1);
+    function layerLeft(whose) {
+        layersUp = layersUp.filter(one => one.whose !== whose);
     }
     // Focuses the window Go To opened once niri lists it, unless the focus
     // has moved since he asked, as when he went on to other work himself,
@@ -5050,7 +5054,11 @@ Singleton {
             const named = viewerOf(session.presence);
             const listed = listedNamed(named);
             const words = session.attach;
-            if (listed) {
+            if (listed && (behind ?? "") !== "") {
+                // Listed while an ostiole was asked, his keys gone since.
+                Report.say(`left the viewer of ${session.address} where it is, `
+                    + `window ${listed.id}: ${behind}`);
+            } else if (listed) {
                 Niri.act({ FocusWindow: { id: listed.id } });
             } else if (named === "" || !Array.isArray(words) || words.length === 0) {
                 unhosted(session, named === "" ? "unnamed" : "hosted");
@@ -5521,8 +5529,10 @@ Singleton {
                 opened: String(window.opened ?? ""), on: portalOpenedOn(window.opened),
                 order: windowsDaemon.held[window.key]?.order ?? window.order ?? 0 }));
     }
-    // The cell an ostiole is being asked to show, "" for none.
+    // The cell an ostiole is being asked to show, "" for none, and where
+    // his keys were as he last pressed for it.
     property string ostioleTurning: ""
+    property var ostioleFrom: null
     function ostioleTurned(session) {
         const runs = portalRuns();
         const address = PiSource.capitals(session.address);
@@ -5530,29 +5540,38 @@ Singleton {
         if (runs.length === 0 || address === "" || root.waking !== ""
             || !windows.some(window => window.on !== "" || window.opened === "kitty"))
             return false;
-        if (ostioleTurning === address)
-            return true;
-        ostioleTurning = address;
         // Where his keys were at the press, since an ostiole may take its
         // patience to answer: one that answers after they went is left
-        // where it is, and one opened then is opened without them.
-        const from = root.keysAt();
-        const moved = () => root.keysWent(from) ? "the focus moved since the press" : "";
+        // where it is, and one opened then is opened without them. A press
+        // again while it is asked is the press judged by, as a later Go To
+        // takes an earlier one's place (goingTo); one for another cell
+        // since leaves this one its own.
+        if (ostioleTurning === address) {
+            ostioleFrom = root.keysAt();
+            return true;
+        }
+        ostioleTurning = address;
+        ostioleFrom = root.keysAt();
+        const from = ostioleFrom;
+        const moved = () => root.keysWent(ostioleTurning === address ? ostioleFrom : from)
+            ? "the focus moved since the press" : "";
         const raised = (one, how) => {
+            const why = moved();
             ostioleTurning = "";
-            if (moved() !== "") {
+            if (why !== "") {
                 Report.say(`left the ostiole ${how} ${address} where it is, `
-                    + `window ${one.window}: ${moved()}`);
+                    + `window ${one.window}: ${why}`);
                 return;
             }
             Niri.act({ FocusWindow: { id: one.window } });
             Report.say(`raised the ostiole ${how} ${address}, window ${one.window}`);
         };
         const otherwise = why => {
+            const behind = moved();
             ostioleTurning = "";
             if (why !== "")
                 console.info(`sessions: no ostiole showed ${address} for Go To: ${why}`);
-            openedOwn(session, moved());
+            openedOwn(session, behind);
         };
         asksOstiole(ostiolesListed, (listed, text) => {
             const one = Ostioles.chosen(Ostioles.open(text), windows, address);
@@ -5630,22 +5649,23 @@ Singleton {
     // Where his keys are, for a guard on the focus: the window they
     // were in (Niri.current, which a layer taking the keys leaves as it
     // was), whether a layer has them over it, which niri says as no
-    // window focused, how many layers of the shell's own have taken
-    // them so far and whether one has them now (layerTook).
+    // window focused, and how many layers of the shell's own have taken
+    // them so far (layerTook).
     function keysAt() {
-        return { window: Niri.current, layers: layersTaken, up: layersUp > 0,
+        return { window: Niri.current, layers: layersTaken,
             layered: Niri.focused === null && Niri.current !== null };
     }
     // Whether his keys went elsewhere since `from`: to another window,
-    // or into a layer taken since that has them still, as the launcher
-    // or the talk line he types in, which the shell's own count says
+    // or into a layer taken since that is up still, as the launcher or
+    // the talk line he types in, which the shell's own takes say
     // wherever he was and niri says of any other over a window. A layer
-    // that had them and gave them back, one that has them still, or one
-    // of the shell's that came and went since, took them nowhere: a
-    // second press through the launcher still brings its window forward.
+    // that had them and gave them back, one up since before the press,
+    // or one of the shell's that came and went since, took them nowhere,
+    // whatever other stays up: a second press through the launcher still
+    // brings its window forward.
     function keysWent(from) {
         const now = keysAt();
-        return now.window !== from.window || (now.up && now.layers !== from.layers)
+        return now.window !== from.window || layersUp.some(one => one.take > from.layers)
             || (now.layered && !from.layered);
     }
     // `into` with the focus left where it is; with no place, the

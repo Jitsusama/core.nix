@@ -42,9 +42,9 @@ Scope {
     // them back, for a guard on where his keys are (Sessions.keysWent).
     onUpChanged: {
         if (up)
-            Sessions.layerTook();
+            Sessions.layerTook("the talk line");
         else
-            Sessions.layerLeft();
+            Sessions.layerLeft("the talk line");
     }
     property var screen: null
     // Who hears it, `{ to, name }`: the void, or null while none stands at Agents' top.

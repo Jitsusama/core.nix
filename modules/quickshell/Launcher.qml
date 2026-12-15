@@ -14524,10 +14524,10 @@ Scope {
     // (Sessions.keysWent).
     onCardUpChanged: {
         if (cardUp) {
-            Sessions.layerTook();
+            Sessions.layerTook("the launcher");
             primeEnd("cut short by an opening");
         } else {
-            Sessions.layerLeft();
+            Sessions.layerLeft("the launcher");
             feltHeard(KeyTimes.now());
         }
     }
