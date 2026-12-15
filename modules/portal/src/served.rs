@@ -242,6 +242,23 @@ impl Served {
 }
 
 impl Bound {
+    /// Has the record say, before any caller is heard, that the
+    /// window is opening the cell at `address`, in capitals as a
+    /// node says one: the cell a portal begun to wait was named,
+    /// which it shows nothing of yet. Given none, it says as it did.
+    #[must_use]
+    pub fn awaiting(mut self, address: Option<&str>) -> Self {
+        if let Some(address) = address {
+            let opening = Some(Cow::Owned(address.to_ascii_uppercase()));
+            let stood = Stood {
+                opening,
+                ..Stood::default()
+            };
+            self.served.tell(&stood);
+        }
+        self
+    }
+
     /// Hears callers from here on, and takes a show among what
     /// they ask: each cell asked for there by his own press is
     /// said to `tell`, which is the window's to answer as it
