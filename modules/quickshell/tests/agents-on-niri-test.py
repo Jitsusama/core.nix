@@ -3343,6 +3343,27 @@ NOT_HEARD = (
 )
 
 
+def refusal_fits_the_foot(shell: Shell, what: str) -> None:
+    """Hold a refusal wider than the foot's room to what the foot draws of it.
+
+    A refusal is its why and then what wasn't done, and said whole this one is nearly twice
+    its room. It was cut at no width, so it ran over the facts and past the card; and cut
+    in its why alone it would still have, the why's place being held as wide as the why
+    said whole. Read from the foot's own measures, in its own font, where the cases of the
+    cut (tests/answers/core.js) count letters.
+    """
+    shown = shell.showing()
+    room = shown["keysRoom"]
+    assert room["told"] > room["left"], f"what it says fits whole, so nothing is cut: {room}"
+    assert 0 < room["drawn"] <= room["left"], f"what it says runs past its room: {room}"
+    assert room["place"] <= room["drawn"], f"its last words' place is wider than it all: {room}"
+    drawn = [said.replace("\xa0", " ").strip() for said in shown["hints"]]
+    # It names nothing he pressed, so what it says stays whole and its why gives way.
+    assert drawn[-1].endswith(what), f"what it says was cut ahead of its why: {drawn}"
+    whys = [said for said in drawn[:-1] if not said.endswith("\u2026")]
+    assert not whys, f"a why that didn't fit was left uncut: {drawn}"
+
+
 def told_in_agents(shell: Shell, said: str) -> None:
     """Wait for Agents open at its top, its foot saying `said`, a phrase of the launcher's."""
     shell.launcher_until(
@@ -8659,6 +8680,7 @@ def test_a_cells_page_made_before_the_sessions_were_heard_goes_to_its_session(
                 did = followed(shell, verb, "GONE43")
                 assert did == {"done": False, "said": NOT_HEARD}, did
                 told_in_agents(shell, "its session isn't heard yet")
+                refusal_fits_the_foot(shell, "its session isn't heard yet")
                 shell.close_launcher()
             stepped_into_its_acts(shell, "Early Quest")
             since = shell.mark()

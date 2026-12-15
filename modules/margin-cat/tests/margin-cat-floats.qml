@@ -56,6 +56,13 @@ QtObject {
             ends(named(onto, "falls")), [346, 7, 346, 291]);
         expect("and lands there, never walking through the air",
             names(onto).slice(-2), ["falls", "lands"]);
+        const gathers = way => {
+            const at = names(way).lastIndexOf("falls");
+            const before = way.beats[at - 1];
+            return [before.name, before.pose, Math.round(before.ends - before.begins)];
+        };
+        expect("over it she gathers before she hops down, her walk never ending in a fall",
+            gathers(onto), ["crouches", "pouncing", MarginCat.CROUCHES]);
         const landed = last(onto, "lands");
         expect("landing a beat longer from past a leap's height",
             landed && Math.round(landed.ends - landed.begins), 2 * MarginCat.LANDS);
@@ -125,10 +132,40 @@ QtObject {
         const climbed = named(climbsOn, "climbs");
         expect("onto one past a leap above, it climbs its side, belly to it, and over",
             [ends(climbed), climbed?.turn, names(climbsOn).includes("over")],
-            [[292, 191, 292, 92], -1, true]);
+            [[292, 187, 292, 92], -1, true]);
         expect("never leaping further up than a leap",
             climbsOn.beats.filter(beat => beat.name === "leaps")
                 .every(beat => beat.from.y - beat.to.y <= 32), true);
+        // She rears to its side out of her walk and comes over its top nose first, then walks
+        // on along it; stopped at its edge she lands facing along it, never crouched on its
+        // top a quarter turn round (Joel, 2026-12-15: "we need to make sure that jumping on
+        // to any surface makes sense too").
+        const turned = (way, name) => {
+            const beat = named(way, name);
+            const runs = [];
+            for (let t = Math.ceil(beat.begins); t < beat.ends; t += 1) {
+                const at = Paths.frame(way, t);
+                const drawn = `${at.pose} ${at.turn}`;
+                if (runs.length > 0 && runs[runs.length - 1][0] === drawn)
+                    runs[runs.length - 1][1] += 1;
+                else
+                    runs.push([drawn, 1]);
+            }
+            return runs.map(([drawn, ms]) => [drawn, ms >= 33]);
+        };
+        expect("onto one she climbs she rears to its side and comes over its top nose first",
+            [turned(climbsOn, "rears"), turned(climbsOn, "over"),
+                names(climbsOn).slice(names(climbsOn).indexOf("over") + 1)],
+            [[["leaping 0", true], ["falling -1", true]],
+                [["falling -1", true], ["leaping 0", true]], ["goes", "settles"]]);
+        expect("sprung up beside one's edge she comes over its corner tucked, then reaching",
+            [turned(leapsOn, "leaps").map(([drawn]) => drawn), turned(leapsOn, "over")],
+            [["leaping 0", "tucked 0"], [["tucked 0", true], ["falling 0", true]]]);
+        const stopsOn = Paths.walk({ x: 100, y: 191 }, { x: 300, y: 91 },
+            world({ cols: Paths.columns(under, 0), floats: [higher] }));
+        expect("and stopped at its edge she lands facing along its top, not a quarter turn round",
+            [names(stopsOn).slice(-2), turned(stopsOn, "lands")],
+            [["over", "lands"], [["pouncing 0", true]]]);
 
         // In front of the gap between two windows, from the floor: up
         // some way round it and onto it, never up the gap behind it,
@@ -179,7 +216,7 @@ QtObject {
         const sideOn = Paths.walk({ x: 100, y: 792 }, { x: 646, y: 411 },
             world({ cols: Paths.columns(narrow, 0), floats: [bridging] }));
         expect("with no ledge over it, it climbs its own side from the floor",
-            ends(named(sideOn, "climbs")), [552, 792, 552, 412]);
+            ends(named(sideOn, "climbs")), [552, 788, 552, 412]);
         expect("never through its face", sideOn.beats.filter(through).map(beat => beat.name),
             []);
 
@@ -1018,6 +1055,8 @@ QtObject {
             [ends(named(dropsHigh, "falls")), offTop(dropsHigh), endsAt(dropsHigh),
                 breaks(dropsHigh), breaks(upHigh)],
             [[800, 0, 800, 91], [], [800, 91], [], []]);
+        expect("and gathers there first as she does on the screen",
+            gathers(dropsHigh), ["crouches", "pouncing", MarginCat.CROUCHES]);
         const wholly = float(500, 2, 250, 200);
         const whollyOver = Paths.walk({ x: 100, y: -3 }, { x: 1000, y: -3 },
             world({ cols: Paths.columns(highTiles, 0), floats: [wholly] }));

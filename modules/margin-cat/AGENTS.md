@@ -943,10 +943,12 @@ turns about only where the play is the other way.
 - Owed since 2026-12-15: a case of the view's wiring, that her screen tells a walk and a
   play the way she sits; it's `MarginCatScreen.qml`'s, which needs Quickshell and niri.
 - Owed since 2026-12-14: "every frame transition looks beautiful" for the changes between
-  drawings not yet gone over: a walk's last stride into its stop and her turn of the head
-  to her yarn; and "evaluate all of the frames" for the drawings this pass and the last
-  didn't redraw. A moving play's end was gone over on 2026-12-15 and left: she stops
-  crouched, half turns and looks about or sits, each drawing seen.
+  drawings not yet gone over, and "evaluate all of the frames" for the drawings this pass
+  and the last didn't redraw. Gone over on 2026-12-15 and left: a moving play's end, where
+  she stops crouched, half turns and looks about or sits, each drawing seen; and a walk's
+  last stride into its stop, where she eases out with each drawing seen 33 ms or more,
+  though her last step skips the drawing between two stands where under half a stride of
+  ground is left.
 - Held by `margin-cat-chases.qml`: "through her gallop her head keeps within two rows from
   a drawing to the next"
 - Held by `margin-cat-chases.qml`: "and none of its four is cut off at her drawing's side"
@@ -1026,6 +1028,24 @@ making: a drawing skipped, and two shown for a frame or two each, just before sh
 ground. She strides to the edge now as she has all along, each drawing in its turn, and
 none begins in her walk's last 33 ms (`MarginCatWays.js`'s `on`).
 
+A window that floats she still got onto in her old drawings. Climbing its side she went
+from her walk to clinging with no drawing between, came over its top nose down and
+crouched there a quarter turn round, her feet to its edge. She rears to its side out of
+her walk now and comes over its top nose first, as she does a tiled window's
+(`Posed.rounds`), and walks on along it, landing only where she stops. Sprung up beside
+one within a leap she stretched twice in the air, once going up and again coming over; it's
+one leap now, stretched as she rises, tucked over its corner and reaching down onto its
+top (`MarginCatFloats.js`'s `springs()`). Down onto one from the top over it her walk
+ended in a fall, as if the ground had gone from under her; she gathers first now, a crouch
+as before any leap, and hops down.
+
+Her yarn lay by her paws and she stared straight out at him past it, then a paw was out
+low on it from nowhere and back again. She has her eye on it now, her face turned to it
+and down and her tail's tip twitching (`eyeing`, `eyeingSwish`); her bat brings her paw
+up, through and out low, a drawing after a drawing; and she sets it down as she looks
+after the yarn, and again after she's pinned it (`MarginCatGames.js`'s `stares()`,
+`bats()`, `setsDown()`). A butterfly come down by her paws gets the same stare and bat.
+
 - Held by `margin-cat-pets.qml`: "each fore paw she lifts where she sits leaves the ground,
   her other feet on it"
 - Held by `margin-cat-pets.qml`: "and to scratch it's a hind leg that leaves it, both her
@@ -1056,8 +1076,22 @@ none begins in her walk's last 33 ms (`MarginCatWays.js`'s `on`).
   rearing to it as she reaches it"
 - Held by `margin-cat-rides.qml`: "landed from a fall she shakes it off on her feet, never
   frozen in a wash"
-- Owed since 2026-12-15: "jumping on to any surface makes sense": a window that floats,
-  whose corners she still rounds in her old drawings.
+- Held by `margin-cat-floats.qml`: "onto one she climbs she rears to its side and comes
+  over its top nose first"
+- Held by `margin-cat-floats.qml`: "and stopped at its edge she lands facing along its top,
+  not a quarter turn round"
+- Held by `margin-cat-floats.qml`: "sprung up beside one's edge she comes over its corner
+  tucked, then reaching"
+- Held by `margin-cat-floats.qml`: "over it she gathers before she hops down, her walk
+  never ending in a fall"
+- Owed since 2026-12-15: "jumping on to any surface makes sense": up to her own height up
+  from a floating window onto a top at the screen's top, or down off one there, she still
+  walks straight up or down with her paws moving (`MarginCatFloats.js`'s `cramped()`), from
+  when a leap there had no room to rise; since 2026-12-14 it has (`ROOM_OVER`).
+- Held by `margin-cat-games.qml`: "eyeing her yarn her face is turned to it and her tail's
+  tip twitches"
+- Held by `margin-cat-games.qml`: "her bat brings her paw up, through and out low, and she
+  sets it down after"
 - Held by `margin-cat.qml`: "up to five of her lengths she ambles, 30 cells a second, and
   past it trots at 60"
 - Held by `margin-cat.qml`: "at a trot she's a pixel of her drawing on each frame of 120 Hz,

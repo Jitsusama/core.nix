@@ -11,6 +11,6 @@ other. Each test's opening comment says what it proves.
 | --------------------------------------- | ----------------------------------------------------- |
 | `checks.nix`                            | the area's checks, by name                            |
 | `code-page.nix`, `-vm-test.py`          | the code page served, its feed live as git writes     |
-| `network-page.nix`, `-vm-test.py`       | the network page served, its feed live from net       |
+| `network-page.nix`, `-vm-test.py`       | the network and home pages served, net's feed live    |
 | `sites_session.py`, `sites-session.nix` | what the tests share, as their drivers' plugin        |
 | `system-page.nix`, `-vm-test.py`        | the system page served, its feed live from its daemon |

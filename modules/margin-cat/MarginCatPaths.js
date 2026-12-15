@@ -282,7 +282,7 @@ function seats(way, to, now) {
         && (Routes.standing(now, goes, way.at)?.row ?? 0) === 0;
     along(way, goes.x, tops ? now : []);
     if (plan) {
-        Floats.lands(way, plan);
+        Floats.lands(way, plan, strides);
     } else {
         arrives(way, to);
     }

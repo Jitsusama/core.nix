@@ -16,7 +16,9 @@ The tests of a hold that named its next program, past those in
   stand and when the last left, with the hold the host runs in and
   nothing of a start; no count where its node can't count; and
   every other asker is refused whole, as is any host on a machine
-  that can't tell a host from a command.
+  that can't tell a host from a command, and one its presence says
+  by two keys, as the session's owner and as the conversation's
+  host.
 - `its_own.rs`: which session a hold's own is, so a naming of it
   again leaves the hold told who asked its start. The one the hold's
   command names, present yet or not, by its id or by its record's path,

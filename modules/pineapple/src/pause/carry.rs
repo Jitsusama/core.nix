@@ -298,7 +298,7 @@ pub enum Noted {
     /// there).
     Written,
     /// Kept in mind until now, it is forgotten, no machine being
-    /// left for it to name: no note of the stop is kept, one that
+    /// left for it to name: no note of the stop is kept, any that
     /// stood until now being taken away.
     Forgotten,
 }

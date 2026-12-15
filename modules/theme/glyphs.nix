@@ -1291,6 +1291,24 @@ in
     means = "the margin's cat, in one of its own poses";
     pixels = animals.earFlick;
   };
+  # Her eye on what lies by her paws, her yarn or a butterfly come down (Joel,
+  # 2026-12-14: "action in every part of her body"): sitting's body and tail,
+  # or tailSwish's in the second, so she never shifts and her tail's tip
+  # twitches as she stares; her face turned toward it and down, her near eye
+  # a pixel over and her far eye, nose and mouth two, each a row lower, where
+  # she stared straight out at Joel past the thing she was about to bat.
+  eyeing = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.eyeing;
+  };
+  eyeingSwish = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.eyeingSwish;
+  };
   tailSwish = {
     glyph = nerd "f03e9";
     console = "m";
