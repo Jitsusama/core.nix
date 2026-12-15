@@ -105,11 +105,12 @@ fn minutes_between_two_samples_too_far_apart_make_the_figures_a_floor() {
 
 // A list over an hour old says nothing of now, so the minutes since
 // it are in no figure either: the day's and the month's are a floor
-// from the second the rate is unsaid. Every minute up to that list
-// was counted, and the key, which counts no further than the list,
-// is left out from that second too: its noughts said a day counted
-// whole for as long as the sampler stayed down, the very outage it
-// was written for (round 000529, F26, F21, F12).
+// from the second the rate is unsaid. A span over an hour counts
+// nothing whatever list comes after it, so from that second those
+// minutes are sure, and the key counts them up to now: counting no
+// further than the list, its noughts said a day counted whole for as
+// long as the sampler stayed down, the very outage it was written
+// for (round 000529, F26, F21, F12).
 #[test]
 fn a_list_over_an_hour_old_makes_the_figures_a_floor() {
     let said = |now: f64| {
@@ -121,7 +122,7 @@ fn a_list_over_an_hour_old_makes_the_figures_a_floor() {
     let whole = json!({"today": 0, "month": 0});
     let figure = |said: &str, key: Value| (said.to_owned(), said.to_owned(), key);
     let bare = figure("about $5.25", whole);
-    let floor = figure("about $5.25+", Value::Null);
+    let floor = figure("about $5.25+", json!({"today": 60, "month": 60}));
     assert_eq!(
         [said(150.0), said(150.0 + 1.0 / 60.0)],
         [
@@ -133,25 +134,41 @@ fn a_list_over_an_hour_old_makes_the_figures_a_floor() {
     );
 }
 
-// A list last read before the day began leaves no minute of the day
-// before it: the day's spent nothing that was counted and says no
-// figure, the month's, short of the hours since, is a floor, and the
-// key is left out, where its nought for today said thirteen unsampled
-// hours a day counted whole. The count behind the notes never goes
-// under nought: no note says minutes of a day the list never reached.
+// A list last read the day before, and gone stale, counts today's
+// minutes up to now, every one of them uncounted, where its nought
+// said a day of no sample counted whole: the day's spent nothing that
+// was counted and says no figure, the month's is a floor, and the
+// notes say both up to now, not up to a list a day old.
 #[test]
-fn a_list_last_read_yesterday_says_no_minutes_of_today() {
+fn a_list_last_read_yesterday_counts_today_s_minutes_up_to_now() {
     let rent = said_at(&[-10.0, 40.0, 90.0], 1470.0);
     assert_eq!(
         floors(&rent),
-        ("", "about $5.25+", &Value::Null),
-        "a list last read the day before said how many minutes it left out, a figure \
-         for a day it counted nothing of, or the month whole"
+        ("", "about $5.25+", &json!({"today": 30, "month": 1380})),
+        "a list last read the day before said today's minutes counted, a figure for a \
+         day it counted nothing of, or the month whole"
     );
     assert_eq!(
         uncounted_notes(&rent),
-        Vec::<&str>::new(),
-        "a list last read the day before noted minutes under nought"
+        [
+            "Of today up to now, 30 minutes lay between no two samples and count nothing.",
+            "Of this month up to now, 23 hours lay between no two samples and count nothing."
+        ],
+        "a stale list's minutes weren't noted up to now"
+    );
+}
+
+// A list read ten minutes before the day's turn, and read again ten
+// minutes after, still speaks of now, so the key counts up to it:
+// the day holds no minute before that list, and the count never goes
+// under nought.
+#[test]
+fn a_list_read_before_midnight_says_no_minutes_under_nought() {
+    let rent = said_at(&[1390.0, 1430.0], 1450.0);
+    assert_eq!(
+        floors(&rent),
+        ("", "about $2.33+", &json!({"today": 0, "month": 1390})),
+        "a list read before the day's turn said minutes of today under nought, or over"
     );
 }
 
