@@ -213,8 +213,8 @@ pub type Kept = (u64, Source);
 /// doesn't answer, naming none of its devices, loses nothing. An outage
 /// carries only from a minute in the last `LATELY`, so none carries across
 /// a suspend, but when a source last answered stays true however long net
-/// wasn't looking, so a source not answering takes the later from any earlier
-/// minute, never one ahead of the clock. A minute dated ahead is dropped.
+/// wasn't looking, so one without its own answer takes the later from any
+/// earlier minute, never one ahead of the clock. A minute ahead is dropped.
 pub fn carry_over(sources: &mut [Source], kept: &mut Vec<Kept>, now: u64) {
     kept.retain(|(at, _)| *at <= now);
     for source in sources.iter_mut() {
@@ -229,8 +229,8 @@ pub fn carry_over(sources: &mut [Source], kept: &mut Vec<Kept>, now: u64) {
         {
             source.since = Some(then);
         }
-        let silent = source.state != SourceState::Answering;
-        let earlier = before.read_at.filter(|then| silent && *then <= now);
+        let own = source.state == SourceState::Answering && source.read_at.is_some();
+        let earlier = before.read_at.filter(|then| !own && *then <= now);
         source.read_at = source.read_at.max(earlier);
     }
     kept.retain(|(_, earlier)| sources.iter().all(|source| source.name != earlier.name));
