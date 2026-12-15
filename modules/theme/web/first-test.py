@@ -546,6 +546,24 @@ def test_words_that_wrap_are_measured_by_the_box_they_fill(desk: Page) -> None:
     assert found[0].startswith("the page's widest part is 700 px in a 1440 px window"), found
 
 
+def test_short_lines_broken_by_hand_draw_only_themselves(desk: Page) -> None:
+    """Two rows that reach nowhere near their box's far edge haven't wrapped to fill it."""
+    broken = "<h2>Why</h2><p>One short line of it.<br>And a second.</p>"
+    found = probed(desk, f'<header>{HEAD}</header><main id="main">{broken}</main>')
+    assert len(found) == 1, found
+    assert found[0].startswith("the page's widest part is "), found
+    drawn = int(found[0].split()[5])
+    assert drawn < 300, f"two short lines measured {drawn} px"
+
+
+def test_words_that_wrap_are_measured_inside_their_boxs_padding(desk: Page) -> None:
+    """A column made narrow by its own padding is as narrow as the words it sets."""
+    body = f'<header>{HEAD}</header><main id="main">{WORDS}</main>'
+    found = probed(desk, body, style="main p { padding-inline: 420px; }")
+    assert len(found) == 1, found
+    assert found[0].startswith("the page's widest part is 600 px in a 1440 px window"), found
+
+
 def test_a_window_wider_than_a_desks_asks_no_wider_column(tab: Page) -> None:
     """Past 1440 px a column is still a line of prose wide: half a desk's window, no more."""
     tab.set_viewport_size({"width": 1920, "height": 1080})
