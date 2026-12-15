@@ -458,6 +458,35 @@ or launchd, and [`home.nix`][2] the account's.
   windows of a quest nobody works on, whichever machine's sessions
   might yet take the quest up; `disk-guard keeps` spares a folder
   until then.
+  A quest a carry took a session of to another machine keeps all it
+  left beside `tmp/`, for as long as a mark of the carry stands in
+  its scratch: a file whose name ends .going or .done.json, after
+  the session's name or the quest's, in a machine's folder of its
+  `handover/`. Its `tmp/` goes as a quest's nobody works on does:
+  held as a live quest's, the build roots in it would never go and
+  each survey would read its old entries whole, for as long as a
+  mark stands. A carried session writes its mark before it ends,
+  and a survey reads the marks after the sessions, never before,
+  so no survey finds a quest between the two with neither; a pass
+  asks the marks again of what a survey offered beside `tmp/`,
+  just before it goes. A mark holds whatever its age and through any boot, since
+  only whoever carried the session knows it came back or ended. A
+  link or a folder by a mark's name is none, nor is a mark reached
+  through a link where `handover/` or a machine's folder goes, and
+  what can't be read holds: a folder of handovers or a machine's in
+  it that won't list, and a mark listed that can't be looked at.
+  `src/carried.rs` holds the reading, and repeats the two endings
+  mycelium's carry gives its marks, which no check ties together.
+  Known and left: the handover is shared, so a mark stands on the
+  machine a session went to and on each that shares the quest too,
+  and holds the quest there once no session works it; nothing
+  takes a mark away when its session comes home or ends elsewhere,
+  so a quest once carried is held until its mark goes, and one is
+  never removed by hand, since the share carries a removal to the
+  machine that may yet read it; no line counts what the marks hold
+  or says at a survey that one holds; a quest that is over gives up
+  its whole workspace, marks and all, unless its ledgers share it;
+  and the trees of a carried quest are held by nothing.
   A `store-roots` source names links a tool keeps to hold its builds from
   collection, as a development shell keeps its environment: those under
   its roots that Nix's indirect roots list and its pattern matches go once
@@ -3688,6 +3717,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/holders/spaced.rs`   | how far apart measures are where they keep to no hours   |
 | `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
 | `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
+| `src/carried.rs`          | the quests a carry took a session of, by the marks it left |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |
 | `src/disks.rs`            | how hard each disk is written, and how worn              |
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
