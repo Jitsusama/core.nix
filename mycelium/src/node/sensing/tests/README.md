@@ -10,6 +10,8 @@ reads their helpers (`sensing_node`, `runs_pi`, `presence`, `settled`):
   keeps of its senses and at which fence, and when what it senses wakes
   it: once a while, by no move a lane alone said, and only at an
   address its park answers to.
+- `table_again.rs`: the node's table of senses taken again as its
+  file is rewritten, with no restart.
 - `waits.rs`: the node's waits on what a cell senses. How many asks a
   session, or the person on a cell, may hold at once and what a wait
   past that is told; what answers a wait, and what a wait is never told.

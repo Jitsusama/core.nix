@@ -38,6 +38,14 @@ an area, each a module of that `tests` that shares its helpers:
   soon; and gifts that come faster than looks are read by the one
   look after them, in its round, and by none after that. A quest
   first said a look after its gift is said with who was given it.
+- `laid_before.rs`: files an older build laid as their owner's alone
+  to write. As a link first says their quest each is given to its
+  folder's group where it stands, its time of writing unmoved, and
+  the log says once on how many, and no look after gives again on
+  that link; in a folder its group doesn't work in, and of a file
+  with a second name, a look changes no mode. Where a system
+  refuses the bit that passes a folder's group on, a case that
+  needs it says that it judged nothing.
 - `made_here.rs`: a quest kept on a worker machine that nothing ever
   shared, as the worker's link to the machine that made it looks. It
   reaches that machine whole, said once, once the link heard what

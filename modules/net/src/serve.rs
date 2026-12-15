@@ -51,7 +51,7 @@ use crate::home::act::{self, ASK};
 use crate::home::rows::rows;
 use crate::home::words::Words;
 use crate::homekit::heard::Reading;
-use crate::model::{Network, SourceState};
+use crate::model::{Network, SourceState, Television};
 use crate::sources::homekit::figures;
 
 /// The daemon as its clients know it.
@@ -90,8 +90,8 @@ struct Held {
 pub enum Mend {
     /// A thermostat as it read just after the write, boxed for its size.
     Thermostat(Box<Reading>),
-    /// A TV's power as it was set.
-    Power(&'static str),
+    /// A TV as an act left it: its power set, or an app opened or closed.
+    Television(Television),
 }
 
 impl Held {
@@ -171,11 +171,7 @@ impl Served {
                 device.thermostat = Some(figures(&reading, true));
                 held.set.insert(id.to_owned(), *reading);
             }
-            Mend::Power(power) => {
-                if let Some(television) = device.television.as_mut() {
-                    television.power = Some(power.to_owned());
-                }
-            }
+            Mend::Television(television) => device.television = Some(television),
         }
         if let Some(house) = network {
             self.serve(&mut held, house);

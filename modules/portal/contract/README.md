@@ -109,15 +109,22 @@ then has nothing to bring forward by.
 The keys are the window's once the cell shows, whoever had them, so no key
 he presses next goes to a cell a program chose. Its line says "asked from
 outside" as it opens and "shown from outside" once it shows, and its
-journal says which process asked.
+journal says which process asked. Where the cell comes as the window
+turns from a session that ended, the line says which ended first and
+"shown from outside" after it.
 
 `state` is `shown` where the window shows the cell as it answers, which it
 may have done already, and `opening` where it has begun to and the join
 isn't made. Its record says so before the ask is answered, so a caller
-that lists it next reads what it was just told. A window that still waits
-for that very cell to come to its node says `opening` too, and opens it
-then; its record says that address as `opening` for as long as it waits.
-A window asked for the
+that lists it next reads what it was just told, and its journal says the
+same word of the ask in the field `PORTAL_ASKED_CAME`. A window that still
+waits for that very cell to come to its node says `opening` too, and opens
+it then; its record says that address as `opening` for as long as it
+waits.
+A window asked for a cell it is opening already says `opening` and asks
+its node nothing anew, whoever began that open, and the open stays whose
+it was: a cell his own key began to open comes as his, with no word of an
+ask on its line. A window asked for the
 cell it shows while it opens another that an ask began leaves that one
 unopened: of two asks, the cell asked for last is the one shown. An open
 no ask began goes on, his own key's and the window's turn from a session

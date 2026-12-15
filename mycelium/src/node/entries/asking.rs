@@ -145,21 +145,19 @@ impl<S: Store> Shared<S> {
 /// socket, as an ask for entries is answered at the node's own
 /// ([`say_on`]): the refusal `asking` holds where no session was
 /// proved to ask there, and else what [`Shared::entries_of`] says
-/// the session it holds. `begun` is called once, before anything
-/// is answered, where the ask is begun, and never of one refused.
+/// the session it holds. `ended` is called once, before anything
+/// is answered, and told whether the ask is begun or refused.
 pub(in crate::node) async fn hand_on_as<S: Store>(
     shared: &Shared<S>,
     asking: Result<String, String>,
     asked: Entries,
     (lines, writing): (Asking, OwnedWriteHalf),
-    begun: impl FnOnce(),
+    ended: impl FnOnce(bool),
 ) {
     let said = match asking {
         Ok(session) => shared.entries_of(session, asked).await,
         Err(why) => Err(why),
     };
-    if said.is_ok() {
-        begun();
-    }
+    ended(said.is_ok());
     say_on(said, lines, writing).await;
 }

@@ -338,7 +338,7 @@ fn a_record_that_waits_at_the_most_one_takes_rests_no_longer_once_its_wait_is_st
         assert_eq!(full.to_string().len(), RECORD_TAKES, "the most one takes");
         records.push(full);
     });
-    assert_eq!(again.stand(&BTreeMap::new(), 61_000), None, "two wait");
+    assert_eq!(again.stand(&BTreeMap::new(), 61_000), [""; 0], "two wait");
     let rests = resting(&dir, &again);
     let wants: Vec<&str> = rests
         .iter()
@@ -351,7 +351,7 @@ fn a_record_that_waits_at_the_most_one_takes_rests_no_longer_once_its_wait_is_st
          passed over as the rest is written, and the one after it rests"
     );
     let line = again.stand(&BTreeMap::new(), 61_000 + RESTED_FOR);
-    let line = line.expect("said once none waits");
+    let line = line.first().expect("said once none waits");
     let went = "started: 2, of them taken up as rested 0, newly taken 0, let go untaken 2, \
                 not ones a node rests 0";
     assert!(
@@ -370,9 +370,9 @@ fn how_the_records_that_rested_went_is_said_once_with_those_no_node_rests() {
         records.push(padded("long", 70_000));
     });
     let said = one(&[&sense()]);
-    assert_eq!(again.stand(&said, 61_000), None, "one waits yet");
+    assert_eq!(again.stand(&said, 61_000), [""; 0], "one waits yet");
     let line = again.stand(&said, 61_000 + RESTED_FOR);
-    let line = line.expect("said once none waits");
+    let line = line.first().expect("said once none waits");
     let went = "started: 4, of them taken up as rested 1, newly taken 0, let go untaken 1, \
                 not ones a node rests 2";
     assert!(
@@ -382,7 +382,7 @@ fn how_the_records_that_rested_went_is_said_once_with_those_no_node_rests() {
     );
     assert_eq!(
         again.stand(&said, 62_000 + RESTED_FOR),
-        None,
+        [""; 0],
         "and it is said no more"
     );
 }

@@ -83,8 +83,7 @@ pub(super) enum Unasked {
     /// being typed, which a later look finds done.
     Held,
     /// The pause folder's lock couldn't be opened or asked for, and
-    /// why: nothing was sent, and no other machine fares better this
-    /// look.
+    /// why: nothing was sent.
     Shut(String),
     /// The machine couldn't be noted as asked, so nothing was sent,
     /// and why.

@@ -4,14 +4,18 @@
 //! ([`placement::CORDONED`]) among the taints it declares of itself,
 //! whatever that mark's effect and whatever else marks the machine:
 //! its sessions are to leave, so that it can stop. Each look of such
-//! a machine says where a carry would take each session it is handed,
-//! or why that session stays, and what it says is kept whole in a file
-//! of its own ([`kept`]), in the place of what the look before said.
+//! a machine says where a carry would take each session its node
+//! lists there, or why that session stays, and what it says is kept
+//! whole in a file of its own ([`kept`]), in the place of what the
+//! look before said.
 //! The look carries none by it: who asks each carry, in what order
-//! and how fast is for the program that reads the file. A look is
-//! handed the sessions that run and those parked this boot, as a
-//! carry judges a park, so it names no other, and a look that names
-//! none doesn't say the machine holds none.
+//! and how fast is for the program that reads the file. A look
+//! chooses only among the sessions that run and those parked this
+//! boot, as a carry judges a park ([`apart`]); any other its node
+//! lists there is named as one that stays, since no carry takes it.
+//! So a look that names none says its node lists no session there,
+//! and nothing of a log a session the node no longer lists left on
+//! the machine.
 //!
 //! Where a machine eases itself, a session stays that the person
 //! wrote in or may be watching, or that orchestrates. None of that
@@ -54,14 +58,24 @@ const KEY: &str = "empties";
 /// what its latest look said of emptying.
 const SAID_IN: &str = "emptying.json";
 
+/// `cells` as a look takes them: those it chooses among, which run or
+/// are parked this boot, and apart from them the rest, which no carry
+/// takes, since no holder starts one again.
+pub(in crate::carry) fn apart(cells: Vec<Cell>) -> (Vec<Cell>, Vec<Cell>) {
+    let waits =
+        |cell: &Cell| cell.asleep || matches!(cell.session.state, State::Idle | State::Busy);
+    cells.into_iter().partition(waits)
+}
+
 /// A look's line as it begins: when it looked, `now`, and that it says
 /// what it would do; and, where `here` is told to empty, what it says
-/// of each of its `cells` under `empties`, in the order of their
-/// addresses, a carry going as `history` has it ([`unpaced`]). With
-/// it, whether `here` is told to empty.
+/// of each of its `cells`, those set apart ([`apart`]) among them,
+/// under `empties`, in the order of their addresses, a carry going as
+/// `history` has it ([`unpaced`]). With it, whether `here` is told to
+/// empty.
 pub(in crate::carry) fn begun(
     here: &Here,
-    cells: &[Cell],
+    cells: (&[Cell], &[Cell]),
     reading: &Reading,
     history: &History,
     now: Timestamp,
@@ -155,18 +169,18 @@ fn told_to_empty(here: &Here) -> bool {
         .any(|taint| taint.key == placement::CORDONED)
 }
 
-/// What `here` says of each of its `cells`, by `reading`, a carry
-/// going as `unpaced` has it.
+/// What `here` says of each of its `cells`, those a look chooses
+/// among and the rest, by `reading`, a carry going as `unpaced` has it.
 fn said(
     here: &Here,
-    cells: &[Cell],
+    (cells, rest): (&[Cell], &[Cell]),
     reading: &Reading,
     unpaced: &History,
     now: Timestamp,
 ) -> Value {
     let aside = starts_nowhere(here);
     let takers = takers(here, reading, aside.is_none());
-    let mut cells: Vec<&Cell> = cells.iter().collect();
+    let mut cells: Vec<&Cell> = cells.iter().chain(rest).collect();
     cells.sort_by_key(|cell| (&cell.session.address, &cell.session.id));
     cells
         .into_iter()

@@ -5,12 +5,16 @@
 //! window's once it shows, whoever had them, so nothing he types
 //! next goes to a cell he didn't give them to. The line says the
 //! cell was asked for from outside, and the journal which process
-//! asked, since no key of his in this window did: so the session
+//! asked and whether the cell was shown by then or still opening,
+//! since no key of his in this window did: so the session
 //! of a look that cell points him at isn't told he saw it, as it
 //! is where a key of his goes there.
 //!
 //! What its caller is told is what the window did. A cell it
 //! can't ask its node for is refused, not said to be opening. One
+//! it is opening already is said to be and nothing more: its node
+//! is asked nothing anew and the open stays whose it was, so a
+//! cell his own key began to open comes as his. One
 //! asked for that it shows already is the cell asked for last, so
 //! an open another ask from outside began is called off and the
 //! answer that comes to that one opens nothing; an open his own
@@ -74,7 +78,8 @@ impl<Out: Write> Window<Out> {
                 self.journal.unanswered(address, by, &late.words);
             }
             Err(refused) => self.journal.outside(address, by, Some(&refused.words)),
-            Ok(_) => self.journal.outside(address, by, None),
+            Ok(door::Came::Shown) => self.journal.outside(address, by, None),
+            Ok(door::Came::Opening) => self.journal.opening(address, by),
         }
         self.serves();
         // A caller that has given up is told nothing.
@@ -85,8 +90,9 @@ impl<Out: Write> Window<Out> {
     /// window's, as a command that names it does; the cell shown
     /// already is left as it is, a list over it put away and a cell
     /// that an ask from outside began to open in its place called
-    /// off. It says which of the two came of it, or that its node
-    /// can be asked for nothing.
+    /// off, and one that is opening already goes on as it was. It
+    /// says which of the two came of it, or that its node can be
+    /// asked for nothing.
     fn shows_as_asked(&mut self, cell: Cell) -> Result<door::Came, door::Refusal> {
         if cell.address == self.cell.address {
             // One his key began is his, and while the session shown
@@ -105,6 +111,11 @@ impl<Out: Write> Window<Out> {
             }
             return Ok(door::Came::Shown);
         }
+        if self.opening.as_deref() == Some(cell.address.as_str()) {
+            // Whoever began it, his key, an ask or the window's own
+            // turn: asked of its node again it would be the ask's.
+            return Ok(door::Came::Opening);
+        }
         let address = cell.address.clone();
         let opening = format!("opening {}", cut(&cell.name, NAMED));
         self.ask_to_open(cell, By::Outside);
@@ -122,16 +133,21 @@ impl<Out: Write> Window<Out> {
 
     /// Says of the cell just shown that it was shown from outside,
     /// where that is how it came and the line says nothing else of
-    /// it, as what its session asks of him. What he was typing as
-    /// it came was meant for the cell before it, so it is nobody's
-    /// to its end, as at a cell a window opened on unnamed.
-    pub(in crate::window) fn says_it_came_from_outside(&mut self) {
+    /// it, as what its session asks of him. Where it came as the
+    /// window `turned` from a session that ended, the line says
+    /// which ended and this after it: the cell is none the window
+    /// was turning to. What he was typing as it came was meant for
+    /// the cell before it, so it is nobody's to its end, as at a
+    /// cell a window opened on unnamed.
+    pub(in crate::window) fn says_it_came_from_outside(&mut self, turned: bool) {
         if self.by != By::Outside {
             return;
         }
         self.modes.opened_unnamed(Instant::now());
-        if self.modes.note.is_none() {
-            self.modes.note = Some(vec![SHOWN.to_owned()]);
+        match &mut self.modes.note {
+            Some(ended) if turned => ended.push(SHOWN.to_owned()),
+            Some(_) => {}
+            None => self.modes.note = Some(vec![SHOWN.to_owned()]),
         }
     }
 }

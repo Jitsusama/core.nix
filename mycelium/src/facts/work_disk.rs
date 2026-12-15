@@ -1,0 +1,101 @@
+//! The disk a machine's node shares with another account, where it
+//! is another than its home's: how it is measured, how the size of a
+//! disk and what is free of it are read, and how such a disk another
+//! machine's node said is read.
+
+use std::fs::File;
+use std::os::unix::fs::MetadataExt;
+use std::path::Path;
+
+use rustix::fs::{Mode, OFlags, StatVfs};
+use serde::Serialize;
+
+/// The disk of the data home a machine's node looks in for a queue's
+/// record another account keeps ([`super::Sources::found_queue`]),
+/// said only where the system numbers it another disk than the one
+/// its account's home is on. A worker machine's node and its worker
+/// share that data home, so there it is the disk the worker writes
+/// on; nothing here reads where a session works, so a machine whose
+/// sessions work on a third disk says nothing of that one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct WorkDisk {
+    /// Its size, in bytes.
+    pub size: u64,
+    /// How much of it the node's account may still write, in bytes.
+    pub free: u64,
+}
+
+impl WorkDisk {
+    /// A disk of `size` bytes with `free` of them to write, or none
+    /// where that is no disk to fill: one of no size, as a system
+    /// says of what holds no file, and one with more free than it
+    /// holds.
+    fn whole((size, free): (u64, u64)) -> Option<Self> {
+        (size > 0 && free <= size).then_some(Self { size, free })
+    }
+
+    /// The disk of the data home `record` is looked for in, where it
+    /// is another than `home`'s: none where no record is looked for,
+    /// where one disk holds both, and where either can't be read.
+    ///
+    /// `record` lies in a folder of that data home, which the other
+    /// account makes and may put a link in place of, so it is the
+    /// data home that is read, wherever a link at its own name leads,
+    /// and nothing above it: where it doesn't stand, as while a disk
+    /// mounted above it isn't mounted, none is said, never the disk
+    /// beneath. It is opened once, only as a folder, so a pipe laid
+    /// at its name holds nobody, and both what numbers its disk and
+    /// that disk's size are read of what was opened.
+    pub(super) fn read(home: &Path, record: Option<&Path>) -> Option<Self> {
+        let homes = home.metadata().ok()?.dev();
+        let shared = record?.parent()?.parent()?;
+        let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+        let shared = File::from(rustix::fs::open(shared, flags, Mode::empty()).ok()?);
+        let apart = shared.metadata().ok()?.dev() != homes;
+        Self::whole(apart.then(|| counted(rustix::fs::fstatvfs(&shared)))??)
+    }
+}
+
+/// The size of the disk holding `folder` and how much of it is free to
+/// the account that asks, which leaves out what only root may write.
+pub(super) fn of(folder: &Path) -> Option<(u64, u64)> {
+    counted(rustix::fs::statvfs(folder))
+}
+
+/// The size and the free space, in bytes, that a system's answer of
+/// a disk counts in blocks.
+fn counted(disk: rustix::io::Result<StatVfs>) -> Option<(u64, u64)> {
+    let disk = disk.ok()?;
+    Some((
+        disk.f_blocks.checked_mul(disk.f_frsize)?,
+        disk.f_bavail.checked_mul(disk.f_frsize)?,
+    ))
+}
+
+/// A machine's work disk as its record says it, which is as the disk
+/// says itself: both counts under one key, left out by the record
+/// where there is none.
+pub(super) fn serialize<S: serde::Serializer>(
+    disk: &impl Serialize,
+    to: S,
+) -> Result<S::Ok, S::Error> {
+    disk.serialize(to)
+}
+
+/// What another node said of a machine's work disk, or none where it
+/// says no size and no free space as counts, or says them of no disk
+/// to fill ([`WorkDisk::whole`]): so a newer node's word costs its
+/// record only this, never the whole machine, and the log is told
+/// ([`super::known_here::unknown`]). A word that can't be read at
+/// all is none said too, where [`crate::heard::word`] reads it apart.
+pub(super) fn deserialize<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<WorkDisk>, D::Error> {
+    let said = crate::heard::word(said)?;
+    let count = |key: &str| said.get(key).and_then(serde_json::Value::as_u64);
+    let disk = count("size").zip(count("free")).and_then(WorkDisk::whole);
+    if disk.is_none() {
+        super::known_here::unknown("a machine's work disk", &said, "reads as none said");
+    }
+    Ok(disk)
+}

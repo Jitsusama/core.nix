@@ -17,6 +17,15 @@ impl Journal {
         self.asked(Some(address), by, came);
     }
 
+    /// Says that the cell at `address` was asked for at the door by
+    /// the process `by` and isn't shown yet: its window has begun
+    /// to open it, for this ask or before it, as its socket tells
+    /// the caller.
+    pub fn opening(&self, address: &str, by: Option<u32>) {
+        let why = "its window has begun to open it";
+        self.asked(Some(address), by, ("opening", Some(why)));
+    }
+
     /// Says that the process `by` asked for a show that named no
     /// cell as a cell is named, and `why` it was refused. What it
     /// said in a cell's place is not said, and the field a program
@@ -92,6 +101,14 @@ mod tests {
         for field in [by.as_str(), "PORTAL_ASKED_CAME=refused\n"] {
             assert!(entry.contains(field), "{field:?} unsaid: {entry}");
         }
+        // One it began to open isn't shown yet, and is said so.
+        journal.opening("MIRROR", None);
+        let entry = next(&heard).expect("an entry for a cell opening");
+        let opening = "MESSAGE=asked from outside by a process the door didn't name to show \
+            MIRROR: opening, its window has begun to open it\n";
+        assert!(entry.starts_with(opening), "what it says: {entry}");
+        let came = "PORTAL_ASKED_CAME=opening\n";
+        assert!(entry.contains(came), "{came:?} unsaid: {entry}");
         // One heard too late refused nothing: its caller was told
         // the window didn't answer, and the journal says the same.
         journal.unanswered("MIRROR", None, "its window heard too late to answer");

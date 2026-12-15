@@ -191,16 +191,6 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 				"soak-real: usage: --real needs the key its requests carry,",
 			1,
 		],
-		// The shell's key is none to move, so what mends it is said,
-		// and the shell's own refusal after.
-		[
-			"the shell's one key, under a name not passed, is no plain one",
-			true,
-			{ PI_PROXY_API_KEY: "", PI_PROXY_AUTH_HEADER: "Bearer the key" },
-			(): string =>
-				"never to a file. Asked of every variable this shell holds it is refused as well, and otherwise, so the key this shell holds is none to move: a usable key under a name passed mends it. The shell's own refusal: usage: --real holds a key, in the first of",
-			2,
-		],
 	])(
 		"says nothing of moving a key, asked as a service would be, where %s",
 		(_where, named, env, refusal, refusals) => {
@@ -217,6 +207,34 @@ describe("what a real-model slice asks of its machine before it waits", () => {
 			expect(status).toBe(2);
 		},
 	);
+
+	// The shell's own refusal ends on a mend of its own, release the
+	// key alone where it lies, which leaves the names passed with
+	// none: so the mend that passes is said after it, where a reader
+	// ends, with the scope the first refusal gives its own. The
+	// shell's reader stops at the first key it finds, so the words
+	// say nothing of what the shell holds.
+	it("says the mend that passes last, where the shell's first key, under a name not passed, is no plain one", () => {
+		naming(BASE);
+
+		const { status, said } = run([...GATE_COMMAND, PASSED], {
+			PI_PROXY_API_KEY: "",
+			PI_PROXY_AUTH_HEADER: "Bearer the key",
+		});
+
+		expect(said).toContain(
+			"never to a file. Asked of every variable this shell holds it is refused as well, and otherwise. The shell's own refusal: usage: --real holds a key, in the first of",
+		);
+		expect(
+			said.endsWith(
+				" Mending the shell's refusal where it lies leaves the names passed with no key still: put a usable key under a name passed that the key is read from, for this command alone, as tests/host/soak/README.md shows, then run again.\n",
+			),
+			`the mend that passes is the last thing said, and it said: ${said}`,
+		).toBe(true);
+		expect(said).not.toContain("This was asked of");
+		expect(said.split("usage: "), "each refusal is said once").toHaveLength(3);
+		expect(status).toBe(2);
+	});
 
 	// A space for a comma is the likely slip: the names after it would
 	// go unasked, and the refusal would send the reader after a key
