@@ -8,7 +8,8 @@
 //! too many in a while. So a line of one kind is
 //! said once a minute at most, and the next of that kind says how
 //! many like it went unsaid meanwhile. Kinds are paced apart, so
-//! a flood of one never holds back the first of another.
+//! a flood of one never holds back the first of another. A window
+//! that ends says how many of every kind it never came to say.
 
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -65,6 +66,13 @@ impl Pace {
         }
         told.at = Some(now);
         Some(std::mem::take(&mut told.unsaid))
+    }
+
+    /// How many lines of every kind went unsaid since the last said
+    /// of each: what a window that ends would never come to say.
+    pub(super) fn unsaid(&self) -> u64 {
+        let told = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        told.iter().map(|told| told.unsaid).sum()
     }
 }
 
