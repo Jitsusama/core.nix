@@ -3498,7 +3498,16 @@ The lines are:
     of them is refused at once as `HERE answers 8 asks to follow a
     session's entries over one link at once, the most: ask without
     following, and follow again once one has ended`. An end from
-    before those turns counts a follow among its two. It tells its
+    before those turns counts a follow among its two. Asks that
+    name an `asker` are asks by sessions, and take turns of their
+    own, two and eight over one link, so an agent's asks and the
+    person's take none of each other's: the next is refused as
+    `HERE answers 2 asks by sessions for a session's entries over
+    one link at once, the most: ask again once one has ended`, or
+    as `HERE answers 8 asks by sessions to follow a session's
+    entries over one link at once, the most: ask without following,
+    and follow again once one has ended`. An end built before these
+    turns counts a session's asks among the machine's. It tells its
     asks apart by `ask` alone and refuses none for its number: one
     said again while that number is answered is weighed as a new
     ask, and what the first had yet to send may come under the

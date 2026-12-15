@@ -1,5 +1,5 @@
 # daemon-client, built from this directory's crate, a library with no
-# program; its own test runs as it builds, and the daemons' tests that
+# program; its own tests run as it builds, and the daemons' tests that
 # name it run it too.
 { lib, rustPlatform }:
 rustPlatform.buildRustPackage {
@@ -11,6 +11,7 @@ rustPlatform.buildRustPackage {
       ./Cargo.toml
       ./Cargo.lock
       ./src
+      ./tests
     ];
   };
   cargoLock.lockFile = ./Cargo.lock;

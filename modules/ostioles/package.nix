@@ -6,7 +6,8 @@
 # the terminal kit (../terminal-kit), so the source is cut from the modules
 # folder holding them all, and built from this one. Its tests ask it the
 # examples the page of what an ostiole answers keeps
-# (../portal/contract/asks.jsonl), so that file is cut in with them.
+# (../portal/contract/asks.jsonl), so that file is cut in with them. Who
+# asked a show is read by the crate an ostiole window shares (../who-asked).
 {
   lib,
   rustPlatform,
@@ -21,7 +22,9 @@ rustPlatform.buildRustPackage rec {
       ./Cargo.toml
       ./Cargo.lock
       ./src
-      ./tests
+      # Its own tests alone: what else the folder holds drives the built
+      # daemon for another check, and builds nothing here.
+      (lib.fileset.fileFilter (file: file.hasExt "rs") ./tests)
       ../daemon-client/Cargo.toml
       ../daemon-client/src
       ../daemon-serve/Cargo.toml
@@ -31,6 +34,8 @@ rustPlatform.buildRustPackage rec {
       ../terminal-kit/src
       ../test-pace/Cargo.toml
       ../test-pace/src
+      ../who-asked/Cargo.toml
+      ../who-asked/src
     ];
   };
   sourceRoot = "${src.name}/ostioles";

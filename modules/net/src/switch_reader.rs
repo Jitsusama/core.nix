@@ -6,8 +6,9 @@
 //! plain HTTP, so each one puts the password on the home network in the
 //! clear. Another network may hold the switch's address too, so it signs
 //! in only to the hardware address the switch first served its status from.
-//! It writes only what the pages show, as a report (sources/switch.rs),
-//! for net's daemon to read; never the password or the sign-in.
+//! It writes what the pages show, as a report (sources/switch.rs), for
+//! net's daemon to read, and while they don't answer the hardware address
+//! kept and the address read; never the password or the sign-in.
 
 use std::fs;
 use std::io::{self, Read, Write};
@@ -408,12 +409,7 @@ pub fn run(address: &str) -> Result<(), String> {
         for said in spelled.after(&mut said) {
             eprintln!("{said}");
         }
-        // So net can say where eero lists the kept box when the switch has
-        // taken another address than the one read here.
-        if let Kept::Is(known) = &keeping.known {
-            said.hardware = Some(known.clone());
-        }
-        said.address = address.split(':').next().map(str::to_owned);
+        spell::located(&mut said, keeping.known.as_deref(), address);
         // Each change of state goes to the journal, so a spell that has
         // passed can still be told apart by its reason. The reason never
         // holds the password: `kind` keeps only the failure's kind.
@@ -501,6 +497,7 @@ fn round(
         status,
         answered_at: None,
         since: None,
+        silent_for: None,
         hardware: None,
         address: None,
     };

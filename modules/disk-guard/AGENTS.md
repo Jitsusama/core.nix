@@ -2591,16 +2591,47 @@ or launchd, and [`home.nix`][2] the account's.
   status. A beat or a step whose measure reads says it measured at
   once, a beat with the fill and forecasts a failed beat set aside,
   unless the disk answers with another size or the failure is older
-  than the two hours a fill is taken over; a step that began before
-  a beat's failure, as one whose pass ends does, keeps the beat's
-  word. Its `since` is the first failure, a beat's or a step's, after
-  the last step's measure that read and its `why` the last failure's;
-  the room said is from before then, or as a pass asked for since
-  left it. A step judges a beat's word by when the step began, since
-  no row says when its room was read: a step that fails again after
-  a beat read says its own first failure and its own room, and a
-  pass's last measure gives way to a beat that failed during the
-  pass, each until the next beat or step measures. The guard says the failure as a warning
+  than the two hours a fill is taken over. A step's write and the
+  beats' are weighed by the order of the guard's measures, each
+  numbered as it ends, whether a step, a beat or a pass made it,
+  and the newer word stands: a beat's failure after the measure
+  that read the step's room is kept, as at a step whose pass ends
+  hours after it measured, while a pass's own last measure, read
+  after that failure, stands as measured; a step's failure gives
+  way to a beat that read after it. Its `since` is the first
+  failure, a beat's or a step's, after the last measure of either
+  that read, and its `why` the last failure's; the room said is the
+  one read last, whoever read it. A row that takes a beat's read
+  over its own failure takes how the beat said the disk fills, and
+  one that measured keeps its own. Where a step's read came in the
+  midst of the beats' outage, the beats hold only the last failure
+  of the next, so its `since` is that one, late by as long as the
+  beats went on failing after the read. A measure a pass makes of
+  its own disk moves the room said and ends no outage a step found,
+  which the next step's or beat's measure does; a pass's measure
+  that fails is no word of its own, and the disk is said unmeasured
+  only once a beat or a step fails. A beat that finds the status in
+  other hands, a step writing it or another beat measuring, gives
+  way and writes nothing, the next coming ten or thirty seconds on.
+  A step gives way to none: behind a heartbeat held by a disk that
+  won't answer, a pass clears on, its own beats giving way and
+  stamping nothing, and its step waits for the status as the pass
+  ends, before the journal has its line, until that measure
+  returns.
+  A measure is numbered once it returns, under no lock the other
+  thread shares, so two that end within an instant of each other
+  may be numbered backwards, which the next measure mends. The
+  numbers are kept in no file and no clock orders two words, so a
+  clock set back misorders nothing; the two hours a fill is taken
+  over are still counted on the clock, so one set back says a fill
+  set aside again after an outage of any length, and one set
+  forward drops it at once; and the journal dates a step's outage by
+  the steps alone, so its line may say an earlier beginning than
+  the status does, or a later one, and of an outage only the beats
+  saw it says nothing. The desktop is told from the step's own
+  word, before the beats' is heeded, so a notice the status file
+  holds for a band a beat read reaches no desktop while the step
+  can't measure. The guard says the failure as a warning
   as it begins and a day on, and plainly once the disk has measured
   on for a minute; a disk no step
   ever measured is told by that line alone. A disk stays watched, with all that is held of it,
@@ -3407,6 +3438,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |
+| `src/daemon/status/weighed.rs` | its cases of a step's word of a disk weighed with the beats' |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |

@@ -267,7 +267,7 @@ pub fn ending(dir: &Path, id: &str) -> PathBuf {
 /// The file the node writes for the hold `id` in `dir` once it holds,
 /// naming the fence it started it in ([`say_fenced`]): the node's own
 /// word for it, where no session's account may write `dir`, as on a
-/// room, whose sessions run as an account of their own.
+/// worker, whose sessions run as an account of their own.
 #[must_use]
 pub fn fenced(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("{id}.fenced"))

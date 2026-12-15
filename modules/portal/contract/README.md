@@ -27,9 +27,9 @@ line off this list.
 - Served today: the one address, `ostioles`: its records, its watch and
   its health, and `show`, which it passes on to a window.
 - Served: a window's own socket and its record.
-- Served: `show` there, for any program of the account that asks.
-- Not served yet: a window reading who asked. No `show` at a window's
-  socket is refused `not-the-persons` today, as none is at its line door.
+- Served: `show` there, refused `not-the-persons` to a session's own
+  ask: the window reads who asked (Who May Ask, which says what that
+  keeps out and what it doesn't).
 
 ## A Window's Socket
 
@@ -42,8 +42,10 @@ is made, and the socket goes as the window ends by itself.
 A window begun before the update that brought the socket keeps only its
 line door until it begins again. The one address then says `no-window`
 of a window plainly open: a caller that reads one at `portal/open/PID`
-and is told none asks its door, as before. How many such windows an
-update leaves is not measured.
+and is told none asks its door, as before. A window begun before the
+update that brought the refusal of a session's `show` still takes such a
+show until it begins again. How many such windows an update leaves is
+not measured.
 
 `hello` answers the domain `ostiole-window`. The domain holds one kind,
 `window`, and a window holds one record of it, its own:
@@ -128,8 +130,15 @@ process carries `PI_BASH_CALL`, `SUBAGENT_SUPERVISOR` or
 `SUBAGENT_RUN_ID`, where what it carries can't be read, and where a
 process it descends from carries one, for as far up as they are his
 account's and can be read. A show that comes by the one address is judged
-there and nowhere else: the window then sees the daemon ask, which
-carries none.
+there, and then by the window, which reads the daemon as it reads any
+asker: the daemon carries none of these as the login starts it. One a
+session's command started carries one, and every show it passes on is
+then refused at the window, in words that speak of where the daemon was
+started. A caller waits for its answer: one that says its show and ends
+at once is shown where the window read who asked in time, and refused
+`not-the-persons` where it did not. A window on a Mac reads no asker,
+and refuses every `show` at its socket `not-the-persons`, his own press
+and the daemon's ask among them.
 Nothing proves a caller that carries none is his launcher. The marks keep
 out a session's own ask and no more: a program of his account that
 descends from no session can still move which cell a window shows, which

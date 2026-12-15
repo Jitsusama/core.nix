@@ -19,7 +19,7 @@ const LOOKS: u64 = 40;
 #[test]
 fn each_whole_line_written_is_an_entry_of_its_own_however_the_writes_cut_it() {
     let (heard, journal, folder) = listening("lines");
-    let mut lines = HungUp::to(journal);
+    let mut lines = HungUp::to(journal.into());
     // The library writes a line and its end apart, and a line may
     // come in parts: each is said once its end is there.
     lines.write_all(b"one\ntw").expect("it takes a part");

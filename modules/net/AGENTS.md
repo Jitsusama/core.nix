@@ -36,8 +36,8 @@ thermostat are net's alone, and `eero` keeps only what's eero's.
   carries each over from the last minute that named it. One still not
   answering in the same way keeps when that began, if that minute was in
   the last five, so no outage carries across a suspend longer than that;
-  eero's says when its own state began, from eero's record, so it keeps
-  that. One that
+  eero's says when its own state began, from eero's record, and the
+  switch's from its reader's, so each keeps that. One that
   didn't answer keeps when it last did, however long ago, since that
   stays true while net isn't looking. So a minute eero doesn't answer,
   naming none of its devices, loses nothing. A daemon starting carries
@@ -74,9 +74,11 @@ thermostat are net's alone, and `eero` keeps only what's eero's.
   lost 100 or more it couldn't repair and ten times any other's, unless
   the day shows it lost none lately, or a
   device using 80% or more of the internet's speed one way, which fills
-  it for every other. A switch unreachable an hour or more with the
-  modem answering is one too, `unanswered`, its device `switch`, saying
-  how long and that turning it off and on at its plug mends it. They're
+  it for every other. A switch whose reader says it heard its pages
+  unanswered for an hour, with the modem answering, is one too,
+  `unanswered`, its device `switch`, saying how long and that turning it
+  off and on at its plug mends it, or where eero lists its hardware
+  address instead (The Switch's Reader). They're
   listed worst first, by how far each kind reaches: the channel's
   losses, a device filling the line, a silent switch, a slow cable, a
   busy radio, a weak link, then the internet.
@@ -736,32 +738,43 @@ the switch reads, and why, goes to the service's journal. It writes
 `$RUNTIME_DIRECTORY/report.json` with only what the pages show: the
 password, the sign-in and ureq's own error words never go in it.
 With no credential the report says signed out, and nothing else changes.
-The report says when the switch last served its status, `answered_at`,
-and where it isn't answering, the first round of that state, `since`,
-both kept in `$STATE_DIRECTORY/spell.json` (`src/switch_reader_spell.rs`)
-so a restart or a boot goes on with the silence it's in. The file is
-written as a silence begins, changes kind or ends, and once an hour while
-the switch answers, so a restart says its last answer within the hour.
+The report says when the switch last served its status, `answered_at`;
+where it isn't answering, the first round of that state, `since`; and
+how long of that the reader heard its pages unanswered, `silent_for`,
+all kept in `$STATE_DIRECTORY/spell.json` (`src/switch_reader_spell.rs`)
+so a restart goes on with the silence it's in. A silence begins anew on
+a change of state. Its count adds the time between two rounds whose
+pages didn't answer, when they're no more than five minutes apart by the
+wall clock; more, as a suspend, a boot or a long stop leave, pauses it,
+so its hour is of rounds the reader made, not time it slept through, and
+a laptop that sleeps between sittings goes on with it. A round with a
+stranger at the address neither adds nor ends it, unless the stranger
+has stood five minutes. The file is written as a silence begins, changes
+kind or ends, each quarter hour of the count, at a restart's first
+round, and once an hour while the switch answers: a restart loses at
+most a quarter hour of the count, and says its last answer within the
+hour. A file from a reader before the count begins it anew once.
 A change is journalled once, so a silence that stays goes unsaid after
 its first round, as it did from 9 to 15 Dec while the switch's pages
-were stopped and it went on switching. So once its pages haven't
-answered for an hour the journal says, once a silence, how long and when
-it last answered, and that turning it off and on at its plug mends that;
+were stopped and it went on switching. So once it has heard its pages
+unanswered for an hour the journal says, once a silence, how long and
+when it last answered, and that turning it off and on at its plug mends
+that;
 signed out, which wants a password, or with a stranger at its address,
 it says nothing more. net's daemon takes `since` and `answered_at` as the
 switch source's `since` and `read_at`, keeping its own later last answer.
 Where a report it takes, written in the last five minutes by the wall
-clock, says the pages haven't answered for the same hour, with the modem
+clock, says it heard the pages unanswered the same hour, with the modem
 answering, so at home, it names the switch worth a look
 (`switch::unanswered`). No report, one stopped or one left from a lid
 shut away names nothing, since no hands at the switch mend those: the
-source's reason says them. The report also gives the hardware address
-kept and the address read, `hardware` and `address`, so where eero lists
-the kept box at another address, the concern says where rather than the
-plug: setting the machine's `jitsusama.net.switch.address` to it, once
-the box there is seen to be the switch, is what reaches it, since anyone
-may take a lease by its hardware address. The hour counts from the
-reader's first silent round, which may have been away.
+source's reason says them. A report whose pages didn't answer also gives
+the hardware address kept and the address read, `hardware` and
+`address`, so where eero lists the kept box at another address, the
+concern says where rather than the plug, and that any box may claim it:
+setting the machine's `jitsusama.net.switch.address` to it, once the box
+there is seen to be the switch, is what reaches it. The hour may still
+count rounds made awake away, as a laptop carried home open makes them.
 
 ## The Views
 

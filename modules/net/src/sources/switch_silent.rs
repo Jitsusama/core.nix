@@ -37,6 +37,8 @@ pub fn quiet(report: &Report) -> bool {
 /// another, and only the reader's address set anew reaches it. A reader
 /// older than `hardware` and `address`, a box eero lists at the reader's
 /// address too, or one it lists at no IPv4 address, says nothing of it.
+/// Any box may take a lease by that hardware address, so the words say so,
+/// and the reader is set there only once the box is seen to be the switch.
 fn moved(report: &Report, devices: &[Device]) -> Option<String> {
     let (kept, address) = (report.hardware.as_deref()?, report.address.as_deref()?);
     let listed = devices
@@ -44,13 +46,16 @@ fn moved(report: &Report, devices: &[Device]) -> Option<String> {
         .find(|device| device.macs.iter().any(|mac| mac.eq_ignore_ascii_case(kept)))?;
     let there = (listed.addresses.iter()).find(|at| at.parse::<Ipv4Addr>().is_ok())?;
     (!listed.addresses.iter().any(|at| at == address)).then(|| {
-        format!("eero lists it at {there}, not at {address}, the one its reader is set to read")
+        format!(
+            "eero lists its hardware address at {there}, not at {address}, the one its reader \
+             is set to read, though any box may claim it"
+        )
     })
 }
 
 /// What net says of the switch where its reader's `report`, one net's
-/// daemon took and written within `FRESH` of `now`, says its pages haven't
-/// answered for `SILENT_FOR` or more, `home` with the modem answering:
+/// daemon took and written within `FRESH` of `now`, says it heard its pages
+/// unanswered for `SILENT_FOR` or more, `home` with the modem answering:
 /// away, every switch at home is silent and nothing is wrong. No report,
 /// or one net couldn't read or that stopped being written, says nothing
 /// here, nor a stranger at its address or a password held back, since no
@@ -58,8 +63,7 @@ fn moved(report: &Report, devices: &[Device]) -> Option<String> {
 /// cure is said with it, since it's one only hands at the switch can give:
 /// its pages may stop while it goes on switching, as from 9 Dec. Where eero
 /// lists it at another address (`moved`), that's said instead, since its
-/// reader's address set anew mends it, not its plug; eero's listing is
-/// only said, as anyone may take a lease by the switch's hardware address.
+/// reader's address set anew mends it, not its plug.
 pub fn unanswered(
     report: Option<&Report>,
     home: bool,
@@ -69,7 +73,7 @@ pub fn unanswered(
     let report = report.filter(|report| {
         home && quiet(report) && report.read_at <= now && now - report.read_at <= FRESH
     })?;
-    let silent = now.saturating_sub(report.since?);
+    let silent = report.silent_for?;
     let cure = moved(report, devices).unwrap_or_else(|| {
         "its pages can stop while it still switches, and turning it off and on at its plug \
          mends that"

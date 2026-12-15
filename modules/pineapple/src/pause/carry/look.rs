@@ -56,7 +56,8 @@ pub struct Looking {
 impl Looking {
     /// Takes up the waits kept under `state`, as [`Carrier::kept`] does at
     /// `at`, and answers the journal line saying why they couldn't be read
-    /// when they couldn't, when each machine is tried at once.
+    /// when they couldn't, when each machine a look reaches is tried
+    /// at once: a look under a plan that reaches none tries none.
     #[must_use]
     pub fn kept(state: &Path, at: u64) -> (Self, Option<String>) {
         match Carrier::kept(state, at) {
@@ -71,7 +72,7 @@ impl Looking {
                 Self::default(),
                 Some(format!(
                     "<4>couldn't read how long each machine waits to be given a stop again, \
-                     so each is tried at once: {error}"
+                     so each a look reaches is tried at once: {error}"
                 )),
             ),
         }

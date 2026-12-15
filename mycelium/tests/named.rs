@@ -4,7 +4,9 @@
 //! rather than the system's. It records the name before the realm, which
 //! is what lets a link in, so a link that finds the realm finds the name.
 //! A node given a name it refuses ends on that, before it says or makes
-//! where the lines of its holds are kept.
+//! where the lines of its holds are kept. A node whose environment sets
+//! the folders its account keeps things in to nothing records its name
+//! under its home, and makes nothing in the folder it was started from.
 
 use std::fs;
 use std::io::Read as _;
@@ -224,5 +226,51 @@ fn a_command_goes_by_the_name_its_node_was_given() {
             .as_str()
             .is_some_and(|why| why.contains("kestrel is this machine")),
         "a share with no --machine goes by the node's name: {line}"
+    );
+}
+
+// A variable set to nothing names no folder. Read as one, it had a node
+// keep its name, its realm and its links' claims in whatever folder it
+// was started from, where no command run from another folder finds
+// them.
+#[test]
+fn a_node_whose_folders_are_set_to_nothing_keeps_its_name_under_its_home() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r"))
+        .expect("its runtime folder is made");
+    let stood = home.join("stood");
+    fs::create_dir(&stood).expect("a folder to start it from");
+
+    let _node = Running(
+        mycelium(home, &["node", "--machine", "kestrel"])
+            .env("XDG_STATE_HOME", "")
+            .env("XDG_DATA_HOME", "")
+            .env("XDG_CACHE_HOME", "")
+            .env("XDG_CONFIG_HOME", "")
+            .current_dir(&stood)
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the node starts"),
+    );
+    let socket = home.join("r").join("mycelium").join("work.sock");
+    made(&home.join("r"), &socket, PATIENCE);
+
+    let named = home.join(".local/state/mycelium/machine");
+    assert_eq!(
+        fs::read_to_string(&named).ok().as_deref(),
+        Some("kestrel\n"),
+        "wanted its name recorded in the state folder under its home"
+    );
+    let left: Vec<_> = fs::read_dir(&stood)
+        .expect("the folder it was started from is listed")
+        .map(|entry| entry.expect("an entry of it").file_name())
+        .collect();
+    assert!(
+        left.is_empty(),
+        "wanted nothing made in the folder it was started from: {left:?}"
     );
 }

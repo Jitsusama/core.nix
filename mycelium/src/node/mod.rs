@@ -526,9 +526,9 @@ const _: () = assert!(
      wait on neither"
 );
 
-/// How often the node looks whether its machine leaves soon enough for its
-/// sessions to be told to hand over (`handover`).
-const LEAVING_EVERY: Duration = Duration::from_secs(60);
+/// How often the node's loop runs `each_minute` (in it the look whether its machine leaves soon,
+/// `handover`, and the look for idle sessions) and looks again at what is held, changed or not.
+pub const LEAVING_EVERY: Duration = Duration::from_secs(60);
 
 /// The longest a session is held as being reopened by a start running
 /// here, relayed or asked of this node, that hasn't answered. One
@@ -7325,17 +7325,8 @@ struct Shared<S> {
     /// entries, none where it is given none (`entries`).
     entries: Arc<[String]>,
     /// The turns of the asks for entries this node answers at once,
-    /// one each ([`entries::HERE_AT_ONCE`]).
-    entries_here: Arc<tokio::sync::Semaphore>,
-    /// The turns of the asks for entries made over links that this
-    /// node answers at once, one each ([`entries::AFAR_AT_ONCE`]).
-    entries_afar: Arc<tokio::sync::Semaphore>,
-    /// The turns of the asks for entries that follow, one each
-    /// ([`entries::FOLLOWS_HERE_AT_ONCE`]), apart from the rest.
-    follows_here: Arc<tokio::sync::Semaphore>,
-    /// The turns of those made over links
-    /// ([`entries::FOLLOWS_AFAR_AT_ONCE`]).
-    follows_afar: Arc<tokio::sync::Semaphore>,
+    /// each kind's its own.
+    entering: entries::Turns,
     /// The account its fences' launchers run what it starts as, where it
     /// is another than the node's own, as a worker machine's is
     /// (`worker`); none otherwise, and then no folder is judged for it.
@@ -10773,10 +10764,7 @@ impl<S: Store> Shared<S> {
             recalls: recalls.into(),
             recalls_afar: Arc::new(tokio::sync::Semaphore::new(recall::AFAR_AT_ONCE)),
             entries: entries.into(),
-            entries_here: Arc::new(tokio::sync::Semaphore::new(entries::HERE_AT_ONCE)),
-            entries_afar: Arc::new(tokio::sync::Semaphore::new(entries::AFAR_AT_ONCE)),
-            follows_here: Arc::new(tokio::sync::Semaphore::new(entries::FOLLOWS_HERE_AT_ONCE)),
-            follows_afar: Arc::new(tokio::sync::Semaphore::new(entries::FOLLOWS_AFAR_AT_ONCE)),
+            entering: entries::Turns::default(),
             launches_as,
             launches_home: launches_as.and_then(enters::home_of),
             spoken: Arc::default(),

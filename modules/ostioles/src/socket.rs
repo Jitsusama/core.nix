@@ -30,7 +30,6 @@
 //! to one clock the same way.
 
 use std::io::{self, BufRead, BufReader, ErrorKind};
-use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -103,36 +102,11 @@ pub fn sent(stream: &UnixStream, mut line: &[u8], by: Instant) -> io::Result<()>
     Ok(())
 }
 
-/// The process at the other end of `stream`, as the kernel took it when
-/// the connection was made, or none where it names none this daemon can
-/// see. For a connection the daemon made, that is the process that
-/// listened on the socket.
-#[must_use]
-pub fn other_end(stream: &UnixStream) -> Option<u32> {
-    let mut said = libc::ucred {
-        pid: 0,
-        uid: 0,
-        gid: 0,
-    };
-    let mut length = libc::socklen_t::try_from(size_of::<libc::ucred>()).ok()?;
-    // SAFETY: SO_PEERCRED writes one ucred, of the size `length` gives,
-    // into `said`, and the socket is open for the call.
-    let read = unsafe {
-        libc::getsockopt(
-            stream.as_raw_fd(),
-            libc::SOL_SOCKET,
-            libc::SO_PEERCRED,
-            (&raw mut said).cast(),
-            &raw mut length,
-        )
-    };
-    if read != 0 {
-        return None;
-    }
-    // A process this daemon can't see, as one outside its own namespace
-    // of processes, is given as none.
-    u32::try_from(said.pid).ok().filter(|&process| process != 0)
-}
+/// The process at the other end of a connection, as the kernel took it
+/// when the connection was made: read where who asked a show is read
+/// (../who-asked), since both are the kernel's one word. For a
+/// connection the daemon made, it is the process that listened.
+pub use who_asked::other_end;
 
 /// What came of reading one line.
 #[derive(Debug, PartialEq, Eq)]
