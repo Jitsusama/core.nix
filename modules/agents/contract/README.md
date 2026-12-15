@@ -951,8 +951,9 @@ which is kept longest (`keep` 2).
 
 Rent is a reading of now only while its last sample (`seen`) is within
 an hour of the daemon's clock, or up to five minutes ahead of it: the
-file bears no stamp of spend-watch's pass, and a watch that stopped
-leaves its last rate standing. Rent spend-watch marks `unread`, as it
+file bears no stamp of spend-watch's pass, and a watch whose samples
+stopped leaves its last rate standing; nor is any rent of a watch that
+has itself stopped, as its status tells (Health, below). Rent spend-watch marks `unread`, as it
 does on hold or with hours it couldn't sum, is no reading of now
 either, nor is rent whose `hours` hold none, which is how a
 spend-watch built after unread rent was first written and before the
@@ -995,10 +996,11 @@ the last one says its old rate, or none, until the next, up to an hour
 where the sampler is late; and a running machine whose shape the table
 doesn't price is said at its disks' rate alone, which only a note in
 Machines' drawer tells. Rent Today and Rent This Month are
-spend-watch's sums as of its last pass, so for the hour a stopped
-watch's rent still stands, past midnight they are yesterday's and
-last month's. When spend-watch itself stops, the notes are
-its last and say nothing of that; Health's Budgets goes unread then.
+spend-watch's sums as of its last pass, so for the two minutes a
+stopped watch's rent still stands, past midnight they are yesterday's
+and last month's. When spend-watch itself stops, Rent is unread over
+its last notes, which say nothing of that; Health's Budgets goes
+unread then too.
 
 ## Footprint
 
@@ -1132,17 +1134,30 @@ spend-watch that stops is read as now for up to eleven minutes. A file
 with no allowance declared reads well, saying "none".
 
 Spend-watch's collection bears no stamp of its pass, so what says it
-is today's is the heartbeat of the status written beside it
-(`status.json`, `heartbeat`, seconds since the epoch, written each half
-minute while a pass worked within eleven). Where a status is there and
-doesn't read, or its heartbeat is over two minutes old or over five
-ahead of the daemon's clock, the watch has stopped and the collection
-is as one not written: every place says of AI Spend and of rent what
-it says of no collection, and says them again as the heartbeat runs
-again. It is judged at each wake of the daemon, a minute apart at
-most. A collection with no status beside it at all is read as before:
-a running watch writes both, and a case that lays one by hand lays no
-status.
+is today's is the status written beside it (`status.json`), whose
+`heartbeat` moves at each write: as a pass ends, and every half minute
+between passes. The watch runs while a status with another heartbeat
+has landed within two minutes, counted on the machine's running time
+from the read that heard it, as the shell counts it: a sleep stops
+that clock as it stops the watch, and a step of the wall's clock moves
+nothing. The stamp is weighed against the daemon's clock once, at the
+first status the daemon reads: over two minutes old or over five
+ahead, the watch is not known to run until it writes again. A pass
+writes no status until it ends, so a pass over a minute and a half
+reads as a stop until it does, and so does a watch starting, until
+its first pass.
+
+Once the watch has stopped, the collection is as one not written to
+every reader of spend: AI Spend and each cell's spend say "…". Rent
+is said as rent that is no reading of now: "…" over the notes the
+watch left, on Machines and on a machine's page, and Idle's sum is
+withheld over a machine it listed; a collection that held no rent
+says nothing of rent, as before. All of it is said again as a status
+lands. It is judged as either file lands and at each wake of the
+daemon, a minute apart at most. A collection beside which the daemon
+has never read a status is read as before: a running watch writes
+both, and a case that lays one by hand lays no status. A status gone
+after it was read is a watch stopped.
 
 Spec and Asked For are read from the counts cadence's own headlines
 say as data, never from their words: `out` on `head:spec`, how many of

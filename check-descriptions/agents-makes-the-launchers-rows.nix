@@ -188,8 +188,8 @@
   count out at none, a cell in line says its place where another says it is
   moving, one at or past four-fifths of its context says how full first, each
   ends with what it spent today where spend-watch says so and the screen isn't shared,
-  spend-watch's collection read as one not written once the heartbeat beside it has
-  gone silent,
+  spend-watch's collection read as one not written, and its rent as rent unread, once
+  no heartbeat has landed beside it for two minutes of the machine's running time,
   the costliest lens saying it once and the heaviest after what the cell holds, a cell's
   drawer's eyebrow is its address and then its machine, as written, and the
   bounds at a thousand and five thousand cells are held

@@ -379,8 +379,9 @@ impl Inputs {
             moved |= heard;
         }
         // A watch that stopped says nothing as it does: its heartbeat
-        // going silent is found by the clock at each wake.
-        moved |= self.spend_watch.show(&mut self.spend, ms);
+        // going silent is found at each wake, on the wait's own clock,
+        // which a sleep stops as it stops the watch.
+        moved |= self.spend_watch.show(&mut self.spend, now);
         // Only what was heard changes what a place is made from: windows
         // gone still and a time come due, weighed below, change none of it.
         if moved {
@@ -697,27 +698,32 @@ impl Inputs {
     /// Reads each file that `landed` again, saying whether a row may
     /// have moved by it. Spend-watch's collection is shown as its two
     /// files stand once all are read, so one written with its status in
-    /// the same pass is judged by that status.
+    /// the same pass is judged by that status. The moment of the read is
+    /// the one a heartbeat is heard at, so it is taken here.
     fn read_all(&mut self, landed: &[PathBuf], paths: &Paths) -> bool {
         let mut moved = false;
         for path in landed {
             moved |= self.read(path, paths);
         }
-        let now = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
-        moved | self.spend_watch.show(&mut self.spend, now)
+        moved | self.spend_watch.show(&mut self.spend, Instant::now())
     }
 
     /// Reads the file at `path` again, saying whether what's held of it,
     /// or the line that says it was left unread, reads otherwise now.
     /// Spend-watch's collection and status are only held here: whether
-    /// the collection is shown turns on the status's heartbeat and the
-    /// clock (`Watch::show`).
+    /// the collection is shown turns on when a heartbeat was last heard
+    /// (`Watch::show`). A status that can't be told there or gone is
+    /// taken as there, and so as no word of the watch either way.
     fn read(&mut self, path: &Path, paths: &Paths) -> bool {
         if path == paths.spend {
             self.spend_watch.collected(file::read(path));
             false
         } else if path == paths.status {
-            self.spend_watch.beat(file::read(path), path.exists());
+            let there = path.try_exists().unwrap_or(true);
+            let wall = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
+            let heard = (Instant::now(), wall);
+            self.spend_watch
+                .beat(file::read(path).as_ref(), there, heard);
             false
         } else if path == paths.budgets {
             took(&mut self.budgets, file::read(path))
@@ -1138,44 +1144,80 @@ pub(crate) mod tests {
     }
 
     // A watch that stops writes nothing as it does, so no file lands to
-    // say so: only the clock at a wake finds its heartbeat gone silent.
+    // say so: only a wake finds no heartbeat heard within the two
+    // minutes. They are minutes of the machine's running time: a lid
+    // shut for hours moves the wall's clock and not that one, and read
+    // every running watch as stopped at each wake until its next beat.
     #[test]
-    fn a_collection_is_held_back_at_the_wake_that_finds_its_heartbeat_silent() {
+    fn a_collection_is_held_back_at_the_wake_two_running_minutes_past_its_heartbeat() {
         let paths = paths_in(&std::env::temp_dir().join("agents-beat"));
-        // A noon, so no wake below is one a day turning makes rows at.
-        let noon = 1_794_312_000_000;
+        let (noon, started) = (1_794_312_000_000, Instant::now());
         let mut inputs = Inputs::default();
-        let day = json!({"agentsToday": "$4"});
-        inputs.spend_watch.collected(Some(day));
+        inputs
+            .spend_watch
+            .collected(Some(json!({"agentsToday": "$4"})));
         let beat = json!({"heartbeat": noon / 1000});
-        inputs.spend_watch.beat(Some(beat), true);
-        let wake = |inputs: &mut Inputs, later: i64| {
-            let at = (Instant::now(), noon + later);
+        inputs.spend_watch.beat(Some(&beat), true, (started, noon));
+        // Each wake's running time since the heartbeat was heard, in
+        // seconds, and how far the wall's clock then says it is on.
+        let wake = |inputs: &mut Inputs, running: u64, wall: i64| {
+            let at = (started + Duration::from_secs(running), noon + wall);
             let (moved, _) = inputs.heard_all(Vec::new(), &mut Still::default(), &paths, at);
             (moved, inputs.spend.is_some())
         };
-        // The rows are made again each minute whatever was heard, so
-        // the wake that finds the heartbeat silent is set within one
-        // of a making: what moves the rows there is the watch alone.
+        // The rows are made again each minute of the wall's clock
+        // whatever was heard, so the wake that finds the watch stopped
+        // is set a second after a making: what moves the rows there is
+        // the watch alone.
         assert_eq!(
             [
-                wake(&mut inputs, 0),
-                wake(&mut inputs, 60_500),
-                wake(&mut inputs, 119_000),
-                wake(&mut inputs, 120_400),
-                wake(&mut inputs, 121_000)
+                wake(&mut inputs, 0, 0),
+                wake(&mut inputs, 119, 1_000),
+                wake(&mut inputs, 120, 7_200_000),
+                wake(&mut inputs, 121, 7_201_000),
+                wake(&mut inputs, 122, 7_202_000)
             ],
             [
                 (true, true),
-                (true, true),
                 (false, true),
+                (true, true),
                 (true, false),
                 (false, false)
             ],
-            "shown at the first wake and while its heartbeat is within the two minutes, \
-             held back by the wake past them with the rows made again, and nothing more \
-             to do at the next"
+            "shown at the first wake and within the two minutes; still shown at a wake \
+             the wall's clock puts two hours on, the machine having slept; held back by \
+             the wake past two minutes of running time, the rows made again for it; and \
+             nothing more to do at the next"
         );
+    }
+
+    // Whether a status is there is told by the file itself: one there
+    // that doesn't read is no heartbeat, and none there is a collection
+    // laid by hand.
+    #[test]
+    fn a_status_on_disk_that_does_not_read_holds_its_collection_back() {
+        let folder = std::env::temp_dir().join(format!("agents-unread-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("a folder");
+        let paths = paths_in(&folder);
+        fs::write(&paths.spend, r#"{"agentsToday": "$4"}"#).expect("the collection");
+        let shown = |paths: &Paths| {
+            let mut inputs = Inputs::default();
+            inputs.hear(Heard::Files(paths.all()), paths);
+            inputs.spend.is_some()
+        };
+        let bare = shown(&paths);
+        fs::write(&paths.status, "{\"heartbeat\": ").expect("the status");
+        let unread = shown(&paths);
+        fs::write(&paths.status, r#"{"title": "AI spend"}"#).expect("the status");
+        let unstamped = shown(&paths);
+        assert_eq!(
+            [bare, unread, unstamped],
+            [true, false, false],
+            "a collection with no status beside it is shown; one beside a status that \
+             doesn't read, or that bears no heartbeat, is vouched for by nothing"
+        );
+        let _ = fs::remove_dir_all(&folder);
     }
 
     // A places file left unread while its write is behind holds a line the

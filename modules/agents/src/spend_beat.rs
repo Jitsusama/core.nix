@@ -2,52 +2,81 @@
 //! has stopped. The collection bears no stamp of its pass, since it is
 //! written only when its text differs, so one a stopped watch left
 //! behind read as today for as long as the file lay there. What says
-//! the watch runs is the heartbeat its status bears, written beside
-//! the collection each half minute while a pass worked within eleven
-//! (spend-watch's guide, Rent): where a status is there and doesn't
-//! read, or its heartbeat is too old or too far ahead of this daemon's
-//! clock, the collection is not shown, and every place says of it what
-//! it says of one not written.
+//! the watch runs is the status it writes beside the collection, whose
+//! heartbeat moves at each write: at the end of each pass, and every
+//! half minute between passes (spend-watch's guide, Rent).
 //!
-//! A collection with no status beside it at all is shown: a running
-//! watch writes both in the one folder, so that is no state it leaves,
-//! and it is how every case that lays a collection by hand lays it.
-//! Holding those back would have each such case keep a clock fresh for
-//! as long as it runs.
+//! The watch runs while a status with another heartbeat has landed
+//! within the two minutes, counted on the machine's running time from
+//! the read that heard it, as the shell and the machine daemon count a
+//! watcher's silence: a suspend stops that clock as it stops the
+//! watch, so waking gives the watch as long again, and a step of the
+//! wall's clock moves nothing. The stamp itself is weighed against the
+//! wall's clock once only, at the first status this daemon reads,
+//! which may have lain there since before it started. A pass writes no
+//! status until it ends, so one over a minute and a half reads as a
+//! stop until it does, as it does to the shell; so does a watch that
+//! is starting, which writes none until its first pass.
+//!
+//! Once stopped, the collection is not shown, and the places say of
+//! spend what they say of one not written. Rent is the one figure that
+//! tells a collection never written, where nothing is said of rent,
+//! from one that is no reading of now, where rent is unread: so what
+//! the stopped watch left is still handed to rent's readers (`left`).
+//!
+//! A collection beside which this daemon has never read a status is
+//! shown: a running watch writes both in the one folder, so that is no
+//! state it leaves, and it is how every case that lays a collection by
+//! hand lays it. A case that lays a status too must lay it again with
+//! another heartbeat within each two minutes, stamped near the
+//! machine's clock, or its collection is held back.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-/// How long a heartbeat may be silent and the watch still be taken as
+/// How long no status may land and the watch still be taken as
 /// running: four of its half minutes, the allowance the shell gives it.
-const SILENT_MS: i64 = 2 * 60 * 1000;
+const SILENT: Duration = Duration::from_mins(2);
 
-/// How far ahead of this daemon's clock a heartbeat may be stamped and
-/// still be current, the watch's own allowance for a clock.
+/// How far ahead of this daemon's clock the first heartbeat read may
+/// be stamped and still be current, the watch's own allowance for a
+/// clock.
 const AHEAD_MS: i64 = 5 * 60 * 1000;
 
-/// Whether `status` bears a heartbeat that says the watch runs at
-/// `now_ms`: seconds on the wall's clock since the epoch, as the watch
-/// writes them.
-#[must_use]
-pub fn current(status: Option<&Value>, now_ms: i64) -> bool {
-    let beat = || {
-        let secs = status?["heartbeat"].as_f64()?;
-        let beat = Duration::try_from_secs_f64(secs).ok()?;
-        i64::try_from(beat.as_millis()).ok()
-    };
-    let silent = beat().and_then(|beat| now_ms.checked_sub(beat));
-    silent.is_some_and(|silent| (-AHEAD_MS..=SILENT_MS).contains(&silent))
+/// The heartbeat `status` bears, in milliseconds on the wall's clock:
+/// seconds since the epoch, as the watch writes them.
+fn stamp(status: Option<&Value>) -> Option<i64> {
+    let secs = status?["heartbeat"].as_f64()?;
+    let beat = Duration::try_from_secs_f64(secs).ok()?;
+    i64::try_from(beat.as_millis()).ok()
 }
 
-/// The collection and the status as each was last read from its file.
+/// How old a heartbeat stamped `beat` is at `wall_ms`, where that says
+/// the watch ran within its allowance: none of one older, or further
+/// ahead than a clock may be.
+fn age(beat: i64, wall_ms: i64) -> Option<Duration> {
+    let silent = wall_ms.checked_sub(beat)?;
+    let within = i64::try_from(SILENT.as_millis()).unwrap_or(i64::MAX);
+    let aged = (-AHEAD_MS..=within).contains(&silent);
+    aged.then(|| Duration::from_millis(u64::try_from(silent).unwrap_or(0)))
+}
+
+/// The collection and the status's heartbeat as each was last read
+/// from its file.
 #[derive(Debug, Default)]
 pub struct Watch {
     collection: Option<Value>,
-    status: Option<Value>,
-    /// Whether a status file was there as it was last read.
-    there: bool,
+    /// Whether a status has ever been read beside the collection: from
+    /// then on one gone, or one that doesn't read, is a watch stopped.
+    known: bool,
+    /// The heartbeat last read, to tell a status written again from
+    /// one read again as it lay.
+    beat: Option<i64>,
+    /// The moment the watch was last known to run, on the machine's
+    /// running time: the read that heard another heartbeat, or the
+    /// first read less the age its stamp then had.
+    ran: Option<Instant>,
     /// Whether the collection was read again since it was last shown.
     read: bool,
     /// Whether the watch had stopped as the collection was last shown
@@ -64,20 +93,40 @@ impl Watch {
         self.read = true;
     }
 
-    /// Holds the status as its file reads now, and whether a file is
-    /// `there` at all: one there that doesn't read is no heartbeat.
-    pub fn beat(&mut self, status: Option<Value>, there: bool) {
-        self.status = status;
-        self.there = there;
+    /// Hears the status as its file reads at `now`, the wall's clock
+    /// then at `wall_ms`, and whether a file is `there` at all. One
+    /// with another heartbeat than the last read was written since, so
+    /// the watch runs as of this read; the first one read is as old as
+    /// its stamp says. One read again as it lay, or one there that
+    /// doesn't read, is no word of the watch either way, and one gone
+    /// after it was read is a watch that no longer vouches for
+    /// anything.
+    pub fn beat(&mut self, status: Option<&Value>, there: bool, (now, wall_ms): (Instant, i64)) {
+        let first = !self.known;
+        self.known |= there;
+        if !there {
+            (self.beat, self.ran) = (None, None);
+            return;
+        }
+        let Some(beat) = stamp(status).filter(|beat| self.beat != Some(*beat)) else {
+            return;
+        };
+        self.beat = Some(beat);
+        self.ran = if first {
+            age(beat, wall_ms).map(|age| now.checked_sub(age).unwrap_or(now))
+        } else {
+            Some(now)
+        };
     }
 
     /// Puts in `shown` the collection, or none where its watch has
-    /// stopped by `now_ms`, saying whether that reads otherwise than
-    /// what stood there. The two are compared whole only where the
-    /// file was read again or the watch stopped or ran again, so a
-    /// wake that moved neither costs nothing.
-    pub fn show(&mut self, shown: &mut Option<Value>, now_ms: i64) -> bool {
-        let stopped = self.there && !current(self.status.as_ref(), now_ms);
+    /// stopped by `now`, saying whether that reads otherwise than what
+    /// stood there. The two are compared whole only where the file was
+    /// read again or the watch stopped or ran again, so a wake that
+    /// moved neither costs nothing.
+    pub fn show(&mut self, shown: &mut Option<Value>, now: Instant) -> bool {
+        let silent = |ran: Instant| now.saturating_duration_since(ran) > SILENT;
+        let stopped = self.known && self.ran.is_none_or(silent);
         let read = std::mem::take(&mut self.read);
         if !read && stopped == self.stopped {
             return false;
@@ -90,6 +139,14 @@ impl Watch {
         *shown = now.cloned();
         true
     }
+
+    /// The collection a stopped watch left, held back from `show`:
+    /// none while the watch runs, or where there is no collection.
+    /// Rent's readers take it as rent that is no reading of now.
+    #[must_use]
+    pub fn left(&self) -> Option<&Value> {
+        self.collection.as_ref().filter(|_| self.stopped)
+    }
 }
 
 #[cfg(test)]
@@ -98,75 +155,143 @@ mod tests {
 
     use super::*;
 
-    const NOON: i64 = 1_797_249_600_000;
+    /// A moment of the wall's clock, in milliseconds.
+    const NOON: i64 = 1_794_312_000_000;
+
+    /// A status as the watch writes it, its heartbeat `secs` after
+    /// noon, in the fractions of a second it stamps.
+    fn status(secs: f64) -> Value {
+        // Exact: a count of seconds this size is well within a float.
+        let noon = Duration::from_millis(u64::try_from(NOON).expect("a time")).as_secs_f64();
+        json!({"v": 1, "heartbeat": noon + secs, "title": "AI spend"})
+    }
 
     #[test]
-    fn a_heartbeat_is_current_only_near_this_daemons_clock() {
-        let beat = |secs: f64| json!({"heartbeat": secs, "rows": []});
-        let at = |status: Value| current(Some(&status), NOON);
+    fn the_first_heartbeat_read_is_as_old_as_its_stamp_says() {
+        let started = Instant::now() + Duration::from_hours(1);
+        let shown_at = |secs: f64, later: u64| {
+            let (mut watch, mut shown) = (Watch::default(), None);
+            watch.collected(Some(json!({"agentsToday": "$4"})));
+            watch.beat(Some(&status(secs)), true, (started, NOON));
+            let _ = watch.show(&mut shown, started + Duration::from_secs(later));
+            shown.is_some()
+        };
         assert_eq!(
             [
-                at(beat(1_797_249_600.25)),
-                at(beat(1_797_249_480.5)),
-                at(beat(1_797_249_479.0)),
-                at(beat(1_797_249_900.0)),
-                at(beat(1_797_249_901.0)),
-                at(beat(-1.0)),
-                at(json!({"heartbeat": "now"})),
-                at(json!({"rows": []})),
-                current(None, NOON),
+                shown_at(0.0, 0),
+                shown_at(0.0, 120),
+                shown_at(0.0, 121),
+                shown_at(-90.0, 30),
+                shown_at(-90.0, 31),
+                shown_at(-120.0, 0),
+                shown_at(-120.5, 0),
+                shown_at(300.0, 120),
+                shown_at(300.5, 0),
             ],
-            [true, true, false, true, false, false, false, false, false],
-            "one of now, and one two minutes old, say the watch runs; one older doesn't, \
-             nor one over five minutes ahead, nor one that is no time, nor no status"
+            [true, true, false, true, false, true, false, true, false],
+            "a stamp of now is good for the two minutes and not a second more; one a \
+             minute and a half old for the half minute left; one two minutes old is \
+             current and one older isn't; one up to five minutes ahead counts from the \
+             read, and one further ahead is no clock's"
         );
     }
 
     #[test]
-    fn the_collection_is_shown_only_while_its_watch_runs() {
-        let mut watch = Watch::default();
-        let mut shown = None;
+    fn a_status_written_again_says_the_watch_runs_as_of_its_read() {
+        let started = Instant::now() + Duration::from_hours(1);
+        let after = |secs: u64| started + Duration::from_secs(secs);
         let day = json!({"agentsToday": "$4"});
+        let (mut watch, mut shown) = (Watch::default(), None);
+        watch.collected(Some(day.clone()));
+        let moved = watch.show(&mut shown, started);
+        assert_eq!(
+            (moved, shown.as_ref()),
+            (true, Some(&day)),
+            "a collection beside which no status was ever read is shown, as one laid by \
+             hand is"
+        );
+        // A status lying there since long before this daemon started.
+        watch.beat(Some(&status(-900.0)), true, (started, NOON));
+        let moved = watch.show(&mut shown, started);
+        assert_eq!(
+            (moved, shown.as_ref(), watch.left()),
+            (true, None, Some(&day)),
+            "what a watch stopped before this daemon started left is held back, and \
+             kept for rent's readers"
+        );
+        // The same file read again, as a landing of its neighbour may.
+        watch.beat(Some(&status(-900.0)), true, (after(1), NOON + 1_000));
+        assert!(
+            !watch.show(&mut shown, after(1)) && shown.is_none(),
+            "a status read again as it lay is no word that the watch runs"
+        );
+        // A pass's status is stamped as the pass began: this one took
+        // four minutes, and the wall's clock was stepped an hour on.
+        watch.beat(Some(&status(-240.0)), true, (after(2), NOON + 3_600_000));
+        let moved = watch.show(&mut shown, after(2));
+        assert_eq!(
+            (moved, shown.as_ref(), watch.left()),
+            (true, Some(&day), None),
+            "a status with another heartbeat was written since, whatever its stamp says \
+             against the wall's clock: the watch runs as of the read"
+        );
+        assert!(
+            !watch.show(&mut shown, after(122)) && shown.is_some(),
+            "and for two minutes of the machine's running time from that read"
+        );
+        let moved = watch.show(&mut shown, after(123));
+        assert_eq!(
+            (moved, shown.as_ref()),
+            (true, None),
+            "no status landing within them, the watch has stopped"
+        );
+        assert!(!watch.show(&mut shown, after(124)), "said once");
+    }
+
+    #[test]
+    fn a_status_gone_or_unread_after_one_was_read_vouches_for_nothing() {
+        let started = Instant::now() + Duration::from_hours(1);
+        let day = json!({"agentsToday": "$4"});
+        let running = || {
+            let (mut watch, mut shown) = (Watch::default(), None);
+            watch.collected(Some(day.clone()));
+            watch.beat(Some(&status(0.0)), true, (started, NOON));
+            assert!(watch.show(&mut shown, started), "shown while it runs");
+            (watch, shown)
+        };
+        let (mut watch, mut shown) = running();
+        watch.beat(None, false, (started, NOON));
+        let moved = watch.show(&mut shown, started);
+        assert_eq!(
+            (moved, shown.as_ref()),
+            (true, None),
+            "the status taken away, nothing says the watch runs: a collection is shown \
+             without one only where none was ever read"
+        );
+        let (mut watch, mut shown) = running();
+        watch.beat(None, true, (started, NOON));
+        let later = started + Duration::from_mins(1);
+        assert!(
+            !watch.show(&mut shown, later) && shown.is_some(),
+            "a status there that doesn't read takes nothing from the last heartbeat heard"
+        );
+        let later = started + Duration::from_secs(121);
+        assert!(
+            watch.show(&mut shown, later) && shown.is_none(),
+            "nor adds to it: the two minutes run out as they would"
+        );
+        let (mut watch, mut shown) = (Watch::default(), Some(day.clone()));
+        watch.beat(None, true, (started, NOON));
         watch.collected(Some(day.clone()));
         assert!(
-            watch.show(&mut shown, NOON) && shown.as_ref() == Some(&day),
-            "a collection with no status beside it is shown, as one laid by hand is"
-        );
-        watch.beat(None, true);
-        assert!(
-            watch.show(&mut shown, NOON) && shown.is_none(),
-            "a status there that doesn't read is no heartbeat, and vouches for nothing"
-        );
-        watch.beat(Some(json!({"heartbeat": NOON / 1000})), true);
-        assert!(
-            watch.show(&mut shown, NOON) && shown.as_ref() == Some(&day),
-            "its heartbeat current, the collection is shown"
-        );
-        assert!(
-            !watch.show(&mut shown, NOON + 60_000),
-            "and nothing moves while both stand"
-        );
-        let more = json!({"agentsToday": "$5"});
-        watch.collected(Some(more.clone()));
-        assert!(
-            watch.show(&mut shown, NOON + 60_000) && shown.as_ref() == Some(&more),
-            "a pass that writes it again is shown"
-        );
-        assert!(
-            watch.show(&mut shown, NOON + 121_000) && shown.is_none(),
-            "the heartbeat two minutes silent, the watch has stopped: what it left is no \
-             reading of today"
-        );
-        assert!(!watch.show(&mut shown, NOON + 180_000), "said once");
-        watch.beat(Some(json!({"heartbeat": NOON / 1000 + 180})), true);
-        assert!(
-            watch.show(&mut shown, NOON + 181_000) && shown.as_ref() == Some(&more),
-            "and shown again as the watch runs again"
+            watch.show(&mut shown, started) && shown.is_none(),
+            "and the first status read being one that doesn't read, no heartbeat was \
+             ever heard"
         );
         // A collection put there by another hand is left as it stands.
         let (mut idle, mut laid) = (Watch::default(), Some(day.clone()));
         assert!(
-            !idle.show(&mut laid, NOON) && laid == Some(day),
+            !idle.show(&mut laid, started) && laid == Some(day),
             "a watch that has read no file moves nothing"
         );
     }
