@@ -223,8 +223,6 @@ impl Guard {
 mod tests {
     use super::{lies_on, still_at};
     use crate::clock::Tick;
-    use crate::config::Config;
-    use crate::daemon::{Guard, Places};
     use crate::pool::pool;
     use std::fs;
     use std::os::unix::fs::symlink;
@@ -277,22 +275,7 @@ mod tests {
     fn a_held_disk_another_answers_for_is_watched_no_longer() {
         let home = tempfile::tempdir().unwrap();
         let (scratch, here) = (home.path().join("scratch"), pool(home.path()).unwrap());
-        fs::create_dir(&scratch).unwrap();
-        let config = format!(
-            r#"{{ "version": 1, "scope": "user",
-                 "bands": {{ "filling": "0%", "nearly_full": "0%", "critically_full": "0%" }},
-                 "sources": {{ "scratch": {{ "kind": "scratch", "path": "{}" }} }} }}"#,
-            scratch.display()
-        );
-        let places = Places {
-            boot: None,
-            state: home.path().join("state"),
-            status: None,
-            processes: home.path().join("proc"),
-            system: None,
-            running: Vec::new(),
-        };
-        let mut guard = Guard::new(Config::parse(&config).unwrap(), &places).unwrap();
+        let mut guard = crate::daemon::tests::watching(home.path());
         let tick = Tick {
             wall: 0.0,
             monotonic: 0.0,

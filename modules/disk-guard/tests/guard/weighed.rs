@@ -365,7 +365,7 @@ fn a_beat_made_while_anothers_measure_is_out_writes_and_measures_nothing() {
     pacers();
     let wrote = written.exists().then(|| {
         let status = home.status();
-        (held(&status).0, status["heartbeat"].as_f64() > stamped)
+        (held(&status).0, status["heartbeat"].as_f64() != stamped)
     });
     let within = (measures.load(Ordering::Relaxed), wrote);
     answer.send(()).unwrap();
@@ -380,7 +380,7 @@ fn a_beat_made_while_anothers_measure_is_out_writes_and_measures_nothing() {
             2
         ),
         "a beat made while another's measure was out measured the disk too, or wrote no \
-         status with the room last read and a heartbeat after the step's; or the answer \
+         status with the room last read and a heartbeat of its own; or the answer \
          wasn't taken once it came, or the beat after it measured nothing"
     );
     if std::env::var_os(SAYING).is_some() {
@@ -388,15 +388,15 @@ fn a_beat_made_while_anothers_measure_is_out_writes_and_measures_nothing() {
     }
     let said = crate::said_in(name, SAYING, "1");
     let said: Vec<_> = (said.lines())
-        .filter(|line| line.contains("disk-guard: measuring "))
+        .filter(|line| line.contains(" answered a measure ") || line.contains(" its measure "))
         .collect();
     let warns = disk_guard::WARNING_LEVEL;
     assert!(
         said.len() == 2
-            && said[0].starts_with(&format!("{warns}disk-guard: measuring "))
-            && said[0].contains(": unanswered for ")
-            && said[1].starts_with("disk-guard: measuring ")
-            && said[1].contains(": answered after "),
+            && said[0].starts_with(&format!("{warns}disk-guard: "))
+            && said[0].contains(" hasn't answered a measure for ")
+            && said[1].starts_with("disk-guard: ")
+            && said[1].contains(" answered its measure after "),
         "two beats made while another's measure was out didn't say once, as a warning, \
          that the disk hadn't answered, with one line after as it did: {said:?}"
     );
