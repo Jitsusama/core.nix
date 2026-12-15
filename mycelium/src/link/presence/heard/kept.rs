@@ -4,6 +4,7 @@
 //! word says live there too.
 
 use crate::carry::easing;
+use crate::forage;
 use crate::link::before::Before;
 use crate::link::presence::heard::moving::MOVES_WITHIN;
 use crate::link::presence::heard::names;
@@ -31,7 +32,8 @@ impl<S: Store> End<S> {
             return;
         }
         self.unproven.remove(session);
-        let body = self.stamped(body, held, started_by, before);
+        let started_by = self.starter_kept(held.as_deref(), started_by);
+        let body = Self::stamped(body, held, started_by, before);
         let put = self.keep_presence(session, body, leases);
         (self.refusals).room_for(session, |told| self.unkept.contains_key(told));
         if self.refusals.first(session, &put) {
@@ -127,7 +129,10 @@ impl<S: Store> End<S> {
     }
 
     /// The starter `by` the other end said of its hold `held`, where
-    /// this end keeps it. A worker's node is whoever runs on the
+    /// this end keeps it: none where it said none, of a session in no
+    /// hold, or by a word that is no address, since a starter means
+    /// something only for a hold and only an address is a cell's. A
+    /// worker's node is whoever runs on the
     /// machine lent, so its word is no book's: it is kept only of an
     /// address this machine's rows show on no machine but that one
     /// ([`usable::Known::shown_off`]). So a worker speaks for its own
@@ -143,7 +148,12 @@ impl<S: Store> End<S> {
     /// it. The rows are read only for a worker's word of a hold that
     /// is an address, since each presence kept moves them and the
     /// next ask reads them anew.
-    pub(in crate::link) fn starter_kept(&mut self, by: String, held: &str) -> Option<String> {
+    pub(in crate::link) fn starter_kept(
+        &mut self,
+        held: Option<&str>,
+        by: Option<String>,
+    ) -> Option<String> {
+        let (by, held) = (by.filter(|by| forage::is_address(by))?, held?);
         if !self.hears_a_worker() {
             return Some(by);
         }
