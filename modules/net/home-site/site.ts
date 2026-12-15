@@ -12,7 +12,8 @@
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
-import { pointed, pressed, rowOf } from "../../local-sites/kit/outline.ts";
+import { rowOf } from "../../local-sites/kit/outline.ts";
+import { pointed, pressed } from "../../local-sites/kit/pressed.ts";
 import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { said, tell } from "../../local-sites/kit/status.ts";
 import { minus, Walk } from "../../local-sites/kit/walk.ts";

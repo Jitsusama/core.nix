@@ -139,10 +139,12 @@ WITH_A_T = 5
 # head, 58 in the outline's four rows and their drawings and 11 round them, with two of room.
 # The quiet line of game consoles off the network, its watch, drawing and sheet, brought the
 # kilobytes to 495.5 (507,398 bytes) on 14 December 2026, before the few hundred more that draw
-# it only while its feed is live, so they're held at 497, about a kilobyte of room again. The
-# list of keys' row for c, to a thermostat's or a TV's place on the home page, is four elements
-# more on 15 December 2026, and about 90 bytes.
-BUDGET = Budget(files=38, kilobytes=497, elements=191)
+# it only while its feed is live, so they're held at 497, about a kilobyte of room again.
+# On 15 December 2026 a press and the pointer on a row moved out of the page's own module into
+# the kit's pressed.ts, shared with the home page and loaded by no page that hears neither, so
+# the same bytes come as one file more: 39. The list of keys' row for c, to a thermostat's or a
+# TV's place on the home page, is four elements more the same day, and about 90 bytes.
+BUDGET = Budget(files=39, kilobytes=497, elements=191)
 # What stands in the outline's place while it draws no row.
 UNANSWERED = "Net isn't answering, so no device is drawn."
 NAMELESS = "Net is answering, and has named no device yet."
