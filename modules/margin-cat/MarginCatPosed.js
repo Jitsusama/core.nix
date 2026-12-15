@@ -77,11 +77,13 @@ function turnsAbout(one, other) {
 // hold in profile, that hold turns for both. And where she turns about, she's turned about
 // first: a route's first hold, sat the other way before it (`route.facedIn`), opens so,
 // ahead of its half turn if it has one, and a hold facing Joel closes so where the beat
-// after faces the other way. On her feet too, level: a hold in profile that faces the other
-// way from the beat before it, or from the way she was drawn as the route began, opens
-// turned about and then half round, where she was mirrored in the one frame, her head
-// leaping across her square (Joel, 2026-12-14: "ensure every frame transition looks
-// beautiful"). Never on a side, where she twists coming onto it or off it (rounds()).
+// after faces the other way. On her feet too: a hold in profile that faces the other way
+// from the beat before it, or from the way she was drawn as the route began, opens turned
+// about and then half round, where she was mirrored in the one frame, her head leaping
+// across her square (Joel, 2026-12-14: "ensure every frame transition looks beautiful").
+// On a window's side as on the level, where the two are turned alike: there it's her front
+// with her feet to the window. Not between a side and the level, where she twists coming
+// onto it or off it (rounds()).
 function ends(route, beat) {
     const profile = onHerFeet(beat);
     const i = route.beats.indexOf(beat);
@@ -90,9 +92,9 @@ function ends(route, beat) {
         ? [FACING.includes(was ? was.pose : route.drawnIn ?? FACING[0]),
             FACING.includes(next ? next.pose : FACING[0])]
         : [goesAlong(was, beat.facing), goesAlong(next, beat.facing)];
-    const level = !beat.turn && !was?.turn;
+    const alike = !was || (was.turn ?? 0) === (beat.turn ?? 0);
     const before = was ? was.facing : route.facedIn;
-    const round = level && (profile || !was) && turnsAbout(before, beat.facing);
+    const round = alike && (profile || !was) && turnsAbout(before, beat.facing);
     const about = round ? [TURNED_ABOUT] : [];
     const away = !profile && next && turnsAbout(next.facing, beat.facing);
     return [about.concat(from || (profile && round) ? [HALF_TURNED] : []),
