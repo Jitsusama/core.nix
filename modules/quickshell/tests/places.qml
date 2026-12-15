@@ -3005,7 +3005,10 @@ QtObject {
             ["mycelium", "--realm", "harbour", "holds", "h-1"]);
         // The node's word of a hold its listing passed over is the
         // same as of one never held, so only its word of how one ended
-        // says it ended, and of that hold alone.
+        // says it ended, and of that hold alone. That how it ended
+        // can't be read is said wherever the kept end won't open, one
+        // being there or not, so it says no end; one whose last words
+        // hold those very words ended all the same.
         expect("the node says a hold ended only by its word of how that hold ended",
             ["mycelium: nothing is held as h-1: it exited 1 at 2026-12-01T19:00:01Z, showing "
                 + "nothing\n",
@@ -3014,13 +3017,18 @@ QtObject {
                     + "2026-12-01T19:00:01Z, showing nothing\n",
                 "mycelium: nothing is held as h-1; `mycelium holds` lists what is\n",
                 "mycelium: nothing is held as h-12: it exited 0 at 2026-12-01T19:00:01Z\n",
-                "", null, undefined].map(said => HeldListing.endedSaid(said, "h-1")),
-            [true, true, true, false, false, false, false, false]);
-        expect("one begun with no window is looked for only while the mark it was begun "
-            + "under stands",
+                "", null, undefined,
+                "mycelium: nothing is held as h-1: it exited 1 at 2026-12-01T19:00:01Z, its "
+                    + "last words: \"nothing is held as h-1: it ended, but how can't be "
+                    + "read\"\n"].map(said => HeldListing.endedSaid(said, "h-1")),
+            [true, false, true, false, false, false, false, false, true]);
+        // One whose mark only went is looked for still: a pi that
+        // says it ended as it started takes its mark with it.
+        expect("one begun with no window is looked for until a later begin lays a mark of "
+            + "its own",
             HeldListing.unmarked({ kept: { mark: 5 }, gone: { mark: 5 }, anew: { mark: 5 },
                 never: {}, since: {} }, { kept: 5, anew: 6, since: 7 }),
-            ["gone", "anew", "since"]);
+            ["anew", "since"]);
         expect("the node's answer to a start says what it began, that it stands, or why not",
             [{ Ok: { Started: { machine: "skiff", held: "h-9", attach: [] } } },
                 { Err: "s-1 is held on skiff already, so it isn't reopened" },
