@@ -6,7 +6,9 @@
 use std::fs;
 use std::path::Path;
 
-use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Gift, WAITS, unreached};
+use pineapple::pause::carry::{
+    AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Gift, Landed, WAITS, unreached,
+};
 
 use super::carry::{carry, gave, heard, keep, runs_on_mac};
 use super::{Machine, NODE_DOWN, machine, scratch};
@@ -27,9 +29,11 @@ fn a_machine_that_cant_take_a_stop_is_tried_again_after_a_minute() {
         refused,
         vec![Carried {
             failed: Some("refused here".to_owned()),
+            landed: Landed::MayThis,
             ..gave("slack-C1-1.000000", "mac", Gift::Stop)
         }],
-        "the Mac's refusal is said, and it isn't asked again for the other stop"
+        "the Mac's refusal is said, as that of a run that ran and so may have left \
+         the stop there, and it isn't asked again for the other stop"
     );
     assert_eq!(
         unreached(&state, "slack-C1-1.000000"),

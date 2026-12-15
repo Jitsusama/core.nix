@@ -65,12 +65,16 @@ impl Failed {
     }
 }
 
-/// What is known of a machine holding Joel's stop on everything
-/// where a give of it failed. Only a give by the press's road says
-/// more than nothing (`every.rs`), and only the journal's line goes
-/// by it (`look.rs`): the press's record names the machine as asked
-/// and not as holding all the while, so Joel's row says its agents
-/// may not have stopped until how it took the stop is noted.
+/// What is known of a machine holding what a give that failed was
+/// of. A give by the press's road, of Joel's stop on everything,
+/// says which ask it may hold it from (`every.rs`); the carrier's
+/// own, of a stop, its resume or its end, says only where that
+/// give may have landed (`Landed::of_give`). Only the journal's
+/// line goes by it (`look.rs`): the press's record names the
+/// machine as asked and not as holding all the while, so Joel's
+/// row says its agents may not have stopped until how it took the
+/// stop is noted, and the carrier's note says what its machine is
+/// taken to hold, which its next give goes by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Landed {
     /// Nothing says it holds the stop: no ask before this one is on
@@ -116,6 +120,21 @@ impl Landed {
             (false, true) => Self::MayBefore,
             (true, true) => Self::MayEither,
         }
+    }
+
+    /// What is known of a machine the carrier's own give `failed`
+    /// at, of a stop, its resume or its end: that it may hold what
+    /// was given from this ask, where the failure reads as one that
+    /// may have landed all the same ([`Failed::may_have_landed`]),
+    /// which the carrier's note is kept by as well, and nothing
+    /// where it reads as one that can't have, where its node
+    /// refused it, or where the give worked. Of an ask before it
+    /// says nothing, though one may have landed: what that left is
+    /// the note's to say, a copy of the stop or of its resume or
+    /// something no record equals, and a clause of "an ask before"
+    /// would say of a resume what was a stop's.
+    pub(super) fn of_give(failed: Option<&Failed>) -> Self {
+        Self::may(failed.is_some_and(Failed::may_have_landed), false)
     }
 
     /// What a line that couldn't give the stop says of it after the

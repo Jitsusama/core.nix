@@ -7,7 +7,7 @@
 use std::fs;
 use std::path::Path;
 
-use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift};
+use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, Landed};
 use pineapple::pause::{Plan, Runs};
 use serde_json::{Value, json};
 
@@ -140,9 +140,11 @@ fn an_end_that_may_have_landed_has_the_same_record_kept_again_given_anew() {
         to_room(gives),
         vec![Carried {
             failed: Some(lost.to_owned()),
+            landed: Landed::MayThis,
             ..gave(NAME, "room", Gift::Removal)
         }],
-        "the end is told as failed, its answer never having come"
+        "the end is told as failed, its answer never having come, and as one the \
+         room may hold from this ask, which it does"
     );
     assert_eq!(
         (
