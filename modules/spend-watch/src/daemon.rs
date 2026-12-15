@@ -1480,13 +1480,9 @@ impl Steps {
         self.began.at.elapsed()
     }
 
-    /// Holds `status` as the one last written to `path`, at `at`.
+    /// Holds `status` as the one a pass wrote to `path` at `at`.
     fn beats(&mut self, path: PathBuf, status: &status::Status, at: Instant) {
-        self.beat = Some(Beat {
-            path,
-            status: status.clone(),
-            at,
-        });
+        self.beat = Some(Beat::written(path, status, at));
     }
 
     /// The pass wrote `shown` as its status just now, so that is what a
@@ -1528,7 +1524,7 @@ impl Steps {
         });
         self.last = mark;
         if let Some(beat) = &mut self.beat
-            && mark.at.saturating_duration_since(beat.at) >= HEARTBEAT
+            && beat.owed(mark.at)
         {
             beat.say(mark.at);
         }

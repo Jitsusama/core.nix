@@ -91,7 +91,9 @@ fn a_pass_says_the_watch_runs_as_it_begins_unless_none_has_worked_for_long() {
         Beat::begun(&config, None, now).is_none() && said(dir.path()).is_none(),
         "a pass with no status written before it said one as it began"
     );
-    let last = (held(1.0), now, now);
+    // Said again five minutes after its pass worked: it is the pass
+    // that worked the heartbeat's end is counted from, not the saying.
+    let last = (held(1.0), now + Duration::from_secs(300), now);
     assert!(
         Beat::begun(&config, Some(&last), now + FAILING).is_none() && said(dir.path()).is_none(),
         "a pass begun when none had worked for as long as the heartbeat goes on said \
@@ -105,6 +107,58 @@ fn a_pass_says_the_watch_runs_as_it_begins_unless_none_has_worked_for_long() {
         written.0 > 1.0 && written.1 == "on hold" && beat.at == within,
         "a pass didn't say the status last written under a new heartbeat as it began, \
          or didn't count its next beat from then: {written:?}"
+    );
+}
+
+// A pass begins 31 seconds short of when the heartbeat ends, eleven
+// minutes after the last pass that worked, and says the watch runs. A
+// step that ends a second short of that end says it again; one that
+// ends past it says nothing, however long since the last beat: held to
+// the half minute alone, a long pass went on vouching for the figures
+// of the pass before for as long as it ran, past the end a reader
+// counts on. Once the pass has written its own status, that is a pass
+// that worked, and a step half a minute on says it.
+#[test]
+fn a_step_says_no_status_once_no_pass_has_worked_for_as_long_as_the_heartbeat_goes_on() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let config = config_at(dir.path(), Value::Null);
+    let worked = Instant::now();
+    let last = (held(1.0), worked, worked);
+    let began = worked + FAILING.saturating_sub(Duration::from_secs(31));
+    let mut steps = Steps::begun_at(mark(began, 0, 0));
+    steps.beat = Beat::begun(&config, Some(&last), began);
+    let taken = |dir: &Path| {
+        let heard = said(dir);
+        if heard.is_some() {
+            std::fs::remove_file(status_under(dir)).expect("the status is taken away");
+        }
+        heard
+    };
+    assert!(
+        taken(dir.path()).is_some(),
+        "a pass begun short of the heartbeat's end said no status as it began"
+    );
+    steps.ended_at("logs", mark(began, 30, 0));
+    assert!(
+        taken(dir.path()).is_some(),
+        "a step that ended a second short of the heartbeat's end said no status"
+    );
+    steps.ended_at("picture", mark(began, 61, 0));
+    assert_eq!(
+        taken(dir.path()),
+        None,
+        "a step said the old status again once no pass had worked for as long as the \
+         heartbeat goes on"
+    );
+    steps.beats(
+        status_under(dir.path()),
+        &held(2.0),
+        began + Duration::from_secs(62),
+    );
+    steps.ended_at("findings", mark(began, 92, 0));
+    assert!(
+        taken(dir.path()).is_some(),
+        "a step half a minute after the pass wrote its own status didn't say it again"
     );
 }
 

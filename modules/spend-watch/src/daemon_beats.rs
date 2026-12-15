@@ -24,7 +24,9 @@ pub(super) fn said_again(path: &Path, status: &mut status::Status, now: f64) {
 /// last `said`, while a pass `worked` within `FAILING`; past that none
 /// is owed, and this answers a whole heartbeat, never nothing left. The
 /// loop asks this both to say the status again and to sleep until it
-/// does, so the two can't disagree and spin.
+/// does, so the two can't disagree and spin, and a step of a pass asks
+/// it as it ends ([`Beat::owed`]), so a pass at work vouches for the
+/// pass before no longer than the loop would.
 pub(super) fn until_beat(said: Duration, worked: Duration) -> Duration {
     if worked < FAILING {
         HEARTBEAT.saturating_sub(said)
@@ -42,9 +44,23 @@ pub(super) struct Beat {
     pub(super) status: status::Status,
     /// When it was last written or said again.
     pub(super) at: Instant,
+    /// When the pass that wrote it worked, which `FAILING` is counted
+    /// from.
+    pub(super) worked: Instant,
 }
 
 impl Beat {
+    /// `status` as a pass wrote it to `path` at `at`, which is a pass
+    /// that worked then.
+    pub(super) fn written(path: PathBuf, status: &status::Status, at: Instant) -> Self {
+        Self {
+            path,
+            status: status.clone(),
+            at,
+            worked: at,
+        }
+    }
+
     /// The status `last` written, said again at once as a pass begins at
     /// `now`, whenever its last beat was: the pass's first step may be
     /// long. None where no status is written yet, where no pass has
@@ -66,9 +82,19 @@ impl Beat {
             path: runtime.join("status.json"),
             status: status.clone(),
             at: now,
+            worked: *worked,
         };
         beat.say(now);
         Some(beat)
+    }
+
+    /// Whether the status is said again at `at`: a heartbeat after it
+    /// was last said, while the pass that wrote it worked within
+    /// `FAILING` ([`until_beat`]).
+    pub(super) fn owed(&self, at: Instant) -> bool {
+        let said = at.saturating_duration_since(self.at);
+        let worked = at.saturating_duration_since(self.worked);
+        until_beat(said, worked).is_zero()
     }
 
     /// Says the status again, stamped by the wall's clock, as of `at`.
