@@ -316,7 +316,7 @@ async fn begins_slowly(
         &format!(
             "#!/bin/sh\nif [ ! -e {at}/reached ]; then\n  : > {at}/reached\n  tries=0\n  \
              while [ ! -e {at}/go ] && [ $tries -lt 500 ]; do\n    sleep 0.02\n    \
-             tries=$((tries + 1))\n  done\nfi\nprintf '%s\\n' \"$@\" > {at}/given\necho held\n"
+             tries=$((tries + 1))\n  done\nfi\nprintf '%s\\n' \"$@\" > {at}/given\n{HOLDS}"
         ),
     );
     link.starter = Some(Arc::new(Starter {

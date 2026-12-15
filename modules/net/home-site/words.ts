@@ -3,7 +3,7 @@
 // names one device and no other. Nothing here touches the page, so each is
 // proven in node.
 
-import type { House, Other } from "./model.ts";
+import { type House, heldBy, type Other } from "./model.ts";
 
 /** What a device is named and found by: a place in the house or any other device. */
 type Named = Pick<Other, "id" | "name" | "addresses">;
@@ -64,7 +64,7 @@ function typedDegrees(c: number): string {
   return String(Number(c.toFixed(1)));
 }
 
-/** How long `s` seconds is, in the largest unit that says it. */
+/** How long `s` seconds is, in the largest unit that says it, a moment under two minutes. */
 function lasted(s: number): string {
   const minutes = Math.floor(s / SIXTY);
   const hours = Math.floor(minutes / SIXTY);
@@ -74,25 +74,30 @@ function lasted(s: number): string {
   if (hours >= 2) {
     return `${hours} hours`;
   }
-  return minutes >= 2 ? `${minutes} minutes` : "a moment";
+  return s >= A_MOMENT_S ? `${minutes} minutes` : "a moment";
 }
 
 /**
- * How an age is said: how long ago; as `for`, how long since; as `aged`, how long ago only once
- * that is past a moment, since a live page is fresh unless it says otherwise.
+ * How an age is said: how long ago; as `aged`, how long ago only once that is past a moment,
+ * since a live page is fresh unless it says otherwise.
  */
-type Form = "ago" | "for" | "aged";
+type Form = "ago" | "aged";
 
 /** What an age told from `at` says at `now`, as `form` says it. */
 function ageSaid(at: number, now: number, form: Form): string {
   const gap = Math.max(0, now - at);
-  if (form === "for") {
-    return lasted(gap);
-  }
   if (gap < A_MOMENT_S) {
     return form === "aged" ? "" : "a moment ago";
   }
   return `${lasted(gap)} ago`;
+}
+
+/**
+ * How an age is said, by `dataset`, its element's marks: `aged` as `age` marked it, and as the
+ * page reads it back each minute, so the two can't tell it apart.
+ */
+function formOf(dataset: { readonly aged?: string | undefined }): Form {
+  return dataset.aged === undefined ? "ago" : "aged";
 }
 
 /**
@@ -101,12 +106,12 @@ function ageSaid(at: number, now: number, form: Form): string {
  * needs making safe.
  */
 function age(at: number, now: number, form: Form = "ago"): string {
-  const how = form === "ago" ? "" : ` data-${form}`;
+  const how = form === "aged" ? " data-aged" : "";
   return `<span class="age" data-at="${at}"${how}>${ageSaid(at, now, form)}</span>`;
 }
 
 /** An age in a drawing: its element, the moment it holds, how it is said, what it says. */
-const AGES = /(?<held><span class="age") data-at="(?<at>[^"]*)"(?<how>(?: data-[a-z]+)?>)[^<]*/gu;
+const AGES = /(?<held><span class="age") data-at="(?<at>[^"]*)"(?<how>(?: data-aged)?>)[^<]*/gu;
 
 /** `drawing` with each age's moment and words taken out, so a minute passing writes nothing. */
 function ageless(drawing: string): string {
@@ -209,17 +214,21 @@ function fragmentOf(house: House, device: Named): string {
 }
 
 /**
- * The device an address's fragment names: by its id whatever `fragmentOf` writes now, as the
- * network page's where.ts takes one, since a device's address turns between its slug and its id
- * as a namesake comes and goes, and one written either way must still land; else as
- * `fragmentOf` writes it; or none. No slug holds an id's colon, so the two never meet.
+ * The device an address's fragment names: as `fragmentOf` writes it now, first, since that is
+ * what the page wrote; else by its id, as the network page's where.ts takes one, since a
+ * device's address turns from its id to its slug as a namesake goes; else, for a console docked
+ * since, by the device holding the hardware address the id names, which net adds to a docked
+ * console's own; or none. Net gives some ids no colon (the modem's `modem`, a switch read
+ * without its address `switch`), so an id may be another device's slug, which the order lets
+ * stand. A slug written while a device stood alone lands on neither once a namesake shares it.
  */
 function namedBy(house: House, hash: string): Other | undefined {
   const asked = ASKED.exec(decoded(hash))?.groups?.["named"];
   return asked === undefined
     ? undefined
-    : (house.devices.find((each) => each.id === asked) ??
-        house.devices.find((each) => fragmentOf(house, each) === asked));
+    : (house.devices.find((each) => fragmentOf(house, each) === asked) ??
+        house.devices.find((each) => each.id === asked) ??
+        house.devices.find((each) => heldBy(each, asked)));
 }
 
 /** A fragment decoded, or nothing where it doesn't decode, typed or cut short. */
@@ -231,7 +240,6 @@ function decoded(hash: string): string {
   }
 }
 
-export type { Form };
 export {
   age,
   ageless,
@@ -239,6 +247,7 @@ export {
   degrees,
   drawn,
   escaped,
+  formOf,
   found,
   fragmentOf,
   momentsOf,

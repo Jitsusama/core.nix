@@ -156,7 +156,9 @@ impl HeldBack {
     /// Every message held back, each to be judged by its file at its
     /// next judging and not by what this link kept of it
     /// ([`HeldBy::Unread`]), as one the last link held is: what was
-    /// kept of one says who it is aimed at and not who said it.
+    /// kept of one says who it is aimed at, and of an answer who
+    /// signed it, and not whose session said it, this machine's or
+    /// another's.
     pub(super) fn read_again(&mut self) -> Vec<String> {
         for by in self.held.values_mut() {
             if matches!(by, HeldBy::Aim(_)) {

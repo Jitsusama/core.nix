@@ -5768,6 +5768,154 @@ fn critically_full_with_nothing_left_the_runaway_writer_is_frozen_with_its_child
     );
 }
 
+/// Each look a guard made of a file process 700 has open.
+type FileLooks = std::sync::Arc<std::sync::Mutex<Vec<PathBuf>>>;
+
+/// Has `guard` note each look it makes of a file process 700 has
+/// open, the first of them answered as on another disk where
+/// `elsewhere`: whichever file the folder lists first.
+fn looks_at_its_files(home: &Home, guard: &mut Guard, elsewhere: bool) -> FileLooks {
+    let looks = FileLooks::default();
+    let (looked, files) = (looks.clone(), home.root.join("proc/700/fd"));
+    guard.lookup_with(std::sync::Arc::new(move |path| {
+        if !path.starts_with(&files) {
+            return disk_guard::pool::pool(path);
+        }
+        let mut looked = looked.lock().unwrap();
+        looked.push(path.to_owned());
+        let other = elsewhere && looked.len() == 1;
+        disk_guard::pool::pool(if other { Path::new("/dev/null") } else { path })
+    }));
+    looks
+}
+
+// The freeze is what a full disk waits for: the walk of the
+// writer's files ends at the first on the disk full with nothing
+// left. Walked whole first, a file past that one, on a disk that
+// wouldn't answer, held the freeze off for as long as it didn't.
+// Ended at its first file on any disk, a writer whose first is its
+// terminal's was never frozen.
+#[test]
+fn a_runaway_is_frozen_at_the_first_of_its_files_on_the_full_disk() {
+    let home = Home::new();
+    let manager = Manager::default();
+    let mut guard = home.guard(home.critically_full(true));
+    guard.freeze_with(Box::new(manager.clone()));
+    home.writer(700, &app(uid()), 0);
+    let (proc, filling) = (home.root.join("proc"), home.root.join("filling"));
+    for more in ["700/fd/4", "700/fd/5"] {
+        crate::procs::link(&proc, more, filling.to_str().unwrap());
+    }
+    let looks = looks_at_its_files(&home, &mut guard, true);
+    running_away(&home, &mut guard, &app(uid()));
+    let looks = looks.lock().unwrap().len();
+    assert_eq!(
+        (manager.calls().len(), looks),
+        (1, 2),
+        "a runaway with three files open, the first walked on another disk and the \
+         rest on the full one, wasn't frozen; or was only after more of its files \
+         were looked up than up to the first on the full disk"
+    );
+}
+
+// Two disks full with nothing left, and a writer with a file open
+// on each: it is frozen for the first of them as the guard keeps
+// its disks, whichever of its files the folder lists first. Frozen
+// for the disk of the first file met, the disk a writer was thawed
+// for went by the order its files were listed in.
+#[test]
+fn a_runaway_on_two_full_disks_is_frozen_for_the_first_the_guard_keeps() {
+    let home = Home::new();
+    let manager = Manager::default();
+    let other = home.root.join("other");
+    fs::create_dir_all(&other).unwrap();
+    fs::create_dir_all(home.root.join("scratch")).unwrap();
+    let config = Config::parse(&format!(
+        r#"{{ "version": 1, "scope": "user", "status_file": true, "notify": false,
+             "bands": {{ "filling": "100%", "nearly_full": "100%",
+                        "critically_full": "100%", "target": "100%" }},
+             "nix": {{ "bin": "{0}/no-nix/nix", "store": "{0}/no-nix/store" }},
+             "sources": {{ "scratch": {{ "kind": "scratch", "path": "{0}/scratch" }},
+                          "other": {{ "kind": "scratch", "path": "{0}/other" }} }} }}"#,
+        home.root.display()
+    ))
+    .unwrap();
+    let mut guard = home.guard(config);
+    guard.freeze_with(Box::new(manager.clone()));
+    home.writer(700, &app(uid()), 0);
+    let (proc, filling) = (home.root.join("proc"), home.root.join("filling"));
+    for more in ["700/fd/4", "700/fd/5"] {
+        crate::procs::link(&proc, more, filling.to_str().unwrap());
+    }
+    // The folder beside the home's is on a disk of its own, and the
+    // writer's first file walked is on the later of the two.
+    let pool = disk_guard::pool::pool;
+    let (real, made) = (
+        pool(&home.root).unwrap(),
+        pool(Path::new("/dev/null")).unwrap(),
+    );
+    let (looks, files) = (FileLooks::default(), proc.join("700/fd"));
+    let (looked, beside) = (looks.clone(), other.clone());
+    guard.lookup_with(std::sync::Arc::new(move |path| {
+        if path.starts_with(&beside) {
+            return Ok(made);
+        }
+        if !path.starts_with(&files) {
+            return pool(path);
+        }
+        let mut looked = looked.lock().unwrap();
+        looked.push(path.to_owned());
+        Ok(if looked.len() == 1 {
+            real.max(made)
+        } else {
+            real.min(made)
+        })
+    }));
+    running_away(&home, &mut guard, &app(uid()));
+    let status = home.status();
+    let disks: Vec<_> = (status["filesystems"].as_array().unwrap().iter())
+        .filter_map(|disk| disk["path"].as_str())
+        .collect();
+    let beside = other.to_str().unwrap();
+    let homes = disks.iter().find(|disk| **disk != beside).copied();
+    let first = if made < real { Some(beside) } else { homes };
+    assert_eq!(
+        (
+            disks.len(),
+            status["frozen"][0]["path"].as_str(),
+            looks.lock().unwrap().len()
+        ),
+        (2, first, 2),
+        "a runaway with a file open on each of two disks full with nothing left \
+         wasn't frozen for the first of them the guard keeps, or was for the disk \
+         of the first file listed; or its files were walked past the first on \
+         that disk: {status}"
+    );
+}
+
+// A writer's files are walked for a freeze alone. On a disk short
+// of room but not full with nothing left there is none to make,
+// and walked all the same, a file of the writer's on a disk that
+// wouldn't answer held a step that had nothing to ask of it.
+#[test]
+fn a_runaway_on_a_disk_not_yet_full_has_none_of_its_files_looked_up() {
+    let home = Home::new();
+    let manager = Manager::default();
+    fs::create_dir_all(home.root.join("scratch")).unwrap();
+    let mut guard = home.guard(nearly_full(&home));
+    guard.freeze_with(Box::new(manager.clone()));
+    home.writer(700, &app(uid()), 0);
+    let looks = looks_at_its_files(&home, &mut guard, false);
+    running_away(&home, &mut guard, &app(uid()));
+    let writer = home.status()["writer"]["pid"].clone();
+    assert_eq!(
+        (writer, manager.calls().len(), looks.lock().unwrap().len()),
+        (serde_json::json!(700), 0, 0),
+        "a runaway on a disk nearly full wasn't told as who writes most, or was \
+         frozen; or its files were looked up with no freeze to make"
+    );
+}
+
 #[test]
 fn a_writer_with_nothing_open_on_the_disk_or_writing_slowly_is_left_alone() {
     let home = Home::new();
