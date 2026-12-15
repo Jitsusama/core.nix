@@ -4,9 +4,16 @@
  * goes in it, and what stays and is named with why.
  */
 
-import { chmodSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	statSync,
+	symlinkSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { writeHandover } from "../../../../lib/internal/carry/handover.ts";
 import {
 	packedBeside,
 	packScratch,
@@ -57,6 +64,32 @@ const WIDE: Bounds = { archiveBytes: 1 << 20, fileBytes: 1 << 16, entries: 64 };
 describe("the archive a carry packs of its quest's scratch", () => {
 	it("is named for its session, beside the done file", () => {
 		expect(scratchArchiveOf(SESSION)).toBe(NAME);
+	});
+
+	it("is read by whoever reads the done file written beside it", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md", "what was read\n");
+		const readBy = (file: string): string =>
+			(statSync(file).mode & 0o777).toString(8);
+		// The umask is set here, to one that leaves a group everything: one
+		// of 077 would have every mode read alike, the owner's alone.
+		const umask = process.umask(0o007);
+		try {
+			const done = writeHandover(at.into, {
+				session: SESSION,
+				quest: "QEST-20261215-SCRTCH",
+				cwd: "~/src/app",
+				sessionFile: `${SESSION}.jsonl`,
+				trees: [],
+			});
+
+			await packed(at);
+
+			expect(readBy(done)).toBe("660");
+			expect(readBy(join(at.into, NAME))).toBe(readBy(done));
+		} finally {
+			process.umask(umask);
+		}
 	});
 
 	it("holds each plain file and each folder, an empty one too", async () => {

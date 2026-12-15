@@ -455,7 +455,9 @@ fn dated_old_enough(path: PathBuf, shortest: f64, world: &World) -> Option<(scra
 /// that can't be told, keeps all it left beside `tmp/`, and in `tmp/` what
 /// was written within `scratch::LIVE_QUEST_UNWRITTEN` anywhere in it or
 /// holds work, as `scratch::live_reading` reads it; what goes is read
-/// again just before it does. Nothing a quest shares through mycelium, as
+/// again just before it does. One a carry took a session of to another
+/// machine (`carried::holds`) keeps all it left beside `tmp/` and no
+/// more. Nothing a quest shares through mycelium, as
 /// its ledger in any of `ledgers`, a folder of them for each realm, names
 /// it, is offered beside `tmp/`, nor its whole workspace once it's over,
 /// and each is asked again just before it goes. A quest at work has its
@@ -543,7 +545,13 @@ pub(super) fn offer_workspaces(
                 });
             }
         }
-        if !live {
+        // A carried session writes its mark before it ends, so the
+        // marks are never read ahead of the sessions, which `worked`
+        // read: read first, a carry between the two left its quest
+        // with neither. Its `tmp/` goes as nobody's: held as a live
+        // quest's, its build roots never went and its old entries were
+        // read whole at each survey, for as long as the mark stood.
+        if !live && !crate::carried::holds(&workspace.path) {
             offer_beside_tmp(&workspace.path, ledgers, &worked_in, device, world, offers);
         }
     }

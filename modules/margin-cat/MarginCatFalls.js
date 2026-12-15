@@ -61,7 +61,8 @@ function clear(place, cols, at, inWindow) {
 
 // Where it can stand or hang at `place` on `cols`: a stop as
 // MarginCatRoutes.js's are, or null where it's in the air. A ledge
-// counts within `reach` cells of it, a cell unless said.
+// counts within `reach` cells of it, a cell unless said. In a lane as wide as she is she
+// hangs by a side of each window along it: the one she's drawn turned to (`at.drawnTurn`).
 function holding(place, cols, at, reach) {
     if (at.height === undefined) {
         // With no screen's height, it walks the margin at the height
@@ -83,6 +84,7 @@ function holding(place, cols, at, reach) {
     if (at.height !== undefined && Math.abs(place.y - Routes.floor(at)) <= at.cell) {
         return { kind: "floor", c: -1, x: place.x, y: Routes.floor(at), row: 0, how: "stands" };
     }
+    const sides = [];
     for (const [c, column] of cols.entries()) {
         for (const side of [-1, 1]) {
             const hangs = Math.abs(place.x - Routes.sideX(column, side, at)) <= 0.5
@@ -90,11 +92,11 @@ function holding(place, cols, at, reach) {
                 && place.y <= column.bottom - at.tall + 1e-6;
             if (hangs) {
                 const row = column.rows.findIndex(one => place.y <= one.bottom - at.tall + 1e-6);
-                return { kind: "side", c, side, x: place.x, y: place.y, row, how: "hangs" };
+                sides.push({ kind: "side", c, side, x: place.x, y: place.y, row, how: "hangs" });
             }
         }
     }
-    return null;
+    return sides.find(one => one.side === at.drawnTurn) ?? sides[0] ?? null;
 }
 
 // A corner it can grab from `place`: the top of a window's side, a
@@ -317,14 +319,19 @@ function fallsOn(way, cols, at) {
 // climbing (`at.facing`), she turns about there before she climbs, through her front with
 // her feet to the window (MarginCatPosed.js's ends()): she was mirrored head for tail in
 // the one frame (Joel, 2026-12-15: "profiles for walking up and down the screens from
-// various mirrored positions and that it looks natural"). `from` is the first leg she
-// sets off on.
+// various mirrored positions and that it looks natural"). The same where she sets off
+// with no climb, straight into the drawings that take her off the side from its other end,
+// head down where she was drawn head up (`at.drawnTurn`, the side) or up where down. `from`
+// is the first leg she sets off on.
 function turnsBack(way, from, at) {
     const first = way.legs[from];
-    if (first?.kind === "climbs" && first.turn && first.facing === -at.facing) {
+    const off = first?.kind === "leaps" ? first.stages?.[0] : null;
+    const back = first?.kind === "climbs" ? first.turn && first.facing === -at.facing
+        : Boolean(off?.turn) && off.facing * off.turn === -at.facing * at.drawnTurn;
+    if (back) {
         way.legs.splice(from, 0, { kind: "holds", from: first.from, to: first.from,
-            facing: first.facing, turn: first.turn, name: "turns", pose: Ways.HOLDS.turns,
-            ms: MarginCat.TURNS, ease: null });
+            facing: -at.facing, turn: off ? at.drawnTurn : first.turn, name: "turns",
+            pose: Ways.HOLDS.turns, ms: MarginCat.TURNS, ease: null });
     }
 }
 
