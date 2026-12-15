@@ -202,6 +202,17 @@
     boxes.push(...drawnMarks.map((mark) => mark.getBoundingClientRect()));
     return boxes.filter((box) => box.width > 1 && box.height > 1);
   };
+  // A box inside its own border and padding, where its words are set.
+  const insideOf = (element, box) => {
+    const style = getComputedStyle(element);
+    const px = (value) => Number.parseFloat(value) || 0;
+    return {
+      left: box.left + px(style.borderLeftWidth) + px(style.paddingLeft),
+      right: box.right - px(style.borderRightWidth) - px(style.paddingRight),
+      top: box.top,
+      bottom: box.bottom,
+    };
+  };
   const rowsOf = (boxes) => {
     const rows = [];
     for (const box of [...boxes].sort((one, other) => one.top - other.top)) {
@@ -330,10 +341,17 @@
       const framing = part.closest("header, nav, footer") !== null;
       const picture = part.matches(drawn);
       const lines = picture ? [] : boxesOf(part);
-      // Words that wrap fill the box they are set in, their lines' ragged
-      // ends and all; one line draws only itself.
-      const filled = picture || rowsOf(lines).length > 1;
-      const boxes = filled ? [part.getBoundingClientRect(), ...lines] : lines;
+      // Words that wrap fill the box they are set in, inside its padding,
+      // their lines' ragged ends and all: wrapped words are told by a line
+      // that comes within a fifth of that box of filling it. Short lines
+      // broken by hand, and one line alone, draw only themselves.
+      const outer = part.getBoundingClientRect();
+      const inner = picture ? outer : insideOf(part, outer);
+      const reach =
+        Math.max(0, ...lines.map((box) => box.right)) -
+        Math.min(inner.right, ...lines.map((box) => box.left));
+      const wraps = rowsOf(lines).length > 1 && reach >= (inner.right - inner.left) * 0.8;
+      const boxes = picture || wraps ? [inner, ...lines] : lines;
       if (shown(part) && (picture || !framing) && boxes.length > 0) {
         spans.push({
           left: Math.min(...boxes.map((box) => box.left)),
@@ -358,7 +376,7 @@
       return sum;
     };
     const spanned = Math.max(0, ...spans.map(covered));
-    const asked = Math.min(wide, widest) * share;
+    const asked = Math.round(Math.min(wide, widest) * share);
     if (spanned < asked - 1.5) {
       missing.push(
         `the page's widest part is ${Math.round(spanned)} px in a ${wide} px window, under the ` +

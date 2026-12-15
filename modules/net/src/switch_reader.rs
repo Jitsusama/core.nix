@@ -23,6 +23,10 @@ use crate::record::Record;
 use crate::sources::switch::{self, Pages, Report};
 use crate::time;
 
+#[path = "switch_reader_spell.rs"]
+mod spell;
+use spell::{SPELL, Spelled};
+
 /// How often the switch is read, as often as net's daemon reads its report.
 const EVERY: Duration = Duration::from_secs(60);
 
@@ -369,6 +373,13 @@ pub fn run(address: &str) -> Result<(), String> {
             "signing in only to it until a restart",
         )
     }));
+    let mut spelled = Spelled::read(std::env::var_os("STATE_DIRECTORY").map(|folder| {
+        Record::named(
+            PathBuf::from(folder).join(SPELL),
+            "when the switch last answered",
+            "saying since when it hasn't only until a restart",
+        )
+    }));
     if let Some(said) = keeping.told(address) {
         eprintln!("{said}");
     }
@@ -383,7 +394,7 @@ pub fn run(address: &str) -> Result<(), String> {
             known: keeping.known.as_deref(),
             there: listed,
         };
-        let said = round(
+        let mut said = round(
             &agent,
             address,
             password().as_deref(),
@@ -394,6 +405,15 @@ pub fn run(address: &str) -> Result<(), String> {
         for said in keeping.after(&said, listed(address)) {
             eprintln!("{said}");
         }
+        for said in spelled.after(&mut said) {
+            eprintln!("{said}");
+        }
+        // So net can say where eero lists the kept box when the switch has
+        // taken another address than the one read here.
+        if let Kept::Is(known) = &keeping.known {
+            said.hardware = Some(known.clone());
+        }
+        said.address = address.split(':').next().map(str::to_owned);
         // Each change of state goes to the journal, so a spell that has
         // passed can still be told apart by its reason. The reason never
         // holds the password: `kind` keeps only the failure's kind.
@@ -479,6 +499,10 @@ fn round(
         state,
         reason,
         status,
+        answered_at: None,
+        since: None,
+        hardware: None,
+        address: None,
     };
     // A status takes no secret to serve, so a box elsewhere holding the
     // switch's address may serve one, from a session of its own or none:
@@ -534,7 +558,7 @@ fn round(
     }
     report(
         SourceState::Unreachable,
-        Some(format!("its sign-in didn't answer: {unanswered}")),
+        Some(format!("its sign-in {}: {unanswered}", switch::NO_ANSWER)),
         None,
     )
 }
@@ -565,7 +589,10 @@ fn pages(
                 Ok(text)
             }
         })
-        .map_err(|why| format!("its {} page didn't answer: {why}", switch::plainly(page)))?;
+        .map_err(|why| {
+            let named = switch::plainly(page);
+            format!("its {named} page {}: {why}", switch::NO_ANSWER)
+        })?;
         let signed_out = page == "SystemInfoRpm" && !switch::holds_status(&text);
         pages.insert(page.to_owned(), text);
         if signed_out {

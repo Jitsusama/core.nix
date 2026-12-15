@@ -1,9 +1,9 @@
 //! The lends this machine's node is answering, counted so its stop lets
 //! each end before the node does. A node restarting once dropped every
-//! model call in flight at once, each already charged, and its rooms paid
-//! again for each retry. From the stop no new lend is taken, each in
-//! flight runs on for at most a bound, and what is left then is cut,
-//! saying so in its line.
+//! model call in flight at once, each already charged, and the machines it
+//! lends to paid again for each retry. From the stop no new lend is taken,
+//! each in flight runs on for at most a bound, and what is left then is
+//! cut, saying so in its line.
 
 use std::time::Duration;
 

@@ -58,9 +58,13 @@ sandbox its hour-long tokens.
   background every few minutes for the strict sandbox.
 - **`github-broker.ts`**: the hour-long GitHub tokens the machine's
   github-broker gives the strict sandbox, asked for every few minutes.
-- **`delta-token.ts`**: Delta's token for the agent fence, asked of
-  mint outside it once a quarter hour, for `dt` and the workplace's
-  CI command.
+- **`delta-token.ts`**: the change host's token for the agent fence,
+  asked of mint outside it once a quarter hour, for `dt` and the
+  workplace's CI command. The host is the one the home folder's own
+  config names (`workplace.changeHost`), read at each ask and kept
+  with its token; a machine that names none, or whose config is
+  reached through a link out of the home's settings, asks mint for
+  nothing.
 - **`sandbox-shell.ts`**: the shell text both sandboxes build on: a
   word quoted for the shell, and the variable a command travels in.
 - **`sandbox-trees.ts`**: which tree a fenced command stands in, and

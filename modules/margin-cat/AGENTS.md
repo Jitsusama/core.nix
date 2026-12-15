@@ -745,11 +745,12 @@ Her stretch was one drawing she was snapped to from sitting and back: a head on 
 floor, no fore legs, a hind leg a straight post. It's drawn again as a bow, her fore legs
 flat out along the ground with her chin on them, her chest low, her rump high over hind
 legs bent at the hock, her tail up and curled forward, and she goes into it and comes out
-of it: from sitting she stands, her fore paws step out (`stretchingA`), her chest sinks
-and her arms reach (`stretchingB`), she's down (`stretching`), and she rises the way she
+of it: from sitting she turns half round (`halfTurned`) and stands, her fore paws step
+out (`stretchingA`), her chest sinks and her arms reach (`stretchingB`), she's down
+(`stretching`), and she rises the way she
 came, each drawing between held an eighth of a second. By itself, while he reads, she
 pushes a little deeper before she rises, eyes shut and claws out (`stretchingDeep`); after
-a yawn and as the screen unlocks she's down and up, about a second in all. She leans back
+a yawn and as the screen unlocks she's down and up, a second and a third in all. She leans back
 as she bows, her head drawing back from her paws a pixel a drawing while her hind feet
 stay where they stood, so no part of her is carried stiff. Whether it reads as a cat's
 stretch, and whether its pace feels right, his eye says on his own screen.
@@ -757,8 +758,8 @@ stretch, and whether its pace feels right, his eye says on his own screen.
 - Held by `margin-cat-scenes.qml`: "a stretch is gone into and come out of, a drawing at a
   time, pushed deeper between"
 - Held by `margin-cat-scenes.qml`: "after a yawn she bows into it and rises the way she came"
-- Held by `margin-cat-scenes.qml`: "as the screen unlocks she bows, holds it and rises, about a
-  second in all"
+- Held by `margin-cat-scenes.qml`: "as the screen unlocks she bows, holds it and rises, a
+  second and a third in all"
 - Held by `margin-cat-scenes.qml`: "each drawing between held an eighth of a second, never
   snapped past"
 - Held by `margin-cat-on-niri-test.py`: "def test_the_cat_stretches_as_the_screen_unlocks"
@@ -828,6 +829,34 @@ what she catches is her yarn. His "chasing string" is kept as the play it named.
 The stretch he saw was still the one drawing snapped to; the bow she goes into (A Stretch
 She Goes Into and Comes Out Of) reached his laptop after he said this.
 
+Of the changes between her drawings, the one that jumped most was between her sit, where
+she faces him, and anything in profile, her stand and her crouch: her whole head, her
+trunk and her tail were somewhere else from one frame to the next. A drawing stands
+between them now (`halfTurned`): she's still sat, her head half round and between the
+two sizes, her chest up off her haunch, her tail half lifted. Any stand or crouch that
+follows her sit or one of her sat poses is drawn so for its first four frames, and any
+that her sit follows for its last four, wherever she walks, climbs, hops or pounces.
+Where she sets off walking or running straight from a sat pose, as after her butterfly
+or up to her yarn, or stops into one, with no stand between, it's that sat pose's own
+last four frames, or first. It changes only what's drawn, never where she is or how
+long the hold is, and a hold too short to show its own drawing besides keeps its own.
+Into a stretch and out of it, where each drawing is held an eighth of a second, it's
+held as long as the rest.
+
+On 15 Dec, asking how to see her animations, he said: "i want to make sure all motions
+are smooth and look right." Played one after another from her own scripts, the change
+that still jumped was her turning about. Sat, she's drawn turned the way she last went,
+her tail to that side of her; turned the other way her tail is on the other side and
+she's six columns over in her square. So wherever she turned about, to play the other
+way, to walk back from a play or to follow his keys back, her tail jumped across her
+and she jumped over with it. A drawing stands in that turn now (`turnedAbout`): she
+faces him in the middle of her square, her tail swung behind her. A route's first hold,
+where she sat turned the other way before it, opens on it, ahead of its half turn where
+it has one: four frames, or two where the hold is too short for four and its half turn
+both. A sat hold closes on it where the beat after faces the other way. And a play now
+begins turned the way she sat, where it began turned left whichever way she sat, so she
+turns about only where the play is the other way.
+
 - Held by `margin-cat-games.qml`: "five cells up and back where it sat, never along"
 - Held by `margin-cat-games.qml`: "with no room above its square, it still hops five cells"
 - Held by `margin-cat-games.qml`: "and its leap's drawings are clear that far over its ears,
@@ -878,8 +907,35 @@ She Goes Into and Comes Out Of) reached his laptop after he said this.
 - Owed since 2026-12-15: a case of the view's wiring, that a play bringing its own thing
   over a lying yarn shows it from its first frame while the yarn fades; it's
   `MarginCatScreen.qml`'s, which needs Quickshell and niri.
+- Held by `margin-cat-chases.qml`: "getting up from her sit she's half turned for four
+  frames, then stands"
+- Held by `margin-cat-chases.qml`: "sitting down she's crouched, then half turned for her
+  last four frames"
+- Held by `margin-cat-chases.qml`: "and never between two drawings in profile, as her stand
+  and her crouch"
+- Held by `margin-cat-chases.qml`: "nor where a hold is too short to show its own drawing
+  besides"
+- Held by `margin-cat-games.qml`: "she goes into its crouch and comes out of its landing
+  half turned"
+- Held by `margin-cat-games.qml`: "as she does from watching her yarn into a crouch, and
+  from landing on it to pin it"
+- Held by `margin-cat-games.qml`: "she turns half round out of her watch to walk up to it,
+  and into her bat"
+- Held by `margin-cat-chases.qml`: "from watching it flit she turns half round for four
+  frames, then bolts"
+- Held by `margin-cat-chases.qml`: "sat turned the other way she turns about, then half
+  round, then stands"
+- Held by `margin-cat-chases.qml`: "and sat turned the way she goes she only turns half
+  round"
+- Held by `margin-cat-chases.qml`: "a play begins turned the way she sat, and she turns
+  about only to play"
+- Owed since 2026-12-15: a case of the view's wiring, that her screen tells a walk and a
+  play the way she sits; it's `MarginCatScreen.qml`'s, which needs Quickshell and niri.
 - Owed since 2026-12-14: "every frame transition looks beautiful" for the changes between
-  drawings this pass didn't redraw: sitting to standing, a walk's stop, a groom's strokes.
+  drawings not yet gone over: a walk's last stride into its stop, a groom's strokes, her
+  turn of the head to her yarn, each play's way back to her sit, and her gallop, whose
+  head swings six rows between two of its drawings; and "evaluate all of the frames" for
+  the drawings this pass and the last didn't redraw.
 
 ### Letters Beside the Kitty, the Puppy for What Waits
 

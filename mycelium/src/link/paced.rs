@@ -91,8 +91,11 @@ use std::sync::Arc;
 use serde_json::Value;
 use tokio::time::{Duration, Instant};
 
+use crate::link::Frame;
+use crate::link::presence::told::patch::Moved;
 use crate::mesh;
 use crate::networks::kept::{self, Kept};
+use crate::record::Returning;
 use crate::wire::Returned;
 
 /// The least time between two sends of one session's presence over a
@@ -250,6 +253,64 @@ impl Said {
     pub fn returned(mut self, returned: Option<Returned>) -> Self {
         self.returned = returned;
         self
+    }
+
+    /// The holds its session stood in before and how its return
+    /// stands, as its machine's node said them when it went
+    /// ([`returns`]), each as a frame carries it: the return without
+    /// its node's own sentence, which that node leaves out of its
+    /// answer and this end would not pass on had it not.
+    ///
+    /// [`returns`]: crate::link::presence::told::returns
+    fn returned_as_framed(&self) -> (Vec<String>, Option<Box<Returning>>) {
+        self.returned.as_ref().map_or((Vec::new(), None), |said| {
+            let unsaid = |returning: &Returning| {
+                Box::new(Returning {
+                    said: None,
+                    ..returning.clone()
+                })
+            };
+            (
+                said.held_before.clone(),
+                said.returning.as_ref().map(unsaid),
+            )
+        })
+    }
+
+    /// The frame that says `body` whole as `session`'s presence,
+    /// beside this one's leases, holder, starter, holds before and
+    /// return.
+    #[must_use]
+    pub fn presence(&self, session: String, body: Value) -> Frame {
+        let (held_before, returning) = self.returned_as_framed();
+        Frame::Presence {
+            session,
+            body,
+            leases: Some(self.leases.clone()),
+            held: self.held.clone(),
+            stuck: None,
+            started_by: self.started_by.clone(),
+            held_before,
+            returning,
+        }
+    }
+
+    /// The frame that says what `moved` of `session`'s presence
+    /// since a link last said it, beside what [`Self::presence`]
+    /// says beside a body.
+    #[must_use]
+    pub fn patch(&self, session: String, moved: Moved) -> Frame {
+        let (held_before, returning) = self.returned_as_framed();
+        Frame::Patch {
+            session,
+            set: moved.set,
+            unset: moved.unset,
+            leases: Some(self.leases.clone()),
+            held: self.held.clone(),
+            started_by: self.started_by.clone(),
+            held_before,
+            returning,
+        }
     }
 
     /// Marks that a link judges this by `whole`, its session's

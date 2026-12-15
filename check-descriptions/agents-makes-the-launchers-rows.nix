@@ -159,7 +159,7 @@
   read, one count alone said as a floor with a plus once cadence's wait is over and
   never as the sum, no all well said while a cadence on this machine hasn't said
   both its headlines or while a source of Asked For is here and unread or the node
-  has yet to answer its cells or its carries, a wait that
+  has yet to answer its cells or its carries or how its starts stand, a wait that
   only both headlines read or its ten seconds end and that a machine without
   cadence never begins, one whose source is
   silent or too old or that a node away last said saying so in its row, all well
@@ -188,6 +188,8 @@
   count out at none, a cell in line says its place where another says it is
   moving, one at or past four-fifths of its context says how full first, each
   ends with what it spent today where spend-watch says so and the screen isn't shared,
+  spend-watch's collection read as one not written, and its rent as rent unread, once
+  no heartbeat has landed beside it for two minutes of the machine's running time,
   the costliest lens saying it once and the heaviest after what the cell holds, a cell's
   drawer's eyebrow is its address and then its machine, as written, and the
   bounds at a thousand and five thousand cells are held

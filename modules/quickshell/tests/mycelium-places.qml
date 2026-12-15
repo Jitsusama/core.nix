@@ -179,6 +179,9 @@ ShellRoot {
         property var tagsBack: []
         property var walked: null
         property var selected: null
+        // Whether a listing only says again what's there, and in the place's own order.
+        property bool steadying: false
+        property bool ordering: false
         // Where a key was pressed, as the launcher keeps a place left.
         property var left: "where it was pressed"
         // His own Return, until a case walks it from outside (Sprouting.fromJoel).
@@ -487,6 +490,12 @@ ShellRoot {
             "verb:agent:talk");
         Expect.same("a cell steps to its page under its row, and is no door",
             [tide.watches, tide.lands === true], ["cell/TIDE01", false]);
+        // What its mark is inked by (Choice.qml's actsToo): muted as every row holding more
+        // is, a live cell's read as a paused one's but for the word at its right.
+        const stuck = named(rows, "Stuck");
+        Expect.same("a cell's row acts by Return and holds its page, where a lens only holds",
+            [tide.returnsFirst, tide.nested, stuck.returnsFirst, stuck.nested],
+            [true, true, undefined, true]);
         Expect.same("a cell's acts, in reach of its row in the order served",
             tide.operands().map(row => row.wordsId ?? row.key),
             ["verb:agent:switch", "verb:agent:talk", "verb:more",
@@ -546,12 +555,12 @@ ShellRoot {
                 "Map", "Pause", "Carry Home", "Stop"]);
         const inside = named(named(rows, "Cells").verbs(), "Reef Survey");
         Expect.same("a cell on another's page is a door, its Return still Go To",
-            [inside.lands, inside.watches, inside.returns?.key],
-            [true, "cell/REEF02", "verb:agent:switch"]);
+            [inside.lands, inside.watches, inside.returns?.key, inside.returnsFirst],
+            [true, "cell/REEF02", "verb:agent:switch", true]);
         const network = named(named(rows, "Networks").verbs(), "Reef Survey");
         Expect.same("a network on it is a door, Return going through it",
-            [network.lands, network.watches, network.returns?.verb],
-            [true, "network/ties.reef02", "more"]);
+            [network.lands, network.watches, network.returns?.verb, network.returnsFirst],
+            [true, "network/ties.reef02", "more", undefined]);
         Expect.same("its machine is a door", named(rows, "Machine").lands, true);
         Expect.same("an act's row does what Agents makes of it",
             named(rows, "Go To").returns?.key, "verb:agent:switch");
@@ -560,6 +569,13 @@ ShellRoot {
         const footprint = named(rows, "Footprint");
         Expect.same("a figure nothing reads yet does nothing, where the part holding it does",
             [named(footprint.verbs(), "Traffic")?.idle, footprint.idle], [true, undefined]);
+        // Return on it is held still with why, by the launcher's own rule for a held row
+        // (Arming.js's holdsStill: still, and no run), where it shut the launcher; the part
+        // holding it, which Return steps into, is never held.
+        const traffic = named(footprint.verbs(), "Traffic");
+        Expect.same("so Return on it holds still and says there's nothing more",
+            [traffic?.still, traffic?.stillWhy, typeof traffic?.run, footprint.still],
+            [true, "nothing more here", "undefined", undefined]);
         const quest = named(named(rows, "Work").verbs(), "Quest");
         Expect.same("a figure whose place the launcher holds none for copies",
             [quest.figure, quest.watches === undefined], [true, true]);
@@ -631,6 +647,24 @@ ShellRoot {
     function search() {
         if (foundMore < 1)
             return;
+        // Home lists one row of what's found, so one is made for it: the best, which the
+        // watch serves here and so is made already, or the one picked before for what's
+        // typed, as the launcher's own gathering puts it first.
+        const early = theAgents.tally.rows;
+        const home = places.search("reef", {});
+        Expect.same("at home the best found alone is listed, with how many more, no row made",
+            [names(home.rows), home.more, home.grade, theAgents.tally.rows - early],
+            [["Chart the Reef"], 2, 0, 0]);
+        const picked = places.cells.foundMadeAs(places.cells.found, "row:cells:cell:WRCK01");
+        Expect.same("with the keys of all it found, which its picks are counted among, no row made",
+            [home.keys().length, home.keys().includes(picked), theAgents.tally.rows - early],
+            [3, true, 0]);
+        const learned = places.search("reef", { [picked]: { weight: 1 } });
+        Expect.same("one picked before for what's typed takes its place, the one row made",
+            [names(learned.rows), learned.more, learned.rows[0].key === picked,
+                theAgents.tally.rows - early], [["Reef Wreck"], 2, true, 1]);
+        Expect.same("and a step into it lists all that was found", names(home.whole()),
+            ["Chart the Reef", "Reef Survey", "Reef Wreck"]);
         const found = places.search("reef");
         Expect.same("what the daemon found, in its order, a cell no watch serves among them",
             [names(found.rows), found.grade],
@@ -651,8 +685,29 @@ ShellRoot {
         Expect.same("while more letters' answer is out, the last found that hold them stand for it",
             [names(stood.rows), stood.stands, stood.rows[0] === wreck, places.awaits("reef w")],
             [["Reef Wreck"], true, true, true]);
+        const stoodHome = places.search("reef w", {});
+        Expect.same("at home the first of them that holds the letters stands, the rest counted",
+            [names(stoodHome.rows), stoodHome.stands, stoodHome.more, stoodHome.keys()],
+            [["Reef Wreck"], true, 0, [wreck.key]]);
+        const stoodIn = places.stoodIn;
         Expect.same("and the answer had, as it is again for the letters before, stands for none",
             places.search("reef").stands, undefined);
+        // Only what stood for an answer gives it its place: an answer to words already
+        // answered is said in place, where it was listed again in the daemon's order
+        // under his cursor. A listing that only says again what's there puts the answer
+        // under what stood for it, so that still stands until it's listed in its order.
+        const answered = places.stoodIn;
+        places.search("reef w");
+        theLauncher.steadying = true;
+        places.search("reef");
+        const inPlace = places.stoodIn;
+        theLauncher.ordering = true;
+        places.search("reef");
+        theLauncher.steadying = false;
+        theLauncher.ordering = false;
+        Expect.same("what's listed stands for an answer only until the answer is listed in "
+            + "its own order, never by one said in place",
+            [stoodIn, answered, inPlace, places.stoodIn], [true, false, true, false]);
         Expect.same("no watch serves its drawer, so it has none until it's drawn, which asks",
             [wreck.drawer(), wreck.drawerUnread()], [null, true]);
         theLauncher.selected = wreck;
@@ -904,9 +959,32 @@ ShellRoot {
         Expect.expect("each made from the machine its ask names",
             made.includes("verb:machines:start ") && made.includes("verb:machines:update "),
             made.join(", "));
+        oneRemade();
         unsaidActs();
         root.waiting = "the shut watch";
         theLauncher.open = false;
+    }
+
+    // One row let go by its key is made again with its acts as it's next read, which is
+    // how Agents has the Return of a cell whose session came late made anew, and the rows
+    // beside it are kept as made.
+    function oneRemade() {
+        const answers = () => made.filter(one => one === "verb:agent:answer REEF01").length;
+        const reef = named(places.rowsOf("cells"), "Chart the Reef");
+        const tide = named(places.rowsOf("cells"), "Tide Tables");
+        const before = answers();
+        Expect.same("a row named by its key is let go, and one not made lets none go",
+            [places.remadeAt("cells", ["row:cells:cell:REEF01"]),
+                places.remadeAt("cells", ["row:cells:cell:NONE01"])], [1, 0]);
+        const again = named(places.rowsOf("cells"), "Chart the Reef");
+        Expect.same("it is made again with its Return's act, the row beside it kept",
+            [again !== reef, again.returns?.key, answers() > before,
+                named(places.rowsOf("cells"), "Tide Tables") === tide],
+            [true, "verb:agent:answer", true, true]);
+        Expect.same("a place says whether it serves a row by a key",
+            [places.serves("cells", "row:cells:cell:REEF01"),
+                places.serves("cells", "row:cells:cell:NONE01"),
+                places.serves("cell/NONE01", "row:cells:cell:REEF01")], [true, false, false]);
     }
 
     // An act the shell has no words for is on no row, and where it was Return's, Return
@@ -917,9 +995,9 @@ ShellRoot {
             places.remade() > 0, "none was let go");
         const tide = named(places.rowsOf("cells"), "Tide Tables");
         Expect.same("a cell whose Return act can't be said steps to its page by Return",
-            [tide.returns === undefined, tide.verb, tide.watches,
+            [tide.returns === undefined, tide.verb, tide.watches, tide.returnsFirst,
                 tide.operands().some(row => (row.wordsId ?? row.key) === root.unsaid)],
-            [true, "more", "cell/TIDE01", false]);
+            [true, "more", "cell/TIDE01", false, false]);
         const page = places.rowsOf("cell/TIDE01");
         Expect.same("the act's own row on its page is no row", named(page, "Go To"), null);
         const inside = named(named(page, "Cells").verbs(), "Reef Survey");

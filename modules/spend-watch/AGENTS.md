@@ -220,7 +220,19 @@ feed speaks.
   a rate corrected later doesn't reach hours already kept; hours over
   sixty-two days old go. `collection.json` says `rent` from them: an
   hour now, today, this month, the last twenty hours, and each listed
-  machine's own with who asked for it where its name says. No bill is
+  machine's own with who asked for it where its name says. A machine
+  whose rate is short of something the table has no rate for, the
+  shape it runs on or a kind of disk it holds, says so in its row by
+  `unpriced: true`, a key left out of a row the table prices whole,
+  so a reader that sums the rows can withhold the sum. `rent` says
+  the same key at its top wherever the last sample holds anything
+  the table has no rate for, a loose disk's kind too, since its own
+  `rate`, `loose` and `said.rate` are then short. Both speak of the
+  last sample and this pass's table, not of the hours already kept.
+  A key left out proves a rate whole only in a collection written by
+  a build that holds both keys: before it, the notes' «The table has
+  no rate for» line alone says a rate short. A disk whose size is
+  out of bounds counts as nothing and marks nothing. No bill is
   read, so every figure is about; nothing reaches back before the first
   sample; today and the month begin at the UTC clock hour that holds
   local midnight; two samples over an hour apart count nothing between
@@ -311,8 +323,9 @@ feed speaks.
   this build's maker sets `hold`, `rents` and `rent` as one. `rents`
   is the held watch's own config speaking, which may be older than
   the account's renting: false says that config names no rent, not
-  that the account rents nothing, the fifth exception above, which
-  a reader can't hold. `hold` and `rents` stand as `rent`
+  that the account rents nothing, the exception above of a hold
+  over a config from before the account rented, which a reader
+  can't tell. `hold` and `rents` stand as `rent`
   does until this run's first pass that works has written, through a
   hold since ended and through passes that fail; the status's row
   `held` under a fresh heartbeat says the hold is still on. The two
@@ -355,13 +368,17 @@ feed speaks.
   daemon reads `rent` from the collection for a machine's page, and
   reads the second handle alone: it holds `rent.seen` against its own
   clock, by the same five minutes ahead and hour behind, and says no
-  figure of rent marked unread or stamped outside them. It doesn't
-  read the heartbeat, so under a watch that has stopped its page says
-  the last figures until that stamp is an hour old.
+  figure of rent marked unread or stamped outside them. It reads the
+  first handle too (`modules/agents/src/spend_beat.rs`): once no
+  status with another heartbeat has landed for two minutes of the
+  machine's running time it holds the whole collection back, and its
+  pages say rent unread over the last notes, so the hour on that
+  stamp governs only under a watch that still runs.
   `src/rent.rs` prices a span,
   `src/rent_kept.rs` reads the file and keeps the hours, and
   `src/rent_kept/place.rs` keeps where the reading stopped and what
-  the file is known by. A file not known is read again from its
+  the file is known by; `src/rent_kept/rows.rs` makes each machine's
+  row. A file not known is read again from its
   start, and what keeps it from counting twice is the last sample
   counted, which every sample no later than is passed over: under no
   last sample that reads, one kept that is no sample or none kept
@@ -392,19 +409,36 @@ feed speaks.
   reading began, which the line numbers, any span after it that was
   counted before is counted again. That length is the least the
   file was met holding since: a pass that meets it shorter inside
-  such a reading lowers it and says so, from what to what (`is met
-  holding`). Past it, as at a clock put
+  such a reading lowers it and says so, from what it was last held
+  to (`is met holding`), with what comes of it by what of the last
+  sample stands: under one that stands no sample at or before it is
+  counted again, so the line asks nothing of its reader; under one
+  stamped ahead the stamp is let go for the first line that ends
+  past the lowered length; under none kept that reads a span
+  counted before is counted again if the file holds it past where
+  its reading stopped. The lowered length is kept before the line
+  is said, so a pass that can't keep it says nothing and fails, and
+  a watch stopped between the two says it never. Past it, as at a clock put
   right over a file only added to, the line says what follows was
   written since, and that it is counted again only if the writer
   wrote again what was counted before, which the watch can't know:
   a file written anew with what it held and met whole at a line's
   end, or one cut and grown again inside the reading, is said so
   while a span is counted twice. What tells such a past line from a
-  healthy one is a line of that file before it, since the watch
-  started or the last sample was kept: its place forgotten (`is
-  read again from its start`, `is empty`, `is gone`) or the file
-  met short (`is met holding`). With none before it, as at a clock
-  put right, nothing was counted twice. No command sums the
+  healthy one is a line of that file before it in the journal: its
+  place forgotten (`is read again from its start`, `is empty`, `is
+  gone`) or the file met short (`is met holding`). No line says how
+  far back to look: the last sample counted is kept without a word,
+  and under none that reads there is none, so the only bound is the
+  history's own beginning. The watch's start is no
+  bound: the place and the length are kept in the history and stand
+  through a restart, so the line may lie before one. With none
+  before it in a journal that reaches back to that beginning, as at
+  a clock put right, nothing was counted twice, unless a watch was
+  stopped between keeping a lowered length and saying it, which no
+  line shows; a journal that doesn't reach that far, as
+  one read from the last boot or one trimmed since, proves
+  nothing. No command sums the
   samples, and the file may have been cut since. A span counted
   twice stands in the month until the month turns: nothing takes
   it out, and the hours go only after sixty-two days.

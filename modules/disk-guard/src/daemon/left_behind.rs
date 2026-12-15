@@ -17,9 +17,10 @@ use std::path::Path;
 /// calls frozen, a minute after the try: a guard stopped at a switch in
 /// the middle of a freeze, or a give-up whose thaw failed, leaves one
 /// stopped, writing nothing, so no look for a runaway would ever see it
-/// and nothing would ever thaw it. Taken as frozen, it's thawed once its
-/// disk has room, as any other. One gone is forgotten. Says whether any
-/// was due a look.
+/// and nothing would ever thaw it. Taken as frozen, with its pid kept
+/// and not its disk, it's thawed as one found with no record is: once
+/// every disk it has a file open on has room. One gone is forgotten.
+/// Says whether any was due a look.
 ///
 /// # Errors
 ///

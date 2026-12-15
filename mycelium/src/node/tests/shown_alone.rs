@@ -294,15 +294,10 @@ pub(super) fn tells(session: &str, address: &str, on: &str) -> link::Frame {
 
 /// A room's word of the session `body` names, with nothing beside it.
 pub(super) fn told(body: Value) -> link::Frame {
-    link::Frame::Presence {
-        session: body["session"].as_str().expect("it names one").to_owned(),
+    link::Frame::presence(
+        body["session"].as_str().expect("it names one").to_owned(),
         body,
-        leases: None,
-        held: None,
-        started_by: None,
-        held_before: Vec::new(),
-        returning: None,
-    }
+    )
 }
 
 /// A room's word of `session` of its own, going by `address`.

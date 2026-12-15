@@ -54,6 +54,52 @@ fn only_the_screen_holding_the_brightness_says_the_light_and_only_while_looked_a
     );
 }
 
+#[test]
+fn a_light_with_no_lux_read_keeps_its_room_light_its_answer_and_the_summarys_two() {
+    // What reads the Room Light's row once made: the answer asked by its
+    // word, served only where the part's row is, and the summary, whose
+    // move has the shell ask a light's answer again. Each as a look the
+    // machine daemon didn't answer leaves it, and as a look's first
+    // answer does, which says no lux.
+    let ways = [
+        (json!(123.4), crate::light::Reading::Unread, "unread"),
+        (Value::Null, crate::light::Reading::Read, "read with no lux"),
+    ];
+    for (lux, reading, when) in ways {
+        let light = Light::of(&[
+            json!({"key": "backlight:intel_backlight", "kind": "backlight",
+                "device": "intel_backlight", "brightness": 48, "max_brightness": 96,
+                "connector": "eDP-1"}),
+            json!({"key": "light:iio:device0", "kind": "light", "device": "iio:device0",
+                "name": "als", "raw": 1234, "scale": 0.1, "offset": 0, "lux": lux}),
+        ]);
+        let seen = Seen {
+            light: &light,
+            reading,
+            now: 500,
+            looked: true,
+        };
+        let made = super::super::rows(&desk(), &BTreeMap::new(), None, true, &seen, &words());
+        let keyed = |key: &str| made.iter().find(|row| row["key"] == key);
+        let room = keyed("row:displays:room:eDP-1");
+        assert_eq!(
+            room.map(|row| (&row["side"], &row["acts"])),
+            Some((&json!([{"said": "\u{2026}"}]), &json!([]))),
+            "a light {when} doesn't keep its Room Light inside the screen with an ellipsis"
+        );
+        assert!(
+            keyed("row:displays:answer:room:eDP-1").is_some(),
+            "a light {when} serves no answer for the room's light asked by its word"
+        );
+        let said = &summary(&desk(), &made, &words())["light"]["said"];
+        assert_eq!(
+            said.as_array().map(Vec::len),
+            Some(2),
+            "a light {when} says other than its Brightness and its Room Light: {said}"
+        );
+    }
+}
+
 /// The screens whose rows say they hold the Brightness, by connector.
 fn lighting(rows: &[Value]) -> Vec<&str> {
     rows.iter()

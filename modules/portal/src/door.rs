@@ -16,8 +16,10 @@
 //!
 //! A caller says one line, `show ADDRESS`, a plain address, and is
 //! answered one: `shown`, or `refused: ` and why, or `unanswered: `
-//! and why where its window was too slow to say: that is no word on
-//! the cell, so its caller may ask another window. One caller is
+//! and why where its window was too slow to say or let the ask go
+//! unheard, as one that is ending does: that is no word on the
+//! cell, so its caller may ask another window. An address is 64
+//! letters at the most, here as at every door. One caller is
 //! heard at a time, on a thread of the door's own, and each is
 //! given a few seconds whole to say its line, so one that connects
 //! and says nothing holds the next caller that long and the window
@@ -34,7 +36,7 @@ use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Sender};
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use crate::node;
@@ -51,8 +53,28 @@ const REFUSED: &str = "refused: ";
 /// What one begins with where the window said nothing in time.
 const UNANSWERED: &str = "unanswered: ";
 
+/// What follows it where the window let the ask go with nothing
+/// said, which a window that is ending does: no answer will come
+/// however long its caller waits.
+const LET_GO: &str = "its window let the ask go unheard; ask it again, or ask another";
+
+/// What a line that asks nothing the door takes is refused by,
+/// with the bound it holds an address to said in numbers.
+const TAKES: &str = "it takes one line, show and a cell's address of at most 64 letters";
+
 /// The most bytes of a caller's line: an address is a few letters.
 const MOST: usize = 256;
+
+/// The most letters of a cell's address, at this door and at every
+/// other a window is asked by: a node's are a few.
+pub const LETTERS: usize = 64;
+
+/// Whether `address` names one cell as a door takes one: letters,
+/// figures, - and _ alone, and no more than [`LETTERS`] of them.
+#[must_use]
+pub fn names_a_cell(address: &str) -> bool {
+    node::plain(address) && address.len() <= LETTERS
+}
 
 /// How long a caller is given to say its line, the window to say
 /// what came of it, and a caller waits on a door.
@@ -186,7 +208,8 @@ fn bound(folder: &Path) -> io::Result<(UnixListener, PathBuf)> {
 /// `tell`, and what the window says came of it is said back. A line
 /// that asks nothing the door takes is refused with nothing told.
 /// A window that says nothing in `patience` is said as unanswered,
-/// which refuses nothing: it may hold the cell and be busy.
+/// which refuses nothing: it may hold the cell and be busy. One
+/// that let the ask go is said so at once, and as unanswered too.
 fn answer(mut caller: UnixStream, tell: &impl Fn(Asked), patience: Duration) {
     let came = heard(&caller, Instant::now() + patience).map(|address| {
         let (answer, answered) = mpsc::channel();
@@ -204,7 +227,10 @@ fn answer(mut caller: UnixStream, tell: &impl Fn(Asked), patience: Duration) {
         // were built before the two were told apart.
         Ok(Ok(Ok(Came::Shown | Came::Opening))) => "shown\n".to_owned(),
         Ok(Ok(Err(Refusal { words: why, .. }))) | Err(why) => format!("{REFUSED}{why}\n"),
-        Ok(Err(_)) => format!("{UNANSWERED}its window didn't answer in time\n"),
+        Ok(Err(RecvTimeoutError::Timeout)) => {
+            format!("{UNANSWERED}its window didn't answer in time\n")
+        }
+        Ok(Err(RecvTimeoutError::Disconnected)) => format!("{UNANSWERED}{LET_GO}\n"),
     };
     // A caller that has gone is told nothing.
     let _ = caller.set_write_timeout(Some(patience));
@@ -240,9 +266,9 @@ fn asked(line: &str) -> Result<String, String> {
     let said = line
         .strip_suffix('\n')
         .and_then(|line| line.strip_prefix(SHOW));
-    said.filter(|address| node::plain(address))
+    said.filter(|address| names_a_cell(address))
         .map(str::to_owned)
-        .ok_or_else(|| "it takes one line, show and a cell's address".to_owned())
+        .ok_or_else(|| TAKES.to_owned())
 }
 
 /// The process at the other end of `caller`, as the kernel says it.
@@ -285,9 +311,12 @@ pub enum Reply {
     Shown,
     /// Its window, or its door, refused, and says why.
     Refused(String),
-    /// No portal answered at that door, or its window was too slow
-    /// to, and why is said: the cell may be shown by another.
+    /// Its door answered that its window said nothing of the cell,
+    /// or in a word this doesn't know, and why is said: the cell
+    /// may be shown by another.
     Unanswered(String),
+    /// No portal answered at that door, and why is said.
+    NoDoor(String),
 }
 
 /// Asks the portal of the process `pid`, by its door under the
@@ -312,7 +341,7 @@ pub fn ask(folder: &Path, pid: u32, address: &str, patience: Duration) -> Reply 
             // A word a door of a later day says is no refusal either.
             _ => Reply::Unanswered("it said nothing this understands".to_owned()),
         },
-        Err(why) => Reply::Unanswered(why.to_string()),
+        Err(why) => Reply::NoDoor(why.to_string()),
     }
 }
 

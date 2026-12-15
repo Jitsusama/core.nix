@@ -7,7 +7,7 @@
 //! None of them: nothing, but where the two moved a line of the
 //! old-words list and its file between them (below). Pages alone,
 //! `PROTOCOL.md`, a page under
-//! `protocol/` or `RETRIES.md`: the two programs that read the
+//! `protocol/` or `RETRIES.md`: the three programs that read the
 //! pages, the pages' own cases and rumdl, on the merge's tree, and
 //! the library's tests
 //! with them where the head touches the crate's code and no earlier
@@ -198,7 +198,7 @@ pub struct Under<'a> {
 /// What is still to run where main moved pages alone: each reader
 /// of a page that `mycelium/AGENTS.md` names for that run, where a
 /// case of the crate's holds the names to what its tree shows.
-const PAGES_RUN: &str = "`cargo test --test written --test mission_written`, \
+const PAGES_RUN: &str = "`cargo test --test written --test mission_written --test idle_written`, \
      `bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .` from mycelium/ in the \
      crate's shell and rumdl, main having moved pages alone, and with them, where the head \
      touches the crate's code and no earlier merge's tree was run, the library's tests whole \
@@ -252,7 +252,7 @@ const OWNERS: &str = "a gate and a second step that passed stand only where each
 const OWNERS_RUN: &str = "the library's tests whole and every test program the head adds or \
      changes; the landing line quotes the line that moved and says each id both ways";
 
-/// Whether `file` is one of the folder's pages, which the two test
+/// Whether `file` is one of the folder's pages, which the three test
 /// programs and the script [`PAGES_RUN`] names read, and rumdl, and
 /// which no Rust under the folder's `src` takes in.
 fn page(file: &str) -> bool {

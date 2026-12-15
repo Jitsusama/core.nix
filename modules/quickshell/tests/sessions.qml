@@ -3232,7 +3232,7 @@ ShellRoot {
             !focused(88) && Niri.spawns.length === forgedFrom + 1,
             `${JSON.stringify(Niri.acted)} ${Niri.spawns.slice(forgedFrom).join("\n")}`);
         // As Go To asks for its viewer, so the one coming is focused.
-        Sessions.goingTo = { app: named, at: Date.now(), from: Niri.focused };
+        Sessions.goingTo = { app: named, at: Date.now(), from: Sessions.keysAt() };
         Niri.acted = null;
         Sessions.windowHeard(forged);
         expect("nor is it taken for the viewer come, nor focused as Go To's",
@@ -3393,7 +3393,15 @@ ShellRoot {
         // once no kitty took the ask, it's told so, and that focus is let
         // go, as nothing it asked for comes.
         const goingBeforeUntook = Sessions.goingTo;
+        // What the press is told opens the launcher to say it, so where
+        // his keys were is read ahead of the telling: that launcher is
+        // taken since the press, not there at it.
+        const layersBeforeUntook = Sessions.layersTaken;
+        root.atUnhosted = () => Sessions.layerTook("the launcher");
         Sessions.goTo(untookSession);
+        root.atUnhosted = null;
+        Sessions.layerLeft("the launcher");
+        const untookPressFrom = Sessions.goingTo?.from?.layers;
         const untookPressTook = Sessions.goingTo?.app === untook;
         // A give-up none of the ask's ends no refusal, nor lets the press's
         // focus go, nor tells it anything.
@@ -3415,6 +3423,8 @@ ShellRoot {
         expect("a give-up timed past the script's answer ends no refusal, nor touches the press",
             keptOnLast && keptOnLater, `${keptOnLast} ${keptOnLater} `
                 + `${JSON.stringify(Sessions.refusedAsks)} ${JSON.stringify(Sessions.goingTo)}`);
+        expect("a press told disowned keeps where his keys were ahead of its telling",
+            untookPressFrom === layersBeforeUntook, `${untookPressFrom} ${layersBeforeUntook}`);
         expect("a press told disowned is told no kitty took it, its focus let go",
             untookPressTook && untookTold === "UNTOOK untaken" && untookLetGo,
             `${untookPressTook} ${untookTold} ${JSON.stringify(Sessions.goingTo)}`);
@@ -3623,7 +3633,8 @@ ShellRoot {
         Sessions.goTo({ address: "ELSEWHERE",
             presence: { hosted: true, session: "s-kept-elsewhere" },
             attach: keptOne("s-kept-elsewhere").waiting, here: true });
-        const otherGoing = { app: "pi-hosted.s-kept-other", at: Date.now(), from: null };
+        const otherGoing = { app: "pi-hosted.s-kept-other", at: Date.now(),
+            from: Sessions.keysAt() };
         Sessions.goingTo = otherGoing;
         kittyPidFile.setText("6969\n");
         Sessions.readKittyPid();
@@ -4855,7 +4866,8 @@ ShellRoot {
         const goingBeforeRefused = Sessions.goingTo;
         Sessions.disownedSaid = Object.assign({}, Sessions.disownedSaid,
             { [unansweredRefused]: { address: "REFUSEDLATE", startedInHost: false } });
-        const refusedGoing = { app: unansweredRefused, at: Date.now(), from: null };
+        const refusedGoing = { app: unansweredRefused, at: Date.now(),
+            from: Sessions.keysAt() };
         Sessions.goingTo = refusedGoing;
         Sessions.keptAsks = Object.assign({}, Sessions.keptAsks, { [unansweredRefused]:
             { id: "s-unanswered-refused", place: keptOne("s-unanswered-refused"),
@@ -5020,7 +5032,7 @@ ShellRoot {
         const goingBeforeKept = Sessions.goingTo;
         Sessions.disownedSaid = Object.assign({}, Sessions.disownedSaid,
             { [unansweredRefused]: { address: "REFUSEDLATE", startedInHost: false } });
-        Sessions.goingTo = { app: unansweredRefused, at: Date.now(), from: null };
+        Sessions.goingTo = { app: unansweredRefused, at: Date.now(), from: Sessions.keysAt() };
         Sessions.keptAsks = Object.assign({}, Sessions.keptAsks, { [unansweredRefused]:
             { id: "s-unanswered-refused", place: keptOne("s-unanswered-refused"),
                 under: "4242", down: false } });
@@ -5117,6 +5129,9 @@ ShellRoot {
     property string unjoined: ""
     property string unhosted: ""
     property string unhostedWhy: ""
+    // What a case does as a press is told unhosted, as the launcher
+    // opening to say it does.
+    property var atUnhosted: null
     // How many times a press was told since a case last counted.
     property int unhostedTold: 0
     // The last that Go To couldn't open, in a terminal it can't reach.
@@ -5165,6 +5180,8 @@ ShellRoot {
             root.unhostedTold += 1;
             root.unhosted = session.address;
             root.unhostedWhy = why ?? "";
+            if (root.atUnhosted !== null)
+                root.atUnhosted();
         }
 
         function onUnopened(session) {

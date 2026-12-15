@@ -88,7 +88,7 @@ function visit(at) {
             watches: { from: near, to: gone, facing: dir }
         }
     };
-    const way = Ways.begun(Object.assign({}, at, { facing: 0 }), at.seat);
+    const way = Ways.begun(Object.assign({}, at, { facing: at.facedIn ?? 0 }), at.seat);
     Ways.holds(way, "waits", trots.ms);
     way.facing = dir;
     Ways.holds(way, "notices", NOTICES);

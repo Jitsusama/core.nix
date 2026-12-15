@@ -19,6 +19,9 @@ use std::collections::BTreeMap;
 use std::io::{Read, Seek, SeekFrom};
 
 mod place;
+mod rows;
+
+pub use rows::Rented;
 
 /// Each clock hour's rent for each machine, the loose disks' under no
 /// name: what it cost to run and what its disks cost.
@@ -104,6 +107,12 @@ pub struct Rent {
     /// An hour, as the last sample lists things; none once that sample is
     /// too old to say what runs.
     pub rate: Option<f64>,
+    /// Whether the last sample holds a shape or a kind of disk the
+    /// table has no rate for, a loose disk's too, so `rate`, `loose`
+    /// and `said.rate` are short of it, as `notes` name. Left out
+    /// where the table prices all the sample lists.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unpriced: bool,
     /// Since local midnight.
     pub today: f64,
     /// Since the month's first day, or the first sample where that's
@@ -123,21 +132,6 @@ pub struct Rent {
     /// The figures in words, and what they leave out.
     pub said: Said,
     pub notes: Vec<String>,
-}
-
-/// One machine's rent.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Rented {
-    /// An hour as it's listed: its shape while it runs, and its disks.
-    pub rate: f64,
-    pub today: f64,
-    pub month: f64,
-    pub running: bool,
-    /// Who asked for it, where its name says.
-    pub asked_by: String,
-    /// When it was made.
-    pub since: String,
 }
 
 /// Rent's figures as a person reads them, none where there's none.
@@ -221,6 +215,7 @@ fn none_read(notes: Vec<String>) -> Rent {
     Rent {
         unread: true,
         rate: None,
+        unpriced: false,
         today: 0.0,
         month: 0.0,
         hours: Vec::new(),
@@ -390,7 +385,7 @@ fn took(
         .meta(LAST)
         .and_then(|line| serde_json::from_str::<Sample>(&line).ok());
     let read = place::resumed(history, &mut file, length, (&renting.samples, now), say)?;
-    place::met_short(history, &renting.samples, (length, read), say)?;
+    place::met_short(history, (&renting.samples, now), (length, read), say)?;
     if read == length {
         return Ok(0);
     }
@@ -531,27 +526,8 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
         .values()
         .fold((0.0, 0.0), |sum, one| (sum.0 + one.0, sum.1 + one.1));
     let loose = last.as_ref().map_or(0.0, |(_, last)| renting.loose(last));
-    let mut machines: BTreeMap<String, Rented> = BTreeMap::new();
-    for machine in last.iter().flat_map(|(_, last)| &last.machines) {
-        let (today, month) = spent.get(&machine.name).copied().unwrap_or_default();
-        let (rate, running) = (renting.rate(machine), machine.state == "RUNNING");
-        // Machines of one name, as two zones may hold, are one here as
-        // they are in the hours: their rates summed, the first's making.
-        machines
-            .entry(machine.name.clone())
-            .and_modify(|rented| {
-                rented.rate += rate;
-                rented.running |= running;
-            })
-            .or_insert_with(|| Rented {
-                rate,
-                today,
-                month,
-                running,
-                asked_by: renting.asker(&machine.name),
-                since: parse(&machine.made).map_or_else(|| machine.made.clone(), rfc3339),
-            });
-    }
+    let listed = last.as_ref().map_or(&[][..], |(_, last)| &last.machines);
+    let machines = rows::rows(renting, listed, &spent);
     let listed = last.as_ref().filter(|(seen, _)| now - seen <= UNSEEN);
     let rate = listed.map(|_| loose + machines.values().map(|one| one.rate).sum::<f64>());
     let first: Option<i64> = history
@@ -579,6 +555,9 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
     Ok(Rent {
         unread: false,
         rate,
+        unpriced: last
+            .as_ref()
+            .is_some_and(|(_, last)| !renting.unpriced(last).is_empty()),
         today: spent_today,
         month: spent_month,
         hours: by_hour,
@@ -775,3 +754,11 @@ mod edge_tests;
 #[cfg(test)]
 #[path = "rent_kept_said_tests.rs"]
 mod said_tests;
+
+#[cfg(test)]
+#[path = "rent_kept_short_tests.rs"]
+mod short_tests;
+
+#[cfg(test)]
+#[path = "rent_kept_unpriced_tests.rs"]
+mod unpriced_tests;

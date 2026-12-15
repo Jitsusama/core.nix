@@ -157,12 +157,12 @@ function sideSaid(items, now, said) {
     return sideJoined(sideItems(items, now, said));
 }
 
-// A side's items as a row draws them apart, each said, with the width it
-// keeps and the role it warns in where it says them, those saying nothing left out.
+// A side's items as a row draws them apart, each said, with the width it keeps, the role
+// it warns in and the path it folds from its middle where it says them, the unsaid left out.
 function sideItems(items, now, said) {
     return (items ?? []).map(item => {
         const drawn = { said: itemSaid(item, now, said) };
-        for (const field of ["keep", "hue"]) {
+        for (const field of ["keep", "hue", "path"]) {
             if (item?.[field] !== undefined) {
                 drawn[field] = item[field];
             }

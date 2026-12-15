@@ -154,7 +154,7 @@ fn lines_saying(what: &str) -> usize {
     said.iter().filter(|line| line.contains(what)).count()
 }
 
-/// What the node's account put is read from its copy, whatever a seat
+/// What the node's account put is read from its copy, whatever a session
 /// makes of the file every end reads: written over, or taken away.
 #[test]
 fn a_message_the_node_put_is_read_from_its_own_copy() {
@@ -252,7 +252,7 @@ fn a_file_of_the_nodes_account_with_no_copy_is_taken_by_its_mark() {
             "kept as a copy once read"
         );
     }
-    // Written in place since, as its mode may let a seat: read once.
+    // Written in place since, as its mode may let a session: read once.
     lay(
         &messages,
         &older,
@@ -505,7 +505,7 @@ fn a_file_that_reads_as_no_message_is_refused_once() {
 }
 
 /// The refused are remembered up to a bound, sixty-four in a test's
-/// build, the first judged the first forgotten: a seat laying files
+/// build, the first judged the first forgotten: a session laying files
 /// without end costs the node a bounded memory, and one forgotten is
 /// only judged again.
 #[test]

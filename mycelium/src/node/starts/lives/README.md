@@ -6,7 +6,10 @@ apart from it for its length:
 - `began.rs`: whether one session asked the start that began
   another, as the book's lines say it: by the machine and the id
   together, of the starts that say they began new work alone, and
-  never yes of a line that says no asking session.
+  never yes of a line that says no asking session. It answers the
+  same of a hold, by the start that landed as it: which sessions a
+  start keeps is what presences said, and which hold it landed as
+  is the book's own word.
 - `first.rs`: the hold a session named first, which a later naming
   gives way to unless its start says it brought the session in or
   back.
