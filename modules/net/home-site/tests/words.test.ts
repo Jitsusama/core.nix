@@ -10,6 +10,7 @@ import {
   ageSaid,
   degrees,
   escaped,
+  formOf,
   fragmentOf,
   momentsOf,
   namedBy,
@@ -43,19 +44,44 @@ it("says an age a moment ago under two minutes, then in its largest unit", () =>
   assert.equal(ageSaid(100, 160, "ago"), "a moment ago");
   assert.equal(ageSaid(0, 600, "ago"), "10 minutes ago");
   assert.equal(ageSaid(0, 3 * 3600, "ago"), "3 hours ago");
-  assert.equal(ageSaid(0, 3 * 86_400, "for"), "3 days");
+  assert.equal(ageSaid(0, 3 * 86_400, "ago"), "3 days ago");
 });
 
 // A live page is fresh unless it says otherwise, so a row says how old its reading is only once
 // that is past a moment, and says it from then on as the page tells its ages again each minute.
 it("says a row's age only once it is past a moment, and marks it to be told again so", () => {
   assert.equal(ageSaid(100, 160, "aged"), "", "a reading a moment old said an age");
+  assert.equal(ageSaid(0, 119.9, "aged"), "", "a reading under two minutes said an age");
+  assert.equal(ageSaid(0, 120, "aged"), "2 minutes ago");
   assert.equal(ageSaid(0, 600, "aged"), "10 minutes ago");
+  for (let gap = 0; gap <= 2 * 3600; gap += 1) {
+    assert.notEqual(ageSaid(0, gap, "aged"), "a moment ago", `said a moment at ${gap} s`);
+  }
   assert.equal(age(100, 160, "aged"), '<span class="age" data-at="100" data-aged></span>');
   assert.equal(age(100, 160), '<span class="age" data-at="100">a moment ago</span>');
   const drawn = `<b>${age(100, 160, "aged")}</b>`;
   assert.equal(ageless(drawn), '<b><span class="age" data-aged></span></b>');
   assert.deepEqual(momentsOf(drawn), ["100"]);
+});
+
+// The page tells each age again from its element's marks, so a mark it misread would put
+// "a moment ago" back on every fresh row within a minute.
+it("reads each form back from the marks its age was drawn with", () => {
+  for (const form of ["ago", "aged"] as const) {
+    const marks = Object.fromEntries(
+      [...age(100, 160, form).matchAll(/ data-(?<mark>[a-z]+)(?:="(?<value>[^"]*)")?/gu)].map(
+        (each) => [each.groups?.["mark"] ?? "", each.groups?.["value"] ?? ""],
+      ),
+    );
+    assert.equal(formOf(marks), form, `an age drawn ${form} was read back otherwise`);
+  }
+});
+
+// A row going from saying nothing to saying its age is told in place, never written anew.
+it("takes an age's words out whatever they say, so a minute passing writes nothing", () => {
+  for (const form of ["ago", "aged"] as const) {
+    assert.equal(ageless(age(100, 160, form)), ageless(age(100, 400, form)), form);
+  }
 });
 
 it("makes a record's words safe in markup", () => {

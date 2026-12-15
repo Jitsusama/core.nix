@@ -218,6 +218,14 @@ it("heads an auto thermostat's arc for its own end, run on past it or not", () =
   assert.notEqual(run(heating), run(dial({ doing: "heating", temperatureC: 20.2, points: [25] })));
 });
 
+// The thermostat's last ask is exactly two minutes old in the made-up house, the TV's a minute.
+it("says a row's age once its reading is two minutes old, and none under", () => {
+  const html = drawn();
+  holds(html, '<span class="age" data-at="1699999880" data-aged>2 minutes ago</span>');
+  holds(html, '<span class="age" data-at="1699999940" data-aged></span>');
+  assert.equal(count(html, "2 minutes ago"), 1, "the fresh TV took the thermostat's age");
+});
+
 it("draws a game console as its pad, its name, one light word and how old eero's word is", () => {
   const html = drawn([], played());
   assert.deepEqual(ids(html), [HALL, LIVING, SWITCH, DECK]);
