@@ -4745,14 +4745,19 @@ offer's reasons, and each program that couldn't say what it offers.
 A node learns that a machine it made is stopped or gone from the way
 in to it, as it dials. Between dials the program that made the machine
 says what it did, once, at the node's own socket, a maker's word:
-`{"MadeSaid": {"place", "said", "by"}}`, as `mycelium made PLACE
-stopped|started|released --by WORDS` asks it. `place` is the place the
-make's line gave, one line of at most 200 characters; the command
-takes one that opens with a dash as a place where it is written after
-`--`, as `mycelium made --by WORDS -- PLACE SAID`; written bare, one
-that is a flag of the command's own, a cluster of its short letters
-or `--` is read as that flag: `-h` and `--help` print its help and end
-0, and any other, as `-o`, `--by` or `--json`, ends 64. `said` is
+`{"MadeSaid": {"place", "said", "by"}}`, as `mycelium made --by WORDS
+-- PLACE stopped|started|released` asks it. `place` is the place the
+make's line gave, one line of at most 200 characters, written after
+`--`, where every word is a place or a word said, whatever it opens
+with: that is the one shape a refusal and the command's help name.
+The command reads a place written bare as well, with `--by WORDS`
+before or after it, and a program that writes one so meets this:
+written bare, a place that is a flag of the command's own, a cluster
+of its short letters or `--` is read as that flag. `-h`, `--help`
+and a cluster of its short letters that opens with `h` print its
+help and end 0 with no node asked, which a program reads as its
+word said; any other, as `-o`, `--by`, `--json` or a flag joined to
+its value by an equals sign, ends 64. `said` is
 `stopped`, `started` or `released`. `by` is who or what did it, in the
 maker's own words: one line of at most 200 characters once the blanks
 at its ends are gone, holding no character a log line writes as an
