@@ -380,7 +380,8 @@ impl Inputs {
             .collect()
     }
 
-    /// What a session spent today, by pi's id for it, where its page's
+    /// What a cell spent today, by its own quest or pi's id for its
+    /// session as the watch's books name it, where its page's
     /// Today says an amount (`cell_spend.rs`), a floor where `short`.
     fn spent(&self, who: cell_spend::Who, short: bool) -> Option<String> {
         let (said, _) = cell_spend::amount(self.spend.as_ref(), self.sharing, who, short)?;

@@ -205,10 +205,17 @@ impl<'a> Survey<'a> {
     }
 
     /// What each of `cells` spent today, the costliest first, with
-    /// whether that is an estimate; one that spent nothing is left out.
+    /// whether that is an estimate; one that spent nothing is left out,
+    /// as is each session after the first of a quest read by that
+    /// quest, whose figure is all of theirs.
     #[must_use]
     pub fn costliest(&self, cells: &[&'a Cell<'a>]) -> Vec<(&'a Cell<'a>, f64, bool)> {
+        let mut said = std::collections::HashSet::new();
         let spent = cells.iter().filter_map(|cell| {
+            let quest = self.spans.quest(cell.session);
+            if quest.is_some_and(|quest| !said.insert(quest)) {
+                return None;
+            }
             let (dollars, estimated) = self.spans.figure(cell.session, "today")?;
             (dollars >= 0.005).then_some((*cell, dollars, estimated))
         });

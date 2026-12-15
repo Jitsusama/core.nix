@@ -174,7 +174,7 @@ pub fn untrusted(realm: &Realm) -> Option<Untrusted> {
 #[must_use]
 pub fn unnamed(watch: &Value, who: Who) -> bool {
     let (spans, day) = (&watch["sessionsOver"][who.id], &watch["sessions"][who.id]);
-    !who.by_quest(watch) && !spans.is_object() && day.is_null()
+    !spans.is_object() && day.is_null()
 }
 
 /// Whether `who`, which no book of `watch`'s names, is read as having
@@ -183,10 +183,13 @@ pub fn unnamed(watch: &Value, who: Who) -> bool {
 /// names the month's spenders, as the book by session must.
 #[must_use]
 pub fn nothing(watch: &Value, who: Who, quiet: bool) -> bool {
-    let named = who.quest.is_none()
-        || watch.get("questsOver").is_none()
-        || watch["questsOverNames"] == NAMED;
-    quiet && named && unnamed(watch, who)
+    // Its own quest, under a watch that keeps a book by quest: none
+    // only where that book says it names the month's spenders and
+    // leaves the quest out. One it names spent, under some session.
+    let own = who.quest.zip(watch.get("questsOver"));
+    let none = own
+        .is_none_or(|(quest, book)| watch["questsOverNames"] == NAMED && !book[quest].is_object());
+    quiet && none && unnamed(watch, who)
 }
 
 /// The vocabulary's word for why a span is a floor of an address an
@@ -264,12 +267,15 @@ impl<'a> Who<'a> {
         Self { id, quest: None }
     }
 
-    /// Whether `watch`'s book by quest names its own quest, so its
-    /// figures are that quest's and whole of its address.
+    /// Whether it is read by its own quest: `watch`'s book by quest
+    /// names that, and a book of its by session names this session, so
+    /// the watch surely reads its log. A quest named from an earlier
+    /// session's log says nothing of a session whose log the watch is
+    /// never brought.
     #[must_use]
     pub fn by_quest(self, watch: &Value) -> bool {
-        self.quest
-            .is_some_and(|quest| watch["questsOver"][quest].is_object())
+        let named = |quest| watch["questsOver"][quest].is_object();
+        !unnamed(watch, self) && self.quest.is_some_and(named)
     }
 
     /// What `watch` says it spent over `period`: its quest's figure
@@ -476,9 +482,10 @@ fn span_of<'a>(spend: Option<&'a Value>, sharing: bool, who: Who<'a>, period: &s
         return Span::Said(said, over["dollars"].as_f64().unwrap_or(0.0).max(0.0));
     }
     // The words and the amount come from one book: a span with an
-    // amount and no words orders nothing the day's book then says.
+    // amount and no words orders nothing the day's book then says. That
+    // book is by session, so it says nothing of a cell read by quest.
     let day = watch["sessions"][who.id].as_str();
-    day.filter(|_| period == "today")
+    day.filter(|_| period == "today" && !who.by_quest(watch))
         .map_or(Span::Unread, |said| Span::Said(said, 0.0))
 }
 
@@ -502,6 +509,34 @@ mod tests {
     fn cell(id: &str, quest: &str) -> Value {
         json!({"presence": {
             "addresses": ["LAMP01"], "session": id, "questInfo": {"id": quest}}})
+    }
+
+    // A cell was known to the books by pi's id for its session alone.
+    #[test]
+    fn a_cell_is_on_its_own_quest_where_that_quests_id_ends_in_its_address() {
+        let own = |quest: &str| {
+            Who::of(Session(&cell("s-lamp", quest)))
+                .quest
+                .map(str::to_owned)
+        };
+        assert_eq!(
+            [
+                own("QEST-20261202-LAMP01"),
+                own("LAMP01"),
+                own("QEST-20261202-lamp01"),
+                own("QEST-20261204-REEF02"),
+                own("")
+            ],
+            [
+                Some("QEST-20261202-LAMP01".to_owned()),
+                Some("LAMP01".to_owned()),
+                Some("QEST-20261202-lamp01".to_owned()),
+                None,
+                None
+            ],
+            "a dated id, a bare one and one in another case are its own; another's and \
+             none are not"
+        );
     }
 
     // Nothing told the daemon when a cell's id began, or that another

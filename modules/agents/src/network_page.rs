@@ -622,7 +622,6 @@ mod tests {
         );
         let unread = Survey {
             spend_seen: SpendSeen::Unread,
-            spans: crate::spend_spans::Book::bare(None),
             ..read.survey()
         };
         let charts = place(&unread, "repo.charts").expect("charts is listed");
@@ -633,7 +632,6 @@ mod tests {
         );
         let shared = Survey {
             spend_seen: SpendSeen::Hidden,
-            spans: crate::spend_spans::Book::bare(None),
             ..read.survey()
         };
         let charts = place(&shared, "repo.charts").expect("charts is listed");
@@ -659,7 +657,6 @@ mod tests {
             let empty = Survey {
                 networks: vec![&adrift],
                 spend_seen,
-                spans: crate::spend_spans::Book::bare(None),
                 ..read.survey()
             };
             let post = place(&empty, "outside.post").expect("the post's network is listed");

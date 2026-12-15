@@ -1322,7 +1322,6 @@ mod tests {
             let shared = Survey {
                 spend_seen: SpendSeen::Hidden,
                 rent: None,
-                spans: crate::spend_spans::Book::bare(None),
                 ..read.survey()
             };
             let made = place(&shared, name).expect("the machine is listed");

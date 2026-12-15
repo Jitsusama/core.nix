@@ -686,12 +686,95 @@ fn a_quest_the_book_by_quest_leaves_out_is_read_by_its_sessions_id() {
             json!(["none"]),
             json!(["\u{2026}"]),
             json!(["none"]),
-            json!(["$20"])
+            json!(["\u{2026}"])
         ],
         "a cell no book names, whose log the watch surely read, spent none; under a \
          book by quest that doesn't say it names the month's spenders that is unread, \
          unless the cell is on another's quest, which that book says nothing of; and \
-         one the book by session leaves out says what the book by quest says of its quest"
+         where the book by quest names its quest, some session spent on it, so its \
+         spend is unread, never none"
+    );
+    let read_of = |change: fn(&mut Value)| {
+        let mut inputs = contract::inputs_but(|realm| {
+            let began = contract::now_ms() - 2 * HALF_HOUR;
+            realm["session"]["s-skif01"]["presence"]["owner"]["startedAt"] = json!(began);
+            change(realm);
+        });
+        contract::vouching(&mut inputs);
+        let made = contract::made_of(&inputs, "machine/harbour", &[]);
+        made["row:machine/harbour:spend:month"]["row"]["drawer"]["facts"][0]["said"].clone()
+    };
+    assert_eq!(
+        [
+            read_of(|realm| contract::by_quest(realm, &[])),
+            read_of(|realm| {
+                contract::by_quest(realm, &[]);
+                realm["spend"]["questsOverNames"] = Value::Null;
+            }),
+        ],
+        [
+            json!("of the cells here, the spend watch has read 2 of 5"),
+            json!("of the cells here, the spend watch has read 1 of 5")
+        ],
+        "and a sum over it counts it read only where its own page says none"
+    );
+    let unread =
+        |cell: &str, change: fn(&mut Value)| spend(&contract::inputs_but(change), cell)[1].clone();
+    assert_eq!(
+        [
+            unread("REEF02", |realm| {
+                contract::by_quest(realm, &[reefs_quest()]);
+                for book in ["sessionsOver", "sessions"] {
+                    realm["spend"][book]["s-reef02"] = Value::Null;
+                }
+            }),
+            unread("TIDE01", |realm| {
+                contract::by_quest(realm, &[("QEST-20261203-TIDE01", json!({}))]);
+            }),
+        ],
+        [json!(["\u{2026}"]), json!(["\u{2026}"])],
+        "a quest named from another session's log says nothing of a session no book \
+         by session names, whose log the watch may never be brought; and a quest \
+         named with no figure is unread, never the day's book's figure of its session"
+    );
+}
+
+// Sessions of one quest share its address, and each was summed by its
+// own id; read by the quest, each says the quest's whole figure.
+#[test]
+fn sessions_of_one_quest_read_by_it_are_summed_and_listed_once() {
+    let inputs = contract::inputs_but(|realm| {
+        contract::by_quest(realm, &[reefs_quest()]);
+        let addresses = realm["session"]["s-reef02"]["presence"]["addresses"].clone();
+        let presence = &mut realm["session"]["s-nets01"]["presence"];
+        presence["questInfo"]["id"] = json!(reefs_quest().0);
+        presence["addresses"] = addresses;
+    });
+    let made = contract::made_of(&inputs, "machine/heron", &[]);
+    let row = |id: &str| made[&format!("row:machine/heron:{id}")].clone();
+    let side = |id: &str| row(id)["row"]["side"].clone();
+    let last = |side: Value| side.as_array().and_then(|side| side.last()).cloned();
+    let order = |id: &str| row(id)["row"]["order"].as_i64();
+    // Two rows of one key are one record, so the list's length is read
+    // from where its last row stands under the part.
+    let (tide, reef) = (order("spend:cell:TIDE01"), order("spend"));
+    assert_eq!(
+        (
+            [side("spend:hour"), side("spend:week"), side("spend:month")],
+            last(side("spend")).map(|item| item["said"].clone()),
+            tide.zip(reef).map(|(tide, reef)| tide - reef)
+        ),
+        (
+            [
+                json!([{"said": "$7.10"}]),
+                json!([{"said": "$352"}]),
+                json!([{"said": "$1,540"}])
+            ],
+            Some(json!("its cells $28")),
+            Some(10240)
+        ),
+        "the quest's figure once in each sum, and once among the costliest, so the \
+         next cell stands where the list's second row does"
     );
 }
 

@@ -755,16 +755,24 @@ On a cell's page as the daemon makes it today:
   session the watch keeps one by quest (`questsOver`: a quest's own
   spend over the four spans, whatever sessions spent it, by the quest's
   whole id). A cell on its own quest, one whose id ends in the cell's
-  address, is read by that quest wherever the book by quest names it:
-  on its page, in its row in a list, its drawer's Spent Today, its
-  figure among a machine's or a network's costliest and each sum over
-  it. A cell on another's quest is read by its session's id, so a
-  helper's spend is in its own figure and in that quest's cell's too.
-  What a session spent before its log named a quest is in no quest's
-  figure. A cell no book names says none only where its session is
-  trusted (a network's page, below) and, where the watch keeps a book
-  by quest and the cell is on its own, that book says
-  `"questsOverNames": "month"`. Its Runs, Context Rebuilt and the
+  address, is read by that quest wherever the book by quest names it
+  and a book by session names the cell's session, which says the watch
+  reads that session's log: on its page, in its row in a list, its
+  drawer's Spent Today, its figure among a machine's or a network's
+  costliest and each sum over it. Sessions of one quest share its
+  address, and each says the quest's figure, which a sum counts once
+  and a page's costliest list once. A cell on another's quest is read
+  by its session's id, so a helper's spend is in its own figure and in
+  that quest's cell's too. What a session spent on no quest is in no
+  quest's figure, so a cell read by quest can say less than its
+  session spent, and what earlier sessions of a quest spent on a
+  machine whose logs the watch isn't brought is in none. A cell whose
+  session no book by session names is read by that id: it says none
+  only where its session is trusted (a network's page, below) and,
+  where the watch keeps a book by quest and the cell is on its own,
+  that book says `"questsOverNames": "month"` and leaves the quest
+  out; a quest it names spent under some session, so the cell is
+  unread. Its Runs, Context Rebuilt and the
   day's graph are the watch's by session id alone. The contract's
   realm holds no `questsOver`, as a watch from before it; cases lay
   one.

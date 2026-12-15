@@ -76,7 +76,7 @@ impl<'a> Book<'a> {
     }
 }
 
-impl Book<'_> {
+impl<'a> Book<'a> {
     /// Whom the books name the cell by whose session pi calls
     /// `session`.
     #[must_use]
@@ -106,16 +106,24 @@ impl Book<'_> {
         cell_spend::nothing(watch, self.who(session), self.quiet.contains(session))
     }
 
+    /// The quest that cell is read by, where it is by one
+    /// (`cell_spend.rs`'s `Who::by_quest`). Sessions of one quest share
+    /// its address and its figure, which a sum counts once.
+    #[must_use]
+    pub fn quest(&self, session: &str) -> Option<&'a str> {
+        let by_quest = |watch| self.who(session).by_quest(watch);
+        let own = self.own.get(session).copied();
+        own.filter(|_| self.spend.is_some_and(by_quest))
+    }
+
     /// Whether what the books say that cell spent over `span` is short
     /// of what its address did: it is read by its session's id, an
     /// earlier id held the address, and this one began inside the span.
     #[must_use]
     pub fn short(&self, session: &str, span: &str) -> bool {
-        let by_quest = self
-            .spend
-            .is_some_and(|watch| self.who(session).by_quest(watch));
         let began = self.resumed.get(session);
-        !by_quest && began.is_some_and(|at| cell_spend::inside(*at, self.now_ms, span))
+        let inside = began.is_some_and(|at| cell_spend::inside(*at, self.now_ms, span));
+        inside && self.quest(session).is_none()
     }
 }
 

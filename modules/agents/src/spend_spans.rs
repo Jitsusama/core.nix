@@ -1,10 +1,12 @@
 //! What the cells of a network or a machine spent over the spans of
 //! spend-watch's that aren't today: the last hour, the week and the
 //! month, each a figure under the page's AI Spend. Spend-watch says a
-//! span by session and never by network or machine
-//! (`sessionsOver`), so each is summed here over the cells the page
-//! holds now: a cell that left it, or ended, since the span began is
-//! not in the sum, as it is not in today's.
+//! span by session and by quest (`sessionsOver`, `questsOver`) and
+//! never by network or machine, so each is summed here over the cells
+//! the page holds now, each read as its own page reads it
+//! (`spend_book.rs`): a cell that left it, or ended, since the span
+//! began is not in the sum, as it is not in today's. Sessions of one
+//! quest read by that quest share its figure, which is summed once.
 //!
 //! Each says what the page's own AI Spend would of a day: an amount
 //! where its cells spent a cent, none where the watch read a day and
@@ -29,10 +31,12 @@
 //! summed here too (`summed`), by the one rule. The watch names the machines whose
 //! logs it looks at (`machinesRead`), which says where it looks and
 //! not that a brought log had arrived, so a cell elsewhere that it
-//! doesn't name leaves each sum short of it. So does a cell whose
-//! address an earlier id held, over each span its id began inside: the
-//! book says a figure of the id and none of the address
-//! (`cell_spend.rs`'s `resumed`).
+//! doesn't name leaves each sum short of it. So does a cell read by
+//! its session's id whose address an earlier id held, over each span
+//! its id began inside: the book by session says a figure of the id
+//! and none of the address (`cell_spend.rs`'s `resumed`).
+
+use std::collections::HashSet;
 
 use ready_rows::money::{dollars, maybe_about};
 use serde_json::json;
@@ -146,7 +150,14 @@ pub fn summed(book: &Book, cells: &[&Cell], span: &str) -> Option<Sum> {
         elsewhere: false,
         earlier: false,
     };
+    let mut counted = HashSet::new();
     for cell in cells {
+        // A quest's figure is every session's on it: counted once.
+        let quest = book.quest(cell.session);
+        if quest.is_some_and(|quest| !counted.insert(quest)) {
+            sum.read += 1;
+            continue;
+        }
         sum.earlier |= book.short(cell.session, span);
         // A figure under nothing is none the watch counted.
         let figure = book.figure(cell.session, span);
