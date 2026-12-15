@@ -151,12 +151,13 @@ impl Asked {
     }
 
     /// Whether the node that counted it keeps it on its own line of
-    /// the start: where it says how a cell's hold stood or which
-    /// surface it proved asked, and never for who asked alone, which
-    /// the line says without it.
+    /// the start: where it says how a cell's hold stood, which
+    /// surface it proved asked or which session it proved asked, so
+    /// whoever reads the line can tell which session began another;
+    /// and never for who asked alone, which the line says without it.
     #[must_use]
     pub fn kept_by_its_counter(&self) -> bool {
-        self.asker.is_some() || self.surface.is_some()
+        self.asker.is_some() || self.surface.is_some() || self.asking_session.is_some()
     }
 
     /// What a start or its line says of who asked it: none where it

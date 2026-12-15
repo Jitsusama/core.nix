@@ -20,6 +20,7 @@ import Quickshell.Io
 import QtQuick
 import "Expect.js" as Expect
 import "launcher" as Launcher
+import "launcher/Mycelium.js" as Mycelium
 
 ShellRoot {
     id: root
@@ -606,6 +607,15 @@ ShellRoot {
             > 0, "none");
         Expect.same("Tab and Ctrl+] keep where they left themselves", theLauncher.tagsBack.length,
             0);
+        // A walk from outside into this page's Cells, spelled as Agents spells it, gives
+        // way to the part the daemon serves under the same key: a key spelled another
+        // way would list Cells twice, the walk landing on the row it made.
+        const cells = Mycelium.networkCells("ties.reef02");
+        const walkedTo = places.partWalk(cells.page, cells.to, { key: cells.key, name: "Cells" });
+        const listed = places.rowsOf(cells.page).filter(row => row.name === "Cells");
+        Expect.same("a walk into a part its page serves lists it once, as the served row",
+            [cells.page, listed.map(row => [row.key, row.watches]), listed[0] === walkedTo],
+            ["network/ties.reef02", [[cells.key, cells.to]], false]);
         root.network.returns.run();
         Expect.same("Return through a door keeps where it was pressed",
             theLauncher.tagsBack.map(one => one.here), ["where it was pressed"]);

@@ -142,10 +142,22 @@ constrain".
   windows too by a halo, never by a dark block.
 - **A terminal that hints at the picture.** "The slightest amount of
   transparency, to just vaguely hint at my wallpaper" (2026-12-14): the
-  page clear by 8%, unblurred so the picture's shapes show, its text whole.
+  page clear by 12%, unblurred so the picture's shapes show, its text
+  whole. He picked 12% on a screenshot of his own screen beside the 8% he
+  had, where the hint was easy to miss. A terminal on another machine keeps
+  its tinted page, its words a touch lighter so they read through it too.
+  The words are held over the woods, where his terminals stand; one lifted
+  to float over a white window reads a little under the bar, and is left so
+  rather than give the hint up.
 - **Woods.** Asked for "a wallpaper a bit more foresty" than the glowing
-  city (2026-12-14): spruce hillsides in mist under a low moon, in the
-  theme's own pigments.
+  city (2026-12-14): tall spruce near at hand, wooded hills in mist under
+  the moon and a cabin in a glade, in the theme's own pigments. He picked
+  them over the same woods drawn far off, which left mostly sky behind his
+  windows.
+- **Shown on his own screen.** A look is judged where he lives with it: he
+  keeps one full-width window to a workspace, so the picture is seen
+  through a terminal's page far more than bare. A change to either is
+  drawn over a screenshot of his screen before it's built.
 - **Things that feel physical.** Motion carries a thing the way it would
   move.
 - **Marks one height.** A row of marks stands level, every one's ink the

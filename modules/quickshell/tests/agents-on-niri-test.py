@@ -3033,9 +3033,11 @@ def test_machines_cells_is_a_door_to_this_machines_page_in_agents(shell: Shell) 
     says. The first time a shell is in Machine it joins last, once the agents daemon answers,
     as anything new in a list does; from then on it stands before Machines from the first
     frame, since the shell keeps that this machine holds cells and offers the row wherever
-    the launcher is. It's found by its place alone, so typed at home "cells" doesn't find
-    it: the shell is asked what those letters find as `launcher find` asks, which is the
-    top's own search and answers at once. Return and Ctrl+] both go through to the page,
+    the launcher is. It's found by its place alone: typed inside Machine "cells" finds it
+    as any row there, and typed at home it doesn't, where the shell is asked what those
+    letters find as `launcher find` asks, which is the top's own search and answers at
+    once, and is asked what "machine" finds too, so a search that found nothing isn't
+    read as one that left the row out. Return and Ctrl+] both go through to the page,
     under Machines, by the name the node calls this machine; Ctrl+O and Ctrl+T come back to
     Machine on the row that was pressed.
     """
@@ -3051,16 +3053,26 @@ def test_machines_cells_is_a_door_to_this_machines_page_in_agents(shell: Shell) 
     def back_on_cells(shown: Json) -> bool:
         return in_machine(shown) and (shown["selected"] or {}).get("name") == "Cells"
 
+    def typed_finds(shown: Json) -> bool:
+        return in_machine(shown) and "Machines" not in shown["rows"]
+
     shell.as_account(shell.ipc("toggle"))
     shell.launcher_ready()
     shell.send_chars("machine ")
     shell.launcher_until(in_machine)
+    # Typed inside Machine it's found as any row there, Machines typed away beside it.
+    shell.send_chars("cells")
+    shell.launcher_until(typed_finds)
     shell.close_launcher()
     shell.launcher_until(lambda shown: not shown["open"])
     told = json.loads(shell.as_account(shell.ipc("found", "cells")))
-    found = [row["name"] for row in told["rows"]]
+    found = [(str(row.get("id", "")), row["name"]) for row in told["rows"]]
     assert not told.get("open"), f"the launcher was still open, so nothing was searched: {told}"
-    assert "Cells" not in found, f"home found Machine's Cells, a row of its place alone: {found}"
+    assert not any(row_id.endswith("cells:here") or name == "Cells" for row_id, name in found), (
+        f"home found Machine's Cells, a row of its place alone: {found}"
+    )
+    searched = json.loads(shell.as_account(shell.ipc("found", "machine")))
+    assert searched["rows"], f"the shut launcher's search finds nothing at all: {searched}"
     shell.as_account(shell.ipc("toggle"))
     shell.launcher_ready()
     shell.send_chars("machine ")

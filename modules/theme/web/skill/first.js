@@ -22,7 +22,9 @@
 //   moved down it was still too much. An interface's places and ways of
 //   seeing are what it works by, so its runs aren't counted.
 // - At 1280 px and wider a page to read's widest row spans half the window
-//   or more, so a wide screen isn't one narrow column. It is measured as
+//   or more, so a wide screen isn't one narrow column: the kit's measure
+//   is that wide at a desk, and column.js holds every block to it. It is
+//   measured as
 //   drawn: a drawing or a table by its own box, the page's words by the
 //   lines they set, and things side by side together. A head's lines frame
 //   the page and aren't counted, since a centred line's box is as wide as
@@ -351,7 +353,7 @@
     if (widest < wide * share) {
       missing.push(
         `the page's widest part is ${Math.round(widest)} px in a ${wide} px window, under half ` +
-          "of it: give its drawings, tables and things side by side the wide line",
+          "of it: set the page's column at the kit's measure, and every block on it",
       );
     }
   }

@@ -458,7 +458,9 @@ QtObject {
             const move = Paths.moves(seat(100), seat(900), world({ way }));
             expect(`${name} a workspace, none of it cut by the screen, and on to its seat`,
                 [seen(move).length > 0
-                    && seen(move).every(at => at.y >= -Ways.ROOM_OVER && at.y + 8 <= 800),
+                    && seen(move).every(at => (at.y >= 0 || (at.y >= -Ways.ROOM_OVER
+                        && ["leaping", "tucked", "falling"].includes(at.pose)))
+                        && at.y + 8 <= 800),
                     Paths.frame(move, move.ends)],
                 [true, { x: 900, y: 7, pose: null, turn: 0, facing: 1, beat: "sits",
                     done: true }]);

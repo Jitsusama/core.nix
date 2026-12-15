@@ -37,7 +37,13 @@ let
     waiting = singleton "WaitingOnYou.qml" ''
       readonly property var standing: ({})
     '';
-    report = singleton "Report.qml" "function say(text) {}";
+    # Keeps each line the journal is told, for a case that reads one.
+    report = singleton "Report.qml" ''
+      property var said: []
+      function say(text) {
+          said = said.concat([text]);
+      }
+    '';
   };
   # A case of a monitor coming and going, run under Quickshell as `name` with
   # niri stood in, beside Sessions.qml, the stand-ins above and the screens
@@ -593,8 +599,8 @@ in
       "";
 
   # Go To ends in the cell's own window, else in the ostiole Joel used last,
-  # else in the window it opened before, a new ostiole for a cell on another
-  # machine (modules/quickshell/tests/sessions-go-to-ostiole.qml), with the
+  # else in a new ostiole on the cell, one parked here as its wake is taken
+  # (modules/quickshell/tests/sessions-go-to-ostiole.qml), with the
   # node and niri stood in and a program standing in for the Ostiole's own.
   go-to-ends-in-the-ostiole-used-last =
     let

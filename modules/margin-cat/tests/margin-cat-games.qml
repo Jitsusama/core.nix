@@ -120,7 +120,21 @@ QtObject {
         const turns = ["yarn", "yarnRollingA", "yarnRollingB", "yarnRollingC"];
         expect("it turns as it rolls, through all four of its drawings, never mirrored",
             [Array.from(new Set(rolling.map(frame => frame.yarn.pose))).sort(),
-                rolling[1].yarn.facing], [turns, -1]);
+                all.every(frame => frame.yarn.facing === -1),
+                frames(left).every(frame => frame.yarn === null || frame.yarn.facing === -1)],
+            [turns, true, true]);
+        // Rolling right from how it first lies it turns back, as a wheel does,
+        // so from its first drawing it goes to its last.
+        expect("rolling the other way it turns back through them, from the first to the last",
+            during(left, "waits").map(frame => frame.yarn.pose)
+                .filter((pose, i, them) => i === 0 || pose !== them[i - 1]).slice(0, 5),
+            ["yarn", "yarnRollingC", "yarnRollingB", "yarnRollingA", "yarn"]);
+        // Each of the four is a drawing of its own: the wheel's turn shows.
+        const differ = (one, other) => Drawings.pixels[one].reduce((count, row, y) => count
+            + row.split("").filter((shade, x) => shade !== Drawings.pixels[other][y][x]).length, 0);
+        expect("each drawing of its turn differs from every other in forty pixels or more",
+            turns.every(one => turns.every(other => one === other || differ(one, other) >= 40)),
+            true);
         // Whether each drawing of a roll leftward from `from` covers `every` cells, each an
         // eighth of a turn on from the last, as a wheel rolling left turns.
         const turnsBy = (them, from, every) => them.every(frame => frame.yarn.pose
@@ -133,12 +147,23 @@ QtObject {
         expect("its thread is held at the edge it came out from, whichever side that is",
             [at(0).yarn.thread, last("sends").yarn.thread, Games.frame(left, 0).yarn.thread],
             [1000, 1000, 0]);
+        const lain = last("waits").yarn;
+        const leftLain = Games.frame(left, left.beats[0].ends - 1e-6).yarn;
+        const whole = x => x;
+        expect("the screen lays it from that edge to under the ball's middle, from either side",
+            [Games.threadLaid(lain, 8, whole), Games.threadLaid(leftLain, 8, whole)],
+            [{ x: 114, width: 886, fromRight: true },
+                { x: 0, width: leftLain.x + 4, fromRight: false }]);
+        expect("and none of it in its room while the ball is still behind the edge",
+            [Games.threadLaid(at(0).yarn, 8, whole), Games.threadLaid(Games.frame(left, 0).yarn,
+                8, whole)],
+            [{ x: 1000, width: 5, fromRight: false }, { x: -5, width: 5, fromRight: true }]);
         expect("and no end is drawn on the ball, which stands in the middle of its square",
-            turns.map(name => Drawings.pixels[name].map(row => row.search(/[^.]/))
-                .filter(from => from >= 0).reduce((least, from) => Math.min(least, from))
-                + Drawings.pixels[name].map(row => row.length - 1 - row.search(/[^.]\.*$/))
-                    .filter(from => from < 32).reduce((least, from) => Math.min(least, from))),
-            [16, 16, 16, 16]);
+            turns.map(name => [Drawings.pixels[name].map(row => row.search(/[^.]/))
+                .filter(from => from >= 0).reduce((least, from) => Math.min(least, from)),
+                Drawings.pixels[name].map(row => row.length - 1 - row.search(/[^.]\.*$/))
+                    .filter(from => from < 32).reduce((least, from) => Math.min(least, from))]),
+            [[8, 8], [8, 8], [8, 8], [8, 8]]);
         expect("the cat sits as it sat while it comes",
             [at(100).pose, at(100).facing, at(100).x], ["sitting", 0, 100]);
         expect("then turns its head to it, ears up",
@@ -503,12 +528,28 @@ QtObject {
                 .map(frame => frame.y)), -3);
         const aloft = ["leaping", "tucked", "falling"];
         expect("and its leap's drawings are clear that far over its ears, and more",
-            [Ways.ROOM_OVER, aloft.every(name => MarginCat.over(name, Drawings.poses[name])
+            [Ways.ROOM_OVER, aloft.every(name => MarginCat.over(name, Drawings.poses[name], true)
                 > Ways.ROOM_OVER * MarginCat.FINE)], [3, true]);
+        // Where the screen draws each frame of a way, a row of her drawing half
+        // a cell deep: no lower than the screen's bottom, and over its top only in
+        // a leap that clears it, by the rows that drawing leaves clear.
+        const drawnAt = way => frames(way).map(frame => MarginCat.drawnDown(frame.y, 592,
+            MarginCat.over(frame.pose, Drawings.poses[frame.pose] ?? [], frame.clears), 0.5));
+        expect("so the screen draws that hop whole, three cells over its top",
+            Math.min(...drawnAt(Games.play("hop", Seated.sat({ seat: { x: 100, y: 0 } })))), -3);
         // Sitting on a top over the screen's she's drawn at the screen's top,
-        // whatever she does there, so she never moves as her drawing changes.
+        // whatever she does there, a leap from it too, so she never moves as
+        // her drawing changes (a review, 2026-12-15: its leap snapped up and down).
+        const overTop = Ways.begun(Object.assign(Seated.sat(), { facing: 0 }), { x: 100, y: -5 });
+        Ways.holds(overTop, "crouches", 100);
+        Ways.leap(overTop, { x: 100, y: -5 }, 3);
+        Ways.holds(overTop, "lands", 100);
         expect("in no other drawing is its square put over the screen's top",
-            Object.keys(Drawings.poses).filter(name => !aloft.includes(name)
-                && MarginCat.over(name, Drawings.poses[name]) !== 0), []);
+            [Object.keys(Drawings.poses).filter(name => !aloft.includes(name)
+                && MarginCat.over(name, Drawings.poses[name], true) !== 0),
+                aloft.map(name => MarginCat.over(name, Drawings.poses[name], false))],
+            [[], [0, 0, 0]]);
+        expect("and a leap from a top over the screen's is drawn at the screen's top throughout",
+            Array.from(new Set(drawnAt(Games.played("hop", overTop, 0)))), [0]);
     }
 }

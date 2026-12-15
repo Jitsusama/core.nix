@@ -425,7 +425,12 @@ mod tests {
             serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, serde_json::to_value(&standing).unwrap());
         writer
-            .write(dir.path(), &held(now), &crate::collection::held(9), None)
+            .write(
+                dir.path(),
+                &held(now),
+                &crate::collection::held(9, None),
+                None,
+            )
             .unwrap();
         assert!(
             !path.exists(),

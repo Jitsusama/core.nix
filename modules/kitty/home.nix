@@ -26,6 +26,7 @@ let
 
   inherit (config.jitsusama.theme)
     colours
+    elsewhere
     terminal
     font
     space
@@ -69,8 +70,6 @@ let
   # would reach no program of a kitty already running. None where the
   # padding holds no row, and the portal then asks nothing.
   band = space.rung.inset - (0.25 + 1.25) * em;
-
-  mix = import ../theme/mix.nix { inherit lib; };
 
   # zsh's start-up files on the other machine, each sourcing that machine's
   # own before carrying on with the prompt's. The ssh kitten sets ZDOTDIR to
@@ -236,10 +235,13 @@ in
 
   config.xdg.configFile."kitty/ssh.conf".text = ssh;
 
-  # The page another machine is drawn on: the theme's own, a little towards
-  # the hue the prompt gives another machine.
+  # The page another machine is drawn on, and the words on it: the theme's
+  # own page a little towards the hue the prompt gives another machine, and
+  # its words as much nearer the strong text as keeps them read on it and
+  # through it (theme/colour.nix, elsewhere).
   config.xdg.configFile."kitty/elsewhere.conf".text = ''
-    background ${mix 0.07 colours.machine terminal.background}
+    background ${elsewhere.background}
+    foreground ${elsewhere.foreground}
   '';
 
   # Only kitty can run the kitten, so ssh is plain ssh anywhere else.

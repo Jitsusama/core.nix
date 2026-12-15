@@ -277,13 +277,18 @@ and its folder's name), the door finds no row of Code's.
   that went by a live one's address says neither. In a lens with a
   figure, the figure follows. Last of all, every cell's row says what
   it spent today, wherever it is listed or found, in spend-watch's
-  own figure as its drawer's Spent Today says it ("$7.88", `keep` 1,
-  the first to give way): none where spend-watch says none of it or
-  a day under a cent, none on an ended cell, and none while the
-  screen is shared. A watch that says no spans says each session's
-  day alone, which the row reads in their stead, where the cell's
-  page takes such a file as a day not read. In the costliest lens that figure is the lens's
-  own, said once at `keep` 3. In the heaviest lens it follows what
+  own figure as its page's Today says it ("$7.88", `keep` 1, the
+  first to give way): none where spend-watch says none of it or a
+  day under a cent, none on an ended cell, and none while the screen
+  is shared. A row keeps no place for money: it says an amount only
+  where its page's Today says one, read by one function, and ends
+  with nothing where that says "none" or "…", so a file with no cut
+  by session, or a hold's, says no amount on a row either. Its
+  drawer's Spent Today reads the day's book by a rule of its own
+  still, and says an amount over such a file. In the costliest lens
+  that figure is the lens's own, said once at `keep` 3, and a cell
+  only the day's book names is listed after every cell with an
+  amount. In the heaviest lens it follows what
   the cell holds at `keep` 0: the memory before it is at 1 and the
   shell gives way the earlier of two alike, so one under it keeps the
   money the first to go. A cell page's headline, being its
@@ -334,9 +339,10 @@ and its folder's name), the door finds no row of Code's.
 Go To is one act wherever the cell runs, and the shell does it. It ends in
 the cell's own window where one is open on this desk, raised; else in the
 ostiole he used last, where one is open and answers (`ostiole --to PID
-ADDRESS`); else, where this desk holds the cell (its hold here, or a pi
-host's viewer), in its own window, opened as before; and only a cell that
-runs on another machine opens a new ostiole, in place of its bare join.
+ADDRESS`); else in a new ostiole on the cell, wherever it runs. With an Ostiole
+installed no Go To opens a pi window of the cell's own, but for a cell
+parked here that no holder keeps this boot, which is reopened in one
+until Reopen ends in an ostiole too.
 
 ### The Standings
 
@@ -944,10 +950,17 @@ Where the collection holds no rent, no word of rent is said at all, and
 a lent machine's AI Spend still opens on "…", what it costs being
 unread. Where the screen is shared, whatever rent the collection holds,
 no word of rent is said either, and that row's side says nothing. A
-spend-watch on hold whose config rents nothing writes no rent, and so
-did a build from before unread rent was written at all, on hold or on a
-pass whose hours it couldn't sum; nothing in the collection tells them
-apart, so each reads as renting nothing. The two daemons are built and
+spend-watch on hold says so by `hold` at its collection's top, or, in a
+build from before that key, by its one finding keyed `held`; the
+daemon reads either. One whose config rents nothing writes no rent and
+says `rents` false, and reads as renting nothing. A hold that writes no
+rent and says no `rents` is a build's from before unread rent was
+written at all, which wrote none on hold whatever it rented: whether
+there is rent to read isn't known there, so Machines gives the fact
+Rent saying "…" with no note under it, rather than nothing as of an
+account that rents none. That older build wrote none either on a pass
+whose hours it couldn't sum, which nothing in its collection tells, so
+that one still reads as renting nothing. The two daemons are built and
 switched as one, yet the file that older build left stands until the
 new watch's first pass or hold writes it again.
 AI Spend's own day holds none of rent: spend-watch sums rent beside the
@@ -1273,22 +1286,30 @@ finds itself doing one of those asks for the row instead.
 - **Return on a cell** is the first act served. That is its ask where it
   asks, drawn and answered by For You's own machinery; else Go To; else,
   for a cell out of reach, Peek. The Void's Return opens the talk line.
-- **Go To** ends in the first of four windows that holds. (1) The cell's
+- **Go To** ends in the first of three windows that holds. (1) The cell's
   own window, where one is open on this desk, is raised. (2) Else the
   ostiole he used last shows the cell and is raised: the open ones are the
   files `$XDG_RUNTIME_DIR/portal/open/PID`, one line each, «KITTY_PID
   ADDRESS» with `-` for none; the one whose window the desk says was used
   last is asked by `ostiole --to PID ADDRESS` (0 shown, 77 refused, 69 none
-  answered, 64 asked wrongly), and one already on the cell is asked the
-  same ahead of it, never raised on its file's word, since an ostiole
-  killed outright leaves its file. (3) Else, where this desk holds the cell (its hold here, or a pi
-  host's viewer), its own window opens as before, which the next Go To
-  raises by (1). (4) Only a cell that runs on another machine opens a new
-  ostiole, or its bare join where no Ostiole is installed. An ostiole is
-  asked only for a cell (3) or (4) has a way to open: one with no hold
-  here, or no words to view or join it by, is refused as it's pressed. A
-  press the ostiole is asked for went; what (3) or (4) then can't open
-  all the same is told as it comes.
+  answered or one too slow to, 64 asked wrongly), and one already on the
+  cell is asked the same ahead of it, never raised on its file's word,
+  since an ostiole killed outright leaves its file. (3) Else a new ostiole
+  opens on the cell, wherever it runs (`ostiole -- ADDRESS`), which the
+  next Go To raises, never a second; any end of `--to` but 0 comes here.
+  With no Ostiole installed a cell this desk holds opens its own window
+  (its hold here, or a pi host's viewer) and one on another machine its
+  bare join. A cell its holder keeps parked here is woken by the press, and
+  once the node says it took the wake a new ostiole opens on it, as (3),
+  and waits for the cell to run; its wake opens no window of its own, and a
+  wake refused opens none. Where the focus moved since the press, or the
+  node answered after thirty seconds, the ostiole opens without the focus,
+  and one already on the cell isn't raised. One no holder
+  keeps this boot is reopened where it left off, in a pi window of its own.
+  An ostiole is asked only for a cell (3) has a way to open: one with no
+  hold here, or no words to view or join it by, is refused as it's pressed.
+  A press the ostiole is asked for went; what (3) then can't open all the
+  same is told as it comes.
 - **An act is sent as served.** The shell sends the act's `ask` whole, or
   opens its `open`, and adds nothing. An act that confirms does so by the
   launcher's own Y and N, read from the act's words.

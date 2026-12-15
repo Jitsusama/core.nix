@@ -896,6 +896,8 @@
       ${copied [
         "Daemon.qml"
         "Words.qml"
+        "launcher/Catalogue.js"
+        "launcher/Doors.js"
         "launcher/Provider.qml"
         "launcher/Runs.qml"
         "launcher/words.json"
@@ -943,6 +945,8 @@
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
       ${copied [
         "Words.qml"
+        "launcher/Catalogue.js"
+        "launcher/Doors.js"
         "launcher/Provider.qml"
         "launcher/Queue.qml"
         "launcher/words.json"

@@ -31,9 +31,10 @@ const DASH = { least: 48, most: 240, short: 16, past: 32, looks: 400 };
 // ms, longer from further off (Games.rolls).
 const BUTTERFLY = { near: 2, flits: 48, most: 3, comes: 1200, slips: 300, goes: 900 };
 // The butterfly's drawings by the theme's names: resting, its wings spread, and flying, its
-// wings up and spread by turns, a beat of them for each two stretches of ground; and how
-// high it flies, in the cat's cells, about her eyes' height as she sits.
-const DRAWN = { still: "butterfly", moving: ["butterflyUp", "butterfly"], flies: 6 };
+// wings up and spread by turns, each held about `beats` ms however fast it goes, so they
+// never glide still as it slows; and how high it flies, in the cat's cells, about her eyes'
+// height as she sits.
+const DRAWN = { still: "butterfly", moving: ["butterflyUp", "butterfly"], flies: 6, beats: 90 };
 
 // A run of `cells` the way `dir`, a beat named runs.
 function runs(way, dir, cells) {
@@ -91,12 +92,13 @@ function lies(way, first, x, facing) {
     }
 }
 
-// The butterfly, the way `dir`: it flies out from behind its room's edge to come down by the
+// The butterfly, the way `dir`: it flies out from behind its room's edge, already as high as
+// it flies (`aloft` from there), to come down by the
 // cat's paws as it sits; its ears go up, it eyes it, and reaches a paw for it, and the
 // butterfly flits off a short run ahead; it runs after it, gathers itself and leaps at it,
 // and as it lands the butterfly is off again from under its nose, as many times as fit in
-// the room `ahead`, three at the most; the last time it flies off behind the edge as the cat
-// sits and watches it go. It's never pinned: what she catches is the yarn. Each beat holds
+// the room `ahead`, three at the most; the last time it flies off behind the edge, still up as it
+// goes (`aloft` to there), as the cat sits and watches it go. It's never pinned: what she catches is the yarn. Each beat holds
 // the butterfly's own track, since they come round again and a track by a beat's name would
 // hold only one. Null with no room for the butterfly to come down and get away once.
 function butterfly(at, dir, ahead, within) {
@@ -113,7 +115,7 @@ function butterfly(at, dir, ahead, within) {
     const last = () => way.legs[way.legs.length - 1];
     let lain = past(BUTTERFLY.near);
     Ways.holds(way, "waits", Games.rolls(far - BUTTERFLY.near, BUTTERFLY.comes));
-    last().track = { from: past(far), to: lain };
+    last().track = { from: past(far), to: lain, aloft: "from" };
     way.facing = dir;
     let from = way.legs.length;
     Ways.holds(way, "notices", Games.NOTICES);
@@ -137,7 +139,7 @@ function butterfly(at, dir, ahead, within) {
     }
     const gone = Math.round(Math.abs(past(far) - lain) / c);
     Ways.holds(way, "sends", Games.rolls(gone, BUTTERFLY.goes));
-    last().track = { from: lain, to: past(far) };
+    last().track = { from: lain, to: past(far), aloft: "to" };
     return Games.played("butterfly", way, dir, { within, drawn: DRAWN });
 }
 

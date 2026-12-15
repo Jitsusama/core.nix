@@ -96,6 +96,9 @@ and `gate.js` finds each one missing before it's published (`checks.md`).
   the page's own words starts inside it at a desk's window and a phone's,
   and what only helps a reader move is one run of links there at most,
   of two lines at most, with no key help and no switch (`first.js`).
+- **One column.** Every block of a page to read runs between the
+  column's two edges or across the whole window, and things side by side
+  fill their rows (`column.js`).
 - **No wall of words.** On every page of it, the first and the ones
   behind, no more than 400 words of sentences run between one thing drawn
   and the next, and no more than 900 with rows and tables counted

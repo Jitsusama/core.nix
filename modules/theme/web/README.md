@@ -22,13 +22,15 @@ What the theme module gives a website, on every machine:
   with an index of the files beside it, each loaded when a step needs it:
   `situations.md` (each situation's form, with his words that made it),
   `examples/` (each loved site taken apart, and what went wrong on the
-  three days he sent pages back), `language.md` (the design language), `rulings.md` (his
+  four days he sent pages back), `language.md` (the design language), `rulings.md` (his
   verdicts), `interface.md`, `sites.md` (the local home and the kit) and
   `gates.md` (what must pass, at verification);
   `writing.md`, `craft.md` and `checks.md` are what it refers to, and
   `gate.js` is the probe `checks.md` runs in a page first, before it's
   published, naming each part it lacks and each fault in its words, and
   `layout.js` the one after it, naming each row and fold that doesn't hold;
+  `column.js` names each block of a page to read that leaves its one
+  column, and a last row left part empty;
   `map.js` walks a map or graph by its keys, naming each arrow that breaks
   the one rule and each drawn name over a line or another name; and
   `homes.js` reads every site's `homes.json`, naming each mention of a thing
@@ -74,6 +76,9 @@ What the theme module gives a website, on every machine:
   those windows, and the page they open, from `probe_browser.py`.
 - `layout-test.py` holds `layout.js`'s squeeze to cells whose words wrap,
   as `layout-probe-names-a-squeeze-that-wraps` runs it.
+- `column-test.py` holds `column.js` to a page's one column, with the
+  page of 15 December 2026 as its first case, as
+  `column-probe-holds-a-page-to-one-column` runs it.
 - `homes-test.py` holds `homes.js` to its cases in headless Chromium, as the
   `homes-probe-reads-as-the-reader` check runs it, and `looks-test.py`
   holds `looks.js` to its, as `looks-probe-finds-what-a-deploy-lost` does,

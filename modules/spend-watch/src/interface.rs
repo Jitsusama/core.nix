@@ -584,7 +584,7 @@ mod tests {
     use std::time::Duration;
 
     fn collection() -> Collection {
-        let mut collection = crate::collection::held(1);
+        let mut collection = crate::collection::held(1, None);
         collection.sessions = BTreeMap::from([
             ("a".to_owned(), "$1.00".to_owned()),
             ("b".to_owned(), "$2.00".to_owned()),

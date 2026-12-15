@@ -170,8 +170,9 @@ const seeing = () => {
 requestAnimationFrame(seeing);"""
 # The web-design skill's checks a published page passes, each answering [] when it does.
 # help.js presses the head's "?" and closes the list it opens, and first.js reads the
-# first screen at the window the tab was opened at.
-PAGE_CHECKS = ["gate.js", "help.js", "first.js", "layout.js", "svgtext.js"]
+# first screen at the window the tab was opened at. column.js holds a page to read to its
+# one column, and answers nothing for an interface, which has none.
+PAGE_CHECKS = ["gate.js", "help.js", "first.js", "layout.js", "column.js", "svgtext.js"]
 # The rules of the skill's rest.js, by the words its lines open with: what an interface shows
 # before anything is pressed that it shouldn't.
 EXPLAINS, TWICE, HEAD_TALL, EDGES, BAND, BOX, OVER = (

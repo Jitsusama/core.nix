@@ -36,7 +36,7 @@ use std::fmt;
 use std::fs::{self, DirBuilder, Permissions};
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
-use std::os::unix::net::UnixListener;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -45,9 +45,11 @@ use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Shared};
 use serde_json::{Value, json};
 
+use crate::door::{self, Asked};
 use crate::journal::{self, Journal};
 
 mod hung_up;
+mod show;
 
 use hung_up::HungUp;
 
@@ -181,6 +183,26 @@ impl Served {
         served.tell(&Stood::default());
         serve::accept(shared, listener);
         served
+    }
+
+    /// Takes a show at the socket too, from here on: each cell asked
+    /// for there is said to `tell`, which is the window's to answer
+    /// as it answers its door's.
+    #[must_use]
+    pub fn taking(self, tell: impl Fn(Asked) + Send + Sync + 'static) -> Self {
+        if let Some(shared) = &self.shared {
+            let window = show::Window {
+                terminal: self.terminal,
+                patience: door::PATIENCE,
+            };
+            // Each on a thread of its own: a show waits on the window.
+            shared.slow(show::ASKS);
+            let answer = move |said: &Value, caller: &UnixStream| {
+                Some(show::answer(said, caller, window, &tell))
+            };
+            shared.peered(show::ASKS, Box::new(answer));
+        }
+        self
     }
 
     /// Takes that a key, a press or a paste of his reached the

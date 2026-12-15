@@ -1708,9 +1708,9 @@ Provider {
         const walk = places.networkWalk(name);
         if (walk.length === 0)
             return [];
-        const page = `network/${Mycelium.part(name)}`;
-        return walk.concat([places.partWalk(page, `lens/${page}`, {
-            key: `row:${page}:cells`,
+        const cells = Mycelium.networkCells(name);
+        return walk.concat([places.partWalk(cells.page, cells.to, {
+            key: cells.key,
             name: Words.name("agents:cells"),
             glyph: Words.glyph("agents:cells")
         })]);

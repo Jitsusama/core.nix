@@ -178,11 +178,16 @@ fn at_every_width_with_room_the_row_fits_the_window_and_ends_in_the_key() {
 
 /// An ask of several lines is said on one, a character that
 /// draws nothing left out, and is cut where a line ended as at
-/// any blank, with no blank left before the mark.
+/// any blank, with no blank left before the mark. Where the
+/// word after the cut has sixteen squares to be shortened in it
+/// is, a line's end before it read as the one blank.
 #[test]
 fn an_ask_of_several_lines_is_said_on_one_and_cut_at_a_whole_word() {
     let asks = "aaaa bbbb\n\na-word-of-forty-squares-that-has-no-room dddd\u{7}";
     let row = "aaaa bbbb\u{2026} \u{b7} i types to the cell";
+    let said = under(&come_to_one_that_asks(48, asks));
+    assert_eq!(said, row, "an ask of three lines in 48 columns");
+    let row = "aaaa bbbb a-word-of-for\u{2026}t-has-no-room\u{2026} \u{b7} i types to the cell";
     let said = under(&come_to_one_that_asks(60, asks));
     assert_eq!(said, row, "an ask of three lines in 60 columns");
     let mut opened = come_to_one_that_asks(160, asks);
@@ -192,6 +197,88 @@ fn an_ask_of_several_lines_is_said_on_one_and_cut_at_a_whole_word() {
         said.ends_with("dddd \u{b7} i types to the cell"),
         "{said:?}"
     );
+}
+
+/// An ask whose second word is a link too long for the row said
+/// its first word and the mark, "See\u{2026}", beside a key and
+/// thirty empty squares. Where whole words leave under sixteen
+/// squares of the ask and sixteen or more stand empty, the word
+/// that had no room is said shortened in them, as a path is.
+#[test]
+fn an_ask_whole_words_leave_short_says_the_word_that_had_no_room_shortened() {
+    let asks = "See https://example.org/reviews/changes/pull/11715/files and say if it may land?";
+    let cut = "See https://\u{2026}/reviews/changes/pull/11715/files\u{2026}";
+    let row = format!("{cut} \u{b7} i types to the cell");
+    let said = under(&come_to_one_that_asks(74, asks));
+    assert_eq!(said, row, "a small word and then a link, in 74 columns");
+    let least = "Shall I land\u{2026} \u{b7} i types to the cell";
+    assert_eq!(asked_at_length(38), least, "with three squares left");
+}
+
+/// The word that had no room is shortened only where whole words
+/// leave under sixteen squares of the ask and sixteen stand empty:
+/// with fifteen empty the ask ends at its last whole word, as it
+/// does where whole words say sixteen squares of it.
+#[test]
+fn the_word_that_had_no_room_is_shortened_into_sixteen_squares_and_no_fewer() {
+    let key = "i types to the cell";
+    let asks = "aaaa bbbb a-word-of-forty-squares-that-has-no-room dddd";
+    let row = format!("aaaa bbbb a-word-\u{2026}-no-room\u{2026} \u{b7} {key}");
+    let said = under(&come_to_one_that_asks(49, asks));
+    assert_eq!(said, row, "with sixteen squares empty");
+    let row = format!("aaaa bbbb\u{2026} \u{b7} {key}");
+    let said = under(&come_to_one_that_asks(48, asks));
+    assert_eq!(said, row, "with fifteen squares empty");
+    let asks = "Shall I land the a-word-of-forty-squares-that-has-no-room-at-all now?";
+    let row = format!("Shall I land the\u{2026} \u{b7} {key}");
+    let said = under(&come_to_one_that_asks(70, asks));
+    assert_eq!(said, row, "with sixteen squares of the ask said");
+}
+
+/// A row is measured as the frame writes it. People joined into
+/// a family are one letter of two squares to a terminal that
+/// joins them and three of two each as they are written here, so
+/// an ask that ended in one fit by the count, was written four
+/// squares past its room and pushed the key's last letters off
+/// the row.
+#[test]
+fn an_ask_with_letters_a_terminal_may_join_is_cut_by_the_squares_it_is_written_in() {
+    let family = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}";
+    let asks = format!("Shall I land the change that renames the three? {family}");
+    let row = "Shall I land the change that renames the three?\u{2026} \u{b7} i types to the cell";
+    let said = under(&come_to_one_that_asks(74, &asks));
+    assert_eq!(said, row, "an ask that ends in a family, in 74 columns");
+}
+
+/// The words before a cut are counted so too: counted as a
+/// terminal may join them, an ask that opens on a family kept a
+/// word more than had room, or shortened the word after it into
+/// four squares more than stood empty, and the key was given up.
+#[test]
+fn the_words_an_ask_keeps_are_counted_by_the_squares_they_are_written_in() {
+    let family = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}";
+    let key = "i types to the cell";
+    let asks = format!("{family} aaaa bbbb cccc dddd eeee");
+    let row = format!("{family} aaaa bbbb cccc\u{2026} \u{b7} {key}");
+    let said = under(&come_to_one_that_asks(45, &asks));
+    assert_eq!(said, row, "whole words after a family, in 45 columns");
+    let asks = format!("{family} a-word-of-forty-squares-that-has-no-room dddd");
+    let row = format!("{family} a-word-of\u{2026}as-no-room\u{2026} \u{b7} {key}");
+    let said = under(&come_to_one_that_asks(50, &asks));
+    assert_eq!(said, row, "a long word after a family, in 50 columns");
+}
+
+/// Any note is measured so: one of two parts whose first holds
+/// such letters gives up its second where the two have no room
+/// as written, and the second was said with its end cut off.
+#[test]
+fn a_note_of_two_parts_is_fitted_by_the_squares_it_is_written_in() {
+    let family = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}";
+    let note = [format!("{family} waits"), "say which".to_owned()];
+    let theme = Theme::of(&[], &[("separator", "\u{b7}")]);
+    let mut frame = Frame::new(22, 2);
+    crate::line::noted(&mut frame, 1, &note, false, &theme);
+    assert_eq!(frame.row_text(1), note[0], "a note of 24 squares in 22");
 }
 
 /// What the note leaves out of an ask is marked, and once: an ask
