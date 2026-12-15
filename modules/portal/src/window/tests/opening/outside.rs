@@ -267,8 +267,11 @@ fn a_window_s_record_says_what_an_ask_from_outside_made_of_it_as_its_caller_is_a
     let mut opened = opened_in("echo ready; sleep 30", (80, 15));
     opened.until("ready");
     let state = State::of("out-rec");
-    let served = crate::served::Served::open(Some(&state.0), None);
-    opened.window.shows.serves(served);
+    // Journals nowhere, so the case writes nothing to the journal of the
+    // session that runs it, and takes shows it lets drop: the ask below
+    // is handed to the window itself, never over the socket.
+    let served = crate::served::Served::silent(Some(&state.0), None);
+    opened.window.shows.serves(served.taking(drop));
     let (answer, answered) = mpsc::channel();
     let asked = door::Asked {
         address: "MIRROR".to_owned(),
