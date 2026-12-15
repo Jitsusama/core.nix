@@ -325,6 +325,7 @@
   "launcher/MyceliumPlaces.qml" = [
     "Fuzzy.js"
     "launcher/Mycelium.js"
+    "launcher/Pressed.js"
     "launcher/ReadyRows.js"
     "launcher/StartsStopped.js"
   ];

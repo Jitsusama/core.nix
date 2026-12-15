@@ -13,6 +13,7 @@ import QtQuick
 import Quickshell
 import qs
 import "Mycelium.js" as Mycelium
+import "Pressed.js" as Pressed
 import "ReadyRows.js" as Ready
 import "StartsStopped.js" as StartsStopped
 import "../Fuzzy.js" as Fuzzy
@@ -55,6 +56,9 @@ Scope {
     property var worded: null
     // Tells the daemon he has read what the cell at an address answered him, `(address)`.
     property var read: null
+    // What the shell's report is told of a press as it's stamped, `(line)`, as Agents says
+    // it (Pressed.reported); by default nothing is said.
+    property var pressSaid: null
     // How often Home's record is told while the launcher is shut, in milliseconds.
     property int shutPace: 10000
 
@@ -80,9 +84,15 @@ Scope {
         drawn: places.maker.launcherOpen
     }
     // An ask as any place here sends it: all but a lift of his stop on starts that isn't
-    // his own Return's, which is withheld and told, whatever row carried it.
+    // his own Return's, which is withheld and told, whatever row carried it; and a press
+    // says a key of his made it where one did, read here as its act runs (Pressed.js).
     function sent(ask) {
-        return StartsStopped.sent(ask, places.maker?.launcher ?? null);
+        const launcher = places.maker?.launcher ?? null;
+        const said = Pressed.sent(StartsStopped.sent(ask, launcher), Pressed.his(launcher));
+        const line = Pressed.reported(said);
+        if (line !== "" && typeof pressSaid === "function")
+            pressSaid(line);
+        return said;
     }
     // Whether the daemon serves the top, which one built before the places doesn't.
     readonly property bool served: top.keys.length > 0
