@@ -88,6 +88,7 @@ import "launcher/Standing.js" as Standing
 import "launcher/Steady.js" as Steady
 import "launcher/Found.js" as Found
 import "launcher/Held.js" as Held
+import "launcher/Doors.js" as Doors
 import "launcher/Joined.js" as Joined
 import "launcher/Looks.js" as Looks
 import "launcher/RowsKept.js" as RowsKept
@@ -1420,6 +1421,19 @@ Scope {
         oneJump(() => walkTo(spot));
     }
 
+    // What a held step offers a walk's next: its rows, and its parts too
+    // where it is a collection. A place opened straight into holds no rows
+    // of its own (placeStep), its collection listed whole each time it's
+    // searched, so it offers what that lists now: a door pressed in Agents
+    // opened by its chord found nothing on offer there, and walked from
+    // home all the same.
+    function walkOffers(step) {
+        const from = step.row.from;
+        if (!from)
+            return step.rows;
+        return step.rows.length > 0 ? step.rows.concat(partsListed(from)) : listedWhole(from);
+    }
+
     // Each step's row is found among what the step before offers, never
     // among what's listed, so the steps on the way are passed through:
     // only the last is searched and drawn, and one before it is listed
@@ -1440,20 +1454,37 @@ Scope {
         guessed = Held.unguessed();
         const came = placeLeft();
         const begun = stepBegun();
-        held = [];
-        const last = spot.trail.length - 1;
+        // A walk that names the row it ends in (`onto`), one no step on
+        // its way need list, as a door's page is, walks on from the steps
+        // of its trail he already stands on (Doors.along) and passes the
+        // rest, so a door pressed inside Agents makes neither home's rows
+        // nor Agents' again: that took 17 to 21 ms of each of his door
+        // Returns before their frame (B3QV1X, 2026-12-15). Said for the
+        // test, which has no clock to hold it by.
+        const onto = spot.onto ?? null;
+        const kept = onto === null ? 0 : Doors.along(held, spot.trail, (step, id) =>
+            walkOffers(step).some(one => steadyId(one) === id));
+        // He stands in the trail's last step, so what's listed is what it
+        // offers, and nothing is let go.
+        const stands = onto !== null && kept === spot.trail.length && kept === held.length;
+        if (onto !== null)
+            Report.say(`walked on from ${kept} of ${spot.trail.length} steps held`);
+        if (!stands)
+            held = held.slice(0, kept);
+        const last = onto === null ? spot.trail.length - 1 : spot.trail.length;
         if (last < 0)
             restart("");
         // Whether what's listed is what the step held offers: only once a
         // step searched, as the last does and a place found deeper does.
-        let listed = last < 0;
+        let listed = last < 0 || stands;
         for (const [depth, step] of spot.trail.entries()) {
+            if (depth < kept)
+                continue;
             // From the top, a place or an answer home is, such as Disk;
             // inside a collection, its things and then its parts, as it
             // shows them, so Agents leads on to Quests.
-            const from = held.length > 0 ? held[held.length - 1].row.from : null;
             const rows = held.length === 0 ? categories.concat(home())
-                : from ? offered.concat(partsListed(from)) : offered;
+                : walkOffers(held[held.length - 1]);
             const row = rows.find(one => steadyId(one) === step) ?? null;
             const listedAt = listed ? matches.findIndex(one => steadyId(one) === step) : -1;
             if (listedAt >= 0)
@@ -1471,6 +1502,16 @@ Scope {
             listed = depth === last || root.searched !== searchedBefore;
             if (first)
                 held = [Object.assign({}, held[0], came)].concat(held.slice(1));
+        }
+        // The row it ends in is stepped into as the walk's last step, timed
+        // as the walk is, and where it's gone the walk stops on the trail's
+        // end, listed.
+        if (onto !== null) {
+            const stood = listed ? {} : { typed: "", above: 0, at: Math.max(0,
+                offered.findIndex(one => steadyId(one) === steadyId(onto))) };
+            if (!enter(onto, { passing: false, stood: stood, begun }))
+                walkStopped(begun, !listed);
+            return;
         }
         const at = matches.findIndex(row => steadyId(row) === spot.spot);
         if (at >= 0) {
@@ -5863,8 +5904,10 @@ Scope {
         const came = { held: held, here: placeLeft() };
         const went = live ? followed(live) : false;
         if (went) {
-            traces.began("follow", { from: came.held.length, into: true });
-            if (Held.keepsWayBack(went))
+            // A landing that stayed went into nothing, and his trace says so.
+            const into = Held.keepsWayBack(went);
+            traces.began("follow", { from: came.held.length, into: into });
+            if (into)
                 tagsBack = tagsBack.concat([came]);
             return;
         }
@@ -9642,6 +9685,8 @@ Scope {
                 || !!step.row.category && holdsFrom(step.row.category, source))
             || fromTop && source.things.some(own => own.key === first.key)
             || first === null && matches.some(row => row.endedBy === source);
+        // Said for the test, which holds that a door's key shows nothing again.
+        Report.say("shown again after an act");
         for (const source of sources.filter(shows))
             refreshed(source, "the launcher showing it again");
     }
@@ -10459,7 +10504,12 @@ Scope {
                 acted = { key: choice.key, typed: typed, depth: held.length };
             }
             choice.run();
-            refreshShown();
+            // One that only went somewhere changed no row: its steps list
+            // where it went, and showing every source again besides cost
+            // a door's Return 53 ms and a second frame (B3QV1X,
+            // 2026-12-15).
+            if (!Doors.goesOnly(choice))
+                refreshShown();
             return;
         }
         // One that opens a collection steps into it, the launcher kept open.

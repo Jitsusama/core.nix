@@ -1766,12 +1766,15 @@ def test_a_page_come_back_to_past_a_second_door_follows_its_cell(shell: Shell) -
     shell.down_to("harbour")
     # A door: it leads under Networks, a shorter way than the one held, so the key is sent
     # and the way waited for, where a step in waits for a longer one.
+    since = shell.mark()
     shell.send_key("ret")
     shell.launcher_until(
         lambda shown: (
             shown["held"] == ["agents", "Networks", "harbour"] and shown["rows"] == NETWORK_PAGE
         )
     )
+    # Pressed inside Agents, it walks on from Agents' own step, never from home again.
+    shell.reported("walked on from 1 of 2 steps held", lambda _: True, since)
     shell.normal()
     shell.send_key("ctrl-o")
     shell.launcher_until(lambda shown: shown["held"] == [*held, "Networks"])
@@ -3310,6 +3313,7 @@ def test_a_landing_holds_its_cell_second_a_step_to_its_page_that_keeps_his_place
     rows = shell.showing()["rows"]
     assert rows.index("Its Cell") == 1, rows
     shell.down_to("Its Cell")
+    since = shell.mark()
     shell.send_key("ret")
     shell.launcher_until(lambda shown: shown["held"] == ["agents", "Cells", "Paused Quest"])
     shell.normal()
@@ -3319,6 +3323,11 @@ def test_a_landing_holds_its_cell_second_a_step_to_its_page_that_keeps_his_place
             shown["held"] == inside and (shown["selected"] or {}).get("name") == "Its Cell"
         )
     )
+    # A door only goes somewhere: it walks on from Agents, which he stood in, and no source
+    # is shown again for its key as after an act that changed a row (B3QV1X, 2026-12-15).
+    said = shell.said_since(since)[0]
+    assert "walked on from 1 of 2 steps held" in said, said
+    assert "shown again after an act" not in said, said
     shell.close_launcher()
 
 
