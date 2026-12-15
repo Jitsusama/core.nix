@@ -411,21 +411,29 @@ feed speaks.
   sample stands: under one that stands no sample at or before it is
   counted again, so the line asks nothing of its reader; under one
   stamped ahead the stamp is let go for the first line that ends
-  past the lowered length. Past it, as at a clock put
+  past the lowered length; under none kept that reads a span
+  counted before is counted again if the file holds it past where
+  its reading stopped. The lowered length is kept before the line
+  is said, so a pass that can't keep it says nothing and fails, and
+  a watch stopped between the two says it never. Past it, as at a clock put
   right over a file only added to, the line says what follows was
   written since, and that it is counted again only if the writer
   wrote again what was counted before, which the watch can't know:
   a file written anew with what it held and met whole at a line's
   end, or one cut and grown again inside the reading, is said so
   while a span is counted twice. What tells such a past line from a
-  healthy one is a line of that file before it in the journal, back
-  to when the last sample counted was first kept: its place
-  forgotten (`is read again from its start`, `is empty`, `is gone`)
-  or the file met short (`is met holding`). The watch's start is no
+  healthy one is a line of that file before it in the journal: its
+  place forgotten (`is read again from its start`, `is empty`, `is
+  gone`) or the file met short (`is met holding`). No line says how
+  far back to look: the last sample counted is kept without a word,
+  and under none that reads there is none, so the only bound is the
+  history's own beginning. The watch's start is no
   bound: the place and the length are kept in the history and stand
   through a restart, so the line may lie before one. With none
-  before it in a journal that reaches back that far, as at a clock
-  put right, nothing was counted twice; a journal that doesn't, as
+  before it in a journal that reaches back to that beginning, as at
+  a clock put right, nothing was counted twice, unless a watch was
+  stopped between keeping a lowered length and saying it, which no
+  line shows; a journal that doesn't reach that far, as
   one read from the last boot or one trimmed since, proves
   nothing. No command sums the
   samples, and the file may have been cut since. A span counted

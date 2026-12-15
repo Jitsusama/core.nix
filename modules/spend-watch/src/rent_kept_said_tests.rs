@@ -235,9 +235,20 @@ fn the_pass_that_lets_a_stamp_ahead_go_says_where_and_the_line_before_claims_no_
 pub(super) fn heard_under_a_stamp_ahead(
     steps: &[(bool, String, u64)],
 ) -> (Vec<Told<Result<usize, String>>>, f64) {
+    heard_as_stamped(true, steps)
+}
+
+/// The same ([`heard_under_a_stamp_ahead`]) where the last sample is
+/// stamped `ahead`, and where it isn't, under one that stands.
+pub(super) fn heard_as_stamped(
+    ahead: bool,
+    steps: &[(bool, String, u64)],
+) -> (Vec<Told<Result<usize, String>>>, f64) {
     let dir = tempfile::tempdir().expect("a folder is made");
     let (renting, history) = unknown(dir.path());
-    stamped_ahead(&history);
+    if ahead {
+        stamped_ahead(&history);
+    }
     let mut passes = Vec::new();
     for (anew, bytes, most) in steps {
         if *anew {
