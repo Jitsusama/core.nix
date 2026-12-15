@@ -1402,39 +1402,59 @@ def drawn_figures(shown: dict[str, Any]) -> dict[str, str]:
 
 
 def test_a_paused_cells_glyph_is_never_drawn_in_a_live_ones_colour(shell: Shell) -> None:
-    """A paused row's glyph is muted, never the listening row's colour (#2052)."""
-    # Found together by the word their quests share, so one list draws both.
-    opened(shell)
-    shell.type_in("quest")
-    names = ("Listening Quest", "Paused Quest")
+    """A paused row's glyph is muted, never a live row's colour, warning or none (#2052).
 
-    # The listening cell is 84% full, and that warning is the colour its mark wears here: a
-    # row that holds more is quiet but for one (Choice.qml's glyph). So its row is waited for
-    # until it says how full it is. The case before may have just laid its record again, as
-    # the fold's does, and a cell found is asked for again as it changes and said anew in
-    # place, a moment after it's listed: read at its first frame it wore the muted mark of a
-    # cell with nothing to warn of, and the warning's a moment later, in 13 of 40 turns of
-    # the two cases run one after the other (2026-12-14).
-    def both_as_they_stand(shown: Json) -> bool:
+    A cell's row does an act of its own by Return and holds its page besides, so its mark
+    keeps the hue served: the program's for a live cell, the warning's for one nearly full,
+    muted for one that isn't live. Muted as every row that holds more is, a live cell with
+    nothing to warn of wore a paused one's mark on every list of cells, the two apart only
+    by the word at the right, and this case held only because its one live cell is 84% full
+    (B3QV1X, 2026-12-15). So a live cell with nothing to warn of is laid beside them.
+    """
+    names = ("Listening Quest", "Calm Quest", "Paused Quest")
+    wanted = (
+        "Listening Quest \u00b7 84% full",
+        "Calm Quest \u00b7 quiet",
+        "Paused Quest \u00b7 paused",
+    )
+
+    # Each row is waited for until it says how it stands. The case before may have just laid
+    # the listening cell's record again, as the fold's does, and a cell found is asked for
+    # again as it changes and said anew in place, a moment after it's listed: read at its
+    # first frame it was drawn without its fullness, and with it a moment later, in 13 of 40
+    # turns of the two cases run one after the other (2026-12-14).
+    def all_as_they_stand(shown: Json) -> bool:
         reads = [str(thing["reads"]) for thing in shown["things"]]
-        return any(said.startswith("Listening Quest \u00b7 84% full") for said in reads) and any(
-            said.startswith("Paused Quest \u00b7 paused") for said in reads
-        )
+        return all(any(said.startswith(one) for said in reads) for one in wanted)
 
-    shell.launcher_until(both_as_they_stand)
-    laid = json.loads(shell.as_account(shell.ipc("laidOut")))
-    drawn = {
-        name: row
-        for row in laid["rows"]
-        for name in names
-        if any(word["text"] == name for word in row["words"])
-    }
-    assert set(drawn) == set(names), laid["rows"]
-    inks = {name: row["words"][0]["ink"] for name, row in drawn.items()}
-    # Said with what each row read as: the two inks alone said nothing of why a live cell
-    # looked paused.
-    told = {name: (row["reads"], inks[name]) for name, row in drawn.items()}
-    assert inks["Paused Quest"] != inks["Listening Quest"], f"paused looks live: {told}"
+    try:
+        lay(
+            "CALMER",
+            "Calm Quest",
+            {"orchestratedBy": "BOSSES", "busy": False, "state": "listening"},
+        )
+        # Found together by the word their quests share, so one list draws them all.
+        opened(shell)
+        shell.type_in("quest")
+        shell.launcher_until(all_as_they_stand)
+        laid = json.loads(shell.as_account(shell.ipc("laidOut")))
+        drawn = {
+            name: row
+            for row in laid["rows"]
+            for name in names
+            if any(word["text"] == name for word in row["words"])
+        }
+        assert set(drawn) == set(names), laid["rows"]
+        inks = {name: row["words"][0]["ink"] for name, row in drawn.items()}
+        # Said with what each row read as: the inks alone said nothing of why a live cell
+        # looked paused.
+        told = {name: (row["reads"], inks[name]) for name, row in drawn.items()}
+        for live in ("Listening Quest", "Calm Quest"):
+            assert inks["Paused Quest"] != inks[live], f"paused looks live as {live}: {told}"
+    finally:
+        (PRESENCE / "calmer.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-calmer")
 
 
 def test_a_part_that_does_nothing_wears_its_mark_as_quietly_as_those_beside_it(

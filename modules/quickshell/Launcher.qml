@@ -19513,6 +19513,9 @@ Scope {
                                     heading: entry.modelData.heading === true
                                     sort: entry.sort
                                     idle: entry.modelData.idle === true
+                                    // A cell's row, whose Return is its own act
+                                    // (MyceliumPlaces.qml's made).
+                                    actsToo: entry.modelData.returnsFirst === true
                                     graph: entry.modelData.graph ?? null
                                     warns: !!entry.modelData.warns
                                     marked: entry.modelData.marked === true

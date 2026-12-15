@@ -831,7 +831,11 @@ own mark, or else its thing's, in its hue. A row that holds more (an
 answer, whose parts are a step in, a row of rows, a collection) wears its
 mark muted, since what it's for is inside, and so does a row of Agents that
 does nothing and holds nothing, a part nothing reads yet, since it is no
-act and would be the one colour on its page. A figure, a value an answer's
+act and would be the one colour on its page. A cell's row, whose Return is
+an act of its own (it goes to the cell, answers it or talks to it), is an
+act that holds more besides, so it wears its mark in its hue: a live cell
+and one that isn't are told apart by their marks, not only by the word at
+the right, the first thing a narrow row cuts. A figure, a value an answer's
 part only says, wears none, even where Return copies it, and its words keep
 the column's edge; a colour's swatch stays, since it is the figure. A row
 that says how it stands by its mark, as a budget and its windows do, keeps
@@ -3291,7 +3295,8 @@ line's notice is the same card, on the same columns and inset.
   words, the side at the far end, each a band meeting the next, the cursor's
   ground filling its band. A row that holds more draws its mark muted, never
   in a rule's or the ground's colour, so it reads on the cursor, but for a
-  warning's or an alert's, which it keeps. What a row
+  warning's or an alert's, which it keeps, and but for a cell's row, whose
+  Return is an act of its own, which keeps the hue served. What a row
   is, holds or does follows its name, in Words ("Shortcuts" then "Tabs,
   Tab Numbers"; "brightness ⟨percent⟩" then "Sets the screen's
   brightness"). A figure

@@ -665,11 +665,14 @@ Scope {
             acts: (said.acts ?? []).filter(one => one.step !== "rows")
         });
         // Whether its Return is an act of its own rather than its step, which a door made of
-        // it reads (foundDoor). One that leads with its drawer has none: a door to its page
-        // says more than the drawer beside it.
+        // it reads (foundDoor) and its mark is inked by (Choice.qml's actsToo). One that
+        // leads with its drawer has none: a door to its page says more than the drawer
+        // beside it. Nor has one whose Return act the shell can't say, whose Return steps to
+        // its page (stood): read as having one, a door made of it did the act after.
         const first = ready.actsOf(row)[0] ?? null;
         const cell = row.kind === "cell" ? { operands: cellActs(ready, served, row, key),
-            returnsFirst: first !== null && first.to !== to && first.step !== "drawer" }
+            returnsFirst: first !== null && first.to !== to && first.step !== "drawer"
+                && row.unreturned !== true }
             : beneath(ready, row, key);
         if (how === "under")
             return stood(paged(ready.thing(row, key, Object.assign(stepping(to), cell)),

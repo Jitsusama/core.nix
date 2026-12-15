@@ -490,6 +490,12 @@ ShellRoot {
             "verb:agent:talk");
         Expect.same("a cell steps to its page under its row, and is no door",
             [tide.watches, tide.lands === true], ["cell/TIDE01", false]);
+        // What its mark is inked by (Choice.qml's actsToo): muted as every row holding more
+        // is, a live cell's read as a paused one's but for the word at its right.
+        const stuck = named(rows, "Stuck");
+        Expect.same("a cell's row acts by Return and holds its page, where a lens only holds",
+            [tide.returnsFirst, tide.nested, stuck.returnsFirst, stuck.nested],
+            [true, true, undefined, true]);
         Expect.same("a cell's acts, in reach of its row in the order served",
             tide.operands().map(row => row.wordsId ?? row.key),
             ["verb:agent:switch", "verb:agent:talk", "verb:more",
@@ -549,12 +555,12 @@ ShellRoot {
                 "Map", "Pause", "Carry Home", "Stop"]);
         const inside = named(named(rows, "Cells").verbs(), "Reef Survey");
         Expect.same("a cell on another's page is a door, its Return still Go To",
-            [inside.lands, inside.watches, inside.returns?.key],
-            [true, "cell/REEF02", "verb:agent:switch"]);
+            [inside.lands, inside.watches, inside.returns?.key, inside.returnsFirst],
+            [true, "cell/REEF02", "verb:agent:switch", true]);
         const network = named(named(rows, "Networks").verbs(), "Reef Survey");
         Expect.same("a network on it is a door, Return going through it",
-            [network.lands, network.watches, network.returns?.verb],
-            [true, "network/ties.reef02", "more"]);
+            [network.lands, network.watches, network.returns?.verb, network.returnsFirst],
+            [true, "network/ties.reef02", "more", undefined]);
         Expect.same("its machine is a door", named(rows, "Machine").lands, true);
         Expect.same("an act's row does what Agents makes of it",
             named(rows, "Go To").returns?.key, "verb:agent:switch");
@@ -985,9 +991,9 @@ ShellRoot {
             places.remade() > 0, "none was let go");
         const tide = named(places.rowsOf("cells"), "Tide Tables");
         Expect.same("a cell whose Return act can't be said steps to its page by Return",
-            [tide.returns === undefined, tide.verb, tide.watches,
+            [tide.returns === undefined, tide.verb, tide.watches, tide.returnsFirst,
                 tide.operands().some(row => (row.wordsId ?? row.key) === root.unsaid)],
-            [true, "more", "cell/TIDE01", false]);
+            [true, "more", "cell/TIDE01", false, false]);
         const page = places.rowsOf("cell/TIDE01");
         Expect.same("the act's own row on its page is no row", named(page, "Go To"), null);
         const inside = named(named(page, "Cells").verbs(), "Reef Survey");
