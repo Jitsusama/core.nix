@@ -131,6 +131,27 @@ mod tests {
     }
 
     #[test]
+    fn what_went_unsaid_is_summed_over_every_kind_and_counted_once() {
+        let pace = Pace::default();
+        let now = Instant::now();
+        assert_eq!(pace.unsaid(), 0, "with nothing said yet");
+        // The first of each is said; two more of one kind and one
+        // more of another are held back.
+        for kind in [Kind::Carries, Kind::Carries, Kind::Carries] {
+            let _ = pace.due(kind, now);
+        }
+        for kind in [Kind::HungUp, Kind::HungUp] {
+            let _ = pace.due(kind, now);
+        }
+        assert_eq!(pace.unsaid(), 3, "what two kinds held back together");
+        // A line said after the count was must not say it again.
+        assert_eq!(pace.unsaid(), 0, "what was counted, asked again");
+        let later = now + EVERY;
+        let next = pace.due(Kind::Carries, later);
+        assert_eq!(next, Some(0), "the next line of a kind counted");
+    }
+
+    #[test]
     fn a_line_says_how_many_went_unsaid_only_where_some_did() {
         let plain = counted("it carries PI_BASH_CALL", 0);
         assert_eq!(plain, "it carries PI_BASH_CALL", "a line after none unsaid");
