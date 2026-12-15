@@ -9,7 +9,11 @@ and of a session the book never heard of; a session of the same id
 on another machine is another; a start that brought the session back
 began it for nobody; starts that disagree are never a yes; a book
 read back answers as it did; and the answer holds for as long as the
-book holds the line.
+book holds the line. Asked of a hold, the start that landed as it
+answers the same three ways, whatever sessions it keeps: a hold no
+start landed as and one whose start says no asking session are not
+known, a start that brought a session back into the hold began it
+for nobody, and a hold of that id on another machine is another.
 
 `bounded.rs` holds the tests of the most the book holds past its
 bound: the bound bites only once the node has settled, the holds
