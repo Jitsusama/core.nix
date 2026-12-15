@@ -95,7 +95,9 @@ pub enum Mend<'a> {
     Thermostat(Box<Reading>),
     /// What an act changed of a TV, its power set or an app opened or
     /// closed, made to the TV as served when the act ends, so whatever a
-    /// round served while the act ran stands beside it.
+    /// round served while the act ran stands beside it. It's made under
+    /// the served house's lock, so it must not reach back into `Served`,
+    /// which would wait on that lock for good.
     Television(Box<dyn FnOnce(&mut Television) + 'a>),
 }
 
