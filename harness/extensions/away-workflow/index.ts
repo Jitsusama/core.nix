@@ -98,7 +98,7 @@ import {
 	typedSince,
 } from "../../lib/internal/away/state.ts";
 import { isRecord } from "../../lib/internal/record.ts";
-import { isPersonsOwnText } from "../../lib/internal/session/driven.ts";
+import { personsOwnLine } from "../../lib/internal/session/driven.ts";
 import { endingOf, restingLine } from "../../lib/internal/session/ending.ts";
 import {
 	readKept,
@@ -771,12 +771,9 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	// which is why `/away` handles its own ending.
 	pi.on("input", async (event, ctx) => {
 		latest = ctx;
-		// Words handed to its host as the launcher opens it are theirs,
-		// though they end no absence: a room's brief comes the same way.
-		if (event.source === "rpc" && isPersonsOwnText(event.text)) {
-			here.wrote(Date.now());
-		}
-		if (event.source !== "interactive") return;
+		const theirs = personsOwnLine(event.source, event.text);
+		if (theirs === "handed") here.wrote(Date.now());
+		if (theirs !== "typed") return;
 		// The person answered: nothing carries on in their place, and
 		// nothing waits on them any more.
 		stopWaiting();

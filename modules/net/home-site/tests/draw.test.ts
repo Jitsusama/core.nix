@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import type { Record } from "../../../local-sites/kit/records.ts";
-import { outline, UNTOLD } from "../draw.ts";
+import { opens, outline, UNTOLD, unlinedSaid } from "../draw.ts";
 import { dial, screen } from "../marks.ts";
 import {
   CONSOLES,
@@ -30,6 +30,10 @@ const STANDING = /data-id="mac:02:00:00:00:00:0d mode heat"[^>]*>/u;
 const STANDBY = /data-id="mac:02:00:00:00:00:90 power standby".*?<\/div>/u;
 const DOTS = /<div class="[^"]*"[^>]*data-id="mac:02:00:00:00:00:90 apps \.\.".*?<\/div>/u;
 const RUN = /<path class="run [a-z]+" d="(?<d>[^"]*)"/u;
+// A row's opening, with the classes it was drawn with.
+const OPENING = /<div class="(?<classes>[^"]*)"[^>]*data-id="(?<id>[^"]*)"/gu;
+// What a press on an app net can't name says.
+const UNNAMED_SAID = "Net can't name that app in a line, as its id isn't one net takes.";
 // Words a device might choose that are markup, in both quotes.
 const HOSTILE = `<b>"x'</b>`;
 
@@ -46,6 +50,14 @@ function count(html: string, part: string): number {
 /** The outline drawn from the made-up house, opened along `path`. */
 function drawn(path: readonly string[] = [], read = house()): string {
   return outline({ house: read, now: NOW, shown: { path } });
+}
+
+/** What a press on the row `id` in `html` says, read from the classes it was drawn with. */
+function pressed(html: string, id: string): string {
+  const opening = [...html.matchAll(OPENING)].find((each) => each.groups?.["id"] === id);
+  assert.ok(opening !== undefined, `${id} isn't drawn in ${html}`);
+  const classes = (opening.groups?.["classes"] ?? "").split(" ");
+  return unlinedSaid({ contains: (token) => classes.includes(token) });
 }
 
 /** Each value in `html` the outline names by its data-id. */
@@ -213,11 +225,16 @@ it("draws a game console as its pad, its name, one light word and how old eero's
   holds(html, 'class="node place console away"');
   holds(html, 'class="drawing pad on"');
   holds(html, 'class="drawing pad away"');
+  // The name is all that tells two consoles apart, on or away.
+  holds(html, '<span class="name"><span translate="no">Switch</span></span>');
+  holds(html, '<span class="name"><span translate="no">Steam Deck</span></span>');
   holds(html, '<span class="says">away</span><span class="when"></span>');
   holds(
     html,
-    '<span class="says">on</span><span class="when"><span class="age" data-at="1699999700">5 minutes ago',
+    '<span class="says">on</span><span class="when"><span class="age" data-at="1699999700" data-aged>5 minutes ago',
   );
+  // The TV, read a minute ago, is fresh, as a live page is unless it says otherwise.
+  holds(html, '<span class="when"><span class="age" data-at="1699999940" data-aged></span></span>');
   assert.ok(!html.includes("Last on"), "when it was last on is said only once it's opened");
 });
 
@@ -226,20 +243,33 @@ it("opens a console on to its model, address, who read it and way, one away to i
   holds(on, '<dt>Model</dt><dd><span translate="no">Switch OLED</span></dd>');
   holds(on, '<dt>Address</dt><dd><code class="code" translate="no">10.0.0.47</code></dd>');
   holds(on, "<dt>Read</dt><dd>from eero</dd>");
-  holds(on, 'data-way="n"');
+  holds(on, '<a href="../network/#device=switch" data-way="n">');
   assert.ok(!on.includes('class="node control"'), "a console offered a control");
   // A place away handed a model and an address, which the house never gives one, to show the
   // drawing's own rule leaves them out.
   const read = played();
   const deck = read.places.find((each) => each.id === DECK);
   assert.ok(deck !== undefined, "the console away wasn't a place");
-  const held = { ...deck, addresses: ["10.0.0.48"], is: { ...deck.is, model: "Steam Deck" } };
+  const is = { ...deck.is, model: "Steam Deck", readAt: 1_699_999_700 };
+  const held = { ...deck, addresses: ["10.0.0.48"], is };
   const places = read.places.map((each) => (each.id === DECK ? held : each));
   const away = drawn([DECK], { ...read, places });
   holds(away, '<dt>Last on</dt><dd><span class="age" data-at="1699989200">3 hours ago</span>');
   assert.ok(!away.includes("10.0.0.48"), "a console away gave an address");
   assert.ok(!away.includes("<dt>Model</dt>"), "a console away gave a model");
+  assert.ok(!away.includes("<dt>Read</dt>"), "a console away said eero read it on");
   assert.ok(!away.includes('data-way="n"'), "a console away led to an entry it has none of");
+});
+
+// net gives a device no read_at where eero's record holds no time it can parse
+// (src/sources/eero.rs), so a console on says on with no age, and no reading of it.
+it("says a console on unread by any moment is on, with no age and no reading", () => {
+  const unread = CONSOLES.map((record) => ({ ...record, read_at: null }));
+  const read = house([...RECORDS, ...unread]);
+  holds(drawn([], read), '<span class="says">on</span><span class="when"></span>');
+  const opened = drawn([SWITCH], read);
+  holds(opened, '<dt>Model</dt><dd><span translate="no">Switch OLED</span></dd>');
+  assert.ok(!opened.includes("<dt>Read</dt>"), "eero was said to have read it at no moment");
 });
 
 // net gives a console away no time where eero's last_active won't parse.
@@ -251,6 +281,13 @@ it("offers no opening on a console away never seen on, as it holds nothing", () 
     assert.ok(!row.includes("aria-expanded"), `it offered to open on ${path.join()}: ${row}`);
     assert.ok(!row.includes('role="group"'), `it opened to nothing on ${path.join()}: ${row}`);
   }
+  // A press or an address asks the same rule before opening a device, so neither opens it.
+  const holding = never.places.filter((each) => opens(never, each, NOW)).map((each) => each.id);
+  assert.deepEqual(
+    holding,
+    never.places.map((each) => each.id).filter((id) => id !== DECK),
+    "what opens isn't every device but the console never seen on",
+  );
 });
 
 // An id net won't take stays so, so the row says why it has no line, never that a wait mends
@@ -274,6 +311,30 @@ it("says net can't name an app on screen whose id it wouldn't take, still marked
   assert.ok(!row.includes("data-line"), "an app net wouldn't take gave a line");
   assert.ok(!row.includes("no line is sure to reach it now"), "it said a wait would mend it");
   holds(html, "apps open YouTube");
+});
+
+// The page reads a press's reason back from the row's classes, so each reason is held here from
+// the drawing itself; an app net can't name says so whether it's on screen or not.
+it("says on a press why a value has no line, as its row was drawn to say", () => {
+  const odd = house(
+    mended(LIVING, "television", {
+      app: { id: "..", name: "Dots" },
+      apps: [
+        { id: "..", name: "Dots" },
+        { id: "../apps", name: "Odd" },
+      ],
+    }),
+  );
+  const html = drawn([LIVING, `${LIVING} apps`], odd);
+  assert.equal(pressed(html, `${LIVING} apps ..`), UNNAMED_SAID, "of the app on screen");
+  assert.equal(pressed(html, `${LIVING} apps ../apps`), UNNAMED_SAID, "of an app off screen");
+  const away = html.split(`data-id="${LIVING} apps ../apps"`)[1]?.split("</div>")[0] ?? "";
+  holds(away, '<span class="says">net can\'t name it in a line</span>');
+  const mode = drawn([HALL, `${HALL} mode`]);
+  assert.equal(pressed(mode, `${HALL} mode heat`), "It stands there already.");
+  const silent = house(mended(LIVING, "television", { answering: false }));
+  const power = drawn([LIVING, `${LIVING} power`], silent);
+  assert.equal(pressed(power, `${LIVING} power standby`), "No line is sure to reach that now.");
 });
 
 it("draws a TV's standby light only while it waits in standby", () => {

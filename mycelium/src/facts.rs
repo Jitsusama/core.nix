@@ -21,11 +21,15 @@ use crate::within;
 mod attended;
 mod booted;
 mod built_from;
+mod declares;
 mod hardware;
 mod keeps_unattended;
 mod kit;
 mod known_here;
+mod made_by;
+mod reached;
 mod stopped;
+mod stops_and_starts;
 mod talked;
 mod work_disk;
 pub use attended::Attended;
@@ -34,7 +38,9 @@ pub use built_from::{BuiltFrom, SystemFiles};
 pub use hardware::{Accelerator, Power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
+pub(crate) use known_here::shown;
 pub use stopped::Stopped;
+pub use stops_and_starts::{HEARD_WITHIN, Looks, Seen, StopsAndStarts, acts};
 pub use talked::MOST_TALKED;
 pub use work_disk::WorkDisk;
 
@@ -154,38 +160,6 @@ impl From<ArrivalFence> for bool {
     fn from(fence: ArrivalFence) -> Self {
         fence.is_as_declared()
     }
-}
-
-/// The longest name a machine is kept as having been made by, as
-/// another machine's node says it.
-const LONGEST_MAKER: usize = 255;
-
-/// Which machine made one, as another machine's node said it
-/// ([`Machine::made_by`]), or none where the word isn't a machine's
-/// name, as a hostname is: letters, digits, dots and dashes, starting
-/// with neither, and no longer than [`LONGEST_MAKER`]. So a newer
-/// node's word costs its record only this, never the whole machine,
-/// and what can't be read is never taken as a name. The rule is the
-/// one a node's own record of its maker is read by, less its bar on
-/// a dot (`may_be_machine` and `sibling_name` in
-/// [`crate::share::exchange`]), kept here as a second copy: a change
-/// to either wants the other read. A name only this lets through
-/// buys nothing, since the word is held to the very name a node
-/// read by the stricter rule.
-fn maker_heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<String>, D::Error> {
-    let named = |name: &str| {
-        name.len() <= LONGEST_MAKER
-            && name
-                .bytes()
-                .next()
-                .is_some_and(|first| first.is_ascii_alphanumeric())
-            && (name.bytes())
-                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
-    };
-    Ok(match crate::heard::word(said)? {
-        serde_json::Value::String(name) if named(&name) => Some(name),
-        _ => None,
-    })
 }
 
 /// Whether the person is at a machine, the word of [`HereMark`].
@@ -362,6 +336,14 @@ pub struct Machine {
     /// Its work disk, where another than its home's ([`WorkDisk`]).
     #[serde(default, skip_serializing_if = "Option::is_none", with = "work_disk")]
     pub work_disk: Option<WorkDisk>,
+    /// That its node stops and starts machines, and when it last
+    /// looked ([`StopsAndStarts`]): laid by that node alone.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "stops_and_starts"
+    )]
+    pub stops_and_starts: Option<StopsAndStarts>,
     /// Its graphics and neural processors, by the driver that runs each;
     /// unknown where they can't be listed. One of a kind this build
     /// doesn't know is left out of what is read
@@ -374,7 +356,8 @@ pub struct Machine {
     /// nobody keeps one.
     pub room: Option<Room>,
     /// What its configuration says of it, or unknown where it says
-    /// nothing.
+    /// nothing or what [`declares::heard`] passes on to no reader.
+    #[serde(default, deserialize_with = "declares::heard")]
     pub declared: Option<Declared>,
     /// Whether its node answered that it declares nothing of itself, as
     /// one whose declaration was taken away does, where `declared` is
@@ -385,8 +368,9 @@ pub struct Machine {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub declares_nothing: bool,
     /// Whether each network its configuration probes answered when its
-    /// node last probed, by name; a network not in it is unknown.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    /// node last probed, by name; a network not in it is unknown. Read
+    /// off another node's word by [`reached::deserialize`].
+    #[serde(default, with = "reached", skip_serializing_if = "BTreeMap::is_empty")]
     pub reached: BTreeMap<String, bool>,
     /// The machines that tell it their sessions themselves and are in
     /// reach of it now, by name: those it links, whichever end dialled,
@@ -592,7 +576,7 @@ pub struct Machine {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "maker_heard"
+        deserialize_with = "made_by::heard"
     )]
     pub made_by: Option<String>,
     /// How much each of its own cells that holds a subject talked
@@ -1015,28 +999,6 @@ fn says_unread(shown: &str) -> bool {
     says_by(&UNREAD, shown)
 }
 
-/// A state this build doesn't know, as the log shows it. A word is
-/// another machine's, set between this node's own: its first 32
-/// characters between backticks, each that is no letter, digit, dash
-/// or underscore as `?`, so it can neither close the quote nor begin
-/// a line. Anything else is named by its shape.
-pub(crate) fn shown(state: &serde_json::Value) -> String {
-    match state {
-        serde_json::Value::String(word) => {
-            let plain = |one: char| one.is_ascii_alphanumeric() || matches!(one, '-' | '_');
-            let word: String = (word.chars().take(32))
-                .map(|one| if plain(one) { one } else { '?' })
-                .collect();
-            format!("`{word}`")
-        }
-        serde_json::Value::Null => "nothing".to_owned(),
-        serde_json::Value::Bool(_) => "a yes or no".to_owned(),
-        serde_json::Value::Number(_) => "a number".to_owned(),
-        serde_json::Value::Array(_) => "a list".to_owned(),
-        serde_json::Value::Object(_) => "a map".to_owned(),
-    }
-}
-
 /// Tells the log that `what` was said in a way this build doesn't
 /// read, and so `reads` as it says: `how` names the way and never the
 /// words, which are a session's to write. Once for each way of each
@@ -1343,6 +1305,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
             .as_deref()
             .and_then(|status| disk::band(status, &sources.home, now.as_second())),
         work_disk: WorkDisk::read(&sources.home, sources.found_queue.as_deref()),
+        stops_and_starts: None,
         accelerators: read.accelerators,
         power,
         room,
@@ -2232,6 +2195,10 @@ mod tests {
 
     // The disk its node shares with another account.
     mod says_its_work_disk;
+
+    // That its node stops and starts machines, and which node acts.
+    mod judges_which_node_acts;
+    mod says_it_stops_and_starts;
 
     #[test]
     fn a_boot_is_named_by_what_its_system_said_less_its_line_end() {

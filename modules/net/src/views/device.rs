@@ -436,9 +436,11 @@ mod tests {
                 let at = |line: &str| lines.iter().position(|each| *each == line);
                 let home = at("HOME").unwrap_or_else(|| panic!("{name} has no HOME: {text}"));
                 let sources = lines.iter().position(|each| each.starts_with("FROM "));
-                let row = lines[home + 1].split_whitespace().collect::<Vec<_>>();
+                let row = lines
+                    .get(home + 1)
+                    .map_or(Vec::new(), |row| row.split_whitespace().collect::<Vec<_>>());
                 assert!(
-                    at(own) < Some(home)
+                    at(own).is_some_and(|figures| figures < home)
                         && sources.is_none_or(|sources| home < sources)
                         && row.join(" ") == place,
                     "{name}'s page doesn't end its figures with its place, on one row: {text}"

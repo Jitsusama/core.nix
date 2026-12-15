@@ -15,7 +15,15 @@ use crate::facts::Machine;
 const KEPT_AS_SAID: [&str; 2] = ["updated", "taken"];
 
 /// The keys a record reads into a shape of its own.
-const TYPED: [&str; 4] = ["accelerators", "disk_band", "health", "work_disk"];
+const TYPED: [&str; 7] = [
+    "accelerators",
+    "declared",
+    "disk_band",
+    "health",
+    "reached",
+    "work_disk",
+    "stops_and_starts",
+];
 
 /// What each reader of a record keeps under `key` where the record
 /// says `word` there and no other word under that key: read from
@@ -167,11 +175,311 @@ fn a_kept_word_that_holds_the_private_name_is_passed_on_to_no_reader() {
     }
 }
 
+// What a machine reaches is said again by its record, so a network
+// said under the private name is left out, as is one said with no
+// yes or no: the rest is kept under every reader, the log is told
+// once, and what the record says again is read by the library's
+// own reader of a value, which fails on a record that still holds a
+// map that opens with that name. What is no map is none said, and
+// the log is told of that by its shape alone, text as text and never
+// by its words; the name alone over the text of a map names no
+// network; and a word of networks alone tells the log nothing.
+#[test]
+fn a_network_under_the_private_name_or_with_no_yes_or_no_is_left_out_alone() {
+    let still = format!("{{\"reached\":{{\"{NAME}\":true}}}}");
+    let read = serde_json::from_str::<Value>(&still).map_err(|why| why.to_string());
+    assert!(
+        read.is_err(),
+        "the library's own reader reads a map that opens with the name: {read:?}"
+    );
+    let told = || -> Vec<String> {
+        (crate::lines::said().into_iter())
+            .filter(|line| line.starts_with("what a machine reaches was said as"))
+            .collect()
+    };
+    let good = "{\"home\":true,\"office\":false}";
+    for (word, whole) in [
+        (good, json!({"home": true, "office": false})),
+        ("{}", Value::Null),
+    ] {
+        for (reader, kept) in kept_by_each("reached", word) {
+            assert_eq!(kept, whole, "{word} read from {reader}");
+        }
+    }
+    assert!(
+        told().is_empty(),
+        "a word of networks alone tells the log nothing: {:?}",
+        told()
+    );
+    let word = format!("{{\"{NAME}\":true,\"home\":true,\"lab\":7,\"office\":false}}");
+    for (reader, kept) in kept_by_each("reached", &word) {
+        assert_eq!(
+            kept,
+            json!({"home": true, "office": false}),
+            "{word} read from {reader}"
+        );
+    }
+    let again = said_again("reached", &word);
+    let read = serde_json::from_str::<Value>(&again.to_string());
+    assert_eq!(
+        read.map_err(|why| why.to_string()),
+        Ok(again),
+        "the record said again of {word}, by the library's own reader"
+    );
+    let left_out = "what a machine reaches was said as more than 64 networks, each named in 64 \
+                    bytes at most with a yes or a no, which this build doesn't know and reads \
+                    without the rest";
+    assert_eq!(
+        told(),
+        [left_out],
+        "the log is told once of what was left out"
+    );
+    for (reader, kept) in kept_by_each("reached", "7") {
+        assert_eq!(kept, Value::Null, "a count read from {reader}");
+    }
+    let no_map = "what a machine reaches was said as a number, which this build doesn't know \
+                  and reads as none said";
+    assert_eq!(told(), [left_out, no_map], "and once of what is no map");
+    for word in ["\"home\"", "\"lab\""] {
+        for (reader, kept) in kept_by_each("reached", word) {
+            assert_eq!(kept, Value::Null, "the text {word} read from {reader}");
+        }
+    }
+    let text = "what a machine reaches was said as text, which this build doesn't know and \
+                reads as none said";
+    assert_eq!(
+        told(),
+        [left_out, no_map, text],
+        "text is told once as text, whatever its words"
+    );
+    let lone = json!({NAME: "{\"home\":true}"}).to_string();
+    for (reader, kept) in kept_by_each("reached", &lone) {
+        assert_eq!(
+            kept,
+            Value::Null,
+            "the name over a map's text read from {reader}"
+        );
+    }
+}
+
+// A record says what its machine reaches again, so it keeps no more
+// of it than 64 networks, the first by name, each named in 64 bytes
+// at most: the rest is left out under every reader, and the log is
+// told once.
+#[test]
+fn no_more_networks_are_kept_than_a_record_is_to_say_again() {
+    let name = |at: usize| format!("net{at:03}");
+    let many: Vec<String> = (0..65).map(|at| format!("\"{}\":true", name(at))).collect();
+    let word = format!("{{{}}}", many.join(","));
+    for (reader, kept) in kept_by_each("reached", &word) {
+        let kept = kept.as_object().expect("networks").clone();
+        assert_eq!(kept.len(), 64, "65 networks read from {reader}");
+        assert!(
+            kept.contains_key(&name(63)) && !kept.contains_key(&name(64)),
+            "the last by name is the one left out, read from {reader}"
+        );
+    }
+    let (fits, long) = ("n".repeat(64), "n".repeat(65));
+    let word = format!("{{\"{fits}\":true,\"{long}\":false}}");
+    for (reader, kept) in kept_by_each("reached", &word) {
+        assert_eq!(
+            kept,
+            json!({fits.clone(): true}),
+            "a name of 65 bytes beside one of 64, read from {reader}"
+        );
+    }
+    let told: Vec<String> = (crate::lines::said().into_iter())
+        .filter(|line| line.starts_with("what a machine reaches was said as"))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            "what a machine reaches was said as more than 64 networks, each named in 64 bytes \
+             at most with a yes or a no, which this build doesn't know and reads without the \
+             rest"
+        ],
+        "the log is told once of what was left out"
+    );
+}
+
+// A network said with a number past any counted makes what a
+// machine reaches past reading whole, where the record is read
+// from text: none of it is kept, a network said well beside it
+// among them, the record is kept and the log is told.
+#[test]
+fn a_network_past_reading_costs_all_that_is_reached_and_no_record() {
+    assert_eq!(
+        kept_alone("reached", "{\"home\":true,\"lab\":1e999}"),
+        Value::Null,
+        "a good network beside one past reading"
+    );
+    let told: Vec<String> = (crate::lines::said().into_iter())
+        .filter(|line| line.starts_with("what a machine reaches was said as"))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            "what a machine reaches was said as null or past reading, which this build \
+             doesn't know and reads as none said"
+        ],
+        "the log is told of a word past reading"
+    );
+}
+
+/// What a machine declares, with `more` said beside what each one
+/// says.
+fn declaring(more: &str) -> String {
+    format!("{{\"reach\":[],\"outlives\":[],\"costs_money\":false,\"taints\":[]{more}}}")
+}
+
+// A record says what its machine declares again, each name and each
+// probe of a kind unknown here as it was said. So one that is or
+// holds a map of the private name, or whose lists and objects lie
+// more than 64 deep, is none declared under every reader, and the
+// record that says so again is read by the library's own reader of
+// a value and by a machine's, 5 deep in an answer: a probe or an
+// agent named by that name, a fence under it, a probe that is that
+// name over text 127 deep, which a value's reader would read as the
+// word, and a probe 120 deep. One whose lists and objects lie 64
+// deep is kept whole, in a record read 63 deep in an answer.
+#[test]
+fn what_is_declared_is_none_declared_where_no_reader_takes_it_said_again() {
+    let by_the_library = |text: &str| {
+        serde_json::from_str::<Value>(text)
+            .map(|_| ())
+            .map_err(|why| why.to_string())
+    };
+    let probe = |said: &str| declaring(&format!(",\"probes\":{{\"vpn\":{said}}}"));
+    let deep_text = serde_json::to_string(&nested(127)).expect("text");
+    let none_declared = [
+        (
+            "a probe named by the private name",
+            declaring(&format!(",\"probes\":{}", named("{\"connect\":\"h:1\"}"))),
+        ),
+        (
+            "an agent named by the private name",
+            declaring(&format!(",\"agents\":{}", named("\"pi\""))),
+        ),
+        (
+            "an agent named by the private name over text that reads",
+            declaring(&format!(",\"agents\":{}", named("\"7\""))),
+        ),
+        (
+            "a fence under the private name",
+            declaring(&format!(",\"fence\":{}", named("5"))),
+        ),
+        (
+            "a probe that is the private name over text 127 deep",
+            probe(&named(&deep_text)),
+        ),
+        ("a probe 120 deep", probe(&nested(120))),
+        ("a probe 63 deep, the word 65", probe(&nested(63))),
+    ];
+    for (what, word) in &none_declared {
+        for (reader, kept) in kept_by_each("declared", word) {
+            assert_eq!(kept, Value::Null, "{what}, read from {reader}");
+        }
+        let again = said_again("declared", word).to_string();
+        let answer = format!("{}{again}{}", "[".repeat(5), "]".repeat(5));
+        assert_eq!(
+            by_the_library(&answer),
+            Ok(()),
+            "the record said again of {what}, 5 deep in an answer"
+        );
+        let read = serde_json::from_str::<Machine>(&again);
+        assert_eq!(
+            read.map(|machine| machine.name)
+                .map_err(|why| why.to_string()),
+            Ok("tern".to_owned()),
+            "the record said again of {what}, by a machine's reader"
+        );
+    }
+    let word = probe(&nested(62));
+    let whole: Value = serde_json::from_str(&word).expect("a word");
+    for (reader, kept) in kept_by_each("declared", &word) {
+        assert_eq!(kept, whole, "a word 64 deep, read from {reader}");
+    }
+    let again = said_again("declared", &word);
+    let answer = format!("{}{again}{}", "[".repeat(62), "]".repeat(62));
+    assert_eq!(
+        by_the_library(&answer),
+        Ok(()),
+        "a record that declares 64 deep, 63 deep in an answer"
+    );
+}
+
+/// Lists nested `deep`, the innermost empty.
+fn nested(deep: usize) -> String {
+    format!("{}{}", "[".repeat(deep), "]".repeat(deep))
+}
+
+/// Lists nested `deep`, the innermost holding a count.
+fn counted(deep: usize) -> String {
+    format!("{}7{}", "[".repeat(deep), "]".repeat(deep))
+}
+
+/// Maps nested `deep`, each the one word of the map that holds it,
+/// the innermost empty.
+fn mapped(deep: usize) -> String {
+    let within = deep - 1;
+    format!("{}{{}}{}", "{\"a\":".repeat(within), "}".repeat(within))
+}
+
+// A record says a kept word again inside what a node answers, and
+// the library's reader of text takes values nested 127 deep and no
+// deeper. The one reader gives each word a depth of its own, so a
+// kept word is held to 64: one so deep is said again as it was, in
+// a record that is read where it lies 63 deep in an answer, and one
+// deeper is none said under every reader, of lists and of maps,
+// whatever the innermost holds, nothing or a count.
+#[test]
+fn a_kept_word_nests_no_deeper_than_an_answer_that_says_it_again_is_read() {
+    let by_the_library = |text: &str| {
+        serde_json::from_str::<Value>(text)
+            .map(|_| ())
+            .map_err(|why| why.to_string())
+    };
+    assert_eq!(
+        by_the_library(&nested(127)),
+        Ok(()),
+        "the library's reader of text takes 127 deep"
+    );
+    assert!(
+        by_the_library(&nested(128)).is_err(),
+        "the library's reader of text takes 128 deep, so the bound buys nothing"
+    );
+    for key in KEPT_AS_SAID {
+        for of in [nested as fn(usize) -> String, mapped, counted] {
+            let whole: Value = serde_json::from_str(&of(64)).expect("a word");
+            for (reader, kept) in kept_by_each(key, &of(64)) {
+                assert_eq!(kept, whole, "{key} nested 64 deep, read from {reader}");
+            }
+            let again = said_again(key, &of(64));
+            let answer = format!("{}{again}{}", "[".repeat(62), "]".repeat(62));
+            assert_eq!(
+                by_the_library(&answer),
+                Ok(()),
+                "a record that says {key} 64 deep, 63 deep in an answer"
+            );
+            for (reader, kept) in kept_by_each(key, &of(65)) {
+                assert_eq!(
+                    kept,
+                    Value::Null,
+                    "{key} nested 65 deep, read from {reader}"
+                );
+            }
+        }
+    }
+}
+
 // A word in another shape than its key's is none said and costs the
 // record nothing else: accelerators that are no list, or hold one
 // that is no object, names no kind or names no driver in text; a
-// band that is no text; a health that is no health; a work disk that
-// names no size or no free space as a count.
+// band that is no text; a health that is no health; what it
+// reaches that is no map, or names nothing with a yes or a no; a
+// work disk that names no size or no free space as a count; a word
+// of stopping and starting machines that names no instant it looked
+// at.
 #[test]
 fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() {
     for (key, words) in [
@@ -194,6 +502,16 @@ fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() 
             &["\"good\"", "7", "{\"health\":7}", "{\"parts\":{}}", "[]"][..],
         ),
         (
+            "reached",
+            &[
+                "\"home\"",
+                "7",
+                "[\"home\"]",
+                "{\"home\":7}",
+                "{\"home\":\"yes\"}",
+            ][..],
+        ),
+        (
             "work_disk",
             &[
                 "\"full\"",
@@ -201,6 +519,16 @@ fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() 
                 "[10,4]",
                 "{\"size\":10}",
                 "{\"size\":\"10\",\"free\":4}",
+            ][..],
+        ),
+        (
+            "stops_and_starts",
+            &[
+                "\"lately\"",
+                "7",
+                "[\"2026-12-15T15:00:00Z\"]",
+                "{\"looked\":7}",
+                "{\"looked\":\"soon\"}",
             ][..],
         ),
     ] {
@@ -214,7 +542,11 @@ fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() 
 
 /// Each key a record reads through the one reader of a heard word,
 /// with a word of it that a record keeps.
-const KEYS: [(&str, &str); 14] = [
+const KEYS: [(&str, &str); 17] = [
+    (
+        "declared",
+        "{\"reach\":[],\"outlives\":[],\"costs_money\":false,\"taints\":[]}",
+    ),
     ("made_by", "\"osprey\""),
     ("here_mark", "{\"mark\":\"here\",\"written\":5}"),
     ("beside", "{\"ran\":3}"),
@@ -228,7 +560,9 @@ const KEYS: [(&str, &str); 14] = [
     ("accelerators", "[{\"kind\":\"gpu\",\"driver\":\"xe\"}]"),
     ("disk_band", "\"filling\""),
     ("health", "{\"health\":\"good\"}"),
+    ("reached", "{\"home\":true}"),
     ("work_disk", "{\"size\":10,\"free\":4}"),
+    ("stops_and_starts", "{\"looked\":\"2026-12-15T15:00:00Z\"}"),
 ];
 
 // A word this build knows is kept under each key the one reader

@@ -2740,7 +2740,9 @@ or launchd, and [`home.nix`][2] the account's.
   held at only where that is the first it asked of its kind,
   beside the silent disk or of it: a step held at a later
   folder or disk, or at one it asked again, leaves a last line
-  that names one that answered. A disk both threads reach
+  that names one that answered; the store's folder, whose disk
+  a step asks several times, is often that first one. A disk
+  both threads reach
   within that second,
   and that never answers, is so left on a plain line: no thread
   is left to warn of it, and the desktop's two minutes are what
@@ -2795,19 +2797,45 @@ or launchd, and [`home.nix`][2] the account's.
   it reaches its status counts nothing. A run is named by the
   first beat, from the second to find the step out, that finds
   an asking the beat before didn't; and after a line is said
-  of it, from two such beats on, then four after a warning,
-  each gap twice the last, and two again after a plain line.
-  The line counts the beats from the first to find the step
-  out since the run's last line, and is a warning where more
-  than half of them found it out, and plain otherwise: a guard
-  at work in a long survey reaches no status either, and two
-  of its beats that each met an asking are no guard held.
-  Weighed over the whole run, or with the quiet beats after a
-  line counted, or at a gap a plain line had doubled, the
-  crawl behind such a survey was said plainly for as long as
-  the survey had lasted. A crawl whose beats find the step out
-  one at a time, two or more that find it in between each, is
-  said plainly however long it lasts. An
+  of it, from two such beats on, then four, each gap twice the
+  last, its plain lines and its warnings each at a gap of their
+  own. The line counts the run's
+  last eight beats, or the beats it has had where fewer, and
+  is a warning where more than half of them found the step
+  out, and plain otherwise: a guard at work in a long survey
+  reaches no status either, and two of its beats minutes apart
+  that each met an asking are no guard held. Eight beats in a
+  row that find the step in begin its warnings anew and put
+  its next plain line off two beats that find it out, the
+  plain lines' gap left as it had grown. So the crawl behind
+  a survey is warned of at its fifth beat, the first to make
+  it more than half of eight, whatever lines went before, and
+  two such beats on, then four. Weighed over the
+  whole run, the crawl behind such a survey was said plainly
+  for as long as the survey had lasted; weighed from its last
+  line, two beats decided each line, and a run out at half its
+  beats was warned of every time or never by where its first
+  beat fell; at a gap a plain line put back to two, a run
+  that stayed plain said a line at every second such beat; and
+  at one gap for both levels, the crawl behind a survey's
+  plain lines was warned of once, then not for as long as
+  those lines had run. A
+  run found out at half its beats or fewer, over any eight, is
+  said plainly however long it lasts. Its first lines weigh
+  the few beats it has had, so more than half of fewer than
+  eight is warned of, two beats that run on at its start as
+  two of three with a quiet beat between; a plain line among
+  them puts the next warning off two such beats. Five beats
+  together behind each quiet stretch are warned of each time,
+  with no thinning. A step out at half its beats behind a
+  long plain run is said plainly only at the gap that run's
+  lines had grown to, a quiet stretch between or none. After
+  a run's warnings, with no plain line said yet nor eight
+  quiet beats between, the first beat weighed plain says a
+  line: the crawl has eased. And after a warning, with no eight
+  beats in a row between that find the step in, a second crawl
+  is warned of only at the gap its warnings had grown to,
+  plain lines said before it or none. An
   asking named only so, gone by the beat after,
   isn't said to have answered, which read as the run over; one
   out still at that beat is named as itself, and answers as
@@ -2827,23 +2855,41 @@ or launchd, and [`home.nix`][2] the account's.
   whether the disk of a folder that failed its lookup is
   mounted where it was, asked of that place; where a disk
   first watched is mounted, each directory above its folder
-  an asking of its own, the last of them on another disk; and
-  which image backs it and where its links lead, one asking
-  of the folder, which no case sees made. A look above that
-  fails is said as failed. So are the looks it makes beside its
-  watch, each through the one door (`Guard::lies`): the
+  an asking of its own, up to the first on another disk, the
+  first that fails, or the root; which image it lives in and
+  where its links lead, one asking of the folder; the disk
+  that image lies on, asked of the image, which no case sees
+  made on a guard; and the place its links lead to, asked
+  before the walk above it. A folder names its own disk
+  where its links lead off that disk, or to a name no line
+  may say. A look above that fails ends the walk there: it
+  is said as failed where it had been said out, and the
+  disk is said as named below its mount whichever. An image
+  that can't be looked up is said, and backs nothing the
+  guard counts. Held as
+  out the same way are the looks it makes beside its watch,
+  each through the one door (`Guard::lies`): the
   store's disk as its generations, its garbage, its floor and
   its dedupe are judged, the disk an account's collecting pass
   is asked for, the disk of each folder a pass is told at work
-  on before its survey, the disks of the guard's state and of
-  a resting pass's folder as its probe is made, and the disk
-  of each path the machine's guard says it collects on. The
+  on before its survey until one lies on a watched disk, on
+  Linux the disk of the guard's state and then of a resting
+  pass's folder as its probe is made, and the disk of each
+  path the machine's guard says it collects on. Each is named
+  in the guard's lines as it is, so the machine's guard
+  refuses a collect for a path a line can't say so, one that
+  isn't UTF-8 or holds a control character. That path is first
+  looked up on the thread that answers the socket, held as out
+  by nothing: one that never answers there holds every asker's
+  answer and no step. The
   walk of the files a writer has open, each looked up where
   it lies, is held once for the walk, as a lookup of the
   folder of its files (`Running::open_on`): made as a writer
   is frozen, taken as frozen, thawed, or waited on by a pass.
-  Held by nothing still: the disk of each root the hourly
-  marks walk, and the disks a survey looks up as it walks.
+  Held by nothing still, among them: the disk of each root
+  the hourly marks walk, the disks a survey looks up as it
+  walks, and those a walk of builds asks of a gone checkout's
+  surviving folder and of the home.
   The lines that name a disk out and its answer are said with
   the status held, so that neither is said after the other's
   news; on a Mac the guard's standard error is a file on a disk

@@ -182,6 +182,10 @@ pub struct Kept {
     pub minutes: crate::detect::Minutes,
     /// Every hour's turns, read again only once they move.
     hours: crate::series::Hours,
+    /// When the last pass began whose read of pi's logs passed over
+    /// none, for the collection to say (`logs_read_at`); none until
+    /// one has.
+    pub logs_read: Option<f64>,
 }
 
 #[derive(Debug)]

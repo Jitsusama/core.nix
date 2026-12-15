@@ -16,9 +16,11 @@
 # still open it in the session's reader, which a stand-in for it notes.
 # The next meeting is stopped
 # from that notice, chosen on the stand-in as a click would, and joined
-# again, which mustn't be recorded. Last, a process that only waits is
+# again, which mustn't be recorded. Then a process that only waits is
 # run as the service runs the model's and the daemon started again,
-# which must end it. The voices are
+# which must end it. Last, a call is left written down with no summary,
+# as a daemon stopped while its summary waited leaves one, and the
+# daemon started once more, which must sum it up by itself. The voices are
 # espeak-ng's, made as the test builds. The tests are
 # call-transcripts-vm-test.py, which pytest runs inside the driver.
 { self, pkgs }:

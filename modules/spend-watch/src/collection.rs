@@ -208,6 +208,26 @@ pub struct Collection {
     /// hold's, which read nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sessions_over_names: Option<&'static str>,
+    /// The machines whose logs this watch reads, by the names its
+    /// config gives them: this machine's, then each whose logs are
+    /// brought here. It is the half of `sessions_over_names` a reader
+    /// couldn't see: a session the spans don't name spent nothing in
+    /// their window only where its machine is one of these. A name
+    /// here says where the watch looks, not that it read: a brought
+    /// folder that is empty or stale is named all the same. Left out
+    /// by a watch on hold, which read nothing, and by an older watch.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub machines_read: Vec<String>,
+    /// When the last pass began whose read of the logs passed over
+    /// none, as an RFC 3339 instant by the wall's clock: every log
+    /// then on a machine of `machines_read` was read, so a session
+    /// begun before it that the spans don't name had spent nothing by
+    /// then. A reader's other choice was a guess at how long a pass
+    /// takes. It is as old as that read, which a failing read leaves
+    /// standing, so a reader weighs it against its own clock. Left out
+    /// until such a pass, by a watch on hold and by an older watch.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub logs_read_at: Option<String>,
     /// What the machines rented for the work cost, where the config says
     /// how they're listed and priced, before a first sample too, with
     /// why: the daemon's pass sets it, from the hours it keeps, and a
@@ -1139,6 +1159,14 @@ fn now(
     now
 }
 
+/// The machines whose logs `config` has the watch read: this one, by
+/// the name its work is shown under, then each brought here, in the
+/// config's order. The config's own check refuses two of one name.
+fn machines_read(config: &crate::config::Config) -> Vec<String> {
+    let brought = config.machines.iter().map(|machine| machine.name.clone());
+    std::iter::once(config.machine()).chain(brought).collect()
+}
+
 pub fn collection(
     picture: &Picture,
     findings: &[Finding],
@@ -1201,6 +1229,8 @@ pub fn collection(
         sessions: report::by_session(picture, Period::Today),
         sessions_over: report::spans_by_session(picture),
         sessions_over_names: Some("month"),
+        machines_read: machines_read(config),
+        logs_read_at: None,
         rent: None,
         hold: false,
         rents: None,
@@ -1328,6 +1358,8 @@ pub fn held(shape: i64, renting: Option<&crate::rent::Renting>) -> Collection {
         sessions: BTreeMap::new(),
         sessions_over: BTreeMap::new(),
         sessions_over_names: None,
+        machines_read: Vec::new(),
+        logs_read_at: None,
         rent: crate::rent_kept::held(renting),
         hold: true,
         rents: Some(renting.is_some()),

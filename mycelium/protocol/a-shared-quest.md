@@ -135,9 +135,12 @@ the quest only to read is sent none of it, nor of any folder named,
 as said below. A worker is sent no
 scratch file over 16 MiB but one a carry it needs names: a file
 in `handover/<machine>/` that a done file beside it,
-`<session>.done.json`, says is its session's file or the bundle or patch
-of one of its trees, where a mark beside that done file names the
-worker. There are two: `<session>.going`, which a carry writes
+`<session>.done.json`, says is its session's file, the bundle or patch
+of one of its trees, or the archive of its quest's scratch, where a
+mark beside that done file names the worker. The archive is what the
+done file's `scratch` says as `file`, read only where that is text;
+each file a done file names is a name alone, so one said as a path
+names no file. There are two: `<session>.going`, which a carry writes
 before it shares the quest for the machine it goes to, and
 `<session>.started`, written once its session has started there.
 Either is of at most 1,024 bytes and no older than the done file,

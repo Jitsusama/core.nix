@@ -139,6 +139,19 @@ impl<'a> Rent<'a> {
         })
     }
 
+    /// Whether what a machine cost over `span`, `today` or `month`,
+    /// is a floor: every figure but one spend-watch says is whole, by
+    /// counting under a minute of the span up to its last sample that
+    /// lies in no span counted (`uncounted`, in minutes, which it
+    /// writes as a decimal). A key left out, as a build from before
+    /// the key leaves it, and one that is no count, is a floor of
+    /// unknown size, as the watch's own words say it.
+    #[must_use]
+    pub fn short(&self, span: &str) -> bool {
+        let minutes = self.0["uncounted"][span].as_f64();
+        !minutes.is_some_and(|minutes| minutes < 1.0)
+    }
+
     /// Whether spend-watch says the whole's rate leaves out something
     /// its table has no rate for, a loose disk's kind too: every rate
     /// summed from it is then a floor.
@@ -291,6 +304,15 @@ pub fn node_runs(survey: &Survey, machine: &Value) -> Option<bool> {
 #[must_use]
 pub fn about(amount: f64) -> Option<String> {
     (amount.is_finite() && amount >= LEAST).then(|| maybe_about(dollars(amount), true))
+}
+
+/// The same as a floor, "about $41+", where the span it was counted
+/// over is `short` of minutes nothing counted: the plus spend-watch's
+/// own words for the whole wear then.
+#[must_use]
+pub fn at_least_about(amount: f64, short: bool) -> Option<String> {
+    let said = about(amount)?;
+    Some(if short { format!("{said}+") } else { said })
 }
 
 impl Rented<'_> {

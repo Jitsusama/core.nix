@@ -743,11 +743,13 @@ On a cell's page as the daemon makes it today:
   Hour, This Week, This Month, Its Runs) keeping its place with an empty
   side; of a day spend-watch didn't read, or one a watch on hold wrote,
   each says "…"; and of a day it read, a span it says in no words,
-  under a cent, is "none". A cell it says nothing of at all stays "…",
-  where a network's sum over such cells is none: its spans name only
-  sessions that spent in the last seven days, on the machines whose
-  logs it is brought, so they can't tell a cell that spent none from
-  one it never read. The row says what its Today does, and Its Runs
+  under a cent, is "none". A cell it says nothing of at all stays "…":
+  its spans name only sessions that spent, this month or in the last
+  seven days, on the machines whose logs it is brought, so they can't
+  tell a cell that spent none from one it never read. Where a machine's
+  or a network's Month counts such a cell as nothing all the same (a
+  network's page, below), each of its spans says "none" as that sum
+  does, and Its Runs with them. The row says what its Today does, and Its Runs
   says "none" only beside a Today that was read.
 - Standing's bar, and Context's, is the share of its context that is
   full, from nothing to one, and warns from four fifths, whatever the
@@ -802,10 +804,26 @@ cells, stand This Hour, Week and Month (`spend:hour`, `spend:week`,
 `spend:month`), each the sum of what spend-watch's `sessionsOver` says
 of that span for the cells the page holds now, said by the rule its
 today is: a cell that ended or left since the span began is in no sum.
-The watch names only sessions that spent in the last seven days, so a
-cell it doesn't name adds nothing to the hour or the week, and Month
-says "…" while the page holds any such cell: what it spent earlier in
-the month nothing says, and a sum short of a cell is never the whole.
+A cell the watch doesn't name adds nothing to the hour or the week.
+It adds nothing to Month only where the watch's log of it was surely
+read: the collection says `"sessionsOverNames": "month"` (the value,
+not the key; a watch from before 15 December named only the last seven
+days' spenders and says none), a heartbeat vouches for the watch now,
+the cell runs on the watch's own machine, and it began fifteen
+minutes ago or longer, which is past the oldest a collection can be
+under such a heartbeat. A conversation held in pi's host began when
+the host opened it (`hosted.openedAt`), any other when its own process
+did (`owner.startedAt`); one that says neither is trusted of nothing.
+A session carried in brings its file, so the watch reads its month
+from the start. While the page holds any other cell the watch doesn't
+name, Month says "…": the watch doesn't say which other machines' logs
+it is brought or how lately, and a sum short of a cell is never the
+whole. A cell's own page reads the same rule: a cell a month's sum
+counts as nothing says "none" of each span there. The trust is kept by
+pi's id, which is what the book names a session by, so an id two cells
+say is trusted only where both earn it. The hour's and the week's sums
+are over the cells the watch has a figure for, as today's is, so they
+say an amount over a cell whose own page says "…".
 Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
 says "…" while one of them is unread; Health says how many of its cells are stuck and how
@@ -833,8 +851,11 @@ only where rent says it: Rent (`spend:rent`, the rate an hour), a Note
 (`spend:rent-note`) under it only where spend-watch marks that rate
 short and it isn't withheld, so under a floor or under "…" for one too
 small to say, saying some of it has no rate, Rent Today (`spend:rent-today`), Rent
-This Month (`spend:rent-month`), each as rent sums it and bare, so
-short by what the rate leaves out where the Note stands,
+This Month (`spend:rent-month`), each as rent sums it, so
+short by what the rate leaves out where the Note stands, and a floor
+("about $41+") unless spend-watch's `rent.uncounted` says under a
+minute of that span went uncounted, a key left out or no count being a
+floor too, as the part's own today is,
 Rented Since (`spend:rented-since`, the cloud's making time as a
 moment) and Made For (`spend:made-for`); then This Hour, Week and
 Month, as a network's page says them of its cells; then its costliest

@@ -1912,6 +1912,15 @@ isn't told: a machine whose sessions work on a third disk says
 nothing of that one. A reader takes a `work_disk` in another shape,
 of no size, or with more free than its size, as none said, and its
 log is told,
+`stops_and_starts`, said only by a node that holds its provider's
+sign-in and has the stopping and starting of machines on: `looked`,
+when it last looked, by its own clock; no node holds it against a
+clock: which node acts is judged by whether it changed inside 180 s
+as the judging node saw it. A node sees it only of a machine its own
+link reaches, since a machine's record is written by the end of the
+link with that machine and passed on by no third; so two such nodes
+with no link between them both act. One that names no instant is
+read as none said, and the reader's log is told,
 `accelerators` (each a `kind`, `gpu` or
 `npu`, and its `driver`; one of a kind a reader doesn't know is left
 out of what it reads, and a list in any other shape is read as
@@ -1985,7 +1994,12 @@ word's own text, is read as the plain object it looks like under
 either kind of reader, and costs no record. Under `updated` and
 `taken`, which a record says again as they were said, a word that is
 or holds such an object is read as none said, so it is passed on to
-no reader. `built_from` is the machine's own word of itself, read
+no reader. So is one whose lists and objects lie more than 64 deep
+one inside another, whatever the innermost holds: each word is read
+with a depth of its own. The bound is half of the 127 the library's
+reader of text takes, so a record that says such a word again is
+still read where it lies 63 deep in an answer.
+`built_from` is the machine's own word of itself, read
 from files a session with root there can write: a reader shows it as
 what the machine says, and never takes it as proof of what it runs.
 
@@ -3106,12 +3120,40 @@ a silence is kept through. While a declaration is kept, the machine is
 still withheld the quests above those shared with it, as one declaring
 nothing is.
 
+A node that hears a machine's `declared` holds it to what it holds
+`updated` and `taken` to: one that is or holds an object keyed by
+`$serde_json::private::RawValue`, or whose lists and objects lie
+more than 64 deep, is read as none declared, and its record is kept.
+A record says what its machine declares again, each name and each
+probe of a kind the node doesn't know as it was said, so such a word
+said again fails a reader that takes an answer with the library's own
+reader of a value, or lies too deep for any reader of the answer,
+and costs that reader every machine the answer holds. What it loses
+a machine that says such a word: it reads as a silence does, so what
+it last declared stands for 10 minutes; past them no carry lands on
+it, since its `carry_takes` is gone, what it refuses or would rather
+not take lapses, so work may be placed on one that said never, and
+it reads as no worker. Nothing tells any log of it yet: such a
+machine is seen only as one that declares nothing. A `declared` in
+any other shape the node doesn't read costs its record where it is
+first heard, so no node says it again.
+
 Its `reached` says whether each probed network answered, by name. The
 node tries each probe every 30 seconds, giving each 3 to answer (a
 command still running then is killed), and writes the round to
 `reached.json` beside its sockets, where each end of a link on the
 machine reads it; a record older than 90 seconds says nothing, so a
-network is unknown rather than stale while no node probes.
+network is unknown rather than stale while no node probes. A node
+that hears a machine's `reached` keeps each network said with
+`true` or `false`, the first 64 by name, each named in 64 bytes at
+most, and reads without the rest, a network under
+`$serde_json::private::RawValue` among them: a record says what its
+machine reaches again, and a reader that takes an answer with the
+library's own reader of a value fails on an object that opens with
+that name. A network left out is unknown, never one that didn't
+answer. A word that is no object, or that holds a word past reading,
+is none said. Neither costs the record anything else, and the node's
+log is told, of a word that is no object by its shape alone.
 
 Its `links` names the machines that tell it their sessions themselves
 and are in reach of it now: each whose own word of a living session
@@ -10677,6 +10719,14 @@ A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`
 and `Message`. A client that falls too far behind is let go, and connects
 again for the whole state.
+
+A watcher reads a change of a kind it doesn't know as `Otherwise`, a
+change of nothing it keeps, and reads on: a watch stands longer than the
+build its watcher started on, and a node of a later build sends kinds
+that build never read. Such a kind is one name over whatever it holds,
+or its name alone. A change of a kind the watcher knows whose body it
+can't read is not `Otherwise` to it but a line it can't read, and so is
+a line that names no kind or two.
 
 A group is named by dot-separated tokens: the mesh's `#quest/4uhc5q` is
 `quest.4uhc5q`, and a peer's `@4UHC5Q` is `peer.4uhc5q`. A pattern takes

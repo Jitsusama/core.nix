@@ -585,6 +585,7 @@ fn lies_in(path: &Path, tree: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use crate::clock::Tick;
+    use crate::daemon::Guard;
     use crate::daemon::Why;
     use crate::daemon::tests::{looks_of, watching};
     use std::path::PathBuf;
@@ -593,7 +594,8 @@ mod tests {
     // is looked for through the step's one door, each folder in
     // turn until one lies on a watched disk, and each held as out:
     // held by nothing, a folder that didn't answer held the step
-    // there with its status stamped as at work.
+    // there with its status stamped as at work. No folder behind
+    // the one found is asked, and so none of them can hold it.
     #[test]
     fn the_disk_a_pass_is_told_on_before_its_survey_is_looked_for_held_as_out() {
         let home = tempfile::tempdir().unwrap();
@@ -606,15 +608,31 @@ mod tests {
             boot: String::new(),
         };
         let folders = [home.path().join("scratch"), home.path().to_owned()];
-        let asked = folders.iter().map(PathBuf::as_path);
-        let told = guard.tell_before_survey(&tick, asked, (None, Why::Clear));
-        let looked = std::mem::take(&mut *looks.lock().unwrap());
-        let held: Vec<(PathBuf, bool)> = folders.into_iter().map(|folder| (folder, true)).collect();
+        let took = || std::mem::take(&mut *looks.lock().unwrap());
+        let told = |guard: &mut Guard| {
+            let asked = folders.iter().map(PathBuf::as_path);
+            (
+                guard.tell_before_survey(&tick, asked, (None, Why::Clear)),
+                took(),
+            )
+        };
+        let unwatched = told(&mut guard);
+        guard.watch(&tick);
+        drop(took());
+        let watched = told(&mut guard);
+        let held = |folders: &[PathBuf]| -> Vec<(PathBuf, bool)> {
+            folders
+                .iter()
+                .map(|folder| (folder.clone(), true))
+                .collect()
+        };
         assert_eq!(
-            (told, looked),
-            (false, held),
-            "a pass was told at work on a disk nothing watches, or a folder's disk \
-             wasn't looked for, or was with the step held as out by nothing"
+            (unwatched, watched),
+            ((false, held(&folders)), (true, held(&folders[..1]))),
+            "a pass was told at work on a disk nothing watched, or wasn't on the \
+             first folder's once watched, or a folder's disk wasn't looked for up \
+             to that one and no further, or was with the step held as out by \
+             nothing"
         );
     }
 }

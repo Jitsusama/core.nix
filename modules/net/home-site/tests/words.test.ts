@@ -5,10 +5,13 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import {
+  age,
+  ageless,
   ageSaid,
   degrees,
   escaped,
   fragmentOf,
+  momentsOf,
   namedBy,
   naming,
   shellWord,
@@ -31,6 +34,18 @@ it("says an age a moment ago under two minutes, then in its largest unit", () =>
   assert.equal(ageSaid(0, 3 * 86_400, "for"), "3 days");
 });
 
+// A live page is fresh unless it says otherwise, so a row says how old its reading is only once
+// that is past a moment, and says it from then on as the page tells its ages again each minute.
+it("says a row's age only once it is past a moment, and marks it to be told again so", () => {
+  assert.equal(ageSaid(100, 160, "aged"), "", "a reading a moment old said an age");
+  assert.equal(ageSaid(0, 600, "aged"), "10 minutes ago");
+  assert.equal(age(100, 160, "aged"), '<span class="age" data-at="100" data-aged></span>');
+  assert.equal(age(100, 160), '<span class="age" data-at="100">a moment ago</span>');
+  const drawn = `<b>${age(100, 160, "aged")}</b>`;
+  assert.equal(ageless(drawn), '<b><span class="age" data-aged></span></b>');
+  assert.deepEqual(momentsOf(drawn), ["100"]);
+});
+
 it("makes a record's words safe in markup", () => {
   assert.equal(escaped('<b a="1">&'), "&lt;b a=&quot;1&quot;&gt;&amp;");
 });
@@ -51,20 +66,28 @@ it("names a device by its name where that finds it and no other", () => {
   assert.equal(naming(house(), place(LIVING)), "'Living Room'");
 });
 
-it("names a device by its address where its name would find another, or nothing", () => {
+it("names a device by its id where its name would find another, or nothing", () => {
   const cases: readonly (readonly [string, string])[] = [
     ["Den", "eero's name"],
     ["10.0.0.41", "the phone's address"],
     ["mac:02:00:00:00:00:41", "the phone's id"],
     ["--json", "an option"],
     ["Living\u200bRoom", "a name with a letter unseen"],
-    ["a".repeat(40), "a name past a row"],
+    ["Living\u200dRoom", "a joiner"],
+    ["Living\u00adRoom", "a soft hyphen"],
+    ["Living\u0007Room", "a control"],
+    ["Living\u00a0Room", "a blank but the space"],
+    ["Living Room\ufe0f", "a selector"],
+    ["a".repeat(33), "a name past a row"],
+    [`${"a".repeat(15)} ${"b".repeat(15)}`, "a name past a row once quoted"],
     ["Living  Room", "two blanks running"],
   ];
   for (const [name, what] of cases) {
     const read = house(renamed(LIVING, name));
-    assert.equal(naming(read, place(LIVING, read)), "10.0.0.90", what);
+    assert.equal(naming(read, place(LIVING, read)), "mac:02:00:00:00:00:90", what);
   }
+  const widest = house(renamed(LIVING, "a".repeat(32)));
+  assert.equal(naming(widest, place(LIVING, widest)), "a".repeat(32), "the widest kept");
 });
 
 it("names a device by its id where another device answers at its address too", () => {
@@ -77,7 +100,11 @@ it("names a device by its id where another device answers at its address too", (
 
 it("names a device by its name in any case, as net's finder takes it", () => {
   const read = house(renamed(DEN, "living room"));
-  assert.equal(naming(read, place(LIVING, read)), "10.0.0.90", "two share it in some case");
+  assert.equal(
+    naming(read, place(LIVING, read)),
+    "mac:02:00:00:00:00:90",
+    "two share it in some case",
+  );
 });
 
 it("names a device in an address the way the network page does, and reads it back", () => {
@@ -88,6 +115,17 @@ it("names a device in an address the way the network page does, and reads it bac
   assert.equal(namedBy(read, "#device=%E0%A4%A"), undefined, "a fragment that doesn't decode");
   const twice = house(renamed(DEN, "Living-Room"));
   assert.equal(fragmentOf(twice, place(LIVING, twice)), LIVING);
+});
+
+// A TV's address was its id while a console of its name was on and its slug once that went
+// away, and only the form written now landed, so a link kept from before opened nothing.
+it("reads back an address by a device's id, whatever form it is written in now", () => {
+  const alone = house();
+  assert.equal(fragmentOf(alone, place(LIVING, alone)), "living-room");
+  assert.equal(namedBy(alone, `#device=${LIVING}`)?.id, LIVING, "its id no longer landed");
+  const twice = house(renamed(DEN, "Living-Room"));
+  assert.equal(namedBy(twice, "#device=living-room"), undefined, "a shared slug landed");
+  assert.equal(namedBy(twice, `#device=${LIVING}`)?.id, LIVING);
 });
 
 // The network page counts only the devices on the network, and net's finder settles a name
@@ -104,4 +142,17 @@ it("names a device as the network page and net do, whatever console away shares 
   assert.equal(fragmentOf(alone, place(DECK, alone)), "steam-deck");
   assert.equal(namedBy(alone, "#device=steam-deck")?.id, DECK);
   assert.equal(naming(alone, place(DECK, alone)), "'Steam Deck'");
+});
+
+// net keeps two consoles of one name as two (src/sources/eero_consoles.rs), so a house may hold
+// two away named alike, and one address mustn't name both.
+it("names two consoles away of one name each by its id, and neither by the name", () => {
+  const other = "mac:02:00:00:00:00:19";
+  const read = house(RECORDS, [...AWAY, { ...AWAY[0], key: `away:${other}`, id: other }]);
+  for (const id of [DECK, other]) {
+    assert.equal(fragmentOf(read, place(id, read)), id, `${id} took the name both hold`);
+    assert.equal(namedBy(read, `#device=${id}`)?.id, id, `${id}'s own address didn't land`);
+    assert.equal(naming(read, place(id, read)), id, `${id} was named by a word both answer`);
+  }
+  assert.equal(namedBy(read, "#device=steam-deck"), undefined, "the name both hold landed");
 });

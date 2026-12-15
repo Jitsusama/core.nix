@@ -32,24 +32,23 @@ pub fn btrfs_sysfs(_path: &Path) -> io::Result<Option<std::path::PathBuf>> {
     Ok(None)
 }
 
-/// The pool a filesystem's freed blocks go back to besides its own, when
-/// it's an image on another disk mounted to discard (`backing::image`), as
-/// a cargo build disk is: what it frees frees that disk too.
+/// The file the filesystem `path` is on lives in, when it's an image
+/// mounted to discard (`backing::image`), as a cargo build disk is: what
+/// it frees frees the disk that file lies on too. Read through `path`
+/// alone: which disk the file lies on is for the caller to ask, of the
+/// file.
 #[cfg(target_os = "linux")]
-pub fn backed_by(path: &Path) -> Option<u64> {
+pub fn image_of(path: &Path) -> Option<std::path::PathBuf> {
     use std::os::unix::fs::MetadataExt;
     let device = std::fs::metadata(path).ok()?.dev();
     let mountinfo = std::fs::read_to_string("/proc/self/mountinfo").ok()?;
     let numbers = (rustix::fs::major(device), rustix::fs::minor(device));
-    let file = crate::backing::image(Path::new("/sys/dev/block"), &mountinfo, numbers)?;
-    pool(&file)
-        .ok()
-        .filter(|&backing| backing != pool(path).unwrap_or(backing))
+    crate::backing::image(Path::new("/sys/dev/block"), &mountinfo, numbers)
 }
 
 /// Anywhere else no image is counted as freeing another disk.
 #[cfg(not(target_os = "linux"))]
-pub fn backed_by(_path: &Path) -> Option<u64> {
+pub fn image_of(_path: &Path) -> Option<std::path::PathBuf> {
     None
 }
 

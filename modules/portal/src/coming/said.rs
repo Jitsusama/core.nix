@@ -34,6 +34,16 @@ pub enum Said {
     /// It ended with this many shows untold, each inside a minute
     /// of one like it that it told.
     Left(u64),
+    /// A line asked of it from outside, which its own thread said
+    /// where it says what it waits on, or heard too late to say.
+    Line {
+        /// The process that asked, where the socket said which.
+        by: Option<u32>,
+        /// What it said, the mark and the caller's words: none
+        /// where it heard the line only once its caller had been
+        /// told nothing answered, and so said it nowhere.
+        said: Option<String>,
+    },
 }
 
 /// When a show answered as opening, and one let go, was each last
@@ -123,7 +133,7 @@ mod tests {
             Said::Show {
                 address, opening, ..
             } => Some((address.clone(), *opening)),
-            Said::Left(_) => None,
+            Said::Left(_) | Said::Line { .. } => None,
         };
         told.iter().filter_map(show).collect()
     }
@@ -191,6 +201,7 @@ mod tests {
             let told = told.lock().expect("what it told");
             let count = |said: &Said| match said {
                 Said::Show { unsaid, .. } | Said::Left(unsaid) => *unsaid,
+                Said::Line { .. } => 0,
             };
             told.iter().map(count).collect()
         };

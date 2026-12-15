@@ -53,8 +53,15 @@ The tests of what a machine says of itself past those in
   reading costs a record read from text only itself; one shaped as
   the private name's map costs no reader its record and is read as
   none said, a kept word that is or holds one being passed on to no
-  reader; and one in another
-  shape under a typed key is none said. A word this build knows is
+  reader, nor one whose lists and objects lie more than 64 deep,
+  whatever the innermost holds; and one in another
+  shape under a typed key is none said. Of what a machine reaches,
+  a network under the private name or with no yes or no is left out
+  alone, no more than 64 networks of 64 bytes are kept, and one
+  past reading costs all of it; what is no map is told to the log
+  by its shape alone. What a machine declares is none declared
+  where it holds the private name or lies more than 64 deep, so the
+  record said again is read. A word this build knows is
   kept under each key, and a key kept as said that says null is not
   said again. A record read from a value keeps a machine
   that says such a map. Asked of text, the one reader hands a plain
@@ -97,3 +104,23 @@ The tests of what a machine says of itself past those in
   once, by the machine's own; the clock is asked of an empty file
   alone; one left empty longer, and a pipe laid there, hold no word
   and nobody.
+- `says_it_stops_and_starts.rs`: the word a machine's node says
+  where it stops and starts machines. A measure says none, which
+  only a node lays. A record keeps when such a node last looked,
+  a key more within it read past, through a plain read and through
+  each reader that holds the record whole first, and says an instant
+  said by another offset again as the instant it is; a word that
+  names no instant, or is past reading, is none said, and the log is
+  told once of each, heard on a thread of its own.
+- `judges_which_node_acts.rs`: which node stops and starts machines,
+  as a node judges it of the machines its store holds at each look.
+  A node that hears no other acts at its first look, its own record
+  and a machine that says no such word read past. One met and not
+  yet seen to change is unknown, and while it is nobody acts. One
+  seen to change is heard, and the first by name among the judging
+  node and the heard acts, names held byte against byte. A word
+  that stands three minutes after it changed, or after it was met,
+  is silent and passed over, a second short of that not yet. A word
+  that steps back has changed. One that says the word no more, or
+  whose record left the store, is judged no longer and is met anew
+  when it says it again. Two that don't hear each other both act.

@@ -525,15 +525,15 @@ mod tests {
             )]
         };
         let quiet = Vec::new;
-        let (second, fourth) = (run((2, 2), "30 s", "/1"), run((2, 2), "1 m 30 s", "/3"));
+        let (second, fourth) = (run((2, 2), "30 s", "/1"), run((4, 4), "1 m 30 s", "/3"));
         let running = [second, quiet(), fourth, quiet(), quiet(), quiet()];
         let alone = [ended("4 m"), quiet(), quiet(), quiet()];
-        let after = run((2, 3), "2 m", "/10");
+        let after = run((4, 5), "2 m", "/10");
         let last = [run((2, 2), "30 s", "/9"), quiet(), quiet(), after, quiet()];
         let expected = [
             &[quiet()][..],
             &running[..],
-            &[run((4, 4), "3 m 30 s", "/7")][..],
+            &[run((8, 8), "3 m 30 s", "/7")][..],
             &alone[..],
             &[quiet()][..],
             &last[..],
@@ -548,9 +548,9 @@ mod tests {
              to have answered; or the run's end wasn't said, once, by a beat that found \
              the status reached, with the step out again or in; or a beat that found \
              the step in said a thing, or the first to find it out after wasn't named \
-             as two of the three since; or one asking out through four beats wasn't named \
-             as itself at the \
-             second, or was named as a run too, or had the end of a run said after it; \
+             as four of the run's five; or one asking out through four beats wasn't \
+             named as itself at the second, or was named as a run too, or had the end \
+             of a run said after it; \
              or an asking a run named, out still at the beat after, wasn't named as \
              itself, or wasn't said to have answered"
         );

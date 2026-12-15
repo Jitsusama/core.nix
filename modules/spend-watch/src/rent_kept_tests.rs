@@ -175,10 +175,13 @@ fn a_gap_past_an_hour_counts_nothing_and_is_said() {
         "a list long unread didn't go on saying each machine as it had it, and the loose \
          disks, under its stamp"
     );
+    // The day's 860 are the 770 up to that list and the 90 since it,
+    // sure now that no list came within the hour.
     let said = rent.notes.join(" ");
     assert!(
-        said.contains("last listed at 13:00") && said.contains("770 minutes"),
-        "the notes didn't say when the list was last read and how long went unseen: {said}"
+        said.contains("last listed at 13:00") && said.contains("Of today up to now, 860 minutes"),
+        "the notes didn't say when the list was last read and how long went unseen, up \
+         to now: {said}"
     );
 }
 

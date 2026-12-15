@@ -5,9 +5,9 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { STRAY, type Standing } from "../../../local-sites/kit/feed.ts";
-import { Away, Heard } from "../heard.ts";
+import { Away, Heard, Kept } from "../heard.ts";
 import { houseOf } from "../model.ts";
-import { AWAY, DECK, RECORDS } from "./house.ts";
+import { AWAY, DECK, LIVING, RECORDS } from "./house.ts";
 
 const GARBLED = "the feed sent a line that isn't JSON";
 const KEYLESS = "1 of what the feed told had no key";
@@ -116,20 +116,68 @@ it("keeps a device open while the consoles away aren't drawn, and no longer", ()
   assert.equal(away.holds(DECK, [...ids, DECK]), false, "held one drawn again");
 });
 
-// An address naming a console away waits for its watch to have drawn once, and no longer.
-it("says it has told once only when what it holds is drawn, and keeps saying so", () => {
+/** A walk's cursor alone, which the walk moves to `elsewhere` while the device kept isn't drawn. */
+class Cursor {
+  cursor: string | null = null;
+  put = false;
+
+  putOn(id: string): void {
+    this.cursor = id;
+    this.put = true;
+  }
+
+  /** Draws the walk again around `kept`, as the page does, with `held` saying whether it holds. */
+  drawn(kept: Kept, held: boolean, elsewhere = "thermostat"): void {
+    kept.keep(this, held);
+    if (held) {
+      this.cursor = elsewhere;
+    }
+    kept.settled(this);
+  }
+}
+
+// The walk moves a cursor whose row isn't drawn to the first that is, and left there, Return
+// opened that row once the console came back and shut the console.
+it("puts the cursor back on a kept device drawn again, unless the reader moved it", () => {
+  const kept = new Kept();
+  const walk = new Cursor();
+  walk.putOn(DECK);
+  walk.drawn(kept, true);
+  walk.drawn(kept, true);
+  walk.drawn(kept, false);
+  assert.equal(walk.cursor, DECK, "the cursor stayed where the walk moved it");
+  walk.drawn(kept, true);
+  walk.putOn("tv");
+  walk.drawn(kept, false);
+  assert.equal(walk.cursor, "tv", "the cursor the reader moved went back");
+  const unput = new Cursor();
+  unput.drawn(kept, true);
+  unput.drawn(kept, false);
+  assert.equal(unput.put, false, "a cursor no hand put was put");
+});
+
+/** Where an address naming `fragment` lands in the house drawn while `away` stands as it does. */
+function landsAt(away: Away, fragment: string): string | undefined {
+  const found = away.lands(houseOf(RECORDS, away.now(AWAY)), `#device=${fragment}`);
+  return found === "waits" ? found : found?.id;
+}
+
+// An address naming a console away was spent on the devices' first draw, before its own watch
+// told it, and one arriving while that watch was down was spent at once though it came back.
+it("keeps an address naming nothing only while the consoles away aren't drawn", () => {
   const away = new Away();
+  assert.equal(landsAt(away, "steam-deck"), "waits", "spent before the consoles away drew");
+  assert.equal(landsAt(away, "living-room"), LIVING, "a device drawn waited");
   away.moved(true);
-  assert.equal(away.told(), false, "told by an answer before the watch stood live");
+  assert.equal(landsAt(away, "steam-deck"), "waits", "spent by an answer before live");
   away.stands(LIVE);
-  assert.equal(away.told(), true);
+  assert.equal(landsAt(away, "steam-deck"), DECK, "didn't open the console once drawn");
+  assert.equal(landsAt(away, "nowhere"), undefined, "kept naming nothing once drawn");
   away.stands({ state: "stale", since: SINCE, reason: UNREACHED });
-  assert.equal(away.told(), true, "forgot it had told once when it went stale");
-  const later = new Away();
-  later.stands(LIVE);
-  assert.equal(later.told(), false, "told by live alone");
-  later.moved(true);
-  assert.equal(later.told(), true);
+  assert.equal(landsAt(away, "steam-deck"), "waits", "spent while the watch was stale");
+  away.moved(true);
+  away.stands(LIVE);
+  assert.equal(landsAt(away, "steam-deck"), DECK, "didn't open it once drawn again");
 });
 
 it("says the consoles away aren't shown while their watch can't be read, and why", () => {

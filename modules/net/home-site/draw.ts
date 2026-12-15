@@ -64,12 +64,43 @@ function code(words: string): string {
 }
 
 /**
- * What a value with no line says instead: that net can't name it, where the device stands, or
- * that none reaches it from what the device said.
+ * What a value with no line says instead, on its row and to a press on it: that net can't name
+ * it, where the device stands, or that none reaches it from what the device said. The row and
+ * the press take their words from one place, so the two can't tell a reader different reasons.
  */
-const UNNAMED = "net can't name it in a line";
-const STANDS = "where it stands";
-const UNREACHED = "no line is sure to reach it now";
+interface Unlined {
+  readonly row: string;
+  readonly press: string;
+}
+
+const UNNAMED: Unlined = {
+  row: "net can't name it in a line",
+  press: "Net can't name that app in a line, as its id isn't one net takes.",
+};
+const STANDS: Unlined = { row: "where it stands", press: "It stands there already." };
+const UNREACHED: Unlined = {
+  row: "no line is sure to reach it now",
+  press: "No line is sure to reach that now.",
+};
+
+/**
+ * Why a value has no line. That net can't name it comes first: an app on screen stands there
+ * too, and saying so would tell the reader nothing is left to do of one no line can reach.
+ */
+function unlined(unnamed: boolean, chosen: boolean): Unlined {
+  if (unnamed) {
+    return UNNAMED;
+  }
+  return chosen ? STANDS : UNREACHED;
+}
+
+/**
+ * What a press on a drawn value with no line says, read back from the classes `valueNode`
+ * gives its row, so the page asks the same two things the drawing told.
+ */
+function unlinedSaid(classes: { contains(token: string): boolean }): string {
+  return unlined(classes.contains("unnamed"), classes.contains("chosen")).press;
+}
 
 /**
  * A value a control may take: where it stands marked, and the line that sets it shown whole,
@@ -77,8 +108,8 @@ const UNREACHED = "no line is sure to reach it now";
  * or because no line is sure to reach it from what the device said.
  */
 function valueNode(value: Value, shown: Shown): string {
-  const unlined = value.unnamed ? UNNAMED : value.chosen ? STANDS : UNREACHED;
-  const says = value.line === undefined ? unlined : code(value.line);
+  const says =
+    value.line === undefined ? unlined(value.unnamed === true, value.chosen).row : code(value.line);
   return node(
     {
       id: value.id,
@@ -151,8 +182,9 @@ function readFact(place: Place): Fact | undefined {
 /**
  * What a device says under its controls. How many apps a TV has, its Apps control says, and a
  * TV not answering offers none to count, so no fact says it again. A game console on says its
- * model, address and who read it; one away, when it was last on, in the kit's own age words, or nothing
- * where it was never seen on, and neither model nor address, whatever its place holds.
+ * model, address and that eero read it, where eero's reading has a moment; one away, when it
+ * was last on, in the kit's own age words, or nothing where it was never seen on, and neither
+ * model, address nor reading, whatever its place holds.
  */
 function placeFacts(place: Place, now: number): string {
   const { is } = place;
@@ -191,22 +223,37 @@ function drawingOf(place: Place, said: PlaceSaid): string {
 }
 
 /**
- * A device in the house: its drawing, name, what it's doing and when it was read. A console
- * away has no entry on the network to lead to, so it offers no way there, and one never seen
- * on holds nothing at all, so its row says nothing of opening.
+ * What a device holds once open: its controls, its facts and its way to the network, where a
+ * console away has no entry to lead to. One never seen on holds nothing at all.
  */
-function placeNode(place: Place, drawing: Drawing): string {
-  const said = placeSaid(place);
-  const drawn = drawingOf(place, said);
+function placeHeld(place: Place, drawing: Drawing): string {
   const away = place.is.kind === "console" && !place.is.on;
-  const empty = away && place.is.kind === "console" && place.is.lastOn === undefined;
-  const when = said.readAt === undefined ? "" : age(said.readAt, drawing.now);
-  const inside = (): string =>
+  return (
     controlsOf(drawing.house, place)
       .map((each) => controlNode(each, drawing.shown))
       .join("") +
     placeFacts(place, drawing.now) +
-    (away ? "" : ways(drawing.house, place));
+    (away ? "" : ways(drawing.house, place))
+  );
+}
+
+/** Whether the device `place` holds anything to open, in `house` at `now`. */
+function opens(house: House, place: Place, now: number): boolean {
+  return placeHeld(place, { house, now, shown: { path: [] } }) !== "";
+}
+
+/**
+ * A device in the house: its drawing, name, what it's doing and when it was read, once that is
+ * past a moment, as a live page is fresh unless it says otherwise. One that holds nothing says
+ * nothing of opening.
+ */
+function placeNode(place: Place, drawing: Drawing): string {
+  const said = placeSaid(place);
+  const drawn = drawingOf(place, said);
+  const held = placeHeld(place, drawing);
+  const empty = held === "";
+  const when = said.readAt === undefined ? "" : age(said.readAt, drawing.now, "aged");
+  const inside = (): string => held;
   return node(
     {
       id: place.id,
@@ -237,4 +284,4 @@ function outline(drawing: Drawing): string {
 }
 
 export type { Drawing, Shown };
-export { outline, UNTOLD };
+export { opens, outline, UNTOLD, unlinedSaid };

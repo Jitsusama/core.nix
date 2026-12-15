@@ -25,8 +25,11 @@ const MAC = "mac:";
 const NAMED_UP_TO = 32;
 /** What a shell takes as it is, unquoted, as terminal-kit's `shell_word` says. */
 const PLAIN = /^[A-Za-z0-9_@%+=:,./-]+$/u;
-/** A name drawn as written: words of no blank and nothing unseen, one space between. */
-const DRAWN = /^[^\p{C}\p{Z}\s]+(?: [^\p{C}\p{Z}\s]+)*$/u;
+/**
+ * A name drawn as written: words of no blank, nothing unseen and no mark of no width (a
+ * combining accent or a selector), one space between, as net holds its names.
+ */
+const DRAWN = /^[^\p{C}\p{Z}\p{Mn}\p{Me}\s]+(?: [^\p{C}\p{Z}\p{Mn}\p{Me}\s]+)*$/u;
 const CAPITAL = /[A-Z]/gu;
 const MARKS = /\p{M}/gu;
 const UNLETTERED = /[^\p{L}\p{N}]+/gu;
@@ -74,13 +77,22 @@ function lasted(s: number): string {
   return minutes >= 2 ? `${minutes} minutes` : "a moment";
 }
 
-/** What an age told from `at` says at `now`: how long ago, or, as `for`, how long since. */
-function ageSaid(at: number, now: number, form: "ago" | "for"): string {
+/**
+ * How an age is said: how long ago; as `for`, how long since; as `aged`, how long ago only once
+ * that is past a moment, since a live page is fresh unless it says otherwise.
+ */
+type Form = "ago" | "for" | "aged";
+
+/** What an age told from `at` says at `now`, as `form` says it. */
+function ageSaid(at: number, now: number, form: Form): string {
   const gap = Math.max(0, now - at);
   if (form === "for") {
     return lasted(gap);
   }
-  return gap < A_MOMENT_S ? "a moment ago" : `${lasted(gap)} ago`;
+  if (gap < A_MOMENT_S) {
+    return form === "aged" ? "" : "a moment ago";
+  }
+  return `${lasted(gap)} ago`;
 }
 
 /**
@@ -88,13 +100,13 @@ function ageSaid(at: number, now: number, form: "ago" | "for"): string {
  * minute in place, drawing nothing else. Its words are the page's own, so nothing in them
  * needs making safe.
  */
-function age(at: number, now: number, form: "ago" | "for" = "ago"): string {
-  const how = form === "for" ? " data-for" : "";
+function age(at: number, now: number, form: Form = "ago"): string {
+  const how = form === "ago" ? "" : ` data-${form}`;
   return `<span class="age" data-at="${at}"${how}>${ageSaid(at, now, form)}</span>`;
 }
 
 /** An age in a drawing: its element, the moment it holds, how it is said, what it says. */
-const AGES = /(?<held><span class="age") data-at="(?<at>[^"]*)"(?<how>(?: data-for)?>)[^<]*/gu;
+const AGES = /(?<held><span class="age") data-at="(?<at>[^"]*)"(?<how>(?: data-[a-z]+)?>)[^<]*/gu;
 
 /** `drawing` with each age's moment and words taken out, so a minute passing writes nothing. */
 function ageless(drawing: string): string {
@@ -152,8 +164,8 @@ function found(devices: readonly Other[], word: string): Other | undefined {
 /**
  * The word a line names a device by, as net's own lines do (`views::naming`): its name, where
  * the finder takes that name back to this very device, it draws as written, it's short enough
- * to sit on one row, and it doesn't read as an option; otherwise its first address where no
- * other device answers there, and its id where one does. Quoted for a shell.
+ * to sit on one row, and it doesn't read as an option; otherwise its id, which net's finder
+ * takes first and which never moves, as a leased address can. Quoted for a shell.
  */
 function naming(house: House, device: Named): string {
   const { name } = device;
@@ -167,11 +179,7 @@ function naming(house: House, device: Named): string {
   ) {
     return quoted;
   }
-  const [first] = device.addresses;
-  const alone =
-    first !== undefined &&
-    house.devices.filter((each) => each.addresses.includes(first)).length === 1;
-  return shellWord(alone ? first : device.id);
+  return shellWord(device.id);
 }
 
 /** A name as an address's fragment: plain letters and digits, dashed, as the network page's. */
@@ -200,12 +208,18 @@ function fragmentOf(house: House, device: Named): string {
   return name !== "" && sharing.length === 1 ? name : device.id;
 }
 
-/** The device an address's fragment names, as `fragmentOf` writes it, or none. */
+/**
+ * The device an address's fragment names: by its id whatever `fragmentOf` writes now, as the
+ * network page's where.ts takes one, since a device's address turns between its slug and its id
+ * as a namesake comes and goes, and one written either way must still land; else as
+ * `fragmentOf` writes it; or none. No slug holds an id's colon, so the two never meet.
+ */
 function namedBy(house: House, hash: string): Other | undefined {
   const asked = ASKED.exec(decoded(hash))?.groups?.["named"];
   return asked === undefined
     ? undefined
-    : house.devices.find((each) => fragmentOf(house, each) === asked);
+    : (house.devices.find((each) => each.id === asked) ??
+        house.devices.find((each) => fragmentOf(house, each) === asked));
 }
 
 /** A fragment decoded, or nothing where it doesn't decode, typed or cut short. */
@@ -217,6 +231,7 @@ function decoded(hash: string): string {
   }
 }
 
+export type { Form };
 export {
   age,
   ageless,

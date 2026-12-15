@@ -1,6 +1,7 @@
 //! What a machine says in a word this build may not know, read as
 //! the nearest this build can act on: its state, whom it is held
-//! for, and its accelerators.
+//! for, and its accelerators; and how such a word is shown to the
+//! log.
 
 use serde::Deserialize as _;
 
@@ -87,6 +88,19 @@ where
     Ok(Some(known))
 }
 
+/// Tells the log that `what` was said in the shape `word` has, as
+/// [`unknown`] does, where no word of that shape is one a later
+/// build would mean: text is told as text and never by its words,
+/// so what a machine says there spends no more of the log's lines
+/// than there are shapes.
+pub(super) fn misshapen(what: &str, word: &serde_json::Value, reads: &str) {
+    if word.is_string() {
+        super::said_unknown(what, "text", reads);
+    } else {
+        unknown(what, word, reads);
+    }
+}
+
 /// Tells the log that `what` was said as `word`, as
 /// [`super::passed_over`] does. A word that came as null is said as
 /// null or past reading: a word that can't be read at all is read as
@@ -96,5 +110,27 @@ pub(super) fn unknown(what: &str, word: &serde_json::Value, reads: &str) {
         super::said_unknown(what, "null or past reading", reads);
     } else {
         super::passed_over(what, word, reads);
+    }
+}
+
+/// A state this build doesn't know, as the log shows it. A word is
+/// another machine's, set between this node's own: its first 32
+/// characters between backticks, each that is no letter, digit, dash
+/// or underscore as `?`, so it can neither close the quote nor begin
+/// a line. Anything else is named by its shape.
+pub(crate) fn shown(state: &serde_json::Value) -> String {
+    match state {
+        serde_json::Value::String(word) => {
+            let plain = |one: char| one.is_ascii_alphanumeric() || matches!(one, '-' | '_');
+            let word: String = (word.chars().take(32))
+                .map(|one| if plain(one) { one } else { '?' })
+                .collect();
+            format!("`{word}`")
+        }
+        serde_json::Value::Null => "nothing".to_owned(),
+        serde_json::Value::Bool(_) => "a yes or no".to_owned(),
+        serde_json::Value::Number(_) => "a number".to_owned(),
+        serde_json::Value::Array(_) => "a list".to_owned(),
+        serde_json::Value::Object(_) => "a map".to_owned(),
     }
 }

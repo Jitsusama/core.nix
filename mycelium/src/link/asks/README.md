@@ -14,9 +14,11 @@ folder for each thing asked.
   end answers a start or says of a run is handed to its asker.
 - `biddings.rs`: a bidding the other end's node keeps, told for
   this machine's node to keep beside its own. Whose is taken, how
-  many wait on the node, what is said of one let go, and the giving
-  of each to the node from the node's own process, for a link the
-  node keeps. Its tests are in `biddings/`. No end tells one yet.
+  long one may be, how many wait on the node, what is said of one
+  let go, the giving of each to the node from the node's own
+  process, for a link the node keeps, and the count of those the
+  node keeps none of. Its tests are in `biddings/`. No end tells one
+  yet.
 - `builds.rs`: a build one machine asks another to take, and an
   update asked of it. How a take is framed and when it is answered
   here instead, why an end is passed no build, how an end weighed as

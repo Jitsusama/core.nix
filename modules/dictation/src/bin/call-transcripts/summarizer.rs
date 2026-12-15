@@ -9,16 +9,34 @@
 //! and trying again once it's over; and holds a delay on sleep while it
 //! runs, stopping when the laptop is about to sleep and trying again a
 //! while after it wakes. The model's process waits itself for the memory
-//! it needs (ask.rs), making what it can of it free a step at a time
-//! before it loads so that other programs wait on the load as little as
-//! may be (freed.rs), and one that fails, as when the GPU runs out, is
-//! tried again a few times. A summary stopped or failed writes nothing,
-//! since a summary of part of a call reads as the whole.
+//! it needs (ask.rs), asking for its room a step at a time before it
+//! loads (freed.rs) and loading only once the model's own size is
+//! free, so that no program waits on the load for memory it's using.
+//! A wait that asked for nothing is looked at again in minutes; one
+//! that spent a round of asks and was still short has cost what runs
+//! in the background its cache, so the next round comes much later.
+//! Neither is counted against the call, since memory comes free by
+//! itself, so a call's first such wait is said in a notice that opens
+//! its transcript, withdrawn once the summary is made or given up on.
+//!
+//! What's waiting is held in memory, and the daemon restarts at every
+//! update, so the calls still owed a summary are found again in the
+//! book (owed.rs): half a minute after the start, and each half
+//! minute nothing is being summed up. That takes up as well a call
+//! ended while there was no summarizer, once there's one.
+//!
+//! A model that fails, as when the GPU runs out, is tried again a few
+//! times. A summary stopped or failed writes nothing, since a summary
+//! of part of a call reads as the whole.
 //!
 //! A call with too little said isn't given to the model, and with no
 //! summarizer, a call written down whole is said so in a notice that
 //! opens its transcript. What can't be summed up is said in a notice
 //! (notices.rs).
+//!
+//! Long because the one thread minds every manner a summary has, a
+//! call, the charger, sleep, memory and a model that fails, and what's
+//! kept and told of each, with the cases of each beside it.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -28,11 +46,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
+use dictation::daemon::now;
 use serde_json::{Value, json};
 
-use crate::ask::SHORT_OF_MEMORY;
-use crate::book::{Record, SUMMARY, Shared, TRANSCRIPT, write_whole};
+use crate::ask::{ASKS_SPENT, SHORT_OF_MEMORY};
+use crate::book::{Book, Record, SUMMARY, Shared, TRANSCRIPT, write_whole};
 use crate::hear::Job;
+use crate::owed::{self, Owed};
 use crate::{filed, notices, said, summary};
 
 /// How often what the summarizer waits on is looked at again.
@@ -43,9 +63,20 @@ const LOOK: Duration = Duration::from_secs(5);
 /// wakes, and the summary is begun again then.
 const AFTER_SLEEP: Duration = Duration::from_mins(1);
 
-/// How long a summary that failed, or found too little memory free,
-/// waits before it's tried again.
+/// How long a summary that failed, or found too little memory free and
+/// asked for none, waits before it's tried again.
 const AFTER_FAILING: Duration = Duration::from_mins(5);
+
+/// How long a summary waits whose room's asks were taken and left it
+/// short. A round takes the idle cache of everything in the background,
+/// 8133 MiB of it in the one measured (2026-12-15), which those
+/// programs read back from the disk; every five minutes that would be
+/// some 95 GiB an hour evicted for nothing.
+const AFTER_ASKING: Duration = Duration::from_mins(30);
+
+/// How often the book is looked through for calls owed a summary, while
+/// none is being summed up: a look reads nothing from the disk.
+const TAKE_UP: Duration = Duration::from_secs(30);
 
 /// How many times a summary that failed is tried before it's given up
 /// on, and Joel told.
@@ -76,30 +107,165 @@ enum Stop {
 enum Tried {
     Summed(String),
     Stopped(Stop),
-    /// The model's process found too little memory free.
-    Short,
+    /// The model's process found too little memory to load into.
+    Short(Short),
     Failed(String),
 }
 
-/// Sums up every call whose key comes, until no more can.
+/// How the model's process came to be short of memory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Short {
+    /// It found too little free, and asked for none.
+    Unasked,
+    /// It had cache asked for, and was short still.
+    Spent,
+}
+
+impl Short {
+    /// How long the summary waits before its next try.
+    const fn waits(self) -> Duration {
+        match self {
+            Self::Unasked => AFTER_FAILING,
+            Self::Spent => AFTER_ASKING,
+        }
+    }
+
+    /// What the journal says the wait follows.
+    const fn said(self) -> &'static str {
+        match self {
+            Self::Unasked => "no cache asked for",
+            Self::Spent => "a round of asks for cache having left it short",
+        }
+    }
+}
+
+/// The notice that a call's summary waits for memory, raised at its
+/// first such wait and withdrawn once the call is summed up or given up
+/// on, so it never stays saying so.
+#[derive(Default)]
+struct Waiting(Option<notices::Shown>);
+
+impl Waiting {
+    /// Says the wait, unless it's said already.
+    fn say(&mut self, record: &Record) {
+        if self.0.is_some() {
+            return;
+        }
+        let transcript = record.transcript.clone();
+        let notice = notices::waits_for_memory(&record.title);
+        self.0 = Some(notices::show(&notice, move |chosen| {
+            if let ("transcript" | "default", Some(file)) = (chosen, &transcript) {
+                notices::open(file);
+            }
+        }));
+    }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        if let Some(shown) = &self.0 {
+            shown.withdraw();
+        }
+    }
+}
+
+/// What came of a try whose summary `summed` so and whose model's
+/// process ended with `code`: a summary whatever the process then did,
+/// and otherwise what the process said of memory by how it ended, or a
+/// failure.
+fn tried(summed: Result<String, String>, code: Option<i32>) -> Tried {
+    let ended_with = |exit: terminal_kit::Exit| code == Some(i32::from(exit.code()));
+    match summed {
+        Ok(written) => Tried::Summed(written),
+        Err(_) if ended_with(SHORT_OF_MEMORY) => Tried::Short(Short::Unasked),
+        Err(_) if ended_with(ASKS_SPENT) => Tried::Short(Short::Spent),
+        Err(why) => Tried::Failed(why),
+    }
+}
+
+/// The calls to sum up: those whose keys come as they end or are asked
+/// for again, those waiting their turn, and what's owed (owed.rs).
+struct Calls<'a> {
+    keys: &'a Receiver<String>,
+    queued: Vec<String>,
+    owed: Owed,
+}
+
+impl Calls<'_> {
+    /// Takes a key that came: asked for, so no longer given up on, and
+    /// queued unless it is already or is the call being summed up.
+    fn came(&mut self, key: String, summing: Option<&str>) {
+        self.owed.asked(&key, now());
+        if !self.queued.contains(&key) && summing != Some(key.as_str()) {
+            self.queued.push(key);
+        }
+    }
+
+    /// Queues the calls `book` shows are owed a summary at `now`, while
+    /// none is queued. With no `summarizer` nothing is taken up, so a
+    /// call ended without one is owed its summary once there's one, and
+    /// is said to be written down as it ends alone, not at every start.
+    fn take_up(&mut self, summarizer: bool, book: &Book, now: u64) {
+        if !summarizer || !self.queued.is_empty() {
+            return;
+        }
+        self.queued = self.owed.take_up(book, now);
+        for key in &self.queued {
+            eprintln!("call-transcripts: {key} is owed a summary, and is taken up");
+        }
+    }
+
+    /// Keeps, for the runs after this one, what became of the call
+    /// `key` at `now`.
+    fn settle(&mut self, key: &str, ended: Ended, now: u64) {
+        match ended {
+            Ended::Settled => self.owed.summed(key, now),
+            Ended::GivenUp { can_pass } => self.owed.gave_up(key, now, can_pass),
+            Ended::Closed => {}
+        }
+    }
+}
+
+/// What became of a call the summarizer was given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ended {
+    /// It's summed up, or will be asked for again by itself.
+    Settled,
+    /// It was given up on, and Joel told, for a cause that can pass or
+    /// one that can't.
+    GivenUp { can_pass: bool },
+    /// No more keys can come, the daemon ending.
+    Closed,
+}
+
+/// Sums up every call whose key comes, and every call the book shows
+/// is owed a summary, until no more can come.
 pub fn run(summarizer: &Summarizer, book: &Shared, keys: &Receiver<String>, again: &Sender<Job>) {
-    let mut queued: Vec<String> = Vec::new();
+    let mut calls = Calls {
+        keys,
+        queued: Vec::new(),
+        owed: Owed::read(owed::file(), now()),
+    };
     loop {
-        if queued.is_empty() {
-            match keys.recv() {
-                Ok(key) => queued.push(key),
-                Err(_) => return,
+        calls.take_up(summarizer.program.is_some(), &book.lock(), now());
+        if calls.queued.is_empty() {
+            match keys.recv_timeout(TAKE_UP) {
+                Ok(key) => calls.came(key, None),
+                Err(RecvTimeoutError::Timeout) => continue,
+                Err(RecvTimeoutError::Disconnected) => return,
             }
         }
         while let Ok(key) = keys.try_recv() {
-            if !queued.contains(&key) {
-                queued.push(key);
-            }
+            calls.came(key, None);
         }
-        let key = queued.remove(0);
+        let key = calls.queued.remove(0);
         if let Some(program) = &summarizer.program {
-            sum_up(summarizer, program, book, &key, keys, &mut queued, again);
-        } else if let Some((record, _)) = readable(book, &key, again) {
+            let ended = sum_up(summarizer, program, book, &key, &mut calls, again);
+            calls.settle(&key, ended, now());
+            if ended == Ended::Closed {
+                return;
+            }
+        } else if let Ok((record, _)) = readable(book, &key, again) {
             written_down(&record);
         }
     }
@@ -111,30 +277,29 @@ pub fn run(summarizer: &Summarizer, book: &Shared, keys: &Receiver<String>, agai
 /// and one whose file holds a summary already is summed up, since a call
 /// can be asked about twice as it's rejoined, and a rejoin with more
 /// said writes it again with none.
-fn readable(book: &Shared, key: &str, again: &Sender<Job>) -> Option<(Record, String)> {
-    let record = book.lock().record(key).cloned()?;
-    let file = record.transcript.clone()?;
+fn readable(book: &Shared, key: &str, again: &Sender<Job>) -> Result<(Record, String), Ended> {
+    let record = book.lock().record(key).cloned().ok_or(Ended::Settled)?;
+    let file = record.transcript.clone().ok_or(Ended::Settled)?;
     let read = std::fs::read_to_string(file);
     if read
         .as_ref()
         .is_ok_and(|file| filed::summary(file).is_some())
     {
         eprintln!("call-transcripts: {key} is summed up already");
-        return None;
+        return Err(Ended::Settled);
     }
     match read.map(|text| filed::transcript(&text).to_owned()) {
         Ok(text) => match said::in_place_of_a_summary(&text) {
             Some(written) => {
                 eprintln!("call-transcripts: {key} isn't summed up: {written}");
-                keep(book, &record, written, &text, again);
-                None
+                Err(keep(book, &record, written, &text, again))
             }
-            None => Some((record, text)),
+            None => Ok((record, text)),
         },
         Err(why) => {
             let why = format!("Its transcript can't be read: {why}");
             not_summed_up(&record, &why, false, again);
-            None
+            Err(Ended::GivenUp { can_pass: false })
         }
     }
 }
@@ -149,12 +314,12 @@ fn sum_up(
     program: &Path,
     book: &Shared,
     call: &str,
-    keys: &Receiver<String>,
-    queued: &mut Vec<String>,
+    calls: &mut Calls,
     again: &Sender<Job>,
-) {
+) -> Ended {
     let mut failures = 0;
     let mut not_before = Instant::now();
+    let mut waiting = Waiting::default();
     loop {
         // Waiting, on a call, the charger or a time, takes the keys that
         // come meanwhile, so none is lost.
@@ -162,35 +327,43 @@ fn sum_up(
             || summarizer.stop().is_some()
             || book.lock().record(call).is_some_and(|now| now.transcribing)
         {
-            match keys.recv_timeout(LOOK) {
-                Ok(key) if !queued.contains(&key) && key != call => queued.push(key),
-                Ok(_) | Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return,
+            match calls.keys.recv_timeout(LOOK) {
+                Ok(key) => calls.came(key, Some(call)),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return Ended::Closed,
             }
         }
-        let Some((record, text)) = readable(book, call, again) else {
-            return;
+        let (record, text) = match readable(book, call, again) {
+            Ok(read) => read,
+            Err(ended) => return ended,
         };
         eprintln!("call-transcripts: summing up {call}");
         let them = record.them(&summarizer.me);
         match summarizer.try_once(program, &record.title, them.as_deref(), &text) {
-            Tried::Summed(written) => {
-                keep(book, &record, &written, &text, again);
-                return;
-            }
+            Tried::Summed(written) => return keep(book, &record, &written, &text, again),
             Tried::Stopped(stop) => {
                 eprintln!("call-transcripts: summing up stopped, {stop:?}");
                 if stop == Stop::Sleep {
                     not_before = Instant::now() + AFTER_SLEEP;
                 }
             }
-            Tried::Short => not_before = Instant::now() + AFTER_FAILING,
+            Tried::Short(short) => {
+                eprintln!(
+                    "call-transcripts: summing up waits {} min for memory, {}",
+                    short.waits().as_secs() / 60,
+                    short.said()
+                );
+                if calls.owed.waits(call, now()) {
+                    waiting.say(&record);
+                }
+                not_before = Instant::now() + short.waits();
+            }
             Tried::Failed(why) => {
                 failures += 1;
                 eprintln!("call-transcripts: summing up failed ({failures}): {why}");
                 if failures >= TRIES {
                     not_summed_up(&record, &why, true, again);
-                    return;
+                    return Ended::GivenUp { can_pass: true };
                 }
                 not_before = Instant::now() + AFTER_FAILING;
             }
@@ -243,11 +416,7 @@ impl Summarizer {
             drop(model);
             return Tried::Stopped(stop);
         }
-        match (summed, model.end()) {
-            (Ok(written), _) => Tried::Summed(written),
-            (Err(_), Some(code)) if code == i32::from(SHORT_OF_MEMORY.code()) => Tried::Short,
-            (Err(why), _) => Tried::Failed(why),
-        }
+        tried(summed, model.end())
     }
 }
 
@@ -452,7 +621,7 @@ fn not_summed_up(record: &Record, why: &str, can_pass: bool, again: &Sender<Job>
 /// A summary.md from before goes, the file holding the summary now. A
 /// disk with no room can pass, as room is made, so failing to write
 /// offers Try Again.
-fn keep(book: &Shared, record: &Record, written: &str, summed: &str, again: &Sender<Job>) {
+fn keep(book: &Shared, record: &Record, written: &str, summed: &str, again: &Sender<Job>) -> Ended {
     match filed_away(book, record, written, summed) {
         Filed::Rejoined => eprintln!(
             "call-transcripts: {} was rejoined while summed up",
@@ -463,12 +632,16 @@ fn keep(book: &Shared, record: &Record, written: &str, summed: &str, again: &Sen
             let key = record.key.clone();
             let _ = again.send(Job::SumUp { key });
         }
-        Filed::Failed { why, can_pass } => not_summed_up(record, &why, can_pass, again),
+        Filed::Failed { why, can_pass } => {
+            not_summed_up(record, &why, can_pass, again);
+            return Ended::GivenUp { can_pass };
+        }
         Filed::Kept => {
             eprintln!("call-transcripts: {} summed up", record.key);
             tell(&record.title, written, &record.folder.join(TRANSCRIPT));
         }
     }
+    Ended::Settled
 }
 
 /// What became of a summary [`filed_away`] was given.
@@ -647,9 +820,11 @@ mod tests {
             "the record holds it"
         );
         let (again, _asked) = mpsc::channel();
-        assert!(
-            readable(&book, &record.key, &again).is_none(),
-            "a call summed up already, asked about twice, was given to the model again"
+        assert_eq!(
+            readable(&book, &record.key, &again).err(),
+            Some(Ended::Settled),
+            "a call summed up already, asked about twice, was given to the model again, \
+             or given up on"
         );
     }
 
@@ -667,7 +842,11 @@ mod tests {
         );
         assert_eq!(file(&record), before, "a call gone on keeps its file");
         let (again, asked) = mpsc::channel();
-        keep(&book, &record, SUMMED, went_on, &again);
+        assert_eq!(
+            keep(&book, &record, SUMMED, went_on, &again),
+            Ended::Settled,
+            "a call gone on, asked about again by itself, was given up on"
+        );
         assert!(
             matches!(asked.try_recv(), Ok(Job::SumUp { key }) if key == record.key),
             "a call gone on wasn't asked to be summed up again"
@@ -677,7 +856,11 @@ mod tests {
             ..record.clone()
         };
         book.lock().put(rejoined);
-        keep(&book, &record, SUMMED, &summed, &again);
+        assert_eq!(
+            keep(&book, &record, SUMMED, &summed, &again),
+            Ended::Settled,
+            "a rejoined call, summed up once it ends, was given up on"
+        );
         assert!(
             asked.try_recv().is_err(),
             "a rejoined call was asked about before its end"
@@ -703,9 +886,10 @@ mod tests {
         let (again, _asked) = mpsc::channel();
         let kept = |said: &str| {
             std::fs::write(&file, filed::whole("Planning", None, said)).unwrap();
-            assert!(
-                readable(&book, &record.key, &again).is_none(),
-                "a call with too little heard was given to the model"
+            assert_eq!(
+                readable(&book, &record.key, &again).err(),
+                Some(Ended::Settled),
+                "a call with too little heard was given to the model, or given up on"
             );
             filed::summary(&std::fs::read_to_string(&file).unwrap())
         };
@@ -738,6 +922,135 @@ mod tests {
         };
         assert!(why.contains("couldn't be read"), "said as unread: {why}");
         assert!(!can_pass, "a file that can't be read offered Try Again");
+        let unread = Record {
+            transcript: Some(record.folder.join(TRANSCRIPT)),
+            ..record
+        };
+        book.lock().put(unread);
+        let (again, _asked) = mpsc::channel();
+        assert_eq!(
+            readable(&book, "call:e1", &again).err(),
+            Some(Ended::GivenUp { can_pass: false }),
+            "a call whose transcript can't be read is tried again by itself"
+        );
+    }
+
+    /// The calls to sum up, none queued, keeping what's told in `file`
+    /// for a run that began at `began`.
+    fn calls<'a>(keys: &'a Receiver<String>, file: &Path, began: u64) -> Calls<'a> {
+        Calls {
+            keys,
+            queued: Vec::new(),
+            owed: Owed::read(Some(file.to_owned()), began),
+        }
+    }
+
+    #[test]
+    fn what_became_of_a_call_is_kept_for_the_runs_after() {
+        const MINUTE: u64 = 60 * 1000;
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("summaries.json");
+        let (book, record) = ended(folder.path());
+        book.lock().put(Record {
+            transcript: Some(record.folder.join(TRANSCRIPT)),
+            ..record
+        });
+        let (_asks, keys) = mpsc::channel();
+        let now = 20 + 3 * MINUTE;
+        let owed_after = |began: u64| {
+            let mut next = calls(&keys, &file, began);
+            next.take_up(true, &book.lock(), began + MINUTE);
+            next.queued
+        };
+        let mut run = calls(&keys, &file, 0);
+        run.take_up(false, &book.lock(), now);
+        assert_eq!(
+            run.queued,
+            <[&str; 0]>::default(),
+            "with no summarizer, every call of the week is said to be written down \
+             at each start"
+        );
+        run.take_up(true, &book.lock(), now);
+        assert_eq!(run.queued, ["call:e1"]);
+        run.settle("call:e1", Ended::GivenUp { can_pass: false }, now);
+        assert_eq!(
+            owed_after(now),
+            <[&str; 0]>::default(),
+            "a call given up on is tried, and Joel told, again after a restart"
+        );
+        run.came("call:e1".to_owned(), None);
+        assert_eq!(
+            owed_after(now),
+            ["call:e1"],
+            "a call asked for again stays given up on for the runs after"
+        );
+        run.settle("call:e1", Ended::GivenUp { can_pass: true }, now);
+        run.settle("call:e1", Ended::Settled, now);
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "{}",
+            "a call summed up is still kept as given up on"
+        );
+    }
+
+    #[test]
+    fn how_the_models_process_ended_says_what_a_summary_waits_for() {
+        let ended = "the summarizer ended before it answered".to_owned();
+        let with = |exit: terminal_kit::Exit| Some(i32::from(exit.code()));
+        assert!(
+            matches!(
+                tried(Err(ended.clone()), with(SHORT_OF_MEMORY)),
+                Tried::Short(Short::Unasked)
+            ),
+            "a model that waits for memory, having asked for none, was a failure or \
+             waited as a round of asks does"
+        );
+        assert!(
+            matches!(
+                tried(Err(ended.clone()), with(ASKS_SPENT)),
+                Tried::Short(Short::Spent)
+            ),
+            "a round of asks that left the room short is asked again in five minutes, \
+             or counted as a failure"
+        );
+        assert!(
+            matches!(
+                tried(Err(ended.clone()), with(terminal_kit::Exit::Failed)),
+                Tried::Failed(_)
+            ),
+            "a model that failed waits as one short of memory does, uncounted"
+        );
+        assert!(
+            matches!(tried(Err(ended), None), Tried::Failed(_)),
+            "a model a signal ended wasn't a failure"
+        );
+        assert!(
+            matches!(
+                tried(Ok("- a summary".to_owned()), with(ASKS_SPENT)),
+                Tried::Summed(_)
+            ),
+            "a summary made was lost to how its model's process then ended"
+        );
+    }
+
+    #[test]
+    fn a_round_of_asks_that_fell_short_waits_six_times_as_long_as_a_look_that_asked_none() {
+        assert_eq!(
+            Short::Unasked.waits(),
+            Duration::from_mins(5),
+            "a look that asked for nothing costs nothing, so it's looked at again soon"
+        );
+        assert_eq!(
+            Short::Spent.waits(),
+            Duration::from_mins(30),
+            "a round of asks takes the background's cache, and one every five minutes \
+             would evict some 95 GiB an hour for nothing"
+        );
+        assert_ne!(
+            Short::Unasked.said(),
+            Short::Spent.said(),
+            "the journal doesn't say which wait a try earned"
+        );
     }
 
     #[test]
