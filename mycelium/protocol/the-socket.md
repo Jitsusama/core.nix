@@ -1901,17 +1901,23 @@ whose node and worker share that data home; two volumes that share
 one pool's room are numbered so too. It is absent, never `null` and
 never a disk of no size, where one disk holds both, where either
 can't be read, as while a disk mounted above the data home isn't
-mounted, and from a node built before 15 December 2026; a node or
-a program older than that leaves it out of a record it passes on.
+mounted, where the read of it isn't done within a second, and for
+as long after as that read is out, so a disk that doesn't answer
+holds one measure that second and no measure after it, and from a
+node built before 15 December 2026; a node or a program older than
+that leaves it out of a record it passes on.
 So a reader that holds a machine to how full its work disk is takes
 none said as not known, never as one disk, wherever it knows the
-machine to have one. A data home that is itself where a disk
-mounts is read, while that disk isn't mounted, as the disk beneath.
-It says nothing of where a session's tree lies, which the node
-isn't told: a machine whose sessions work on a third disk says
-nothing of that one. A reader takes a `work_disk` in another shape,
-of no size, or with more free than its size, as none said, and its
-log is told,
+machine to have one. On a worker machine the worker's group may
+write the folder that holds the data home's name, so the figure is
+one that account can shape: a reader holds it as the machine's own
+word of itself, and as nothing surer. A data home that is itself
+where a disk mounts is read, while that disk isn't mounted, as the
+disk beneath. It says nothing of where a session's tree lies, which
+the node isn't told: a machine whose sessions work on a third disk
+says nothing of that one. A reader takes a `work_disk` in another
+shape, of no size, or with more free than its size, as none said,
+and its log is told,
 `stops_and_starts`, said only by a node that looks at what it would
 stop or start, which today is one a hand gave the word `dry` and
 which acts on nothing, and is to be one that holds its provider's
@@ -2720,7 +2726,7 @@ worker home does;
 `lends_with_sessions`, the share of its cores it lends to runs while
 it holds sessions, a number from 0, none of them, to 1, all of them,
 read as no share in any other shape, which spoils nothing else
-declared, and a machine that says none lends all; and
+declared, and a machine that declares no share lends all; and
 `agents`, by realm, the command an agent session starts with there, such
 as `{"personal": "pi-claude"}`, of which a realm hears only its own; and
 `leaves_at`, the time it leaves the realm, as a machine lent for a while
@@ -3484,11 +3490,13 @@ it prefers weren't counts none. Two runs placed on one machine at one
 instant are forgotten together, as either ends. Where a machine
 declares the share of its cores it lends to runs while it holds
 sessions (`lends_with_sessions`), the rest of its cores, the share
-rounded down, are read as taken too while a session runs there, where
-a run that names cores is sent first and counted. That only ranks the
-machine: a run that needs cores is never refused for them. A session
-parked there is not counted, so a machine whose sessions are all
-parked is ranked as lending all. The GiB of memory a
+rounded down, are read as taken too while a session runs there, in
+two places: where the machine is ranked for a run that names cores,
+and where such a run sent there is counted, which counts the cores
+it prefers only if they were free of those as well. That only ranks
+the machine: a run that needs cores is never refused for them. A
+session parked there is not counted, so a machine whose sessions
+are all parked is ranked as lending all. The GiB of memory a
 run names are counted against its machine the same way and for as
 long (the `memory` of its `loads`), by the same rule: the most it
 needs, else the most it prefers that its machine was read to have

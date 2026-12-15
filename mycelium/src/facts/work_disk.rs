@@ -6,9 +6,20 @@
 use std::fs::File;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
+use std::time::Duration;
 
 use rustix::fs::{Mode, OFlags, StatVfs};
 use serde::Serialize;
+
+mod in_time;
+
+/// The reads of a work disk that are out
+/// ([`in_time::Reads::within`]).
+static OUT: in_time::Reads<Option<WorkDisk>> = in_time::Reads::none();
+
+/// How long a measure waits for a read of its work disk: a second,
+/// where a disk that answers does so in far less.
+const WITHIN: Duration = Duration::from_secs(1);
 
 /// The disk of the data home a machine's node looks in for a queue's
 /// record another account keeps ([`super::Sources::found_queue`]),
@@ -45,15 +56,57 @@ impl WorkDisk {
     /// mounted above it isn't mounted, none is said, never the disk
     /// beneath. It is opened once, only as a folder, so a pipe laid
     /// at its name holds nobody, and both what numbers its disk and
-    /// that disk's size are read of what was opened.
+    /// that disk's size are read of what was opened. All of it is
+    /// read within a second ([`WITHIN`]) or none is said
+    /// ([`in_time::Reads::within`]), so a disk that doesn't answer
+    /// holds a measure that long once, and no measure after it
+    /// while that read is out.
     pub(super) fn read(home: &Path, record: Option<&Path>) -> Option<Self> {
+        Self::read_by(home, record, folder)
+    }
+
+    /// [`Self::read`], the data home opened by `open` where that is
+    /// another than the system's own way ([`folder`]).
+    pub(super) fn read_by(
+        home: &Path,
+        record: Option<&Path>,
+        open: impl FnOnce(&Path) -> rustix::io::Result<File> + Send + 'static,
+    ) -> Option<Self> {
+        Self::read_within(home, record, open, WITHIN)
+    }
+
+    /// [`Self::read_by`], the read waited for `within` where that is
+    /// another than the measure's own second ([`WITHIN`]).
+    pub(super) fn read_within(
+        home: &Path,
+        record: Option<&Path>,
+        open: impl FnOnce(&Path) -> rustix::io::Result<File> + Send + 'static,
+        within: Duration,
+    ) -> Option<Self> {
+        let (home, shared) = (home.to_owned(), record?.parent()?.parent()?.to_owned());
+        let folder = shared.clone();
+        let read = move || Self::apart(&home, &shared, open);
+        OUT.within("this machine's work disk", &folder, within, read)?
+    }
+
+    /// The disk of `shared`, a data home opened by `open`, where it
+    /// is another than `home`'s.
+    fn apart(
+        home: &Path,
+        shared: &Path,
+        open: impl FnOnce(&Path) -> rustix::io::Result<File>,
+    ) -> Option<Self> {
         let homes = home.metadata().ok()?.dev();
-        let shared = record?.parent()?.parent()?;
-        let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
-        let shared = File::from(rustix::fs::open(shared, flags, Mode::empty()).ok()?);
+        let shared = open(shared).ok()?;
         let apart = shared.metadata().ok()?.dev() != homes;
         Self::whole(apart.then(|| counted(rustix::fs::fstatvfs(&shared)))??)
     }
+}
+
+/// What stands at `name`, opened once and only as a folder.
+fn folder(name: &Path) -> rustix::io::Result<File> {
+    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+    rustix::fs::open(name, flags, Mode::empty()).map(File::from)
 }
 
 /// The size of the disk holding `folder` and how much of it is free to

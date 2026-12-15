@@ -49,3 +49,5 @@ What `../facts.rs` keeps apart from itself for its length:
   with another account, said where it is another than its home's;
   how the size of a disk and what is free of it are read, its home's
   too; and how such a disk another machine's node said is read.
+  The bound its read is held to is in the folder beside it
+  (`work_disk/README.md`).
