@@ -109,7 +109,9 @@ then has nothing to bring forward by.
 The keys are the window's once the cell shows, whoever had them, so no key
 he presses next goes to a cell a program chose. Its line says "asked from
 outside" as it opens and "shown from outside" once it shows, and its
-journal says which process asked.
+journal says which process asked. Where the cell comes as the window
+turns from a session that ended, the line says which ended first and
+"shown from outside" after it.
 
 `state` is `shown` where the window shows the cell as it answers, which it
 may have done already, and `opening` where it has begun to and the join
