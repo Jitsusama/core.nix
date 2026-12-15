@@ -284,14 +284,13 @@ fn lives_once_moved() -> Lives {
 /// `lives`, judging as a link does whose end reached the far end as
 /// a worker: an answer follows its sender there.
 fn following(lives: Lives) -> Lives {
-    lives
+    lives.following(true)
 }
 
 /// Whether `lives` has `body` go for nothing but that its own
 /// sender lives at the far end.
 fn for_its_sender_alone(lives: &Lives, body: &Value, asked: Option<&str>) -> bool {
-    let _ = (lives, body, asked);
-    false
+    lives.for_its_sender_alone(body, |_| asked.map(|from| json!({"from": from})))
 }
 
 /// An answer 7ARV2T gave to a question of 16V6F4, osprey's.
