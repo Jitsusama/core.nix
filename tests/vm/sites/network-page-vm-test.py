@@ -7,8 +7,8 @@ and its feed's WebSocket opened from the page's origin, saying hello and watchin
 reads as its kit does. The feed must reach net's daemon over the socket systemd holds for it, with
 eero's source saying it hasn't written yet before anything is there, the house's devices once eero's
 record is at the path eero's daemon writes and the running daemon's next round has read it, say
-broken once net's socket and daemon are stopped, and live again once the socket is back. The tests
-need no value from Nix.
+broken once net's socket and daemon are stopped, and live again once the socket is back. The home
+page, which reads the same feed, is served beside it. The tests need no value from Nix.
 """
 
 from __future__ import annotations
@@ -97,6 +97,14 @@ def test_the_server_serves_the_network_page(served: BaseMachine) -> None:
     assert '<a class="way-home" href="../">' in page, "the page was served without its way home"
     assert '<nav class="sites-strip"' not in page, "a strip was written over its own way home"
     served.succeed(f"curl -sf {SITES}/network/site.js")
+
+
+def test_the_server_serves_the_home_page(served: BaseMachine) -> None:
+    """The home page and its script are served by name beside it, its way home its own."""
+    page = served.succeed(f"curl -sf {SITES}/home/")
+    assert '<a class="way-home" href="../">' in page, "the home page came without its way home"
+    assert '<nav class="sites-strip"' not in page, "a strip was written over its own way home"
+    served.succeed(f"curl -sf {SITES}/home/site.js")
 
 
 def test_the_feed_says_how_each_source_stands_before_eero_has(served: BaseMachine) -> None:

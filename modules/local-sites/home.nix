@@ -5,7 +5,8 @@
 # http://sites.localhost:8484/<site>/ (a browser sends any .localhost name
 # to the machine itself). The sites are what sessions write, so they're
 # state, never a Nix value; only the server and the home's builder are
-# declared.
+# declared. Long because each live site's mount, row and feed are declared
+# here together, so what the home says of a site is built beside it.
 #
 # The server is local-sites (src/main.rs says how), which serves the
 # documents, the folders a module mounts at their own paths, and a live
@@ -417,6 +418,16 @@ in
         # Everything on its map is a machine, so it wears their hue too.
         tint = "machine";
       };
+      # The house's own devices, each as itself with its controls, read from
+      # the same daemon as the network page (modules/net/home-site).
+      home = sites.localSite {
+        name = "home";
+        src = ../net/home-site;
+        inherit webKit;
+        # The house is where he lives, so it wears the person's rose; gold
+        # keeps its one meaning, and heat and cold are drawn on a dial alone.
+        tint = "person";
+      };
     }
     // lib.optionalAttrs (realm != null) {
       # The realm drawn as a map, live from its node (modules/mycelium/site).
@@ -472,6 +483,17 @@ in
         asks = lib.concatStrings [
           "Open a floor, then this machine, to trace its way out to the internet; "
           "say what you'd want it to show."
+        ];
+      };
+      home = {
+        name = "Your home, now";
+        what = lib.concatStrings [
+          "Each device in the house as itself, a thermostat's dial and a TV's "
+          "screen, with its controls where they stand and the line that changes each."
+        ];
+        asks = lib.concatStrings [
+          "Open the thermostat, then its mode, and say whether each line is the one "
+          "you'd type; nothing on the page changes a device."
         ];
       };
     }
