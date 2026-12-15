@@ -274,7 +274,7 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 		description: `${shape.description} A command still running after ${spoken(HAND_OFF_MS)} moves to the background, and its result arrives later as a message of its own, so the session never stops hearing the person or other sessions for longer than that.`,
 		promptGuidelines: [
 			...(shape.promptGuidelines ?? []),
-			"Let a command's output through: do not pipe it into tail or head to keep it short, since bash already keeps the end and saves the full output to a file, and a pipe hides all progress until the command ends.",
+			"Let a build's or a test run's output through: a trailing pipe into tail or head is dropped from one, since bash already keeps the end and saves the full output to a file. On any other command that may run long, such a pipe hides all progress until it ends.",
 			"Do not sleep in bash to wait for something. Pass background: true for a command expected to run long, or use a tool's own watch, and carry on; the result arrives as its own message. A call sent with background: true may sleep between its checks; never pause by reading /dev/zero or /dev/urandom, or with yes, which keeps a core busy the whole time.",
 			...(sandbox.kind === "none" && sandbox.note ? [sandbox.note] : []),
 			...(sandbox.kind === "none" && sandbox.asked === "strict"
