@@ -1,6 +1,8 @@
 //! Spend-watch's collection, held back from the places once its watch
-//! has stopped. The collection bears no stamp of its pass, since it is
-//! written only when its text differs, so one a stopped watch left
+//! has stopped. The collection bears no stamp of the pass that wrote
+//! it (`logsReadAt` is when its logs were last read whole, which can
+//! be many passes old), since it is written only when its text
+//! differs, so one a stopped watch left
 //! behind read as today for as long as the file lay there. What says
 //! the watch runs is the status it writes beside the collection, whose
 //! heartbeat moves at each write: as a pass begins, as each of its
