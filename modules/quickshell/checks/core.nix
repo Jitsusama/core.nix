@@ -1166,7 +1166,9 @@ in
   # (modules/quickshell/tests/trials-kept.qml, through Quickshell). With
   # reports off, a slow key's line says how many letters were typed and a
   # slow step's keeps its arrow, so neither names the row, and an arrow's
-  # says what its move spent (modules/quickshell/tests/trials-kept-heard.sh).
+  # says what its move spent, and a key or a drawer is said past the bar the
+  # account names and never under it
+  # (modules/quickshell/tests/trials-kept-heard.sh).
   the-launcher-keeps-its-trials-one-by-one =
     # procps gives the case pkill, to end the pipe as a full disk would.
     pkgs.runCommandLocal "the-launcher-keeps-its-trials-one-by-one"
@@ -1183,6 +1185,13 @@ in
           "Options.qml"
           "Trials.qml"
         ]}
+        # The account names the bar a key is said past: 40 ms here, between
+        # the times the cases give their keys, so a line written past any
+        # other bar is read as wrong. Forced, over the stand-in copied above.
+        cp -f ${singleton "Options.qml" ''
+          readonly property bool reports: false
+          readonly property int feltPast: 40
+        ''} Options.qml
         cp ${../tests/trials-kept.qml} shell.qml
         cp ${../../../tests/lib/Expect.js} Expect.js
         ${shellFolderLint}
