@@ -53,6 +53,7 @@ fn other(began: Band, frozen: bool) -> Elsewhere {
         thresholds: BANDS,
         band: began,
         frozen: frozen.then(writer),
+        also: Vec::new(),
     }
 }
 
@@ -386,6 +387,48 @@ fn every_other_disk_is_looked_at_and_the_first_that_asks_for_way_is_said() {
     );
 }
 
+// A writer taken with no record is thawed only once every disk it
+// has a file open on has room. Given way to as the one disk its
+// record names eased, a pass ended for a thaw its step then refused,
+// once for each disk. A disk that can't be measured, or that nothing
+// has measured and so isn't beside the pass, is one its step holds
+// the writer for.
+#[test]
+fn a_pass_gives_way_to_a_thaw_once_each_disk_its_writer_waits_on_has_room() {
+    let found = |also: &[&str], waited: io::Result<Band>| {
+        let named = Elsewhere {
+            also: also.iter().map(PathBuf::from).collect(),
+            ..at("/thawing", true, Band::NearlyFull)
+        };
+        let beside = vec![named, at("/waited", false, Band::NearlyFull)];
+        let read = move |path: &Path| match (path.to_str(), &waited) {
+            (Some("/waited"), Ok(band)) => Ok(space(*band)),
+            (Some("/waited"), Err(_)) => Err(io::Error::other("unread")),
+            _ => Ok(space(Band::Healthy)),
+        };
+        GivingWay::new(Band::Healthy, beside)
+            .measured_by(Box::new(read))
+            .looks()
+    };
+    let thaws = Some(Way::Thaw {
+        path: PathBuf::from("/thawing"),
+        writer: writer(),
+    });
+    assert_eq!(
+        [
+            found(&["/waited"], Ok(Band::NearlyFull)),
+            found(&["/waited"], Err(io::Error::other("unread"))),
+            found(&["/unmeasured"], Ok(Band::Healthy)),
+            found(&["/waited"], Ok(Band::Filling)),
+            found(&[], Ok(Band::NearlyFull)),
+        ],
+        [None, None, None, thaws.clone(), thaws],
+        "a pass gave way to the thaw of a writer that waits on a disk nearly full \
+         still, one that wouldn't measure or one nothing has measured; or gave none \
+         once the disk it waits on had room, or for a writer that waits on no other"
+    );
+}
+
 // What nothing stands in for: the machine's own measure of a folder's
 // filesystem, by bands every disk is short by and bands none is.
 #[test]
@@ -403,6 +446,7 @@ fn the_other_disks_are_measured_as_the_machine_measures_them() {
             },
             band: Band::Healthy,
             frozen: None,
+            also: Vec::new(),
         }]
     };
     assert_eq!(

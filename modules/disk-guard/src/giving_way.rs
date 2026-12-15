@@ -29,6 +29,10 @@ pub struct Elsewhere {
     /// The writer the guard froze for it that stands frozen, which
     /// only a step thaws, before its passes.
     pub frozen: Option<Writer>,
+    /// The other disks that writer waits on too, each by where it's
+    /// mounted: a writer taken with no record is thawed only once
+    /// every disk it has a file open on has room.
+    pub also: Vec<PathBuf>,
 }
 
 /// A frozen writer as a pass that gives way to its thaw names it: by
@@ -43,7 +47,8 @@ pub struct Writer {
 
 /// The filesystems of `watched`, each by where it's mounted, its bands
 /// and the band it last measured in, as a pass beside them gives way to
-/// them: with the first of `frozen` that stands frozen for it.
+/// them: with the first of `frozen` that stands frozen for it, which
+/// waits on no other disk until one is named.
 pub fn beside(
     watched: impl IntoIterator<Item = (PathBuf, Thresholds, Band)>,
     frozen: &[Frozen],
@@ -58,6 +63,7 @@ pub fn beside(
                     name: frozen.name.clone(),
                     unit: frozen.unit.clone(),
                 }),
+            also: Vec::new(),
             path,
             thresholds,
             band,
@@ -305,6 +311,18 @@ impl GivingWay {
         self.held.as_ref().and_then(|held| held())
     }
 
+    /// Whether the disk at `path` has the room a writer is thawed
+    /// for, as it measures now. Not one that can't be measured, nor
+    /// one nothing has measured, which is none of the disks beside
+    /// the pass: its step holds the writer for each.
+    fn roomy(&self, path: &Path) -> bool {
+        let beside = self.elsewhere.iter().find(|other| other.path == path);
+        beside.is_some_and(|other| {
+            let space = (self.measure)(path);
+            space.is_ok_and(|space| other.thresholds.band(&space, other.band) < Band::NearlyFull)
+        })
+    }
+
     /// Why the pass gives way to `other`, as it measures now. One that
     /// can't be measured is given no way: a pass ended for a disk
     /// nobody can read answers nothing.
@@ -323,6 +341,11 @@ impl GivingWay {
             && other.band >= Band::NearlyFull
             && now < Band::NearlyFull;
         let writer = other.frozen.as_ref().filter(|_| thaws)?;
+        // Ended for the one disk its record names, the pass ended for
+        // a thaw its step then refused, once for each disk that eased.
+        if !other.also.iter().all(|path| self.roomy(path)) {
+            return None;
+        }
         Some(Way::Thaw {
             path: other.path.clone(),
             writer: writer.clone(),

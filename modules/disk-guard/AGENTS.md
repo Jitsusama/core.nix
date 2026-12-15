@@ -591,7 +591,9 @@ or launchd, and [`home.nix`][2] the account's.
   gives way to, since a guard's passes run one after another and its
   step does nothing else while one goes: another watched disk grown
   shorter of room than it was as the pass began and than the pass's
-  own; for a pass short of nearly full, a writer frozen for a disk
+  own, one its step couldn't measure among them as last measured,
+  since the pass measures each anew, and only one nothing has
+  measured left out; for a pass short of nearly full, a writer frozen for a disk
   that was nearly full as the pass began and has room again, which a
   step thaws as it begins, before its surveys and passes; and, for a
   pass a writers' hold keeps from starting, a hold begun since. A
@@ -1446,7 +1448,9 @@ or launchd, and [`home.nix`][2] the account's.
   same paths again brought 16 passes freeing nothing in eight minutes.
   What's left is judged by the paths still there, not by the room
   measured, which other writers move, and garbage that pass wasn't
-  offered, as a root's leaving lets go, still goes at once.
+  offered, as a root's leaving lets go, still goes at once. Garbage
+  heard of at a step that couldn't measure the store's disk, where
+  no pass runs, goes once a step measures it.
   It deletes them oldest first,
   in a pass of their own once something has let some go. While the disk is healthy it keeps what
   was built in the last hour, up to 5% of the disk, unless a machine gives
@@ -2573,7 +2577,8 @@ or launchd, and [`home.nix`][2] the account's.
   nearly full: while one is nearly full, critically full or
   measured by nothing it stays frozen and its record moves to the
   fullest of them, said once in the log with what its thaw waits
-  for and how to thaw it by hand, and a disk that never measures
+  for, a measure too where its step read none of that disk, and
+  how to thaw it by hand, and a disk that never measures
   leaves it to that. Only the writer's own files are read, and only
   while the process of its pid may be the writer still: a pid come
   round again to another process, a writer gone and a zombie hold
@@ -2582,9 +2587,13 @@ or launchd, and [`home.nix`][2] the account's.
   all the same. A writer a freeze cut short
   left behind is such a one, its pid kept and not its disk, and one
   taken before the record said so keeps the one disk guessed. A
-  pass may give way once to the thaw of such a writer that is then
-  held on. A writer frozen with a record keeps the one disk it was
-  frozen for. To everything else
+  pass gives way to the thaw of such a writer only once each other
+  watched disk it has a file open on, read as the pass begins,
+  measures under nearly full too; one that won't measure, or that
+  nothing has measured, gives none, as its step would hold the
+  writer for it. The pass's own disk is not among them, since a
+  pass gives way to a thaw only short of nearly full. A writer
+  frozen with a record keeps the one disk it was frozen for. To everything else
   a disk nothing has measured is no
   disk yet, and counts as healthy. A beat whose measure fails
   says the same of it, since through a pass only the beats write the
@@ -2728,7 +2737,8 @@ or launchd, and [`home.nix`][2] the account's.
   one is at work on a disk, that
   disk isn't `exhausted`, and the pass before it gives no notice. While a disk
   is below healthy, or holds more than the config's `budget` (a size or a
-  share used, which takes nothing more), `holders` says what holds the
+  share used, which takes nothing more; one its step couldn't measure
+  is weighed as last measured), `holders` says what holds the
   space: the ten biggest folders the sources name, each straight under a
   root or a cache whole, and each folder in the config's `holders.roots`,
   with whose it is (a quest, a worktree, a cache, containers or other),

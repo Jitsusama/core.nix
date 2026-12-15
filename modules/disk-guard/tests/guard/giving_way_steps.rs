@@ -15,10 +15,11 @@ use disk_guard::units::{Size, Span};
 use disk_guard::writers::Frozen;
 use std::cell::Cell;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 /// A guard's configuration with two commands on `folder`, each due
@@ -389,6 +390,25 @@ fn a_step_thaws_a_writer_whose_disk_has_room_before_any_pass_of_it() {
 /// a disk that fills while a pass on the first is at work: both are
 /// held to the same bands, so no write to a real one shows it.
 fn beside_a_disk_that_fills(home: &Home, beside: &Path) -> (Guard, [PathBuf; 2]) {
+    beside_a_disk(home, beside, |second, taken| {
+        Ok(room(match second {
+            true if taken => 10,
+            true => 50,
+            false => 25,
+        }))
+    })
+}
+
+/// A guard on `home` with the scratch folder `beside` on a second
+/// disk among its sources, and the home's two cold scratch entries.
+/// Each disk's measure is what `reads` says, told whether the disk
+/// is the second and whether the file `out` of either entry is
+/// gone, as a pass on the first at work has it.
+fn beside_a_disk(
+    home: &Home,
+    beside: &Path,
+    reads: impl Fn(bool, bool) -> io::Result<Space> + Send + Sync + 'static,
+) -> (Guard, [PathBuf; 2]) {
     let entries = [home.cold_scratch("one"), home.cold_scratch("two")];
     let mut config = resting(home);
     let scratch = Source::Scratch {
@@ -400,11 +420,7 @@ fn beside_a_disk_that_fills(home: &Home, beside: &Path) -> (Guard, [PathBuf; 2])
     let there = pool(beside).unwrap();
     let outs = entries.clone().map(|entry| entry.join("out"));
     guard.measure_with(Arc::new(move |path| {
-        Ok(room(match pool(path)? == there {
-            true if outs.iter().any(|out| !out.exists()) => 10,
-            true => 50,
-            false => 25,
-        }))
+        reads(pool(path)? == there, outs.iter().any(|out| !out.exists()))
     }));
     (guard, entries)
 }
@@ -509,6 +525,58 @@ fn a_guard_s_pass_gives_way_to_a_second_disk_grown_short_whose_reach_comes_next(
         ),
         (Some("reach"), true, false),
         "the disk a pass gave way to wasn't the next step's first pass: {next}"
+    );
+}
+
+// A step that can't measure a disk holds it as last measured, and a
+// pass elsewhere measures each disk anew as it goes. Left out of what
+// the pass gives way to for the one failed measure, a disk grown short
+// meanwhile waited the pass out: here the second disk, healthy at the
+// first step, answers nothing at the second step's measure and reads
+// nearly full once the first disk's reach has taken an entry. The
+// first falls a little over six hours, so its reach is forecast no
+// worse than filling: one aimed as for a nearly full disk rests none
+// and gives way to no disk as short as that.
+#[test]
+fn a_guard_s_pass_gives_way_to_a_disk_its_step_couldnt_measure() {
+    let (first, second) = two_disks();
+    let (home, beside) = (Home::within(first), second.path().join("scratch"));
+    cold_in(&beside);
+    let fills = Arc::new(AtomicBool::new(false));
+    let filling = Arc::clone(&fills);
+    let (mut guard, entries) = beside_a_disk(&home, &beside, move |second, taken| {
+        match (filling.load(Ordering::Relaxed), second, taken) {
+            (false, false, _) => Ok(room(31)),
+            (false, true, _) => Ok(room(50)),
+            (true, false, _) => Ok(room(29)),
+            (true, true, false) => Err(io::Error::other("unread")),
+            (true, true, true) => Ok(room(10)),
+        }
+    });
+    let start = wall();
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let whole = entries.iter().filter(|entry| entry.exists()).count();
+    fills.store(true, Ordering::Relaxed);
+    guard.step(&after(start, 21_600.0), &CALM).unwrap();
+    let row = last_pass(&home, "reach");
+    let left = entries.iter().filter(|entry| entry.exists()).count();
+    let short = format!("{} grown short of room", mount(&beside).display());
+    let status = home.status();
+    let unmeasured = (status["filesystems"].as_array().into_iter().flatten())
+        .filter(|disk| disk["unmeasured"].is_object())
+        .map(|disk| disk["path"].as_str().unwrap_or_default().to_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        (whole, unmeasured, left, row["gave_way"].as_str()),
+        (
+            2,
+            vec![mount(&beside).display().to_string()],
+            1,
+            Some(short.as_str())
+        ),
+        "the first step took an entry, or the second couldn't measure the second disk \
+         alone; or its pass on the first went on beside the second disk grown short, \
+         which the step held as last measured, or its row didn't name it: {row}"
     );
 }
 

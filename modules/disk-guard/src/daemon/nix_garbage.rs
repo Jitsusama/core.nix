@@ -202,8 +202,8 @@ impl Guard {
         let rested = crate::band::spaces_deletes(watched.band, None, unpaid)
             && self.delete_rest.resting(now)
             && !self.pays_through_rest(watched.band, now);
-        if rested || held_off(self.writers_held, watched.band) {
-            // Looked at again once the rest is over.
+        if rested || held_off(self.writers_held, watched.band) || watched.space.is_none() {
+            // Looked at again once the rest is over, or a step measures it.
             self.collect = true;
             return;
         }

@@ -3,6 +3,7 @@
 
 use super::quest_trees::{held_trees, mark_lived, pinned_trees, spent_trees};
 use super::revived::{GaveUp, judged};
+use super::unrecorded::also_on;
 use super::{Guard, Why, held_off};
 use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
@@ -497,17 +498,31 @@ impl Guard {
 
     /// The watched filesystems but `device`'s, as their last measure left
     /// them and with whether a writer stands frozen for each, for a pass
-    /// there to give way to.
-    pub(super) fn elsewhere(&self, device: u64) -> Vec<Elsewhere> {
+    /// there to give way to. One this step couldn't measure is among
+    /// them as last measured, since the pass measures each anew as it
+    /// goes; only one nothing has measured yet, whose size nobody
+    /// knows, is left out. A writer taken with no record waits on
+    /// every disk it has a file open on, read only where a pass in
+    /// `band` could give way to its thaw: each read opens every file
+    /// the writer has open.
+    pub(super) fn elsewhere(&self, device: u64, band: Band) -> Vec<Elsewhere> {
         let others = self
             .watched
             .iter()
             .filter(|&(&other, _)| other != device)
             .filter_map(|(_, watched)| {
-                let bands = Thresholds::new(&self.config.bands, watched.space?.total);
+                let bands = Thresholds::new(&self.config.bands, watched.known_room()?.total);
                 Some((watched.path.clone(), bands, watched.band))
             });
-        beside(others, &self.memory.frozen)
+        let mut others = beside(others, &self.memory.frozen);
+        let thaws = |other: &&mut Elsewhere| {
+            band < Band::NearlyFull && other.band >= Band::NearlyFull && other.frozen.is_some()
+        };
+        for other in others.iter_mut().filter(thaws) {
+            let by = (other.path.as_path(), device);
+            other.also = also_on(&self.memory.frozen, &self.processes, &self.watched, by);
+        }
+        others
     }
 
     /// What a pass in `band` on `device`, run for `why` from the
@@ -522,7 +537,8 @@ impl Guard {
     pub(super) fn gives_way(&self, now: f64, device: u64, band: Band, why: Why) -> GivingWay {
         let measured = (self.watched.get(&device)).map_or(band, |watched| watched.band);
         let measure = std::sync::Arc::clone(&self.measure);
-        let giving = GivingWay::new(band.max(measured), self.elsewhere(device))
+        let aimed = band.max(measured);
+        let giving = GivingWay::new(aimed, self.elsewhere(device, aimed))
             .measured_by(Box::new(move |path| measure(path)));
         if why == Why::Clear {
             return giving.finishing();

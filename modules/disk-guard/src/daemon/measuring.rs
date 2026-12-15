@@ -1,7 +1,7 @@
 //! Measuring what holds the disks: a thread of its own sizes every
 //! holder, and stands down as a writers' hold begins.
 
-use super::{Guard, held_off};
+use super::{Guard, Watched, held_off};
 use crate::WARNING_LEVEL;
 use crate::band::Band;
 use crate::disk_reads::{Walk, Walked};
@@ -225,6 +225,7 @@ impl Guard {
 
     /// Whether a disk is below healthy or holds more than its budget:
     /// only one so pressed is owed a measure of what holds the disks.
+    /// One this step couldn't measure is judged by its last measure.
     fn pressed(&self) -> bool {
         if let Some(pressed) = &self.remeasure.pressed {
             return pressed();
@@ -233,11 +234,24 @@ impl Guard {
         self.watched.values().any(|watched| {
             watched.band != Band::Healthy
                 || budget
-                    .zip(watched.space.as_ref())
+                    .zip(watched.known_room())
                     .is_some_and(|(budget, space)| {
                         space.total.saturating_sub(space.free) > budget.of(space.total)
                     })
         })
+    }
+
+    /// The bytes each watched disk holds, which a measure of what
+    /// holds the disks is spaced by: as last measured where this step
+    /// couldn't. Left out, the disk read as emptied since the last
+    /// measure and as filled again at the next, each a move that
+    /// makes a walk of every holder due.
+    fn used(&self) -> std::collections::BTreeMap<u64, u64> {
+        let held = |(disk, watched): (&u64, &Watched)| {
+            let space = watched.known_room()?;
+            Some((*disk, space.total.saturating_sub(space.free)))
+        };
+        self.watched.iter().filter_map(held).collect()
     }
 
     /// Starts measuring what holds the disks, where a measure is owed
@@ -306,14 +320,7 @@ impl Guard {
         if self.memory.holders_owed.since.is_none() {
             return;
         }
-        let used = self
-            .watched
-            .iter()
-            .filter_map(|(disk, watched)| {
-                let space = watched.space.as_ref()?;
-                Some((*disk, space.total.saturating_sub(space.free)))
-            })
-            .collect();
+        let used = self.used();
         let sources: std::collections::BTreeSet<String> =
             self.config.sources.keys().cloned().collect();
         let last = self.memory.holders_measured.as_ref();
@@ -582,10 +589,46 @@ impl Guard {
 mod tests {
     use super::Handed;
     use crate::anchor::{Counted, Dir};
+    use crate::band::{Band, Space};
+    use crate::daemon::tests::{watched_at, watching};
     use crate::holders::{Clears, Kind, Owner, Place, RESTS};
     use std::ffi::OsStr;
     use std::sync::atomic::AtomicBool;
     use std::sync::{Arc, Mutex};
+
+    // A step that can't measure a disk holds it as last measured, and
+    // so do the two things that weigh the disks for a measure of what
+    // holds them. Judged by the step's own room alone, a disk over
+    // its budget was owed no measure for the one failed read, and
+    // read as emptied to the spacing of the next. One nothing has
+    // measured yet has no room to weigh.
+    #[test]
+    fn a_disk_a_step_couldnt_measure_is_weighed_for_a_holders_measure_as_last_measured() {
+        let home = tempfile::tempdir().unwrap();
+        let mut guard = watching(home.path());
+        guard.config.budget = Some(crate::units::Size::Percent(50.0));
+        let room = Space {
+            total: 1000,
+            free: 300,
+            btrfs: None,
+        };
+        let mut weighed = |left: Option<Space>| {
+            let mut disk = watched_at("/one", Band::Healthy, None);
+            disk.left = left.map(|room| (room, Band::Healthy));
+            guard.watched = std::collections::BTreeMap::from([(7, disk)]);
+            (
+                guard.pressed(),
+                guard.used().into_iter().collect::<Vec<_>>(),
+            )
+        };
+        assert_eq!(
+            (weighed(Some(room)), weighed(None)),
+            ((true, vec![(7, 700)]), (false, Vec::new())),
+            "a disk its step couldn't measure, last left holding 700 of its 1000 over a \
+             budget of half, wasn't owed a measure of what holds the disks, or wasn't \
+             counted as holding what it last did; or one nothing has measured was"
+        );
+    }
 
     // Where the measure's thread keeps what it found: a place a fault
     // left short by a folder is said among the holders at what its walk
