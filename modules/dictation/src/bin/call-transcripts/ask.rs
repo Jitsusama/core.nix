@@ -92,13 +92,7 @@ const SPARE: u64 = freed::STEP;
 /// when it doesn't load, a prompt isn't JSON or the model fails to
 /// answer.
 pub fn serve(dir: &Path) -> Result<(), Failure> {
-    let mut model = load(dir).map_err(|unloaded| match unloaded {
-        Unloaded::Short(why) => Failure::new(SHORT_OF_MEMORY, why),
-        Unloaded::Spent(why) => Failure::new(ASKS_SPENT, why),
-        Unloaded::Failed(why) => {
-            Failure::new(Exit::Failed, format!("the summarizer didn't load: {why}"))
-        }
-    })?;
+    let mut model = load(dir).map_err(ends_as)?;
     let mut out = std::io::stdout().lock();
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
@@ -132,6 +126,19 @@ pub fn serve(dir: &Path) -> Result<(), Failure> {
         }
     }
     Ok(())
+}
+
+/// What a model `unloaded` ends this with: the two waits for memory
+/// each by a code of its own, which is all the daemon tells them by, and
+/// anything else as failed.
+fn ends_as(unloaded: Unloaded) -> Failure {
+    match unloaded {
+        Unloaded::Short(why) => Failure::new(SHORT_OF_MEMORY, why),
+        Unloaded::Spent(why) => Failure::new(ASKS_SPENT, why),
+        Unloaded::Failed(why) => {
+            Failure::new(Exit::Failed, format!("the summarizer didn't load: {why}"))
+        }
+    }
 }
 
 /// Why the model wasn't loaded.
@@ -268,7 +275,8 @@ fn within_reach(size: u64, free: u64, memory: &mut dyn Memory) -> Result<(), Unl
     match freed::within_reach(memory) {
         Ok(idle) if free.saturating_add(idle) < size => Err(Unloaded::Short(format!(
             "the summarizer waits for {} MiB free to load its model into, and {} MiB is, \
-             with {} MiB of idle cache above the floors to ask for",
+             the {} MiB of idle cache above the floors too little to make it, so none \
+             is asked for",
             mib(size),
             mib(free),
             mib(idle)
@@ -499,7 +507,8 @@ mod tests {
             loaded,
             Err(Unloaded::Short(
                 "the summarizer waits for 16384 MiB free to load its model into, and 10240 \
-                 MiB is, with 5120 MiB of idle cache above the floors to ask for"
+                 MiB is, the 5120 MiB of idle cache above the floors too little to make \
+                 it, so none is asked for"
                     .to_owned()
             )),
             "a model of 16 GiB loaded with 10 GiB free and 5 GiB of idle cache to ask for, \
@@ -545,6 +554,45 @@ mod tests {
         );
         assert_eq!(memory.free, 16 * GIB);
         assert_eq!(did.last(), Some(&"reclaimed"));
+    }
+
+    #[test]
+    fn a_model_whose_size_is_free_is_still_asked_its_step_to_spare() {
+        let mut memory = Stood::with(16 * GIB, 4 * GIB);
+        let (loaded, _) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(loaded, Ok("the model"));
+        assert_eq!(
+            memory.asked,
+            [freed::STEP],
+            "a model whose own size was free loaded with no ask for the step to spare, \
+             so its load ends at the kernel's floor"
+        );
+    }
+
+    #[test]
+    fn each_wait_for_memory_ends_with_a_code_of_its_own_and_a_failure_with_neither() {
+        let exit = |unloaded| ends_as(unloaded).exit;
+        assert_eq!(
+            exit(Unloaded::Short("short".to_owned())),
+            SHORT_OF_MEMORY,
+            "a wait that asked for nothing isn't told to the daemon as one"
+        );
+        assert_eq!(
+            exit(Unloaded::Spent("spent".to_owned())),
+            ASKS_SPENT,
+            "a round of asks that fell short isn't told to the daemon, which would ask \
+             again in minutes"
+        );
+        assert_ne!(
+            SHORT_OF_MEMORY, ASKS_SPENT,
+            "the daemon can't tell a spent round of asks from a wait that asked for none"
+        );
+        let failed = exit(Unloaded::Failed("failed".to_owned()));
+        assert!(
+            failed != SHORT_OF_MEMORY && failed != ASKS_SPENT,
+            "a model that failed to load ends as a wait for memory, never counted: \
+             {failed:?}"
+        );
     }
 
     #[test]

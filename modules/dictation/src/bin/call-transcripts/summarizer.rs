@@ -15,6 +15,9 @@
 //! A wait that asked for nothing is looked at again in minutes; one
 //! that spent a round of asks and was still short has cost what runs
 //! in the background its cache, so the next round comes much later.
+//! Neither is counted against the call, since memory comes free by
+//! itself, so a call's first such wait is said in a notice that opens
+//! its transcript, withdrawn once the summary is made or given up on.
 //! A model that fails, as when the GPU runs out, is tried again a few
 //! times. A summary stopped or failed writes nothing, since a summary
 //! of part of a call reads as the whole.
@@ -91,12 +94,66 @@ enum Stop {
 enum Tried {
     Summed(String),
     Stopped(Stop),
-    /// The model's process found too little memory free, and asked for
-    /// none.
-    Short,
-    /// The model's process had cache asked for, and was short still.
-    Spent,
+    /// The model's process found too little memory to load into.
+    Short(Short),
     Failed(String),
+}
+
+/// How the model's process came to be short of memory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Short {
+    /// It found too little free, and asked for none.
+    Unasked,
+    /// It had cache asked for, and was short still.
+    Spent,
+}
+
+impl Short {
+    /// How long the summary waits before its next try.
+    const fn waits(self) -> Duration {
+        match self {
+            Self::Unasked => AFTER_FAILING,
+            Self::Spent => AFTER_ASKING,
+        }
+    }
+
+    /// What the journal says the wait follows.
+    const fn said(self) -> &'static str {
+        match self {
+            Self::Unasked => "no cache asked for",
+            Self::Spent => "a round of asks for cache having left it short",
+        }
+    }
+}
+
+/// The notice that a call's summary waits for memory, raised at its
+/// first such wait and withdrawn once the call is summed up or given up
+/// on, so it never stays saying so.
+#[derive(Default)]
+struct Waiting(Option<notices::Shown>);
+
+impl Waiting {
+    /// Says the wait, unless it's said already.
+    fn say(&mut self, record: &Record) {
+        if self.0.is_some() {
+            return;
+        }
+        let transcript = record.transcript.clone();
+        let notice = notices::waits_for_memory(&record.title);
+        self.0 = Some(notices::show(&notice, move |chosen| {
+            if let ("transcript" | "default", Some(file)) = (chosen, &transcript) {
+                notices::open(file);
+            }
+        }));
+    }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        if let Some(shown) = &self.0 {
+            shown.withdraw();
+        }
+    }
 }
 
 /// What came of a try whose summary `summed` so and whose model's
@@ -107,8 +164,8 @@ fn tried(summed: Result<String, String>, code: Option<i32>) -> Tried {
     let ended_with = |exit: terminal_kit::Exit| code == Some(i32::from(exit.code()));
     match summed {
         Ok(written) => Tried::Summed(written),
-        Err(_) if ended_with(SHORT_OF_MEMORY) => Tried::Short,
-        Err(_) if ended_with(ASKS_SPENT) => Tried::Spent,
+        Err(_) if ended_with(SHORT_OF_MEMORY) => Tried::Short(Short::Unasked),
+        Err(_) if ended_with(ASKS_SPENT) => Tried::Short(Short::Spent),
         Err(why) => Tried::Failed(why),
     }
 }
@@ -187,6 +244,7 @@ fn sum_up(
 ) {
     let mut failures = 0;
     let mut not_before = Instant::now();
+    let mut waiting = Waiting::default();
     loop {
         // Waiting, on a call, the charger or a time, takes the keys that
         // come meanwhile, so none is lost.
@@ -216,8 +274,15 @@ fn sum_up(
                     not_before = Instant::now() + AFTER_SLEEP;
                 }
             }
-            Tried::Short => not_before = Instant::now() + AFTER_FAILING,
-            Tried::Spent => not_before = Instant::now() + AFTER_ASKING,
+            Tried::Short(short) => {
+                eprintln!(
+                    "call-transcripts: summing up waits {} min for memory, {}",
+                    short.waits().as_secs() / 60,
+                    short.said()
+                );
+                waiting.say(&record);
+                not_before = Instant::now() + short.waits();
+            }
             Tried::Failed(why) => {
                 failures += 1;
                 eprintln!("call-transcripts: summing up failed ({failures}): {why}");
@@ -776,13 +841,16 @@ mod tests {
         assert!(
             matches!(
                 tried(Err(ended.clone()), with(SHORT_OF_MEMORY)),
-                Tried::Short
+                Tried::Short(Short::Unasked)
             ),
             "a model that waits for memory, having asked for none, was a failure or \
              waited as a round of asks does"
         );
         assert!(
-            matches!(tried(Err(ended.clone()), with(ASKS_SPENT)), Tried::Spent),
+            matches!(
+                tried(Err(ended.clone()), with(ASKS_SPENT)),
+                Tried::Short(Short::Spent)
+            ),
             "a round of asks that left the room short is asked again in five minutes, \
              or counted as a failure"
         );
@@ -803,6 +871,26 @@ mod tests {
                 Tried::Summed(_)
             ),
             "a summary made was lost to how its model's process then ended"
+        );
+    }
+
+    #[test]
+    fn a_round_of_asks_that_fell_short_waits_six_times_as_long_as_a_look_that_asked_none() {
+        assert_eq!(
+            Short::Unasked.waits(),
+            Duration::from_mins(5),
+            "a look that asked for nothing costs nothing, so it's looked at again soon"
+        );
+        assert_eq!(
+            Short::Spent.waits(),
+            Duration::from_mins(30),
+            "a round of asks takes the background's cache, and one every five minutes \
+             would evict some 95 GiB an hour for nothing"
+        );
+        assert_ne!(
+            Short::Unasked.said(),
+            Short::Spent.said(),
+            "the journal doesn't say which wait a try earned"
         );
     }
 
