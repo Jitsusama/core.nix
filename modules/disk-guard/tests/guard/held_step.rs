@@ -312,20 +312,14 @@ fn followed_out(
     );
 }
 
-// A look above a disk first watched that fails, said out before
-// it did, is said as failed and of the directory asked, and ends
-// the walk: said as answered, a mount that came back with an
-// error read as one that had answered, and said of the folder,
-// as a folder that had just been looked up.
-#[test]
-fn a_look_above_a_disk_first_watched_that_fails_is_said_as_failed() {
-    let name = "held_step::a_look_above_a_disk_first_watched_that_fails_is_said_as_failed";
-    let (home, start) = (Home::new(), wall());
-    let (mut guard, _) = watching(&home);
-    let above = fs::canonicalize(&home.root).unwrap();
+/// Has the first lookup of `failing` that `guard` makes stay out
+/// for two beats of the heartbeat's thread and then fail as stale,
+/// every other answered as the machine does, and answers where
+/// each path looked up is noted.
+fn failing_after_two_beats(guard: &mut Guard, failing: &Path) -> Arc<Mutex<Vec<PathBuf>>> {
     let beats: Arc<Mutex<Option<Beat>>> = Arc::default();
     let asked: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
-    let (out, looks, failing) = (Arc::clone(&beats), Arc::clone(&asked), above.clone());
+    let (out, looks, failing) = (Arc::clone(&beats), Arc::clone(&asked), failing.to_owned());
     guard.lookup_with(Arc::new(move |path| {
         looks.lock().unwrap().push(path.to_owned());
         if path != failing {
@@ -339,60 +333,186 @@ fn a_look_above_a_disk_first_watched_that_fails_is_said_as_failed() {
         Err(std::io::Error::other("stale"))
     }));
     *beats.lock().unwrap() = Some(guard.beats());
-    guard.step(&after(start, 0.0), &CALM).unwrap();
-    let status = home.status();
-    let named = status["filesystems"][0]["path"].as_str().map(PathBuf::from);
-    let asked = asked.lock().unwrap().clone();
-    let past = above
-        .parent()
-        .is_some_and(|past| asked.iter().any(|look| look == past));
-    assert_eq!(
-        (named, past, asked.contains(&above)),
-        (Some(above.join("scratch")), false, true),
-        "a disk whose first directory above failed its lookup wasn't named by its \
-         folder, or the walk asked on past the failure, or never asked it: {asked:?}"
-    );
-    if std::env::var(SAYING).is_ok_and(|asked| asked == name) {
-        return;
-    }
-    let said = crate::said_in(name, SAYING, name);
-    let opens = format!("{}disk-guard: ", disk_guard::WARNING_LEVEL);
-    let short = |line: &str| {
-        let named = " names its disk, whose mount may lie above it: ";
-        let (disk, failed) = line.strip_prefix(&opens)?.split_once(named)?;
-        let above = failed.strip_suffix(" couldn't be looked up: stale")?;
-        Some(disk == format!("{above}/scratch"))
-    };
-    assert_eq!(
-        said.lines().filter_map(short).collect::<Vec<_>>(),
-        [true],
-        "a disk named below its mount, the look above its folder having failed, \
-         wasn't said once as named by its folder, with the directory that failed \
-         and why: {said}"
+    asked
+}
+
+/// Whether the lines a guard `said` of the lookup of `asked`, out
+/// for two beats and then failed, are two and no more: a warning
+/// that it hasn't answered and one that it failed as stale, each
+/// opening with that very name.
+fn said_out_and_failed(said: &str, asked: &Path) -> bool {
+    let opens = format!(
+        "{}disk-guard: {} ",
+        disk_guard::WARNING_LEVEL,
+        asked.display()
     );
     let said: Vec<_> = said
         .lines()
         .filter(|line| line.contains(" lookup "))
         .collect();
-    let of = |line: &str, says: &str| {
-        let (path, _) = line.strip_prefix(&opens)?.split_once(says)?;
-        Some(path.to_owned())
-    };
-    let out = said
-        .first()
-        .and_then(|line| of(line, " hasn't answered a lookup for "));
-    let failed = said
-        .get(1)
-        .and_then(|line| of(line, " failed its lookup after "));
+    said.len() == 2
+        && said[0].starts_with(&format!("{opens}hasn't answered a lookup for "))
+        && said[1].starts_with(&format!("{opens}failed its lookup after "))
+        && said[1].ends_with(": stale")
+}
+
+/// `text` with each made-up home under `base` named «HOME»: a case
+/// run again in a child makes homes of other names, so what it says
+/// of one is compared by what follows the home's own name.
+fn homes_named(text: &str, base: &Path) -> String {
+    let opens = format!("{}/.tmp", base.display());
+    let (mut named, mut rest) = (String::new(), text);
+    while let Some(at) = rest.find(&opens) {
+        named.push_str(&rest[..at]);
+        named.push_str("HOME");
+        rest =
+            rest[at + opens.len()..].trim_start_matches(|made: char| made.is_ascii_alphanumeric());
+    }
+    named + rest
+}
+
+// A look above a disk first watched that fails, said out before
+// it did, is said as failed and of the directory asked, and ends
+// the walk: said as answered, a mount that came back with an
+// error read as one that had answered, and said of the folder,
+// as a folder that had just been looked up. The disk is named by
+// the last directory that answered, and said so by that name and
+// the one that failed: named by the folder in the line, it
+// pointed at a place the status doesn't show.
+#[test]
+fn a_look_above_a_disk_first_watched_that_fails_is_said_as_failed() {
+    let name = "held_step::a_look_above_a_disk_first_watched_that_fails_is_said_as_failed";
+    let (home, start) = (Home::new(), wall());
+    let (mut guard, _) = watching(&home);
+    let above = fs::canonicalize(&home.root).unwrap();
+    let failing = above.parent().unwrap().to_owned();
+    let asked = failing_after_two_beats(&mut guard, &failing);
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let status = home.status();
+    let named = status["filesystems"][0]["path"].as_str().map(PathBuf::from);
+    let asked = asked.lock().unwrap().clone();
+    let past = failing
+        .parent()
+        .is_some_and(|past| asked.iter().any(|look| look == past));
+    assert_eq!(
+        (named, past, asked.contains(&failing)),
+        (Some(above.clone()), false, true),
+        "a disk whose second directory above failed its lookup wasn't named by the \
+         first, or the walk asked on past the failure, or never asked it: {asked:?}"
+    );
+    if std::env::var(SAYING).is_ok_and(|asked| asked == name) {
+        return;
+    }
+    let said = crate::said_in(name, SAYING, name);
+    let homed = homes_named(&said, &failing);
+    let below: Vec<_> = homed
+        .lines()
+        .filter(|line| line.contains(" names its disk, "))
+        .collect();
+    let line = format!(
+        "{}disk-guard: HOME names its disk, whose mount may lie above it: {} couldn't be \
+         looked up: stale",
+        disk_guard::WARNING_LEVEL,
+        failing.display()
+    );
+    assert_eq!(
+        below,
+        [line.as_str()],
+        "a disk named below its mount, a look above its folder having failed, \
+         wasn't said once as named by the last directory that answered, with the \
+         directory that failed and why: {said}"
+    );
     assert!(
-        said.len() == 2
-            && out.is_some()
-            && out == failed
-            && out.is_some_and(|path| Path::new(&path).parent() == above.parent())
-            && said[1].ends_with(": stale"),
+        said_out_and_failed(&said, &failing),
         "a directory above a disk first watched, found out by two heartbeats and \
          then failing, wasn't warned of once as out and once as having failed its \
-         lookup, with why, each naming the directory above the folder: {said:?}"
+         lookup, with why, each naming that directory: {said}"
+    );
+}
+
+// The image a disk first watched lives in, and the place its
+// folder's links lead to, are each looked up by their own names
+// through the step's one door: one that doesn't answer is said
+// out by its own name, and one that fails is said as failed, and
+// then for what it leaves: an image that backs nothing the guard
+// counts, and a disk named by its folder. Asked as the folder, a
+// folder that had answered was said out; and unsaid, the disk's
+// passes freed a disk the guard never weighed, or a disk began
+// under a name below its mount, with nothing to tell why.
+#[test]
+fn an_image_and_where_links_lead_are_said_by_name_and_for_what_failing_leaves() {
+    let name = "held_step::\
+                an_image_and_where_links_lead_are_said_by_name_and_for_what_failing_leaves";
+    let (imaged, linked, start) = (Home::new(), Home::new(), wall());
+    let image = imaged.root.join("builds.img");
+    let (mut guard, _) = watching(&imaged);
+    let file = image.clone();
+    guard.image_with(Arc::new(move |_| Some(file.clone())));
+    let asked = failing_after_two_beats(&mut guard, &image);
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let image_asked = asked
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|look| **look == image)
+        .count();
+    let (scratch, led) = (linked.root.join("scratch"), linked.root.join("led"));
+    fs::create_dir_all(&led).unwrap();
+    std::os::unix::fs::symlink(&led, &scratch).unwrap();
+    let (mut guard, _) = watching(&linked);
+    let asked = failing_after_two_beats(&mut guard, &led);
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let status = linked.status();
+    let named = status["filesystems"][0]["path"].as_str().map(PathBuf::from);
+    let asked = asked.lock().unwrap().clone();
+    let above = led
+        .ancestors()
+        .skip(1)
+        .any(|above| asked.iter().any(|look| look == above));
+    assert_eq!(
+        (image_asked, named, asked.contains(&led), above),
+        (1, Some(scratch.clone()), true, false),
+        "a disk's image wasn't looked up once by its own name; or a disk whose \
+         folder's links lead to a place that failed its lookup wasn't named by its \
+         folder, or that place wasn't asked, or a directory above it was: {asked:?}"
+    );
+    if std::env::var(SAYING).is_ok_and(|asked| asked == name) {
+        return;
+    }
+    let said = homes_named(
+        &crate::said_in(name, SAYING, name),
+        linked.root.parent().unwrap(),
+    );
+    let warns = disk_guard::WARNING_LEVEL;
+    let left = [
+        format!(
+            "{warns}disk-guard: the image \"HOME/builds.img\" that the disk of HOME/scratch \
+             lives in couldn't be looked up, so for as long as that disk is watched what \
+             it frees is counted for it alone: stale"
+        ),
+        format!(
+            "{warns}disk-guard: HOME/scratch names its disk, whose mount may lie above it: \
+             HOME/led couldn't be looked up: stale"
+        ),
+    ];
+    let (image, led) = (Path::new("HOME/builds.img"), Path::new("HOME/led"));
+    let of = |path: &Path| {
+        let path = path.display().to_string();
+        let lines: Vec<_> = said.lines().filter(|line| line.contains(&path)).collect();
+        lines.join("\n")
+    };
+    assert_eq!(
+        left.each_ref()
+            .map(|line| said.lines().filter(|said| said == line).count()),
+        [1, 1],
+        "an image that couldn't be looked up, or a place a folder's links lead to \
+         that couldn't, wasn't said once for what it leaves: {said}"
+    );
+    assert!(
+        said_out_and_failed(&of(image), image) && said_out_and_failed(&of(led), led),
+        "an image, or a place a folder's links lead to, found out by two heartbeats \
+         and then failing, wasn't warned of once as out and once as having failed \
+         its lookup, each by its own name: {said}"
     );
 }
 

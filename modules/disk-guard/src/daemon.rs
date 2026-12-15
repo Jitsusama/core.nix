@@ -254,6 +254,8 @@ pub struct Guard {
     /// step holds as out: its watch's, those beside it, and each
     /// file a writer it walks has open.
     lookup: crate::pool::Lookup,
+    /// What finds the file a disk first watched lives in.
+    image: crate::pool::Image,
     last: Option<LastPass>,
     /// The pass whose failing still stands: kept through passes elsewhere
     /// or ones that free nothing, until a pass on its disk frees some or

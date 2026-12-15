@@ -12,6 +12,11 @@ use std::path::Path;
 /// (`pool`), or what a case hands a guard in its place.
 pub type Lookup = std::sync::Arc<dyn Fn(&Path) -> io::Result<u64> + Send + Sync>;
 
+/// What finds the file the filesystem a folder is on lives in: the
+/// machine's own reading (`image_of`), or what a case hands a guard
+/// in its place, since no case mounts a disk in a file.
+pub type Image = std::sync::Arc<dyn Fn(&Path) -> Option<std::path::PathBuf> + Send + Sync>;
+
 /// On Linux a Btrfs pool counts once, whatever subvolumes it holds.
 #[cfg(target_os = "linux")]
 pub fn pool(path: &Path) -> io::Result<u64> {

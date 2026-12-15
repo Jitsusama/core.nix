@@ -1,6 +1,8 @@
 //! Which disks the guard watches: every one a source's folder, or the
 //! store, lies on, and each for as long as that folder is there.
 
+mod first;
+
 use super::outage::{Told, lasted};
 use super::status::{Asking, held_as_out};
 use super::{Guard, Watched};
@@ -116,44 +118,6 @@ impl Watched {
     }
 }
 
-/// The pool the image `file` lies on, which a disk of the pool
-/// `device` that lives in it frees as it frees its own, as `lookup`
-/// says it of the file: none where that is the disk's own pool. An
-/// image that can't be looked up backs nothing the guard counts,
-/// and the line to say of it is the error: unsaid, the disk's
-/// passes freed a disk the guard never weighed, with nothing to
-/// tell why.
-fn backed_by(
-    file: &Path,
-    device: u64,
-    lookup: impl Fn(&Path) -> io::Result<u64>,
-) -> Result<Option<u64>, String> {
-    let backing = lookup(file).map_err(|error| {
-        format!(
-            "{WARNING_LEVEL}disk-guard: the image {} couldn't be looked up, so what \
-             the disk in it frees is counted for that disk alone: {error}",
-            crate::quoted(file)
-        )
-    })?;
-    Ok((backing != device).then_some(backing))
-}
-
-/// Where the filesystem holding the folder `real`, the pool
-/// `device`, is mounted: the highest directory above it still on
-/// that pool as `lookup` says each, which is how a person knows the
-/// disk, so a Btrfs pool is named by its topmost mount rather than
-/// by whichever subvolume a source lies in. `real` names the folder
-/// with every link in its path followed.
-fn mounted(real: &Path, device: u64, lookup: impl Fn(&Path) -> io::Result<u64>) -> PathBuf {
-    let mut top = real.to_owned();
-    while let Some(above) = top.parent()
-        && lookup(above).is_ok_and(|above| above == device)
-    {
-        top = above.to_owned();
-    }
-    top
-}
-
 impl Guard {
     /// The pool `path` lies on, as the step's thread looks it up
     /// at each look the guide lists as held beside a folder's
@@ -176,52 +140,25 @@ impl Guard {
     /// folder its links lead to, and each directory above that.
     /// Held as one asking of the folder, one that didn't answer
     /// was said as a folder that had, and one that then failed
-    /// as having answered.
-    ///
-    /// The folder is its own disk's name where its links can't
-    /// be followed, where they lead to a name no line may say
-    /// (`crate::sayable`), and where what they lead to isn't found on
-    /// the disk: links followed twice may lead to two places,
-    /// and a walk up from the second names the disk by a
-    /// directory of another. A look above that fails ends the
-    /// walk below the mount, which is said, since that name
-    /// stays for as long as the disk is watched.
+    /// as having answered. What names the disk, and what is said
+    /// of a name that may lie below its mount or of an image
+    /// that can't be looked up, is `first`'s to work out.
     fn first_watched(&self, path: &Path, device: u64) -> (PathBuf, Option<u64>) {
         let mut image = None;
         let real = held_as_out(&self.beaten, (path, Asking::Place), || {
-            image = crate::pool::image_of(path);
+            image = (self.image)(path);
             fs::canonicalize(path)
         });
         let backing = image.and_then(|file| {
-            let backing = backed_by(&file, device, |file| self.lies(file));
+            let backing = first::backed_by((path, &file), device, |file| self.lies(file));
             backing.unwrap_or_else(|unread| {
                 say!("{unread}");
                 None
             })
         });
-        let found = |real: &PathBuf| {
-            crate::sayable(real) && (real == path || self.lies(real).is_ok_and(|on| on == device))
-        };
-        let Some(real) = real.ok().filter(found) else {
-            return (path.to_owned(), backing);
-        };
-        let failed = std::cell::Cell::new(None);
-        let at = mounted(&real, device, |above| {
-            let looked = self.lies(above);
-            if let Err(error) = &looked {
-                failed.set(Some(format!(
-                    "{} couldn't be looked up: {error}",
-                    above.display()
-                )));
-            }
-            looked
-        });
-        if let Some(failed) = failed.take() {
-            let named = at.display();
-            say!(
-                "{WARNING_LEVEL}disk-guard: {named} names its disk, whose mount may lie above \
-                 it: {failed}"
-            );
+        let (at, below) = first::named(path, real, device, |asked| self.lies(asked));
+        if let Some(below) = below {
+            say!("{below}");
         }
         (at, backing)
     }
@@ -336,11 +273,11 @@ impl Guard {
 
 #[cfg(test)]
 mod tests {
-    use super::{backed_by, lies_on, mounted, still_at};
+    use super::{lies_on, still_at};
     use crate::band::{Band, Space};
     use crate::clock::Tick;
     use crate::config::{Dedupe, Garbage, System};
-    use crate::daemon::tests::{looks_of, watched_at};
+    use crate::daemon::tests::{looks_answered, looks_of, watched_at};
     use crate::daemon::unmeasured::Missing;
     use crate::pool::pool;
     use crate::socket::Reply;
@@ -349,7 +286,7 @@ mod tests {
     use std::io;
     use std::os::unix::fs::symlink;
     use std::path::{Path, PathBuf};
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
 
     // Which lookups say a folder is gone and which that it couldn't be
     // looked up is the whole of what keeps a disk watched: gone, it
@@ -388,78 +325,6 @@ mod tests {
             [true, false, true],
             "a disk isn't held where it answers still, is held where another does, or \
              isn't where nothing answers"
-        );
-    }
-
-    // A disk is named by the topmost directory above its folder
-    // still on it, each asked once and in turn: the walk ends
-    // below the first on another disk, below the first that
-    // can't be looked up, and at the root, past which nothing is
-    // asked. Run on past another disk's directory, a pool was
-    // named by a mount of another's.
-    #[test]
-    fn a_disk_is_named_by_the_topmost_directory_above_its_folder_still_on_it() {
-        let real = Path::new("/mnt/pool/home/cache");
-        let walk = |answers: &dyn Fn(&Path) -> io::Result<u64>| {
-            let asked = std::cell::RefCell::new(Vec::new());
-            let top = mounted(real, 7, |above| {
-                asked.borrow_mut().push(above.to_owned());
-                answers(above)
-            });
-            (top, asked.into_inner())
-        };
-        let other = walk(&|above| Ok(if above == Path::new("/mnt") { 8 } else { 7 }));
-        let failed = walk(&|above| match above.to_str() {
-            Some("/mnt/pool") => Err(io::Error::other("stale")),
-            _ => Ok(7),
-        });
-        let paths = |paths: &[&str]| paths.iter().map(PathBuf::from).collect::<Vec<_>>();
-        let above = paths(&["/mnt/pool/home", "/mnt/pool", "/mnt", "/"]);
-        assert_eq!(
-            [other, failed, walk(&|_| Ok(7))],
-            [
-                (PathBuf::from("/mnt/pool"), above[..3].to_vec()),
-                (PathBuf::from("/mnt/pool/home"), above[..2].to_vec()),
-                (PathBuf::from("/"), above.clone()),
-            ],
-            "a disk wasn't named by the directory below the first above its folder \
-             that lies on another disk, or that can't be looked up, or by the root \
-             where every directory above is on it; or a directory was asked twice, \
-             out of turn, or past where the walk ends"
-        );
-    }
-
-    // A disk that lives in an image frees the disk its image
-    // lies on, which is asked of the image and no other path. One
-    // on the disk's own pool backs nothing, and one that can't be
-    // looked up backs nothing that is counted, with a line that
-    // names it and says why: swallowed, the guard freed a disk it
-    // never weighed and nothing told of it.
-    #[test]
-    fn a_disks_image_backs_it_by_the_pool_the_image_itself_lies_on() {
-        let image = Path::new("/var/lib/builds\n.img");
-        let asked = std::cell::RefCell::new(Vec::new());
-        let backs = |answer: io::Result<u64>| {
-            let answer = std::cell::Cell::new(Some(answer));
-            backed_by(image, 7, |file| {
-                asked.borrow_mut().push(file.to_owned());
-                answer.take().unwrap()
-            })
-        };
-        let unread = backs(Err(io::Error::other("stale"))).unwrap_err();
-        assert_eq!(
-            (backs(Ok(8)), backs(Ok(7)), asked.into_inner()),
-            (Ok(Some(8)), Ok(None), vec![image.to_owned(); 3]),
-            "an image on another pool didn't back its disk by that pool, or one on \
-             the disk's own did; or another path than the image was asked"
-        );
-        let warns = crate::WARNING_LEVEL;
-        assert!(
-            unread.starts_with(&format!(
-                "{warns}disk-guard: the image \"/var/lib/builds\\n.img\" couldn't be looked up, "
-            )) && unread.ends_with(" is counted for that disk alone: stale"),
-            "an image that couldn't be looked up wasn't said as one, by its name on \
-             one line, with what that means and why: {unread:?}"
         );
     }
 
@@ -552,55 +417,54 @@ mod tests {
         );
     }
 
-    // The place a folder's links lead to is asked through the
-    // door before the walk above it: links followed twice may
-    // lead to two places. The folder names its own disk, with
-    // no directory above asked, where that place isn't found on
-    // the disk or has a name no line may say. Walked up from
-    // there, the disk was named by a directory of another, and
-    // a name holding a line break wrote a line of its own.
+    // The looks a disk first watched adds to its folder's own go
+    // through the one door, each held as out: the image it lives
+    // in, asked of the image, and the place its folder's links
+    // lead to, asked once before the walk above it. Asked past
+    // the door, one that didn't answer left the heartbeat's
+    // thread stamping the status of a guard held there; and a
+    // folder with no link, asked again as the place it leads to,
+    // was looked up twice at every first watch.
     #[test]
-    fn a_linked_folder_names_its_disk_where_its_links_lead_off_it_or_to_no_sayable_name() {
-        let named = |target: &str, off: bool| {
+    fn a_disk_first_watched_asks_its_image_and_where_its_links_lead_through_the_door() {
+        let watched = |linked: bool| {
             let home = tempfile::tempdir().unwrap();
-            let (scratch, led) = (home.path().join("scratch"), home.path().join(target));
+            let (scratch, led) = (home.path().join("scratch"), home.path().join("led"));
             let mut guard = crate::daemon::tests::watching(home.path());
-            fs::create_dir(&led).unwrap();
-            fs::remove_dir(&scratch).unwrap();
-            symlink(&led, &scratch).unwrap();
-            let real = fs::canonicalize(&led).unwrap();
-            let asked = Arc::new(Mutex::new(Vec::new()));
-            let (looked, leads) = (Arc::clone(&asked), real.clone());
-            guard.lookup_with(Arc::new(move |path| {
-                looked.lock().unwrap().push(path.to_owned());
-                let on = pool(path)?;
-                Ok(if off && path == leads {
-                    on.wrapping_add(1)
-                } else {
-                    on
-                })
-            }));
+            if linked {
+                fs::create_dir(&led).unwrap();
+                fs::remove_dir(&scratch).unwrap();
+                symlink(&led, &scratch).unwrap();
+            }
+            let real = fs::canonicalize(&scratch).unwrap();
+            let image = PathBuf::from("/images/builds.img");
+            let (file, lies) = (image.clone(), image.clone());
+            guard.image_with(Arc::new(move |_| Some(file.clone())));
+            let looks =
+                looks_answered(&mut guard, move |path| Ok(if path == lies { 8 } else { 7 }));
             guard.watch(&crate::daemon::put_off::tests::at(0.0));
-            let by_folder = guard.watched.values().any(|disk| disk.path == scratch);
-            let asked = std::mem::take(&mut *asked.lock().unwrap());
-            let above = asked.iter().any(|look| *look != scratch && *look != real);
-            (by_folder, asked.contains(&real), above)
+            let looks = std::mem::take(&mut *looks.lock().unwrap());
+            let times = |path: &Path| looks.iter().filter(|(asked, _)| asked == path).count();
+            let unheld = looks.iter().filter(|(_, held)| !held).count();
+            let disk = guard
+                .watched
+                .get(&7)
+                .map(|disk| (disk.path.clone(), disk.backing));
+            let asked = (times(&scratch), times(&image), times(&real));
+            (disk, unheld, asked, scratch == real)
         };
+        let root = Some((PathBuf::from("/"), Some(8)));
         assert_eq!(
+            [watched(true), watched(false)],
             [
-                named("led", false),
-                named("led", true),
-                named("le\nd", false)
+                (root.clone(), 0, (1, 1, 1), false),
+                (root, 0, (1, 1, 1), true)
             ],
-            [
-                (false, true, true),
-                (true, true, false),
-                (true, false, false)
-            ],
-            "a folder whose links lead onto its disk named it, or the place they lead \
-             to wasn't asked, or no directory above was; or one whose links lead off \
-             the disk, or to a name holding a line break, didn't name its disk, or a \
-             directory above was asked, or the unsayable place was"
+            "a disk first watched through a linked folder, every look answered as on \
+             it but its image's, wasn't named by the root and backed by the image's \
+             disk; or a look was made with the step held as out by nothing; or its \
+             folder, its image and the place its links lead to weren't each asked \
+             once; or through a folder with no link, the folder was asked twice"
         );
     }
 
