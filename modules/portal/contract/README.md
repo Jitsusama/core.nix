@@ -154,6 +154,17 @@ descends from no session can still move which cell a window shows, which
 is all it can do here, and a session's unfenced command can start one
 through the login's service manager.
 
+A show the window refuses for who asked it is said in the window's
+journal, with the process that asked, the cell it named and why. Each
+reason is said once a minute at most, and the next line of it ends with
+how many like it went unsaid since the last. Its field `PORTAL_ASKED`
+holds the address, and is empty where the ask named no cell as a cell is
+named. A window whose own process carries one of those names says so in
+its journal once, as its socket is first served: if he began that
+window, his login's environment holds a session's names, and every show
+asked from that login is refused, his own press too, until a window is
+begun from a login without them.
+
 ## The One Address
 
 A client that would rather not find each window asks one daemon,

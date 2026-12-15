@@ -37,6 +37,7 @@ use serde_json::{Value, json};
 use who_asked::{Asker, Refused};
 
 use super::KIND;
+use super::pace::{Kind, Pace, counted};
 use crate::door::{self, Asked, Came, Code};
 use crate::journal::Journal;
 
@@ -165,12 +166,39 @@ fn full(address: &str) -> String {
 /// and why it was refused: anything else it said is a refused
 /// session's to choose, its length too, and would read as the
 /// window's own words.
-pub(super) fn refused(journal: &Journal, said: &Value, by: &Asker, why: &Refused) -> Value {
-    let named = said["address"].as_str();
-    let named = named.filter(|named| door::names_a_cell(named));
-    let process = by.caller.as_ref().map(|caller| caller.process);
-    journal.outside(named.unwrap_or("no cell"), process, Some(&carried(why)));
+///
+/// The journal is told once a minute at most of each kind of
+/// refusal, by `pace` as it stands at `now`, and then how many
+/// like it went unsaid: what is refused can ask without end.
+pub(super) fn refused(
+    journal: &Journal,
+    pace: &Pace,
+    said: &Value,
+    by: &Asker,
+    why: &Refused,
+    now: Instant,
+) -> Value {
+    if let Some(unsaid) = pace.due(kind(why), now) {
+        let named = said["address"].as_str();
+        let named = named.filter(|named| door::names_a_cell(named));
+        let process = by.caller.as_ref().map(|caller| caller.process);
+        let why = counted(&carried(why), unsaid);
+        match named {
+            Some(cell) => journal.outside(cell, process, Some(&why)),
+            None => journal.no_cell(process, &why),
+        }
+    }
     who_asked::refusal(why)
+}
+
+/// The kind of line a show refused as `why` says is paced as.
+const fn kind(why: &Refused) -> Kind {
+    match why {
+        Refused::Unnamed => Kind::Unnamed,
+        Refused::Unread(_) => Kind::Unread,
+        Refused::ASessionS { asked, carrier, .. } if *carrier == *asked => Kind::Carries,
+        Refused::ASessionS { .. } => Kind::Started,
+    }
 }
 
 /// Why a show was refused for who asked it, as the journal says
@@ -224,7 +252,7 @@ pub(super) fn answer(
             return refused(refusal.code.word(), &words(refusal.code, address));
         }
         // The window let the ask go and will say nothing of it: it
-        // is ending, or waits on no cell yet. Told at once, and
+        // is ending, or its wait for a cell ended. Told at once, and
         // apart from one it took and was slow on.
         Err(RecvTimeoutError::Disconnected) => return refused(NO_ANSWER, &unheard(address)),
         Err(RecvTimeoutError::Timeout) => {
