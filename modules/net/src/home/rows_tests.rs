@@ -93,6 +93,8 @@ fn each_device_comes_first_then_each_control_then_its_values() {
     for pressed in ["volume-down", "volume-up", "play", "pause"] {
         tail.push((format!("{TELEVISION}:{pressed}"), Some(TELEVISION), 1));
     }
+    // Then each console away from the network, which holds no row inside.
+    tail.push((AWAY.to_owned(), None, 0));
     let tail: Vec<(&str, Option<&str>, u64)> = tail
         .iter()
         .map(|(key, parent, depth)| (key.as_str(), *parent, *depth))
@@ -100,7 +102,57 @@ fn each_device_comes_first_then_each_control_then_its_values() {
     assert_eq!(
         laid[laid.len() - tail.len()..],
         tail[..],
-        "the TV's rows weren't laid last: it, its power and its words, its apps, then each key"
+        "the TV's rows weren't laid last but for the console away: it, its power and its \
+         words, its apps, then each key"
+    );
+}
+
+const CONSOLE: &str = "row:home:mac:02:00:00:00:00:0f";
+const AWAY: &str = "row:home:mac:02:00:00:00:00:18";
+
+#[test]
+fn a_console_is_on_or_away_and_says_when_it_was_last_on_with_nothing_to_set() {
+    let rows = made();
+    let (on, away) = (row(&rows, CONSOLE), row(&rows, AWAY));
+    assert_eq!(
+        (side(&on), side(&away)),
+        (vec!["on"], vec!["away"]),
+        "a console isn't said on, or away, by one light word"
+    );
+    assert_eq!(
+        (&on["thing"], &on["glyph"]),
+        (&json!("home:game-console"), &json!("gamepad")),
+        "a console isn't a game console drawn as a gamepad"
+    );
+    assert_eq!(
+        away["note"],
+        json!({"at": 1_794_087_507_000_u64, "as": "ago", "said": "last on {time} ago"}),
+        "the console away doesn't say when it was last on, for the shell to word"
+    );
+    for console in [&on, &away] {
+        assert_eq!(
+            console["acts"],
+            json!([{"key": "verb:details", "step": "drawer"}]),
+            "a console offers more than its details: {console:#}"
+        );
+    }
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row["parent"] == CONSOLE || row["parent"] == AWAY),
+        "a console holds a row inside it"
+    );
+    let facts = |row: &Value| row["drawer"]["facts"].clone();
+    assert_eq!(
+        (facts(&on), facts(&away)),
+        (
+            json!([
+                {"name": "Model", "said": "Switch"},
+                {"name": "Address", "said": "10.0.0.47"},
+            ]),
+            json!([{"name": "Model", "said": "Steam Deck"}]),
+        ),
+        "a console's drawer isn't its model, then its address only while it's on"
     );
 }
 

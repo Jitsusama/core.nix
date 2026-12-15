@@ -2,7 +2,8 @@
 //! for it and the figures it gives, drawn from net's record alone, as the
 //! network's views are (../views). The network keeps what is about the
 //! network: links, addresses and traffic. Home keeps what a device is for:
-//! a thermostat's mode and set points, a TV's power, keys and apps. Each place
+//! a thermostat's mode and set points, a TV's power, keys and apps, whether
+//! a game console is here or away. Each place
 //! names its device's id, its entry on the network, so the two link both
 //! ways.
 //!
@@ -46,7 +47,7 @@ use terminal_kit::failure::shell_word;
 
 use crate::homekit::thermostat::Mode;
 use crate::homekit::{COLDEST, HOTTEST};
-use crate::model::{Device, Network, ScreenApp};
+use crate::model::{Device, Network, Offline, Role, ScreenApp};
 use crate::views::answered;
 
 /// How far a set point moves at a step, in °C: half a degree, as a
@@ -59,6 +60,10 @@ pub const DEGREE_STEP: f64 = 0.5;
 pub enum Kind {
     Thermostat,
     Television,
+    /// A device made for playing games, on the network or away from it,
+    /// with no control yet: a Switch or a Steam Deck says only whether
+    /// it's here.
+    GameConsole,
 }
 
 impl Kind {
@@ -68,6 +73,7 @@ impl Kind {
         match self {
             Self::Thermostat => "thermostat",
             Self::Television => "TV",
+            Self::GameConsole => "game console",
         }
     }
 }
@@ -131,14 +137,22 @@ pub struct Place<'a> {
     pub name: &'a str,
     pub kind: Kind,
     /// Whether it answered this minute; one silent keeps what it last said.
+    /// A game console is never asked, so it answers while it's on the
+    /// network, and one away answers nothing.
     pub answering: bool,
     /// When what it says was read.
     pub read_at: Option<u64>,
     pub controls: Vec<Control>,
+    /// Whether it's away from the network, as a game console put away is,
+    /// kept in the record's `offline` rather than among its devices.
+    pub away: bool,
+    /// When one away was last on the network, as its source saw it.
+    pub last_on: Option<u64>,
 }
 
-/// The device as a place in the house, or none for one that is only on
-/// the network, as an eero or a laptop is.
+/// The device as a place in the house, a thermostat, a TV or a game
+/// console, or none for one that is only on the network, as an eero or a
+/// laptop is.
 #[must_use]
 pub fn place(device: &Device) -> Option<Place<'_>> {
     let (kind, answering, read_at, controls) = if let Some(thermostat) = &device.thermostat {
@@ -170,8 +184,7 @@ pub fn place(device: &Device) -> Option<Place<'_>> {
             thermostat.read_at,
             controls,
         )
-    } else {
-        let television = device.television.as_ref()?;
+    } else if let Some(television) = &device.television {
         let mut controls = vec![Control::Choice {
             name: "power",
             choices: POWER.to_vec(),
@@ -195,6 +208,10 @@ pub fn place(device: &Device) -> Option<Place<'_>> {
             device.read_at,
             controls,
         )
+    } else if device.roles.contains(&Role::GameConsole) {
+        (Kind::GameConsole, true, device.read_at, Vec::new())
+    } else {
+        return None;
     };
     Some(Place {
         device: &device.id,
@@ -203,16 +220,43 @@ pub fn place(device: &Device) -> Option<Place<'_>> {
         answering,
         read_at,
         controls,
+        away: false,
+        last_on: None,
     })
 }
 
-/// Every device in the house, in the record's order.
+/// Every device in the house on the network, in the record's order.
 #[must_use]
 pub fn places(network: &Network) -> Vec<(Place<'_>, &Device)> {
     network
         .devices
         .iter()
         .filter_map(|device| place(device).map(|place| (place, device)))
+        .collect()
+}
+
+/// Every game console away from the network, in the record's order, each
+/// with when it was last on, so one put away reads as away rather than
+/// gone (src/model/offline.rs).
+#[must_use]
+pub fn away(network: &Network) -> Vec<(Place<'_>, &Offline)> {
+    network
+        .offline
+        .iter()
+        .filter(|off| off.roles.contains(&Role::GameConsole))
+        .map(|off| {
+            let place = Place {
+                device: &off.id,
+                name: &off.name,
+                kind: Kind::GameConsole,
+                answering: false,
+                read_at: None,
+                controls: Vec::new(),
+                away: true,
+                last_on: off.since,
+            };
+            (place, off)
+        })
         .collect()
 }
 
@@ -246,18 +290,40 @@ fn said(network: &Network, place: &Place, device: &Device) -> Value {
     let figures = match place.kind {
         Kind::Thermostat => json!(device.thermostat),
         Kind::Television => json!(device.television),
+        Kind::GameConsole => console_figures(device.vendor.as_deref(), device.model.as_deref()),
     };
     answer["figures"] = figures;
     answer["network"] = json!(entry(network, device));
     answer
 }
 
-/// `home devices --json`, as `net.home/1`.
+/// A game console's figures: who made it and what model it is, which is
+/// all the network says of one.
+fn console_figures(vendor: Option<&str>, model: Option<&str>) -> Value {
+    json!({"vendor": vendor, "model": model})
+}
+
+/// A console away as an answer says it: the place, its figures, and no
+/// line to its entry, since the network holds none for it while it's away.
+fn said_away(place: &Place, off: &Offline) -> Value {
+    let mut answer = json!(place);
+    answer["figures"] = console_figures(off.vendor.as_deref(), off.model.as_deref());
+    answer["network"] = Value::Null;
+    answer
+}
+
+/// `home devices --json`, as `net.home/1`: those on the network, then
+/// those away from it.
 pub fn devices_json(network: &Network) -> Value {
-    let places: Vec<Value> = places(network)
+    let mut places: Vec<Value> = places(network)
         .iter()
         .map(|(place, device)| said(network, place, device))
         .collect();
+    places.extend(
+        away(network)
+            .iter()
+            .map(|(place, off)| said_away(place, off)),
+    );
     answered(json!({
         "schema": "net.home/1",
         "collected_at": network.collected_at,

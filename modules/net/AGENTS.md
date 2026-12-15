@@ -403,8 +403,8 @@ cross-linked with the rest." So what is done to a device in the house is
 Home's, `src/home/`, and the network keeps links, addresses and traffic.
 net answers as `home` too, a link the package lays beside it, and as
 `net home`, where the network's help leads to it. `home` typed bare, or
-`home devices`, lists the thermostats and TVs in the record, as `net`
-bare shows the network; `home devices NAME` shows one, its controls
+`home devices`, lists the thermostats, TVs and game consoles in the
+record, as `net` bare shows the network; `home devices NAME` shows one, its controls
 first, then what it says now, then its entry on the network (`net
 devices NAME`), and that device's page on the network ends its own
 figures with the line back to its place, so each leads to the other;
@@ -440,7 +440,14 @@ remote and input keys, each a word `press` takes. Its apps are those its
 screen's look found it owning to, named from `src/television/apps.txt`,
 with the one on its screen; none before it owned to one, since until
 then what the look holds is a cut-short sweep's asks. A set point's bounds are what
-net takes, 5 to 35°C, not yet the accessory's own.
+net takes, 5 to 35°C, not yet the accessory's own. A game console, a
+device whose role is `game-console`, declares no control yet: it's on
+while it's among the record's devices, and away while it's among its
+`offline`, where `home::away` finds it, listed after those on the
+network with `away` true, `last_on` when its source last saw it, its
+maker and model as its figures and a null `network`, since the network
+holds no entry for one away. `home devices NAME` of one away is refused
+as `net devices NAME` is, saying when it was last on.
 
 The daemon serves the house to the launcher's Home place as ready rows
 (`src/home/rows.rs`, ../ready-rows), records of the kind `row` in the
