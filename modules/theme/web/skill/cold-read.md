@@ -88,7 +88,9 @@ message and its own record, the home first.
   (`browser_see` with `kind: "downloads"` lists them). Count four at
   each window; where fewer landed, read the missing one from
   `webSkill.cold` in the page, a piece at a time, and write it out
-  unchanged.
+  unchanged. Copy each run's files beside the record as they land:
+  the browser's folder is emptied when its host starts again, and a
+  re-read sets a later run's files beside these.
 - **The pictures**: the window at each size (`browser_see` with `kind:
   "shot"`), and the whole page at the desk's, a window at a time: shoot
   at the top, scroll on (`browser_do` with `kind: "eval"` and
@@ -331,6 +333,10 @@ pages' pictures were `fullPage` tiles, cut at the right as said above.
 - **What a reader took that the message lacks** is weighed. When two
   readers took the same extra point, either the page leads with the
   wrong thing or the message was wrong, and one of the two changes.
+  Evidence for the message is no such point: three readers of one
+  first screen will each take the chart that stands on it, as every
+  first-screen reader of one page did through seven runs. Then neither changes,
+  and the record says what they took and why it stays.
 - **Answering the lists ends it.** The marks are the test; a list is
   where one reader stumbled, and lists don't run dry: the page he loved
   drew two empty headings and seven unknown words from readers whose
@@ -377,7 +383,11 @@ A fail stands. The same words under the same message aren't read again
 by anyone: a second run on one stamp is asking until a judge says yes.
 A message changed after readers answered is a rewrite too, and the
 record keeps the one it replaced, so a message made vaguer to pass
-shows as that.
+shows as that. The judge never sees the page, so a message that says
+more than its page does holds by its rule and fails the reader who
+read the page right: one page asked every team with a bot to post its
+name, where the page rightly asked only those whose bot didn't sign
+yet. The message is what's corrected, and that is a rewrite as well.
 
 No count of rewrites earns a showing. Where a second rewrite fails, the
 fault is above the words: read the five lines again (`situations.md`),
