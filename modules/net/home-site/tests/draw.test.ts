@@ -9,7 +9,6 @@ import type { Record } from "../../../local-sites/kit/records.ts";
 import { outline, UNTOLD } from "../draw.ts";
 import { dial, screen } from "../marks.ts";
 import {
-  AWAY,
   CONSOLES,
   DECK,
   DEN,
@@ -18,7 +17,6 @@ import {
   LIVING,
   mended,
   NOW,
-  place,
   played,
   RECORDS,
   renamed,
@@ -142,7 +140,7 @@ it("draws every word of every record as words, in every control opened", () => {
   });
   const both = thermostat.map((each) => (each.key === `device:${LIVING}` ? on(each) : each));
   const lit = { ...CONSOLES[0], name: HOSTILE, model: HOSTILE, addresses: [HOSTILE] };
-  const gone = { ...AWAY[0], key: `away:${HOSTILE}`, id: HOSTILE, name: HOSTILE };
+  const gone = { key: `away:${HOSTILE}`, kind: "away", id: HOSTILE, name: HOSTILE, since: NOW };
   const read = house([...renamed(HALL, HOSTILE, both), lit as Record], [gone]);
   const odd = house(mended(LIVING, "television", { power: HOSTILE }));
   const shown = [
@@ -227,7 +225,8 @@ it("opens a console on to its model, address and way, and one away to when it wa
   // A place away handed a model and an address, which the house never gives one, to show the
   // drawing's own rule leaves them out.
   const read = played();
-  const deck = place(DECK, read);
+  const deck = read.places.find((each) => each.id === DECK);
+  assert.ok(deck !== undefined, "the console away wasn't a place");
   const held = { ...deck, addresses: ["10.0.0.48"], is: { ...deck.is, model: "Steam Deck" } };
   const places = read.places.map((each) => (each.id === DECK ? held : each));
   const away = drawn([DECK], { ...read, places });
@@ -239,7 +238,7 @@ it("opens a console on to its model, address and way, and one away to when it wa
 
 // net gives a console away no time where eero's last_active won't parse.
 it("offers no opening on a console away never seen on, as it holds nothing", () => {
-  const never = house(RECORDS, [{ ...AWAY[0], key: `away:${DECK}`, since: null }]);
+  const never = house(RECORDS, [{ key: `away:${DECK}`, kind: "away", id: DECK, name: "Deck" }]);
   for (const path of [[], [DECK]]) {
     const row = drawn(path, never).split(`data-id="${DECK}"`)[1] ?? "";
     assert.ok(row !== "", "the console away wasn't drawn");
