@@ -586,6 +586,25 @@ fn a_word_handed_in_pieces_is_read_as_the_word_it_is() {
     );
 }
 
+// A commit in no commit's shape, handed in pieces, is none said, as
+// it is through any reader: the word's own map is read, and what it
+// names is still judged.
+#[test]
+fn a_commit_in_no_commits_shape_handed_in_pieces_is_none_said() {
+    use serde::de::value::{Error, MapDeserializer};
+
+    use super::super::built_from::heard;
+
+    for commit in ["{}", "0123456789abcdef", ""] {
+        let pieces = MapDeserializer::<_, Error>::new([("commit", commit)].into_iter());
+        assert_eq!(
+            heard(pieces).expect("a map is read"),
+            None,
+            "a commit said as {commit:?}"
+        );
+    }
+}
+
 // A reader that holds a line whole before it reads it fails on a
 // word that can't be read at all before any field of the line is
 // asked: the line is lost, saying what the word is, and no field's

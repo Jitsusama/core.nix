@@ -252,6 +252,17 @@ mod tests {
         );
     }
 
+    // What stands in a file's place is refused under a bound given
+    // as it is under none: a folder, and nothing at all.
+    #[test]
+    fn what_is_no_plain_file_is_refused_under_a_bound_given_as_under_none() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let error = within(folder.path(), 4096).expect_err("a folder isn't read");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
+        let error = within(&folder.path().join("system.json"), 4096).expect_err("nothing is there");
+        assert_eq!(error.kind(), io::ErrorKind::NotFound, "{error}");
+    }
+
     /// A reader, and how many bytes it has given.
     struct Counted<R>(R, u64);
 

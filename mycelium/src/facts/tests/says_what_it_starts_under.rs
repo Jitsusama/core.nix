@@ -193,6 +193,37 @@ fn a_builds_file_that_names_no_commit_whole_is_no_fact_and_the_log_is_told_why()
     }
 }
 
+// A fault of the build's file is told to the log once, however often
+// the machine is measured within the hour, on the list the system's
+// two files are told by: a node measures its machine each time one
+// is asked of it.
+#[test]
+fn a_fault_of_the_builds_file_is_told_to_the_log_once_however_often_it_is_measured() {
+    let home = tempfile::tempdir().expect("a folder");
+    pointed_at(home.path(), "build", Some("89abcdef\n"));
+    let sources = a_machine_whose_profile_is(&profile(home.path()));
+    let told = std::thread::scope(|scope| {
+        let measuring = scope.spawn(|| {
+            for _ in 0..5 {
+                let machine = serde_json::to_value(measure("tern", &sources));
+                let says = machine.expect("a machine's record")["starts_under"].clone();
+                assert_eq!(says, Value::Null, "a short commit names none");
+            }
+            crate::lines::said()
+        });
+        measuring.join().expect("the measuring ended")
+    });
+    let of_the_harness: Vec<_> = told
+        .iter()
+        .filter(|line| line.contains("harness"))
+        .collect();
+    assert_eq!(
+        of_the_harness.len(),
+        1,
+        "one line for five measures: {told:?}"
+    );
+}
+
 // A record keeps what another node said a machine's sessions start
 // under, and writes no such key where none was said. A word that
 // names no commit whole is none said; a moment that counts no
