@@ -8,6 +8,7 @@
 use std::os::unix::net::UnixListener;
 use std::sync::Arc;
 
+use super::hang_up::{Peer, pid_of};
 use super::{ACCEPT_BACKOFF, Shared, serve};
 
 /// What a thread is begun to do.
@@ -44,7 +45,15 @@ impl Shared {
 }
 
 /// Takes each connection on a thread of its own, for as long as the
-/// program runs, and tells paced watches on another.
+/// program runs, and tells paced watches on another. A connection the
+/// system refuses a thread for is hung up on, and the next waited for
+/// as after one that couldn't be taken.
+///
+/// # Panics
+///
+/// Where the system refuses either of the two threads begun here, as
+/// the program starts: one that can take no connection serves nothing,
+/// and ending says so to whatever started it.
 pub fn accept(shared: Arc<Shared>, listener: UnixListener) {
     let pacing = Arc::clone(&shared);
     std::thread::spawn(move || pacing.pace());
@@ -54,10 +63,15 @@ pub fn accept(shared: Arc<Shared>, listener: UnixListener) {
                 std::thread::sleep(ACCEPT_BACKOFF);
                 continue;
             };
+            // Read before the connection is handed on: refused a
+            // thread, it is dropped with the work, and so hung up on.
+            let asked = pid_of(&stream);
             let serving = Arc::clone(&shared);
-            shared
-                .started("connection", move || serve(&serving, stream, connection))
-                .expect("a thread for the connection");
+            let serves = move || serve(&serving, stream, connection);
+            if shared.started("connection", serves).is_err() {
+                shared.say_threadless(&Peer::by(connection, asked));
+                std::thread::sleep(ACCEPT_BACKOFF);
+            }
         }
     });
 }

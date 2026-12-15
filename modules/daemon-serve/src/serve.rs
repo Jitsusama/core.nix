@@ -424,14 +424,17 @@ fn serve(shared: &Arc<Shared>, stream: UnixStream, connection: u64) {
             }
         }
     };
-    shared.started("writer", writes).expect("a thread to write");
+    // What its hang-up names it by, shared with its watches and its slow
+    // asks, so whichever finds its queue full first says it, and only it.
+    let peer = Arc::new(Peer::of(connection, &hangup));
+    // With no thread to write its lines it is hung up on, as it's left.
+    if shared.started("writer", writes).is_err() {
+        return shared.say_threadless(&peer);
+    }
     // How the sources stood as this connection's hello said them, so a
     // watch it asks for after is told once they've moved since, when no
     // watch was there to be told.
     let mut greeted: Option<Value> = None;
-    // What its hang-up names it by, shared with its watches and its slow
-    // asks, so whichever finds its queue full first says it, and only it.
-    let peer = Arc::new(Peer::of(connection, &hangup));
     let mut reading = BufReader::new(reading);
     loop {
         let line = match next_line(&mut reading, LONGEST) {
@@ -562,21 +565,23 @@ fn apart(
     stream: &Arc<UnixStream>,
     peer: &Arc<Peer>,
 ) {
-    let (shared, told) = (Arc::clone(shared), told.clone());
-    let (id, said, stream) = (id.clone(), said.clone(), Arc::clone(stream));
-    let peer = Arc::clone(peer);
-    let asked = Arc::clone(&shared);
+    let (serving, told) = (Arc::clone(shared), told.clone());
+    let (id, said, asked) = (id.clone(), said.clone(), Arc::clone(stream));
+    let named = Arc::clone(peer);
     let answers = move || {
         // One whose answer can't be queued is hung up on here, since the
         // next line it might be told may never come.
-        if let Err(why) = queue(&told, &owned(&shared, &id, &said, &stream)) {
-            shared.say_once(&peer, why, "a slow ask was answered");
-            let _ = stream.shutdown(Shutdown::Both);
+        if let Err(why) = queue(&told, &owned(&serving, &id, &said, &asked)) {
+            serving.say_once(&named, why, "a slow ask was answered");
+            let _ = asked.shutdown(Shutdown::Both);
         }
     };
-    asked
-        .started("slow ask", answers)
-        .expect("a thread to answer");
+    // With no thread to answer on, its caller would wait on an answer
+    // that never comes: it is hung up on instead, and told so by that.
+    if shared.started("slow ask", answers).is_err() {
+        shared.say_threadless(peer);
+        let _ = stream.shutdown(Shutdown::Both);
+    }
 }
 
 /// Each source by its word, as every line but health says it: one given

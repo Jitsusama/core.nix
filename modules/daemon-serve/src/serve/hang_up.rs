@@ -51,7 +51,12 @@ pub(super) struct Peer {
 
 impl Peer {
     pub(super) fn of(connection: u64, stream: &UnixStream) -> Self {
-        let pid = pid_of(stream);
+        Self::by(connection, pid_of(stream))
+    }
+
+    /// One the process `pid` connected, where the kernel named one: for
+    /// a connection that is gone by the time it's named.
+    pub(super) fn by(connection: u64, pid: Option<u32>) -> Self {
         let name = pid.and_then(|pid| std::fs::read_to_string(format!("/proc/{pid}/comm")).ok());
         Peer {
             connection,
@@ -193,6 +198,12 @@ impl Shared {
             peer,
             &format!("whose ask ran past the {most} MiB a line may hold"),
         );
+    }
+
+    /// Says that `peer` was hung up on since the system refused a thread
+    /// it needed, unless its hang-up was said already.
+    pub(super) fn say_threadless(&self, peer: &Peer) {
+        self.say(peer, "for which no thread could be had");
     }
 
     /// Says that `peer` was hung up on, `why`, once a connection.

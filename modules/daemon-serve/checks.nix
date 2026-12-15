@@ -16,6 +16,8 @@ onLinux {
   # or not, or whose pace finds its queue full, is shut and its writer ended,
   # and each hang-up is said once on standard error, unless its writer ended;
   # one whose ask runs past the longest a line may hold is hung up on too;
+  # a caller the system refuses a thread for is hung up on and that said,
+  # while the next is answered;
   # an ask of the daemon's own is the daemon's to answer, one it doesn't
   # know refused; a record read on get is read as asked, never held; and
   # a watch followed tells its holder and the journal as it goes away and
