@@ -27,9 +27,6 @@ describe("a reply whose last line says nothing is needed", () => {
 		"Needs you: none; it was overtaken",
 		"Needs you: nothing, while you were out a peer answered it",
 		"Needs you: nothing, a peer approved it",
-		// 15 December 2026: this one was listed as a question, and rang.
-		"Needs you: nothing from me; the choice is on your list from its own session.",
-		"Needs you: nothing from this session",
 	]) {
 		it(`reads "${last}" as its word that nothing waits on them`, () => {
 			const reply = `It was answered elsewhere.\n\n${last}`;
@@ -65,6 +62,8 @@ describe("a reply whose last line says nothing is needed", () => {
 		"Needs you: nothing now that the gate passed",
 		"Needs you: nothing from me yet",
 		"Needs you: nothing from me, but say if the first is wrong",
+		"Needs you: nothing from me; the model choice is on your list from its own session.",
+		"Needs you: nothing from this session",
 	]) {
 		it(`reads "${last}" as no word that an earlier ask is over`, () => {
 			const reply = `Read the peer's line.\n\n${last}`;
@@ -167,8 +166,6 @@ describe("a reply marked as needing its person", () => {
 			"nothing - answered through a peer",
 			"nothing (a peer answered it)",
 			"none needed. The other seat merged it.",
-			"nothing from me; the choice is on your list from its own session.",
-			"nothing from me yet",
 		]) {
 			expect(
 				needsYouLine(`All green.\n\nNeeds you: ${nothing}`),
@@ -205,6 +202,11 @@ describe("a reply marked as needing its person", () => {
 		"none yet (the council is out)",
 		"Nothing more; it merged.",
 		"nothing else - the rest is mine",
+		// 15 December 2026: the next was listed as a question, and rang.
+		"nothing from me; the model choice is on your list from its own session.",
+		"nothing from this session",
+		"nothing from me yet",
+		"none from this session. A peer holds the rest.",
 	]) {
 		it(`is none where its mark says "${nothing}"`, () => {
 			const reply = `The gate runs.\n\nNeeds you: ${nothing}`;
@@ -254,6 +256,11 @@ describe("a reply marked as needing its person", () => {
 		"nothing now that the gate passed",
 		"nothing to decide, but confirm the window",
 		"none of these, so say which you want",
+		"nothing from me; the reviewer needs your sign-off on the plan",
+		"nothing from me. Your approval is still wanted on the deploy.",
+		"nothing from me, say go and I'll start",
+		"nothing from this session. Pick one of the two.",
+		"nothing from this session, but say if the first is wrong",
 	]) {
 		it(`is the line where its mark says "${asks}"`, () => {
 			expect(needsYouLine(`Needs you: ${asks}`)).toBe(asks);
