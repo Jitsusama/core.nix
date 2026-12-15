@@ -1939,13 +1939,18 @@ seconds since 1970 began. Whatever measures the machine reads them
 then, the commit from `/etc/mycelium/system.json` and the second from
 `/var/lib/mycelium-system/since`, since a node outlives the switch
 that brings a new system. `since` is absent where the second file
-stands for no commit or another's. `built_from` itself is absent
+stands for no commit or another's, or counts a moment later than a
+calendar holds; of a second file that stands and is not read as this
+commit's moment the node's log is told. `built_from` itself is absent
 where the system lays no commit, as one built from a tree with
-changes no commit holds; where the file names no commit whole, which
-the node's log is told, each such line once an hour; from a node
-built before the word; and where a node hears a word that names no
-commit whole. A reader takes its absence as not known, never as not
-running that commit. A word a node hears and can't read at all, a
+changes no commit holds; where the file names no commit whole, holds
+more than 4096 bytes or is a link that leads to no file, which the
+node's log is told, each such line once an hour and eight of them an
+hour at the most; from a node built before the word; and where a node
+hears a word that names no commit whole. A `since` a node hears that
+counts no seconds, or more than a calendar holds, is left out alone.
+A reader takes its absence as not known, never as not running that
+commit. A word a node hears and can't read at all, a
 number past any it counts or one nested deeper than it reads, is
 none said and costs the record nothing else where the record is
 read from its text, as a link's frames and the socket's answers
