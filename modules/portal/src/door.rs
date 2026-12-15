@@ -100,7 +100,8 @@ pub struct Asked {
 pub enum Came {
     /// The window shows the cell as it answers.
     Shown,
-    /// It has begun to open the cell, and the join isn't made.
+    /// It has begun to open the cell, and the join isn't made; or
+    /// it still waits for that very cell to come, and opens it then.
     Opening,
 }
 
