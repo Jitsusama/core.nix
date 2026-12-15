@@ -1311,11 +1311,13 @@ ShellRoot {
             places.watched.health.asked(stopped.key, stopped.row.acts[1]);
             return;
         }
-        const held = theLauncher.became.map(keys => keys.join());
+        // The last two of each, since cases before this one held rows becoming too.
+        const held = theLauncher.became.slice(-2).map(keys => keys.join());
         Expect.same("a lift refused is taken back on the row held for it, why in the daemon's"
             + " own line where it gives one and the launcher's where it gives none",
-            [theLauncher.notBecome, held[0] === held[1], sent],
-            [[[held[0], nodeRefused], [held[1], Words.field.becoming.couldNot]], true, 3]);
+            [theLauncher.notBecome.slice(-2), held, sent],
+            [[[stopped.key, nodeRefused], [stopped.key, Words.field.becoming.couldNot]],
+                [stopped.key, stopped.key], 3]);
         root.waiting = "the machine's page";
         theLauncher.held = [{ row: { key: "collection:agents" } },
             { row: places.stepping("machine/heron") }];
