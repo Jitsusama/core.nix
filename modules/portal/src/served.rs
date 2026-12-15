@@ -53,6 +53,7 @@ use crate::journal::{self, Journal};
 
 mod hung_up;
 mod pace;
+mod say;
 mod show;
 
 use hung_up::HungUp;

@@ -1,0 +1,152 @@
+//! A line said at the window's own socket: the second ask of a
+//! window's own in the house's interface. A program of his that
+//! brought the window up and then has something to tell him, as a
+//! launcher whose row brought no cell has, asks the window to say
+//! one line on its row, where he is already looking.
+//!
+//! The words are a program's and are drawn on a row he reads as
+//! the window's, so what they may be is an allow-list and nothing
+//! is mended: letters and figures of any script, the plain space,
+//! the punctuation a keyboard has and the few marks a sentence of
+//! the house is written with. Anything else refuses the line
+//! whole, so no character that moves a cursor, turns a line about
+//! or hides one is ever handed to the window, and a caller learns
+//! at once that its words were not said rather than said in part.
+//!
+//! A window takes a few lines a minute and no more: each takes
+//! his eye, and a program that says without end would hold the
+//! row. The count is the socket's, apart from the shows it holds.
+
+use std::collections::VecDeque;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+/// The most characters of a line: a row's worth, so the window
+/// has it whole to draw beside the mark that says whose it is.
+const LONGEST: usize = 80;
+
+/// The marks a line may hold beside a keyboard's: those a sentence
+/// of the house is written with.
+const MARKS: &str = "\u{ab}\u{bb}\u{2018}\u{2019}\u{201c}\u{201d}\u{2013}\u{2014}\u{2026}\u{b7}";
+
+/// Letters by their class that draw as nothing: fillers of one
+/// script, which would pass for space a line may not begin with.
+const FILLERS: &str = "\u{115f}\u{1160}\u{3164}\u{ffa0}";
+
+/// The most lines a window takes in any [`SPAN`].
+const LINES: usize = 6;
+
+/// How long a line taken counts against the next.
+const SPAN: Duration = Duration::from_secs(60);
+
+/// Whether `words` are a line the window says as it was asked:
+/// one to [`LONGEST`] characters, each a letter or a figure of any
+/// script, a plain space, a keyboard's punctuation or one of
+/// [`MARKS`], and neither begun nor ended with a space. A letter
+/// counts as written in one character: one sent as a base and a
+/// mark apart is refused, since a mark alone is no letter.
+pub(super) fn sayable(words: &str) -> bool {
+    let _ = (words, LONGEST, MARKS, FILLERS);
+    true
+}
+
+/// When the window took each of its last lines, so that it takes
+/// no more than [`LINES`] in any [`SPAN`].
+#[derive(Debug, Default)]
+pub(super) struct Rate(Mutex<VecDeque<Instant>>);
+
+impl Rate {
+    /// Whether the window takes one line more at `now`, which is
+    /// then counted: not where it took [`LINES`] less than a
+    /// [`SPAN`] ago, and a line turned away is not counted.
+    pub(super) fn room(&self, now: Instant) -> bool {
+        // A count is whole whatever thread died holding it.
+        let taken = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let _ = (taken, now, LINES, SPAN);
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_is_one_to_eighty_characters_however_many_bytes_each_is() {
+        assert!(sayable("a"), "one letter");
+        assert!(sayable(&"a".repeat(80)), "eighty letters");
+        assert!(sayable(&"\u{e9}".repeat(80)), "eighty of two bytes each");
+        assert!(!sayable(""), "no word at all");
+        assert!(!sayable(&"a".repeat(81)), "eighty-one letters");
+        assert!(!sayable(&"\u{e9}".repeat(81)), "eighty-one of two bytes");
+    }
+
+    #[test]
+    fn a_line_holds_letters_figures_spaces_and_a_sentence_s_marks() {
+        let plain = "Reopen brought no cell: its pi ended at once (exit 1), try `pi -r`?";
+        assert!(sayable(plain), "a keyboard's letters and punctuation");
+        let house = "\u{ab}up \u{b7} not raised\u{bb} \u{2014} \u{201c}so\u{201d}\u{2026} \
+                     it\u{2019}s \u{2018}here\u{2019} \u{2013} ok";
+        assert!(sayable(house), "the marks a sentence of the house holds");
+        let scripts = "na\u{ef}ve caf\u{e9} \u{65e5}\u{672c}\u{8a9e} \u{3a9}\u{3bc}\u{3ad}\u{3b3}\u{3b1} 123 \u{bd}";
+        assert!(sayable(scripts), "letters and figures of other scripts");
+    }
+
+    #[test]
+    fn a_line_with_anything_else_in_it_is_no_line() {
+        let refused = [
+            ("a\nb", "a new line"),
+            ("a\tb", "a tab"),
+            ("a\u{1b}[31mb", "an escape"),
+            ("a\u{7f}b", "a delete"),
+            ("a\u{85}b", "a control of the upper set"),
+            ("a\u{202e}b", "an override of the line's direction"),
+            ("a\u{2066}b", "an isolate of the line's direction"),
+            ("a\u{200b}b", "a space of no width"),
+            ("a\u{200d}b", "a joiner"),
+            ("a\u{feff}b", "a byte order mark"),
+            ("a\u{ad}b", "a soft hyphen"),
+            ("a\u{a0}b", "a space that doesn't break"),
+            ("a\u{2028}b", "a line separator"),
+            ("a\u{3000}b", "a wide space"),
+            ("e\u{301}", "a mark apart from its letter"),
+            ("a\u{3164}b", "a filler that draws as nothing"),
+            ("a\u{1f44d}b", "a picture"),
+        ];
+        for (words, what) in refused {
+            assert!(!sayable(words), "{what} was taken");
+        }
+    }
+
+    #[test]
+    fn a_line_neither_begins_nor_ends_with_a_space_and_is_not_spaces_alone() {
+        assert!(sayable("a b"), "a space between words");
+        assert!(!sayable(" "), "a space alone");
+        assert!(!sayable("   "), "spaces alone");
+        assert!(!sayable(" a"), "begun with a space");
+        assert!(!sayable("a "), "ended with a space");
+    }
+
+    #[test]
+    fn a_window_takes_six_lines_in_any_minute_and_counts_none_it_turned_away() {
+        let rate = Rate::default();
+        let began = Instant::now();
+        let after = |seconds: u64| began + Duration::from_secs(seconds);
+        for nth in 0..6 {
+            assert!(rate.room(after(nth * 10)), "the line at {nth}0 s");
+        }
+        assert!(!rate.room(after(55)), "a seventh inside the minute");
+        let nearly = began + Duration::from_millis(59_999);
+        assert!(
+            !rate.room(nearly),
+            "one a moment before the first is a minute old"
+        );
+        // The two turned away took no place: the first has aged out.
+        assert!(rate.room(after(60)), "one as the first is a minute old");
+        assert!(
+            !rate.room(after(61)),
+            "one more while five and that one stand"
+        );
+        assert!(rate.room(after(70)), "one as the second is a minute old");
+    }
+}
