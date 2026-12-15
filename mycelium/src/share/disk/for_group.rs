@@ -97,11 +97,12 @@ impl Quest {
     /// each file of this quest this machine carries that lies in a
     /// folder its group works in and lacks it, and answers what it
     /// found: how many it gave, how many it left and why. One stat
-    /// a named folder of its scratch and one a folder met, with one
-    /// more for each folder between that and the quest's own, which
-    /// a link among them makes one that gives nothing; and one a
-    /// file in a folder its group works in, with one open and one
-    /// stat more of a file that lacks it. A file
+    /// a named folder of its scratch and one a folder met; a folder
+    /// below the quest's own is read by its name before that, as is
+    /// each folder between it and the quest's own, which a link
+    /// among them makes one that gives nothing; and one a file in a
+    /// folder its group works in, with one open and one stat more
+    /// of a file that lacks it. A file
     /// this account may not open or change, or one with a second
     /// name, is left and counted, and is tried again the next time
     /// a link first says the quest. It holds neither the quest's
