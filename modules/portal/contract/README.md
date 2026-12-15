@@ -141,9 +141,10 @@ was passed it and said nothing, so it may have read it and the cell may
 yet come up there. Where more than one refusal fits an ask, the first of
 these is said: `not-the-persons`, so that a refused ask is told nothing
 of what is open, though a read stays open to any program of his account
-that reaches the folder; `bad-address`; `no-window`; `busy`; then what the window asked
-finds of the cell, `no-cell` or `node-silent`, or `no-answer` where it
-lets the ask go and `too-slow` where it says nothing.
+that reaches the folder; `bad-address`; `no-window`; `busy`; then what
+the window asked finds of the cell, `no-cell` or `node-silent`, or
+`no-answer` where it lets the ask go and `too-slow` where it says
+nothing.
 
 | Code              | When                                                  |
 | ----------------- | ----------------------------------------------------- |
@@ -315,9 +316,9 @@ cell or is opening it, 77 where it refused, 69 where no window answered at
 that door or the one there didn't say, and 64 where the line names no one
 address, of 64 letters at the most, or a pi session's command ran it. Its
 words tell the two 69s apart: that no ostiole of that process answered,
-or that the one there didn't say whether it shows the cell. A caller takes any word it doesn't know
-as no answer, never as a refusal, so a window that is busy is never taken
-for a cell that can't be shown.
+or that the one there didn't say whether it shows the cell. A caller
+takes any word it doesn't know as no answer, never as a refusal, so a
+window that is busy is never taken for a cell that can't be shown.
 
 Nothing at the door holds a session's ask out. It is `ostiole --to` that
 refuses to ask for a pi session's command; the door reads who asked only
