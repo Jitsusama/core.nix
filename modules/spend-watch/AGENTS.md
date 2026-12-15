@@ -732,10 +732,16 @@ feed speaks.
   tell a stopped daemon from a quiet one or one at work. Nothing beats
   inside a step, so one step longer than a reader's two minutes of
   silence still shows the watch as stopped until it ends. A pass's own
-  status is stamped as it is written, not as the pass began, and none
-  is said again, between passes or inside one, once no pass has worked
-  for eleven minutes: a pass counts as having worked from when it
-  writes its own status. Every pi
+  status is stamped by the wall clock as it is written, as each beat
+  is, and none is said again, between passes or inside one, once no
+  pass has worked for eleven minutes of the daemon's own clock. Inside
+  a pass that is counted from when the pass writes its own status;
+  once it has ended, from the end of its clearing, a few steps later.
+  So a pass that works but reaches its write more than about six
+  minutes in, nine while the logs grow, reads as a stopped watch from
+  eleven minutes after the last pass ended until it writes; the
+  journal says so once a pass, as the first step ends past that, where
+  a pass that fails says so only at its end. Every pi
   session asks
   `budgets --json` as it starts, all of them at once when an update
   reloads them, so without a session it answers with the last pass's
