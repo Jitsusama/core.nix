@@ -600,15 +600,16 @@ feed speaks.
   waits up to ten minutes in all for the lock and the database rather
   than ending, since each restart met the same move and left the budgets
   unwatched for its length; one that held meanwhile for a newer watch's
-  history has ten minutes from the hold's end for the database; one started beside a watch that answers on
-  the socket is told at once to try again. A history busy as it opens is
-  an error a reader is told to try again on, exit 75, never one that
-  doesn't read. Only SQLite's own word that the file isn't a database
-  or is damaged sets a history aside, and as the connection opens only
-  the first, since an older SQLite reads a newer schema as damaged. Any
-  other failure as it connects or reads its shape, locked or a failing
-  disk among them, fails the open naming the history, with the step out
-  unless it's busy or locked. A missing sessions index is made without
+  history has ten minutes from the hold's end for the database; one
+  started beside a watch that answers on the socket is told at once to
+  try again. A history busy as it opens is an error a reader is told to
+  try again on, exit 75, never one that doesn't read. Only SQLite's own
+  word that the file isn't a database or is damaged sets a history
+  aside, and as the connection opens only the first, since an older
+  SQLite reads a newer schema as damaged. Any other failure as it
+  connects or reads its shape, locked or a failing disk among them,
+  fails the open naming the history, with the step out unless it's busy
+  or locked. A missing sessions index is made without
   waiting on a writer, and left to the next open while one holds the
   history; any other failure to make it, locked included, fails the
   open. One that doesn't read is set aside, with its -wal and -shm,
