@@ -115,6 +115,15 @@ impl Beaten {
         !out
     }
 
+    /// Says nothing more of the disk at `path`, watched no longer, so
+    /// no beat measures it again. A measure out on it stays out: its
+    /// answer finds no row to tell.
+    pub(in crate::daemon) fn forgets(&mut self, path: &Path) {
+        if let Some(status) = self.status.as_mut() {
+            status.filesystems.retain(|said| said.path != path);
+        }
+    }
+
     /// Holds the disk at `path` as out no longer, its measure having
     /// answered or unwound.
     pub(super) fn returned(&mut self, path: &Path) -> Option<Out> {

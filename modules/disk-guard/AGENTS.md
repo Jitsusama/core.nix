@@ -2669,11 +2669,15 @@ or launchd, and [`home.nix`][2] the account's.
   between two writes, every step's measure reading, is said whole
   in one line, with when a beat first read after it, or when the
   measure of a pass or a step that read its room did where no beat
-  read; and what they missed of a disk watched no longer is said as
-  it goes, counted in the line of its going where its outage is
-  open and in a line of its own where none is. What the beats
+  read, and with no date where that measure is dated before the
+  last of the failures, as a step's is by its beginning; and what
+  they missed of a disk watched no longer is said as it goes,
+  counted in the line of its going where its outage is open and in
+  a line of its own where none is. Its row leaves the status the
+  beats keep as it goes, unless another disk is watched at its
+  place by then, so no beat measures it after. What the beats
   missed is kept in memory alone until that write: a guard that
-  ends unheard in the midst of a pass, killed or out of power,
+  ends in the midst of a pass, stopped, killed or out of power,
   tells none of it, and the guard after it dates the outage from
   its own first step. The
   desktop is told from the step's own word, before the beats' is
@@ -2693,7 +2697,8 @@ or launchd, and [`home.nix`][2] the account's.
   watched no longer while either telling stood is said to go in one
   warning, named by where it was watched, with the failures still
   open, and unmeasured still only
-  where its last measure failed. A pass is
+  where its last measure failed, a step's or a beat's, whichever
+  came last. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
   and on a fuller disk to its last offer; it's cleared in what the beats

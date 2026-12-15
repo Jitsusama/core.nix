@@ -2,7 +2,7 @@
 //! of it: by the step that writes next, since no beat tells.
 
 use crate::daemon::{CALM, tick};
-use crate::unmeasured::Does::{Beats, Goes, Steps};
+use crate::unmeasured::Does::{self, Beats, Goes, Steps, Unwritten};
 use crate::unmeasured::{all_said_through, held, measures_said, said_through};
 use crate::weighed::stepped_as_its_pass_closes;
 use disk_guard::clock::Tick;
@@ -137,15 +137,15 @@ fn what_the_beats_missed_is_said_by_a_step_that_writes_no_status() {
         Steps(5.0, 10),
         Beats(0),
         Beats(10),
-        Steps(10.0, 10),
+        Unwritten(10.0, 10),
     ];
     let Some(said) = said_through(name, &does) else {
         return;
     };
     assert!(
-        said.len() == 1 && said[0].1.contains(", and it measures again since "),
-        "a beat that couldn't measure a disk, and one that could, weren't said by a step \
-         that found nothing new to write in its status: {said:?}"
+        said.len() == 1 && said[0].0 && said[0].1.contains(", and it measures again since "),
+        "a beat that couldn't measure a disk, and one that could, weren't said as a \
+         warning by a step that found nothing new to write in its status: {said:?}"
     );
 }
 
@@ -162,16 +162,103 @@ fn a_disk_that_goes_unmeasured_counts_what_its_beats_missed_in_its_going() {
         Goes,
         Steps(10.0, 10),
     ];
-    let Some(said) = all_said_through(name, &does) else {
+    let Some(gone) = goings(name, &does) else {
         return;
     };
-    let gone = |line: &&str| line.contains(" watched no longer");
-    let gone: Vec<_> = said.lines().filter(gone).collect();
     let counted = ", with failures still open: unmeasured still, 1 step and 1 beat went unread, ";
     assert!(
         gone.len() == 1 && gone[0].contains(counted),
         "a disk that went with its measure failing wasn't said to go in one line, with \
-         the beat that failed since the last write counted in its outage: {said}"
+         the beat that failed since the last write counted in its outage: {gone:?}"
+    );
+}
+
+/// The lines a guard's process says of a disk watched no longer as
+/// it does each of `does` in the case `named`. None in the process
+/// that does them.
+fn goings(named: &str, does: &[Does]) -> Option<Vec<String>> {
+    let gone = |line: &&str| line.contains(" watched no longer");
+    let said = all_said_through(named, does)?;
+    Some(said.lines().filter(gone).map(str::to_owned).collect())
+}
+
+/// Whether `gone` is one line that says its disk went as `how`, with
+/// a step and a beat that failed counted in its outage.
+fn went_as(gone: &[String], how: &str) -> bool {
+    let counted = format!(", with failures still open: {how}, 1 step and 1 beat went unread, ");
+    gone.len() == 1 && gone[0].contains(&counted)
+}
+
+// A going says what was last heard of its disk. The beats' failures
+// join the outage as it goes, and a join that forgot every read
+// said a disk a step had measured since as unmeasured still; this
+// one's last word is the beat's, which failed.
+#[test]
+fn a_disk_a_beat_couldnt_measure_after_a_step_could_goes_unmeasured_still() {
+    let name = "beats_told::a_disk_a_beat_couldnt_measure_after_a_step_could_goes_unmeasured_still";
+    let does = [
+        Steps(0.0, 10),
+        Steps(5.0, 0),
+        Steps(10.0, 10),
+        Beats(0),
+        Goes,
+        Steps(15.0, 10),
+    ];
+    let Some(gone) = goings(name, &does) else {
+        return;
+    };
+    assert!(
+        went_as(&gone, "unmeasured still"),
+        "a disk whose last measure, a beat's, failed wasn't said to go unmeasured \
+         still, with its step and its beat counted: {gone:?}"
+    );
+}
+
+// The beats' record holds whether one read after the last that
+// failed: joined to the outage as a failure all the same, a disk
+// the last beat measured went as unmeasured still.
+#[test]
+fn a_disk_a_beat_measured_after_one_couldnt_goes_as_measuring() {
+    let name = "beats_told::a_disk_a_beat_measured_after_one_couldnt_goes_as_measuring";
+    let does = [
+        Steps(0.0, 10),
+        Steps(5.0, 0),
+        Beats(0),
+        Beats(10),
+        Goes,
+        Steps(10.0, 10),
+    ];
+    let Some(gone) = goings(name, &does) else {
+        return;
+    };
+    assert!(
+        went_as(&gone, "measuring it"),
+        "a disk a beat measured after one that couldn't wasn't said to go measuring, \
+         with its step and its beat counted: {gone:?}"
+    );
+}
+
+// A step that measures a disk tells what its beats missed as it
+// writes, and they join the outage its own failure opened: joined
+// as the last heard, the step's read was forgotten by its own write.
+#[test]
+fn a_disk_a_step_measured_after_a_beat_couldnt_goes_as_measuring() {
+    let name = "beats_told::a_disk_a_step_measured_after_a_beat_couldnt_goes_as_measuring";
+    let does = [
+        Steps(0.0, 10),
+        Steps(5.0, 0),
+        Beats(0),
+        Steps(10.0, 10),
+        Goes,
+        Steps(15.0, 10),
+    ];
+    let Some(gone) = goings(name, &does) else {
+        return;
+    };
+    assert!(
+        went_as(&gone, "measuring it"),
+        "a disk a step measured after a beat couldn't wasn't said to go measuring, \
+         with its step and its beat counted: {gone:?}"
     );
 }
 

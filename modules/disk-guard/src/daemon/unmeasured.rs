@@ -99,12 +99,13 @@ pub struct Aside {
 
 /// What the beats since a step's last write couldn't measure of a
 /// disk, for that step to tell the journal, which no beat tells:
-/// when the first failed and, where one read after the last that
-/// did, when it read, each in wall seconds; why the last failed, and
-/// how many did.
+/// when the first failed, when the last did and, where one read
+/// after that, when it read, each in wall seconds; why the last
+/// failed, and how many did.
 #[derive(Debug, PartialEq)]
 struct Missed {
     since: f64,
+    last: f64,
     read: Option<f64>,
     why: String,
     failed: u32,
@@ -132,6 +133,7 @@ impl Missing {
         let (since, failed) = before.map_or((now, 0), |missed| (missed.since, missed.failed));
         let missed = Missed {
             since,
+            last: now,
             read: None,
             why: error.to_string(),
             failed: failed.saturating_add(1),
@@ -142,7 +144,8 @@ impl Missing {
     /// Says what the beats missed of each disk, as a step writes its
     /// status at `now`, and holds none of it after: of each of
     /// `watched` by its outage, whose telling it joins, and `still`
-    /// says whether the status goes on saying a disk unmeasured.
+    /// says whether the status goes on saying a disk unmeasured. A
+    /// disk watched no longer has none here: its going took it.
     pub(super) fn told<'a>(
         &mut self,
         watched: impl Iterator<Item = &'a mut Watched>,
@@ -161,13 +164,17 @@ impl Missing {
                 say!("{WARNING_LEVEL}disk-guard: measuring {path}: {said}");
             }
         }
-        for (path, missed) in missed {
-            let (path, why, lasted) = (path.display(), &missed.why, missed.lasted());
-            say!(
-                "{WARNING_LEVEL}disk-guard: measuring {path}: {why}; {lasted}, and it is \
-                 watched no longer"
-            );
-        }
+    }
+
+    /// Takes what the beats missed of the disk at `path` as it goes,
+    /// and gives what is said of it where no outage of the disk's
+    /// counts it. Left for the step's write, it was told of whichever
+    /// disk was watched at that path by then, or after a write that
+    /// failed, at every step.
+    pub(super) fn went(&mut self, path: &Path) -> Option<String> {
+        let missed = self.0.remove(path)?;
+        let (why, lasted) = (&missed.why, missed.lasted());
+        Some(format!("{why}; {lasted}, and it is watched no longer"))
     }
 }
 
@@ -284,13 +291,14 @@ impl Watched {
         let outage = &mut self.unmeasured.outage;
         if !still && outage.unread().is_none() {
             // A step's measure is dated by its step's beginning, which
-            // may come before a failure it read after: no date then,
-            // or the line said the disk measured before it failed.
-            let room = Some(self.read.wall).filter(|read| *read >= missed.since);
+            // may come before a failure it read after, the last of
+            // them where not the first: no date then, or the line
+            // said the disk measured before it failed.
+            let room = Some(self.read.wall).filter(|read| *read >= missed.last);
             let since = missed.read.or(room).map(crate::clock::stamp);
             let since = since.map_or(String::new(), |since| format!(" since {since}"));
             Some(format!("{why}; {lasted}, and it measures again{since}"))
-        } else if outage.found((missed.since, missed.failed), why, now) {
+        } else if outage.found((missed.since, missed.failed), !still, why, now) {
             Some(format!("{why}; it is held as last measured, {lasted}"))
         } else {
             None
@@ -319,12 +327,14 @@ impl Watched {
     /// telling. What its beats couldn't measure since the last write,
     /// in `missing`, is that outage's and counted in it: left for the
     /// step's write, it was said in a line of its own, as a second
-    /// going. With no outage open it is left there, for that line.
+    /// going. With no outage open it is left there, for the line
+    /// `Missing::went` gives.
     pub(super) fn went_unmeasured(&mut self, missing: &mut Missing) -> Option<String> {
         let outage = &mut self.unmeasured.outage;
         outage.unread()?;
         if let Some(missed) = missing.0.remove(&self.path) {
-            outage.found((missed.since, missed.failed), &missed.why, missed.since);
+            let (beats, read) = ((missed.since, missed.failed), missed.read.is_some());
+            outage.found(beats, read, &missed.why, missed.since);
         }
         let how = if outage.failing() {
             "unmeasured still"
@@ -381,6 +391,7 @@ mod tests {
         beat(&mut missing, Some("refused"), 140.0);
         let missed = Missed {
             since: 100.0,
+            last: 140.0,
             read: None,
             why: "refused".to_owned(),
             failed: 3,
@@ -447,11 +458,12 @@ mod tests {
         );
     }
 
-    /// Two beats that failed from 100 seconds, the last as `gone`,
-    /// with the beat that first `read` after them.
+    /// Two beats that failed at 100 seconds and at 110, the last as
+    /// `gone`, with the beat that first `read` after them.
     fn two_missed(read: Option<f64>) -> Missed {
         Missed {
             since: 100.0,
+            last: 110.0,
             read,
             why: "gone".to_owned(),
             failed: 2,
@@ -478,16 +490,20 @@ mod tests {
             [
                 said(Some(120.0), 130.0),
                 said(None, 130.0),
+                said(None, 110.0),
+                said(None, 105.0),
                 said(None, 90.0)
             ],
             [
                 Some(since(120.0)),
                 Some(since(130.0)),
+                Some(since(110.0)),
+                Some(format!("{lasted}, and it measures again")),
                 Some(format!("{lasted}, and it measures again")),
             ],
             "an outage of the beats that came and went isn't said with when a beat first \
              read after it; or, where none did, with when the measure that read the \
-             disk's room did, and with no date where that is before the first failure"
+             disk's room did, and with no date where that is before the last failure"
         );
     }
 
@@ -521,6 +537,36 @@ mod tests {
             "beats that began a disk's outage weren't said as its beginning; or the disk's \
              going didn't say it unmeasured still with the beats not yet told counted \
              in; or kept them for a second line; or took them where no outage was open"
+        );
+        let alone = missing.went(Path::new("/"));
+        let at = crate::clock::stamp(150.0);
+        assert_eq!(
+            (alone, missing.went(Path::new("/"))),
+            (
+                Some(format!(
+                    "short; 1 beat went unread, at {at}, and it is watched no longer"
+                )),
+                None
+            ),
+            "what the beats missed of a disk that went with no outage open wasn't said \
+             as its going, or was kept to be said again"
+        );
+    }
+
+    // A beat that read after the last that failed is the last heard
+    // of its disk, and its going says so.
+    #[test]
+    fn a_disk_whose_last_beat_read_goes_as_measuring() {
+        let mut disk = watched_at("/", Band::Healthy, None);
+        disk.missed_by_beats(&two_missed(None), true, 10.0);
+        let mut missing = Missing::default();
+        beat(&mut missing, Some("short"), 150.0);
+        beat(&mut missing, None, 160.0);
+        let first = format!("the first at {}", crate::clock::stamp(100.0));
+        assert_eq!(
+            disk.went_unmeasured(&mut missing),
+            Some(format!("measuring it, 3 beats went unread, {first}")),
+            "a disk a beat measured after the last that couldn't went as unmeasured still"
         );
     }
 }

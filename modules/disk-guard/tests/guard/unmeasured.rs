@@ -246,11 +246,12 @@ fn a_full_disks_notice_stands_while_no_step_can_measure_it() {
 }
 
 /// What a guard of one disk does in a case that says its lines: a
-/// step at the seconds it comes at or a beat, each with the MiB its
-/// measure finds free, or the going of the folder its disk is
-/// watched for.
+/// step at the seconds it comes at, one that writes no status
+/// besides, or a beat, each with the MiB its measure finds free, or
+/// the going of the folder its disk is watched for.
 pub(crate) enum Does {
     Steps(f64, u64),
+    Unwritten(f64, u64),
     Beats(u64),
     Goes,
 }
@@ -277,6 +278,16 @@ pub(crate) fn all_said_through(named: &str, does: &[Does]) -> Option<String> {
                 Does::Steps(seconds, found) => {
                     free.store(found, Ordering::Relaxed);
                     guard.step(&after(start, seconds), &CALM).unwrap();
+                }
+                Does::Unwritten(seconds, found) => {
+                    free.store(found, Ordering::Relaxed);
+                    let before = home.status();
+                    guard.step(&after(start, seconds), &CALM).unwrap();
+                    assert_eq!(
+                        home.status(),
+                        before,
+                        "the step wrote a status, which the case means it not to"
+                    );
                 }
                 Does::Beats(found) => {
                     free.store(found, Ordering::Relaxed);
