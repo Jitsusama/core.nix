@@ -54,9 +54,9 @@ async fn a_piece_refused_the_count_shuts_the_feed_so_the_send_after_it_fails() {
 // run's input and the run has yet to take waits ahead of the feed
 // as pieces, and is bound apart, in bytes: the line being read to
 // a byte past `LINE_MOST`, and the pieces together to what the
-// run's ask said its input is, `INPUT_MOST` at the most. How many
-// pieces wait is bound by those bytes alone, a piece being one
-// byte at the least.
+// run's ask said its input is, `INPUT_MOST` at the most, each
+// named in `src/run/fed.rs`. How many pieces wait is bound by
+// those bytes alone, a piece being one byte at the least.
 #[tokio::test]
 async fn a_feed_holds_one_piece_so_a_send_beside_it_finds_it_full() {
     let (feeder, _pieces, _taken) = counted_with_a_piece_waiting().await;

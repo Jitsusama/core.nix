@@ -54,11 +54,13 @@ first frame lists them in that order, and a retitle wakes nothing.
 | `focus`             | the window niri says has the keys, none while a layer such as the launcher has them | the shell's niri (Niri.qml) |
 | `cast:<stream id>`  | each cast as niri says it: its kind, whether it's active, its session, process and target | the recorder, the bar's sharing mark, a call |
 | `layout:<niri id>`  | each window's tile as niri lays it out: its place in the view, its size and the window's | where a notice opens below, the recorder's size |
+| `drag:<workspace>`  | a workspace's view as a gesture drags it: how far its tiles are drawn right of where their layouts last said (`by`), how fast (`velocity`), and whether his fingers still hold it (`held`) | the margin's cat, which stays on its window under a swipe |
 | `screenshot`        | the last screenshot's path, and `taken`: how many so far | the recorder |
 | `row:displays:<id>` | each screen as Screens shows it, worded, placed and ready, in the form every daemon's rows take (../ready-rows), then Turn Every Screen Off while one is lit | the launcher's Screens |
 
 A watch or list that names no kind gets every kind but `layout`, which
-changes at every resize and scroll, `focus`, which changes at every
+changes at every resize and scroll, `drag`, which changes at every motion
+of a swipe, `focus`, which changes at every
 opening of the launcher, and `row`, which is the launcher's alone, so
 only a watch that draws tiles, follows niri's focus or shows Screens is
 woken by them. A watch of rows may name its `place`, `displays`.

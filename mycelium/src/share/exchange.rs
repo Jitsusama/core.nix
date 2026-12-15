@@ -30029,7 +30029,7 @@ mod tests {
         for name in carrys_keys("soon") {
             assert!(
                 said.contains(&name),
-                "{name} is said to the room its carry goes to: {said:?}"
+                "{name} is said to the worker its carry goes to: {said:?}"
             );
         }
         let kept = said_holding("(kept)");
@@ -30042,7 +30042,7 @@ mod tests {
         for name in carrys_keys("soon") {
             assert!(
                 !said.contains(&name),
-                "{name}, of a carry going to another room, stays home: {said:?}"
+                "{name}, of a carry going to another worker, stays home: {said:?}"
             );
         }
 
@@ -30075,7 +30075,7 @@ mod tests {
         });
         assert!(
             asked.expect("skiff hears it asked").is_empty(),
-            "the room the carry first went to, said the bundle then, is sent it no longer"
+            "the worker the carry first went to, said the bundle then, is sent it no longer"
         );
     }
 
@@ -40368,7 +40368,7 @@ mod tests {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         let terns = tern.places.home.display();
-        let text = format!("# Journey\n\n- the room keeps {terns}/state and {terns}/logs\n");
+        let text = format!("# Journey\n\n- the worker keeps {terns}/state and {terns}/logs\n");
         skiff.write("README.md", "# Shared\n");
         skiff.write("JOURNEY.md", &text);
         skiff.places.offer(QUEST, &[]).expect("shared");
@@ -40915,7 +40915,7 @@ mod tests {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         let terns = tern.places.home.display();
-        let text = format!("# Shared\n\n- the room keeps {terns}/state and {terns}/logs\n");
+        let text = format!("# Shared\n\n- the worker keeps {terns}/state and {terns}/logs\n");
         skiff.write("README.md", &text);
         skiff.places.offer(QUEST, &[]).expect("shared");
         skiff.places.give("tern", QUEST).expect("given to read");
@@ -40989,7 +40989,7 @@ mod tests {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         let terns = tern.places.home.display();
-        let text = format!("# Shared\n\n- the room keeps {terns}/state and {terns}/logs\n");
+        let text = format!("# Shared\n\n- the worker keeps {terns}/state and {terns}/logs\n");
         skiff.write("README.md", &text);
         skiff.places.offer(QUEST, &[]).expect("shared");
         skiff.places.give("tern", QUEST).expect("given to read");
@@ -41215,7 +41215,7 @@ mod tests {
         let kestrel = Machine::new("kestrel");
         let tern = Machine::new("tern");
         let terns = tern.places.home.display();
-        let older = format!("# Journey\n\n- the room keeps {terns}/state\n");
+        let older = format!("# Journey\n\n- the worker keeps {terns}/state\n");
         skiff.write("README.md", "# Shared\n");
         skiff.write("JOURNEY.md", &older);
         share(&skiff, QUEST);
@@ -41320,7 +41320,7 @@ mod tests {
         let kestrel = Machine::new("kestrel");
         let tern = Machine::new("tern");
         let terns = tern.places.home.display();
-        let older = format!("# Shared\n\n- the room keeps {terns}/state\n");
+        let older = format!("# Shared\n\n- the worker keeps {terns}/state\n");
         skiff.write("README.md", &older);
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
@@ -41428,8 +41428,8 @@ mod tests {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         let terns = tern.places.home.display();
-        let page = format!("# Shared\n\n- the room keeps {terns}/state\n");
-        let journey = format!("# Journey\n\n- the room keeps {terns}/logs\n");
+        let page = format!("# Shared\n\n- the worker keeps {terns}/state\n");
+        let journey = format!("# Journey\n\n- the worker keeps {terns}/logs\n");
         skiff.write("README.md", &page);
         skiff.write("JOURNEY.md", &journey);
         skiff.places.offer(QUEST, &[]).expect("shared");
@@ -45672,7 +45672,7 @@ mod tests {
         }
         home.places
             .take_home_for_a_carry(machine, QUEST)
-            .expect("marked, as a carry asked back of the room");
+            .expect("marked, as a carry asked back of the worker");
     }
 
     /// Skiff and tern, a worker skiff made and gave [`QUEST`] to write,
@@ -45704,7 +45704,7 @@ mod tests {
         assert_eq!(
             readme(&tern, QUEST).as_deref(),
             Some("# Carried\n"),
-            "the quest reached the room"
+            "the quest reached the worker"
         );
         (skiff, tern, near, far)
     }
@@ -45724,7 +45724,7 @@ mod tests {
         left_in_scratch(tern, QUEST, "handover/tern/s-harbour.done.json", b"{}\n");
         tern.places
             .offer(QUEST, &[HANDOVER.to_owned()])
-            .expect("shared, as the room's carry shares it");
+            .expect("shared, as the worker's carry shares it");
     }
 
     // 8 December 2026, by reading and then by this test: the end that
@@ -45744,7 +45744,7 @@ mod tests {
             assert_eq!(
                 in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json").as_deref(),
                 Some(&b"{}\n"[..]),
-                "the done file in the room's own folder of the handover stands here, \
+                "the done file in the worker's own folder of the handover stands here, \
                  for the arrival to begin from, a handover here before or not: {carried}"
             );
             assert_eq!(
@@ -45754,9 +45754,9 @@ mod tests {
             );
             let owed = crate::share::crossing::owed(&tern.places, QUEST, "skiff");
             assert_eq!(
-                owed.expect("the room's ledger read").map(|owed| owed.files),
+                owed.expect("tern's ledger read").map(|owed| owed.files),
                 Some(0),
-                "the room hears that skiff holds each, which a carry there may wait on"
+                "the worker hears that skiff holds each, which a carry there may wait on"
             );
             // Written again on the worker, as a talk still growing is.
             let longer = [&long[..], b"and more\n"].concat();
@@ -45765,7 +45765,7 @@ mod tests {
             assert_eq!(
                 in_scratch(&skiff, QUEST, "handover/tern/s-harbour.jsonl"),
                 Some(longer),
-                "one the room wrote again is taken over the copy here: {carried}"
+                "one the worker wrote again is taken over the copy here: {carried}"
             );
             let gone = State {
                 hash: None,
@@ -45778,10 +45778,10 @@ mod tests {
                 body: None,
                 mode: None,
             })
-            .expect("the room's word is heard");
+            .expect("the worker's word is heard");
             assert!(
                 in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json").is_some(),
-                "a deletion the room sends takes nothing away here"
+                "a deletion the worker sends takes nothing away here"
             );
         }
     }
@@ -45813,13 +45813,13 @@ mod tests {
         assert_eq!(
             said(&mut near, &[DONE_BACK]),
             0,
-            "unmarked, nothing of a room's handover is asked of it"
+            "unmarked, nothing of a worker's handover is asked of it"
         );
         asked_back(&skiff, "tern");
         assert_eq!(
             said(&mut near, &stray),
             0,
-            "marked, nothing outside the room's own folder of the handover is"
+            "marked, nothing outside the worker's own folder of the handover is"
         );
         near.hear(Say::File {
             quest: QUEST.to_owned(),
@@ -45828,7 +45828,7 @@ mod tests {
             body: Some(STANDARD.encode("{}\n")),
             mode: None,
         })
-        .expect("the room's push is heard");
+        .expect("the worker's push is heard");
         assert_eq!(
             in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json"),
             None,
@@ -45837,7 +45837,7 @@ mod tests {
         assert_eq!(
             said(&mut near, &["scratch/handover/tern/s-early.done.json"]),
             1,
-            "while one of that folder the room says it holds is asked of it"
+            "while one of that folder the worker says it holds is asked of it"
         );
 
         // A mark from longer ago than a carry runs: its ask never
@@ -45865,7 +45865,7 @@ mod tests {
         assert_eq!(
             said(&mut near, &[DONE_BACK]),
             0,
-            "nor is anything of a quest the room was only given to read"
+            "nor is anything of a quest the worker was only given to read"
         );
     }
 
@@ -45887,7 +45887,7 @@ mod tests {
         assert_eq!(
             asked(&wants),
             [(QUEST, DONE_BACK)],
-            "the done file the room says it holds anew is asked of it"
+            "the done file the worker says it holds anew is asked of it"
         );
         let gone = State {
             hash: None,
@@ -45900,11 +45900,11 @@ mod tests {
             body: None,
             mode: None,
         })
-        .expect("the room's answer is heard");
+        .expect("the worker's answer is heard");
         assert_eq!(
             in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json").as_deref(),
             Some(&b"{}\n"[..]),
-            "answered as gone, the one here stands: a room hands over no deletion"
+            "answered as gone, the one here stands: a worker hands over no deletion"
         );
     }
 
@@ -45930,7 +45930,7 @@ mod tests {
         assert_eq!(
             asked(&wants),
             [(QUEST, BULK), (QUEST, TALK_BACK)],
-            "each file in the room's own folder of the handover is asked of it"
+            "each file in the worker's own folder of the handover is asked of it"
         );
         let first = |file: &str, len: u64| Say::Piece {
             quest: QUEST.to_owned(),
@@ -46026,7 +46026,7 @@ mod tests {
                 body: Some(STANDARD.encode("{}\n")),
                 mode: None,
             })
-            .expect("the room's answer is heard");
+            .expect("the worker's answer is heard");
             in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json")
         };
         assert_eq!(
@@ -46071,7 +46071,7 @@ mod tests {
         assert_eq!(
             asked(&wants),
             [(QUEST, DONE_BACK)],
-            "the done file the room says again is asked of it"
+            "the done file the worker says again is asked of it"
         );
         near.hear(Say::File {
             quest: QUEST.to_owned(),
@@ -46080,11 +46080,11 @@ mod tests {
             body: Some(STANDARD.encode("{\"again\": true}\n")),
             mode: None,
         })
-        .expect("the room's answer is heard");
+        .expect("the worker's answer is heard");
         assert_eq!(
             in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json").as_deref(),
             Some(&b"{\"again\": true}\n"[..]),
-            "and taken over the copy here, which only the room writes"
+            "and taken over the copy here, which only the worker writes"
         );
     }
 
@@ -46186,7 +46186,7 @@ mod tests {
         );
         assert!(
             lets_back(&skiff, "tern", QUEST, other),
-            "while one not yet let is let under any name of the room's"
+            "while one not yet let is let under any name of the worker's"
         );
     }
 
@@ -46813,7 +46813,7 @@ mod tests {
         assert_eq!(
             asked(&wants),
             [(QUEST, DONE_BACK)],
-            "the done file the room says again is asked of it"
+            "the done file the worker says again is asked of it"
         );
         near.hear(Say::File {
             quest: QUEST.to_owned(),
@@ -46822,7 +46822,7 @@ mod tests {
             body: Some(STANDARD.encode("{\"again\": true}\n")),
             mode: None,
         })
-        .expect("the room's answer is heard");
+        .expect("the worker's answer is heard");
         assert_eq!(
             in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json").as_deref(),
             Some(&b"{\"again\": true}\n"[..]),
@@ -47955,7 +47955,7 @@ mod tests {
         let told = far.findings();
         assert!(
             told.is_empty(),
-            "no session is told of a file in a room's words: {told:?}"
+            "no session is told of a file in a worker's words: {told:?}"
         );
         let logged = crate::lines::said()[before..]
             .iter()
@@ -48424,13 +48424,13 @@ mod tests {
         left_in_scratch(&skiff, QUEST, mark, going.as_bytes());
         assert!(
             !done_held(&skiff, "tern", "s-harbour", b"{}\n"),
-            "a done file the room has yet to take is owed it"
+            "a done file the worker has yet to take is owed it"
         );
         talk(&mut near, &mut far);
         assert_eq!(
             in_scratch(&tern, QUEST, "handover/skiff/s-harbour.done.json").as_deref(),
             Some(&b"{}\n"[..]),
-            "the room takes it"
+            "the worker takes it"
         );
         assert!(
             done_held(&skiff, "tern", "s-harbour", b"{}\n"),
@@ -48446,7 +48446,7 @@ mod tests {
         talk(&mut near, &mut far);
         assert!(
             done_held(&tern, "skiff", "s-harbour", b"{}\n"),
-            "the room is told the machine that made it holds the done file of a carry \
+            "the worker is told the machine that made it holds the done file of a carry \
              back, so its carry's wait for that ends too"
         );
     }

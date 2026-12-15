@@ -192,6 +192,7 @@ fn only_a_pass_that_frees_room_on_the_failing_disk_takes_its_notice_away() {
         name: "dd".to_owned(),
         path: PathBuf::from("/"),
         at: 1.0,
+        unrecorded: false,
     };
     was_frozen.frozen.push(writer.clone());
     frozen.frozen.push(writer);
@@ -223,6 +224,7 @@ fn a_writer_frozen_is_told_at_once_with_how_to_let_it_go_on() {
         name: "dd".to_owned(),
         path: PathBuf::from("/"),
         at: 2.0,
+        unrecorded: false,
     });
     let notice = shown(change(&short, &frozen));
     assert_eq!(notice.summary, "Froze \"dd\", which was filling the disk");

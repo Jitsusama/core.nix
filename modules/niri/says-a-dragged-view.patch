@@ -1,0 +1,220 @@
+Says, over IPC, how far a gesture has dragged a workspace's view and how
+fast, and its letting go. A tile's layout says where it is once the view
+comes to rest (tiled-positions.patch), so a scroll sends one change
+rather than one a frame, and a view held under his fingers was said
+nowhere: the margin cat stayed where the window had been while he swiped
+it aside, and once he let go rode the spring from there, not from where
+his fingers left the window (Joel, 14 December). A new event,
+WorkspaceViewDragged, says each time the dragged view moves how far right
+of where their layouts last said its tiles are drawn, and how fast they
+move, by the gesture's own tracker. As the gesture lets the view go it
+is said a last time, not held, with the speed the view's animation began
+at, before the layouts that say where the view comes to rest, so what
+follows a tile can ride on from where it was drawn at the speed it had.
+It is a few numbers, said only while a view is held, so no layout is
+sent again for it. It adds no setting. Ours, made on the rest.
+
+diff --git a/niri-ipc/src/lib.rs b/niri-ipc/src/lib.rs
+index 6421ad5..79a0d11 100644
+--- a/niri-ipc/src/lib.rs
++++ b/niri-ipc/src/lib.rs
+@@ -1712,6 +1712,23 @@ pub enum Event {
+         /// Id of the new active window, if any.
+         active_window_id: Option<u64>,
+     },
++    /// A gesture moved a workspace's view, or let it go.
++    ///
++    /// A window's layout says where its tile is once the view comes to rest, so a view held by
++    /// a gesture is said here instead: how far its tiles are drawn from where their layouts last
++    /// said, and how fast they move. Once the gesture lets the view go this is said a last time
++    /// with `held` false, before the layouts that say where the view comes to rest, and the tiles
++    /// then move from where they were drawn, at that speed, by the view's animation.
++    WorkspaceViewDragged {
++        /// Id of the workspace whose view moved.
++        workspace_id: u64,
++        /// How far right of where their layouts last said its tiles are drawn, in logical pixels.
++        by: f64,
++        /// How fast its tiles move to the right, in logical pixels a second of real time.
++        velocity: f64,
++        /// Whether the gesture still holds the view.
++        held: bool,
++    },
+     /// The window configuration has changed.
+     WindowsChanged {
+         /// The new window configuration.
+diff --git a/src/animation/mod.rs b/src/animation/mod.rs
+index 7fa1a24..a4516e5 100644
+--- a/src/animation/mod.rs
++++ b/src/animation/mod.rs
+@@ -339,6 +339,11 @@ impl Animation {
+         self.from
+     }
+ 
++    /// The velocity it began with, in its units a second of real time.
++    pub fn initial_velocity(&self) -> f64 {
++        self.initial_velocity * self.clock.rate()
++    }
++
+     pub fn start_time(&self) -> Duration {
+         self.start_time
+     }
+diff --git a/src/ipc/client.rs b/src/ipc/client.rs
+index 7be8ac7..050814d 100644
+--- a/src/ipc/client.rs
++++ b/src/ipc/client.rs
+@@ -447,6 +447,18 @@ pub fn handle_msg(mut msg: Msg, json: bool) -> anyhow::Result<()> {
+                              active window changed to {active_window_id:?}"
+                         );
+                     }
++                    Event::WorkspaceViewDragged {
++                        workspace_id,
++                        by,
++                        velocity,
++                        held,
++                    } => {
++                        let state = if held { "held" } else { "let go" };
++                        println!(
++                            "Workspace {workspace_id}: view dragged by {by:.1} \
++                             at {velocity:.1} a second, {state}"
++                        );
++                    }
+                     Event::WindowsChanged { windows } => {
+                         println!("Windows changed: {windows:?}");
+                     }
+diff --git a/src/ipc/server.rs b/src/ipc/server.rs
+index ba96569..10dabd4 100644
+--- a/src/ipc/server.rs
++++ b/src/ipc/server.rs
+@@ -52,6 +52,9 @@ pub struct IpcServer {
+     /// When the animation each window's last sent layout said moves its tile began, on the
+     /// monotonic clock, so a layout goes out again when another begins but not as it runs.
+     tile_animations_began: RefCell<HashMap<u64, (TileAnimation, Duration)>>,
++    /// How far and how fast each workspace's view was last said to be dragged, by its id, while
++    /// a gesture holds it, so a drag is said as it changes and its letting go once.
++    view_drags: RefCell<HashMap<u64, (f64, f64)>>,
+ }
+ 
+ struct ClientCtx {
+@@ -114,6 +117,7 @@ impl IpcServer {
+             event_streams: Rc::new(RefCell::new(Vec::new())),
+             event_stream_state: Rc::new(RefCell::new(EventStreamState::default())),
+             tile_animations_began: RefCell::new(HashMap::new()),
++            view_drags: RefCell::new(HashMap::new()),
+         })
+     }
+ 
+@@ -621,6 +625,7 @@ impl State {
+ 
+     pub fn ipc_refresh_layout(&mut self) {
+         self.ipc_refresh_workspaces();
++        self.ipc_refresh_view_drags();
+         self.ipc_refresh_windows();
+         self.ipc_refresh_overview();
+     }
+@@ -724,6 +729,49 @@ impl State {
+         }
+     }
+ 
++    /// Says each view a gesture holds as it moves, and its letting go, before the windows'
++    /// layouts say where it comes to rest.
++    fn ipc_refresh_view_drags(&mut self) {
++        let Some(server) = &self.niri.ipc_server else {
++            return;
++        };
++
++        let mut said = server.view_drags.borrow_mut();
++        let mut seen = HashSet::new();
++        for (_, _, ws) in self.niri.layout.workspaces() {
++            let workspace_id = ws.id().get();
++            seen.insert(workspace_id);
++
++            let event = match ws.view_drag() {
++                Some(drag) => {
++                    if said.insert(workspace_id, drag) == Some(drag) {
++                        continue;
++                    }
++                    let (by, velocity) = drag;
++                    Event::WorkspaceViewDragged {
++                        workspace_id,
++                        by,
++                        velocity,
++                        held: true,
++                    }
++                }
++                None => {
++                    let Some((by, _)) = said.remove(&workspace_id) else {
++                        continue;
++                    };
++                    Event::WorkspaceViewDragged {
++                        workspace_id,
++                        by,
++                        velocity: ws.view_animation_velocity(),
++                        held: false,
++                    }
++                }
++            };
++            server.send_event(event);
++        }
++        said.retain(|id, _| seen.contains(id));
++    }
++
+     fn ipc_refresh_windows(&mut self) {
+         let Some(server) = &self.niri.ipc_server else {
+             return;
+diff --git a/src/layout/scrolling.rs b/src/layout/scrolling.rs
+index b8e6b54..62a66c5 100644
+--- a/src/layout/scrolling.rs
++++ b/src/layout/scrolling.rs
+@@ -2295,6 +2295,31 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+         self.column_x(self.active_column_idx) + self.view_offset.current()
+     }
+ 
++    /// While a gesture holds the view, how far right of where their layouts say the tiles are
++    /// drawn and how fast they move to the right, in logical pixels and logical pixels a second
++    /// (`tiles_with_ipc_layouts` says them where the view rests).
++    pub fn view_drag(&self) -> Option<(f64, f64)> {
++        let ViewOffset::Gesture(gesture) = &self.view_offset else {
++            return None;
++        };
++        let norm_factor = if gesture.is_touchpad {
++            self.working_area.size.w / VIEW_GESTURE_WORKING_AREA_MOVEMENT
++        } else {
++            1.
++        };
++        let by = gesture.stationary_view_offset - self.view_offset.current();
++        Some((by, -gesture.tracker.velocity() * norm_factor))
++    }
++
++    /// How fast the tiles moved to the right as the animation now moving the view began, in
++    /// logical pixels a second, 0 with none: the speed a gesture let the view go at.
++    pub fn view_animation_velocity(&self) -> f64 {
++        match &self.view_offset {
++            ViewOffset::Animation(anim) => -anim.initial_velocity(),
++            _ => 0.,
++        }
++    }
++
+     pub fn target_view_pos(&self) -> f64 {
+         self.column_x(self.active_column_idx) + self.view_offset.target()
+     }
+diff --git a/src/layout/workspace.rs b/src/layout/workspace.rs
+index c78a10b..ba364f5 100644
+--- a/src/layout/workspace.rs
++++ b/src/layout/workspace.rs
+@@ -1873,6 +1873,16 @@ impl<W: LayoutElement> Workspace<W> {
+         self.scrolling.insert_hint_area(position)
+     }
+ 
++    /// How far and how fast a gesture holding its view has dragged its tiles.
++    pub fn view_drag(&self) -> Option<(f64, f64)> {
++        self.scrolling.view_drag()
++    }
++
++    /// How fast its tiles moved as the animation now moving its view began.
++    pub fn view_animation_velocity(&self) -> f64 {
++        self.scrolling.view_animation_velocity()
++    }
++
+     pub fn view_offset_gesture_begin(&mut self, is_touchpad: bool) {
+         self.scrolling.view_offset_gesture_begin(is_touchpad);
+     }

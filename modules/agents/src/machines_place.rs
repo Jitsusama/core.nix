@@ -217,13 +217,16 @@ enum IdleRate {
 /// or not: no machine here is one the node says is out of reach or
 /// stopped, so of that one the node and the last sample disagree, and
 /// one listed is rented whatever the node's record says of it. Where
-/// rent is held and is no reading of now, a lent machine's cost can't
-/// be said either; where no rent is held, or none there is lent, there
-/// is none to say.
+/// rent is held and is no reading of now, the cost of a lent machine,
+/// or of one that rent last listed, can't be said either; where no
+/// rent is held, or none there is lent or listed, there is none to
+/// say.
 fn idle_rate(survey: &Survey, idle: &[Stood]) -> IdleRate {
     let lent = |one: &Stood| survey::lent(one.machine);
     let Some(rent) = survey.rent else {
-        let unread = survey.rent_lapsed.is_some() && idle.iter().any(lent);
+        let listed = |name: &str| survey.rent_listed.contains(&name);
+        let rented = |one: &Stood| lent(one) || listed(survey::name_of(one.machine));
+        let unread = survey.rent_lapsed.is_some() && idle.iter().any(rented);
         return if unread {
             IdleRate::Short
         } else {
@@ -637,7 +640,7 @@ mod tests {
         listed["gannet"] = json!({"rate": 0.03, "today": 0.4, "running": false});
         listed["shag"] = json!({"rate": 0.02, "today": 0.3, "running": false});
         listed["scoter"] = json!({"rate": null, "today": 0.3, "running": true});
-        let with = |more: &[&Value]| {
+        let whole = |more: &[&Value]| {
             let survey = read.survey();
             let machines = survey.machines.iter().copied().chain(more.iter().copied());
             let survey = Survey {
@@ -645,8 +648,10 @@ mod tests {
                 rent: Rent::read(Some(&spend), fixture::NOW),
                 ..read.survey()
             };
-            said_by(&survey, "row:machines:fold:idle")[2].clone()
+            said_by(&survey, "row:machines:fold:idle")
         };
+        let keeps = |side: Value| [0, 1, 2].map(|item| side[item]["keep"].clone());
+        let with = |more: &[&Value]| whole(more)[2].clone();
         assert_eq!(
             with(&[&petrel, &own]),
             json!({"said": "about $3.55 an hour", "keep": 2}),
@@ -673,6 +678,15 @@ mod tests {
              read; the amount's place says unread, so a sum withheld isn't taken for none \
              to say, and that mark is the first shed"
         );
+        assert_eq!(
+            [
+                keeps(whole(&[&petrel, &own])),
+                keeps(whole(&[&petrel, &unlisted]))
+            ],
+            [[1, 0, 2].map(Value::from), [2, 1, 0].map(Value::from)],
+            "a sum outlasts the count and the cores; withheld, the count outlasts the \
+             cores and the mark goes first"
+        );
         let amount_of = |machines: Vec<&Value>, rent: Option<Rent>| {
             let survey = Survey {
                 machines,
@@ -691,20 +705,46 @@ mod tests {
             "where nothing there is rented, and where no rent is held at all, nothing \
              stands in the amount's place"
         );
-        // Rent held and no reading of now, as on hold or gone stale.
+    }
+
+    #[test]
+    fn idle_says_no_sum_over_a_lent_or_listed_machine_once_rent_is_no_reading_of_now() {
+        let read = Read::new();
+        let ready = |name: &str, worker: bool| {
+            json!({"name": name, "state": "ready", "worker": worker,
+                "cpu": {"cores": 8, "busy": 0.0}})
+        };
+        let (unlisted, own) = (ready("fulmar", true), ready("kestrel", false));
+        let unflagged = ready("shag", false);
+        // Rent held and gone stale, listing one the node doesn't flag.
+        let mut aged = read.spend().clone();
+        aged["rent"]["machines"]["shag"] = json!({"rate": 0.02, "today": 0.3, "running": true});
+        aged["rent"]["seen"] = json!("2026-12-14T10:59:00Z");
+        let unread = json!({"said": "\u{2026}", "keep": 0});
         let lapsed = |machines: Vec<&Value>| {
             let survey = Survey {
                 machines,
-                rent_lapsed: Some(Vec::new()),
+                rent: Rent::read(Some(&aged), fixture::NOW),
+                rent_lapsed: Rent::lapsed(Some(&aged), fixture::NOW),
+                rent_listed: rent::listed(Some(&aged)),
                 ..read.survey()
             };
-            said_by(&survey, "row:machines:fold:idle")[2].clone()
+            let lapsed = survey.rent.is_none() && survey.rent_lapsed.is_some();
+            (
+                lapsed,
+                said_by(&survey, "row:machines:fold:idle")[2].clone(),
+            )
         };
         assert_eq!(
-            [lapsed(vec![&petrel, &own]), lapsed(vec![&own])],
-            [unread, Value::Null],
-            "rent that can't be read leaves a lent machine's cost unread, not none to say; \
-             of his own alone there is none"
+            [
+                lapsed(vec![&unlisted, &own]),
+                lapsed(vec![&unflagged, &own]),
+                lapsed(vec![&own])
+            ],
+            [(true, unread.clone()), (true, unread), (true, Value::Null)],
+            "rent that can't be read leaves unread the cost of a lent machine, and of one \
+             it last listed that the node doesn't flag, not none to say; of his own alone \
+             there is none"
         );
     }
 

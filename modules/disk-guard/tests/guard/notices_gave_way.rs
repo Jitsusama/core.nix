@@ -246,6 +246,7 @@ fn a_writer_whose_thaw_a_pass_gave_way_to_is_named_as_a_notice_names_any() {
             name: name.to_owned(),
             path: PathBuf::from("/builds"),
             at: 0.0,
+            unrecorded: false,
         };
         let watched = [(PathBuf::from("/builds"), BANDS, Band::NearlyFull)];
         let thaw = GivingWay::new(Band::Healthy, beside(watched, &[frozen]))
@@ -431,7 +432,17 @@ fn a_failing_on_a_disk_gone_or_healthy_again_is_told_no_more_and_goes() {
     );
     // A writer still frozen stops somebody's work, so it is told
     // before a failing as before anything.
-    let frozen = |status: &Status| Status {
+    let told = change(&still_frozen(&pressing), &still_frozen(&filling));
+    assert!(
+        matches!(&told, Some(Change::Show(told)) if told.summary.starts_with("Froze \"dd\"")),
+        "a disk that eased with a writer still frozen told its failing, or nothing, over the \
+         writer: {told:?}"
+    );
+}
+
+/// The status with a writer still frozen for the root disk.
+fn still_frozen(status: &Status) -> Status {
+    Status {
         frozen: vec![Frozen {
             unit: "app.scope".to_owned(),
             pid: 7,
@@ -439,15 +450,10 @@ fn a_failing_on_a_disk_gone_or_healthy_again_is_told_no_more_and_goes() {
             name: "dd".to_owned(),
             path: PathBuf::from("/"),
             at: 0.0,
+            unrecorded: false,
         }],
         ..status.clone()
-    };
-    let told = change(&frozen(&pressing), &frozen(&filling));
-    assert!(
-        matches!(&told, Some(Change::Show(told)) if told.summary.starts_with("Froze \"dd\"")),
-        "a disk that eased with a writer still frozen told its failing, or nothing, over the \
-         writer: {told:?}"
-    );
+    }
 }
 
 // A freeze is told only at the step that makes it. A notice the
@@ -457,17 +463,7 @@ fn a_failing_on_a_disk_gone_or_healthy_again_is_told_no_more_and_goes() {
 #[test]
 fn a_newer_change_takes_a_missed_notices_place_but_for_a_writer_still_frozen() {
     let short = status(&[("/", Band::CriticallyFull, 2)], None);
-    let frozen = Status {
-        frozen: vec![Frozen {
-            unit: "app.scope".to_owned(),
-            pid: 7,
-            start: 1,
-            name: "dd".to_owned(),
-            path: PathBuf::from("/"),
-            at: 0.0,
-        }],
-        ..short.clone()
-    };
+    let frozen = still_frozen(&short);
     let freeze = change(&short, &frozen);
     let newer = Some(Change::Withdraw);
     assert_eq!(
