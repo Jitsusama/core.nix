@@ -2,6 +2,7 @@
 //! as the text it was written in where the reader hands that, and as
 //! the value it is where the reader held its record whole first.
 
+use serde::Deserialize;
 use serde_json::Value;
 
 /// The name `serde_json`'s own readers hand a word's text under, as
@@ -14,12 +15,37 @@ use serde_json::Value;
 /// number out of range.
 const WRITTEN: &str = "$serde_json::private::RawValue";
 
+/// A value within a word, built by [`Word`] and never by
+/// `serde_json`'s own reader of a value, which reads a map of
+/// [`WRITTEN`] as a word's text wherever it meets one: here such a
+/// map is the object it looks like, whatever another node put under
+/// that name.
+struct Plain(Value);
+
+impl<'de> Deserialize<'de> for Plain {
+    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
+        said.deserialize_any(Word { outermost: false }).map(Self)
+    }
+}
+
+/// The word `written` is the text of: null where it can't be read.
+fn read(written: &str) -> Value {
+    let mut text = serde_json::Deserializer::from_str(written);
+    let word = Plain::deserialize(&mut text).and_then(|word| text.end().map(|()| word));
+    word.map_or(Value::Null, |Plain(word)| word)
+}
+
 /// A word as a record's reader hands it: read from its text where
 /// the reader hands that, and taken as the value it is where the
 /// reader hands no text, as one that held the record whole first
 /// doesn't. A reader that hands the word in pieces, as one that
 /// knows no name for a word's text may, is taken a piece at a time.
-struct Word;
+struct Word {
+    /// Whether this is the word as its reader hands it, which alone
+    /// may come as its text under [`WRITTEN`], and no value within
+    /// it.
+    outermost: bool,
+}
 
 impl<'de> serde::de::Visitor<'de> for Word {
     type Value = Value;
@@ -29,23 +55,30 @@ impl<'de> serde::de::Visitor<'de> for Word {
     }
 
     /// The word's text, which a reader that knows [`WRITTEN`] hands
-    /// as the one value of a map under that name: null where it
-    /// can't be read. Any other map is the word itself, an object.
+    /// as the one value of a map under that name alone: null where
+    /// it can't be read. Any other map is the word itself, an
+    /// object, as is a map of that name within a word, one over a
+    /// value that is no text, and one with a key more.
     fn visit_map<A: serde::de::MapAccess<'de>>(
         self,
         mut handed: A,
     ) -> Result<Self::Value, A::Error> {
         let mut object = serde_json::Map::new();
-        let Some(first) = handed.next_key::<String>()? else {
+        let Some((first, Plain(under))) = handed.next_entry::<String, Plain>()? else {
             return Ok(Value::Object(object));
         };
-        if first == WRITTEN {
-            let written: String = handed.next_value()?;
-            return Ok(serde_json::from_str(&written).unwrap_or(Value::Null));
+        let mut next = handed.next_entry::<String, Plain>()?;
+        if self.outermost
+            && first == WRITTEN
+            && next.is_none()
+            && let Value::String(written) = &under
+        {
+            return Ok(read(written));
         }
-        object.insert(first, handed.next_value()?);
-        while let Some((key, word)) = handed.next_entry()? {
+        object.insert(first, under);
+        while let Some((key, Plain(word))) = next {
             object.insert(key, word);
+            next = handed.next_entry()?;
         }
         Ok(Value::Object(object))
     }
@@ -55,13 +88,11 @@ impl<'de> serde::de::Visitor<'de> for Word {
         self,
         said: D,
     ) -> Result<Self::Value, D::Error> {
-        use serde::Deserialize as _;
-        Value::deserialize(said)
+        Plain::deserialize(said).map(|Plain(word)| word)
     }
 
     fn visit_some<D: serde::Deserializer<'de>>(self, said: D) -> Result<Self::Value, D::Error> {
-        use serde::Deserialize as _;
-        Value::deserialize(said)
+        Plain::deserialize(said).map(|Plain(word)| word)
     }
 
     fn visit_seq<A: serde::de::SeqAccess<'de>>(
@@ -69,7 +100,7 @@ impl<'de> serde::de::Visitor<'de> for Word {
         mut handed: A,
     ) -> Result<Self::Value, A::Error> {
         let mut words = Vec::new();
-        while let Some(word) = handed.next_element()? {
+        while let Some(Plain(word)) = handed.next_element()? {
             words.push(word);
         }
         Ok(Value::Array(words))
@@ -114,7 +145,9 @@ impl<'de> serde::de::Visitor<'de> for Word {
 /// holds the record whole before it reads it, as an untagged enum's
 /// does, the word comes as the value that reader made of it: such a
 /// reader fails on a word that can't be read before this is asked,
-/// which nothing here mends.
+/// which nothing here mends. A word of any shape that reads costs
+/// neither kind of reader its record here, one shaped as a map of
+/// the name `serde_json` keeps to itself among them.
 pub(crate) fn word<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Value, D::Error> {
-    said.deserialize_newtype_struct(WRITTEN, Word)
+    said.deserialize_newtype_struct(WRITTEN, Word { outermost: true })
 }

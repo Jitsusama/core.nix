@@ -484,9 +484,13 @@ fn a_word_handed_in_pieces_is_read_as_the_word_it_is() {
         "an empty map names no commit"
     );
     assert_eq!(
-        heard(pieces(&[("commit", "{}")])).expect("a map is read"),
+        heard(pieces(&[(
+            "by",
+            "{\"commit\":\"0123456789abcdef0123456789abcdef01234567\"}"
+        )]))
+        .expect("a map is read"),
         None,
-        "a value that is text is never read as a word's text"
+        "a value that is a word's text is never read as the word"
     );
     let text: serde::de::value::StrDeserializer<'_, Error> = COMMIT.into_deserializer();
     assert_eq!(heard(text).expect("text is read"), None, "bare text");
@@ -503,14 +507,24 @@ fn a_word_handed_in_pieces_is_read_as_the_word_it_is() {
 
 // A reader that holds a line whole before it reads it fails on a
 // word that can't be read at all before any field of the line is
-// asked: the line is lost, and no field's reader mends that.
+// asked: the line is lost, saying what the word is, and no field's
+// reader mends that. A word that reads costs the same line nothing.
 #[test]
 fn a_word_past_reading_costs_a_line_held_whole_before_it_is_read() {
     let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
-    for word in ["1e999", deep.as_str()] {
+    for (word, says) in [
+        ("1e999", "number out of range"),
+        (deep.as_str(), "recursion limit exceeded"),
+    ] {
         for (reader, read) in held_first(&said_with("built_from", word)) {
-            assert!(read.is_err(), "{word:.60} under {reader}: {read:?}");
+            let Err(why) = read else {
+                panic!("{word:.60} under {reader} is read");
+            };
+            assert!(why.contains(says), "{word:.60} under {reader}: {why}");
         }
+    }
+    for (reader, read) in held_first(&said_with("built_from", "7")) {
+        assert!(read.is_ok(), "7 under {reader}: {read:?}");
     }
 }
 
