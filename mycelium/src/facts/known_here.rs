@@ -91,7 +91,7 @@ where
 /// [`super::passed_over`] does. A word that came as null is said as
 /// null or past reading: a word that can't be read at all is read as
 /// null, and the two can't be told apart here.
-fn unknown(what: &str, word: &serde_json::Value, reads: &str) {
+pub(super) fn unknown(what: &str, word: &serde_json::Value, reads: &str) {
     if word.is_null() {
         super::said_unknown(what, "null or past reading", reads);
     } else {
