@@ -48,33 +48,47 @@ the new commit with the old commit's line, and reads that as no moment
 said. The line is written beside the file, synced and renamed over it, so
 a reader meets the old line or the new one, whole. Its folder is made for
 any account to read, since a node runs as one, and is the command's own:
-one that is a link, another account's or shared under a sticky mark is
-refused as it stands, since root's write would land where an account
-chose. The step runs as a machine starts as well as at a switch, and a
-line it can't keep is said in the activation's output and fails nothing.
+one that is a link, another account's or one other accounts may write in
+is refused as it stands, since root's write would land where an account
+chose, and so is a line that is itself a link. Each refusal ends on what
+mends it: a folder kept on another disk is mounted at
+`/var/lib/mycelium-system`, not linked there. The step runs as a machine
+starts as well as at a switch, and a line it can't keep is said in the
+activation's output and fails nothing.
 
 No moment is kept from a clock that reads before the commit was made: a
 boot before anything has set the clock would otherwise keep a wrong one
 for as long as the commit runs. That activation says the line couldn't be
 kept. A unit, `mycelium-system-since`, runs the same command once more in
 each boot after `time-sync.target`, so a commit first met by such a boot
-has its moment once the clock is set. Where the clock still reads before
-the commit was made it ends as a failed unit, which stays to be read
-after the boot. A switch doesn't start it again: its activation has run
-the command with the clock set. A line the node would refuse, or one from
-before the commit was made, is written again.
+has its moment in that boot. The target is a set clock only on a machine
+that waits there for one. Elsewhere it is the time daemon begun, with the
+clock where the hardware's, or the last one the daemon kept, left it: a
+machine with no clock of its own can then keep a moment that is its last
+shutdown's, and one whose clock still reads before the commit was made
+keeps none until its next switch.
+
+A switch starts again every unit its targets want that isn't running,
+and ends as failed where any unit stands failed. So the unit stays as
+run for the rest of the boot, and ends well whatever the command says:
+what it couldn't keep is in its journal
+(`journalctl -u mycelium-system-since`), and no switch fails by it. A
+line the node would refuse, or one from before the commit was made, is
+written again.
 
 ## What It Doesn't Do
 
 A Mac says nothing: nix-darwin has its own activation, and what a Mac's
 system can keep, and where, is not settled here. No check boots a machine
 with it; the first machine that takes it is where the step and the unit
-are read.
+are read, and where `systemctl list-dependencies --after
+time-sync.target` says whether anything there waits for a set clock.
+The command reads its folder as its run begins: one swapped while it
+runs is not held, and under `/var/lib` only root writes beside it.
 
 A machine whose `/var/lib` is mounted after its system activates at a
-boot, or is emptied at each one, keeps a moment that is lost or covered:
-its node then says the last boot, or meets the old commit's line until
-the next switch. Such a machine wants the folder kept where the
-activation finds it.
+boot has its moment from the unit, which runs after the mounts. One
+whose `/var/lib` is emptied at each boot says the last boot: such a
+machine wants the folder mounted from a disk that stays.
 
 [machines]: ../../docs/machines.md

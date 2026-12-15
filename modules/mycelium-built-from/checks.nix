@@ -136,7 +136,8 @@ onLinux {
   # run of the same commit, writes another commit's by a rename that
   # leaves the old line whole for whoever holds it, writes again a line
   # the node wouldn't take, leaves nothing beside the line, writes
-  # nothing while the clock reads before the commit was made, and fails
+  # nothing while the clock reads before the commit was made, refuses a
+  # folder that isn't its own and a line that is a link, and fails
   # where its folder can't be made or a folder stands where the line
   # should. The step ends well where the line can't be kept, and says
   # so.
