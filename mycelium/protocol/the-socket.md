@@ -10720,6 +10720,14 @@ A watch sends the whole state first, `SessionsChanged` and
 and `Message`. A client that falls too far behind is let go, and connects
 again for the whole state.
 
+A watcher reads a change of a kind it doesn't know as `Otherwise`, a
+change of nothing it keeps, and reads on: a watch stands longer than the
+build its watcher started on, and a node of a later build sends kinds
+that build never read. Such a kind is one name over whatever it holds,
+or its name alone. A change of a kind the watcher knows whose body it
+can't read is not `Otherwise` to it but a line it can't read, and so is
+a line that names no kind or two.
+
 A group is named by dot-separated tokens: the mesh's `#quest/4uhc5q` is
 `quest.4uhc5q`, and a peer's `@4UHC5Q` is `peer.4uhc5q`. A pattern takes
 `*` for any one token and a final `>` for one or more.
