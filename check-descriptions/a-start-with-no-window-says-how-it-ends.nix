@@ -24,7 +24,10 @@
   more; pressed once the first was said not shown yet it begins nothing while a hold still
   runs the first, while what is held is listed to no answer, or while that listing is still
   out, and another once none does, the first then let go in the journal alone and
-  shown by no hand of the shell's; one that runs inside a start's time tells the foot
+  shown by no hand of the shell's; while the first's own start is unanswered, so no hold of
+  it can be listed yet, it begins nothing, said, and is judged by the listing once the start
+  is answered or a holder of the shell's own has begun it; a first let go while what is held
+  is listed has that listing's answer begin none; one that runs inside a start's time tells the foot
   nothing; a
   start to orchestrate a quest is another than one on it; where the machine's pi is
   found not to run, or the folder is gone, a window of its own opens as it did and nothing is
