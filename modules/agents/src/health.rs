@@ -135,6 +135,11 @@ pub struct Signs<'a> {
     /// and unread with no count over none beside it (signs.rs). No
     /// ill is ruled out then.
     pub unsure: bool,
+    /// Why Spec can't be said, and why Asked For can't or is said as a
+    /// floor, as the facts of each one's drawer (causes.rs): none while
+    /// it is read whole, awaited, or its source isn't on this machine.
+    pub spec_why: Vec<Value>,
+    pub asked_why: Vec<Value>,
 }
 
 /// No check's reading in hand yet: every one of them says "…".
@@ -147,6 +152,8 @@ pub static UNREAD_SIGNS: Signs<'static> = Signs {
     spec: None,
     asked: None,
     unsure: false,
+    spec_why: Vec::new(),
+    asked_why: Vec::new(),
 };
 
 /// One check: its id, where it steps in to, and how it reads, none while
@@ -157,6 +164,8 @@ struct Check {
     reading: Option<Reading>,
     /// What the headline says of it where that is shorter than its row.
     brief: Option<String>,
+    /// Why its source has no whole reading, as its drawer's facts.
+    why: Vec<Value>,
 }
 
 /// Where Return on a check steps in to.
@@ -178,6 +187,7 @@ impl Check {
             steps: Steps::To(own.unwrap_or_else(|| to.to_owned())),
             reading,
             brief: None,
+            why: Vec::new(),
         }
     }
 
@@ -232,6 +242,7 @@ fn checks(survey: &Survey) -> Vec<Check> {
             },
             reading: signs.starts_stopped.map(|stopped| starts(spoken, stopped)),
             brief: None,
+            why: Vec::new(),
         },
         Check::of(
             "carries",
@@ -239,8 +250,14 @@ fn checks(survey: &Survey) -> Vec<Check> {
             carries.map(|carries| carried(survey, carries)),
         ),
         Check::of("budgets", "spend", signs.budgets.clone()),
-        Check::of("spec", "spec", signs.spec.clone()),
-        Check::of("asked", "asked", signs.asked.clone()),
+        Check {
+            why: signs.spec_why.clone(),
+            ..Check::of("spec", "spec", signs.spec.clone())
+        },
+        Check {
+            why: signs.asked_why.clone(),
+            ..Check::of("asked", "asked", signs.asked.clone())
+        },
     ]
 }
 
@@ -401,12 +418,17 @@ fn row(spoken: &Spoken, check: &Check) -> Row {
         Steps::Nowhere => Vec::new(),
     };
     let name = name(spoken, check.id);
-    // Its source's phrase of the whole says more than the row does, so
-    // it is the one check with a drawer, and only while it is so.
+    // A check has a drawer only where that says more than its row: its
+    // source's phrase of the whole, or why its source has no whole
+    // reading, so one unread for good is no dead end.
     let whole = check.short().filter(|whole| !whole.is_empty());
-    let drawer = whole.map(|whole| {
+    let facts = match whole {
+        Some(whole) => vec![json!({"name": name, "said": whole})],
+        None => check.why.clone(),
+    };
+    let drawer = (!facts.is_empty()).then(|| {
         acts.push(page::peek());
-        json!({"title": name, "facts": [{"name": name, "said": whole}]})
+        json!({"title": name, "facts": facts})
     });
     Row::new(PLACE, check.id, "check", &name)
         .marked(mark, hue)
@@ -459,6 +481,7 @@ fn machines(survey: &Survey) -> (Option<Reading>, Option<String>) {
     }
     let machines = part.things.iter().filter(|thing| thing.kind == "machine");
     let mut away_holding = 0;
+    let mut away_idle = 0;
     let mut ill: Vec<(Health, String)> = Vec::new();
     for thing in machines {
         // One stopped is said as one out of reach wherever a machine is
@@ -468,7 +491,9 @@ fn machines(survey: &Survey) -> (Option<Reading>, Option<String>) {
         if away {
             // One out of reach is judged by whether it holds a cell, and
             // by nothing its last measure said.
-            away_holding += usize::from(!survey.held_by(own(thing)).is_empty());
+            let holds = !survey.held_by(own(thing)).is_empty();
+            away_holding += usize::from(holds);
+            away_idle += usize::from(!holds);
             continue;
         }
         if let Some(look) = thing
@@ -498,7 +523,16 @@ fn machines(survey: &Survey) -> (Option<Reading>, Option<String>) {
         let said = Spoken::dotted(&[worst.clone(), more.unwrap_or_default()]);
         return (Some(Reading::new(*health, said)), None);
     }
-    let said = spoken.word("agents:health:machines/good");
+    // Well with some out of reach that hold no cell is still well, and
+    // says so: "all in reach" is said only where none is out of reach.
+    let said = match away_idle {
+        0 => spoken.word("agents:health:machines/good"),
+        1 => spoken.word("agents:health:machines/idleOne"),
+        idle => {
+            let count = spoken.whole(idle);
+            spoken.say("agents:health:machines/idle", &[("count", &count)])
+        }
+    };
     (Some(Reading::new(Health::Good, said)), None)
 }
 
@@ -604,6 +638,8 @@ mod tests {
             spec: good("all in spec"),
             asked: good("all with someone on it"),
             unsure: false,
+            spec_why: Vec::new(),
+            asked_why: Vec::new(),
         }
     }
 
@@ -725,6 +761,32 @@ mod tests {
             ],
             "its drawer says cadence's phrase whole, which is more than the row"
         );
+        // Unread for a cause, or said as a floor: the drawer says why.
+        let why = json!({"name": "Cadence", "said": "not answering"});
+        let signs = Signs {
+            spec: None,
+            spec_why: vec![why.clone()],
+            asked_why: vec![why.clone()],
+            ..signs()
+        };
+        let survey = Survey {
+            signs: &signs,
+            ..read.survey()
+        };
+        let caused = place(&survey);
+        let drawer = |id: &str, title: &str| {
+            let row = check(&caused, id);
+            assert_eq!(
+                [&row["acts"][1], &row["drawer"]],
+                [
+                    &json!({"key": "verb:details", "step": "drawer"}),
+                    &json!({"title": title, "facts": [why]})
+                ],
+                "a check short of a source says which in its drawer, read or not: {row}"
+            );
+        };
+        drawer("spec", "Spec");
+        drawer("asked", "Asked For");
         let (well, well_head, well_hue) = made(None);
         assert_eq!(
             [&well["glyph"], &well["hue"], &well["acts"], &well["drawer"]],
@@ -861,11 +923,42 @@ mod tests {
         let machines = check(&made, "machines");
         assert_eq!(
             machines["side"],
-            json!([{"said": "all in reach"}]),
-            "skiff and dory are out of reach and hold nothing"
+            json!([{"said": "2 out of reach hold no cell"}]),
+            "skiff and dory are out of reach and hold nothing, which is well and is \
+             not all in reach"
         );
         assert_eq!(machines["held"], json!({"health": "good"}));
         assert_eq!(machines["hue"], json!("program"));
+        // The same with fewer of them out of reach: one, then none.
+        let said = |back: &[&str]| {
+            let reached = |one: &&Value| {
+                let mut one = (*one).clone();
+                if back.iter().any(|name| one["name"] == *name) {
+                    one["state"] = json!("reachable");
+                }
+                one
+            };
+            let machines: Vec<Value> = survey.machines.iter().map(reached).collect();
+            let survey = Survey {
+                machines: machines.iter().collect(),
+                cells: &cells,
+                ..read.survey()
+            };
+            let machines = check(&place(&survey), "machines").clone();
+            [
+                machines["side"][0]["said"].clone(),
+                machines["glyph"].clone(),
+            ]
+        };
+        assert_eq!(
+            [said(&["skiff"]), said(&["skiff", "dory"])],
+            [
+                [json!("1 out of reach holds no cell"), json!("fine")],
+                [json!("all in reach"), json!("fine")]
+            ],
+            "one is said as one, and all in reach only where none is out of reach, \
+             each under the tick"
+        );
     }
 
     #[test]

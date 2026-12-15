@@ -28,7 +28,7 @@ const BUDGETS_VERSION: u64 = 1;
 /// How old open work's count may be and still be a reading of now: past
 /// this the Open Work page's own row says its count stopped coming
 /// (OpenWork.qml), the pass that writes it running each quarter hour.
-const OPEN_WORK_STALE_MS: i64 = 40 * 60 * 1000;
+pub const OPEN_WORK_STALE_MS: i64 = 40 * 60 * 1000;
 
 /// Receptors, by the state the node says of each (`receptor` records,
 /// mycelium's receptors.md): one `failing` is bad, one `off` is worth a

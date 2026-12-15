@@ -1026,7 +1026,10 @@ start from inside Starts land him back on Health. A machine
 out of reach that holds no cell is not ill health; one that holds a cell
 is bad, and stays in Machines' list rather than its fold. One stopped is
 said as one out of reach wherever a machine is said, so it is judged as
-one.
+one. Well, Machines says "all in reach" only where none is out of
+reach: with some that hold no cell it keeps its tick and says how many,
+"2 out of reach hold no cell", so the check and Machines' own row never
+say two things of them.
 
 Links is no check. The node says a link's state by its machine's
 readiness and nothing else, so a link down is a machine out of reach,
@@ -1133,6 +1136,24 @@ headline's own phrase whole ("all counted in spec, 3 not counted
 yet"), and Peek its second act. What is out is said first, and one
 that couldn't be read leaves Spec unread, as cadence's headline has
 them.
+
+A check short of a source for good is no dead end. Past the wait for
+cadence, Spec while unread, and Asked For while unread or said as a
+floor, serve a drawer and Peek whose facts say which source is short,
+one fact for each, named by the source. Cadence says "not answering"
+where no headline of that place is in hand, and "not read yet" where
+cadence answers and says the place unread or its reading ran out,
+with cadence's own `why` after a dot where it gives one ("not read
+yet · failed") and, once a reading's last second has passed, a fact
+Since with that second as `{"as": "moment", "at": ms}`. Open Work,
+where its count was once heard on this machine and is no reading
+now, says "record stopped coming" where its pass says so, "count
+stopped coming" where its file went or its pass last ran over forty
+minutes ago, with Since and that pass's time, and "not read yet" for
+any other. No cause is said within the wait, of a source that isn't
+on this machine, or of a check read whole, which then has no drawer.
+When cadence stopped answering is not known to the daemon, so that
+fact has no Since; the journal says each cause as it happens.
 
 The two headlines are watched on cadence-spec's socket, on one watch
 of both, only while Health or Agents' top is on screen, since a watch

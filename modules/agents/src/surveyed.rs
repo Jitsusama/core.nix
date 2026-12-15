@@ -26,7 +26,8 @@ use crate::rent::{self, Rent};
 use crate::session::Session;
 use crate::survey::{Cell, Hold, NO_TREES, SpendSeen, Survey};
 use crate::{
-    cell_row, clock, footprint, machine_page, machines_place, network_page, networks_place, signs,
+    causes, cell_row, clock, footprint, machine_page, machines_place, network_page, networks_place,
+    signs,
 };
 
 /// A cell's name, as its row is named everywhere: what the harness
@@ -90,18 +91,30 @@ fn landed_today(realm: &Realm) -> HashMap<String, usize> {
     landed
 }
 
+/// What Health reads of Spec and of Asked For now.
+struct Counted {
+    spec: Option<health::Reading>,
+    asked: signs::Asked,
+    /// Whether a well is unsure for them (`Signs::unsure`).
+    unsure: bool,
+    /// Why each can't be said whole, for its drawer (causes.rs).
+    spec_why: Vec<Value>,
+    asked_why: Vec<Value>,
+}
+
 /// What Health reads of Spec and of Asked For now, by cadence's two
-/// headlines and open work's count, and whether a well is unsure for
-/// them (`Signs::unsure`).
-fn asked_and_spec(realm: &Realm) -> (Option<health::Reading>, signs::Asked, bool) {
+/// headlines and open work's count. Why one is short of a source is
+/// said only past cadence's wait, when it is no longer about to be
+/// read, and only of a source that is on this machine.
+fn asked_and_spec(realm: &Realm) -> Counted {
     let measured = &realm.inputs.measured;
     let spoken = &realm.inputs.words.places;
     let open_work = signs::open_work(measured.open_work.as_ref(), realm.now_ms);
     let open_work = signs::Half::of(measured.open_work_here(), open_work);
     // A headline cadence stopped renewing is no reading of now, its
     // watch still held: judged at each making, by this daemon's clock.
-    let [spec, asked] = [&measured.spec, &measured.asked]
-        .map(|told| told.as_ref().and_then(|told| told.of_now(realm.now_ms)));
+    let told = [&measured.spec, &measured.asked].map(Option::as_ref);
+    let [spec, asked] = told.map(|told| told.and_then(|told| told.of_now(realm.now_ms)));
     let off = signs::counted(asked, "off");
     // Only both headlines read end a wait: cadence answers a new watch
     // at once with what it holds, unread too, and reads after.
@@ -112,9 +125,25 @@ fn asked_and_spec(realm: &Realm) -> (Option<health::Reading>, signs::Asked, bool
     // else show all well between the unread mark and its count.
     let short = measured.cadence_here() && !both;
     let cadence = signs::Half::of(measured.cadence_here(), off);
+    let spec = signs::spec(spoken, spec);
+    let why = |short: bool, place: usize| {
+        let said = || causes::cadence(spoken, told[place], realm.now_ms);
+        (short && !awaited).then(said).unwrap_or_default()
+    };
+    let spec_why = why(measured.cadence_here() && spec.is_none(), 0);
+    let mut asked_why = why(cadence == signs::Half::Unread, 1);
+    if !awaited && open_work == signs::Half::Unread {
+        let count = measured.open_work.as_ref();
+        asked_why.extend(causes::open_work(spoken, count, realm.now_ms));
+    }
     let asked = signs::asked(spoken, cadence, open_work, awaited);
-    let unsure = short || asked.unsure;
-    (signs::spec(spoken, spec), asked, unsure)
+    Counted {
+        unsure: short || asked.unsure,
+        spec,
+        asked,
+        spec_why,
+        asked_why,
+    }
 }
 
 /// Reads the realm once as the places take it and hands it to `read`,
@@ -179,16 +208,18 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     let budgets = inputs.budgets.as_ref();
     let budgets =
         budgets.and_then(|said| signs::budgets(spoken, said, inputs.sharing, realm.now_ms));
-    let (spec, asked, unsure) = asked_and_spec(realm);
+    let counted = asked_and_spec(realm);
     let signs = Signs {
         node_away: measured.away.is_some(),
         starts_stopped: inputs.stood.as_ref().map(|stood| stood.stopped),
         carries: Some(&carries),
         receptors,
         budgets,
-        spec,
-        asked: asked.reading,
-        unsure,
+        spec: counted.spec,
+        asked: counted.asked.reading,
+        unsure: counted.unsure,
+        spec_why: counted.spec_why,
+        asked_why: counted.asked_why,
     };
     let survey = Survey {
         spoken,
@@ -927,6 +958,52 @@ mod tests {
             unread,
             "cadence here and unread past the wait with no open work on this machine: \
              knowing less never reads better than knowing one half is none"
+        );
+    }
+
+    #[test]
+    fn past_the_wait_spec_and_asked_for_say_in_a_drawer_which_source_is_short() {
+        let drawers = |inputs: &crate::inputs::Inputs| {
+            let records = made(inputs, &["health"]);
+            ["spec", "asked"].map(|id| {
+                let row = &keyed(&records, &format!("row:health:{id}"))["row"];
+                row["drawer"]["facts"].clone()
+            })
+        };
+        let mut awaited = well_but_for_cadence();
+        open_work(&mut awaited, Some(19));
+        asked_cadence(&mut awaited, 1);
+        assert_eq!(
+            drawers(&awaited),
+            [Value::Null, Value::Null],
+            "within the wait a headline is about to be read, and no cause is said"
+        );
+        let mut inputs = well_but_for_cadence();
+        open_work(&mut inputs, Some(19));
+        asked_cadence(&mut inputs, 11);
+        let silent = json!([{"name": "Cadence", "said": "not answering"}]);
+        assert_eq!(
+            drawers(&inputs),
+            [silent.clone(), silent],
+            "past it with no headline in hand, Spec unread and Asked For's floor each \
+             say cadence isn't answering"
+        );
+        heads(&mut inputs, 4, true);
+        open_work(&mut inputs, None);
+        let unread = json!({"name": "Cadence", "said": "not read yet"});
+        let gone = json!({"name": "Open Work", "said": "count stopped coming"});
+        assert_eq!(
+            drawers(&inputs),
+            [json!([unread]), json!([unread, gone])],
+            "cadence answering with its places unread is not read yet, and open work's \
+             file gone is said beside it on the check that sums the two"
+        );
+        heads(&mut inputs, 0, false);
+        open_work(&mut inputs, Some(0));
+        assert_eq!(
+            drawers(&inputs),
+            [Value::Null, Value::Null],
+            "both read whole, neither check has a drawer: it would say no more than its row"
         );
     }
 
