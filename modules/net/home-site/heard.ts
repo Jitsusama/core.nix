@@ -1,7 +1,9 @@
-// What net's watches couldn't read, for the foot to say, and how the watch
-// of the consoles away stands. The kit's feed says what it couldn't read
-// of an answer before handing over the rest of it in the same turn, so
-// those records mustn't clear what was lost from them. Only a whole answer
+// What net's watches couldn't read, for the foot to say, how the watch of
+// the consoles away stands, and when an address lands on the device it
+// names, which may be a console that watch has yet to draw. The kit's
+// feed says what it couldn't read of an answer before handing over the
+// rest of it in the same turn, so those records mustn't clear what was
+// lost from them. Only a whole answer
 // makes the watch's records complete again (the kit's records.ts), so only
 // one in a later turn clears it, as the network page's hearing.ts does for
 // each of its watches. Where a device is kept open though its row isn't
@@ -10,7 +12,7 @@
 
 import { STRAY, type Standing } from "../../local-sites/kit/feed.ts";
 import type { Record } from "../../local-sites/kit/records.ts";
-import type { House, Other } from "./model.ts";
+import type { House, Place } from "./model.ts";
 import { namedBy } from "./words.ts";
 
 /** A sentence's own stop, which a refusal's reason may end with. */
@@ -113,16 +115,6 @@ class Away {
   }
 
   /**
-   * What an address, `hash`, does in `house`: opens the device it names, or waits while it names
-   * none and what the watch holds isn't drawn, at the page's opening as through a break, since it
-   * may name a console away that comes once it is. Drawn and naming none, it's spent on nothing.
-   */
-  lands(house: House, hash: string): Other | "waits" | undefined {
-    const device = namedBy(house, hash);
-    return device === undefined && !this.drawn() ? "waits" : device;
-  }
-
-  /**
    * What the foot says of the watch: that the consoles away aren't shown while it can't be
    * read, and why, then what it last couldn't read. A watch still connecting, or live and
    * about to tell, says nothing, as it will draw in a moment.
@@ -135,6 +127,50 @@ class Away {
         ? `Consoles away aren't shown${why === undefined ? "" : `: ${why.replace(STOP, "")}`}.`
         : "";
     return [shown, this.heard.said()].filter(Boolean).join(" ");
+  }
+}
+
+/**
+ * The address the page was opened at or moved to, kept until it lands on the place it names or
+ * is spent. It waits while it names no device and the consoles away aren't drawn, at the
+ * page's opening as through a break, since it may name a console away that comes once they
+ * are; drawn and naming none, or naming a device that is no place, it's spent on nothing. The
+ * reader's own key or press spends it too, so it never opens a place under them later, as the
+ * network page's arrival.ts gives one up; a record taking a row away is no act of theirs.
+ */
+class Landing {
+  #hash: string;
+
+  /** An address, `hash`, the page opened at. */
+  constructor(hash: string) {
+    this.#hash = hash;
+  }
+
+  /** The page moved to the address `hash`, as Back or a typed fragment does. */
+  asked(hash: string): void {
+    this.#hash = hash;
+  }
+
+  /** The reader acted: what still waits is theirs no more. */
+  walked(): void {
+    this.#hash = "";
+  }
+
+  /**
+   * The place to open in `house` now, the consoles away drawn or not as `drawn` says, spending
+   * the address; nothing while it waits, once it's spent, or while the house holds no place, as
+   * a round telling none leaves it to try again.
+   */
+  lands(house: House, drawn: boolean): Place | undefined {
+    if (this.#hash === "" || house.places.length === 0) {
+      return undefined;
+    }
+    const device = namedBy(house, this.#hash);
+    if (device === undefined && !drawn) {
+      return undefined;
+    }
+    this.#hash = "";
+    return house.places.find((each) => each.id === device?.id);
   }
 }
 
@@ -180,4 +216,4 @@ class Kept {
   }
 }
 
-export { Away, Heard, Kept };
+export { Away, Heard, Kept, Landing };

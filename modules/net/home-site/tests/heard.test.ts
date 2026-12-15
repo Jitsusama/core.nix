@@ -1,11 +1,12 @@
 // What the home page heard of net's watches beside their records: what
 // each couldn't read, said until a whole answer comes in a later turn, and
-// whether the consoles away are drawn, as their own watch stands.
+// whether the consoles away are drawn, as their own watch stands, and when
+// an address lands.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { STRAY, type Standing } from "../../../local-sites/kit/feed.ts";
-import { Away, Heard, Kept } from "../heard.ts";
+import { Away, Heard, Kept, Landing } from "../heard.ts";
 import { houseOf } from "../model.ts";
 import { AWAY, DECK, LIVING, RECORDS } from "./house.ts";
 
@@ -156,28 +157,57 @@ it("puts the cursor back on a kept device drawn again, unless the reader moved i
   assert.equal(unput.put, false, "a cursor no hand put was put");
 });
 
-/** Where an address naming `fragment` lands in the house drawn while `away` stands as it does. */
-function landsAt(away: Away, fragment: string): string | undefined {
-  const found = away.lands(houseOf(RECORDS, away.now(AWAY)), `#device=${fragment}`);
-  return found === "waits" ? found : found?.id;
+/** Where `landing` lands in the house drawn while `away` stands as it does, by the place's id. */
+function landsAt(landing: Landing, away: Away): string | undefined {
+  return landing.lands(houseOf(RECORDS, away.now(AWAY)), away.drawn())?.id;
+}
+
+/** A landing on the address naming `fragment`. */
+function landingOn(fragment: string): Landing {
+  return new Landing(`#device=${fragment}`);
 }
 
 // An address naming a console away was spent on the devices' first draw, before its own watch
 // told it, and one arriving while that watch was down was spent at once though it came back.
 it("keeps an address naming nothing only while the consoles away aren't drawn", () => {
   const away = new Away();
-  assert.equal(landsAt(away, "steam-deck"), "waits", "spent before the consoles away drew");
-  assert.equal(landsAt(away, "living-room"), LIVING, "a device drawn waited");
+  const deck = landingOn("steam-deck");
+  assert.equal(landsAt(deck, away), undefined, "landed before the consoles away drew");
+  assert.equal(landsAt(landingOn("living-room"), away), LIVING, "a device drawn waited");
   away.moved(true);
-  assert.equal(landsAt(away, "steam-deck"), "waits", "spent by an answer before live");
+  assert.equal(landsAt(deck, away), undefined, "landed on an answer before live");
   away.stands(LIVE);
-  assert.equal(landsAt(away, "steam-deck"), DECK, "didn't open the console once drawn");
-  assert.equal(landsAt(away, "nowhere"), undefined, "kept naming nothing once drawn");
+  assert.equal(landsAt(deck, away), DECK, "didn't open the console once drawn");
+  assert.equal(landsAt(deck, away), undefined, "landed twice");
   away.stands({ state: "stale", since: SINCE, reason: UNREACHED });
-  assert.equal(landsAt(away, "steam-deck"), "waits", "spent while the watch was stale");
+  deck.asked("#device=steam-deck");
+  assert.equal(landsAt(deck, away), undefined, "landed while the watch was stale");
   away.moved(true);
   away.stands(LIVE);
-  assert.equal(landsAt(away, "steam-deck"), DECK, "didn't open it once drawn again");
+  assert.equal(landsAt(deck, away), DECK, "didn't open it once drawn again");
+});
+
+// A record's move walks the page too; only the reader's own act spends what waits.
+it("spends an address the reader acted over before the consoles away drew", () => {
+  const away = new Away();
+  const deck = landingOn("steam-deck");
+  landsAt(deck, away);
+  deck.walked();
+  away.stands(LIVE);
+  away.moved(true);
+  assert.equal(landsAt(deck, away), undefined, "opened a console under the reader");
+});
+
+it("spends an address naming nothing, or no place, once the consoles away are drawn", () => {
+  const away = new Away();
+  away.stands(LIVE);
+  away.moved(true);
+  for (const fragment of ["nowhere", "phone-1"]) {
+    const landing = landingOn(fragment);
+    assert.equal(landsAt(landing, away), undefined, `${fragment} opened something`);
+    landing.asked("#device=steam-deck");
+    assert.equal(landsAt(landing, away), DECK, `the address after ${fragment} didn't land`);
+  }
 });
 
 it("says the consoles away aren't shown while their watch can't be read, and why", () => {

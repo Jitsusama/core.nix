@@ -13,12 +13,12 @@
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
 import { rowOf } from "../../local-sites/kit/outline.ts";
-import { pointed, pressed } from "../../local-sites/kit/pressed.ts";
+import { acted, pointed, pressed } from "../../local-sites/kit/pressed.ts";
 import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { said, tell } from "../../local-sites/kit/status.ts";
 import { minus, Walk } from "../../local-sites/kit/walk.ts";
 import { opens, outline, UNTOLD, unlinedSaid } from "./draw.ts";
-import { Away, Heard, Kept } from "./heard.ts";
+import { Away, Heard, Kept, Landing } from "./heard.ts";
 import { type House, houseOf } from "./model.ts";
 import { agesAgain, element, write } from "./page.ts";
 import { fragmentOf } from "./words.ts";
@@ -104,12 +104,12 @@ function drawRows(): boolean {
 }
 
 /**
- * Writes in the address the device open, so a link back lands on it, or none. The reader's own
- * walk says where they mean to be, so an address still waiting is spent, never to open later.
+ * Writes in the address the device open, so a link back lands on it, or none. An address still
+ * waiting is left to land: a record taking the open row away walks the page too, and only the
+ * reader's own key or press spends it (`Landing`).
  */
 function follows(): void {
   copied = "";
-  landing = "";
   walks += 1;
   const [open] = walk.path;
   const device = open === undefined ? undefined : house?.places.find((each) => each.id === open);
@@ -122,30 +122,20 @@ function follows(): void {
   }
 }
 
-// The address's device, opened once the house holds a device, then spent, as it is by the
-// reader walking first: the address is the page's to keep after that, and only says what is open.
-let landing = location.hash;
+// The address's device, opened once the house holds it, then spent: the address is the page's
+// to keep after that, and only says what is open.
+const landing = new Landing(location.hash);
+acted(() => landing.walked());
 
-/**
- * Opens the device the address names, the first time the house holds a device after it
- * changed, answering whether it did; a round that tells none leaves the address to try again,
- * as does one naming nothing while the consoles away aren't drawn (`Away.lands`).
- */
+/** Opens the device the address names once the house holds it, answering whether it did. */
 function land(): boolean {
-  if (house === undefined || landing === "" || house.places.length === 0) {
+  const device = house === undefined ? undefined : landing.lands(house, away.drawn());
+  if (device === undefined) {
     return false;
   }
-  const device = away.lands(house, landing);
-  if (device === "waits") {
-    return false;
-  }
-  landing = "";
-  if (device !== undefined && house.places.some((each) => each.id === device.id)) {
-    walk.path = holdsNothing(device.id) ? [] : [device.id];
-    walk.putOn(device.id);
-    return true;
-  }
-  return false;
+  walk.path = holdsNothing(device.id) ? [] : [device.id];
+  walk.putOn(device.id);
+  return true;
 }
 
 /**
@@ -271,9 +261,10 @@ pointed(tree, (id) => {
   }
 });
 
+// An address moved to lands on the house built afresh, as a record's change would build it.
 addEventListener("hashchange", () => {
-  landing = location.hash;
-  draw();
+  landing.asked(location.hash);
+  told();
 });
 
 // ---- What's watched. ----
