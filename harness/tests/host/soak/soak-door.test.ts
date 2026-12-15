@@ -40,6 +40,12 @@ describe.skipIf(!packageDir)(
 						},
 					});
 					expect(
+						said,
+						"the run says where its requests go before it sends one",
+					).toContain(
+						`real slice: each request goes on to ${standIn.endpoint}`,
+					);
+					expect(
 						standIn.answered(),
 						"every request reached the stand-in",
 					).toBeGreaterThan(12);
