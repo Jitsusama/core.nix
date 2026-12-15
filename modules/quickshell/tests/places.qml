@@ -2954,11 +2954,12 @@ QtObject {
             [SessionStarts.holdResuming("", "s-1"), SessionStarts.holdResuming(undefined, "s-1")],
             [{ id: "", windowed: false }, { id: "", windowed: false }]);
         expect("a listing with no answer, or one that failed, tells nothing of what is held",
-            [[null, undefined], [null, 0], ["", 77], ["{}", 1], ["", 0], ["", undefined]]
+            [[null, undefined], [null, 0], ["", 77], ["{}", 1], ["", -1], ["", 0], ["", undefined]]
                 .map(([listed, ended]) => HeldListing.unlisted(listed, ended)),
             ["what is held here listed to no answer", "what is held here listed to no answer",
                 "the listing of what is held here failed, ending 77",
-                "the listing of what is held here failed, ending 1", "", ""]);
+                "the listing of what is held here failed, ending 1",
+                "the listing of what is held here failed, ending -1", "", ""]);
         expect("the node's answer to a start says what it began, that it stands, or why not",
             [{ Ok: { Started: { machine: "skiff", held: "h-9", attach: [] } } },
                 { Err: "s-1 is held on skiff already, so it isn't reopened" },

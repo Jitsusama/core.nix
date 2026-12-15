@@ -25,14 +25,16 @@
   and says so, a second press at once included, and begins another once the first is due no
   more; pressed once the first was said not shown yet it begins nothing while a hold still
   runs the first, while what is held is listed to no answer or to a failure, its program
-  ending as other than done, or while that listing is still out, and another once none does, the first then let go in the journal alone and
+  ending as other than done, the hold such a listing names all the same said, or while that
+  listing is still out, and another once none does, the first then let go in the journal alone and
   shown by no hand of the shell's; while the first's own start is unanswered, so no hold of
   it can be listed yet, it begins nothing, said, and is judged by the listing once the start
   is answered or a holder of the shell's own has begun it; a first that came to run while what is
   held is listed has that listing's answer begin none, and so has one let go then and begun
   again by a press since, said, while one let go with no press since is begun by that
   answer; the shell's own asking, run for once, tells what a program printed with how it
-  ended; one that runs inside a start's time tells the foot
+  ended, an end by a signal as no exit of its own; one that runs inside a start's time tells
+  the foot
   nothing; a
   start to orchestrate a quest is another than one on it; where the machine's pi is
   found not to run, or the folder is gone, a window of its own opens as it did and nothing is

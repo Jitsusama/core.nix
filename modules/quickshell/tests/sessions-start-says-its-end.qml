@@ -255,6 +255,25 @@ ShellRoot {
                 root.ends = root.ends.concat([`${text} ${ended}`]);
             }),
             meant: root.meant([], { ends: ["held 77"], due: 2 }) },
+        // A listing that failed part way may still name the hold that
+        // runs the first: that much it tells, so the hold is said.
+        { path: "a listing that failed yet names the hold that runs the first says that hold",
+            does: () => {
+                root.holdsSaid = root.holding("h-kept", root.minted[2]);
+                root.holdsEnded = 3;
+                root.keel();
+            },
+            meant: root.meant(["Keel: heldAlready"], { due: 2 }),
+            after: () => {
+                root.holdsSaid = "";
+                root.holdsEnded = 0;
+            } },
+        // Ended by a signal, a program has no exit of its own to tell.
+        { path: "the shell's own asking tells an end by a signal as no exit",
+            does: () => root.realAsks(["sh", "-c", "printf held; kill -KILL $$"], (text, ended) => {
+                root.ends = root.ends.concat([`${text} ${ended}`]);
+            }),
+            meant: root.meant([], { ends: ["held -1"], due: 2 }) },
         // A pi that died unseen left every press of its start refused
         // for five minutes. The one passed over is let go as the next is
         // begun: left due, the foot said it never came up, under the
