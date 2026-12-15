@@ -5,7 +5,8 @@
 //! name, at the first of a link and at
 //! each ten times as many, with how many there were; where it is
 //! shaped as the answer to an ask that waits, the line names the
-//! ask.
+//! ask. And the other side of it: an answer in shape that holds a
+//! machine's record reaches whoever asked whole.
 
 use super::*;
 
@@ -222,5 +223,53 @@ async fn a_key_that_is_no_plain_name_is_told_by_its_length_alone() {
     assert!(
         !told[0].contains("this node said so") && !told[0].contains("kind"),
         "and nothing of it reaches the log: {told:?}"
+    );
+}
+
+// A facts lead's row of 14 December 2026, the other side of it: an
+// answer in shape goes through the same reader, so a record that
+// says what its system was built from and when it booted reaches
+// whoever asked with both words as the machine said them, and the
+// log is told of no line unread. Until this case only a look-alike
+// of the reader had read such a record.
+#[tokio::test]
+async fn an_answer_holding_a_machine_that_says_its_build_and_its_boot_is_read_whole() {
+    let asks = Asks::default();
+    let mut link = Link::carried_by(&asks).await;
+    let asking = {
+        let asks = asks.clone();
+        tokio::spawn(async move { asks.take("tern", take_handed().0).await })
+    };
+    let _handed = link.heard().await;
+    let measured = crate::facts::measure("tern", &crate::facts::Sources::nowhere());
+    let mut record = serde_json::to_value(measured).expect("a record");
+    let commit = "0123456789abcdef0123456789abcdef01234567";
+    let built_from = json!({"commit": commit, "since": 1_797_180_485_u64});
+    let booted = json!({"at": "2026-12-14T09:00:00Z", "received": 7, "sent": 9});
+    record["built_from"] = built_from.clone();
+    record["booted"] = booted.clone();
+    let wrote = json!({"ask": 0, "reply": {"Ok": {"Machine": record}}}).to_string();
+    let read = serde_json::from_str(&wrote);
+    assert!(
+        matches!(
+            read,
+            Ok(FromLink::Answered(Answered {
+                ask: 0,
+                reply: Ok(Response::Machine(_))
+            }))
+        ),
+        "the line is an answer as the node's reader reads one"
+    );
+    let told = told_of(&asks, &mut link, &[wrote.as_str()]).await;
+    assert_eq!(told, [""; 0], "an answer in shape is no line unread");
+    let answered = tokio::time::timeout(PATIENCE, asking).await;
+    let Ok(Ok(Ok(Ok(Response::Machine(machine))))) = answered else {
+        panic!("whoever asked heard no machine");
+    };
+    let said = serde_json::to_value(machine).expect("a record");
+    assert_eq!(
+        (&said["built_from"], &said["booted"]),
+        (&built_from, &booted),
+        "its build and its boot as the machine said them"
     );
 }
