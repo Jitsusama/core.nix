@@ -47,13 +47,27 @@ impl WorkDisk {
     /// at its name holds nobody, and both what numbers its disk and
     /// that disk's size are read of what was opened.
     pub(super) fn read(home: &Path, record: Option<&Path>) -> Option<Self> {
+        Self::read_by(home, record, folder)
+    }
+
+    /// [`Self::read`], the data home opened by `open` where that is
+    /// another than the system's own way ([`folder`]).
+    pub(super) fn read_by(
+        home: &Path,
+        record: Option<&Path>,
+        open: impl FnOnce(&Path) -> rustix::io::Result<File> + Send + 'static,
+    ) -> Option<Self> {
         let homes = home.metadata().ok()?.dev();
-        let shared = record?.parent()?.parent()?;
-        let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
-        let shared = File::from(rustix::fs::open(shared, flags, Mode::empty()).ok()?);
+        let shared = open(record?.parent()?.parent()?).ok()?;
         let apart = shared.metadata().ok()?.dev() != homes;
         Self::whole(apart.then(|| counted(rustix::fs::fstatvfs(&shared)))??)
     }
+}
+
+/// What stands at `name`, opened once and only as a folder.
+fn folder(name: &Path) -> rustix::io::Result<File> {
+    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+    rustix::fs::open(name, flags, Mode::empty()).map(File::from)
 }
 
 /// The size of the disk holding `folder` and how much of it is free to

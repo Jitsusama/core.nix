@@ -11,6 +11,9 @@ use serde_json::{Value, json};
 use super::super::{Sources, measure};
 use super::says_what_it_was_built_from::{heard_from_text, held_first, said_with};
 
+// How long a measure waits for its work disk.
+mod in_time;
+
 /// What tells the log of a work disk said in a way that isn't read.
 const WHAT: &str = "a machine's work disk";
 
