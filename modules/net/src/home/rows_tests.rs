@@ -564,7 +564,7 @@ fn every_row_is_its_own_thing_two_thermostats_or_not() {
 }
 
 #[test]
-fn a_tv_not_answering_or_owning_to_no_app_says_so_and_offers_none() {
+fn a_tv_not_answering_in_standby_or_owning_to_no_app_says_so_and_offers_none() {
     let silent = rows_of(&with_apps(false));
     let apps = format!("{TELEVISION}:apps");
     assert_eq!(
@@ -580,5 +580,16 @@ fn a_tv_not_answering_or_owning_to_no_app_says_so_and_offers_none() {
         side(&row(&made(), &apps)),
         vec!["not known yet"],
         "a TV owning to no app yet didn't say its apps aren't known"
+    );
+    let mut standby = network();
+    for device in &mut standby.devices {
+        if let Some(television) = device.television.as_mut() {
+            television.power = Some("standby".to_owned());
+        }
+    }
+    assert_eq!(
+        side(&row(&rows_of(&standby), &apps)),
+        vec!["known once it's on"],
+        "a TV in standby said its apps aren't known, as if net never learned them"
     );
 }

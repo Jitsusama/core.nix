@@ -123,7 +123,11 @@
       "id": "home:apps",
       "in": "home:television",
       "name": "Apps",
-      "said": { "silent": "not answering", "unknown": "not known yet" }
+      "said": {
+        "silent": "not answering",
+        "standby": "known once it's on",
+        "unknown": "not known yet"
+      }
     },
     {
       "id": "home:app",
