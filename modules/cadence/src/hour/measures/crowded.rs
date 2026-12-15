@@ -33,7 +33,8 @@
 //! minutes after the stop's, the two being stamped by two clocks.
 //! Every doubt between the two goes to the stop, the node's own word,
 //! or a far machine's stamp alone could count a machine that is off,
-//! each hour (round 000451, F12, F17). What a machine holds is
+//! each hour (round 000451, F12, F17): a stop that says no time that
+//! reads stands too (round 000453, F2). What a machine holds is
 //! another matter: each
 //! realm's node counts its own realm's held sessions, so a machine
 //! that is judged holds nothing only where every row of it says so
@@ -140,10 +141,11 @@ const CARRIED: i64 = 3600;
 
 /// How long after a stop was last said a link must have carried its
 /// machine to be known to have carried it after, in seconds. The stop
-/// is stamped by the node that noted it, once, seconds after the link
-/// dropped, and the carry by the far machine: with none, a far clock
+/// is stamped by the node that noted it, anew each time its way in
+/// says so, and the carry by the far machine: with none, a far clock
 /// a few seconds ahead counted a machine just stopped for its last
-/// hour (round 000451, F17).
+/// hour (round 000451, F17). A far clock further ahead than this
+/// still does, once the hour passes its stamp (round 000453, F21).
 const AFTER: i64 = 600;
 
 impl Knows {
@@ -169,9 +171,10 @@ impl Knows {
     /// unless the link is known to have carried the machine after it
     /// ([`AFTER`]): a carry that says no time, or one ahead of the
     /// hour, is under every stop, and at the bound the stop stands. A
-    /// stop that says no time reads as said at the epoch, as mycelium
-    /// reads one left from before. Of two rows a link last carried,
-    /// the later knows more.
+    /// stop that says no time that reads stands over every carry, as
+    /// on main: a node of this build always says one, so such a stop
+    /// is another build's, and may be a moment old (round 000453, F2).
+    /// Of two rows a link last carried, the later knows more.
     fn beside(self, row: &Crowded, now: i64) -> (u8, i64, bool) {
         match self {
             Self::Old => (0, 0, false),
@@ -179,7 +182,12 @@ impl Knows {
                 let known = row.measured.filter(|at| *at <= now);
                 (1, known.unwrap_or(i64::MIN), false)
             }
-            Self::Off => (1, row.stopped.unwrap_or(0).saturating_add(AFTER), true),
+            Self::Off => {
+                let bound = row
+                    .stopped
+                    .map_or(i64::MAX, |said| said.saturating_add(AFTER));
+                (1, bound, true)
+            }
             Self::Now => (2, 0, false),
         }
     }

@@ -137,8 +137,9 @@ pub struct Crowded {
     /// When its way in last said its machine stopped, in seconds since
     /// the epoch, as its stop's record says it (`stopped.said`,
     /// mycelium's `facts::Stopped`); none where it says none as a
-    /// whole number. A link that carried the machine later than this
-    /// carried one that ran after the stop was last said. Of a machine
+    /// whole number, and such a stop stands. A link known to have
+    /// carried the machine well after this carried one that ran after
+    /// the stop was last said (the crowded measure's bound). Of a machine
     /// held off or whose link rests it would be when the node
     /// answered, but such a row is none that is off.
     pub stopped: Option<i64>,
@@ -482,7 +483,7 @@ mod tests {
 
     /// When a stop was last said is read as its record says it, a
     /// whole number of seconds: one that says none, or says it another
-    /// way, says no time, and the hour's measure counts on that doubt.
+    /// way, says no time, and the hour's measure lets that stop stand.
     #[test]
     fn when_a_stop_was_last_said_is_read_only_as_a_whole_number() {
         let row = |name: &str, said: &str| {

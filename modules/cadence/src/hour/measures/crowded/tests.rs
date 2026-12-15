@@ -408,11 +408,11 @@ fn a_machine_another_realms_row_counted_says_so() {
 /// realm's fresh count of a machine that runs, each hour, for as long
 /// as the record stood (round 000446, F11; round 000439, F4, F12).
 /// Every doubt goes to the stop, as before: a carry inside the ten
-/// minutes, one that says no time or a time ahead, which a far
-/// machine's own stamp could hold for good (round 000451, F12, F17),
-/// and a row past the hour. A stop that says no time, or none that
-/// reads, is one left from before, as mycelium reads it. The counted
-/// line is the carried row's, told apart by what it is over (F7).
+/// minutes, one that says no time or a time ahead (round 000451,
+/// F12, F17), a row past the hour, and a stop that says no time that
+/// reads, which a node of another build may have said a moment ago
+/// (round 000453, F2). The counted line is the carried row's, told
+/// apart by what it is over (F7).
 #[test]
 fn a_stop_stands_unless_a_link_is_known_to_have_carried_its_machine_after() {
     let none = r#"{"Ok":{"Sessions":[]}}"#;
@@ -423,10 +423,7 @@ fn a_stop_stands_unless_a_link_is_known_to_have_carried_its_machine_after() {
             (m.now, m.behind, m.says)
         };
         let (one, other) = (both(rows), both([rows[1], rows[0]]));
-        assert_eq!(
-            one, other,
-            "the order two realms' rows came in changed the answer"
-        );
+        assert_eq!(one, other, "the order the rows came in changed the answer");
         one
     };
     let stopped = |ago: i64| off_said("shared", &(NOW - ago).to_string());
@@ -438,18 +435,16 @@ fn a_stop_stands_unless_a_link_is_known_to_have_carried_its_machine_after() {
     let in_words = off_said("shared", r#""now""#);
     let line = "shared is over its room (io) as a link last carried it, while mac has room";
     let counted = (1.0, vec![line.to_owned()], SAYS.to_owned());
+    let at_hour = on_io(carried("shared", 0, 2));
     assert_eq!(
-        [&stopped(7200), &stopped(661), &unsaid, &in_words].map(|stop| read([stop, &held])),
-        [counted.clone(), counted.clone(), counted.clone(), counted],
-        "a stop last said over ten minutes before a link carried its machine, or one \
-         that says no time that reads, left the machine unjudged, or the stop's row \
-         worded the line"
+        [(661, &held), (7200, &held), (7200, &at_hour)]
+            .map(|(ago, row)| read([&stopped(ago), row])),
+        [(); 3].map(|()| counted.clone()),
+        "a stop last said over ten minutes before a link carried its machine, at the \
+         hour itself too, left the machine unjudged, or the stop's row worded the line"
     );
-    let unjudged = (
-        0.0,
-        Vec::new(),
-        format!("{SAYS} (shared is off, not judged)"),
-    );
+    let off_note = format!("{SAYS} (shared is off, not judged)");
+    let unjudged = (0.0, Vec::new(), off_note);
     assert_eq!(
         [
             read([&stopped(660), &held]),
@@ -457,12 +452,16 @@ fn a_stop_stands_unless_a_link_is_known_to_have_carried_its_machine_after() {
             read([&off("shared"), &untimed]),
             read([&stopped(7200), &untimed]),
             read([&off("shared"), &ahead]),
+            read([&stopped(7200), &ahead]),
             read([&stopped(10_800), &old]),
+            read([&unsaid, &held]),
+            read([&in_words, &held]),
+            read([&off_said("shared", &i64::MAX.to_string()), &held]),
         ],
-        [(); 6].map(|()| unjudged.clone()),
+        [(); 10].map(|()| unjudged.clone()),
         "a machine its node says is off was judged on a link not known to have carried \
          it after: one inside ten minutes of the stop, one that says no time or a time \
-         ahead, or one past the hour"
+         ahead, one past the hour, or one beside a stop that says no time that reads"
     );
 }
 
