@@ -2719,9 +2719,19 @@ or launchd, and [`home.nix`][2] the account's.
   plainly, with no answer after. Either is said of the first
   folder the step looks up and of the first disk it measures,
   and once more of each as it comes to the silent disk: its
-  measure, and the first folder the step looks up at or under
-  that disk's path, which is as likely on it and so the one the
-  step is held at. After either, none beside it is named of
+  measure, and the first folder the step looks up that it
+  last found on that disk, the one the step is held at. The
+  step notes at each watch which watched disk each folder lay
+  on, and a pass's probe which one the guard's state does, so
+  a folder is on the silent disk by where it was found and not
+  by its path: by the two paths, every folder was said on a
+  silent disk mounted at the root, and none that a link led
+  onto one was. A measure behind the heartbeat's write into a
+  state so found is said of the disk the state lies on. What
+  was found on no disk, as every folder is at a guard's first
+  watch and the state is on a Mac, where no probe is made, is
+  said as beside the silent disk, which holds whichever disk
+  it lies on. After either, none beside it is named of
   that kind: four lines at the most of each kind of asking
   behind one measure of the heartbeat's, and no plain line once
   any was a warning, since said of each thing asked a disk slow at
@@ -3685,6 +3695,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/status/beaten.rs` | the status the beats keep between a step's writes, and what is told to it |
 | `src/daemon/status/beaten/kept.rs` | what the heartbeat's thread keeps beside the status, held as out on the guard's state |
 | `src/daemon/status/out.rs` | a disk a measure is out on, and what is said of it as it is found so, followed out and answered |
+| `src/daemon/status/out/lay.rs` | which watched disk each folder the step asks lay on at its last watch, for what a step says as it goes out |
 | `src/daemon/status/run.rs` | the heartbeat's beats that find the step out with no status reached between them, counted as a run |
 | `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |
 | `src/daemon/status/weighed.rs` | its cases of a step's word of a disk weighed with the beats' |

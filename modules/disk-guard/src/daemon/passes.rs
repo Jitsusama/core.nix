@@ -747,7 +747,16 @@ impl Guard {
             return None;
         }
         let state = self.memory_path.parent()?;
-        if self.lies(state).ok()? != self.lies(path).ok()? {
+        let on = self.lies(state).ok()?;
+        // The state's disk is noted where the guard watches it,
+        // for what a step says of a write into it as it goes out
+        // behind the heartbeat's thread, and of what it asks
+        // behind that thread's own write there.
+        if let Some(watched) = self.watched.get(&on) {
+            let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
+            beaten.lay.lies_on(state, &watched.path);
+        }
+        if on != self.lies(path).ok()? {
             return None;
         }
         let asked = (state, Asking::Write);

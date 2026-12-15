@@ -2,9 +2,12 @@
 //! that finds it so says of it, what is said as it answers, and
 //! what the step says as it goes out behind the heartbeat's.
 
+mod lay;
+
 use super::run::Run;
 use crate::WARNING_LEVEL;
 use crate::words::span;
+pub(in crate::daemon) use lay::Lay;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -180,13 +183,17 @@ impl Out {
     /// disk was said silent at every beat. Either is said of the
     /// first folder the step looks up and of the first disk it
     /// measures, and once more of each as it comes to the silent
-    /// disk: its measure, and the first folder it looks up at or
-    /// under that disk's path, as likely on it and so the one the
-    /// step is held at. After either, none beside it is named of
-    /// that kind: four lines at the most of each kind of asking,
+    /// disk: its measure, and the first folder it looks up that
+    /// the step last found on that disk (`lay`), the one it is
+    /// held at. After either, none beside it is named of that
+    /// kind: four lines at the most of each kind of asking,
     /// however many folders and disks a step asks, and no plain
-    /// line once any was a warning. A write into the state is
-    /// under the silent disk as a folder is, by its path. Said
+    /// line once any was a warning. A write into the state is on
+    /// the silent disk as a folder is, where a pass's probe found
+    /// it there; and what the step asks is of the heartbeat's
+    /// disk too where that thread is out on a write into a state
+    /// so found. What is found on no disk is said as beside the
+    /// silent one, which holds whichever disk it lies on. Said
     /// of each, a disk
     /// slow at one measure was warned of once for every folder
     /// the guard watches, each line naming a folder that answered.
@@ -196,11 +203,25 @@ impl Out {
     /// pacer's second beat has named
     /// too: that line says no beat measures the disk, and nothing
     /// of a step held beside it.
-    pub(super) fn followed(&mut self, (path, asking): (&Path, Asking), now: f64) -> Option<String> {
+    pub(super) fn followed(
+        &mut self,
+        (path, asking): (&Path, Asking),
+        lay: &Lay,
+        now: f64,
+    ) -> Option<String> {
         let warns = now - self.since >= MET;
-        let onto = match asking {
-            Asking::Room => self.path == path,
-            Asking::Place | Asking::Write => path.starts_with(&self.path),
+        let shared = lay.shared((&self.path, self.asking), (path, asking));
+        let (onto, asked) = (shared.is_some(), path.display());
+        // A folder or a state is named whichever it is: only what
+        // the heartbeat's thread asks of its path, the disk's room
+        // or a write into the state, is asked of it "too".
+        let whom = match shared {
+            None => asked.to_string(),
+            Some(_) if self.path == path && self.asking == asking => "it too".to_owned(),
+            Some(_) if self.path == path => format!("{asked} itself"),
+            Some(disk) if disk == self.path => format!("{asked} on it"),
+            Some(disk) if disk == path => format!("{asked}, the disk it lies on"),
+            Some(_) => format!("{asked} on its disk"),
         };
         let said = |&(asked, of_it, warned): &(Asking, bool, bool)| {
             (warned && !warns) || (asked == asking && warned == warns && (of_it || !onto))
@@ -209,18 +230,9 @@ impl Out {
             return None;
         }
         self.followed.push((asking, onto, warns));
-        let (silent, asked) = (self.path.display(), path.display());
+        let silent = self.path.display();
         let (asks, (its, _, its_of)) = (asking.words().1, self.asking.words());
         let idle = "the guard does nothing, and its status goes unstamped";
-        // A folder or a state is named whichever it is: only what
-        // the heartbeat's thread asks of its path, the disk's room
-        // or a write into the state, is asked of it "too".
-        let whom = match (onto, self.path == path) {
-            (false, _) => asked.to_string(),
-            (true, true) if self.asking == asking => "it too".to_owned(),
-            (true, true) => format!("{asked} itself"),
-            (true, false) => format!("{asked} under it"),
-        };
         if !warns {
             let should = ["should neither answer", "should it not answer"][usize::from(onto)];
             return Some(format!(
@@ -240,9 +252,18 @@ impl Out {
 
 #[cfg(test)]
 mod tests {
-    use super::{Asking, By, Out};
+    use super::{Asking, By, Lay, Out};
     use std::io;
     use std::path::Path;
+
+    /// A lay that notes each path as on the disk beside it.
+    fn noted(lies: &[(&str, &str)]) -> Lay {
+        let mut lay = Lay::default();
+        for (path, disk) in lies {
+            lay.lies_on(Path::new(path), Path::new(disk));
+        }
+        lay
+    }
 
     // A guard whose beats don't measure a disk while it doesn't
     // answer says which disk and for how long, at the second beat to
@@ -309,16 +330,16 @@ mod tests {
     fn a_step_that_goes_out_behind_a_measure_names_the_first_disk_and_the_silent_one() {
         let (silent, beside, other) = (Path::new("/data"), Path::new("/home"), Path::new("/var"));
         let mut out = Out::asked(silent, 100.0, By::Heartbeat);
-        let room = Asking::Room;
+        let (room, lay) = (Asking::Room, Lay::default());
         let said = [
-            out.followed((beside, room), 100.2),
-            out.followed((silent, room), 100.4),
-            out.followed((other, room), 100.6),
-            out.followed((beside, room), 100.8),
-            out.followed((beside, room), 103.0),
-            out.followed((silent, room), 9000.0),
-            out.followed((other, room), 9001.0),
-            out.followed((silent, room), 9005.0),
+            out.followed((beside, room), &lay, 100.2),
+            out.followed((silent, room), &lay, 100.4),
+            out.followed((other, room), &lay, 100.6),
+            out.followed((beside, room), &lay, 100.8),
+            out.followed((beside, room), &lay, 103.0),
+            out.followed((silent, room), &lay, 9000.0),
+            out.followed((other, room), &lay, 9001.0),
+            out.followed((silent, room), &lay, 9005.0),
             out.answered(9010.0, None),
         ];
         let warns = crate::WARNING_LEVEL;
@@ -362,17 +383,18 @@ mod tests {
     #[test]
     fn a_step_that_only_met_a_measure_says_no_answer_and_one_named_is_still_said() {
         let (silent, beside) = (Path::new("/data"), Path::new("/home"));
+        let lay = Lay::default();
         let mut met = Out::asked(silent, 100.0, By::Heartbeat);
         let only_met = [
-            met.followed((beside, Asking::Room), 100.0),
-            met.followed((silent, Asking::Room), 100.2),
+            met.followed((beside, Asking::Room), &lay, 100.0),
+            met.followed((silent, Asking::Room), &lay, 100.2),
             met.answered(100.5, None),
         ];
         let mut named = Out::asked(silent, 100.0, By::Heartbeat);
         let beats = [named.unanswered(110.0), named.unanswered(120.0)];
         let after = [
-            named.followed((beside, Asking::Room), 125.0),
-            named.followed((silent, Asking::Room), 130.0),
+            named.followed((beside, Asking::Room), &lay, 125.0),
+            named.followed((silent, Asking::Room), &lay, 130.0),
         ];
         let warns = crate::WARNING_LEVEL;
         let unanswered =
@@ -414,14 +436,16 @@ mod tests {
     #[test]
     fn a_step_names_none_beside_the_silent_disk_after_it_nor_plainly_after_a_warning() {
         let (silent, beside) = (Path::new("/data"), Path::new("/home"));
-        let room = Asking::Room;
+        let (room, lay) = (Asking::Room, Lay::default());
         let mut first = Out::asked(silent, 100.0, By::Heartbeat);
         let onto_first = [(silent, 100.2), (beside, 100.4)]
-            .map(|(path, now)| first.followed((path, room), now).is_some());
+            .map(|(path, now)| first.followed((path, room), &lay, now).is_some());
         let mut warned = Out::asked(silent, 100.0, By::Heartbeat);
         let set_back = [(beside, 125.0), (beside, 100.5), (silent, 100.6)]
-            .map(|(path, now)| warned.followed((path, room), now).is_some());
-        let looked_up = warned.followed((beside, Asking::Place), 100.7).is_some();
+            .map(|(path, now)| warned.followed((path, room), &lay, now).is_some());
+        let looked_up = warned
+            .followed((beside, Asking::Place), &lay, 100.7)
+            .is_some();
         assert_eq!(
             (onto_first, set_back, looked_up),
             ([true, false], [true, false, false], false),
@@ -435,22 +459,25 @@ mod tests {
     // A write into the guard's state is asked of no disk's room
     // and looked up nowhere. Said as a measure, a state that takes
     // no write read as a disk nobody could measure. A step's is
-    // said under the silent disk where the state lies under its
-    // path, and of the very state the heartbeat's thread writes
-    // as of it too; and that thread is said back from its write,
+    // said on the silent disk where the state was found on it,
+    // and of the very state the heartbeat's thread writes as of
+    // it too; a measure behind that thread's write is said of
+    // the disk the state lies on, where it is: said as beside,
+    // one disk read as two that might each answer. And that
+    // thread is said back from its write,
     // not answered, since a keeper hands back no failure.
     #[test]
     fn a_write_into_the_state_is_said_as_a_write_and_not_as_a_measure() {
         let (state, silent) = (Path::new("/data/state"), Path::new("/data"));
-        let write = Asking::Write;
+        let (write, lay) = (Asking::Write, noted(&[("/data/state", "/data")]));
         let mut probe = Out::asked(state, 100.0, By::Step).of(write);
         let unanswered = [probe.unanswered(110.0), probe.unanswered(140.0)];
         let answered = probe.answered(150.0, None);
         let mut measure = Out::asked(silent, 100.0, By::Heartbeat);
-        let under = [100.5, 103.0].map(|now| measure.followed((state, write), now));
+        let under = [100.5, 103.0].map(|now| measure.followed((state, write), &lay, now));
         let mut keeps = Out::asked(state, 100.0, By::Heartbeat).of(write);
         let onto = [(state, write, 100.5), (silent, Asking::Room, 103.0)]
-            .map(|(path, asking, now)| keeps.followed((path, asking), now));
+            .map(|(path, asking, now)| keeps.followed((path, asking), &lay, now));
         let back = keeps.back(104.0);
         let warns = crate::WARNING_LEVEL;
         let idle = "the guard does nothing, and its status goes unstamped";
@@ -462,11 +489,11 @@ mod tests {
             "disk-guard: /data/state answered its write after 50 s".to_owned(),
             format!(
                 "disk-guard: the heartbeat's measure of /data is out as the step writes \
-                 into /data/state under it: should it not answer, {idle}"
+                 into /data/state on it: should it not answer, {idle}"
             ),
             format!(
                 "{warns}disk-guard: /data hasn't answered the heartbeat's measure for 3 s, \
-                 and the step now writes into /data/state under it: until it answers {idle}"
+                 and the step now writes into /data/state on it: until it answers {idle}"
             ),
             format!(
                 "disk-guard: the heartbeat's write into /data/state is out as the step \
@@ -474,7 +501,8 @@ mod tests {
             ),
             format!(
                 "{warns}disk-guard: /data/state hasn't answered the heartbeat's write for \
-                 3 s, and the step now measures /data: while neither answers {idle}"
+                 3 s, and the step now measures /data, the disk it lies on: until it \
+                 answers {idle}"
             ),
             "disk-guard: the heartbeat's thread is back from its write into /data/state \
              after 4 s"
@@ -500,11 +528,11 @@ mod tests {
     // write, or a second measure, that nobody made.
     #[test]
     fn another_asking_of_the_silent_path_is_not_said_as_asked_of_it_too() {
-        let path = Path::new("/data");
+        let (path, lay) = (Path::new("/data"), Lay::default());
         let asked = || Out::asked(path, 100.0, By::Heartbeat);
         let (mut measure, mut write) = (asked(), asked().of(Asking::Write));
-        let written = measure.followed((path, Asking::Write), 100.5);
-        let measured = write.followed((path, Asking::Room), 100.5);
+        let written = measure.followed((path, Asking::Write), &lay, 100.5);
+        let measured = write.followed((path, Asking::Room), &lay, 100.5);
         let said = [
             "the heartbeat's measure of /data is out as the step writes into /data itself",
             "the heartbeat's write into /data is out as the step measures /data itself",
@@ -528,15 +556,54 @@ mod tests {
     // wrote the line at every beat.
     #[test]
     fn the_heartbeats_thread_is_said_back_from_no_write_a_step_only_met() {
-        let path = Path::new("/data");
+        let (path, lay) = (Path::new("/data"), Lay::default());
         let asked = || Out::asked(path, 100.0, By::Heartbeat).of(Asking::Write);
         let mut met = asked();
-        let followed = met.followed((path, Asking::Room), 100.5).is_some();
+        let followed = met.followed((path, Asking::Room), &lay, 100.5).is_some();
         assert_eq!(
             (followed, [met.back(101.0), asked().back(101.0)]),
             (true, [None, None]),
             "a step that went out behind the heartbeat's write said nothing; or that \
              thread was said back from a write that a step only met, or that met nobody"
+        );
+    }
+
+    // A folder is on the silent disk where the step last found
+    // it there, whatever its path: said so by the two paths, the
+    // first folder looked up behind a silent root disk was said
+    // to hold the step whichever disk it lay on, the folder that
+    // did went unnamed, and one a link led onto the silent disk
+    // was said beside it. A folder found on no disk is beside.
+    #[test]
+    fn a_folder_is_on_the_silent_disk_by_where_it_was_found_and_not_by_its_path() {
+        let lay = noted(&[("/home/x", "/home"), ("/srv/link", "/")]);
+        let mut root = Out::asked(Path::new("/"), 100.0, By::Heartbeat);
+        let follows = ["/home/x", "/srv/unseen", "/srv/link"]
+            .map(|path| root.followed((Path::new(path), Asking::Place), &lay, 103.0));
+        let mut home = Out::asked(Path::new("/home"), 100.0, By::Heartbeat);
+        let linked = home.followed((Path::new("/srv/link"), Asking::Place), &lay, 103.0);
+        let behind = |silent: &str, asks: &str| {
+            Some(format!(
+                "{}disk-guard: {silent} hasn't answered the heartbeat's measure for 3 s, \
+                 and the step now looks up {asks} the guard does nothing, and its status \
+                 goes unstamped",
+                crate::WARNING_LEVEL
+            ))
+        };
+        assert_eq!(
+            (follows, linked),
+            (
+                [
+                    behind("/", "/home/x: while neither answers"),
+                    None,
+                    behind("/", "/srv/link on it: until it answers"),
+                ],
+                behind("/home", "/srv/link: while neither answers")
+            ),
+            "a folder last found on another disk was said on the silent root disk \
+             for lying under its path; or a second folder beside was named; or one \
+             found on the silent disk, not under its path, wasn't said on it, or \
+             was said on another"
         );
     }
 
@@ -581,6 +648,7 @@ mod tests {
         let failed = out.answered(150.0, Some(&io::Error::other("stale")));
         let mut heartbeats = Out::asked(Path::new("/data"), 100.0, By::Heartbeat);
         let (silent, under) = (Path::new("/data"), Path::new("/data/builds"));
+        let lay = noted(&[("/data/builds", "/data"), ("/data/logs", "/data")]);
         let (place, room) = (Asking::Place, Asking::Room);
         let asks = [
             (folder, place, 100.5),
@@ -593,9 +661,10 @@ mod tests {
             (folder, place, 103.0),
             (under, place, 104.0),
         ];
-        let follows = asks.map(|(path, asking, now)| heartbeats.followed((path, asking), now));
+        let follows =
+            asks.map(|(path, asking, now)| heartbeats.followed((path, asking), &lay, now));
         let mut itself = Out::asked(silent, 100.0, By::Heartbeat);
-        let itself = itself.followed((silent, place), 100.1);
+        let itself = itself.followed((silent, place), &lay, 100.1);
         let warns = crate::WARNING_LEVEL;
         let idle = "the guard does nothing, and its status goes unstamped";
         let met = |asks: &str| {
@@ -625,22 +694,22 @@ mod tests {
                 )),
                 [
                     met("looks up /home/cache: should neither answer"),
-                    met("looks up /data/builds under it: should it not answer"),
+                    met("looks up /data/builds on it: should it not answer"),
                     None,
                     None,
                     None,
                     met("measures /home: should neither answer"),
                     met("measures it too: should it not answer"),
                     behind("3 s", "looks up /home/cache: while neither answers"),
-                    behind("4 s", "looks up /data/builds under it: until it answers"),
+                    behind("4 s", "looks up /data/builds on it: until it answers"),
                 ],
                 met("looks up /data itself: should it not answer")
             ),
             "a folder the step is out looking up isn't named as a lookup at the second \
              beat to find it so, or as it fails; or a step that goes out looking one up \
              behind the heartbeat's thread says it measures the folder; or names no \
-             folder of its own at or under the path that thread measures, the first \
-             alone, or one beside after it; or says nothing of the first disk it \
+             folder of its own that it last found on the disk that thread measures, \
+             the first alone, or one beside after it; or says nothing of the first disk it \
              measures after, or as it then measures that path; or that it looks up \
              \"it too\" where the folder is that very path"
         );

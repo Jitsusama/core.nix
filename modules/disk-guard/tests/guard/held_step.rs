@@ -289,7 +289,7 @@ fn followed_out(
     // or a measure, and of the silent disk or beside it.
     let asks = |line: &&str| {
         let (_, asks) = line.split_once(" the step ")?;
-        let onto = [" under it: ", " itself: ", " it too: "];
+        let onto = [" on it: ", " itself: ", " it too: "];
         let onto = onto.iter().any(|onto| asks.contains(onto));
         Some((line.starts_with(&warns), asks.contains("looks up "), onto))
     };

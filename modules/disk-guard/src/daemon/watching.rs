@@ -262,6 +262,11 @@ impl Guard {
                 beaten.forgets(&watched.path);
             }
         }
+        // Where each folder lay at this watch is what a step
+        // that goes out behind the heartbeat's thread says a
+        // folder's disk by.
+        let lay = seen.values().map(|seen| (seen.path.as_path(), &seen.under));
+        beaten.lay.watched(lay);
         drop(beaten);
         // A guard started with spent builds unjudged knows only that some
         // disk holds them, so every disk it watches judges its own again;
@@ -277,7 +282,7 @@ impl Guard {
 
 #[cfg(test)]
 mod tests {
-    use super::{lies_on, still_at};
+    use super::{Asking, lies_on, still_at};
     use crate::band::{Band, Space};
     use crate::clock::Tick;
     use crate::config::{Dedupe, Garbage, System};
@@ -496,6 +501,48 @@ mod tests {
              for, for a resting pass's disks or for one the machine's guard \
              collects on wasn't made, or was made with the step held as out by \
              nothing"
+        );
+    }
+
+    // A watch notes which watched disk each folder lay on, and
+    // a pass's probe, made on Linux alone, which one the guard's
+    // state does: what a step that goes out behind the
+    // heartbeat's thread says a folder's disk by. Noted by
+    // neither, a folder was on a silent disk by its path alone,
+    // as every folder is on one mounted at the root.
+    #[test]
+    fn a_watch_and_a_probe_note_which_disk_a_folder_and_the_state_lie_on() {
+        let home = tempfile::tempdir().unwrap();
+        let scratch = home.path().join("scratch");
+        let mut guard = crate::daemon::tests::watching(home.path());
+        let state = guard.state().to_owned();
+        fs::create_dir_all(&state).unwrap();
+        let tick = Tick {
+            wall: 0.0,
+            monotonic: 0.0,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        let on_its_disk = |guard: &crate::daemon::Guard, asked: (&Path, Asking)| {
+            let disk = guard.watched.values().next().map(|disk| disk.path.clone());
+            let beaten = guard.beaten.lock().unwrap();
+            disk.is_some_and(|disk| beaten.lay.shared((&disk, Asking::Room), asked).is_some())
+        };
+        let (folder, written) = ((scratch.as_path(), Asking::Place), (&*state, Asking::Write));
+        guard.watch(&tick);
+        let watched = [on_its_disk(&guard, folder), on_its_disk(&guard, written)];
+        drop(guard.probe(home.path()));
+        let probed = on_its_disk(&guard, written);
+        guard.watch(&tick);
+        let kept = on_its_disk(&guard, written);
+        let linux = cfg!(target_os = "linux");
+        assert_eq!(
+            (watched, probed, kept),
+            ([true, false], linux, linux),
+            "a watch didn't note its folder as on the disk it watches there, or \
+             noted the guard's state, no folder of a source's; or a pass's probe \
+             didn't note the state on that disk, where one is made; or the watch \
+             after let it go"
         );
     }
 
