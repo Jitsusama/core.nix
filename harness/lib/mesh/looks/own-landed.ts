@@ -513,6 +513,41 @@ function landingOf(
 	return landingOf(into, byBranch, new Set([...within, change]));
 }
 
+/** Each of `changes` whose host says the branch that holds it, by that branch. */
+function byBranchOf(
+	changes: readonly OwnChange[],
+): ReadonlyMap<string, OwnChange> {
+	const byBranch = new Map<string, OwnChange>();
+	for (const one of changes) {
+		if (one.stands?.head === undefined) continue;
+		byBranch.set(branchKey(one.url, one.stands.head), one);
+	}
+	return byBranch;
+}
+
+/**
+ * How many of `changes` are kept as on trunk, as {@link tallyOf}
+ * counts them, having reached it at or after `since` where one is
+ * given: one merged beneath another counts from when the one it
+ * merged into reached trunk, and not at all until that is kept. A
+ * change whose host says no time it merged counts from when it was
+ * read as merged, so one that merged before `since` and was first
+ * read after it is counted: more landings, never fewer. A `since`
+ * that is no time, as a date that could not be read gives, bounds
+ * nothing, for the same reason.
+ */
+export function onTrunkSince(
+	changes: readonly OwnChange[],
+	since?: number,
+): number {
+	const byBranch = byBranchOf(changes);
+	const from = Number.isFinite(since) ? since : undefined;
+	return changes.filter((one) => {
+		const landing = landingOf(one, byBranch);
+		return landing !== undefined && (from === undefined || landing.at >= from);
+	}).length;
+}
+
 /**
  * The count of `changes`, or none where there is nothing to count:
  * nothing proposed, or every change closed unmerged.
@@ -520,11 +555,7 @@ function landingOf(
 export function tallyOf(changes: readonly OwnChange[]): Tally | undefined {
 	const counted = changes.filter((one) => one.stands?.state !== "closed");
 	if (counted.length === 0) return undefined;
-	const byBranch = new Map<string, OwnChange>();
-	for (const one of changes) {
-		if (one.stands?.head === undefined) continue;
-		byBranch.set(branchKey(one.url, one.stands.head), one);
-	}
+	const byBranch = byBranchOf(changes);
 	const landings = counted.map((one) => landingOf(one, byBranch));
 	const landed = landings.filter((one) => one !== undefined);
 	const [last] = [...landed].sort((a, b) => b.at - a.at);
