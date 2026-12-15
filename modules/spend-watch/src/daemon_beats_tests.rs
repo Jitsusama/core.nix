@@ -295,7 +295,7 @@ fn a_start_that_held_counts_its_silence_from_when_the_hold_last_said_its_status(
     let told = |mut lapse: Lapse, from: Instant, secs: u64| {
         lapse
             .line("logs", from + Duration::from_secs(secs))
-            .map(|line| line.contains("no pass has worked for 11 minutes"))
+            .map(|line| line.contains("in the 11 minutes since the watch"))
     };
     let short = FAILING.as_secs() - 1;
     let after = |held| Lapse::after_start(began, held);
@@ -309,6 +309,47 @@ fn a_start_that_held_counts_its_silence_from_when_the_hold_last_said_its_status(
         [None, Some(true), None, Some(true)],
         "a start that held didn't count its silence from when the hold last said its \
          status, or one that didn't from the daemon's beginning"
+    );
+}
+
+// The line says what its count began at. After a start or a hold no
+// pass has worked since, for hours or ever, and the line said «no
+// pass has worked for 11 minutes» of both: the count is of the status
+// last said, the words were of the last pass that worked. A pass
+// that wrote and then failed hands on what it was lent, its
+// beginning with it (round 000510, F3, F8, F13).
+#[test]
+fn a_silence_counted_from_a_start_or_a_hold_says_so() {
+    let began = Instant::now();
+    let held = began + FAILING;
+    let said = |mut lapse: Lapse, from: Instant| lapse.line("logs", from + FAILING);
+    let line = |why: &str| {
+        Some(format!(
+            "a pass is at work, its logs step just ended, {why}, so no status is said \
+             until one writes it and the watch reads as stopped meanwhile"
+        ))
+    };
+    let mut wrote = Lapse::after_start(began, None);
+    wrote.wrote(began + Duration::from_secs(1));
+    assert_eq!(
+        [
+            said(Lapse::after_start(began, None), began),
+            said(Lapse::after_start(began, Some(held)), held),
+            said(wrote.failed(Lapse::after_start(began, None)), began),
+            said(Lapse::since(began), began),
+        ],
+        [
+            line("and none has worked in the 11 minutes since the watch began"),
+            line(
+                "and none has worked in the 11 minutes since the watch last said it was \
+                 on hold for a newer watch's history"
+            ),
+            line("and none has worked in the 11 minutes since the watch began"),
+            line("but no pass has worked for 11 minutes"),
+        ],
+        "a silence counted from the watch's beginning, or from the last status a \
+         hold said, was said as one counted from a pass that worked, or one \
+         counted from a pass that worked wasn't"
     );
 }
 

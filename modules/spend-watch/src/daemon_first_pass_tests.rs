@@ -309,7 +309,11 @@ fn a_start_s_wait_for_the_lock_is_its_turn_and_not_its_history() {
     assert!(
         had.is_ok(),
         "a start didn't have the history once its lock was let go: {:?}",
-        had.err()
+        had.as_ref().err()
+    );
+    assert!(
+        had.is_ok_and(|(_, _, held)| held.is_none()),
+        "a start that held for no newer watch's history said when it last said so"
     );
     let spent: Vec<(&str, Duration)> = start
         .spent
