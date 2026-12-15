@@ -57,6 +57,7 @@ mod feeds;
 mod readers;
 mod said;
 mod says;
+mod unread;
 
 use readers::Readers;
 pub use said::{Carries, Newer};
@@ -496,6 +497,7 @@ pub async fn to_link<R, W>(
         fed: feeds::Fed::default(),
         next: 0,
         said_why: None,
+        unread: unread::Unread::default(),
     };
     loop {
         // A run that ended, was refused or was let go is fed no more.
@@ -552,6 +554,8 @@ struct Handing<'a> {
     next: u64,
     /// Why what the link last handed wasn't taken, said once.
     said_why: Option<String>,
+    /// The lines the link wrote that this build reads as none.
+    unread: unread::Unread,
 }
 
 impl Handing<'_> {
@@ -657,7 +661,8 @@ impl Handing<'_> {
 
     /// Takes a line the link wrote: an ask's answer, a piece of a
     /// lend or of a run, or what the other machine handed this one.
-    /// A line that is none of these answers nothing.
+    /// A line that is none of these answers nothing, and the log is
+    /// told of it ([`unread::Unread`]).
     async fn heard(
         &mut self,
         line: &str,
@@ -714,7 +719,7 @@ impl Handing<'_> {
                 }
             },
             Ok(FromLink::Fed { fed }) => self.fed.takes(fed, &self.unanswered, self.machine),
-            Err(_) => {}
+            Err(_) => (self.unread).heard(line, &self.unanswered, self.machine),
         }
         Ok(())
     }
