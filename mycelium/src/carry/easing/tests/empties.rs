@@ -88,6 +88,16 @@ fn look_when(
     easing.look(&here, reading, cells.to_vec(), &BTreeMap::new(), Ok(0), at)
 }
 
+/// The line a look at `cells` gives ten minutes after `easing`'s
+/// first look at them, so that it says ended each session both read
+/// so.
+fn settled_look(easing: &mut Easing, machines: &[Machine], cells: &[Cell]) -> Value {
+    let first = look(easing, machines, cells);
+    assert!(first.is_some(), "a first look gives a line");
+    let settled = now() + jiff::SignedDuration::from_mins(10);
+    look_when(easing, machines, cells, settled).expect("a second look gives a line")
+}
+
 /// The line a first look at `cells` gives.
 fn first_look(machines: &[Machine], cells: &[Cell]) -> Value {
     look(&mut Easing::default(), machines, cells).expect("a first look gives a line")

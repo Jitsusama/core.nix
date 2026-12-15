@@ -417,6 +417,9 @@ pub struct History {
     /// The carries this machine's node made to ease it that haven't
     /// landed yet, as it last judged them.
     on_way: Vec<Moved>,
+    /// When its looks first read as ended each session the latest
+    /// read so, since one last read that session otherwise.
+    ended_since: std::collections::BTreeMap<String, Timestamp>,
     /// The machines its node's own carry takes each session to no
     /// more, for what only the node knows, as it last said.
     kept_from: KeptFrom,
@@ -451,6 +454,7 @@ impl Default for History {
             moved: Vec::new(),
             unkept: std::collections::BTreeMap::new(),
             on_way: Vec::new(),
+            ended_since: std::collections::BTreeMap::new(),
             kept_from: KeptFrom::new(),
             failed: Vec::new(),
             carries_none: None,
