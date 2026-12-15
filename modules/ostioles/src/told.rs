@@ -14,6 +14,11 @@
 //! asks and ends is unread too, so that kind is within its reach: what
 //! is kept apart is the session that asks and waits, as most do.
 //!
+//! A window that took a show and then ended is a line of its own, each
+//! time, with how its end was read: the show's own line names only the
+//! window that answered, and that one took it first is what whoever
+//! finds two windows moved for one press has to go on.
+//!
 //! And of its own start, once, where the daemon itself reads as a
 //! session's: every show it passes on is then refused by its window,
 //! and nothing else would say why.
@@ -24,6 +29,7 @@ use who_asked::written;
 
 use crate::caller::{Asker, Caller, NOT_THE_PERSONS, Refused};
 use crate::journal::Journal;
+use crate::show::Ended;
 
 /// The journal's priority for what went as it should, as syslog
 /// numbers it.
@@ -37,6 +43,36 @@ pub fn tell(journal: &Journal, by: &Asker, asked: &Value, said: &Value, of: Opti
     match paced_as(said, why, of) {
         Some(kind) => journal.say(INFO, kind, line),
         None => journal.tell(INFO, &line),
+    }
+}
+
+/// Tells `journal` that the window of `process` took the show `asked`
+/// and has ended, read as `how`, so the show goes on to the next.
+pub fn over(journal: &Journal, asked: &Value, process: u32, how: Ended) {
+    journal.tell(INFO, &passed_over(asked, process, how));
+}
+
+/// What the journal is told of the window of `process`, which took the
+/// show `asked` and has ended, read as `how`.
+#[must_use]
+pub fn passed_over(asked: &Value, process: u32, how: Ended) -> String {
+    let cell = cell_of(asked);
+    let how = match how {
+        Ended::Refused => "its socket refusing the connection a hello is asked on",
+        Ended::Anothers => "its socket another process's by then",
+        Ended::HungUp => "a hello to it hung up on",
+    };
+    format!(
+        "a show of {cell} was taken by the window of process {process}, which hung up on it \
+         and has ended, {how}: it goes to the next window"
+    )
+}
+
+/// The cell `asked` names, as the journal is told it.
+fn cell_of(asked: &Value) -> String {
+    match asked["address"].as_str() {
+        Some(address) if !address.is_empty() => quoted(written(address.as_bytes(), WORD)),
+        _ => "no cell".to_owned(),
     }
 }
 
@@ -93,10 +129,7 @@ pub fn journalled(
         Some(said) if !said.is_empty() => quoted(written(said.as_bytes(), WORD)),
         _ => "no word".to_owned(),
     };
-    let cell = match asked["address"].as_str() {
-        Some(address) if !address.is_empty() => quoted(written(address.as_bytes(), WORD)),
-        _ => "no cell".to_owned(),
-    };
+    let cell = cell_of(asked);
     let by = match caller {
         None => "no process the kernel names".to_owned(),
         Some(Caller { process, program }) => {
@@ -126,25 +159,41 @@ pub fn journalled(
 /// passed it a show, which is the daemon, and refuses each one. None
 /// where it reads as the person's, or can't be read at all.
 ///
-/// The two ways it comes about are said apart, since what ends each
-/// differs. A window reads the daemon's starters as they are at each
-/// show, so where one of those carries the name the refusals last
-/// only as long as it runs. Where the daemon carries it itself it
-/// was either started by hand from a session, which its unit cures,
-/// or handed the name by its service manager, which its unit hands
-/// it again: so the line says where that is read and taken out.
+/// The ways it comes about are said apart, since what ends each
+/// differs, and `by_its_unit` says whether its unit started it. One
+/// started by hand took the socket's name as it began (../daemon-serve)
+/// and answers there until it ends, whatever its unit does meanwhile:
+/// so it is told to end, and how its unit lays the name again. One its
+/// unit started carries what its service manager hands it, which its
+/// unit started again hands it again: so the line gives the command
+/// that takes the name out. And a window reads the daemon's starters
+/// as they are at each show, so where one of those carries the name
+/// the refusals last only as long as it runs.
 #[must_use]
-pub fn started(own: Option<&Refused>) -> Option<String> {
-    let Some(Refused::ASessionS { asked, carrier, .. }) = own else {
+pub fn started(own: Option<&Refused>, by_its_unit: bool) -> Option<String> {
+    let Some(Refused::ASessionS {
+        asked,
+        carrier,
+        mark,
+    }) = own
+    else {
         return None;
     };
     let why = own?.journalled();
-    let said = if carrier == asked {
+    let said = if !by_its_unit {
         format!(
-            "this daemon was started as a pi session's command is, so each window will \
-             refuse the shows it passes on as not the person's: {why}; unset that name where \
-             `systemctl --user show-environment` lists it, then start it by its unit, as \
-             `systemctl --user restart ostioles` does"
+            "this daemon was started by hand as a pi session's command is, so each window \
+             will refuse the shows it passes on as not the person's: {why}; it holds the one \
+             address until it ends, so end it, process {asked}, then `systemctl --user stop \
+             ostioles.service ostioles.socket` and `systemctl --user start ostioles.socket`"
+        )
+    } else if carrier == asked {
+        format!(
+            "this daemon was started by its unit as a pi session's command is, so each \
+             window will refuse the shows it passes on as not the person's: {why}; where \
+             `systemctl --user show-environment` lists that name, `systemctl --user \
+             unset-environment {mark}` takes it out, then start it anew, as `systemctl \
+             --user restart ostioles` does"
         )
     } else {
         format!(
@@ -185,8 +234,10 @@ mod tests {
             carrier: own,
         };
 
-        let said = started(Some(&its_starters)).unwrap_or_default();
-        let of_its_own = started(Some(&its_own)).unwrap_or_default();
+        let said = started(Some(&its_starters), true).unwrap_or_default();
+        let of_its_own = started(Some(&its_own), true).unwrap_or_default();
+        let by_hand = started(Some(&its_own), false).unwrap_or_default();
+        let by_a_starters_hand = started(Some(&its_starters), false).unwrap_or_default();
 
         assert!(
             said.contains("process 900, which started it, carries SUBAGENT_RUN_ID"),
@@ -210,22 +261,72 @@ mod tests {
         );
         assert!(
             of_its_own.contains("`systemctl --user show-environment`")
+                && of_its_own.contains("`systemctl --user unset-environment SUBAGENT_RUN_ID`")
                 && of_its_own.ends_with("`systemctl --user restart ostioles` does"),
-            "where the name is read is said ahead of the way to take: {of_its_own}"
+            "the command that takes the name out is said ahead of the way to take: {of_its_own}"
         );
-        for line in [&said, &of_its_own] {
+        // Started by hand it holds the socket's name, whoever carries
+        // the session's: its unit started again answers nobody.
+        for (line, why) in [
+            (&by_hand, "it carries SUBAGENT_RUN_ID"),
+            (
+                &by_a_starters_hand,
+                "process 900, which started it, carries SUBAGENT_RUN_ID",
+            ),
+        ] {
+            assert!(line.contains(why), "what carries the name is said: {line}");
             assert!(
-                line.chars().count() < 320,
+                line.contains("so end it, process 4312, then")
+                    && line.ends_with("`systemctl --user start ostioles.socket`"),
+                "one started by hand is told to end and how the name is laid again: {line}"
+            );
+            assert!(
+                !line.contains("restart ostioles"),
+                "one that holds the name is told to restart a unit that can't take it: {line}"
+            );
+        }
+        for line in [&said, &of_its_own, &by_hand, &by_a_starters_hand] {
+            assert!(
+                line.chars().count() < 380,
                 "a start's line runs to {} letters: {line}",
                 line.chars().count()
             );
         }
-        assert_eq!(started(None), None, "one that reads as the person's");
-        assert_eq!(
-            started(Some(&Refused::Unread(own))),
-            None,
-            "one that can't be read isn't said to be a session's"
-        );
+        for by_its_unit in [true, false] {
+            assert_eq!(
+                started(None, by_its_unit),
+                None,
+                "one that reads as the person's"
+            );
+            assert_eq!(
+                started(Some(&Refused::Unread(own)), by_its_unit),
+                None,
+                "one that can't be read isn't said to be a session's"
+            );
+        }
+    }
+
+    #[test]
+    fn a_window_that_took_a_show_and_ended_is_said_with_how_its_end_was_read() {
+        let asked = json!({"ask": "show", "address": "K7QF2M"});
+
+        for (how, read) in [
+            (Ended::Refused, "its socket refusing the connection"),
+            (Ended::Anothers, "another process's by then"),
+            (Ended::HungUp, "a hello to it hung up on"),
+        ] {
+            let line = passed_over(&asked, 4312, how);
+
+            assert!(
+                line.starts_with("a show of \"K7QF2M\" was taken by the window of process 4312"),
+                "the cell and the window that took it are said: {line}"
+            );
+            assert!(line.contains(read), "how its end was read is said: {line}");
+            assert!(
+                line.ends_with("it goes to the next window"),
+                "and what comes of the show: {line}"
+            );
+        }
     }
 
     #[test]

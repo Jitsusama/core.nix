@@ -242,11 +242,9 @@ fn idle_rate(survey: &Survey, idle: &[Stood]) -> IdleRate {
             // A rate that leaves something out would make the sum a
             // floor: it is withheld, as for any machine it can't price.
             // So is one too small to say, which no running machine
-            // costs: its own page says its rent unread, and the sum
-            // would count it as free.
-            Some(rent) if rent.running && !rent.unpriced => {
-                rent::about(rent.rate).map(|_| rent.rate)
-            }
+            // costs: its own row and page say its rate unread, and the
+            // sum would count it as free.
+            Some(rent) if rent.running && !rent.unpriced && !rent.unsaid() => Some(rent.rate),
             Some(_) => None,
             None if lent(one) || rent.lists(name) => None,
             None => Some(0.0),
@@ -733,8 +731,9 @@ mod tests {
             "a sum short of a machine is not said as the whole's, beside one that runs: a lent \
              one rent doesn't list, one the last sample listed as stopped that the node \
              doesn't say is, lent by its record or not, one listed whose rate doesn't \
-             read and one running at a rate too small to say; the amount's place says unread, so a sum withheld isn't taken for none \
-             to say, and that mark is the first shed"
+             read and one running at a rate too small to say; the amount's place says \
+             unread, so a sum withheld isn't taken for none to say, and that mark is \
+             the first shed"
         );
         assert_eq!(
             [
