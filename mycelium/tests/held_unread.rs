@@ -5,6 +5,7 @@
 //! ends as done.
 
 use std::fs;
+use std::io::Write as _;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -62,17 +63,23 @@ fn refused_unread(ran: &Output, held: &Path, what: &str) {
     );
 }
 
+/// Whether this account reads the folder at `held` as the listing
+/// reads it: it lists, and can be searched.
+fn reads(held: &Path) -> bool {
+    fs::read_dir(held).is_ok() && fs::symlink_metadata(held.join(".")).is_ok()
+}
+
+/// Says on stderr itself that `case` judged nothing, and `why`: a
+/// test's run holds back what a passing case prints, and a case that
+/// judged nothing passes.
+fn judged_nothing(case: &str, why: &str) {
+    let aloud = format!("{case} judged nothing: {why}\n");
+    let said = std::io::stderr().write_all(aloud.as_bytes());
+    said.expect("said aloud");
+}
+
 #[test]
 fn a_folder_of_holds_that_cant_be_read_is_said_and_ends_refused() {
-    // Root reads any folder, so a mode shuts none to it and proves
-    // nothing there.
-    if rustix::process::geteuid().is_root() {
-        eprintln!(
-            "a_folder_of_holds_that_cant_be_read_is_said_and_ends_refused judged nothing: \
-             root reads a folder of any mode"
-        );
-        return;
-    }
     let home = tempfile::tempdir().expect("a home");
     let held = held_under(home.path());
     fs::DirBuilder::new()
@@ -83,35 +90,25 @@ fn a_folder_of_holds_that_cant_be_read_is_said_and_ends_refused() {
     // One that doesn't list, and one that lists and can't be searched.
     for mode in [0o000, 0o400] {
         fs::set_permissions(&held, fs::Permissions::from_mode(mode)).expect("its mode");
-        let ran = holds(home.path());
+        // A mode shuts no folder to an account that reads past modes,
+        // as root does, and proves nothing there.
+        let ran = (!reads(&held)).then(|| holds(home.path()));
         // Put back before anything is judged, so the home can be
         // cleared away whatever is found.
         fs::set_permissions(&held, fs::Permissions::from_mode(0o700)).expect("its mode back");
+        let Some(ran) = ran else {
+            judged_nothing(
+                "a_folder_of_holds_that_cant_be_read_is_said_and_ends_refused",
+                &format!("this account reads a folder of mode {mode:o}"),
+            );
+            continue;
+        };
+        let what = format!("a folder of mode {mode:o}");
+        refused_unread(&ran, &held, &what);
         let stderr = String::from_utf8_lossy(&ran.stderr);
-        assert_eq!(
-            ran.status.code(),
-            Some(REFUSED),
-            "a folder of mode {mode:o} ends the listing as refused: {stderr}"
-        );
         assert!(
-            ran.stdout.is_empty(),
-            "a folder of mode {mode:o} lists nothing: {}",
-            String::from_utf8_lossy(&ran.stdout)
-        );
-        let named = format!(
-            "mycelium: what is held in work can't be read ({}: ",
-            held.display()
-        );
-        assert!(
-            stderr.contains(&named),
-            "a folder of mode {mode:o} is said unread, by its name: {stderr}"
-        );
-        assert!(
-            stderr.contains(
-                "so this lists nothing and says nothing of whether anything is held; \
-                 ask as the account that holds them"
-            ),
-            "a folder of mode {mode:o} is said with who can read it: {stderr}"
+            stderr.contains("ask as the account that holds them"),
+            "{what} is said with who can read it: {stderr}"
         );
     }
 }
