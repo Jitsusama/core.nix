@@ -350,6 +350,11 @@ fn show_the_mirror() -> Value {
 
 #[test]
 fn a_portal_that_runs_shows_the_cell_its_socket_is_asked_for_and_draws_so_within_a_moment() {
+    // A Mac's window reads no asker and refuses every show at its
+    // socket (../who-asked), so there is none to take there.
+    if !cfg!(target_os = "linux") {
+        return;
+    }
     let mirror = cell("MIRROR", "\u{3c0} - The Mirror Builds - world", "quiet");
     let (portal, _node, _home, runtime) = on_the_gate(&[mirror]);
     let (socket, record) = serving_the_gate(&runtime);
@@ -388,6 +393,11 @@ fn a_portal_that_runs_shows_the_cell_its_socket_is_asked_for_and_draws_so_within
 
 #[test]
 fn a_portal_that_runs_refuses_a_show_a_pi_session_s_command_asks_and_stays_on_its_cell() {
+    // A Mac's window refuses every show, and in other words than
+    // these: which name an asker carries is read on Linux alone.
+    if !cfg!(target_os = "linux") {
+        return;
+    }
     let mirror = cell("MIRROR", "\u{3c0} - The Mirror Builds - world", "quiet");
     let (portal, _node, _home, runtime) = on_the_gate(&[mirror]);
     let (socket, record) = serving_the_gate(&runtime);

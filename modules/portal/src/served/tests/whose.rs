@@ -32,14 +32,16 @@ const STARTER: u32 = 900;
 pub(super) type Whose = fn(&UnixStream) -> Asker;
 
 /// The asker at the other end of `caller`, refused as `why` says
-/// of its process where it says.
+/// of its process where it says. It names a process only where
+/// the kernel does, which a Mac's doesn't, as the real reading
+/// names one.
 fn asker(caller: &UnixStream, why: Option<fn(u32) -> Refused>) -> Asker {
-    let process = other_end(caller).unwrap_or_default();
-    let caller = Some(Caller {
+    let process = other_end(caller);
+    let refused = why.map(|why| why(process.unwrap_or_default()));
+    let caller = process.map(|process| Caller {
         process,
         program: None,
     });
-    let refused = why.map(|why| why(process));
     Asker { caller, refused }
 }
 
@@ -136,7 +138,7 @@ fn a_show_that_isn_t_the_person_s_own_press_is_refused_and_the_window_told_nothi
 }
 
 #[test]
-fn his_own_press_is_shown_and_the_window_told_which_process_asked() {
+fn his_own_press_is_shown_and_the_window_told_the_cell() {
     let state = State::of("wh");
     let (_served, asks) = window(&state, his, Journal::default());
     let said = caller(&state).ask(&show());
@@ -169,8 +171,8 @@ fn who_asked_a_show_is_judged_before_anything_it_asked_for_is_read() {
 #[test]
 fn a_show_refused_for_who_asked_it_is_journalled_with_who_asked_and_why() {
     // Who asked is the process the kernel names: this one, where an
-    // asker standing in names any.
-    let own = Some(std::process::id());
+    // asker standing in names any and the kernel is asked.
+    let own = cfg!(target_os = "linux").then(std::process::id);
     let started = "process 900, which started it, carries PI_BASH_CALL";
     let each: [(&str, Whose, Option<u32>, &str); 4] = [
         ("ja", a_session_s, own, "it carries PI_BASH_CALL"),
@@ -208,15 +210,18 @@ fn a_show_refused_for_who_asked_it_is_journalled_with_who_asked_and_why() {
         for field in fields {
             assert!(entry.contains(field), "{name}: {field:?} unsaid: {entry:?}");
         }
-        // One that names no address is said so, in the journal's
-        // own words and none of the ask's.
-        for none in [json!(["GATE01"]), json!("")] {
+        // One that names no cell as a cell is named is said so, in
+        // the journal's own words and none of the ask's: what it
+        // said is a refused session's to choose, and would read as
+        // the window's.
+        let prose = json!("GATE01: shown, then asked");
+        for none in [json!(["GATE01"]), json!(""), json!("../GATE01"), prose] {
             let _ = caller.ask(&json!({"id": 4, "ask": "show", "address": none}));
             let entry = next(&heard).unwrap_or_default();
             let said = format!("{by} no cell: refused, {why}\n");
             assert!(entry.contains(&said), "{name}: {said:?} unsaid: {entry:?}");
         }
-        assert_eq!(next(&heard), None, "{name} was journalled a fourth time");
+        assert_eq!(next(&heard), None, "{name} was journalled once too often");
         gone(&folder);
     }
 }
