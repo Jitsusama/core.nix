@@ -121,6 +121,7 @@ The tests of what a machine says of itself past those in
   node and the heard acts, names held byte against byte. A word
   that stands three minutes after it changed, or after it was met,
   is silent and passed over, a second short of that not yet. A word
-  that steps back has changed. One that says the word no more, or
-  whose record left the store, is judged no longer and is met anew
-  when it says it again. Two that don't hear each other both act.
+  that steps back has changed. One that says the word no more is
+  judged no longer and is met still: said again unchanged it is
+  silent three minutes from its first sight, and said again changed
+  it is heard. Two that don't hear each other both act.

@@ -170,25 +170,57 @@ fn a_looked_that_steps_back_counts_as_changed() {
     );
 }
 
-// A node that says the word no more, or whose record left the store,
-// is judged no longer; one that says it again is met anew.
+// A node that says the word no more is judged no longer, yet it
+// stays met while the store holds its record. Said again unchanged
+// it is no node met anew: else a record that drops the word for one
+// look and says it again would stand unknown look after look, and
+// hold every node that hears it from acting.
 #[test]
-fn a_node_that_says_the_word_no_more_is_judged_no_longer_and_is_met_anew() {
+fn a_node_that_says_the_word_no_more_is_judged_no_longer_and_is_met_still() {
     let began = Instant::now();
     let mut looks = Looks::default();
-    looks.see(&[saying("heron", Some(0)), saying("kite", Some(0))], began);
+    let both = |heron: Option<u32>| [saying("heron", heron), saying("kite", Some(0))];
+    let each = |heron: Seen, kite: Seen| [stands("heron", heron), stands("kite", kite)].concat();
+    looks.see(&both(Some(0)), began);
+    assert_eq!(
+        looks.seen(began),
+        each(Seen::Unknown, Seen::Unknown),
+        "both met at the first look"
+    );
     let next = began + LOOK;
-    looks.see(&[saying("heron", None)], next);
+    looks.see(&both(None), next);
     assert_eq!(
         looks.seen(next),
-        Vec::new(),
-        "one says no such word and the other's record is gone"
+        stands("kite", Seen::Unknown),
+        "heron says no such word"
     );
-    looks.see(&[saying("heron", Some(2))], next + LOOK);
+    looks.see(&both(Some(0)), next + LOOK);
+    let over = began + HEARD_WITHIN;
     assert_eq!(
-        looks.seen(next + LOOK),
-        stands("heron", Seen::Unknown),
-        "its word of before forgotten, so this one is not a change"
+        looks.seen(over),
+        each(Seen::Silent, Seen::Silent),
+        "three minutes from heron's first sight, its word as it was"
+    );
+    assert!(
+        acts("skiff", &looks.seen(over)),
+        "wanted skiff held no longer by a record that dropped the word for a look"
+    );
+}
+
+// One that says the word again, another than it last said, is heard:
+// its node looked meanwhile.
+#[test]
+fn a_node_that_says_the_word_again_changed_is_heard() {
+    let began = Instant::now();
+    let mut looks = Looks::default();
+    looks.see(&[saying("heron", Some(0))], began);
+    looks.see(&[saying("heron", None)], began + LOOK);
+    let again = began + LOOK + LOOK;
+    looks.see(&[saying("heron", Some(2))], again);
+    assert_eq!(
+        looks.seen(again),
+        stands("heron", Seen::Heard),
+        "its word two minutes on from the one it last said"
     );
 }
 
