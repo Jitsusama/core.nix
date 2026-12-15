@@ -13,6 +13,8 @@ use std::collections::HashMap;
 use super::carry_failed::{QUEST, carried_on};
 use super::*;
 
+mod brought;
+
 /// Osprey's node holding HARBOR's session, which carried to tern and
 /// closed, with the handover its done file lies in and when the
 /// carry began. Its record keeps the carry as skiff's.
@@ -28,6 +30,18 @@ fn osprey_keeping_skiffs(dir: &Path) -> (Shared<Memory>, PathBuf, jiff::Timestam
 /// osprey's own, and as failed at `step` where one is given.
 fn osprey_carried_on(dir: &Path, step: Option<&str>) -> (Shared<Memory>, PathBuf) {
     let (osprey, handover, began) = osprey_keeping_skiffs(dir);
+    kept_as_its_own(&osprey);
+    if let Some(step) = step {
+        let failure = json!({"failed": format!("s-harbour:{began}"), "step": step,
+                             "said": jiff::Timestamp::now().to_string()});
+        ordered::keep(&osprey.carries, &failure).expect("its failure is kept");
+    }
+    (osprey, handover)
+}
+
+/// Has `osprey`'s record keep HARBOR's carry as osprey's own, where
+/// it kept it as skiff's.
+fn kept_as_its_own(osprey: &Shared<Memory>) {
     let kept = fs::read_to_string(&osprey.carries).expect("its record reads");
     let own = kept.replace(r#""from":"skiff""#, r#""from":"osprey""#);
     assert_ne!(
@@ -35,12 +49,6 @@ fn osprey_carried_on(dir: &Path, step: Option<&str>) -> (Shared<Memory>, PathBuf
         "wanted the carry's line to say where it was from"
     );
     fs::write(&osprey.carries, own).expect("its record is kept as osprey's");
-    if let Some(step) = step {
-        let failure = json!({"failed": format!("s-harbour:{began}"), "step": step,
-                             "said": jiff::Timestamp::now().to_string()});
-        ordered::keep(&osprey.carries, &failure).expect("its failure is kept");
-    }
-    (osprey, handover)
 }
 
 /// Why `osprey` leaves no word in `handover` that the carry of
