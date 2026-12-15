@@ -477,26 +477,26 @@ impl Running {
         journal.lines().filter(|line| line.contains(words)).count()
     }
 
-    /// Holds that the journal says how long the daemon held each ask:
-    /// each of the `waited` that a silent window took for as long as
+    /// Holds that the journal says how long each ask was answered in:
+    /// each of the `waited` that a silent window took in no less than
     /// the daemon waits on one, and the one refused as busy beside
-    /// them for less than any of those.
-    fn says_how_long_each_ask_was_held(&self, waited: usize) {
-        let held = |words: &str| -> Vec<Duration> {
+    /// them in less than any of those.
+    fn says_how_long_each_ask_was_answered_in(&self, waited: usize) {
+        let answered_in = |words: &str| -> Vec<Duration> {
             let journal = std::fs::read_to_string(self.daemon.folder().join(JOURNAL))
                 .expect("its journal is read");
             let told = journal.lines().filter(|line| line.contains(words));
             told.map(|line| {
-                let held = line.rsplit_once("; the daemon held it ");
-                let ms = held.and_then(|(_, held)| held.strip_suffix(" ms")?.parse().ok());
+                let took = line.rsplit_once("; answered in ");
+                let ms = took.and_then(|(_, took)| took.strip_suffix(" ms")?.parse().ok());
                 let ms: f64 = ms.unwrap_or_else(|| {
-                    panic!("a line of the journal doesn't end on how long its ask was held: {line}")
+                    panic!("a line of the journal doesn't end on how long its ask took: {line}")
                 });
                 Duration::from_secs_f64(ms / 1000.0)
             })
             .collect()
         };
-        let passed_on = held("was refused as \"too-slow\"");
+        let passed_on = answered_in("was refused as \"too-slow\"");
         assert_eq!(
             passed_on.len(),
             waited,
@@ -505,14 +505,14 @@ impl Running {
         let least = passed_on.iter().min().copied().unwrap_or_default();
         assert!(
             least >= WAITS,
-            "the journal says an ask was held {least:?}, which a silent window took for all of \
-             the {WAITS:?} the daemon waits"
+            "the journal says an ask was answered in {least:?}, which a silent window took for \
+             all of the {WAITS:?} the daemon waits"
         );
-        let at_once = held("was refused as \"busy\"");
+        let at_once = answered_in("was refused as \"busy\"");
         assert!(
             matches!(at_once[..], [one] if one < least),
-            "the journal says the one refused at once was held {at_once:?}, and the least of \
-             those waited on {least:?}"
+            "the journal says the one refused at once was answered in {at_once:?}, and the \
+             least of those waited on in {least:?}"
         );
     }
 
@@ -1358,7 +1358,7 @@ fn a_show_past_as_many_as_are_passed_on_at_once_is_refused_at_once() {
             "a show passed on beside as many as may be was answered {said}"
         );
     }
-    running.says_how_long_each_ask_was_held(passed_on.len());
+    running.says_how_long_each_ask_was_answered_in(passed_on.len());
 }
 
 #[test]
@@ -1599,7 +1599,7 @@ fn a_line_past_as_many_as_are_passed_on_at_once_is_refused_at_once() {
             "a line passed on beside as many as may be was answered {said}"
         );
     }
-    running.says_how_long_each_ask_was_held(passed_on.len());
+    running.says_how_long_each_ask_was_answered_in(passed_on.len());
 }
 
 #[test]

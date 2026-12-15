@@ -39,7 +39,7 @@
 //! A show is the person's own press, so before one is passed on the
 //! process that asked is read, as the kernel names it, and one that runs
 //! for a pi session is refused (../who-asked). The journal is told who
-//! asked a show, how it was answered and how long the daemon held it:
+//! asked a show, how it was answered and in how long:
 //! each one passed on, and the refused ones paced by their kind
 //! (told.rs). What is open is anyone's of his account to read, as its
 //! socket's mode has it.
@@ -49,8 +49,8 @@
 //! program of his has to tell him of a press that brought that window
 //! up and no cell. It is held to whom a show is held, answered on a
 //! thread of its own as a show is, and counted apart from the shows.
-//! The journal is told who asked one, how it was answered and how
-//! long it was held, and never its words.
+//! The journal is told who asked one, how it was answered and in how
+//! long, and never its words.
 //!
 //! A window reads who passed it a show in the same way, and that is
 //! this daemon. Started by a session's command it carries what one
@@ -335,7 +335,7 @@ impl Daemon {
 /// What answers a show and a line to say: who asked is read from the
 /// connection each came on, and one that is the person's is passed to
 /// a window at its socket in `sockets`, of the windows as last
-/// `listed`. `journal` is told of each, and how long it was held.
+/// `listed`. `journal` is told of each, and how long it was answered in.
 fn passing_on(
     sockets: PathBuf,
     listed: Arc<Mutex<Vec<Value>>>,
@@ -345,14 +345,14 @@ fn passing_on(
     // apart from them, so neither keeps the other out.
     let (showing, saying) = (show::Waiting::default(), show::Waiting::default());
     Box::new(move |asked: &Value, stream: &UnixStream| {
-        // Read first, so what is said of how long an ask was held
-        // leaves out nothing the daemon did with it.
+        // Read first, so what is said of how long an ask was answered
+        // in leaves out nothing the daemon did with it.
         let taken = Instant::now();
         let by = caller::asker(stream);
-        let answered = |said, of| told::Answered {
+        let answered = |said, of| told::Answer {
             said,
             of,
-            held: taken.elapsed(),
+            answered_in: taken.elapsed(),
         };
         let windows = || {
             listed

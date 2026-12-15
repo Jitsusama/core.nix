@@ -25,15 +25,15 @@ shows follow, turn about between the gate and that cell, each asked by a
 process of its own once the window's record says it is on the cell asked for
 before and has drawn its whole screen, each held to have gone to that window
 and to have its cell's screen drawn, and the daemon's journal is held to name
-that window's process for each and to say it held each no longer than its
-asker waited on it.
+that window's process for each and to say each was answered in no longer
+than its asker waited on it.
 
 Then a line to say is asked of the daemon for that window, as a launcher
 whose press brought no cell would ask one. It holds that the daemon passed
 it to the window, that the window answered it said, that the line's words
 reached its terminal after the ask, and that the daemon's journal names the
-window and its process for the line, says how long it held it and holds
-none of its words.
+window and its process for the line, says how long it was answered in and
+holds none of its words.
 
 What it measures is written to TIMES and said on standard output, each in
 milliseconds: how long after the window was started the daemon listed it,
@@ -120,9 +120,9 @@ FROM_OUTSIDE = "from outside"
 CELL_SAYS, CELL_ENDS = "the gate reads the room", "38 cents"
 # How many shows follow the first.
 MORE = 20
-# How a line of the daemon's journal ends for an ask it answered: how long
-# it held it, in milliseconds.
-HELD = r"; the daemon held it ([0-9.]+) ms$"
+# How a line of the daemon's journal ends for an ask it answered: in how
+# long, in milliseconds.
+ANSWERED_IN = r"; answered in ([0-9.]+) ms$"
 # The line the window is asked to say, which no cell and no line of the
 # window's own says.
 LINE = "Reopen brought no cell"
@@ -464,8 +464,9 @@ class Walk:
         )
         journal = (self.home / "journal").read_text()
         told = rf'a line for "{key}" asked by .* was said in "{key}", asked of process {process}'
-        if len(re.findall(told + HELD, journal, re.MULTILINE)) != 1:
-            sys.exit(self.failed(f"the daemon's journal doesn't say once: {told + HELD}"))
+        told += ANSWERED_IN
+        if len(re.findall(told, journal, re.MULTILINE)) != 1:
+            sys.exit(self.failed(f"the daemon's journal doesn't say once: {told}"))
         if LINE in journal:
             sys.exit(self.failed("the daemon's journal holds the words of the line"))
         return on_row - came.asked
@@ -553,16 +554,16 @@ def walked(walk: Walk, ostioles: str, ostiole: str, node: str, command: list[str
             )
         )
     journal = (walk.home / "journal").read_text()
-    passed = rf'in "{key}", asked of process {process}{HELD}'
-    held = [float(one) for one in re.findall(passed, journal, re.MULTILINE)]
-    if len(held) != 1 + MORE:
-        said = f"the daemon journalled {len(held)} shows to {key}, of {1 + MORE} asked"
-        sys.exit(walk.failed(f"{said}, with how long it held each"))
+    passed = rf'in "{key}", asked of process {process}{ANSWERED_IN}'
+    answered_in = [float(one) for one in re.findall(passed, journal, re.MULTILINE)]
+    if len(answered_in) != 1 + MORE:
+        said = f"the daemon journalled {len(answered_in)} shows to {key}, of {1 + MORE} asked"
+        sys.exit(walk.failed(f"{said}, with how long each was answered in"))
     # The daemon has an ask after its asker began it, and has let it go
     # before its asker reads the answer.
-    for one, show in zip(held, [first, *more], strict=True):
+    for one, show in zip(answered_in, [first, *more], strict=True):
         if one > show.took:
-            said = f"the daemon says it held a show {one} ms"
+            said = f"the daemon says it answered a show in {one} ms"
             sys.exit(walk.failed(f"{said} that its asker had answered in {show.took:.2f} ms"))
     if not walk.journalled:
         sys.exit(walk.failed("the window's journal, told to come here, said nothing here"))
