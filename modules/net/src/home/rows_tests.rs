@@ -379,17 +379,19 @@ fn a_tvs_apps_open_by_return_and_the_one_on_screen_closes_too() {
     assert_eq!(
         (
             &netflix["name"],
+            &netflix["kind"],
             side(&netflix),
             &netflix["note"],
             &netflix["parent"]
         ),
         (
             &json!("Netflix"),
+            &json!("app"),
             vec!["chosen"],
             &json!([{"said": "Living Room"}]),
             &json!(apps)
         ),
-        "the app on screen wasn't named, chosen and noted by its TV"
+        "the app on screen wasn't an app named, chosen and noted by its TV"
     );
     assert_eq!(
         (&netflix["acts"], &youtube["acts"], side(&youtube)),

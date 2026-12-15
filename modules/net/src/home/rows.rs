@@ -336,7 +336,10 @@ fn apps_side(
 /// none while it isn't answering. Return opens it, the one on screen
 /// too, which brings it to the front; the one on screen is marked chosen,
 /// as a choice's current value is, and closes as its second act, never
-/// by Return. Its note is its device alone, as a key's is.
+/// by Return. It's a kind of its own, `app`, since it's a thing opened
+/// or closed, not a control's value, and the launcher makes its acts its
+/// verbs. Its note is its device alone, as a key's is, and it's found by
+/// its device's name too.
 fn app_rows(place: &Place, apps: &[ScreenApp], now: Option<&str>, words: &Words) -> Vec<Value> {
     if !place.answering {
         return Vec::new();
@@ -360,14 +363,14 @@ fn app_rows(place: &Place, apps: &[ScreenApp], now: Option<&str>, words: &Words)
                 "key": key(place, &["apps", &app.id]),
                 "thing": "home:app",
                 "place": PLACE,
-                "kind": "choice",
+                "kind": "app",
                 "name": app.name,
                 "hue": "action",
                 "parent": key(place, &["apps"]),
                 "depth": 2,
                 "side": side,
                 "note": [{"said": place.name}],
-                "held": {"keywords": format!("apps {}", app.name)},
+                "held": {"keywords": format!("apps {} {}", app.name, place.name)},
                 "acts": acts,
             })
         })

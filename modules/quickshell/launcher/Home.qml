@@ -59,8 +59,15 @@ Provider {
     // choice, with no verbs of its own: its Return asks the daemon its
     // change, the control's row as it will stand drawn meanwhile. A key
     // a television's row presses, its volume's steps or play and pause,
-    // is made as a value is, its Return asking the press.
+    // is made as a value is, its Return asking the press. A television's
+    // app is a thing opened or closed, not a value: found from outside as
+    // a value is, its served acts are its verbs, Return the first (Open),
+    // and the one on screen holds Close beside it.
     function madeFrom(row, key) {
+        if (row.kind === "app")
+            return ready.thing(row, key, {
+                keywords: Fuzzy.kept(`${row.name ?? ""} ${row.held?.keywords ?? ""}`.trim())
+            });
         if (row.kind === "control")
             return ready.thing(row, key,
                 { offers: (row.acts ?? []).some(one => one.step === "rows") });
