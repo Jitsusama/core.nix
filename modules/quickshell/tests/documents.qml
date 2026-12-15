@@ -500,10 +500,37 @@ ShellRoot {
             headed({ moved: 4000 });
             Expect.same("a headline with no stamp says nothing moved, nor the one held after it",
                 link.asked - stampFrom, 1);
+            // A found row the watch serves is drawn from the watch's record, and a headline
+            // comes before the rows it speaks of: the answer asked at the headline was
+            // drawn over the row as it stood, and the row told a moment on, its answer the
+            // same by then, read without its fullness until the next key. One told with only
+            // its order moved keeps what was made of it, so it is drawn no more than before.
+            const saidTold = [];
+            const toldFrom = link.asked;
+            const heardTold = words => saidTold.push(words);
+            borrower.searched.connect(heardTold);
+            const fuller = borrowed("own", "", 3072);
+            fuller.row.side = [{ said: "84% full" }];
+            borrower.link.took([fuller], []);
+            afresh(["row:calendar:own"]);
+            const toldAnew = saidTold.slice();
+            const drawnFuller = borrower.rowAt("row:calendar:own")?.side?.[0]?.said;
+            const shifted = borrowed("own", "", 3584);
+            shifted.row.side = fuller.row.side;
+            borrower.link.took([shifted], []);
+            afresh(["row:calendar:own"]);
+            borrower.searched.disconnect(heardTold);
+            Expect.same("a found row its watch tells anew is said again though the answer asked "
+                + "for it finds the same, and one that only moved is not",
+                [toldAnew, saidTold, drawnFuller, link.asked - toldFrom],
+                [["cell"], ["cell"], "84% full", 2]);
+            borrower.link.took([borrowed("own", "", 3072)], []);
+            afresh(["row:calendar:own"]);
+            const stampEnded = link.asked;
             borrower.ended();
             headed({ moved: 6000 });
             Expect.same("and with the search ended, a stamp moving asks nothing",
-                link.asked - stampFrom, 1);
+                link.asked - stampEnded, 0);
             borrower.link.took([], ["head:calendar"]);
             borrower.findsApart = false;
             // A place that never says its search ended, as Programs, Code and Capture don't,

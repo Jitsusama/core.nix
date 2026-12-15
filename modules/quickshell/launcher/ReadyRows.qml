@@ -420,6 +420,12 @@ Scope {
             dropped.push(gone[at]);
         for (const key of dropped)
             delete repeats[key];
+        // A found row the watch serves is drawn from the watch's record, not the answer's,
+        // so one made and told anew is owed a drawing whatever the answer asked for it finds.
+        const anew = key => moved[key] !== true && (key in made || key in foundMade)
+            && found.keys.includes(key);
+        if (findsApart && found.words !== null && said.concat(dropped).some(anew))
+            afresh.told = true;
         for (const key of said.concat(dropped)) {
             if (key in drawers) {
                 owe(drawers[key]);
@@ -634,9 +640,11 @@ Scope {
     property bool findsApart: false
     // How that asking again stands, kept in place: whether an ask is out, whether the rows
     // moved since it was made, so it's made once more as it's answered, whether they
-    // moved under a key's own ask, whose answer may then be older than the change, and
-    // the headline's stamp last heard, null with none heard since it was last watched.
-    readonly property var afresh: ({ out: false, again: false, under: false, stamp: null })
+    // moved under a key's own ask, whose answer may then be older than the change, the
+    // headline's stamp last heard, null with none heard since it was last watched, and
+    // whether the watch told a row found anew since what's found was last drawn.
+    readonly property var afresh: ({ out: false, again: false, under: false, stamp: null,
+        told: false })
     // The last few answers that aren't `found`, by their words: one `found` gave way to, and
     // one that came with nothing asked. Words searched that one of them answered take it
     // (`foundTakes`) rather than ask again, so typing back over what was typed lists at once,
@@ -956,6 +964,7 @@ Scope {
         afresh.out = false;
         afresh.again = false;
         afresh.under = false;
+        afresh.told = false;
     }
 
     // The things a search apart finds among changed (`findsApart`): the answers kept beside
@@ -993,11 +1002,16 @@ Scope {
             const stands = ending === searchesEnded && found.words === words;
             const one = stands && answer && !answer.error
                 ? Found.foundOf(words, answer) : null;
-            if (one !== null && !Found.same(found, one)) {
+            // One that finds the same is drawn all the same where the watch told a found
+            // row anew: a headline comes before the rows it speaks of, so the answer asked
+            // for it was drawn over the watch's row as it stood, and the row told a moment
+            // later, its answer the same by then, stood stale until the next key.
+            if (one !== null && (afresh.told || !Found.same(found, one))) {
                 // Only the rows it writes otherwise: the rest are drawn as they stand.
                 for (const key of Found.rewritten(found, one))
                     delete foundMade[key];
                 found = one;
+                afresh.told = false;
                 searched(words);
             }
             if (afresh.again)
@@ -1030,6 +1044,7 @@ Scope {
         for (const key of Object.keys(foundMade))
             delete foundMade[key];
         found = one;
+        afresh.told = false;
     }
 
     // An answer taken, even one to words typed over since, while what was
