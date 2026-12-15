@@ -3,7 +3,9 @@
 //! says, each machine left out of a stop on everything, each stop on
 //! everything left alone a minute under a held lock, each line the
 //! carrier tells aside from its gives ([`Carrier::take_aside`]), why the
-//! machines couldn't all be listed, told as [`Unlisted`] says, and why
+//! machines couldn't all be listed, told as [`Unlisted`] says, what of
+//! its notes the look couldn't go by (`unseen.rs`), rationed as that
+//! is ([`Rations`]), and why
 //! the waits couldn't be kept when that changes. It hands
 //! its lines to the caller rather than printing them, and takes its clock
 //! and its runs from the caller, so a case can step the clock between two
@@ -15,18 +17,22 @@
 //! restart within it then takes a wait up where it stood rather than
 //! beginning it again, whether the step was seen at a restart or by a
 //! carrier running. Why that keep failed is told before the lots too, so
-//! the warning reaches the journal ahead of the restart it warns of. The
+//! the warning reaches the journal ahead of the restart it warns of, and
+//! so is what of its notes the look can't go by: a give writes afresh a
+//! note that read as none before it asks a machine, so a restart among
+//! the lots would find nothing left to tell of. The
 //! failures the lots meet are kept only once they have all answered, so a
 //! restart among them still tries those machines again at once; they are
 //! kept before any line about the lots is told, so a caller that stalls or
-//! fails on a line can't keep them from disk. The early keep's line is the
-//! one told ahead of the lots, so a caller stalled on it holds back that
-//! look's gives: a warning that a restart now loses the waits is worth that.
+//! fails on a line can't keep them from disk. The early keep's line and
+//! the notes' are the ones told ahead of the lots, so a caller stalled on
+//! one holds back that look's gives: a warning that a restart now loses
+//! the waits, or what a note named, is worth that.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::{AGAIN_MOST_MS, Carried, Carrier, Gift, left};
+use super::{AGAIN_MOST_MS, Carried, Carrier, Gift, Here, left, unseen};
 use crate::pause::tending::{TELL_AGAIN_MS, TELLS_AN_HOUR};
 use crate::pause::words::near;
 use crate::pause::{Plan, Reached, Runs, one_line};
@@ -41,6 +47,8 @@ pub struct Looking {
     carrier: Carrier,
     told: Told,
     unlisted: Unlisted,
+    /// What of the carrier's notes a look couldn't go by, as told.
+    unseen: Rations,
     /// Why the waits couldn't be kept, as last told; empty when they were.
     unkept: String,
 }
@@ -71,8 +79,9 @@ impl Looking {
 
     /// Gives the other machines, from `host`, the stops under `state` they
     /// lack at `at`, in milliseconds, handing `tell` each journal line the
-    /// look makes: why the waits couldn't be kept before the lots run, and
-    /// the rest once they have answered and their waits are kept.
+    /// look makes: why the waits couldn't be kept, and what of its notes
+    /// it can't go by, before the lots run, and the rest once they have
+    /// answered and their waits are kept.
     pub fn look(
         &mut self,
         plan: &Plan,
@@ -83,12 +92,23 @@ impl Looking {
         tell: &mut dyn FnMut(String),
     ) {
         self.told.read_as_now(at);
-        self.unlisted.read_as_now(at);
+        self.unlisted.0.read_as_now(at);
+        self.unseen.read_as_now(at);
         self.carrier.read_as_now(at);
         if let Some(line) = self.keep_waits(state) {
             tell(line);
         }
-        let (gives, listing) = self.carrier.carry(plan, state, host, at, runs);
+        let seen = self.carrier.begin(plan, state, at);
+        for (nth, why) in self.unseen.fresh(&seen.unseen, at) {
+            tell(unseen::told(nth, &why));
+        }
+        let here = Here {
+            plan,
+            state,
+            host,
+            at,
+        };
+        let (gives, listing) = self.carrier.give(seen, here, runs);
         let unkept = self.keep_waits(state);
         for line in self.unlisted.tells(&listing, at) {
             tell(line);
@@ -137,35 +157,42 @@ impl Looking {
     }
 }
 
-/// Each line told within the hour of why the machines couldn't all be
-/// listed, by what couldn't be listed: the words of the line before its
-/// first ": ", which name the realm, so one realm's failing words hold
-/// back none of another's.
+/// Each line told within the hour of what a look couldn't do, by what
+/// it is of: the words of the line before its first ": ", which name
+/// the realm whose machines couldn't be listed, or the path of what
+/// couldn't be gone by (`unseen.rs`), so one's failing words hold back
+/// none of another's. What is said here of a realm holds of such a
+/// path too.
 #[derive(Default)]
-struct Unlisted {
+pub(super) struct Rations {
     said: BTreeMap<String, Vec<Said>>,
 }
 
-/// One line told of a realm's listing: when, and whether it still holds
-/// back the same words, as it does until a look in which its realm
-/// doesn't fail.
+/// One line told of a realm's listing, or of a path: when, and whether
+/// it still holds back the same words, as it does until a look in which
+/// its realm, or its path, doesn't fail.
 struct Said {
     line: String,
     at: u64,
     holds: bool,
 }
 
-impl Unlisted {
+impl Rations {
     /// Reads each line told later than `at` as told at `at`, as
     /// [`Told::read_as_now`] does.
-    fn read_as_now(&mut self, at: u64) {
+    pub(super) fn read_as_now(&mut self, at: u64) {
         for said in self.said.values_mut().flatten() {
             said.at = said.at.min(at);
         }
     }
 
-    /// The journal lines for `listing`, the reasons the machines couldn't
-    /// all be listed at `at`, each made plain by [`one_line`]: one is told
+    /// Those of `failing` that are told, each made plain by
+    /// [`one_line`], beside where in its realm's four it stands.
+    /// `failing` is what a look couldn't do at `at`, each opening with
+    /// what it is of and ": ": why the machines of a realm couldn't be
+    /// listed, or what of its notes the look couldn't go by, and what
+    /// is said below of a realm holds of such a path as well. One is
+    /// told
     /// when it wasn't within the hour and fewer than [`TELLS_AN_HOUR`] of
     /// its realm's were, as [`Told`] holds a failing give, so a failure
     /// that lasts is told hourly and words that change at every look cost
@@ -182,8 +209,8 @@ impl Unlisted {
     /// once four are spent each later line, told as the oldest ages out, is
     /// again the fourth in its last hour. The count is this run's, so a
     /// restart begins a fresh four.
-    fn tells(&mut self, listing: &[String], at: u64) -> Vec<String> {
-        let failing: Vec<(String, String)> = listing
+    pub(super) fn fresh(&mut self, failing: &[String], at: u64) -> Vec<(usize, String)> {
+        let failing: Vec<(String, String)> = failing
             .iter()
             .map(|why| {
                 let line = one_line(why, BROKE);
@@ -207,12 +234,7 @@ impl Unlisted {
         for (what, line) in failing {
             let said = self.said.entry(what).or_default();
             if said.len() < TELLS_AN_HOUR && !said.iter().any(|one| one.holds && one.line == line) {
-                let nth = said.len() + 1;
-                lines.push(format!(
-                    "<4>couldn't list every machine to give a stop, told again hourly while it \
-                     fails the same way, line {nth} of at most {TELLS_AN_HOUR} in the last hour \
-                     for its realm: {line}"
-                ));
+                lines.push((said.len() + 1, line.clone()));
                 said.push(Said {
                     line,
                     at,
@@ -221,6 +243,28 @@ impl Unlisted {
             }
         }
         lines
+    }
+}
+
+/// What the journal was told within the hour of why the machines
+/// couldn't all be listed, each realm's rationed as [`Rations`] says.
+#[derive(Default)]
+struct Unlisted(Rations);
+
+impl Unlisted {
+    /// The journal lines for `listing`, the reasons the machines
+    /// couldn't all be listed at `at`: each that is told
+    /// ([`Rations::fresh`]), saying both ways it is rationed and where
+    /// in its realm's four it stands.
+    fn tells(&mut self, listing: &[String], at: u64) -> Vec<String> {
+        let told = |(nth, line): (usize, String)| {
+            format!(
+                "<4>couldn't list every machine to give a stop, told again hourly while it \
+                 fails the same way, line {nth} of at most {TELLS_AN_HOUR} in the last hour \
+                 for its realm: {line}"
+            )
+        };
+        self.0.fresh(listing, at).into_iter().map(told).collect()
     }
 }
 
