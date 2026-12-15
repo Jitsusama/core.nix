@@ -44,5 +44,6 @@
   for them all in a terminal of its own, begins through the node only the one that doesn't
   run, asks no place for the window of the one it wakes, and still tells each to carry on,
   and one parked that no hold keeps is asked its wake alone and, refused, begun through the
-  node where it left off
+  node where it left off, a place kept as either sleeper went to sleep is marked unasked,
+  and one asleep in pi's host, which only a view wakes, is asked nothing and begun by none
 ''
