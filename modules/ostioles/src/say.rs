@@ -75,13 +75,13 @@ pub fn said(
     waiting: &Waiting,
 ) -> (Value, Option<u32>) {
     let its = |stream: &UnixStream, process: u32| socket::other_end(stream) == Some(process);
-    passing(sockets, windows, asked, waits, waiting, &its)
+    said_where(sockets, windows, asked, waits, waiting, &its)
 }
 
 /// Answers a line as [`said`] does, a window's socket taken as that
 /// window's where `its` says so of the connection made to it and the
 /// process its key names.
-fn passing(
+fn said_where(
     sockets: &Path,
     windows: &[Value],
     asked: &Value,

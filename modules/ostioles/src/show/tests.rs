@@ -54,6 +54,22 @@ pub(crate) fn sockets(case: &str) -> PathBuf {
     folder
 }
 
+/// A socket named for `process` in `sockets` that takes no connection
+/// more: its queue holds one, which is made here and never taken. Both
+/// ends are given to be kept for as long as it is to stay full.
+pub(crate) fn full(sockets: &Path, process: u32) -> (UnixListener, UnixStream) {
+    use std::os::fd::AsRawFd;
+
+    let socket = sockets.join(process.to_string());
+    let listener = UnixListener::bind(&socket).expect("its socket is made");
+    // SAFETY: listen takes a socket that is open, which the listener
+    // holds, and a count; it keeps neither.
+    let shrunk = unsafe { libc::listen(listener.as_raw_fd(), 0) };
+    assert_eq!(shrunk, 0, "its queue is cut to one connection");
+    let waiting = UnixStream::connect(&socket).expect("the one place in its queue is taken");
+    (listener, waiting)
+}
+
 /// Waits until `listener` has a connection to take, and takes none.
 fn connected_to(listener: &UnixListener) {
     use rustix::event::{PollFd, PollFlags, poll};
@@ -640,16 +656,8 @@ fn a_line_that_is_no_answer_is_read_past_for_the_one_that_is() {
 
 #[test]
 fn a_socket_that_takes_no_connection_is_too_slow() {
-    use std::os::fd::AsRawFd;
-
     let sockets = sockets("full");
-    let socket = sockets.join("11");
-    let listener = UnixListener::bind(&socket).expect("its socket is made");
-    // SAFETY: listen takes a socket that is open, which the listener
-    // holds, and a count; it keeps neither.
-    let shrunk = unsafe { libc::listen(listener.as_raw_fd(), 0) };
-    assert_eq!(shrunk, 0, "its queue is cut to one connection");
-    let _waiting = UnixStream::connect(&socket).expect("the one place in its queue is taken");
+    let _full = full(&sockets, 11);
     let asked = json!({"ask": "show", "address": "K7QF2M"});
 
     let answer = answered(move || {

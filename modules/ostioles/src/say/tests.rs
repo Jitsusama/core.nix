@@ -2,12 +2,11 @@
 //! how each way a window fails to answer ends it, over the sockets
 //! that stand in for windows' in a show's cases.
 
-use std::os::unix::net::UnixListener;
 use std::sync::mpsc::TryRecvError;
 
 use super::*;
 use crate::show::AT_ONCE;
-use crate::show::tests::{Does, PATIENCE, answered, sockets, window};
+use crate::show::tests::{Does, PATIENCE, answered, full, sockets, window};
 
 /// A line a launcher says of a press that brought no cell.
 const WORDS: &str = "Reopen brought no cell: its pi ended at once";
@@ -38,7 +37,7 @@ fn passed(
 ) -> (Value, Option<u32>) {
     // No other line is passed on beside it.
     let alone = Waiting::default();
-    passing(sockets, windows, asked, waits, &alone, &|_, _| true)
+    said_where(sockets, windows, asked, waits, &alone, &|_, _| true)
 }
 
 fn code_of(answer: &Value) -> &Value {
@@ -251,7 +250,7 @@ fn a_window_whose_socket_is_gone_or_anothers_is_not_open_and_is_asked_nothing() 
     let (gone, of_gone) = passed(&sockets, &windows, &line_for(55), WAITS);
     let alone = Waiting::default();
     let not_its = |_: &UnixStream, _: u32| false;
-    let (posed, of_posed) = passing(&sockets, &windows, &line_for(56), WAITS, &alone, &not_its);
+    let (posed, of_posed) = said_where(&sockets, &windows, &line_for(56), WAITS, &alone, &not_its);
 
     for (said, of, which) in [
         (gone, of_gone, "no socket"),
@@ -270,38 +269,25 @@ fn a_window_whose_socket_is_gone_or_anothers_is_not_open_and_is_asked_nothing() 
 
 #[test]
 fn a_socket_that_takes_no_connection_is_too_slow_with_nothing_said() {
-    use std::os::fd::AsRawFd;
-
     let sockets = sockets("say-unreached");
-    let socket = sockets.join("57");
-    let listener = UnixListener::bind(&socket).expect("its socket is made");
-    // SAFETY: listen takes a socket that is open, which the listener
-    // holds, and a count; it keeps neither.
-    let shrunk = unsafe { libc::listen(listener.as_raw_fd(), 0) };
-    assert_eq!(shrunk, 0, "its queue is cut to one connection");
-    let _waiting = UnixStream::connect(&socket).expect("the one place in its queue is taken");
+    let _full = full(&sockets, 57);
 
-    let answer = answered(move || {
-        let waits = Duration::from_millis(50);
-        let (said, of) = passed(&sockets, &[open(57)], &line_for(57), waits);
-        json!({"said": said, "of": of})
+    let came = answered(move || {
+        let a_moment = Duration::from_millis(50);
+        let (said, of) = passed(&sockets, &[open(57)], &line_for(57), a_moment);
+        json!({"code": code_of(&said), "words": words_of(&said), "of": of})
     });
 
-    let said = answer.as_ref().map(|answer| &answer["said"]);
     assert_eq!(
-        said.map(code_of),
-        Some(&json!("too-slow")),
-        "a socket whose queue is full was waited on for ever: {said:?}"
-    );
-    let words = said.map(words_of).unwrap_or_default();
-    assert!(
-        words.starts_with("window:57 didn't take the line within 0 s, so nothing was said"),
-        "a window that took no connection is said to have been passed the line: {words}"
-    );
-    assert_eq!(
-        answer.as_ref().map(|answer| &answer["of"]),
-        Some(&Value::Null),
-        "a process is said to have been asked, and the kernel named none"
+        came,
+        Some(json!({
+            "code": "too-slow",
+            "words": "window:57 didn't take the line within 0 s, so nothing was said: say it \
+                      again, or name another window from a list of the kind \"window\"",
+            "of": null,
+        })),
+        "a socket whose queue is full was waited on for ever, is said to have been passed \
+         the line, or has a process named that the kernel named none at"
     );
 }
 
@@ -317,8 +303,8 @@ fn a_line_past_as_many_as_are_passed_on_at_once_is_refused_and_asks_no_window() 
     );
     let its = |_: &UnixStream, _: u32| true;
 
-    let (full, of) = passing(&sockets, &[open(58)], &line_for(58), WAITS, &waiting, &its);
-    let (unnamed, _) = passing(
+    let (full, of) = said_where(&sockets, &[open(58)], &line_for(58), WAITS, &waiting, &its);
+    let (unnamed, _) = said_where(
         &sockets,
         &[open(58)],
         &json!({"ask": "say", "words": WORDS}),
@@ -327,7 +313,7 @@ fn a_line_past_as_many_as_are_passed_on_at_once_is_refused_and_asks_no_window() 
         &its,
     );
     drop(held);
-    let (after, _) = passing(&sockets, &[open(58)], &line_for(58), WAITS, &waiting, &its);
+    let (after, _) = said_where(&sockets, &[open(58)], &line_for(58), WAITS, &waiting, &its);
 
     assert_eq!(code_of(&full), "busy", "one past as many: {full}");
     assert_eq!(of, None, "one past as many asked no process");
@@ -369,7 +355,7 @@ fn every_refusal_of_the_daemon_s_own_is_short_enough_to_say() {
             WAITS,
         )
         .0,
-        passing(&sockets, &windows, &line_for(4_194_304), WAITS, &full, &its).0,
+        said_where(&sockets, &windows, &line_for(4_194_304), WAITS, &full, &its).0,
         passed(&sockets, &windows, &line_for(4_194_304), a_moment).0,
         passed(&sockets, &windows, &line_for(4_194_303), WAITS).0,
     ];

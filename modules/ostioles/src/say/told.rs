@@ -17,7 +17,7 @@
 
 use serde_json::Value;
 
-use crate::caller::{Asker, Caller, NOT_THE_PERSONS, Refused};
+use crate::caller::{Asker, NOT_THE_PERSONS, Refused};
 use crate::journal::Journal;
 use crate::told::{asked_by, word};
 
@@ -28,9 +28,8 @@ const INFO: u8 = 6;
 /// Tells `journal` of one line `asked` by `by`, answered as `said` by
 /// the window of the process `of`, where one was asked.
 pub fn tell(journal: &Journal, by: &Asker, asked: &Value, said: &Value, of: Option<u32>) {
-    let why = by.refused.as_ref();
-    let line = journalled(by.caller.as_ref(), asked, said, why, of);
-    match paced_as(said, why, of) {
+    let line = journalled(by, asked, said, of);
+    match paced_as(said, by.refused.as_ref(), of) {
         Some(kind) => journal.say(INFO, kind, line),
         None => journal.tell(INFO, &line),
     }
@@ -67,22 +66,17 @@ pub fn paced_as(said: &Value, why: Option<&Refused>, of: Option<u32>) -> Option<
 }
 
 /// What the journal is told of one line to say: the window `asked`
-/// names, who asked it, how it was answered, as `said` says, `why`
-/// where it was refused for who asked, and the process of the window
-/// it was asked `of`, where one was. Nothing of the line's words.
+/// names, who asked it, as `by` reads, and why it was refused for who
+/// asked, where it was, how it was answered, as `said` says, and the
+/// process of the window it was asked `of`, where one was. Nothing of
+/// the line's words.
 #[must_use]
-pub fn journalled(
-    caller: Option<&Caller>,
-    asked: &Value,
-    said: &Value,
-    why: Option<&Refused>,
-    of: Option<u32>,
-) -> String {
+pub fn journalled(by: &Asker, asked: &Value, said: &Value, of: Option<u32>) -> String {
     let named = match &asked["window"] {
         Value::Null => "no window".to_owned(),
         named => word(named),
     };
-    let by = asked_by(caller);
+    let who = asked_by(by.caller.as_ref());
     let how = if let Some(said) = said.get("said") {
         format!("said in {}", word(&said["window"]))
     } else if let Some(error) = said.get("error") {
@@ -91,12 +85,12 @@ pub fn journalled(
         "answered neither said nor refused".to_owned()
     };
     // Who asked is said already where the kernel named nobody.
-    let since = match why {
+    let since = match &by.refused {
         None | Some(Refused::Unnamed) => String::new(),
         Some(why) => format!(": {}", why.journalled()),
     };
     let of = of.map_or_else(String::new, |of| format!(", asked of process {of}"));
-    format!("a line for {named} asked by {by} was {how}{of}{since}")
+    format!("a line for {named} asked by {who} was {how}{of}{since}")
 }
 
 #[cfg(test)]
@@ -104,17 +98,39 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::caller::Caller;
 
     /// A line as a launcher asks one, of the window of process 4242.
     fn asked() -> Value {
         json!({"ask": "say", "window": "window:4242", "words": "Reopen brought no cell"})
     }
 
-    /// His launcher, as the kernel names it.
-    fn launcher() -> Caller {
-        Caller {
-            process: 77,
-            program: Some("/bin/launcher".to_owned()),
+    /// His launcher, as the kernel names it, refused for `why` where
+    /// it is.
+    fn launcher(why: Option<Refused>) -> Asker {
+        Asker {
+            caller: Some(Caller {
+                process: 77,
+                program: Some("/bin/launcher".to_owned()),
+            }),
+            refused: why,
+        }
+    }
+
+    /// An asker the kernel named no process for.
+    fn nobody() -> Asker {
+        Asker {
+            caller: None,
+            refused: None,
+        }
+    }
+
+    /// Why a session's command is refused.
+    fn a_session_s() -> Refused {
+        Refused::ASessionS {
+            asked: 77,
+            mark: "PI_BASH_CALL",
+            carrier: 77,
         }
     }
 
@@ -122,7 +138,7 @@ mod tests {
     fn a_line_said_names_who_asked_its_window_and_the_process_asked() {
         let said = json!({"said": {"window": "window:4242"}});
 
-        let line = journalled(Some(&launcher()), &asked(), &said, None, Some(4242));
+        let line = journalled(&launcher(None), &asked(), &said, Some(4242));
 
         assert_eq!(
             line,
@@ -140,14 +156,9 @@ mod tests {
             json!({"error": {"code": "too-slow", "message": "it said nothing"}}),
             json!({"neither": true}),
         ];
-        let session = Refused::ASessionS {
-            asked: 77,
-            mark: "PI_BASH_CALL",
-            carrier: 77,
-        };
         for said in &answers {
-            for why in [None, Some(&session)] {
-                let line = journalled(Some(&launcher()), &asked(), said, why, Some(4242));
+            for why in [None, Some(a_session_s())] {
+                let line = journalled(&launcher(why), &asked(), said, Some(4242));
 
                 assert!(
                     !line.contains("Reopen") && !line.contains("brought"),
@@ -160,13 +171,9 @@ mod tests {
     #[test]
     fn a_line_refused_says_its_code_and_why_its_asker_was_refused() {
         let refused = json!({"error": {"code": NOT_THE_PERSONS, "message": "a line is his"}});
-        let session = Refused::ASessionS {
-            asked: 77,
-            mark: "PI_BASH_CALL",
-            carrier: 77,
-        };
+        let session = launcher(Some(a_session_s()));
 
-        let line = journalled(Some(&launcher()), &asked(), &refused, Some(&session), None);
+        let line = journalled(&session, &asked(), &refused, None);
 
         assert!(
             line.starts_with(
@@ -187,8 +194,8 @@ mod tests {
         let unnamed = json!({"ask": "say", "words": "Reopen brought no cell"});
         let a_number = json!({"ask": "say", "window": 4242});
 
-        let none = journalled(None, &unnamed, &refused, None, None);
-        let no_word = journalled(None, &a_number, &refused, None, None);
+        let none = journalled(&nobody(), &unnamed, &refused, None);
+        let no_word = journalled(&nobody(), &a_number, &refused, None);
 
         assert_eq!(
             none,
@@ -207,7 +214,7 @@ mod tests {
         let refused = json!({"error": {"code": "no-window", "message": "none is open as that"}});
         let named = json!({"ask": "say", "window": "window:1\nostioles: a line of its own\""});
 
-        let line = journalled(None, &named, &refused, None, None);
+        let line = journalled(&nobody(), &named, &refused, None);
 
         assert_eq!(line.lines().count(), 1, "one line of the journal: {line}");
         assert!(
@@ -260,11 +267,7 @@ mod tests {
     #[test]
     fn a_line_refused_of_an_asker_unread_is_paced_apart_from_a_session_s() {
         let refused = json!({"error": {"code": NOT_THE_PERSONS, "message": "a line is his"}});
-        let session = Refused::ASessionS {
-            asked: 77,
-            mark: "PI_BASH_CALL",
-            carrier: 77,
-        };
+        let session = a_session_s();
 
         let unread = paced_as(&refused, Some(&Refused::Unread(77)), None);
         let unnamed = paced_as(&refused, Some(&Refused::Unnamed), None);
