@@ -1,7 +1,8 @@
 //! `mycelium holds` asked where the realm's folder of holds is there
 //! and can't be read: it lists nothing, says so and ends as refused,
 //! where it ended as done with nothing listed, which a caller read
-//! as none held.
+//! as none held. A folder that isn't there holds none, and ends as
+//! done.
 
 use std::fs;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
@@ -76,4 +77,24 @@ fn a_folder_of_holds_that_cant_be_read_is_said_and_ends_refused() {
             "a folder of mode {mode:o} is said unread, by its name, with who can read it: {stderr}"
         );
     }
+}
+
+#[test]
+fn a_folder_of_holds_that_isnt_there_lists_none_and_ends_done() {
+    let home = tempfile::tempdir().expect("a home");
+    let ran = holds(home.path());
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !held_under(home.path()).exists(),
+        "the listing makes no folder of holds where none is"
+    );
+    assert_eq!(
+        ran.status.code(),
+        Some(0),
+        "with no folder of holds the listing ends as done: {stderr}"
+    );
+    assert!(
+        ran.stdout.is_empty() && !stderr.contains("can't be read"),
+        "with no folder of holds it lists none and says nothing unread: {stderr}"
+    );
 }
