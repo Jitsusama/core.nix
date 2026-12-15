@@ -62,6 +62,7 @@ mod tests {
 
     use daemon_serve::watch::Held;
     use serde_json::json;
+    use terminal_kit::{Exit, Failure};
 
     use super::super::tests::{cell, untold};
     use super::super::{Said, Wait, held};
@@ -226,6 +227,37 @@ mod tests {
             said: None,
         };
         assert_eq!(told, [unsaid], "what it told of the line");
+    }
+
+    /// A node that isn't answering is no reason to keep a caller
+    /// waiting: its line is said while the node is asked again.
+    #[test]
+    fn a_line_asked_while_its_node_is_silent_is_said_before_the_node_answers() {
+        let (tell, told) = mpsc::channel();
+        let (asked, answered) = line("the session you reopened ended at once", Instant::now());
+        tell.send(Told::Outside(asked)).expect("it's heard");
+        let by_then = RefCell::new(Vec::new());
+        let watched = || {
+            by_then.borrow_mut().push(answered.try_recv());
+            if by_then.borrow().len() < 2 {
+                return Err(Failure::new(Exit::Unavailable, "the node isn't answering"));
+            }
+            let mut node = Held::default();
+            let gate = cell("GATE01", "π - Gate on a Room - core.nix");
+            drop(node.took(&json!({"records": [gate]})));
+            Ok(node)
+        };
+        let said = RefCell::new(Vec::new());
+        let says = |words: &str| said.borrow_mut().push(words.to_owned());
+        let named = (true, Some("GATE01"));
+        let ended = held(named, watched, &told, says, || {}, untold(), |_| {});
+        assert!(ended.is_ok(), "its cell came and the wait went on");
+        let silent = "the node isn't answering yet: waiting for it · Ctrl+C leaves";
+        let marked = "said from outside · the session you reopened ended at once";
+        assert_eq!(*said.borrow(), [silent, marked], "what the wait said");
+        let unsaid = Err(TryRecvError::Empty);
+        let at_each = [unsaid, Ok(Ok(()))];
+        assert_eq!(*by_then.borrow(), at_each, "its caller at each ask");
     }
 
     /// A line is the wait's own thread's while the wait lasts and
