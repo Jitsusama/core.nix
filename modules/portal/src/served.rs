@@ -138,6 +138,9 @@ pub struct Served {
     /// How the record last said the window stands, and the second
     /// it said he last touched it in.
     told: Option<(Stood<'static>, u64)>,
+    /// Where the socket says what the window draws no line for: a
+    /// caller hung up on, and a show refused for who asked it.
+    journal: Arc<Journal>,
 }
 
 impl fmt::Debug for Served {
@@ -168,8 +171,9 @@ impl Served {
         };
         // No ask is a window's own yet: each is the interface's.
         let shared = Shared::new(DOMAIN, Box::new(|_| None));
+        let journal = Arc::new(journal);
         // Its standard error is the terminal the window draws on.
-        shared.hear_hang_ups(HungUp::to(journal));
+        shared.hear_hang_ups(HungUp::to(Arc::clone(&journal)));
         let since = milliseconds(SystemTime::now());
         let mut served = Self {
             socket: Some(socket),
@@ -178,6 +182,7 @@ impl Served {
             since,
             touched: second_of(since),
             told: None,
+            journal,
         };
         // Its record stands before any caller is heard, so none
         // lists a window and is answered no record.
@@ -187,8 +192,10 @@ impl Served {
     }
 
     /// Takes a show at the socket too, from here on: each cell asked
-    /// for there is said to `tell`, which is the window's to answer
-    /// as it answers its door's.
+    /// for there by his own press is said to `tell`, which is the
+    /// window's to answer as it answers its door's. One asked by a
+    /// pi session's command, or by a process that can't be read, is
+    /// refused, and the window is told nothing of it.
     #[must_use]
     pub fn taking(self, tell: impl Fn(Asked) + Send + Sync + 'static) -> Self {
         self.taking_by(tell, who_asked::asker)
@@ -213,8 +220,15 @@ impl Served {
             };
             // Each on a thread of its own: a show waits on the window.
             shared.slow(show::ASKS);
+            let journal = Arc::clone(&self.journal);
             let answer = move |said: &Value, caller: &UnixStream| {
-                let by = whose(caller).caller.map(|caller| caller.process);
+                let by = whose(caller);
+                // Before anything it asked for is read: a session's
+                // ask learns nothing of what the window holds.
+                if let Some(why) = &by.refused {
+                    return Some(show::refused(&journal, said, &by, why));
+                }
+                let by = by.caller.map(|caller| caller.process);
                 Some(show::answer(said, by, window, &tell))
             };
             shared.peered(show::ASKS, Box::new(answer));

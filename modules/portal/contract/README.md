@@ -27,9 +27,8 @@ line off this list.
 - Served today: the one address, `ostioles`: its records, its watch and
   its health, and `show`, which it passes on to a window.
 - Served: a window's own socket and its record.
-- Served: `show` there, for any program of the account that asks.
-- Not served yet: a window reading who asked. No `show` at a window's
-  socket is refused `not-the-persons` today, as none is at its line door.
+- Served: `show` there, for the person's own press alone: the window
+  reads who asked and refuses `not-the-persons` (Who May Ask).
 
 ## A Window's Socket
 
@@ -129,7 +128,8 @@ process carries `PI_BASH_CALL`, `SUBAGENT_SUPERVISOR` or
 process it descends from carries one, for as far up as they are his
 account's and can be read. A show that comes by the one address is judged
 there and nowhere else: the window then sees the daemon ask, which
-carries none.
+carries none. A window on a Mac reads no asker, and refuses every `show`
+at its socket `not-the-persons`.
 Nothing proves a caller that carries none is his launcher. The marks keep
 out a session's own ask and no more: a program of his account that
 descends from no session can still move which cell a window shows, which
