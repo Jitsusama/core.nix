@@ -60,6 +60,10 @@ pub const LISTED_MOST: usize = 12;
 /// holds a cell, after the cell's own.
 const NETWORKS: &str = "networks";
 
+/// The launcher's own place of the machines' heavy work, which a cell's
+/// runs and its place in line lead to.
+const QUEUE: &str = "queue";
+
 /// The last part of the name of the place listing every cell a cell
 /// started, after the cell's own.
 const STARTED: &str = "started";
@@ -364,6 +368,15 @@ impl<'a> Page<'_, 'a> {
             side.push(json!({"said": words.agents.word("none")}));
         }
         let figure = |id: &str, word: &str, says: Says| self.figure(Some(PART), id, word, says);
+        // Its heavy work is the queue's to show, so a row that says any
+        // leads there, and one that says none leads nowhere.
+        let queued = |id: &str, said: String| {
+            if said.is_empty() {
+                figure(id, id, Says::words(said))
+            } else {
+                self.door(PART, id, id, Says::words(said), QUEUE)
+            }
+        };
         // Only by an id of an id's shape, as its row copies one.
         let id = cell_row::quest(session);
         let quest = if id.is_empty() {
@@ -394,8 +407,8 @@ impl<'a> Page<'_, 'a> {
             figure("working-on", "works", Says::words(about)),
             lives,
             figure("tree", "tree", Says::words(checked)),
-            figure("runs", "runs", Says::words(runs)),
-            figure("queue", "queue", Says::words(queue)),
+            queued("runs", runs),
+            queued("queue", queue),
         ]
     }
 

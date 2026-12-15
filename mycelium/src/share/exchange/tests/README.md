@@ -30,6 +30,14 @@ an area, each a module of that `tests` that shares its helpers:
   and its record waits, the word waits for the copy's README as a
   live word does; a ledger that isn't there keeps nothing; and an
   id that is no quest's reads no README.
+- `gift_named_next.rs`: a quest given or taken back on the machine
+  that made a worker, between two looks of its link to that worker.
+  It is named to the worker, or named no longer, on the first look
+  after; a gift that ends while a look reads the marks is named on
+  the next; one let go at an earlier time than the last is named as
+  soon; and gifts that come faster than looks are read by the one
+  look after them, in its round, and by none after that. A quest
+  first said a look after its gift is said with who was given it.
 - `made_here.rs`: a quest kept on a worker machine that nothing ever
   shared, as the worker's link to the machine that made it looks. It
   reaches that machine whole, said once, once the link heard what

@@ -20,6 +20,7 @@ use crate::machines_place;
 use crate::networks_place::{self, Stood};
 use crate::page::{self, Row, figure, hued, kept, part, said};
 use crate::ready::{self, Made};
+use crate::spend_spans;
 use crate::spoken::Spoken;
 use crate::standing::Standing;
 use crate::survey::{self, Cell, SpendSeen, Survey};
@@ -32,6 +33,12 @@ pub const DRAWER: &str = "drawer:network:";
 pub fn place(survey: &Survey, name: &str) -> Option<Made> {
     let page = Page::of(survey, name)?;
     let mut rows = vec![page.cells(), page.networks(), page.machines(), page.spend()];
+    rows.extend(spend_spans::rows(
+        survey,
+        &page.place,
+        &page.cells,
+        page.seen(),
+    ));
     rows.extend(page.spenders());
     rows.extend(page.footprint());
     rows.push(page.health());
@@ -198,18 +205,22 @@ impl<'s, 'a> Page<'s, 'a> {
         self.survey.costliest(&self.cells)
     }
 
+    /// How spend-watch's collection stands for its AI Spend: a sum over
+    /// no cells is none whatever was read, as its Footprint is, since
+    /// unread is said of cells whose spend is.
+    fn seen(&self) -> SpendSeen {
+        match self.survey.spend_seen {
+            SpendSeen::Unread if self.cells.is_empty() => SpendSeen::Read,
+            seen => seen,
+        }
+    }
+
     fn spend(&self) -> Row {
         let spent = self.spent();
         let total: f64 = spent.iter().map(|(_, dollars, _)| dollars).sum();
         let estimated = spent.iter().any(|(.., estimated)| *estimated);
         let side = if spent.is_empty() {
-            // A sum over no cells is none whatever was read, as its
-            // Footprint is: unread is said of cells whose spend is.
-            let seen = match self.survey.spend_seen {
-                SpendSeen::Unread if self.cells.is_empty() => SpendSeen::Read,
-                seen => seen,
-            };
-            page::unspent(self.spoken, seen)
+            page::unspent(self.spoken, self.seen())
         } else {
             let spent = maybe_about(dollars(total), estimated);
             vec![said(self.spoken.say("agents/today", &[("spent", &spent)]))]
@@ -579,12 +590,16 @@ mod tests {
                 ..read.survey()
             };
             let post = place(&empty, "outside.post").expect("the post's network is listed");
-            side(&post, "spend").clone()
+            json!([side(&post, "spend"), side(&post, "spend:week")])
         };
         assert_eq!(
             [seen(SpendSeen::Unread), seen(SpendSeen::Hidden)],
-            [json!([{"said": "none"}]), json!([])],
-            "one with no cell spent none whatever spend-watch read, and shared says nothing"
+            [
+                json!([[{"said": "none"}], [{"said": "none"}]]),
+                json!([[], []])
+            ],
+            "one with no cell spent none, today and over a week, whatever spend-watch \
+             read, and shared says nothing"
         );
     }
 }

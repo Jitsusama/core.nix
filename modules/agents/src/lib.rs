@@ -73,6 +73,8 @@
 //! - `named`: the ask whether a name is a network's, and its place.
 //! - `carried_place`: the place Carried, every carry the node keeps.
 //! - `starts_refused`: why Let Them Start wasn't done, in words for the foot.
+//! - `traffic`: what a machine's network carries in a day, since its boot.
+//! - `spend_spans`: a network's and a machine's cells' spend by hour, week, month.
 //! - `typed`: whom Joel wrote to, from the harness's record of his lines.
 //! - `contract`: the seam with the shell, as the cases hold it.
 //! - `scale`: the places held to their rows at thousands of cells.
@@ -177,6 +179,7 @@ pub mod signs;
 pub mod sources;
 pub mod spacing;
 pub mod spend_beat;
+pub mod spend_spans;
 pub mod spoken;
 pub mod sprout;
 pub mod standing;
@@ -189,6 +192,7 @@ pub mod surveyed;
 pub mod talks;
 pub mod tally;
 pub mod tell;
+pub mod traffic;
 pub mod tree;
 pub mod typed;
 pub mod unjoined;

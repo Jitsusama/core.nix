@@ -5,7 +5,7 @@
  * on the person.
  */
 
-import { chmodSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -15,8 +15,12 @@ import {
 	ownerFolder,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import { keepStands, ownChanges } from "../../../lib/mesh/looks/own-landed.ts";
-import { openCount, openOnQuest } from "../../../lib/mesh/open-on-quest.ts";
-import { addWaiting } from "../../../lib/mesh/waiting.ts";
+import {
+	openCount,
+	openOnQuest,
+	questsListed,
+} from "../../../lib/mesh/open-on-quest.ts";
+import { addWaiting, waitingFile } from "../../../lib/mesh/waiting.ts";
 import {
 	seedDocument,
 	seedQuest,
@@ -48,6 +52,20 @@ function open(questDir: string | undefined) {
 		},
 		QUEST,
 	);
+}
+
+/** Keeps one thing of `QUEST` as waiting on the person. */
+function waitsOnThem(): void {
+	addWaiting(waitingDir(), {
+		id: "a",
+		title: "Press the button",
+		why: "only a hand can",
+		minutes: 1,
+		window: null,
+		quest: QUEST,
+		ready: true,
+		doneWhen: { by: "person" },
+	});
 }
 
 /** A pull request's page in a made-up repository. */
@@ -91,16 +109,7 @@ describe("what stands open on a quest", () => {
 		if (!first || !second) throw new Error("the changes were not kept");
 		keepStands(first, { state: "merged", readAt: NOON, onTrunk: true });
 		keepStands(second, { state: "open", readAt: NOON });
-		addWaiting(waitingDir(), {
-			id: "a",
-			title: "Press the button",
-			why: "only a hand can",
-			minutes: 1,
-			window: null,
-			quest: QUEST,
-			ready: true,
-			doneWhen: { by: "person" },
-		});
+		waitsOnThem();
 
 		expect(open(dir)).toEqual({
 			planUnchecked: 3,
@@ -117,7 +126,72 @@ describe("what stands open on a quest", () => {
 		expect(open(undefined).planUnchecked).toBe(0);
 	});
 
-	it("counts no quest under it where no quests could be read", () => {
+	it("says the plan's items are not known where the plan the README names is not there, and which file it is", () => {
+		const dir = seedQuest(questState(), "Calm Water", {
+			id: QUEST,
+			primaryPlanId: PLAN,
+		});
+
+		expect(open(dir)).toMatchObject({
+			planUnchecked: undefined,
+			planUnread: "plan",
+		});
+		expect(openCount(open(dir))).toBe(1);
+	});
+
+	it("says the plan's items are not known where the README is there and can't be read as one", () => {
+		const dir = seedQuest(questState(), "Calm Water", { id: QUEST });
+		const index = discoverQuests(questState().questsRoot).index;
+		writeFileSync(join(dir, "README.md"), "# Calm Water\n\nno front matter\n");
+
+		const read = openOnQuest(
+			{
+				questDir: dir,
+				index,
+				ownChanges: ownChangesDir(),
+				waiting: waitingDir(),
+			},
+			QUEST,
+		);
+
+		expect(read).toMatchObject({
+			planUnchecked: undefined,
+			planUnread: "readme",
+		});
+		expect(openCount(read)).toBe(1);
+	});
+
+	it("says what waits on the person is not known where its file is there and can't be parsed, and none where there is no file", () => {
+		const dir = seedQuest(questState(), "Calm Water", { id: QUEST });
+		const none = open(dir).waiting;
+		waitsOnThem();
+		writeFileSync(waitingFile(waitingDir(), QUEST), "{ torn");
+
+		expect([none, open(dir).waiting]).toEqual([0, undefined]);
+		expect(openCount(open(dir))).toBe(1);
+	});
+
+	it("counts each thing not known as one, and each beside what is known", () => {
+		expect(
+			openCount({
+				planUnchecked: undefined,
+				planUnread: "plan",
+				liveChildren: undefined,
+				changes: undefined,
+				waiting: undefined,
+			}),
+		).toBe(4);
+		expect(
+			openCount({
+				planUnchecked: 3,
+				liveChildren: undefined,
+				changes: 2,
+				waiting: undefined,
+			}),
+		).toBe(3 + 1 + 2 + 1);
+	});
+
+	it("says the quests under it are not known where no quests could be read, which counts as one thing open", () => {
 		seedQuest(questState(), "Under It", {
 			id: "QEST-20261215-LIVE01",
 			parent: QUEST,
@@ -133,7 +207,7 @@ describe("what stands open on a quest", () => {
 				},
 				QUEST,
 			).liveChildren,
-		).toBe(0);
+		).toBeUndefined();
 	});
 
 	// One who may read anything reads it all the same.
@@ -149,6 +223,37 @@ describe("what stands open on a quest", () => {
 				expect(openCount(open(dir))).toBe(1);
 			} finally {
 				chmodSync(kept, 0o700);
+			}
+		},
+	);
+});
+
+describe("the quests a machine lists", () => {
+	it("holds every quest under the folder of quests", () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+
+		const listed = questsListed(questState().questsRoot);
+
+		expect([...(listed?.quests.keys() ?? [])]).toEqual([QUEST]);
+	});
+
+	it("holds no quest, as a thing known, where there is no folder of quests", () => {
+		const listed = questsListed(join(folder, "no-quests"));
+
+		expect(listed?.quests.size).toBe(0);
+	});
+
+	// One who may read anything lists it all the same.
+	it.skipIf(process.getuid?.() === 0)(
+		"is not known where the folder of quests is there and can't be listed, though what is in it can be reached",
+		() => {
+			seedQuest(questState(), "Calm Water", { id: QUEST });
+			const quests = questState().questsRoot;
+			chmodSync(quests, 0o300);
+			try {
+				expect(questsListed(quests)).toBeUndefined();
+			} finally {
+				chmodSync(quests, 0o700);
 			}
 		},
 	);
