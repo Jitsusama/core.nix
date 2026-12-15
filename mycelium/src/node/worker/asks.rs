@@ -65,8 +65,14 @@ pub(super) enum Asked {
     ParkOwn {},
     /// That hold marked as begun with no tree ([`own::stood`]).
     StoodOwn {},
-    /// Who its book says started the asker's hold ([`own::started`]).
-    StartedOwn {},
+    /// Who its book says started the asker's hold ([`own::started`]);
+    /// or, where it names a `conversation` its asker holds as a pi
+    /// host, how the joins of that one stand ([`own::joined`]).
+    StartedOwn {
+        /// The conversation asked of, where the ask names one.
+        #[serde(rename = "conversation")]
+        named: Option<String>,
+    },
     /// The lanes its book says the asker's cell sprouted from the hold
     /// it runs in ([`sprout::tell_own`]), naming nothing: what it
     /// names is kept, so one that names anything is refused.
@@ -188,6 +194,10 @@ pub(super) enum Said {
     Stood,
     /// Who started the hold it runs in, as this node's book says.
     StartedOwn(own::Started),
+    /// How the joins of a conversation its asker holds as a pi host
+    /// stand, as this node counts them, under the name of its ask.
+    #[serde(rename = "StartedOwn")]
+    JoinedOwn(own::JoinsTold),
     /// The lanes its cell sprouted from the hold it runs in, as this
     /// node's book says, those that ended left out.
     SproutedOwn { lanes: Vec<sprout::Sprouted> },
