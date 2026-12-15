@@ -98,6 +98,7 @@ it("makes a game console on the network a place by its role, after it those away
     read.places.map((each) => each.id),
     [HALL, LIVING, SWITCH, DECK],
   );
+  assert.equal(place(SWITCH, read).name, "Switch");
   assert.deepEqual(place(SWITCH, read).is, {
     kind: "console",
     on: true,
@@ -109,6 +110,7 @@ it("makes a game console on the network a place by its role, after it those away
   // never passes the page, so none is read here either.
   assert.equal(AWAY[0]?.["model"], "Steam Deck", "the made-up record lost what it holds");
   const away = place(DECK, read);
+  assert.equal(away.name, "Steam Deck", "one away was named by something but its name");
   assert.deepEqual(away.is, {
     kind: "console",
     on: false,
@@ -117,9 +119,13 @@ it("makes a game console on the network a place by its role, after it those away
     model: undefined,
   });
   assert.deepEqual(away.addresses, []);
-  assert.ok(
-    read.devices.some((each) => each.id === DECK),
-    "one away isn't told apart",
+  // The made-up record holds hardware addresses, so a house that took them would differ here.
+  const macs = AWAY[0]?.["macs"];
+  assert.ok(Array.isArray(macs) && macs.length > 0, "the made-up record holds no macs");
+  assert.deepEqual(
+    read.devices.find((each) => each.id === DECK),
+    { id: DECK, name: "Steam Deck", addresses: [], macs: [], away: true },
+    "one away isn't told apart by its id and name alone",
   );
 });
 
