@@ -19,8 +19,10 @@ use std::time::{Duration, Instant};
 use jiff::{SignedDuration, Timestamp};
 use process::{made, mycelium};
 use serde_json::{Value, json};
+use standing::a_worker;
 
 mod process;
+mod standing;
 
 /// How long the node has to start, and then to write.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -410,19 +412,6 @@ fn kestrel(home: &Path) -> (Running, PathBuf) {
     // Kept there for its links to say, which none said before it.
     made(home, &ways.join("kestrel"), PATIENCE);
     (node, ways)
-}
-
-/// Declares `home`'s machine a worker, as a room is: one paid for.
-fn a_worker(home: &Path) {
-    let config = home.join("c").join("mycelium");
-    fs::create_dir_all(&config).expect("its configuration's folder is made");
-    let fence = json!({"builders": [], "forges": [], "secrets": []});
-    let declared = json!({
-        "reach": [], "outlives": [], "costs_money": true, "taints": [],
-        "fence": {"none": fence, "fence": fence, "strict": fence},
-    });
-    fs::write(config.join("declared.json"), declared.to_string())
-        .expect("what it declares is written");
 }
 
 // A room made while the others can't reach home is linked by none of

@@ -14,11 +14,15 @@ let
   # The places this machine declares it hides of its own.
   rows = settings.sections.workplace.hidden or [ ];
   namesHidden = rows != [ ];
-  # What the harness reads from the home's own config alone, and those
-  # of them this machine declares (harness-own-alone.nix).
+  # What the harness reads from the home's own config alone, and what
+  # is asked of it for this machine (harness-own-alone.nix), which
+  # judges and words the refusal whole.
   ownAlone = import ./harness-own-alone.nix { inherit lib; };
-  declaredOwnAlone = ownAlone.declared settings;
-  ownConfigHome = "${config.home.homeDirectory}/.config";
+  ownAloneAsked = {
+    inherit settings;
+    inherit (config.xdg) configHome;
+    ownConfigHome = "${config.home.homeDirectory}/.config";
+  };
   file = "${config.xdg.configHome}/pi/agentic-harness.pi/config.json";
   # Whether the file is one config holding the declared list, whole.
   took = "length == 1 and .[0].sections.workplace.hidden == $rows";
@@ -49,7 +53,8 @@ in
       whose rows it can't read. The harness reads them from
       `~/.config/pi/agentic-harness.pi/config.json` alone, the one file its
       fence keeps from every command, so the build fails too where they are
-      declared and `xdg.configHome` is anywhere else. The same holds for
+      declared and `xdg.configHome` is anywhere else, its closing strokes
+      aside. The same holds for
       `sections.workplace.changeHost`, `sections.workplace.tokenCommand`,
       `sections.workplace.modelProxy`, `sections.fence.repositoryHomes`
       and `sections.work.nodeWordFrees`: the host a fence's token is
@@ -60,7 +65,9 @@ in
       Each counts as declared where it is there at all, a null or an empty
       list included, since either turns a setting off only where it is
       read; and a section declared as anything but a set declares every
-      one of its own. A machine whose config home is elsewhere declares
+      one of its own, as `sections` declared so declares them all, each
+      named as no set in the refusal. A machine whose config home is
+      elsewhere declares
       none of them, and what each is to say is laid in that file by hand,
       outside the fence.
 
@@ -130,12 +137,8 @@ in
         message = "jitsusama.pi.harness.settings isn't in the shape the harness reads its hidden places from: sections.workplace, spelt so and in sections, where hidden, spelt so, is ${hidden.rule}. The harness would run nothing fenced on this machine. ${hidden.mend settings}";
       }
       {
-        assertion = declaredOwnAlone == [ ] || config.xdg.configHome == ownConfigHome;
-        message = ownAlone.refusal {
-          declared = declaredOwnAlone;
-          inherit ownConfigHome;
-          inherit (config.xdg) configHome;
-        };
+        assertion = !ownAlone.refuses ownAloneAsked;
+        message = ownAlone.refusal ownAloneAsked;
       }
     ];
 

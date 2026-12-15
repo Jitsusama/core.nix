@@ -186,8 +186,10 @@ no caller reads by.
   command that prints a host's key. The package holds no place's
   names, so a machine told nothing does without. The host and the
   command are read from the home folder's own config alone
-  (`own-config.ts`), and only where that file truly lies under the
-  home's settings, since a fenced command must move neither.
+  (`own-config.ts`), and only where no link on the way to that file
+  strays from the home's settings, since a fenced command must move
+  neither; the fence's reader of the same file holds to the same
+  rule for a link (`config-links.ts`).
 
 ## Files
 

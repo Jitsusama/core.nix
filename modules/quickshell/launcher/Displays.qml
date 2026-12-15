@@ -570,18 +570,22 @@ Provider {
         // What the part hasn't said yet, in a look's first second: the
         // Brightness nothing, and the Room Light an ellipsis, its lux
         // following the Brightness by a moment (modules/windows,
-        // light/room.rs), so each is judged by its own row. Judged by
-        // the Brightness, the room's answer copied its ellipsis on
-        // Return (a review, 2026-12-15).
-        const unsaid = id === "room" ? part.side === "\u2026"
+        // light/room.rs), so each is judged by its own row.
+        const unsaid = light && (id === "room" ? part.side === "\u2026"
             : servedBrightness !== null && servedBrightness.share === null
-                && servedBrightness.said === "";
+                && servedBrightness.said === "");
         return {
             // While the windows daemon reads the light, in its first
-            // second, a light's answer is still being asked, so Return
-            // waits for it; while it shows, it's asked again as the light
-            // moves (lightSaid).
-            asking: light && unsaid && ready.state !== "not answering",
+            // second, a light's answer is still being asked, which holds
+            // its row where it is; while it shows, it's asked again as
+            // the light moves (lightSaid).
+            asking: unsaid && ready.state !== "not answering",
+            // Nothing Return runs reads `asking`: it puts an answer's
+            // copy, else its headline (KeyActs.answerPut), so an unsaid
+            // light's answer copies nothing, as the weather's does while
+            // it's asked. Left to its headline, the room's put its
+            // ellipsis on his clipboard (a review, 2026-12-15).
+            copy: unsaid ? "" : undefined,
             live: light ? provider : null,
             // A switch says how it stands in full, as its note does.
             headline: part.said ?? part.side,

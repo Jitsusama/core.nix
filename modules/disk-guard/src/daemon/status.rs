@@ -486,9 +486,10 @@ impl Guard {
                 // above it: a straight line to empty told a Mac's builds
                 // filled it in a day while Nix collected at 50 GiB.
                 // Each is counted from the measure that read the room
-                // said, and not from this write: a step writes as its
-                // pass ends, hours after it began, and of a disk it
-                // can't measure the room is as old as its last measure.
+                // said, and not from `now`, when the step began: a
+                // pass's own last read of its disk comes hours after
+                // that, and of a disk the step can't measure the room
+                // is as old as its last measure.
                 let at = watched.read.wall;
                 let ahead = watched.fill.forecast(space.free, device, nix_floor, at);
                 let mut status = FilesystemStatus {
@@ -534,13 +535,13 @@ impl Guard {
                     status.last_seen(unmeasured);
                 }
                 status.waiting = held_off(status.held, status.band);
-                status.says = crate::words::filesystem(&status.told(now), home);
+                status.says = crate::words::filesystem(&status.written(now), home);
                 Some(status)
             })
             .collect::<Vec<_>>();
         // The machine's sentence is its worst filesystem's, so the store's
         // counts to Nix's floor there too.
-        let rooms: Vec<_> = filesystems.iter().map(|status| status.told(now)).collect();
+        let rooms: Vec<_> = (filesystems.iter().map(|status| status.written(now))).collect();
         let says = crate::words::machine(&rooms, home);
         let cleared = self
             .journal
