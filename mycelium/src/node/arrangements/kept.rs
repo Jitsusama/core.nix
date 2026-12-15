@@ -20,10 +20,12 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use jiff::{SignedDuration, Timestamp};
 use serde_json::Value;
+use serde_json::value::RawValue;
 use tokio::sync::watch;
 
+use super::super::own_file;
 use crate::daemon;
-use crate::record::arrangement::{Arrangement, Key};
+use crate::record::arrangement::{Arrangement, Key, State};
 
 /// The kind its records are listed and watched by.
 pub const KIND: &str = "arrangement";
@@ -47,6 +49,12 @@ pub const MOST: usize = 1024;
 
 /// How a refusal names the file a node keeps its arrangements in.
 const OWN_FILE: &str = "this node's file of arrangements";
+
+/// How the log names what that file holds.
+const WORDS: own_file::Words = own_file::Words {
+    one: "arrangement",
+    ask: "arrangement",
+};
 
 /// The arrangements kept, by person, host, author and repository, as
 /// they are in their file.
@@ -75,10 +83,12 @@ impl Arrangements {
     /// and every arrangement is then refused. An entry that reads as no
     /// arrangement is left out by itself, the log saying how many were.
     pub fn at(file: PathBuf) -> Self {
+        let (said, keeps) = own_file::read::<Box<RawValue>>(&file, &WORDS);
+        let held = read(&file, &said);
         Self {
             file,
-            keeps: true,
-            held: Mutex::new(BTreeMap::new()),
+            keeps,
+            held: Mutex::new(held),
             said: watch::Sender::new(0),
         }
     }
@@ -99,18 +109,76 @@ impl Arrangements {
     /// [`MOST`] are kept and none of the others is ended, and where
     /// the file can't take it. What stood then stands, in memory as in
     /// the file, and no watch is told.
-    pub fn arranged_here(&self, _: Arrangement, _: Timestamp) -> Result<Arrangement, String> {
-        let _ = (&self.file, self.keeps, &self.held, OWN_FILE);
-        let _: Option<(SignedDuration, Value)> = None;
-        todo!()
+    pub fn arranged_here(
+        &self,
+        mut made: Arrangement,
+        now: Timestamp,
+    ) -> Result<Arrangement, String> {
+        if !self.keeps {
+            return Err(
+                "this node couldn't read its file of arrangements when it started and has left \
+                 it as it is; its log says why, and it keeps an arrangement once the file is \
+                 put right and it starts again"
+                    .to_owned(),
+            );
+        }
+        let key = made.key();
+        let mut held = self.lock();
+        let past = held
+            .get(&key)
+            .and_then(|held| held.at.checked_add(SignedDuration::from_millis(1)).ok());
+        made.at = past.map_or(now, |past| past.max(now));
+        let mut next = held.clone();
+        next.insert(key.clone(), made.clone());
+        while next.len() > MOST {
+            let Some(ended) = ended_longest_ago(&next, &key) else {
+                return Err(format!(
+                    "{MOST} are kept and none of them is ended; end one this node keeps, then \
+                     ask again"
+                ));
+            };
+            next.remove(&ended);
+        }
+        let list: Vec<&Arrangement> = next.values().collect();
+        if let Err(error) = own_file::written(&self.file, &list, &WORDS) {
+            said!(
+                "{} can't be written ({error}); an arrangement is refused, and what stood \
+                 there stands",
+                self.file.display()
+            );
+            return Err(format!(
+                "{OWN_FILE} couldn't be written ({error}), so what it held stands; ask again \
+                 once it can be"
+            ));
+        }
+        *held = next;
+        drop(held);
+        self.said.send_modify(|said| *said += 1);
+        Ok(made)
     }
 
     /// Each arrangement kept, ended ones among them, as the daemon
     /// interface holds it, heard when it was made. Its id is its key as
     /// one list's text, which no two share.
     pub fn records(&self) -> BTreeMap<String, daemon::Record> {
-        let _ = (self.lock(), daemon::key(KIND, ""));
-        BTreeMap::new()
+        self.lock()
+            .iter()
+            .filter_map(|((person, host, author, repository), one)| {
+                let key = vec![
+                    person.as_str(),
+                    host.as_str(),
+                    author.as_str(),
+                    repository.as_str(),
+                ];
+                let id = Value::from(key).to_string();
+                let fields = serde_json::to_value(one).ok()?;
+                let heard = one.at.as_millisecond();
+                Some((
+                    daemon::key(KIND, &id),
+                    daemon::Record::from(daemon::record(KIND, &id, heard, fields)),
+                ))
+            })
+            .collect()
     }
 
     fn lock(&self) -> MutexGuard<'_, BTreeMap<Key, Arrangement>> {
@@ -118,6 +186,40 @@ impl Arrangements {
         // the arrangement that panicked, so carrying on with it is sound.
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// The key of the arrangement in `kept` that ended longest ago, the
+/// one by `new` apart: the one just made never gives up its own place.
+fn ended_longest_ago(kept: &BTreeMap<Key, Arrangement>, new: &Key) -> Option<Key> {
+    kept.iter()
+        .filter(|(key, one)| *key != new && one.state == State::Ended)
+        .min_by_key(|(_, one)| one.at)
+        .map(|(key, _)| key.clone())
+}
+
+/// What `said`, the entries `file` lists, say was arranged. Each is
+/// read from its own text, so one that says a field twice is none, as
+/// the type reads any.
+fn read(file: &Path, said: &[Box<RawValue>]) -> BTreeMap<Key, Arrangement> {
+    let mut held = BTreeMap::new();
+    for one in said
+        .iter()
+        .filter_map(|one| serde_json::from_str::<Arrangement>(one.get()).ok())
+    {
+        let key = one.key();
+        if held.get(&key).is_none_or(|held| one.replaces(held)) {
+            held.insert(key, one);
+        }
+    }
+    if held.len() < said.len() {
+        said!(
+            "{} holds {} entries that read as no arrangement with an author for a repository \
+             of their own; each is left out, and it covers nothing",
+            file.display(),
+            said.len() - held.len()
+        );
+    }
+    held
 }
 
 #[cfg(test)]
@@ -128,7 +230,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::record::arrangement::{Mode, State};
+    use crate::record::arrangement::Mode;
 
     const TIDE: &str = "harbour/tide";
     const OARS: &str = "harbour/oars";

@@ -12,13 +12,60 @@ mod kept;
 pub(super) use kept::{Arrangements, KIND, LIVE};
 
 use super::Shared;
+use super::bidding::Asks;
+use crate::record::arrangement::Arrangement;
 use crate::store::Store;
-use crate::wire::{Arrange, Reply};
+use crate::wire::{Arrange, Reply, Response};
+
+/// How every refusal of an arrangement opens.
+const NONE_KEPT: &str = "no arrangement is kept";
+
+/// The word a node names its person by: its realm has the one.
+const PERSON: &str = "person";
+
+/// How an arrangement's refusals name it.
+const ARRANGE: Asks = Asks {
+    none_kept: NONE_KEPT,
+    does: "arrange a post in their name",
+    one: "an arrangement",
+    ask: "an arrangement",
+};
 
 impl<S: Store> Shared<S> {
     /// Keeps what the person arranges with an author as `asked` says
-    /// it, and answers the arrangement as kept.
-    pub(super) async fn arrange_asked(&self, _asked: Arrange) -> Reply {
-        todo!()
+    /// it, and answers the arrangement as kept. Refused, nothing kept,
+    /// where the person's own login doesn't ask it, where the surface
+    /// it names isn't proved to ask it, where a field isn't as an
+    /// arrangement holds it, and where the node's file can't take it.
+    pub(super) async fn arrange_asked(&self, asked: Arrange) -> Reply {
+        let surface = self.surface_proved(asked.surface.clone(), &ARRANGE).await?;
+        let now = jiff::Timestamp::now();
+        let made = arrangement(&asked, &surface, now)?;
+        let kept = self.arrangements.arranged_here(made, now);
+        kept.map(|kept| Response::Arrangement(Box::new(kept)))
+            .map_err(|why| format!("{NONE_KEPT}: {why}"))
     }
+}
+
+/// The arrangement `asked` makes at `surface`, proved, and `now`, read
+/// as the type reads any, so nothing past a bound is kept; or the
+/// refusal, naming the field or the path and what is wrong with it.
+fn arrangement(
+    asked: &Arrange,
+    surface: &str,
+    now: jiff::Timestamp,
+) -> Result<Arrangement, String> {
+    let said = serde_json::json!({
+        "person": PERSON,
+        "host": asked.host,
+        "author": asked.author,
+        "repository": asked.repository,
+        "paths": asked.paths,
+        "mode": asked.mode,
+        "state": asked.state,
+        "by": asked.by,
+        "surface": surface,
+        "at": now,
+    });
+    serde_json::from_value(said).map_err(|error| format!("{NONE_KEPT}: {error}"))
 }
