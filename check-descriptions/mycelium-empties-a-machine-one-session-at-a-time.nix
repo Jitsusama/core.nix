@@ -3,7 +3,8 @@
   asks the carry, and asks the next only once the list holds the one before on the landing machine
   alone and its arrival's file, written since the asking, says it came whole; a carry not read
   back so stops the run at 1 with nothing more asked and says what the file is; each session is
-  judged again from a list read just before its asking, and one in a turn, with a command out,
+  judged again from a list read just before its asking and once more when its quest was
+  given, and one in a turn, with a command out,
   with a terminal joined, spoken to inside a day, with no presence listed, with no quest or
   whose quest has a second session is passed over with its reason and never asked; asked for
   every session it passes over one the person wrote in that says no time, which a run naming it

@@ -38,10 +38,12 @@ file apart from those read back by the list alone.
   quest has a second session, on the machine or on another, is passed over
   with a line saying why. A lease a session holds is in no list: its carry
   is refused by the session itself, and nothing moves.
-- **It judges each session twice.** Once from the list the run first reads,
-  and again from a list read just before the session's own asking, since a
+- **It judges each session three times.** From the list the run first
+  reads, from a list read just before the session's own asking, since a
   carry takes minutes and a session may take up work, or the person sit down
-  at it, while the ones before it move.
+  at it, while the ones before it move, and from a list read once its quest
+  was given, which may take two minutes. A session passed over at the third
+  leaves its quest given to the landing machine.
 - **Asked for every session, it moves none the person may have spoken to
   inside a day.** When they spoke is a presence's own word, which only a
   newer build says, so `--all` passes over a session they wrote in that
@@ -64,4 +66,7 @@ timer, and nothing in core runs it. It moves a quest's sessions only where
 the quest has one, since the node carries a quest's one session. It reads
 no session's sense, and brings nothing a carry doesn't: a folder outside a
 held tree, a session's temporary folder and its running commands stay
-behind.
+behind. An arrival's file is written on the landing machine by the account
+every session there runs as, so it is that machine's word and no proof
+against a session on it: whoever stops a machine on this program's count
+takes that with it.
