@@ -1543,6 +1543,29 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyPlayBowing;
   };
+  # Life in his visit to her (Joel, 2026-12-15 19:39Z: "i want more attention on the
+  # dog"), so he's never one drawing held: his play bow with his tail swung over his
+  # back, to wag between the two; sat side on with his tail swung up off the ground,
+  # the same; and turning about on the spot, his rump swung round so his trunk is
+  # short and his tail stands up behind his head, drawn facing each way in turn.
+  puppyPlayBowingWag = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPlayBowingWag;
+  };
+  puppySettlingWag = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySettlingWag;
+  };
+  puppyTurning = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyTurning;
+  };
   # The bow the ledge's puppy sets a letter down in and takes its leave
   # in: head low, forelegs flat, rump and tail high. Still drawn 24 square
   # in the middle of its square, as the ledge counts on
