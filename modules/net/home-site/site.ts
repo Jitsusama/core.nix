@@ -13,10 +13,11 @@
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
 import { rowOf } from "../../local-sites/kit/outline.ts";
-import type { Held } from "../../local-sites/kit/records.ts";
+import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { said, tell } from "../../local-sites/kit/status.ts";
 import { minus, Walk } from "../../local-sites/kit/walk.ts";
-import { outline } from "./draw.ts";
+import { outline, UNTOLD } from "./draw.ts";
+import { Heard } from "./heard.ts";
 import { type House, houseOf } from "./model.ts";
 import { agesAgain, element, pointed, pressed, write } from "./page.ts";
 import { fragmentOf, namedBy } from "./words.ts";
@@ -33,14 +34,23 @@ const READS = "This page reads the house and changes nothing; each line it copie
 
 let house: House | undefined;
 let standing: Standing | undefined;
-// What the page last said beside how it stands: a line copied, or one that couldn't be.
+// What the page last said beside how it stands: a line copied, or one that couldn't be, kept
+// until the reader opens or shuts a row or the page's standing changes.
 let copied = "";
-// The last thing the watch couldn't read, said until net's records come whole again.
-let heard = "";
+// What the watch couldn't read, said until net's records come whole again.
+const heard = new Heard();
+
+/**
+ * Whether the house holds no device the page draws, as in net's first minute, when it tells
+ * every kind empty, or a round before eero has written: what is open is kept through it.
+ */
+function placeless(): boolean {
+  return house === undefined || house.places.length === 0;
+}
 
 // The row the reader is on and the rows opened in place are the walk's, as every outline's
 // are; it asks the page only how its rows are written and what the address says.
-const walk = new Walk(tree, { draw: drawRows, follows });
+const walk = new Walk(tree, { draw: drawRows, hides: placeless, follows });
 
 /** Says at the foot whether the house is live and since when, then what the page did. */
 function sayWhen(): void {
@@ -48,7 +58,8 @@ function sayWhen(): void {
     return;
   }
   const unread = house === undefined || house.unread === 0 ? "" : unreadSaid(house.unread);
-  const words = [said(standing), standing.state === "live" ? READS : "", unread, heard, copied];
+  const live = standing.state === "live" ? READS : "";
+  const words = [said(standing), live, unread, heard.said(), copied];
   tell(asof, words.filter(Boolean).join(" "), standing.state);
 }
 
@@ -59,12 +70,16 @@ function unreadSaid(count: number): string {
     : `${count} of net's device records couldn't be read.`;
 }
 
-/** Writes the outline's rows as they stand, for the walk, and says the foot again. */
+/**
+ * Writes the outline's rows as they stand, for the walk, and says the foot again. Before net
+ * has told the house, a feed that isn't live says so in the outline's place.
+ */
 function drawRows(): boolean {
-  if (house === undefined) {
+  if (house === undefined && (standing === undefined || standing.state === "live")) {
     return false;
   }
-  write(tree, outline({ house, now: Date.now() / MILLISECONDS, shown: { path: walk.path } }));
+  const now = Date.now() / MILLISECONDS;
+  write(tree, house === undefined ? UNTOLD : outline({ house, now, shown: { path: walk.path } }));
   sayWhen();
   // A visit held unseen until the house drew (index.html's `waits`) is shown now that it has.
   document.documentElement.classList.remove("waits");
@@ -73,6 +88,7 @@ function drawRows(): boolean {
 
 /** Writes in the address the device open, so a link back lands on it, or none. */
 function follows(): void {
+  copied = "";
   const [open] = walk.path;
   const device = open === undefined ? undefined : house?.places.find((each) => each.id === open);
   const hash =
@@ -84,51 +100,72 @@ function follows(): void {
   }
 }
 
-// The address's device, opened once the house is told, then spent: the address is the page's
-// to keep after that, and only says what is open.
+// The address's device, opened once the house holds a device, then spent: the address is the
+// page's to keep after that, and only says what is open.
 let landing = location.hash;
 
-/** Opens the device the address names, the first time the house is told after it changed. */
-function land(): void {
-  if (house === undefined || landing === "") {
-    return;
+/**
+ * Opens the device the address names, the first time the house holds a device after it
+ * changed, answering whether it did; a round that tells none leaves the address to try again.
+ */
+function land(): boolean {
+  if (house === undefined || landing === "" || house.places.length === 0) {
+    return false;
   }
   const device = namedBy(house, landing);
   landing = "";
   if (device !== undefined && house.places.some((each) => each.id === device.id)) {
     walk.path = [device.id];
     walk.putOn(device.id);
+    return true;
   }
+  return false;
 }
 
+/** Draws the house again, the window moving only to a device the address opened. */
 function draw(): void {
-  land();
-  walk.redraw({ arriving: false, scroll: true });
+  const landed = land();
+  walk.redraw({ arriving: false, scroll: landed });
 }
 
 // ---- Pressing a row. ----
 
+/** What the foot says where the browser keeps the clipboard from the page. */
+const KEPT = "The browser kept the clipboard from the page; the line is on its row to type.";
+
+/**
+ * Says `words` at the foot, cleared first for a frame so the same words said again, as a
+ * second copy of one line, are told again rather than left as they stood.
+ */
+function sayDone(words: string): void {
+  copied = "";
+  sayWhen();
+  requestAnimationFrame(() => {
+    copied = words;
+    sayWhen();
+  });
+}
+
 /**
  * Copies the line a value sets, which its row shows whole, and says so at the foot. A
- * clipboard the browser keeps from the page says so too, and the line stays on the row to
- * select.
+ * clipboard the browser keeps from the page says so too, as does one a page outside a secure
+ * context has none of.
  */
 function copy(line: string): void {
+  if (!("clipboard" in navigator)) {
+    sayDone(KEPT);
+    return;
+  }
   navigator.clipboard.writeText(line).then(
-    () => {
-      copied = `Copied ${line}.`;
-      sayWhen();
-    },
-    () => {
-      copied = "The browser kept the clipboard from the page, so select the line to copy it.";
-      sayWhen();
-    },
+    () => sayDone(`Copied ${line}.`),
+    () => sayDone(KEPT),
   );
 }
 
 /**
  * A press on the row named `id`: a value's copies the line that sets it, a value that stands
- * already says so, and any other row opens in place or shuts, as the walk does.
+ * already says so, one no line is sure to reach says that, and any other row opens in place or
+ * shuts, as the walk does.
  */
 function press(id: string): void {
   const row = rowOf(tree, id);
@@ -138,11 +175,21 @@ function press(id: string): void {
     walk.mark({ arriving: false, scroll: false });
     copy(line);
   } else if (row?.classList.contains("value") === true) {
-    copied = "It stands there already.";
-    sayWhen();
+    const stands = row.classList.contains("chosen");
+    sayDone(stands ? "It stands there already." : "No line is sure to reach that now.");
   } else {
     walk.toggle(id);
   }
+}
+
+/**
+ * Takes the open device's way out on `key`. The kit's walk looks for a way only under the row
+ * open deepest, which here is a control once one is open, while the way is the device's.
+ */
+function wayOut(key: string): void {
+  tree
+    .querySelector<HTMLAnchorElement>(`:scope > .open > [role=group] > .ways a[data-way="${key}"]`)
+    ?.click();
 }
 
 /** Return on the row the cursor is on, which is a press on it. */
@@ -156,7 +203,7 @@ const actions: Actions = {
   ...walk.keys(),
   Enter: pressHere,
   "-": minus([() => walk.path.length > 0, () => walk.stepOut()]),
-  n: () => walk.way("n"),
+  n: () => wayOut("n"),
 };
 
 listen({
@@ -184,17 +231,25 @@ addEventListener("hashchange", () => {
 follow(
   { feed: "net", kind: "device" },
   {
-    moved: (held: Held) => {
-      heard = "";
+    moved: (held: Held, change: Moved) => {
+      heard.moved(change.whole);
       house = houseOf(held.all());
       draw();
     },
     stands: (now) => {
+      if (now.state !== standing?.state) {
+        copied = "";
+      }
       standing = now;
-      sayWhen();
+      // Before the house is told, a feed that isn't live is said in the outline's place.
+      if (house === undefined) {
+        draw();
+      } else {
+        sayWhen();
+      }
     },
     problem: (what) => {
-      heard = `Couldn't read what net said: ${what}.`;
+      heard.problem(what);
       sayWhen();
     },
   },
