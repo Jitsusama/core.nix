@@ -162,7 +162,7 @@ fn a_window_that_took_the_show_and_hung_up_may_yet_show_it_so_no_other_is_tried(
     // The one code under which a window may yet move.
     assert_eq!(code_of(&said), "too-slow", "{said}");
     assert!(
-        words_of(&said).contains("window:11 took the show of K7QF2M and hung up"),
+        words_of(&said).contains("window:11 was passed the show of K7QF2M and hung up"),
         "{said}"
     );
     assert_eq!(of, Some(11), "the window asked is the one that took it");
