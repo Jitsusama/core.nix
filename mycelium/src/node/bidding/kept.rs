@@ -8,6 +8,12 @@
 //! most 4096 stand, the one bid longest ago going first: a bidding
 //! gone is a review held for the person, never one posted.
 //!
+//! One a link brought is kept only where it was bid later than the one
+//! held, so two nodes that tell each other what they hold never tell
+//! it twice; and never where it says it was bid more than 300 seconds
+//! past this node's clock, since it would outlast every bid made after
+//! it on a machine whose clock is right.
+//!
 //! A bid the file can't take is refused and what stood stands, so what
 //! the node answers as kept is what its next start reads: a decline
 //! held in memory alone would be lost with the node, and the post it
@@ -33,6 +39,40 @@ pub const STANDS: SignedDuration = SignedDuration::from_hours(30 * 24);
 
 /// The most biddings kept. Past it the one bid longest ago goes.
 pub const MOST: usize = 4096;
+
+/// How far past this node's clock a bidding a link brought may say it
+/// was bid: what two machines' clocks may differ by and no more.
+pub const AHEAD: SignedDuration = SignedDuration::from_secs(300);
+
+/// Why a bidding a link brought isn't kept, in the words its refusal
+/// ends with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unkept {
+    /// It was bid [`STANDS`] ago or longer, so it is none by now.
+    Lapsed,
+    /// It says it was bid more than [`AHEAD`] past this node's clock.
+    Ahead,
+    /// [`MOST`] stand, each bid later than it.
+    Crowded,
+    /// The file can't take it, for the reason said.
+    Unwritten(String),
+}
+
+impl std::fmt::Display for Unkept {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Lapsed => write!(f, "it was bid 30 days ago or longer, so it is none by now"),
+            Self::Ahead => write!(
+                f,
+                "it says it was bid more than {} seconds past this node's clock; set the clock \
+                 of the machine it was bid at, or this one's, and it is kept when told again",
+                AHEAD.as_secs()
+            ),
+            Self::Crowded => write!(f, "{MOST} stand, each bid later than this one"),
+            Self::Unwritten(why) => f.write_str(why),
+        }
+    }
+}
 
 /// How a refusal names the file a node keeps its biddings in.
 const OWN_FILE: &str = "this node's file of biddings";
@@ -100,25 +140,69 @@ impl Biddings {
     /// it. What stood then stands, in memory as in the file, and no
     /// watch is told.
     pub fn bid_here(&self, mut bid: Bidding, now: Timestamp) -> Result<Bidding, String> {
-        if !self.keeps {
-            return Err(
-                "this node couldn't read its file of biddings when it started and has left it \
-                 as it is; its log says why, and it keeps a bid once the file is put right and \
-                 it starts again"
-                    .to_owned(),
-            );
-        }
+        self.writes()?;
         let key = (bid.change.clone(), bid.person.clone());
-        let mut held = self.lock();
+        let held = self.lock();
         let past = held
             .get(&key)
             .and_then(|held| held.at.checked_add(SignedDuration::from_millis(1)).ok());
         bid.at = past.map_or(now, |past| past.max(now));
+        let kept = self.keep(held, bid, now);
+        kept.map_err(|why| why.to_string())
+    }
+
+    /// Takes `bid`, which a link brought, at `now`, and answers the one
+    /// then held for its change and person: `bid` where it was bid
+    /// later than the one held, written to the file before this
+    /// answers, and else the one held, which stays, no watch told.
+    ///
+    /// Refused, saying why, where it lapsed, where it says it was bid
+    /// more than [`AHEAD`] past `now`, where [`MOST`] stand, each bid
+    /// later, and where the file can't take it. What stood then
+    /// stands, and no watch is told.
+    pub fn bid(&self, bid: Bidding, now: Timestamp) -> Result<Bidding, Unkept> {
+        if !stands(&bid, now) {
+            return Err(Unkept::Lapsed);
+        }
+        if bid.at.duration_since(now) > AHEAD {
+            return Err(Unkept::Ahead);
+        }
+        self.writes().map_err(Unkept::Unwritten)?;
+        let held = self.lock();
+        let later = held.get(&(bid.change.clone(), bid.person.clone()));
+        if let Some(later) = later.filter(|held| !bid.replaces(held)) {
+            return Ok(later.clone());
+        }
+        self.keep(held, bid, now)
+    }
+
+    /// Refuses where the file may not be written.
+    fn writes(&self) -> Result<(), String> {
+        if self.keeps {
+            return Ok(());
+        }
+        Err(
+            "this node couldn't read its file of biddings when it started and has left it as \
+             it is; its log says why, and it keeps a bid once the file is put right and it \
+             starts again"
+                .to_owned(),
+        )
+    }
+
+    /// Holds `bid` in place of the one `held` has for its change and
+    /// person, written to the file first, and tells the watch.
+    fn keep(
+        &self,
+        mut held: MutexGuard<'_, BTreeMap<Key, Bidding>>,
+        bid: Bidding,
+        now: Timestamp,
+    ) -> Result<Bidding, Unkept> {
+        let key = (bid.change.clone(), bid.person.clone());
         let mut next = held.clone();
         next.insert(key.clone(), bid.clone());
         bound(&mut next, now);
         if !next.contains_key(&key) {
-            return Err(format!("{MOST} stand, each bid later than this one"));
+            return Err(Unkept::Crowded);
         }
         let list: Vec<&Bidding> = next.values().collect();
         if let Err(error) = own_file::written(&self.file, &list, &WORDS) {
@@ -126,10 +210,10 @@ impl Biddings {
                 "{} can't be written ({error}); a bid is refused, and what stood there stands",
                 self.file.display()
             );
-            return Err(format!(
+            return Err(Unkept::Unwritten(format!(
                 "{OWN_FILE} couldn't be written ({error}), so what it held stands; ask again \
                  once it can be"
-            ));
+            )));
         }
         *held = next;
         drop(held);
@@ -204,33 +288,6 @@ fn read(file: &Path, said: Vec<Value>) -> BTreeMap<Key, Bidding> {
         );
     }
     held
-}
-
-/// Why a bidding a link brought isn't kept. A stand-in: its cases
-/// come first, and what each says with the code.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Unkept {
-    /// It was bid [`STANDS`] ago or longer.
-    Lapsed,
-    /// It says it was bid too far past this node's clock.
-    Ahead,
-    /// [`MOST`] stand, each bid later than it.
-    Crowded,
-    /// The file can't take it, for the reason said.
-    Unwritten(String),
-}
-
-impl std::fmt::Display for Unkept {
-    fn fmt(&self, _: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        todo!("what each says, laid with the code")
-    }
-}
-
-impl Biddings {
-    /// Keeps a bidding a link brought. A stand-in: its cases come first.
-    pub fn bid(&self, _bid: Bidding, _now: Timestamp) -> Result<Bidding, Unkept> {
-        todo!("kept where it was bid later than the one held")
-    }
 }
 
 #[cfg(test)]

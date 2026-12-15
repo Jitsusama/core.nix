@@ -44,6 +44,7 @@ pub struct Bid {
 /// bidding, so one a later node writes in a shape this one doesn't
 /// know is refused saying so, never as an ask that can't be read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Bidden {
     /// The machine at the other end of the link that heard it.
     pub from: String,
