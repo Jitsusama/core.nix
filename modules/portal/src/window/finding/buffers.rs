@@ -708,28 +708,45 @@ impl<Out: Write> Window<Out> {
         // No bare portal opens on a session that is no more.
         self.where_he_was.forget(&address);
         self.rejoins.lapses(address, fell);
-        self.gone = Some((went, says));
+        self.gone = Some((went, says, Vec::new()));
         self.ask_to_open(other, By::Back);
         None
     }
 
-    /// Turns the window on to its next buffer where the cell it was
-    /// opening in place of a session that ended couldn't be joined:
-    /// the buffer of the turn itself, or a cell an ask from outside
-    /// named in that turn. One that couldn't be opened is turned to
-    /// no more, and with none left the window ends as its join did.
-    /// The line keeps `cant`, what it said of the one that couldn't.
-    /// One ask for a cell with nothing to join closed a window and
-    /// its buffers (read in the source, 2026-12-15).
-    pub(super) fn turns_on(&mut self, cant: &str) {
-        let next = self.gone.as_ref().and(self.buffer_past(&self.shut));
-        let Some(next) = next else {
+    /// Turns the window on to its next buffer where the cell at
+    /// `address`, which it was opening in place of a session that
+    /// ended, couldn't be joined: the buffer of the turn itself, or
+    /// a cell an ask from outside named in that turn, whether its
+    /// node had nothing to join it by or its join couldn't start.
+    /// One that couldn't be opened since that session ended is
+    /// turned to no more, each other is asked for whatever its node
+    /// said of it before, and with none left the window ends as its
+    /// join did. The line keeps `cant`, what it said of the one that
+    /// couldn't. One ask for a cell with nothing to join closed a
+    /// window and its buffers (read in the source, 2026-12-15).
+    pub(super) fn turns_on(&mut self, address: &str, cant: &str) {
+        let Some((_, _, refused)) = &mut self.gone else {
+            return;
+        };
+        refused.push(address.to_owned());
+        let refused = refused.clone();
+        let Some(next) = self.buffer_past(&refused) else {
             return;
         };
         let opening = format!("opening {}", cut(&next.name, NAMED));
         self.ask_to_open(next, By::Back);
         if self.opening.is_some() {
-            self.modes.stand(&[cant, &opening, "Esc leaves it"]);
+            self.modes.stand(&[cant, &opening, self.esc()]);
+        }
+    }
+
+    /// What the line says Escape does as a cell opens. It leaves
+    /// the open, and a window whose session ended closes where the
+    /// buffer asked for in its place is left.
+    pub(super) fn esc(&self) -> &'static str {
+        match self.gone {
+            Some(_) => "Esc closes the window",
+            None => "Esc leaves it",
         }
     }
 

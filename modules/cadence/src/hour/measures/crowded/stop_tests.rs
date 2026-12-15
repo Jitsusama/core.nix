@@ -371,7 +371,10 @@ fn a_stop_whose_time_cant_be_weighed_stands_over_a_carry_with_none_and_under_one
 /// ago (round 000490, F2, F8). One stamped a day ahead does as well,
 /// which is where its own known wrong ends: its machine is counted
 /// past it only while the carry is within the hour, and no case read
-/// the two together (round 000502, F1, F9, F18).
+/// the two together (round 000502, F1, F9, F18). That bound is read
+/// of this stop itself, at the hour and a second past it: beside the
+/// stop with no time known alone, the day-ahead read took the same
+/// path and held nothing of its own (round 000505, F5, F7).
 #[test]
 fn a_stop_stands_over_a_row_past_the_hour_though_the_link_carried_it_since() {
     let old = machines(&[carried("shared", 7200, 2)]);
@@ -397,6 +400,18 @@ fn a_stop_stands_over_a_row_past_the_hour_though_the_link_carried_it_since() {
         "the known wrong changed: a stop with no time known, or one stamped a day \
          ahead, its own row not crowding, no longer words its machine off beside a \
          row past the hour; say so here and in the measure"
+    );
+    let day_ahead = || uncrowding(&off_said("shared", &(NOW + 86_400).to_string()));
+    let carried_at = |ago: i64| machines(&[carried("shared", ago, 2)]);
+    let line = format!("shared is over its room (cpu) {PAST_AHEAD} while mac has room");
+    assert_eq!(
+        [3600, 3601].map(|ago| day_ahead().map(|stop| either_way(&stop, &carried_at(ago)))),
+        [
+            [(); 3].map(|()| (1.0, vec![line.clone()], SAYS.to_owned())),
+            [(); 3].map(|()| unjudged.clone()),
+        ],
+        "a machine past a stop stamped a day ahead wasn't counted, saying the stop, \
+         beside a carry an hour old, or was beside one a second older"
     );
 }
 

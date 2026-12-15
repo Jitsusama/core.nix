@@ -79,6 +79,7 @@ use crate::wire::{Entered, Entries, EntriesAs, EntriesFor, Reply, Request, Respo
 
 mod as_session;
 mod asking;
+pub(super) use asking::hand_on_as;
 mod carried;
 mod last_word;
 mod reader;

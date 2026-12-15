@@ -19,8 +19,10 @@
 
 use std::sync::Arc;
 
+use tokio::net::unix::OwnedWriteHalf;
+
 use super::turns::{follows_sessions_here_busy, sessions_here_busy};
-use super::{Begun, Shared, unasked};
+use super::{Asking, Begun, Shared, say_on, unasked};
 use crate::node::asker;
 use crate::store::Store;
 use crate::wire::{By, Entries};
@@ -28,31 +30,16 @@ use crate::wire::{By, Entries};
 impl<S: Store> Shared<S> {
     /// Begins saying the entries `asked` names to the session that
     /// asks them at this node's socket, where an asker `refused`
-    /// as the person's own login is proved a session. A session
-    /// here is judged first ([`Shared::asked_the_start_of`], asked
-    /// from no machine), so an ask the judge refuses takes no turn
-    /// and is never told to ask again; a session on another
-    /// machine is that machine's to judge, and is asked of it over
-    /// the link that reaches it saying which session asks, never
-    /// as the person's ask, which that node answers whole. Either
-    /// holds a turn of its session's own until its answer is let
-    /// go, and one read here a turn of the sessions' at this
-    /// machine's reader beside. A follow asked so never stands.
+    /// as the person's own login is proved a session, as
+    /// [`Shared::entries_of`] says them to a session proved.
     ///
     /// # Errors
     ///
     /// `refused`, where nothing names the process that asks or it
     /// is judged the person; what [`Shared::held_to_its_asker`]
     /// refuses with; that no session is proved to ask here,
-    /// saying who is read what and why none is; where the ask
-    /// names what is no id ([`unasked`]); what the judge refuses
-    /// with; in the words of [`super::turns::Ones::turn`] while
-    /// the session has as many answered as they say; of a session
-    /// here, in [`sessions_here_busy`]'s words while as many are
-    /// being answered as it says, or [`follows_sessions_here_busy`]'s
-    /// of an ask that follows, and where this node was given no
-    /// reader; and of one on another machine, naming that machine
-    /// and why its link wasn't asked or what its node refused with.
+    /// saying who is read what and why none is; and what
+    /// [`Shared::entries_of`] refuses the session proved with.
     pub(super) async fn entries_by(
         &self,
         asked: Entries,
@@ -74,6 +61,34 @@ impl<S: Store> Shared<S> {
                 asker::Unlisted::beside(why, unlisted.as_ref())
             )
         })?;
+        self.entries_of(proved, asked).await
+    }
+
+    /// Begins saying the entries `asked` names to the session
+    /// `proved` to ask them at one of this node's own sockets. A
+    /// session here is judged first
+    /// ([`Shared::asked_the_start_of`], asked from no machine), so
+    /// an ask the judge refuses takes no turn and is never told to
+    /// ask again; a session on another machine is that machine's
+    /// to judge, and is asked of it over the link that reaches it
+    /// saying which session asks, never as the person's ask, which
+    /// that node answers whole. Either holds a turn of its
+    /// session's own until its answer is let go, and one read here
+    /// a turn of the sessions' at this machine's reader beside. A
+    /// follow asked so never stands.
+    ///
+    /// # Errors
+    ///
+    /// Where the ask names what is no id ([`unasked`]); what the
+    /// judge refuses with; in the words of
+    /// [`super::turns::Ones::turn`] while the session has as many
+    /// answered as they say; of a session here, in
+    /// [`sessions_here_busy`]'s words while as many are being
+    /// answered as it says, or [`follows_sessions_here_busy`]'s of
+    /// an ask that follows, and where this node was given no
+    /// reader; and of one on another machine, naming that machine
+    /// and why its link wasn't asked or what its node refused with.
+    async fn entries_of(&self, proved: String, asked: Entries) -> Result<Begun, String> {
         unasked(&asked, &self.realm)?;
         let follow = asked.follow;
         if let Some(machine) = self.runs_elsewhere(&asked.session) {
@@ -124,4 +139,27 @@ impl<S: Store> Shared<S> {
         };
         self.looks.answered("who asks", look).await
     }
+}
+
+/// Answers `asked` on the connection it came by at a worker
+/// socket, as an ask for entries is answered at the node's own
+/// ([`say_on`]): the refusal `asking` holds where no session was
+/// proved to ask there, and else what [`Shared::entries_of`] says
+/// the session it holds. `begun` is called once, before anything
+/// is answered, where the ask is begun, and never of one refused.
+pub(in crate::node) async fn hand_on_as<S: Store>(
+    shared: &Shared<S>,
+    asking: Result<String, String>,
+    asked: Entries,
+    (lines, writing): (Asking, OwnedWriteHalf),
+    begun: impl FnOnce(),
+) {
+    let said = match asking {
+        Ok(session) => shared.entries_of(session, asked).await,
+        Err(why) => Err(why),
+    };
+    if said.is_ok() {
+        begun();
+    }
+    say_on(said, lines, writing).await;
 }

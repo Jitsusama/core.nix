@@ -164,6 +164,21 @@ pub(super) async fn sprout<S: Store>(
     }
 }
 
+/// Answers the sprout `asked` on the connection it was asked on:
+/// the lane [`sprout`] started, or why none was.
+pub(super) async fn tell<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    asked: &Sprouting,
+    mut writing: tokio::net::unix::OwnedWriteHalf,
+) {
+    let reply = sprout(shared, client, asked)
+        .await
+        .map(|started| super::Said::Sprouted(started.into()));
+    // An asker that hung up hears nothing.
+    let _ = super::super::write(&mut writing, &reply).await;
+}
+
 /// Says in the log what came of the sprout the session at `address`
 /// asked from `hold`: the hold it began as and its machine, or that
 /// it began nowhere and why; and with either, the taints of `keys` it

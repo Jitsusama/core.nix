@@ -874,8 +874,11 @@ back the way she came, she was mirrored in the one frame, her head leaping from 
 of her square to the other. Level and in profile, a hold that faces the other way from
 the beat before it, or from the way she was drawn as the route began, opens as a sat one
 does: turned about for two frames, half round for four, then her stand or the stride she
-goes on from. On a window's side she doesn't; there she twists as she comes onto it or
-off it (`Posed.rounds`). And sat on a floating window, her walk along it to where she
+goes on from. On a window's side too: set off again the other way along it, she was
+mirrored head for tail as she climbed; she holds there a turn's time now
+(`MarginCatFalls.js`'s `turnsBack()`), turned about with her feet to the window, then half
+round, then climbs. Only between a side and the level does she still twist, as she comes
+onto it or off it (`Posed.rounds`). And sat on a floating window, her walk along it to where she
 gets off began on her feet in the one frame, with no getting up: she turns there first,
 as she does on a tiled window (`MarginCatFloats.js`'s `off()`), and down off it the way
 she goes on she no longer stands a turn's time for nothing (`MarginCatPaths.js`'s
@@ -962,8 +965,12 @@ before she walks along it (`lands()`).
   along it, never at once"
 - Held by `margin-cat-floats.qml`: "down on one facing away from her seat she turns before
   she walks along it"
-- Owed since 2026-12-15: turned back on a window's side as she climbs it she's still
-  mirrored head for tail in the one frame; there's no drawing of her between the two.
+- Held by `margin-cat-journeys.qml`: "turned back partway up a side she turns about there,
+  half round, then climbs down"
+- Held by `margin-cat-journeys.qml`: "and set off again on a side the way she was climbing,
+  she climbs on"
+- Held by `margin-cat-journeys.qml`: "as in every journey thrown at it that's turned back
+  on a side"
 - Owed since 2026-12-15: a case of the view's wiring, that her screen tells a walk and a
   play the way she sits; it's `MarginCatScreen.qml`'s, which needs Quickshell and niri.
 - Owed since 2026-12-14: "every frame transition looks beautiful" for the changes between

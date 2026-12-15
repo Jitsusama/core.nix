@@ -395,7 +395,7 @@ async fn one_no_judgement_tells_of_is_told_nothing_more_of() {
     );
     let logged = crate::lines::said_holding(
         "HARBOR, whose carry to tern failed at its push step, may rest closed here over a \
-         done file dated before that carry, and nobody is told so: the sessions here \
+         done file dated before that carry, and nobody is told so: the sessions on skiff \
          weren't judged again within 60 s",
     );
     assert_eq!(logged.len(), 1, "the log says so once: {logged:?}");

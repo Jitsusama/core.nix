@@ -7,7 +7,7 @@
 // node; draw.ts makes the markup.
 
 import type { App, House, Place, Television, Thermostat } from "./model.ts";
-import { degrees, naming, shellWord, typedDegrees } from "./words.ts";
+import { degrees, drawn, naming, shellWord, typedDegrees } from "./words.ts";
 
 /** A thermostat's modes, in the order its own screen offers them. */
 const MODES = ["off", "heat", "cool", "auto"] as const;
@@ -214,15 +214,26 @@ function thermostatControls(place: Place, thermostat: Thermostat, word: string):
 }
 
 /**
- * An app as a line names it: its name where that finds it alone, else its id. A name another
- * app of the TV's shares, one that is another app's id (net's finder takes an id first), and
- * one that reads as an option are none of them sure to find it, so each is named by its id.
+ * An app's id as net takes one (modules/net's src/television/apps.rs, `plain_id`): letters,
+ * digits, dots and underscores, as Samsung's are, opening with a letter or a digit.
  */
-function appWord(apps: readonly App[], app: App): string {
+const APP_ID = /^[A-Za-z0-9][A-Za-z0-9._]*$/u;
+
+/**
+ * An app as a line names it: its name where that finds it alone, else its id, or none. A name
+ * another app of the TV's shares, one that is another app's id (net's finder takes an id
+ * first), one that reads as an option and one that doesn't draw as written (a control inside
+ * quotes is a key to a terminal that doesn't bracket a paste) are none of them safe, so each
+ * is named by its id; an id net wouldn't take gives no line at all.
+ */
+function appWord(apps: readonly App[], app: App): string | undefined {
   const sharing = apps.filter((each) => each.name.toLowerCase() === app.name.toLowerCase());
   const anothers = apps.some((each) => each.id === app.name && each.id !== app.id);
-  const named = sharing.length === 1 && !anothers && !app.name.startsWith("-");
-  return shellWord(named ? app.name : app.id);
+  const named = sharing.length === 1 && !anothers && !app.name.startsWith("-") && drawn(app.name);
+  if (named) {
+    return shellWord(app.name);
+  }
+  return APP_ID.test(app.id) ? app.id : undefined;
 }
 
 /**
@@ -269,11 +280,12 @@ function televisionControls(place: Place, television: Television, word: string):
       takes: `${television.apps.length} it has`,
       values: television.apps.map((app) => {
         const shown = app.id === onScreen?.id;
+        const called = appWord(television.apps, app);
         return {
           id: idOf(place, "apps", app.id),
           name: app.name,
           chosen: shown,
-          line: line("apps", shown ? "close" : "open", appWord(television.apps, app)),
+          line: called === undefined ? undefined : line("apps", shown ? "close" : "open", called),
         };
       }),
     });

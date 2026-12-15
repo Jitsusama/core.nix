@@ -19,7 +19,7 @@
 //! window whose socket can't be reached has ended since it was listed
 //! and is passed over for the next, and so is one that hangs up with
 //! no answer and has ended, which the journal is told, since that
-//! window took the show ([`Ended`]). One that hangs up and runs on
+//! window was passed the show ([`Ended`]). One that hangs up and runs on
 //! may yet show the cell: the show is refused as one unanswered in
 //! time is (`too-slow`, the one code under which a window may yet
 //! move) and no other window is tried, or two would move for the one
@@ -142,7 +142,7 @@ const NOT_ONE: &str = "a show names the cell to show by its address, of at most 
 /// refuses. The answer has no id yet, and beside it is the process of
 /// the window that was asked and didn't end, where one was. It holds a
 /// place of `waiting` while a window is asked, and tells `over` of each
-/// window that took the show and ended, by its process and how its end
+/// window that was passed the show and ended, by its process and how its end
 /// was read, and `unasked` of one that hung up on it and couldn't be
 /// asked whether it runs, by its process and why.
 #[must_use]
@@ -169,10 +169,11 @@ struct Reads<'a> {
     /// Whether a connection made to a window's socket is to the
     /// process its key names.
     its: &'a dyn Fn(&UnixStream, u32) -> bool,
-    /// What is told of a window that took the show and ended.
+    /// What is told of a window that was passed the show and ended.
     over: &'a dyn Fn(u32, Ended),
     /// What is told of a window that hung up on the show and couldn't
-    /// be asked a hello, for a reason that is none of its socket's.
+    /// be asked a hello, for a reason that isn't its socket saying it
+    /// ended.
     unasked: &'a dyn Fn(u32, &io::Error),
 }
 
@@ -242,7 +243,7 @@ fn passing(
                     (reads.unasked)(process, why);
                 }
                 let message = format!(
-                    "{key} took the show of {cell} and hung up with no answer, so the cell \
+                    "{key} was passed the show of {cell} and hung up with no answer, so the cell \
                      may yet come up in it: list the kind \"window\" to read what it shows, \
                      or ask again"
                 );
@@ -311,12 +312,12 @@ enum Passed {
     /// It can't be reached or is another process's socket, so it was
     /// asked nothing.
     Gone,
-    /// It took the ask, hung up with no answer and has ended, read
-    /// this way.
+    /// It was passed the ask, hung up with no answer and has ended,
+    /// read this way.
     Ended(Ended),
-    /// It took the ask and hung up with no answer, and nothing says
-    /// it has ended; with why, where it couldn't be asked whether it
-    /// has.
+    /// It was passed the ask and hung up with no answer, and nothing
+    /// says it has ended; with why, where it couldn't be asked whether
+    /// it has.
     HungUp(Option<io::Error>),
     /// It took the ask and said nothing that answers it in time.
     Silent,
@@ -395,7 +396,7 @@ pub enum Ended {
 }
 
 /// How the window of `process` behind `socket` has ended, asked by `by`
-/// of one that hung up on a show it took, or none where nothing says it
+/// of one that hung up on a show it was passed, or none where nothing says it
 /// has. A socket that takes a connection doesn't say it runs: a window
 /// killed outright leaves its name, and nothing here holds that what it
 /// listened with goes before the connection it hung up on does, so one
@@ -405,8 +406,10 @@ pub enum Ended {
 /// Only what its socket says reads as its end: a connection refused or
 /// a name gone, another process at it, or the hello hung up on. One not
 /// heard from in time is taken to run on, and so is one the hello
-/// couldn't be asked of for a reason of the daemon's own, as where it
-/// can make no socket, which is the error answered: what may yet show
+/// couldn't be asked of for any other reason, which is the error
+/// answered: the daemon's own, as where it can make no socket, or the
+/// window's doing, as where its socket's name is shut to the daemon.
+/// Neither says the window ended, so what may yet show
 /// the cell is asked of no second window.
 ///
 /// Two readings here go past what a socket says. A name is laid and

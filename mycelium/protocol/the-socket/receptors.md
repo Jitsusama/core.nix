@@ -369,8 +369,9 @@ letters, digits, `.`, `-` and `_`. A way that is neither, one said of
 a change none of the items names, one change said in two ways, a way
 with no `=`, and a way said by Slack's or the reviews receptor are
 each refused, and so is the whole say, its record too, in words that
-end on the two ways it takes, `directly` and `through:ORG/SLUG`, never
-saying back what was said of a change none of the items names. An
+end on the two ways it takes, `directly` and `through:ORG/SLUG`, or for
+another receptor's say on `leave --asked out`, never saying back what
+was said of a change none of the items names. An
 item of another receptor's file holding `asked`, or any holding an
 `asked` of another shape, `null` counted, is unsound. A node from
 before `asked` reads a file holding one as unsound, and a `mycelium`

@@ -228,12 +228,18 @@ impl<'de> serde::Deserializer<'de> for Probe {
 }
 
 // The one reader asks its word under the name `serde_json` hands a
-// word's text under: under any other its reader of text hands the
-// word itself, and a word past reading costs its record.
+// word's text under. Under any other its reader of text hands the
+// word itself, and a word past reading costs its record: the cases
+// of a word past reading, here and of a boot, a system and a
+// harness, hold that.
 #[test]
 fn a_word_is_asked_under_the_name_a_words_text_is_handed_under() {
     let asked = crate::heard::word(Probe::Name).expect_err("the probe hands no word");
-    assert_eq!(asked.to_string(), NAME);
+    assert_eq!(
+        asked.to_string(),
+        NAME,
+        "the name the one reader asks its word under"
+    );
 }
 
 /// What a record read from text keeps under `key` where it says
