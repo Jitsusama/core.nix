@@ -2572,8 +2572,14 @@ or launchd, and [`home.nix`][2] the account's.
   it only once every watched disk it has a file open on is under
   nearly full: while one is nearly full, critically full or
   measured by nothing it stays frozen and its record moves to the
-  fullest of them, said once in the log, and a disk that never
-  measures leaves it to a thaw by hand. A writer a freeze cut short
+  fullest of them, said once in the log with what its thaw waits
+  for and how to thaw it by hand, and a disk that never measures
+  leaves it to that. Only the writer's own files are read, and only
+  while the process of its pid may be the writer still: a pid come
+  round again to another process, a writer gone and a zombie hold
+  nothing on, whatever the others of its scope have open, and a
+  start that won't read is taken as the writer's, its files read
+  all the same. A writer a freeze cut short
   left behind is such a one, its pid kept and not its disk, and one
   taken before the record said so keeps the one disk guessed. A
   pass may give way once to the thaw of such a writer that is then

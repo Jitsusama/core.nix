@@ -211,7 +211,7 @@ pub(super) mod tests {
         }
     }
 
-    fn writer(pid: u32) -> Frozen {
+    pub(in crate::daemon) fn writer(pid: u32) -> Frozen {
         Frozen {
             unit: unit(pid),
             pid,

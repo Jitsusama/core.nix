@@ -384,7 +384,8 @@ impl Guard {
         self.own_scopes.due = Some((tick.monotonic + wait, wait));
     }
 
-    /// Thaws what was frozen once its disk has room again, or lets it go
+    /// Thaws what was frozen once its disk has room again, one taken
+    /// with no record once every disk it writes on has, or lets it go
     /// when somebody thawed it by hand: as a step begins, on the bands
     /// it has just read, so a frozen writer waits on none of the step's
     /// surveys and passes. A pass that finds a disk with room again for
