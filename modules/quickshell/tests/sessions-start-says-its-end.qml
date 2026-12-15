@@ -75,6 +75,9 @@ ShellRoot {
     // (`startsOwed`), as a node that waits for room answers one.
     property bool startsLater: false
     property var startsOwed: []
+    // What a start is answered where that is not a start taken: null
+    // where each is taken.
+    property var startsSaid: null
     // A hold's line of that list, its pi begun under the session `id`.
     function holding(hold, id) {
         return JSON.stringify({ id: hold, command: ["pi", "--session-id", id], joined: 0 });
@@ -490,7 +493,25 @@ ShellRoot {
                 root.holdsOwed.forEach(then => then(""));
                 root.holdsOwed = [];
             },
-            meant: root.meant(["Yard: heldUnseen", "Yard: heldLost"], { due: 0 }) }
+            meant: root.meant(["Yard: heldUnseen", "Yard: heldLost"], { due: 0 }) },
+        // A node that began none leaves the start to a holder of the
+        // shell's own, and that is a begin landed too: held as still
+        // out, each press of it was refused until it was let go.
+        { path: "one more start is begun by a holder of the shell's own, its node beginning none",
+            does: () => {
+                root.startsSaid = JSON.stringify({ Err: "no room is kept here" });
+                root.yard();
+            },
+            meant: root.meant(["Yard: heldBegun"], { started: 1, due: 1 }),
+            after: () => {
+                root.startsSaid = null;
+            } },
+        { path: "said not shown yet and pressed with nothing held, that start begins another",
+            does: () => {
+                root.aged(root.minted[14], Sessions.startsWithin + root.short);
+                root.yard();
+            },
+            meant: root.meant(["Yard: heldUnseen", "Yard: heldBegun"], { started: 1, due: 1 }) }
     ]
     property int step: -1
 
@@ -550,7 +571,7 @@ ShellRoot {
                             () => then(GoToCases.startTook(command))]);
                         return;
                     }
-                    then(command.includes("start") ? GoToCases.startTook(command)
+                    then(command.includes("start") ? root.startsSaid ?? GoToCases.startTook(command)
                         : command.includes("holds") ? root.holdsSaid : "");
                 };
                 GoToCases.desk(Sessions, Niri, [[50, 500, 5], [51, 600, 9]]);
