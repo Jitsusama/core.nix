@@ -200,6 +200,7 @@ made() {
 # A case starts from two fit machines, no marks and nothing asked.
 fresh() {
 	find "$WORK" -mindepth 1 -maxdepth 1 ! -name bin -exec rm -rf {} +
+	: >"$WORK/sleeps"
 	kestrel=$(machine kestrel)
 	osprey=$(machine osprey)
 	made "$kestrel" "$osprey"
@@ -290,7 +291,7 @@ says "still on kestrel by the list: none" "one session"
 closes "moved 1, 1 read back whole by an arrival's file and 0 by the list alone; passed over 0" \
 	"one session"
 says "no machine was stopped" "one session"
-kept=$(cut -f2-4 "$WORK/state/asked.tsv")
+kept=$(cut -f2-4 "$WORK/state/asked.tsv" 2>/dev/null) || kept=""
 [[ "$kept" == "id-skiff	skiff	osprey" ]] || fail "one session: what it asked isn't kept"
 [[ ! -s "$WORK/read" ]] || fail "one session: a call read something as its input"
 
