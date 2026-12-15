@@ -163,7 +163,11 @@ impl State {
     /// it from when it came (`stands_for`): a reply is told by nothing
     /// but its notice lying for him, and a busy channel's next post took
     /// that with it. It's dated as the one it stands for, so a post lays
-    /// nothing anew once he's been in the program's window since.
+    /// nothing anew once he's been in the program's window since. It's
+    /// the heavier kind of the two as well, since the conversation's one
+    /// notice is all that's left to say an unread one to him is there.
+    /// One said again in place keeps its judging, but is the kind its
+    /// new words say.
     pub fn notify(&mut self, sent: Sent, now: i64) -> u32 {
         let replacing = sent.replaces != 0 && self.holding.is_live(sent.replaces);
         let id = if replacing {
@@ -184,7 +188,9 @@ impl State {
             .map(|open| {
                 let his = open.chimes || open.followed;
                 let stood = if his { Some(open.at) } else { open.stands_for };
-                (open.id, open.folds, stood.filter(|_| !open.read))
+                let unread = !open.read;
+                let kind = open.notice_kind.filter(|_| unread);
+                (open.id, open.folds, stood.filter(|_| unread), kind)
             });
         let (actions, reply) = split(&sent.actions);
         let hint = |name: &str| sent.hints.get(name).and_then(Value::as_str).unwrap_or("");
@@ -226,14 +232,15 @@ impl State {
             hints: sent.hints,
             expire: sent.expire,
             picture,
-            folds: folding.map_or(0, |(_, folds, _)| folds + 1),
-            stands_for: folding.and_then(|(_, _, stood)| stood),
+            folds: folding.map_or(0, |(_, folds, _, _)| folds + 1),
+            stands_for: folding.and_then(|(_, _, stood, _)| stood),
             ..Notice::default()
         };
-        if let Some((open, _, _)) = folding {
+        if let Some((open, _, _, _)) = folding {
             self.close(open, Closed::Folded, now);
         }
         if replacing {
+            notice.notice_kind = self.judge.kind(&notice);
             let was = self.holding.get(id).map(|was| was.picture.clone());
             if let Some(was) = was.filter(|was| *was != notice.picture) {
                 picture::forget(&was, &self.pictures);
@@ -241,6 +248,8 @@ impl State {
         } else {
             let quiet = self.sharing || kept_quiet(&self.quiet, now);
             self.judge.judge(&mut notice, quiet);
+            let took = folding.and_then(|(_, _, _, kind)| kind);
+            notice.notice_kind = notice.notice_kind.max(took);
             if let Some(asked) = self.judge.asks(&notice) {
                 self.asking.push((id, asked, now));
             }
@@ -266,10 +275,11 @@ impl State {
     /// that took its place is judged so and raised, and where it would
     /// lie for him, that one stands for it; one he'd read before its
     /// place was taken asks nothing of what took it. An answer never
-    /// takes the
-    /// letter one had: where notices have come to be held since, it
-    /// would sound nothing, so it's left as it was. Answers whether it
-    /// changed.
+    /// takes the letter one had: where notices have come to be held
+    /// since, it would sound nothing, so it lies as it did. Its kind is
+    /// what the answer makes it all the same, held or gone from the
+    /// screen, as is the kind of what took its place, while unread: what
+    /// a thing is doesn't wait on its card. Answers whether it changed.
     pub fn told(&mut self, id: u32, post: Option<bool>, now: i64) -> bool {
         let quiet = self.sharing || kept_quiet(&self.quiet, now);
         let judge = &self.judge;
@@ -283,10 +293,11 @@ impl State {
         judge.again(&mut judged, quiet, to);
         if asked.left.as_deref() != Some(Closed::Folded.said()) {
             let taken = asked.followed && !judged.chimes && !judged.followed;
-            return !taken
+            let raised = !taken
                 && self
                     .holding
                     .judged_again(id, now, |notice| judge.again(notice, quiet, to));
+            return self.holding.weigh(id, judged.notice_kind) || raised;
         }
         if asked.read_how.as_deref() != Some(Closed::Folded.said()) {
             return false;
@@ -297,12 +308,13 @@ impl State {
         let Some(took) = took.map(|open| open.id) else {
             return false;
         };
-        if judged.chimes {
+        let raised = if judged.chimes {
             self.holding
                 .judged_again(took, now, |notice| judge.again(notice, quiet, to))
         } else {
             judged.followed && self.holding.stand_for(took, judged.at)
-        }
+        };
+        self.holding.weigh(took, judged.notice_kind) || raised
     }
 
     /// Its sender withdrew one, `CloseNotification`.
@@ -494,6 +506,7 @@ fn split(said: &[String]) -> (Vec<Action>, Option<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::notice::Kind;
 
     /// A state of its own, in a folder named for this file as well as
     /// the case: every file's cases run at once in one process, so a
@@ -588,15 +601,82 @@ mod tests {
         let judged = (heard.followed, heard.chimes, heard.raised_at);
         assert_eq!(judged, (false, true, Some(20)), "no post's");
         // An answer that comes once notices are held would sound nothing
-        // and take the letter it has, so it's left the reply it read as.
+        // and take the letter it has, so it lies as the reply it read as.
+        // What it is doesn't wait on the screen: it's a post to him.
+        state.holding.mark(&[id], true, None, 25);
         let later = state.notify(quiet("Grace: the freeze is on"), 30);
+        assert_eq!(kind(&state, later), Some(Kind::Important), "told early");
         state.sharing = true;
-        assert!(
-            !state.told(later, Some(true), 31),
-            "judged again while held"
-        );
+        assert!(state.told(later, Some(true), 31), "its kind stayed");
         let held = state.holding.get(later).expect("held");
-        assert!(held.followed, "its letter went");
+        let judged = (held.followed, held.chimes, held.raised_at, held.notice_kind);
+        let left = (true, false, None, Some(Kind::Needs));
+        assert_eq!(judged, left, "judged again while held");
+        assert!(!state.told(later, Some(true), 32), "told twice over");
+    }
+
+    /// The kind the notice `id` is held as.
+    fn kind(state: &State, id: u32) -> Option<Kind> {
+        state.holding.get(id).expect("held").notice_kind
+    }
+
+    #[test]
+    fn one_taking_an_unread_ones_place_is_the_heavier_kind_of_the_two() {
+        let mut state = asked_of("heavier");
+        let mention = state.notify(busy("Grace: @ada lunch?"), 10);
+        assert_eq!(kind(&state, mention), Some(Kind::Needs), "a mention");
+        let post = state.notify(busy("Grace: noon?"), 20);
+        assert_eq!(kind(&state, post), Some(Kind::Needs), "the mention went");
+        // Once he's read it, the channel's next post is one of the many.
+        state.holding.mark(&[post], true, None, 21);
+        let next = state.notify(busy("Grace: one?"), 30);
+        assert_eq!(kind(&state, next), Some(Kind::Interest), "it stayed");
+    }
+
+    #[test]
+    fn one_folded_before_its_daemon_answered_weighs_on_what_took_its_place() {
+        let mut state = asked_of("weighs");
+        let reply = state.notify(busy("Grace: on it"), 10);
+        let post = state.notify(busy("Grace: lunch?"), 11);
+        assert_eq!(kind(&state, post), Some(Kind::Interest), "told early");
+        assert!(state.told(reply, Some(false), 12), "nothing changed");
+        assert_eq!(kind(&state, post), Some(Kind::Important), "a reply lost");
+        // While notices are held nothing lies or sounds for a post, and
+        // what took its place is what needs him all the same.
+        let quiet = |body: &str| Sent {
+            summary: "[work] in #quiet".into(),
+            ..busy(body)
+        };
+        state.sharing = true;
+        let early = state.notify(quiet("Grace: the deploy is out"), 20);
+        let later = state.notify(quiet("Alan: on it"), 21);
+        assert_eq!(kind(&state, later), Some(Kind::Important), "told early");
+        assert!(state.told(early, Some(true), 22), "nothing changed");
+        let took = state.holding.get(later).expect("held");
+        let judged = (took.chimes, took.raised_at, took.notice_kind);
+        assert_eq!(judged, (false, None, Some(Kind::Needs)), "a post lost");
+    }
+
+    #[test]
+    fn one_said_again_in_place_is_the_kind_its_new_words_say() {
+        let mut state = state("again");
+        let senders = r#"{"stopping": ["battery"]}"#;
+        state.judge = Judge::read("{}", senders).expect("they read");
+        let low = Sent {
+            app: "Battery".into(),
+            ..sent("19% left", &[])
+        };
+        let id = state.notify(low, 10);
+        assert_eq!(kind(&state, id), Some(Kind::NoReaction), "only low");
+        let critical = Sent {
+            app: "Battery".into(),
+            replaces: id,
+            ..with_hint(sent("9% left", &[]), "urgency", json!(2))
+        };
+        assert_eq!(state.notify(critical, 20), id, "not said in place");
+        let held = state.holding.get(id).expect("held");
+        let judged = (held.level.as_str(), held.notice_kind);
+        assert_eq!(judged, ("card", Some(Kind::Needs)), "it turned critical");
     }
 
     #[test]

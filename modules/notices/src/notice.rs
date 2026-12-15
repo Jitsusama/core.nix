@@ -38,6 +38,28 @@ impl Urgency {
     }
 }
 
+/// Which of Joel's four kinds of notice one is, from the least it asks
+/// of him to the most, as For You's four menus place it. It says what a
+/// thing is, never whether it was shown or sounded, so Quiet and a
+/// sender's level change none of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    /// It only happened: his to find in History.
+    #[serde(rename = "none")]
+    NoReaction,
+    /// Sent to a place he follows among many: his to glance at.
+    Interest,
+    /// His to read today, with nobody stuck until he does.
+    Important,
+    /// Somebody, or the machine, is stuck until he answers or acts.
+    Needs,
+}
+
+/// The action a sender offers only so its notice opens what it's about,
+/// by the specification's key for it: no answer for Joel to give.
+const OPENS: &str = "default";
+
 /// One of the actions its sender offers, by the key the sender hears it
 /// by and the words it's offered in.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -116,6 +138,13 @@ pub struct Notice {
     /// is on: one Joel's safe word sends when someone stops his agents
     /// (judged.rs).
     pub alarms: bool,
+    /// Which of his four kinds it is (judged.rs), whatever its level or
+    /// Quiet kept from the screen. None, and then left out of what's
+    /// served, for one judged before the daemon said a kind and for the
+    /// shell's own that For You lists as what they ask: the shell places
+    /// those itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notice_kind: Option<Kind>,
 
     pub read: bool,
     /// How it was read where that wasn't here, as `readInSlack`.
@@ -273,11 +302,22 @@ impl Notice {
         }
     }
 
+    /// Whether it's one of the shell's own that For You lists as what it
+    /// asks, a session's question or a want (launcher/Lately.js's ours).
+    pub fn listed(&self) -> bool {
+        LISTED.contains(&self.app.as_str())
+    }
+
+    /// Whether it offers Joel an answer to give: an action past the one
+    /// that only opens it, or a line to reply on.
+    pub fn offers(&self) -> bool {
+        self.reply.is_some() || self.actions.iter().any(|action| action.id != OPENS)
+    }
+
     /// Whether For You's History keeps it: read, kept, and not the shell's
-    /// own, which For You lists as what they ask (launcher/Lately.js's
-    /// ours).
+    /// own, which For You lists as what they ask.
     pub fn in_history(&self) -> bool {
-        self.read && !self.transient && !LISTED.contains(&self.app.as_str())
+        self.read && !self.transient && !self.listed()
     }
 
     /// Whether it's served as a record at `now`: while it's unread, open
@@ -351,6 +391,52 @@ mod tests {
         assert_eq!(record["notice"]["waits"], "todo:7");
         assert_eq!(record["notice"]["urgency"], "low");
         assert_eq!(record["notice"]["readAt"], Value::Null);
+    }
+
+    #[test]
+    fn a_record_says_its_kind_by_his_word_for_it_and_one_with_none_leaves_it_out() {
+        let of = |notice_kind| {
+            let notice = Notice {
+                notice_kind,
+                ..Notice::default()
+            };
+            notice.record("here")["notice"].clone()
+        };
+        let said = |kind| of(Some(kind))["noticeKind"].clone();
+        assert_eq!(said(Kind::Needs), "needs");
+        assert_eq!(said(Kind::Important), "important");
+        assert_eq!(said(Kind::Interest), "interest");
+        assert_eq!(said(Kind::NoReaction), "none");
+        // One kept before a kind was said reads as it was written, and
+        // says none: the shell places it by what it did before.
+        let kept: Notice = serde_json::from_str(r#"{"id": 3}"#).expect("it reads");
+        assert_eq!(kept.notice_kind, None);
+        assert!(of(None).get("noticeKind").is_none(), "a kind was made up");
+        // The kinds stand in the order of how much each asks of him.
+        assert!(Kind::NoReaction < Kind::Interest && Kind::Interest < Kind::Important);
+        assert!(Kind::Important < Kind::Needs && None < Some(Kind::NoReaction));
+    }
+
+    #[test]
+    fn only_an_action_past_the_one_that_opens_it_or_a_reply_line_is_an_answer_to_give() {
+        let acts = |ids: &[&str]| Notice {
+            actions: ids
+                .iter()
+                .map(|id| Action {
+                    id: (*id).to_owned(),
+                    text: String::new(),
+                })
+                .collect(),
+            ..Notice::default()
+        };
+        assert!(!acts(&[]).offers(), "one with no action");
+        assert!(!acts(&["default"]).offers(), "one that only opens");
+        assert!(acts(&["default", "snooze"]).offers(), "one to snooze");
+        let replies = Notice {
+            reply: Some("Reply".into()),
+            ..Notice::default()
+        };
+        assert!(replies.offers(), "one with a reply line");
     }
 
     fn hinted(cell: &str) -> Notice {
