@@ -415,13 +415,13 @@ function going(act, byApp, entry) {
     return entry ? { entry } : null;
 }
 
-// The ask an act the shell does itself sends once it's done, its `also`,
-// as a notice's going to its program reads it; null for any other act,
-// an ask's own being its ask (Y2YBTS, 2026-11-11, a9bce629).
+// The ask an act the shell does itself sends once it's done, its `also`, as a notice's
+// going to its program reads it, saying no key made it whatever it was served saying
+// (Pressed.js); null for any other act, an ask's own being its ask (Y2YBTS, a9bce629).
 const DONE_HERE = new Set(["go", "open", "copy"]);
 function alsoOf(act) {
     return DONE_HERE.has(actForm(act)) && act.also !== null && typeof act.also === "object"
-        ? act.also : null;
+        ? Object.assign({}, act.also, { keyed: undefined }) : null;
 }
 
 // An act's row as it's said: `worded`, its key's words.json name, glyph and act key (normal's
