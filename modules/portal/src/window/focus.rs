@@ -249,8 +249,9 @@ impl<Out: Write> Window<Out> {
         let crossing = MouseEventKind::Moved;
         match told {
             Told::Terminal(Event::Mouse(MouseEvent { kind, .. }), _) if *kind == crossing => {}
-            Told::Terminal(Event::Key(_) | Event::Mouse(_) | Event::Paste(_), _) => {
+            Told::Terminal(Event::Key(_) | Event::Mouse(_) | Event::Paste(_), at) => {
                 self.focus.acted();
+                self.touched(*at);
             }
             _ => {}
         }

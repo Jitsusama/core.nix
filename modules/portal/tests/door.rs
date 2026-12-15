@@ -143,6 +143,7 @@ fn started(home: &Folder, socket: &Path) -> Joined {
         &format!("PORTAL_JOURNAL={}", runtime.join("journal").display()),
         &format!("KITTY_LISTEN_ON=unix:{}", runtime.join("kitty").display()),
         "TERM=xterm-kitty",
+        "KITTY_PID=4100",
         PORTAL,
         "--socket",
         &socket.display().to_string(),
@@ -238,4 +239,65 @@ fn a_portal_that_runs_shows_the_cell_its_door_is_asked_for_and_journals_who_aske
             && entry.contains("\nPORTAL_ASKED_CAME=refused\n")
     });
     assert!(refused, "the refusal wasn't journalled: {entries:?}");
+}
+
+#[test]
+fn a_portal_that_runs_serves_how_its_window_stands_at_a_socket_of_its_own() {
+    let held = json!([cell(
+        "GATE01",
+        "\u{3c0} - Gate on a Room - core.nix",
+        "quiet"
+    )]);
+    let joins = json!(["sh", "-c", "echo the held cell; cat"]);
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true, "attach": joins});
+    let node = start(held, session);
+    let home = Folder::new();
+    let runtime = home.0.join("run");
+    std::fs::create_dir(&runtime).expect("a runtime folder");
+    let _portal = started(&home, &node.socket);
+    let started = Timed::start();
+    // Its socket is named by its process, which only it says, and is
+    // there before its window is: the record says the gate once it is.
+    let (process, record) = loop {
+        let sockets = std::fs::read_dir(runtime.join("portal/windows")).ok();
+        let socket = sockets.and_then(|mut sockets| sockets.next()?.ok());
+        let said = socket.map(|socket| {
+            let mut caller = daemon_client::Client::connect(&socket.path());
+            let hello = caller.ask(&json!({"id": 1, "ask": "hello"}));
+            assert_eq!(hello["domain"], "ostiole-window", "its domain: {hello}");
+            let listed = caller.ask(&json!({"id": 2, "ask": "list", "kind": "window"}));
+            let named = socket.file_name().to_string_lossy().into_owned();
+            (named, listed["records"][0].clone())
+        });
+        match said {
+            Some(said) if said.1["shows"]["address"] == "GATE01" => break said,
+            said => assert!(
+                started.within(PATIENCE),
+                "no socket of the portal's said it shows the gate: it {}; it said {said:?}",
+                started.said(PATIENCE)
+            ),
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(
+        record["key"],
+        format!("window:{process}"),
+        "its key: {record}"
+    );
+    assert_eq!(
+        record["process"].to_string(),
+        process,
+        "its process: {record}"
+    );
+    // Its terminal's, as that terminal names itself to what it runs.
+    assert_eq!(record["terminal"], 4100, "its terminal: {record}");
+    assert_eq!(
+        record["shows"]["name"], "Gate on a Room",
+        "its cell: {record}"
+    );
+    assert_eq!(
+        record["buffers"],
+        json!(["GATE01"]),
+        "its buffers: {record}"
+    );
 }
