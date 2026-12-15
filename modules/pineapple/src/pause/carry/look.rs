@@ -329,10 +329,21 @@ impl Told {
     /// hour from the step, not an hour from its next try. A clock that
     /// comes forward again then shortens each such hour by the step, so
     /// each line the step outlasts is told once more at its next try.
+    /// What was told an hour ago is forgotten here too, and with it
+    /// what is held of a machine or a note that has no line of the
+    /// hour left, but for a note whose failure was told and whose
+    /// end wasn't yet: nothing held waits on some later failure to
+    /// go.
     fn read_as_now(&mut self, at: u64) {
         for said in self.last.values_mut().flat_map(|telling| &mut telling.said) {
             said.at = said.at.min(at);
         }
+        self.last.retain(|_, telling| {
+            telling
+                .said
+                .retain(|said| at < said.at.saturating_add(TELL_AGAIN_MS));
+            !telling.said.is_empty() || telling.told
+        });
     }
 
     /// Whether `one`, tried at `at`, is journalled: each give that worked,
@@ -340,7 +351,8 @@ impl Told {
     /// [`one_line`] makes it, wasn't told within the hour and fewer than
     /// [`TELLS_AN_HOUR`] were. A give that worked starts its machine and
     /// stop afresh in the realm it was asked in, and in no other, and
-    /// what was told an hour ago is forgotten, so a stop
+    /// what was told an hour ago is forgotten at each look
+    /// ([`Told::read_as_now`]), so a stop
     /// gone or a machine no longer listed holds nothing for long. The
     /// note kept in mind no longer lets its own failure be told again
     /// in the same words, within the hour's count (`noted_since` in
@@ -351,7 +363,7 @@ impl Told {
     fn tells(&mut self, one: &Carried, at: u64) -> bool {
         self.read_as_now(at);
         if over(one) {
-            return self.noted(one, at);
+            return self.noted(one);
         }
         let key = told_under(one);
         let line = match (&one.failed, one.of_note) {
@@ -362,12 +374,6 @@ impl Told {
                 return true;
             }
         };
-        self.last.retain(|_, telling| {
-            telling
-                .said
-                .retain(|said| at < said.at.saturating_add(TELL_AGAIN_MS));
-            !telling.said.is_empty() || telling.told
-        });
         let of_note = key.0;
         let telling = self.last.entry(key).or_insert_with(|| Telling {
             gift: one.gift,
@@ -406,17 +412,16 @@ impl Told {
     /// under another gift its failure is told afresh, as a machine's
     /// is, and a note said as over under another gift than its lines
     /// were told under has none of them left to count. The line that
-    /// ends the fourth says the hour's are spent ([`Told::ending`]),
-    /// which is so only where the next failure would go untold. What
-    /// is held of a note with no line left to count is dropped.
-    fn noted(&mut self, one: &Carried, at: u64) -> bool {
+    /// ends the fourth says the hour's are spent as that gift's
+    /// ([`Told::ending`]), which is so only where the next failure
+    /// under that gift would go untold. What is held of a note with
+    /// no line left to count is dropped; its lines an hour old went
+    /// as the telling began ([`Told::read_as_now`]).
+    fn noted(&mut self, one: &Carried) -> bool {
         let key = told_under(one);
         let Some(telling) = self.last.get_mut(&key) else {
             return false;
         };
-        telling
-            .said
-            .retain(|said| at < said.at.saturating_add(TELL_AGAIN_MS));
         if telling.gift != one.gift {
             telling.said.clear();
         }
@@ -435,8 +440,8 @@ impl Told {
     /// its next failure then goes untold whatever its words, until
     /// the oldest of them is an hour old. The lines are those of the
     /// gift it is said as over under ([`Told::noted`]), and a
-    /// failure under another is told afresh, of which this line says
-    /// nothing.
+    /// failure under another is told afresh, so the line names the
+    /// gift its lines are counted as ([`Told::ending`]).
     fn spent(&self, one: &Carried) -> bool {
         let lines = |telling: &Telling| telling.said.len() >= TELLS_AN_HOUR;
         over(one) && self.last.get(&told_under(one)).is_some_and(lines)
@@ -446,10 +451,16 @@ impl Told {
     /// where the hour's lines of the note's failing are spent
     /// ([`Told::spent`]): the journal's last word of the note would
     /// otherwise be that it is kept in mind no longer while it took
-    /// no write again, untold.
+    /// no write again, untold. It names the gift the lines are
+    /// counted as, since the note failing as another's is told.
     fn ending(&self, one: &Carried, line: String) -> String {
         if self.spent(one) {
-            spent_said(&line, "the note taking no write")
+            let whose = match one.gift {
+                Gift::Stop => "the stop's",
+                Gift::Resume => "the resume's",
+                Gift::Removal => "the end's",
+            };
+            spent_said(&line, &format!("the note taking no write as {whose}"))
         } else {
             line
         }
