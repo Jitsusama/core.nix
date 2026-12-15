@@ -486,13 +486,10 @@ fn made_says_its_own_refusals_in_one_line_at_a_terminal() {
         let (mut terminal, its_end) = pty_process::blocking::open().expect("a terminal");
         let mut command = mycelium(home.path(), words);
         command.env("COLUMNS", "80");
-        let mut running = pty_process::blocking::Command::from(command)
-            .spawn(its_end)
-            .expect("the command runs at the terminal");
         // All it says, read to its terminal's end on a thread of its
-        // own while it runs: one system keeps what a program wrote
-        // for a reader that comes once it has gone, and another may
-        // not, or may hold the program until it is read.
+        // own that reads before it runs: one system keeps what a
+        // program wrote for a reader that comes once it has gone, and
+        // another may not, or may hold the program until it is read.
         let (tell, shown) = mpsc::channel();
         std::thread::spawn(move || {
             let (mut all, mut some) = (Vec::new(), [0; 4096]);
@@ -501,6 +498,9 @@ fn made_says_its_own_refusals_in_one_line_at_a_terminal() {
             }
             let _ = tell.send(String::from_utf8_lossy(&all).replace('\r', ""));
         });
+        let mut running = pty_process::blocking::Command::from(command)
+            .spawn(its_end)
+            .expect("the command runs at the terminal");
         let deadline = Instant::now() + PATIENCE;
         let code = loop {
             if let Some(ended) = running.try_wait().expect("it is looked at") {
