@@ -249,4 +249,16 @@ onLinux {
       {
         FONTCONFIG_FILE = noFonts;
       };
+  # The cold probe (cold-test.py), from the proposal he couldn't read on
+  # 15 December 2026: what the cold read's three readers are each given
+  # comes from the page as drawn, never from its builder, so the test
+  # holds the first screen's words at a desk's window and a phone's, the
+  # headings alone, the whole page without a closed fold's words or words
+  # not drawn, a drawing by its name, each part's opening sentence, and
+  # the files it saves.
+  cold-probe-gives-each-reader-what-the-page-draws =
+    probed "cold-probe-gives-each-reader-what-the-page-draws" ./cold-test.py
+      {
+        FONTCONFIG_FILE = noFonts;
+      };
 }

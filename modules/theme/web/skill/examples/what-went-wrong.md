@@ -154,6 +154,42 @@ half times the measure, and no probe that measured an edge. The rule is
 now one column and every block on it (`../rulings.md`, Measure, Grid and
 Space), and `../column.js` names each block that leaves it.
 
+## What Went Wrong on 15 December, in the Words
+
+The same day he opened a proposal to change how his sessions review
+code, the third page on that subject, and wrote: "i have tried reading
+that site and it is written and presented so poorly, I have no clue what
+it is trying to say." It had a world, a composed first screen, a drawing
+of one real case and every probe passed. What its writer meant was plain
+when asked: keep finding faults, sort them before posting, block only
+for real harm, never hand over a fix, say nothing after an approval; it
+costs about fifteen times as much; say yes to a week's trial.
+
+Strangers given the page that afternoon took this from it:
+
+- **The first screen** showed a title of two coined names, nine steps
+  each under a name of its own ("Size It", "Bound Them", "Watch Without
+  Waking") and the counts of one worked case. Its reader listed fourteen
+  words they didn't know, guessed at why it mattered, and could not find
+  the price, which the whole page's reader took as the point.
+- **The headings** were topics: "What Goes Wrong, at the Root", "The
+  Design, in One Paragraph", "What It Costs", "Each Part, Deeper". Their
+  reader called nine of eleven empty and couldn't say what was wrong or
+  what would change.
+- **The parts** opened on their method. One began by naming which model
+  the session ran on; another gave nine counts for one case; the reader
+  listed seven things that were about how the work was made.
+- **The whole page** did hold its case, and a reader who went through
+  all 2,350 words got it. He reads once, and didn't.
+
+Where the skill pushed it: it asked for one sentence and took a title;
+its readers were handed a part and asked what it meant; and no gate
+asked what a stranger would take from the first screen. Now the message
+is written before the design (SKILL.md, The Message, Before Any Look),
+and the cold read fails such a page (`../cold-read.md`): this one failed
+it on the first screen and the headings, as did the essay of 13
+December, and the diagnosis he loved passed on every mark.
+
 ## Tells
 
 Before the first screen, read your five lines (SKILL.md, The Situation
@@ -170,6 +206,18 @@ First). Any of these means you've built the wrong kind of page:
 - It shows him two or three of a thing and asks which.
 - It's to be shared and speaks as nobody, or carries no date or no word
   of what is built.
+
+Then read your message, your first screen's words and your headings as a
+list. Any of these means the page doesn't say it yet:
+
+- Says takes two sentences, or nobody could disagree with it.
+- The title needs the page under it to be understood.
+- What it costs, or what's asked and how to answer, is below the first
+  screen.
+- The first screen holds a name the work coined.
+- A heading names a topic ("The Design", "What It Costs") where it could
+  say the claim.
+- A part opens on how something was found, built or run.
 
 Then look at your own first screen at 1440 and 390. Any of these means you've
 built the engineered page:
