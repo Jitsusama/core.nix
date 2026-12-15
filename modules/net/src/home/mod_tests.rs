@@ -268,6 +268,9 @@ fn each_line_finds_its_own_device_again_whatever_the_device_calls_itself() {
     let plain = "a".repeat(32);
     // 31 cells with its space, 33 quoted: one past the room.
     let spaced = format!("{} {}", "a".repeat(15), "b".repeat(15));
+    // Fifteen letters two cells wide, 32 quoted, and one more, 34.
+    let wide = "客".repeat(15);
+    let wider = "客".repeat(16);
     // Each name, and the word its lines name it by as a shell hands it
     // on: its name where that finds it alone and draws as written, else
     // its id.
@@ -278,6 +281,8 @@ fn each_line_finds_its_own_device_again_whatever_the_device_calls_itself() {
         ("TV'", "TV'"),
         ("back\\slash", "back\\slash"),
         (plain.as_str(), plain.as_str()),
+        ("Café", "Café"),
+        (wide.as_str(), wide.as_str()),
         ("Den", TELEVISION),
         ("den", TELEVISION),
         ("--json", TELEVISION),
@@ -290,6 +295,14 @@ fn each_line_finds_its_own_device_again_whatever_the_device_calls_itself() {
         ("Living\u{a0}Room", TELEVISION),
         ("Living\u{202f}Room", TELEVISION),
         ("Living Room\u{fe0f}", TELEVISION),
+        ("Living\u{2800}Room", TELEVISION),
+        ("Living\u{3164}Room", TELEVISION),
+        ("Living\u{115f}Room", TELEVISION),
+        ("TV \u{e000}", TELEVISION),
+        ("Cafe\u{301}", TELEVISION),
+        ("ห้องนั่งเล่น", TELEVISION),
+        ("Living  Room", TELEVISION),
+        (wider.as_str(), TELEVISION),
         (spaced.as_str(), TELEVISION),
         (&"a".repeat(33), TELEVISION),
     ] {

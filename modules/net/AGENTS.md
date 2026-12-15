@@ -414,13 +414,16 @@ their answers carry the same lines, `network` in a place and `home` in
 the device by its name only where that name finds it again and no
 other and draws as written: one two devices share in any case, one
 spelling another device's id or address, one opening with a hyphen,
-one holding a control, a character of no width or a blank but the
-space, or one past 32 cells quoted, is named by its id
+one holding a control, a character of no width, a private one or a
+blank but the space (braille's empty pattern and the Hangul fillers
+among them), or one past 32 cells quoted, is named by its id
 (`views::naming`), never a leased address, so a line an agent keeps and
 runs whole later reaches the device it was read beside. A combining
 mark counts as a character of no width, so a name in a script written
 with them (Thai, Hindi, an accent typed apart from its letter) is named
-by its id on both the command line and the page. Each act is a leaf
+by its id. The refusal of a name two devices share offers the first
+one's id the same way, and a mistyped name nearest one several share
+offers that name, so its refusal tells them apart. Each act is a leaf
 under it: `mode`, `heat`,
 `cool` and `read` for a thermostat, `press`, `apps` and `wake` for a TV,
 `pair` and `forget` for any HomeKit accessory. A setting typed with no
