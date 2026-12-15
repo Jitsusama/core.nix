@@ -89,6 +89,42 @@ fn net_keeps_its_own_later_last_answer_over_an_older_one_the_reader_kept() {
 }
 
 #[test]
+fn no_last_answer_ahead_of_the_clock_is_taken_and_an_answer_says_its_own() {
+    let ahead = Report {
+        answered_at: Some(NOW + 600),
+        ..silent(NOW + 60, None)
+    };
+    let (silent_now, _) = read(Ok(ahead), NOW, Some(5));
+    assert_eq!(
+        (silent_now.read_at, silent_now.since),
+        (None, Some(NOW)),
+        "a report dated ahead of the clock was taken as it said"
+    );
+    let later = Source {
+        read_at: Some(NOW + 600),
+        ..silent_now.clone()
+    };
+    for state in [SourceState::Answering, SourceState::Unreachable] {
+        let mut source = Source {
+            state,
+            read_at: (state == SourceState::Answering).then_some(NOW),
+            since: None,
+            ..silent_now.clone()
+        };
+        carry_over(
+            std::slice::from_mut(&mut source),
+            &mut vec![(NOW - 60, later.clone())],
+            NOW,
+        );
+        assert_eq!(
+            source.read_at,
+            (state == SourceState::Answering).then_some(NOW),
+            "a source {state:?} took a last answer dated ahead of the clock"
+        );
+    }
+}
+
+#[test]
 fn a_switch_silent_an_hour_at_home_is_worth_a_look_with_its_cure() {
     let report = silent(NOW - 2 * SILENT_FOR, None);
     assert_eq!(
@@ -213,8 +249,8 @@ fn a_switch_eero_lists_elsewhere_is_said_there_rather_than_mended_at_its_plug() 
     assert_eq!(
         unanswered(Some(&report), true, &devices, NOW).map(|concern| concern.says),
         Some(
-            "The switch hasn't answered for 2 h; eero lists it at 10.0.0.31, not at 10.0.0.30, \
-             the one its reader is set to read."
+            "The switch hasn't answered for 2 h; eero lists its hardware address at 10.0.0.31, \
+             not at 10.0.0.30, the one its reader is set to read, though any box may claim it."
                 .into()
         ),
         "a moved switch was said as one its plug mends"

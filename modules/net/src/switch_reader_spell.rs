@@ -9,6 +9,7 @@ use std::fs;
 use serde::{Deserialize, Serialize};
 use terminal_kit::time::span;
 
+use super::Kept;
 use crate::model::SourceState;
 use crate::record::Record;
 use crate::sources::switch::{self, Report};
@@ -18,13 +19,25 @@ use crate::sources::switch::{self, Report};
 /// goes on with the silence it's in rather than one begun at its start.
 pub(super) const SPELL: &str = "spell.json";
 
-/// When the switch last answered, and where it isn't answering, how and
-/// since which round, as the reader keeps it between rounds and restarts.
+/// A round more than this after the one before by the wall clock, as a
+/// suspend, a boot or a long stop leave it, begins a silence anew, so its
+/// hour is of rounds the reader made rather than time it slept through:
+/// a trip away ending in one failed round at home isn't a silence there.
+pub(super) const GAP: u64 = 5 * 60;
+
+/// When the switch last answered, and where it isn't answering, how, since
+/// which round, and when the last was, as the reader keeps it between
+/// rounds and restarts.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 struct Spell {
     answered_at: Option<u64>,
     state: Option<SourceState>,
+    /// Whether its pages are what went unanswered (`switch::quiet`), so a
+    /// stranger or a password held back turning into one begins anew.
+    quiet: bool,
     since: Option<u64>,
+    round_at: Option<u64>,
     /// Whether the journal has said what mends a silence this long.
     told: bool,
 }
@@ -35,25 +48,29 @@ impl Spell {
     /// each change of state is journalled already, so a silence that stays
     /// goes unsaid after its first round, as it did from 9 to 15 Dec. A
     /// stranger at its address or a password held back isn't one hands at
-    /// the switch mend, so it's never told so. A silence kept from ahead
-    /// of the clock, as one stepped back leaves it, begins anew.
+    /// the switch mend, so it's never told so. A silence begins anew on a
+    /// change of kind, after a `GAP`, or kept from ahead of the clock, as
+    /// one stepped back leaves it.
     fn after(self, said: &Report) -> (Self, Option<String>) {
         let now = said.read_at;
         if said.state == SourceState::Answering {
             let answered = Self {
                 answered_at: Some(now),
+                round_at: Some(now),
                 ..Self::default()
             };
             return (answered, None);
         }
-        let fresh = self.state != Some(said.state);
+        let quiet = switch::quiet(said);
+        let gap = (self.round_at).is_none_or(|at| at > now || now - at > GAP);
+        let fresh = gap || self.state != Some(said.state) || self.quiet != quiet;
         let since = self
             .since
             .filter(|since| !fresh && *since <= now)
             .unwrap_or(now);
         let silent = now.saturating_sub(since);
         let told = self.told && !fresh;
-        let due = !told && switch::quiet(said) && silent >= switch::SILENT_FOR;
+        let due = !told && quiet && silent >= switch::SILENT_FOR;
         let last = self.answered_at.map_or_else(String::new, |at| {
             format!(", and last answered {} ago", span(now.saturating_sub(at)))
         });
@@ -65,9 +82,11 @@ impl Spell {
             )
         });
         let spell = Self {
-            answered_at: self.answered_at,
+            answered_at: self.answered_at.filter(|at| *at <= now),
             state: Some(said.state),
+            quiet,
             since: Some(since),
+            round_at: Some(now),
             told: told || due,
         };
         (spell, line)
@@ -76,10 +95,32 @@ impl Spell {
     /// What of it is written down: when the switch last answered changes
     /// each round it answers, so it's written once an hour while it does,
     /// and a restart into a silence says it last answered within the hour.
-    fn kept(self) -> (Option<u64>, Option<SourceState>, Option<u64>, bool) {
-        let hour = self.answered_at.map(|at| at / switch::SILENT_FOR);
-        (hour, self.state, self.since, self.told)
+    /// The last round is written twice a `GAP` through a silence, so a
+    /// restart within half of one goes on with it; an answering switch
+    /// begins one anew whatever it's written.
+    fn kept(self) -> Self {
+        Self {
+            answered_at: self.answered_at.map(|at| at / switch::SILENT_FOR),
+            round_at: (self.round_at)
+                .filter(|_| self.state.is_some())
+                .map(|at| at / (GAP / 2)),
+            ..self
+        }
     }
+}
+
+/// Gives the report of a round whose pages didn't answer the hardware
+/// address kept for the switch and the address read, so net can say where
+/// eero lists that box when the switch has taken another address. No other
+/// report holds them, as nothing else reads them.
+pub(super) fn located(said: &mut Report, known: Kept<&str>, address: &str) {
+    if !switch::quiet(said) {
+        return;
+    }
+    if let Kept::Is(known) = known {
+        said.hardware = Some(known.to_owned());
+    }
+    said.address = address.split(':').next().map(str::to_owned);
 }
 
 /// The spell as the reader holds it, and the file keeping it, written
@@ -119,7 +160,7 @@ impl Spelled {
         said.since = spell.since;
         let mut journal: Vec<String> = line.into_iter().collect();
         if let Some(file) = self.file.as_mut()
-            && self.written.map(Spell::kept) != Some(spell.kept())
+            && self.written.map(Spell::kept) != Some(Spell::kept(spell))
         {
             let written = serde_json::to_string(&spell).unwrap_or_default() + "\n";
             journal.extend(file.keep_durably(&written));
