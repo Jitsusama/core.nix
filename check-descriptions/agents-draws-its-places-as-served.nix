@@ -14,6 +14,7 @@
   top as the launcher opens again, and Spec in Health stepped into again, as served and then
   as the launcher's own row lent, each first answered unread, keep the count last drawn until
   the count comes, the unread mark never drawn, or with none come draw the mark no sooner
-  than 100 ms on, each read as Agents hears its place, while a row made apart from the list
-  says the mark as served
+  than 100 ms on, each wearing the mark, hue and graph it wore for as long as its count is
+  kept and the unread row's only with the mark, each read as Agents hears its place, while a
+  row made apart from the list says the mark as served
 ''

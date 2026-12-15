@@ -844,22 +844,24 @@ Scope {
             const inside = () => lend()?.verbs?.() ?? [];
             return ready.thing(row, key, { verbs: inside, targets: inside });
         }
+        // Its side is the served row's, so it waits for its first figure of a watch as
+        // that row would, and what it draws with that side waits with it (ReadyRows.qml's
+        // sideDrawn): Health's page is made of such rows, and each blinked the unread
+        // mark as he stepped in.
+        const side = ready.sideDrawn(row, key);
+        const shown = side.shown;
         // Made anew rather than copied, so its name is made ready to match from the name
         // served (Member.js). It wears the mark its part is served with, as that part's
         // row does on a page, where the launcher's own row wore its place's: the top's AI
         // Spend wore the agent's (B3QV1X, 2026-12-14).
-        const marked = row.glyph === undefined ? {}
-            : { glyph: Ready.glyphOf(row.glyph, Theme.glyph), hue: row.hue ?? "" };
-        // Its side is the served row's, so it waits for its first figure of a watch as
-        // that row would (ReadyRows.qml's sideDrawn): Health's page is made of such rows,
-        // and each blinked the unread mark as he stepped in.
-        const side = ready.sideDrawn(row, key);
+        const marked = shown.glyph === undefined ? {}
+            : { glyph: Ready.glyphOf(shown.glyph, Theme.glyph), hue: shown.hue ?? "" };
         return maker.member(Object.assign({}, own, {
             name: row.name ?? own.name,
             side: Ready.sideJoined(side.items),
             sideItems: side.items,
-            note: ready.noteOf(row),
-            graph: row.graph ?? null
+            note: ready.noteOf(shown),
+            graph: shown.graph ?? null
         }, side.waits ? { sideWaits: true } : {}, marked,
             row.drawer ? { thing: true, drawer: () => ready.drawerOf(row, key) } : {}));
     }

@@ -1453,28 +1453,32 @@ Scope {
         if (live)
             FirstRead.begun(firstRead);
     }
-    // The side the row of `key` draws, `{ items, waits }`: its served items, but for a row
-    // the list makes saying only that its figure isn't read, which keeps what it last drew
-    // for a moment after the watch's first answer (FirstRead.js) and is made again once that
-    // has passed. Only the list's own row waits, whatever a place's `make` makes of it
-    // (MyceliumPlaces.qml's made): a row found by typing, one an act becomes and a page a
-    // place makes of a row and keeps itself are drawn as served, since the wait's end
-    // makes only the list's rows again. The wait is read on the launcher's monotonic clock
-    // (KeyTimes), so a clock set back holds no figure for the length of its step. `waits`
-    // tells the launcher's walk a row whose side is withheld from one saying nothing
-    // (Catalogue.js's acts).
+    // The side the row of `key` draws, `{ items, waits, shown }`: its served items, but for
+    // a row the list makes saying only that its figure isn't read, which keeps what it last
+    // drew for a moment after the watch's first answer (FirstRead.js) and is made again once
+    // that has passed. `shown` holds what it draws with that side, its `glyph`, `hue`,
+    // `graph` and `note`: the served row's, or those it last drew while it waits, since a
+    // row served unread is served another mark and hue and no graph, and would blink them
+    // under a side that stood still. Only the list's own row waits, whatever a place's
+    // `make` makes of it (MyceliumPlaces.qml's made): a row found by typing, one an act
+    // becomes and a page a place makes of a row and keeps itself are drawn as served, since
+    // the wait's end makes only the list's rows again. The wait is read on the launcher's
+    // monotonic clock (KeyTimes), so a clock set back holds no figure for the length of its
+    // step. `waits` tells the launcher's walk a row whose side is withheld from one saying
+    // nothing (Catalogue.js's acts).
     function sideDrawn(row, key) {
         const items = itemsOf(row);
         if (listing.key !== key)
-            return { items: items, waits: false };
-        const side = FirstRead.drawn(firstRead, key, items, KeyTimes.now());
+            return { items: items, waits: false, shown: row };
+        const side = FirstRead.drawn(firstRead, key,
+            { items: items, parts: FirstRead.partsOf(row) }, KeyTimes.now());
         if (side.wait > 0) {
             sideWaiting[key] = true;
             Qt.callLater(ready.sideWaitBegun, side.wait);
         } else {
             delete sideWaiting[key];
         }
-        return { items: side.items, waits: side.wait > 0 };
+        return { items: side.items, waits: side.wait > 0, shown: side.parts };
     }
     // Asked a turn on, never as a row is made inside a binding reading the rows.
     function sideWaitBegun(wait) {
@@ -1597,6 +1601,7 @@ Scope {
         };
         const side = sideDrawn(row, key);
         const items = side.items;
+        const shown = side.shown;
         return maker.member(Object.assign({
             key: KeysServed.keyMade(row, key, ready.servedBy),
             thing: !!row.drawer,
@@ -1605,16 +1610,16 @@ Scope {
             // rests on it, and a search shows none (launcher/Headings.js).
             heading: row.kind === "heading",
             // Made its characters once, here (ReadyRows.js's glyphOf).
-            glyph: Ready.glyphOf(row.glyph ?? "", Theme.glyph),
-            hue: row.hue ?? "",
+            glyph: Ready.glyphOf(shown.glyph ?? "", Theme.glyph),
+            hue: shown.hue ?? "",
             side: Ready.sideJoined(items),
             // Each item, so the row keeps an item's width and draws its hue.
             sideItems: items,
-            note: noteOf(row),
+            note: noteOf(shown),
             // Its bar, strip or spark, { shape, values, warn }, as served.
-            graph: row.graph ?? null,
+            graph: shown.graph ?? null,
             reads: row.reads ?? "",
-            state: sayingOf(key, acts, Ready.stateOf(row), noteOf(row)),
+            state: sayingOf(key, acts, Ready.stateOf(row), noteOf(shown)),
             unfinished: row.unfinished === true,
             // A row a step in that asks Joel to be sure, so its Return does
             // its act (Launcher.lands), as an act that can't be taken back is.
