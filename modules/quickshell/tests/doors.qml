@@ -231,15 +231,15 @@ ShellRoot {
         }
     }
 
-    // AI Spend, stood in by the rows it serves: Budgets, and behind it the
-    // whole, a budget one cell draws on with a window behind it, and a
-    // budget no cell draws on.
+    // AI Spend, stood in by the rows it serves of the seam's two budgets:
+    // Budgets, and behind it the whole, the budget the seam's two live
+    // cells draw on, with a window behind it, and the one none draws on.
     readonly property var spent: ({
             "row:spend:budgets": {},
             "row:spend:budgets/all": { parent: "row:spend:budgets" },
-            "row:spend:budget:tide": { parent: "row:spend:budgets" },
-            "row:spend:budget:tide:week": { parent: "row:spend:budget:tide" },
-            "row:spend:budget:reef": { parent: "row:spend:budgets" }
+            "row:spend:budget:proxy": { parent: "row:spend:budgets" },
+            "row:spend:budget:proxy:month": { parent: "row:spend:budget:proxy" },
+            "row:spend:budget:plan": { parent: "row:spend:budgets" }
         })
     QtObject {
         id: theSpend
@@ -262,22 +262,10 @@ ShellRoot {
             verbs: own, targets: own }, root.spent[key], key);
     }
     // The two budgets' rows as made before he was inside Budgets.
-    property var tideRow: null
-    property var reefRow: null
-    // What the agents daemon serves of the cells that draw on `tide`, as
-    // it serves any lens of them: its head and a cell's row.
-    readonly property string tideSays: "1 needs you \u00b7 1 of 2 moving"
-    readonly property var drawing: [{
-            key: "head:lens/budget/tide",
-            kind: "head",
-            head: { name: "Tide", said: root.tideSays }
-        }, {
-            key: "row:lens/budget/tide:cell:TIDE01",
-            kind: "row",
-            row: { key: "row:lens/budget/tide:cell:TIDE01", thing: "cell:TIDE01",
-                place: "lens/budget/tide", kind: "cell", name: "Tide Tables", order: 0,
-                glyph: "agent", hue: "program", side: [], acts: [] }
-        }]
+    property var proxyRow: null
+    property var planRow: null
+    // What the seam's head says of the cells that draw on `proxy`.
+    readonly property string proxySays: "1 needs you \u00b7 1 of 2 moving"
     // How often AI Spend was told a budget's door may have moved.
     property int budgetsMoved: 0
 
@@ -769,14 +757,15 @@ ShellRoot {
             + "that holds the budgets, which is itself none of them; the whole's row beside "
             + "them, a window behind a budget, one keyed with no name and a row elsewhere "
             + "are no budget",
-            [Doors.budgetOf(under, "row:spend:budget:tide"),
+            [Doors.budgetOf(under, "row:spend:budget:proxy"),
                 Doors.budgetOf({}, "row:spend:budgets"),
                 Doors.budgetOf(under, "row:spend:budgets/all"),
-                Doors.budgetOf({ parent: "row:spend:budget:tide" }, "row:spend:budget:tide:week"),
+                Doors.budgetOf({ parent: "row:spend:budget:proxy" },
+                    "row:spend:budget:proxy:month"),
                 Doors.budgetOf(under, "row:spend:budget:"),
                 Doors.budgetOf({}, "row:spend:today"),
-                Doors.budgetOf({ parent: "row:spend:today" }, "row:spend:budget:tide")],
-            ["tide", "", null, null, null, null, null]);
+                Doors.budgetOf({ parent: "row:spend:today" }, "row:spend:budget:proxy")],
+            ["proxy", "", null, null, null, null, null]);
     }
 
     // Shut: nothing is watched, and no door is drawn of what was held.
@@ -898,18 +887,17 @@ ShellRoot {
             return;
         Expect.same("a machine the node says holds no cell has no door, and its name is "
             + "kept no longer", [doors.hereName, doors.machineDoor], ["", null]);
-        root.served = idled().concat(root.drawing);
         const lenses = () => watching().filter(watch => watch.includes("lens/budget"));
         Expect.same("no budget's cells are watched, nor has any budget a door, until he is "
-            + "inside Budgets", [lenses(), keys(budgetRow("row:spend:budget:tide").targets()),
-                budgetRow("row:spend:budget:tide").actsOnly], [[], ["copy"], true]);
-        root.tideRow = budgetRow("row:spend:budget:tide");
+            + "inside Budgets", [lenses(), keys(budgetRow("row:spend:budget:proxy").targets()),
+                budgetRow("row:spend:budget:proxy").actsOnly], [[], ["copy"], true]);
+        root.proxyRow = budgetRow("row:spend:budget:proxy");
         // A door an earlier answer found for a budget no cell draws on now.
-        doors.budgetKept.reef = true;
-        root.reefRow = budgetRow("row:spend:budget:reef");
+        doors.budgetKept.plan = true;
+        root.planRow = budgetRow("row:spend:budget:plan");
         Expect.same("a budget an earlier answer found cells on is stepped into for its "
-            + "door, which stands unread", [root.reefRow.actsOnly,
-                root.reefRow.targets()[1]?.side], [false, "\u2026"]);
+            + "door, which stands unread", [root.planRow.actsOnly,
+                root.planRow.targets()[1]?.side], [false, "\u2026"]);
         theLauncher.held = [{ row: budgetRow("row:spend:budgets") }];
         wait("the budgets' doors");
     }
@@ -917,30 +905,32 @@ ShellRoot {
     // Inside Budgets: each budget's cells are watched, and a budget's row
     // holds Cells where live cells draw on it.
     function budgets() {
-        const tide = root.tideRow;
-        const reef = root.reefRow;
-        if ("reef" in doors.budgetKept || tide.actsOnly)
+        const proxy = root.proxyRow;
+        const plan = root.planRow;
+        if ("plan" in doors.budgetKept || proxy.actsOnly)
             return;
         Expect.same("inside Budgets the cells of each budget it lists are watched, and of "
             + "nothing else behind it",
             watching().filter(watch => watch.includes("lens/budget")),
-            ["row+head of lens/budget/reef", "row+head of lens/budget/tide"]);
-        const door = tide.targets()[1];
+            ["row+head of lens/budget/plan", "row+head of lens/budget/proxy"]);
+        const door = proxy.targets()[1];
         Expect.same("a budget live cells draw on holds Cells last under a gap, for Return's "
             + "list and Tab's alike, saying their line, and is stepped into for it though "
             + "its own acts lie on its row",
-            [keys(tide.targets()), tide.targets === tide.verbs, door?.name, door?.side,
-                door?.gap, tide.actsOnly, tide.doorBudget],
-            [["copy", "spend:cells:tide"], true, "Cells", root.tideSays, true, false, "tide"]);
+            [keys(proxy.targets()), proxy.targets === proxy.verbs, door?.name, door?.side,
+                door?.gap, proxy.actsOnly, proxy.doorBudget],
+            [["copy", "spend:cells:proxy"], true, "Cells", root.proxySays, true, false,
+                "proxy"]);
         Expect.same("one no live cell draws on holds its own alone, a door an earlier "
             + "answer found for it forgotten, and is stepped into no longer, each row "
             + "made before the answers told as they came",
-            [keys(reef.targets()), reef.actsOnly], [["copy"], true]);
+            [keys(plan.targets()), plan.actsOnly], [["copy"], true]);
         const whole = { name: "All", verbs: () => [] };
         Expect.same("the whole's row and a budget's window are as made",
             [doors.budgetDoored(whole, root.spent["row:spend:budgets/all"],
                 "row:spend:budgets/all") === whole, "doorBudget" in whole,
-                "doorBudget" in budgetRow("row:spend:budget:tide:week")], [true, false, false]);
+                "doorBudget" in budgetRow("row:spend:budget:proxy:month")],
+            [true, false, false]);
         const told = root.budgetsMoved;
         doors.budgetHeard();
         Expect.same("AI Spend was told as the doors joined, and is told nothing more by a "
@@ -951,8 +941,8 @@ ShellRoot {
         Expect.same("it opens the cells that draw on the budget, under Cells, called as "
             + "the budget's row is until their head is read",
             [went, theLauncher.walked?.trail, theLauncher.walked?.onto?.key],
-            [true, ["collection:agents", "row:mycelium:cells", "lens:budget:tide"],
-                "The tide"]);
+            [true, ["collection:agents", "row:mycelium:cells", "lens:budget:proxy"],
+                "The proxy"]);
         theLauncher.held = [];
         wait("Budgets left");
     }
@@ -962,11 +952,11 @@ ShellRoot {
     function budgetsLeft() {
         if (watching().some(watch => watch.includes("lens/budget")))
             return;
-        const tide = root.tideRow;
+        const proxy = root.proxyRow;
         Expect.same("out of Budgets no budget's cells are watched, and a door an answer "
             + "found stands unread, its budget stepped into still",
-            [keys(tide.targets()), tide.targets()[1]?.side, tide.actsOnly],
-            [["copy", "spend:cells:tide"], "\u2026", false]);
+            [keys(proxy.targets()), proxy.targets()[1]?.side, proxy.actsOnly],
+            [["copy", "spend:cells:proxy"], "\u2026", false]);
         Qt.exit(0);
     }
 }
