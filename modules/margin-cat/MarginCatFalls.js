@@ -56,8 +56,9 @@ function clear(place, cols, at, inWindow) {
 }
 
 // Where it can stand or hang at `place` on `cols`: a stop as
-// MarginCatRoutes.js's are, or null where it's in the air.
-function holding(place, cols, at) {
+// MarginCatRoutes.js's are, or null where it's in the air. A ledge
+// counts within `reach` cells of it, a cell unless said.
+function holding(place, cols, at, reach) {
     if (at.height === undefined) {
         // With no screen's height, it walks the margin at the height
         // it's at.
@@ -70,7 +71,7 @@ function holding(place, cols, at) {
             ? { kind: "floor", c: -1, x: place.x, y: Routes.floor(at), row: 0, how: "stands" }
             : null;
     }
-    const on = Routes.standing(cols, place, at);
+    const on = Routes.standing(cols, place, at, reach);
     if (on !== null) {
         const y = Routes.stands(cols[on.c].rows[on.row].top, at);
         return { kind: "ledge", c: on.c, x: place.x, y, row: on.row, how: "stands" };
@@ -300,6 +301,16 @@ function settle(way, cols, at) {
             Ways.goes(way, way.x, held.y);
         }
         return held;
+    }
+    // Over its ledge by no more than a leap rises there, as a key ends a
+    // hop at its top: it comes down onto it as the hop would have and
+    // lands, with no grab at a corner and no shake, which are a fall's.
+    const over = holding(way, cols, at, Ways.ROOM_OVER);
+    if (over !== null && over.kind === "ledge" && over.y > way.y) {
+        way.turn = 0;
+        Ways.falls(way, { x: way.x, y: over.y });
+        Ways.holds(way, "lands", MarginCat.LANDS);
+        return over;
     }
     const grab = grabbed(way, cols, at);
     if (grab !== null) {

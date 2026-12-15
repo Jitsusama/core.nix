@@ -3983,7 +3983,16 @@ What each studio round settled, newest first, with the reason.
   couldn't be drawn to read as one at her size, so what she chases is a
   butterfly, flying in, resting by her paws and off again from under her
   nose: named for what it is, rather than a string that reads as
-  something else.
+  something else. A review that night found things he'd have seen,
+  and they're mended: only a leap wholly on the screen goes
+  over its top, so one from a top over the screen's no longer snaps up
+  and back; a key mid-hop brings her down onto her window to land,
+  rather than a fall she shakes off; a play that brings its own thing
+  where her yarn lies shows it from its first frame as the yarn fades,
+  where it used to wait behind the fade and appear; the butterfly is up
+  as it crosses the edge either way, its wings beating by the clock;
+  and the ball's turn is a belt of strands turning, so each drawing is
+  plainly another.
 
 - **The gap between windows is thirty-two pixels** (2026-12-14, at
   Joel's word, of the margin's cat: "i think i want slight more padding
