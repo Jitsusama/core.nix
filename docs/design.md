@@ -3800,25 +3800,26 @@ What each studio round settled, newest first, with the reason.
   him only where it's critical and says the machine is about to stop,
   as the battery's and the disk guard's do (`senders.json`'s
   `stopping`), or is the safe word's stop, the one sound Quiet lets
-  through; one that says it failed, or is critical with no answer for
-  him to give, is important; the rest is none. A conversation's one
+  through; any other critical one, and one that says it failed, is
+  important, since a program that said critical must never lie in
+  History; the rest is none. A conversation's one
   notice is the heaviest kind of those it took the place of unread,
   and a notice said again in place is the kind its new words say, so
   a battery running low that turns critical needs him. An answer from
   Slack's daemon changes a notice's kind though notices are held or
   its card has gone, since what a thing is doesn't wait on its card.
-  The shell's own that For You lists as what they ask, a session's
-  question and a want, say no kind, since the shell places those
-  itself; nor does any notice kept from before, which the shell goes
-  on placing as it did. Known wrong, each left with the rest rather
-  than guessed upward: a critical notice that asks him something is
-  no row of his table yet; the calendar's notice can't say whether
-  others are in the meeting or whether it has begun, which the
-  shell's own piece knows (`Starting.qml`), and nothing sends a
-  notice for an invitation or a changed meeting; and mail's own
-  notice comes signed by the browser, so the daemon can't tell it is
-  mail, nor its important mark, which the Google daemon's query
-  holds.
+  Three sorts say no kind, and the shell goes on placing them as it
+  did: its own that For You lists as what they ask, a session's
+  question and a want; the calendar's (`senders.json`'s `unsaid`),
+  since `none` would file a meeting he is due in under History; and
+  any notice kept from before. Known wrong: the calendar's notice
+  can't say whether others are in the meeting or whether it has
+  begun, which the shell's own piece knows (`Starting.qml`) and is
+  to say as hints on it, and nothing sends a notice for an
+  invitation or a changed meeting; and mail's own notice comes
+  signed by the browser, so here it is one of the rest, and mail's
+  kind is the Google daemon's to say of its own rows, whose query
+  holds the important mark.
 
 - **A post Slack told him of in a channel he doesn't read every
   message of knocks: Slack's daemon is asked which a notice was**
