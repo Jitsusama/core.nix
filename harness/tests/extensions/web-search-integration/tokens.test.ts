@@ -68,7 +68,7 @@ describe("the token a read is lent", () => {
 
 		expect(sent).toBeUndefined();
 		expect(lent.said("the page")).toBe(
-			"the page\n\nNote: pages.example is read with a token this machine hands out, and `mint` gave none, so the page was asked for without one. A sign-in page or a refusal here is most likely that, not the page's own.",
+			"the page\n\nNote: pages.example is read with a token this machine hands out, and `mint` gave none, so the page was asked for without one. A sign-in page or a refusal below may be for want of it.",
 		);
 	});
 

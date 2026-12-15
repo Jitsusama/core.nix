@@ -78,7 +78,7 @@ export interface Lending {
 
 /** What a read says of a host whose rule's command gave no token. */
 function unsentNote(host: string, program: string): string {
-	return `Note: ${host} is read with a token this machine hands out, and \`${program}\` gave none, so the page was asked for without one. A sign-in page or a refusal here is most likely that, not the page's own.`;
+	return `Note: ${host} is read with a token this machine hands out, and \`${program}\` gave none, so the page was asked for without one. A sign-in page or a refusal below may be for want of it.`;
 }
 
 /** The lending of one read. */
