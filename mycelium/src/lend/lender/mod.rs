@@ -14,12 +14,12 @@
 //! with no prompt, answer, header or key in it. The node's stop waits
 //! for the lends in flight, as [`drain`] says.
 //!
-//! A machine handed its lend, as a room is, lends it to a room beside
-//! it too ([`answer_beside`]), asked over a link that proved that room
+//! A machine handed its lend, as a worker is, lends it to a worker beside
+//! it too ([`answer_beside`]), asked over a link that proved that worker
 //! a sibling. Such a lend is counted in the hand's own day and again
 //! under the sibling's name, and refused where it would take the
 //! hand's day past one part in [`BESIDE_PART`] of what it may make or
-//! spend, so a room keeps the rest of its hand for its own sessions.
+//! spend, so a worker keeps the rest of its hand for its own sessions.
 //! Only its model calls are lent so, never a forge's budget.
 
 mod allowed;
@@ -78,7 +78,7 @@ pub use held::{HANDED_APART_MOST, HANDED_LASTS};
 pub use looked::{Hand, Handed, Looked};
 pub use noted::{EndedBy, NOTED_MOST};
 
-/// How much of its day's most a machine lends the rooms beside it, of
+/// How much of its day's most a machine lends the workers beside it, of
 /// what it was handed: until its day, its own lends and theirs, has
 /// reached one part in this many of its requests or its dollars. Half.
 pub const BESIDE_PART: u64 = 2;
@@ -196,7 +196,7 @@ pub enum Unhanded {
     /// its name, so none is its own,
     /// so it says nothing of whether the machine is handed one: what was
     /// handed stands until it lapses, so a bad edit here never stops every
-    /// room's model calls at once.
+    /// machine's model calls at once.
     Unread(String),
     /// The lend reads and hands the machine nothing it can spend, so what
     /// was handed is taken back.
@@ -244,7 +244,7 @@ struct Used {
     charged: Option<u64>,
     /// What its machine has spent today, this lend's charge in it.
     spent_today: Option<u64>,
-    /// The room beside its machine that borrows it of that machine's
+    /// The worker beside its machine that borrows it of that machine's
     /// hand, where one does ([`answer_beside`]).
     beside: Option<String>,
 }
@@ -322,7 +322,7 @@ pub struct Lender {
     lends: Lends,
     /// The tokens fed beside what is handed, if a feeds file is named.
     feeds: Option<feeds::Feeds>,
-    /// The rooms beside it the log has said it lends no more today,
+    /// The workers beside it the log has said it lends no more today,
     /// each with the day, so each is said once a day.
     halved: Mutex<BTreeSet<(String, String)>>,
 }
