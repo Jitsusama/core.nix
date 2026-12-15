@@ -2,6 +2,7 @@
 // with every other place's; its opening comment says how.
 .import "common.js" as Common
 .import "../Asking.js" as Asking
+.import "../Becoming.js" as Becoming
 .import "../Standing.js" as Standing
 .import "../Cameras.js" as Cameras
 .import "../Seen.js" as Seen
@@ -159,6 +160,37 @@ function run(failures) {
         Standing.toldCut(tell.concat([["d", "close"]]), keysWide, 3),
         [["Listening\u2026", "not\u2026", "alert"], ["d", "close"]]);
     machine("nothing told is nothing cut", Standing.toldCut([], keysWide, 0), []);
+    // A hold taken back is told as its why and then what wasn't done
+    // beside its mark, each said as one text, its spaces no-break
+    // (Becoming.told). Its why is cut first and at a whole word, then
+    // what wasn't done, the mark never, each keeping the space it had;
+    // a refused Let Them Start's longest why ran 89 letters with the
+    // rest, and was cut at no width.
+    const refused = Becoming.told({ mark: "x", what: "Starts Stopped not let start",
+        why: "the node's answer couldn't be read, so they may start already" },
+    { what: "alert", why: "muted" });
+    const nb = text => text.replace(/ /g, "\u00a0");
+    for (const [room, why, what] of [
+        [100, "the node's answer couldn't be read, so they may start already",
+            "Starts Stopped not let start"],
+        [80, "the node's answer couldn't be read, so they\u2026", "Starts Stopped not let start"],
+        [60, "the node's answer couldn't\u2026", "Starts Stopped not let start"],
+        [40, "the\u2026", "Starts Stopped not let start"],
+        [30, "the\u2026", "Starts Stopped not\u2026"],
+        [3, "the\u2026", "Starts\u2026"]
+    ]) {
+        machine(`a refusal's tell in ${room}`, Standing.toldCut(refused, keysWide, room),
+            [[nb(why), "", "muted"], ["x", nb(what), "alert", "alert"]]);
+    }
+    machine("a key after a refusal's tell is never cut",
+        Standing.toldCut(refused.concat([["d", "close it"]]), keysWide, 3).slice(2),
+        [["d", "close it"]]);
+    // A tell said with no why still gives way: what was done is its only words.
+    const whence = Becoming.told({ mark: "x", what: "words from the line above", why: "" },
+        { what: "text", why: "muted" });
+    machine("a tell with no why is cut in what it says",
+        Standing.toldCut(whence, keysWide, 20), [["", "", "muted"],
+            ["x", nb("words from the\u2026"), "text", "text"]]);
     // On the find they give way by need instead, the words named first
     // going first, in their order, wherever they're drawn: the
     // completion, whose ghost the line shows, then next time, and
