@@ -122,6 +122,29 @@ async fn an_answer_out_of_shape_names_the_ask_that_hears_no_answer_by_it() {
     asking.abort();
 }
 
+// A piece said of a run crosses while its ask still waits for its
+// answer, which may yet come: a line unread that holds no `reply`
+// is no answer lost, so it names no ask, whatever number it holds.
+#[tokio::test]
+async fn a_line_unread_that_holds_no_reply_names_no_ask_though_its_number_waits() {
+    let asks = Asks::default();
+    let mut link = Link::carried_by(&asks).await;
+    let asking = {
+        let asks = asks.clone();
+        tokio::spawn(async move { asks.take("tern", take_handed().0).await })
+    };
+    let handed = link.heard().await;
+    assert!(handed.contains(r#""ask":0"#), "the take is ask 0: {handed}");
+    let wrote = json!({"ask": 0, "ran": {"Zed": 1}}).to_string();
+    let told = told_of(&asks, &mut link, &[wrote.as_str()]).await;
+    let said = "bytes, keyed `ask`, `ran.Zed`; the first such line";
+    assert!(
+        matches!(&told[..], [one] if one.contains(said)),
+        "a piece out of shape is told and names no ask: {told:?}"
+    );
+    asking.abort();
+}
+
 // A link whose other end is of another build may write such a line
 // with each answer, so one link says it at the first, at the tenth
 // and at each ten times as many, each time with how many there
@@ -145,15 +168,29 @@ async fn lines_out_of_shape_are_told_at_the_first_and_the_tenth_with_their_count
     );
     let after = told_of(&asks, &mut link, &[wrote.as_str(); 5]).await;
     assert_eq!(after, [""; 0], "and those after it wait for the hundredth");
+    let hundredth = told_of(&asks, &mut link, &[wrote.as_str(); 85]).await;
+    let counted = "; 100 such lines of this link so far, and the next is said when there are 1000";
+    assert!(
+        matches!(&hundredth[..], [one] if one.ends_with(counted)),
+        "no tenth between is said, and the hundredth is, with the count: {hundredth:?}"
+    );
 }
 
 // What is no object has no key to say, so the line says what it is;
 // a key's own keys are followed two deep and only where each is
-// alone, so the line stays a line whatever was written.
+// alone, so the line stays a line whatever was written. JSON nested
+// deeper than this build's reader follows is read as none, and said
+// as none this build reads.
 #[tokio::test]
 async fn a_line_with_no_key_is_told_as_what_it_is_and_a_lone_key_under_a_key_is_named() {
+    let deep = format!(
+        r#"{{"ask":0,"reply":{}{}}}"#,
+        "[".repeat(200),
+        "]".repeat(200)
+    );
     for (wrote, shape) in [
-        ("twice LANE8", "no JSON"),
+        ("twice LANE8", "no JSON this build reads"),
+        (deep.as_str(), "no JSON this build reads"),
         ("7", "JSON that is no object"),
         ("{}", "an object with no key"),
         (r#"{"a":{"b":{"c":{"d":1}}}}"#, "keyed `a.b.c`"),
@@ -222,6 +259,36 @@ async fn a_key_that_is_no_plain_name_is_told_by_its_length_alone() {
         !told[0].contains("this node said so") && !told[0].contains("kind"),
         "and nothing of it reaches the log: {told:?}"
     );
+}
+
+// Each mark of a key is held to the plain ones by itself: a backtick
+// and its look-alike past ASCII would end the quoting, a dot would
+// read as a key under a key, and a space, a comma and a semicolon as
+// the line's own; a letter past ASCII is one character however many
+// bytes it is, and a key of no mark is no name.
+#[tokio::test]
+async fn a_key_is_named_only_where_each_of_its_marks_is_plain() {
+    for (key, told_as) in [
+        ("a`b", "a key of 3 characters"),
+        ("a\u{2cb}b", "a key of 3 characters"),
+        ("a.b", "a key of 3 characters"),
+        ("a b", "a key of 3 characters"),
+        ("a,b", "a key of 3 characters"),
+        ("a;b", "a key of 3 characters"),
+        ("\u{e9}", "a key of 1 character"),
+        ("", "a key of 0 characters"),
+        ("a_b-9", "`a_b-9`"),
+    ] {
+        let asks = Asks::default();
+        let mut link = Link::carried_by(&asks).await;
+        let wrote = json!({key: 1}).to_string();
+        let told = told_of(&asks, &mut link, &[wrote.as_str()]).await;
+        let said = format!("bytes, keyed {told_as}; the first");
+        assert!(
+            matches!(&told[..], [one] if one.contains(&said)),
+            "{key:?} is told as {told_as}: {told:?}"
+        );
+    }
 }
 
 // An answer in shape goes through the same reader, so a record that
