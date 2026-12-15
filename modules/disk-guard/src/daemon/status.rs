@@ -25,6 +25,7 @@ use std::{fs, io};
 mod beaten;
 mod filesystem;
 mod out;
+mod run;
 #[cfg(test)]
 mod stepped;
 #[cfg(test)]
