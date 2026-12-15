@@ -7,5 +7,6 @@
   left where it is; a refusal, none open, an error in a list's place and an address that never
   answers each end in an ostiole opened on the cell; one that runs long after the press is
   shown nowhere; with no Ostiole installed it opens in a window of its own; each end in an
-  ostiole is a line the shell itself wrote; and no line of the shell threw while the case ran
+  ostiole is a line the shell itself wrote, read to its end with its why; and no line of the
+  shell threw while the case ran
 ''
