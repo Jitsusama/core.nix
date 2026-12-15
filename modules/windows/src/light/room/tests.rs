@@ -6,24 +6,60 @@
 use ready_rows::numbers::Numbers;
 use serde_json::{Value, json};
 
-use super::super::tests::told;
-use super::super::{Held, WATCH};
+use super::super::tests::{backlight, settled, told};
+use super::super::{Held, Light, WATCH};
 use super::*;
 
-/// The room's sensor hearing `lux`, as light.rs says it.
+/// The room's sensor hearing `lux`, as light.rs says it; one saying no
+/// lux says no count either, as the machine daemon's unheard leaves it.
 fn sensing(lux: &Value) -> Value {
+    let raw = if lux.is_null() {
+        Value::Null
+    } else {
+        json!(1234)
+    };
     json!({"key": "light:iio:device0", "kind": "light", "device": "iio:device0",
-        "name": "als", "raw": 1234, "scale": 0.1, "offset": 0, "lux": lux})
+        "name": "als", "raw": raw, "scale": 0.1, "offset": 0, "lux": lux})
 }
 
-/// The Room Light inside eDP-1 from `records`, read as `read` says, its
-/// part named by its id.
+/// The Room Light inside eDP-1 from `records`, read as `read` says, in
+/// its look's first second while that is still unread, its part named
+/// by its id.
 fn row_of(records: &[Value], read: Reading) -> Option<Value> {
-    served(&Light::of(records), read)
+    served(&Light::of(records), read, read == Reading::Waiting)
 }
 
-/// The Room Light inside eDP-1 of `light`, read as `read` says.
-fn served(light: &Light, read: Reading) -> Option<Value> {
+/// The Room Light inside eDP-1 as `held` stands.
+fn held_row(held: &Held) -> Option<Value> {
+    served(&held.light(), held.reading, held.early)
+}
+
+/// What a row says and what Return does on it.
+fn told_of(row: Option<&Value>) -> Option<(&Value, &Value)> {
+    row.map(|row| (&row["side"], &row["acts"]))
+}
+
+/// A row's key, what it says and what Return does on it.
+fn placed(row: Option<&Value>) -> Option<(&Value, &Value, &Value)> {
+    row.map(|row| (&row["key"], &row["side"], &row["acts"]))
+}
+
+/// A row saying `said`, which Return copies.
+fn copied(said: &str) -> (Value, Value) {
+    (
+        json!([{"said": said}]),
+        json!([{"key": "verb:copy", "copy": said}]),
+    )
+}
+
+/// A row saying an ellipsis, which Return does nothing on.
+fn unsaid() -> (Value, Value) {
+    (json!([{"said": "\u{2026}"}]), json!([]))
+}
+
+/// The Room Light inside eDP-1 of `light`, read as `read` says, `early`
+/// in its look's first second.
+fn served(light: &Light, read: Reading, early: bool) -> Option<Value> {
     let numbers = Numbers::default();
     let named = |id: &str| id.to_owned();
     let inside = Inside {
@@ -33,7 +69,14 @@ fn served(light: &Light, read: Reading) -> Option<Value> {
         numbers: &numbers,
         now: 0,
     };
-    row(light, &inside, read, &told())
+    let seen = Seen {
+        light,
+        reading: read,
+        early,
+        now: 0,
+        looked: true,
+    };
+    row(&seen, &inside, &told())
 }
 
 #[test]
@@ -106,50 +149,234 @@ fn in_its_first_second_it_says_an_ellipsis_and_copies_nothing() {
 }
 
 #[test]
-fn with_no_lux_read_it_keeps_its_place_with_an_ellipsis_and_copies_nothing() {
-    // Each way the row has no lux to say: a look the machine daemon
-    // hasn't answered past its first second, a sensor that says none
-    // with the light read, which is the first answer of every look, and
-    // the same sensor before and after that second.
-    let unread = [
-        (json!(123.4), Reading::Unread, "not read past its second"),
-        (Value::Null, Reading::Read, "read, its sensor saying none"),
-        (Value::Null, Reading::Waiting, "in its first second"),
-        (Value::Null, Reading::Unread, "unread, its sensor silent"),
+fn a_lux_unsaid_in_a_looks_first_second_is_an_ellipsis_with_no_act() {
+    // A look's first second, whatever is unsaid in it: nothing heard
+    // yet, or the watch's first answer, which says no lux.
+    let early = [
+        (json!(123.4), Reading::Waiting, "held from the look before"),
+        (Value::Null, Reading::Waiting, "its sensor saying none yet"),
+        (Value::Null, Reading::Read, "read, its lux still to come"),
     ];
-    for (lux, read, when) in unread {
-        let room = row_of(&[sensing(&lux)], read);
-        let said = room.as_ref().map(|row| (&row["side"], &row["acts"]));
+    for (lux, read, when) in early {
+        let room = served(&Light::of(&[sensing(&lux)]), read, true);
+        let (side, acts) = unsaid();
         assert_eq!(
-            said,
-            Some((&json!([{"said": "\u{2026}"}]), &json!([]))),
-            "a light {when} doesn't keep its row with an ellipsis and no act: {room:?}"
+            told_of(room.as_ref()),
+            Some((&side, &acts)),
+            "a light {when} isn't an ellipsis with no act in its first second: {room:?}"
         );
     }
 }
 
 #[test]
-fn the_first_answer_of_a_look_takes_no_room_light_away() {
-    // The machine daemon lets go of each sensor's lux as its last watch
-    // ends, so the answer a look's watch begins with says none, and the
-    // lux comes in a change about a tenth of a second after.
+fn past_its_first_second_a_lux_unsaid_is_said_in_words_return_copies() {
+    // Past the first second nothing is on its way, so the row says what
+    // the drawer does and Return copies it: that the light isn't read,
+    // the lux the backlight program last heard, or that none is heard.
+    let program = settled(0.5, &json!(88), &Value::Null, true);
+    let silent = settled(0.5, &Value::Null, &Value::Null, false);
+    let late = [
+        (
+            vec![sensing(&json!(123.4))],
+            Reading::Unread,
+            "not read yet",
+        ),
+        (vec![sensing(&Value::Null)], Reading::Unread, "not read yet"),
+        (vec![sensing(&Value::Null)], Reading::Read, "no light heard"),
+        (
+            vec![sensing(&Value::Null), silent],
+            Reading::Read,
+            "no light heard",
+        ),
+        (
+            vec![sensing(&Value::Null), program],
+            Reading::Read,
+            "88.0 lx",
+        ),
+    ];
+    for (records, read, says) in late {
+        let room = served(&Light::of(&records), read, false);
+        let (side, acts) = copied(says);
+        assert_eq!(
+            told_of(room.as_ref()),
+            Some((&side, &acts)),
+            "a light {read:?} past its first second doesn't say {says:?} and copy it: {room:?}"
+        );
+    }
+    let records = [sensing(&Value::Null), program_at(88)];
+    let heard = served(&Light::of(&records), Reading::Read, false).expect("no Room Light");
+    let bar = heard["graph"]["values"][0].as_f64().unwrap_or(-1.0);
+    assert!(
+        (bar - level(88.0)).abs() < f64::EPSILON && bar > 0.0,
+        "the bar isn't at the lux the row says the program last heard: {bar}"
+    );
+}
+
+/// What the backlight program settled having last heard `lux`.
+fn program_at(lux: u32) -> Value {
+    settled(0.5, &json!(lux), &Value::Null, true)
+}
+
+/// A whole answer of the machine daemon's watch holding `records`.
+fn answer(records: &[Value]) -> String {
+    json!({"id": WATCH, "records": records}).to_string()
+}
+
+/// A change on the machine daemon's watch to `records`.
+fn change(records: &[Value]) -> String {
+    json!({"id": WATCH, "changed": records}).to_string()
+}
+
+/// The light held after one look that read `lux` and ended.
+fn looked_once(lux: f64) -> Held {
     let mut held = Held::default();
     held.look(true);
-    let begun = json!({"id": WATCH, "records": [sensing(&Value::Null)]}).to_string();
-    assert!(held.heard(&begun), "the watch's answer wasn't the light's");
-    let first = served(&held.light(), held.reading);
-    assert_eq!(
-        first.as_ref().map(|row| &row["side"]),
-        Some(&json!([{"said": "\u{2026}"}])),
-        "the Room Light left at a look's first answer, to come back a moment later: {first:?}"
+    assert!(
+        held.heard(&answer(&[backlight(), sensing(&json!(lux))])),
+        "the first look's answer wasn't the light's"
     );
-    let told = json!({"id": WATCH, "changed": [sensing(&json!(123.4))]}).to_string();
-    assert!(held.heard(&told), "the change wasn't the light's");
-    let read = served(&held.light(), held.reading).expect("no Room Light once its lux is told");
+    held.look(false);
+    held
+}
+
+#[test]
+fn a_look_after_one_read_keeps_the_room_light_through_its_first_answer() {
+    // The machine daemon lets go of each sensor's lux as its last watch
+    // ends, so the answer a look's watch begins with says none, and the
+    // lux comes in a change about a tenth of a second after. Every look
+    // but the first begins holding the lux of the one before.
+    let mut held = looked_once(123.4);
+    let (side, acts) = copied("123 lx");
+    let rested = held_row(&held);
     assert_eq!(
-        read["acts"],
-        json!([{"key": "verb:copy", "copy": "123 lx"}]),
-        "the lux told after the first answer isn't what Return copies"
+        told_of(rested.as_ref()),
+        Some((&side, &acts)),
+        "with nothing looking the row doesn't say the lux last read: {rested:?}"
+    );
+    let key = json!("row:displays:room:eDP-1");
+    let (dots, none) = unsaid();
+    held.look(true);
+    let begun = held_row(&held);
+    assert_eq!(
+        placed(begun.as_ref()),
+        Some((&key, &dots, &none)),
+        "a look beginning over a lux held doesn't keep the row as an ellipsis: {begun:?}"
+    );
+    assert!(
+        held.heard(&answer(&[backlight(), sensing(&Value::Null)])),
+        "the watch's answer wasn't the light's"
+    );
+    let first = held_row(&held);
+    assert_eq!(
+        placed(first.as_ref()),
+        Some((&key, &dots, &none)),
+        "the Room Light left or changed at a look's first answer: {first:?}"
+    );
+    assert!(
+        held.heard(&change(&[sensing(&json!(200))])),
+        "the change wasn't the light's"
+    );
+    let (side, acts) = copied("200 lx");
+    let read = held_row(&held);
+    assert_eq!(
+        placed(read.as_ref()),
+        Some((&key, &side, &acts)),
+        "the lux told after the first answer isn't what the row says and copies: {read:?}"
+    );
+    held.late(held.awaited());
+    let after = held_row(&held);
+    assert_eq!(
+        told_of(after.as_ref()),
+        Some((&side, &acts)),
+        "the first second's end changed a lux already read: {after:?}"
+    );
+}
+
+#[test]
+fn a_first_answer_naming_no_sensor_keeps_the_one_held_until_its_second_ends() {
+    // The machine daemon begins with no sensor listed and reads them
+    // only once a watch is held (its main.rs's light_loop), so the first
+    // watch after it starts is answered with no sensor at all, an empty
+    // answer or the backlight alone, and the sensor comes in a change.
+    for named in [vec![], vec![backlight()]] {
+        let mut held = looked_once(123.4);
+        held.look(true);
+        assert!(
+            held.heard(&answer(&named)),
+            "the watch's answer wasn't the light's"
+        );
+        let (dots, none) = unsaid();
+        let first = held_row(&held);
+        assert_eq!(
+            told_of(first.as_ref()),
+            Some((&dots, &none)),
+            "an answer naming {} records took the sensor held away, or said its old lux: \
+             {first:?}",
+            named.len()
+        );
+        assert!(
+            held.heard(&change(&[sensing(&json!(50))])),
+            "the change wasn't the light's"
+        );
+        held.late(held.awaited());
+        let (side, acts) = copied("50.0 lx");
+        let read = held_row(&held);
+        assert_eq!(
+            told_of(read.as_ref()),
+            Some((&side, &acts)),
+            "a sensor named again inside the first second left as that second ended: {read:?}"
+        );
+    }
+}
+
+#[test]
+fn a_sensor_no_answer_names_by_its_looks_first_second_is_gone() {
+    let mut held = looked_once(123.4);
+    held.look(true);
+    assert!(
+        held.heard(&answer(&[backlight()])),
+        "the watch's answer wasn't the light's"
+    );
+    held.late(held.awaited());
+    assert_eq!(
+        held_row(&held),
+        None,
+        "a sensor the machine daemon no longer names is served past the first second"
+    );
+    // One it says gone goes at once.
+    let mut held = looked_once(123.4);
+    held.look(true);
+    assert!(
+        held.heard(&answer(&[])),
+        "the watch's answer wasn't the light's"
+    );
+    let gone = json!({"id": WATCH, "gone": ["light:iio:device0"]}).to_string();
+    assert!(held.heard(&gone), "the change wasn't the light's");
+    assert_eq!(held_row(&held), None, "a sensor said gone is still served");
+}
+
+#[test]
+fn a_sensor_that_never_says_a_lux_is_said_so_once_the_first_second_ends() {
+    let mut held = Held::default();
+    held.look(true);
+    assert!(
+        held.heard(&answer(&[backlight(), sensing(&Value::Null)])),
+        "the watch's answer wasn't the light's"
+    );
+    let (dots, none) = unsaid();
+    let early = held_row(&held);
+    assert_eq!(
+        told_of(early.as_ref()),
+        Some((&dots, &none)),
+        "a lux still to come isn't an ellipsis: {early:?}"
+    );
+    held.late(held.awaited());
+    let (side, acts) = copied("no light heard");
+    let late = held_row(&held);
+    assert_eq!(
+        told_of(late.as_ref()),
+        Some((&side, &acts)),
+        "a sensor silent past the first second still reads as on its way: {late:?}"
     );
 }
 

@@ -11,7 +11,7 @@
 //! none of it over a link, and only what runs as this login, as an attach
 //! over SSH does, reads it. Each is kept for [`KEPT_FOR`] wherever the
 //! folder is: the login's runtime folder, which a login that lingers, as a
-//! node's does on a cloud room, keeps until a reboot, the temporary
+//! node's does on a cloud machine, keeps until a reboot, the temporary
 //! folder where there is none, or a Mac's cache folder, on disk. A hold
 //! started again as the same id takes its old one away. Nothing is kept
 //! of what the program shows once a key is typed, as its echo or its

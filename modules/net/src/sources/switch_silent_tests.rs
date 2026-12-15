@@ -20,8 +20,8 @@ const NOW: u64 = 1_794_700_000;
 /// What the reader says where the switch's pages don't answer.
 const SILENCE: &str = "its System Info page didn't answer: the connection failed";
 
-/// The reader's report, read this minute, of a switch whose pages haven't
-/// answered since `since`, keeping `hardware`.
+/// The reader's report, read this minute, of a switch whose pages it has
+/// heard unanswered since `since`, keeping `hardware`.
 fn silent(since: u64, hardware: Option<&str>) -> Report {
     Report {
         schema: SCHEMA.into(),
@@ -31,6 +31,7 @@ fn silent(since: u64, hardware: Option<&str>) -> Report {
         status: None,
         answered_at: None,
         since: Some(since),
+        silent_for: Some(NOW.saturating_sub(since)),
         hardware: hardware.map(str::to_owned),
         address: Some(READS.into()),
     }
@@ -122,6 +123,26 @@ fn no_last_answer_ahead_of_the_clock_is_taken_and_an_answer_says_its_own() {
             "a source {state:?} took a last answer dated ahead of the clock"
         );
     }
+    let mut answering = Source {
+        state: SourceState::Answering,
+        read_at: Some(NOW - 30),
+        since: None,
+        ..silent_now.clone()
+    };
+    let kept = Source {
+        read_at: Some(NOW - 10),
+        ..later
+    };
+    carry_over(
+        std::slice::from_mut(&mut answering),
+        &mut vec![(NOW - 60, kept)],
+        NOW,
+    );
+    assert_eq!(
+        answering.read_at,
+        Some(NOW - 30),
+        "an answer with its own reading took a later one kept before it"
+    );
 }
 
 #[test]
@@ -134,11 +155,21 @@ fn a_switch_silent_an_hour_at_home_is_worth_a_look_with_its_cure() {
             device: NAME.into(),
             on: None,
             other: None,
-            says: "The switch hasn't answered for 2 h 1 m; its pages can stop while it still \
+            says: "The switch hasn't answered for 2 h; its pages can stop while it still \
                    switches, and turning it off and on at its plug mends that."
                 .into(),
         }),
         "a switch silent two hours at home wasn't said as it should be"
+    );
+    // The hour is the rounds heard, so a silence dated anew from ahead of
+    // the clock, as one stepped back leaves it, is still said by its count.
+    let stepped = Report {
+        since: Some(NOW + 60),
+        ..report
+    };
+    assert!(
+        unanswered(Some(&stepped), true, &[], NOW + 60).is_some(),
+        "an hour heard went unsaid for a silence dated from ahead of the clock"
     );
 }
 
@@ -182,8 +213,8 @@ fn no_switch_is_worth_a_look_but_on_its_readers_fresh_word_of_an_hour_at_home() 
             NOW + FRESH + 1,
         ),
         (
-            "with a silence dated ahead of the clock",
-            silent(NOW + 60, None),
+            "begun hours back but heard for less than an hour of it",
+            changed(|said| said.silent_for = Some(SILENT_FOR - 60)),
             true,
             NOW,
         ),
@@ -194,8 +225,8 @@ fn no_switch_is_worth_a_look_but_on_its_readers_fresh_word_of_an_hour_at_home() 
             NOW - 1,
         ),
         (
-            "with no silence begun",
-            changed(|said| said.since = None),
+            "from a reader that counts no silence",
+            changed(|said| said.silent_for = None),
             true,
             NOW,
         ),

@@ -9,7 +9,7 @@ each a module of it:
   longest, and which of the two gave it.
 - `read.rs`: reading a node. What its socket is asked for the
   mycelium and what is made of its answer, by the node's own socket
-  and by the worker socket a room's session is told.
+  and by the worker socket a worker's session is told.
 - `said.rs`: a network as its line of JSON says it, its lead by the
   name of the cell.
 - `session.rs`: a session's record made its cell. What the cell says

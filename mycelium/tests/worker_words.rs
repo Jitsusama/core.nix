@@ -1,7 +1,7 @@
-//! What a session on a room reads of the words its room's node holds,
+//! What a session on a worker reads of the words its worker's node holds,
 //! as its own process with no node's socket to open: `mycelium
 //! messages`, `unanswered` and `forage` asked of the worker socket its
-//! node named to it, and what a hold that reads no other seat's words
+//! node named to it, and what a hold that reads no other session's words
 //! is told in their place; and the call a session refused a quest is
 //! told works, run from there as it is lettered.
 

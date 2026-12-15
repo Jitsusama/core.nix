@@ -70,7 +70,7 @@ fn a_record_reached_again_says_no_word_of_its_nodes_until_said_again() {
 }
 
 /// Which machine made it is its node's word alone too, and names it a
-/// machine beside one the same machine made: put back as ready it says
+/// worker beside one the same machine made: put back as ready it says
 /// none, so no lane is asked of a node that stays silent on a word
 /// from before its link dropped, until that node says it again.
 #[test]

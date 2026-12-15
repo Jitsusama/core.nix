@@ -3233,7 +3233,7 @@ mod tests {
         }
     }
 
-    // A room's door tells a desk's feeding the node said as itself
+    // A worker's door tells a desk's feeding the node said as itself
     // from the node's other words by what it says of feeding a desk,
     // so every desk's words must hold these, whichever way they end
     // and whichever receptor's item they open with.

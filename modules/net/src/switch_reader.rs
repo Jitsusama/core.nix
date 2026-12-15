@@ -406,7 +406,7 @@ pub fn run(address: &str) -> Result<(), String> {
         for said in keeping.after(&said, listed(address)) {
             eprintln!("{said}");
         }
-        for said in spelled.after(&mut said) {
+        for said in spelled.after(&mut said, spell::near(address)) {
             eprintln!("{said}");
         }
         spell::located(&mut said, keeping.known.as_deref(), address);
@@ -497,6 +497,7 @@ fn round(
         status,
         answered_at: None,
         since: None,
+        silent_for: None,
         hardware: None,
         address: None,
     };

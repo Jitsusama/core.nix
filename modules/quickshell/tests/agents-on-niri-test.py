@@ -1197,6 +1197,8 @@ def test_a_talk_shows_under_its_field_sent_then_waiting_then_answered(
         # The session's inbox took it, and its talk's own file, named by the id the launcher
         # gave it and opened by the node, says what became of it, as pi says it.
         talk = replies / f"{said_to(inbox, steered, words)}.jsonl"
+        # His own Return sent it from Agents' own Talk, and the shell said so as it went.
+        journal_says(shell, since, "report[pressed talk keyed]")
         delivered = {"stage": "delivered", "at": now(), "session": "s-listen", "from": "joel",
             "text": words}  # fmt: skip
         talk.write_text(json.dumps(delivered) + "\n")
@@ -1831,6 +1833,82 @@ def test_a_listening_cells_park_on_its_page_lands_on_return_and_a_second_sends_i
         (PRESENCE / "drowsy.json").unlink(missing_ok=True)
         shell.close_launcher()
         left_the_node("s-drowsy")
+
+
+def test_a_press_says_a_key_of_his_made_it_only_where_one_did(shell: Shell) -> None:
+    """A cell's Park his own Return sends says a key made it, and a Pause a walk asks says none.
+
+    The agents daemon tells the node the launcher pressed a steer only where the shell says
+    a key of his made the press (modules/agents/src/peered.rs), and the shell sends a
+    walk's acts on the same connection, so only its own word tells the two apart
+    (launcher/Pressed.js). The shell's report says what each press went as, which is read
+    here since the daemon, taking this shell for none of a login's, marks neither. An idle
+    cell is listed with the quiet, and a walk finds only rows the shell holds, so the place
+    and the cell's page are stepped into until each lists what the walk names, and shut
+    again before the walk asks for it. The cell is laid here and taken away after, since one
+    parked stands dormant for every case after.
+    """
+    lay("KEYED1", "Keyed Quest", {"state": "listening", "busy": False})
+    inbox = STEER / "KEYED1"
+    try:
+        opened(shell)
+        shell.step_in()
+        shell.launcher_until(
+            lambda shown: shown["held"] == ["agents", "Cells"] and "Quiet" in shown["rows"]
+        )
+        shell.down_to("Quiet")
+        shell.step_in()
+        shell.launcher_until(lambda shown: "Keyed Quest" in shown["rows"])
+        shell.down_to("Keyed Quest")
+        shell.step_in("ctrl-bracketright")
+        shell.launcher_until(
+            lambda shown: shown["rows"][:1] == ["Standing"] and "Pause" in shown["rows"]
+        )
+        shell.close_launcher()
+        since = shell.mark()
+        steps = ["Agents", "Cells", "Quiet", "Keyed Quest", "Pause"]
+        asked = json.dumps({"steps": steps, "sure": True})
+        did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
+        assert did.get("done"), f"a Pause walked from outside wasn't answered done: {did}"
+        journal_says(shell, since, "report[pressed pause unkeyed]")
+        walked = launcher_on_niri.logged_since(shell, since)
+        assert "report[pressed pause keyed]" not in walked, (
+            f"a Pause a walk asked said a key of his made it:\n{walked}"
+        )
+        # The walk's steer is in before his press, so each is read as its own.
+        deadline = time.monotonic() + 10
+        while not any(inbox.glob("*.json")):
+            assert time.monotonic() < deadline, "the walked Pause never reached the cell's inbox"
+            time.sleep(0.1)
+        since = shell.mark()
+        into_page(shell, "Keyed Quest")
+        shell.down_to("Park")
+        shell.send_key("ret")
+        shell.launcher_until(
+            lambda shown: (
+                shown["mode"] == "normal"
+                and (shown["selected"] or {}).get("told", [])[:1] == ["\u21b5 park"]
+                and not shown["landedFresh"]
+            )
+        )
+        shell.send_key("ret")
+        journal_says(shell, since, "report[pressed park keyed]")
+        pressed = launcher_on_niri.logged_since(shell, since)
+        assert "report[pressed park unkeyed]" not in pressed, (
+            f"a Park his own Return sent said no key of his made it:\n{pressed}"
+        )
+        # Both steers are in, the walk's and his, before the cell is taken away.
+        both = {"pause", "park"}
+        deadline = time.monotonic() + 10
+        while not both <= {json.loads(one.read_text())["act"] for one in inbox.glob("*.json")}:
+            assert time.monotonic() < deadline, "his Park never reached the cell's inbox"
+            time.sleep(0.1)
+    finally:
+        for one in inbox.glob("*.json"):
+            one.unlink()
+        (PRESENCE / "keyed1.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-keyed1")
 
 
 def test_a_paused_cells_resume_on_its_page_lands_on_return_and_a_second_sends_it(
@@ -8145,8 +8223,11 @@ def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
         )
         shell.send_chars("right")
         shell.launcher_until(lambda shown: shown["typed"] == "right")
+        pressed = shell.mark()
         shell.send_key("ret")
         told = answered_once(shell, inbox, steered)
+        # His Return in the Talk gave it, which the shell said as the answer went.
+        journal_says(shell, pressed, "report[pressed answer keyed]")
         said = json.loads(told[0].read_text())
         assert (said["act"], said["value"], said["from"]) == ("answer", "right", "joel"), said
         assert said["want"] == f"question@{since}", said
