@@ -158,89 +158,98 @@ fn on_link(table: &str, address: &str, kind: impl Fn(&str) -> Option<Link>) -> P
             ))
         })
         .max_by_key(|(width, metric, ..)| (*width, *metric));
-    let away = |why: String| {
-        Place::Away(format!(
-            "rounds don't count toward the switch's silence while {why}"
-        ))
-    };
     match taken {
-        None => away(format!("no route reaches {host}")),
+        None => away_while(format!("no route reaches {host}")),
         Some((_, _, _, flags, _)) if flags & REFUSES != 0 => {
-            away(format!("the routes refuse {host}"))
+            away_while(format!("the routes refuse {host}"))
         }
         // The kernel lists a route on no link as `*`: a blackhole, which
         // drops what's sent, or a throw, which hands it to a later rule's
         // table. The reader reads the main table alone and can't tell the
         // two apart, so it takes the commoner, as nothing core lays a throw
         // or a rule after main.
-        Some((.., "*")) => away(format!(
+        Some((.., "*")) => away_while(format!(
             "the routes list {host} on no link, as a blackhole is"
         )),
         Some((_, _, gateway, ..)) if gateway != 0 => {
-            away(format!("the routes reach {host} through a gateway"))
+            away_while(format!("the routes reach {host} through a gateway"))
         }
         Some((0, _, _, _, link)) => {
-            away(format!("the routes reach {host} only by {link}'s default"))
+            away_while(format!("the routes reach {host} only by {link}'s default"))
         }
-        Some((.., link)) => match kind(link) {
-            Some(Link {
-                kind: WIRED_OR_WIFI,
-                under: Under::Card,
-            }) => Place::Home(format!(
-                "rounds count toward the switch's silence: the routes reach {host} directly over \
-                 {link}"
-            )),
-            Some(Link {
-                kind: WIRED_OR_WIFI,
-                under: Under::Over(card),
-            }) => Place::Home(format!(
-                "rounds count toward the switch's silence: the routes reach {host} directly over \
-                 {link}, which stands on {card}"
-            )),
-            Some(Link {
-                kind: WIRED_OR_WIFI,
-                under: Under::Made,
-            }) => away(format!(
-                "the routes reach {host} over {link}, with no card among the links the kernel \
-                 lists beneath it, as a container's bridge, a veth or a tap has"
-            )),
-            Some(Link {
-                kind: WIRED_OR_WIFI,
-                under:
-                    Under::Tunnel {
-                        sort,
-                        link: beneath,
-                    },
-            }) if beneath == link => away(format!(
-                "the routes reach {host} over {link}, which carries a {sort} tunnel's network \
-                 rather than a card's"
-            )),
-            Some(Link {
-                kind: WIRED_OR_WIFI,
-                under:
-                    Under::Tunnel {
-                        sort,
-                        link: beneath,
-                    },
-            }) => away(format!(
-                "the routes reach {host} over {link}, which stands on no card but on {beneath}, \
-                 a {sort} tunnel, so carries the tunnel's network"
-            )),
-            Some(Link {
-                kind: WIRED_OR_WIFI,
-                under: Under::Unread(what),
-            }) => Place::Untold(format!(
-                "what {link}, the link the routes reach {host} over, stands on can't be read \
-                 ({what}), so every round counts toward the switch's silence as if made at home"
-            )),
-            None => Place::Untold(format!(
-                "the kind of {link}, the link the routes reach {host} over, can't be read, so \
-                 every round counts toward the switch's silence as if made at home"
-            )),
-            Some(_) => away(format!(
-                "the routes reach {host} over {link}, which isn't a wired or Wi-Fi link"
-            )),
-        },
+        Some((.., link)) => reached_over(host, link, kind(link)),
+    }
+}
+
+/// Away, rounds not counting while `why` holds.
+fn away_while(why: String) -> Place {
+    Place::Away(format!(
+        "rounds don't count toward the switch's silence while {why}"
+    ))
+}
+
+/// Where a round to `host` is, the routes reaching it directly over
+/// `link`, of the kind `found` says, or none where it can't be read: home
+/// over a wired or Wi-Fi card or a link standing on one alone.
+fn reached_over(host: &str, link: &str, found: Option<Link>) -> Place {
+    match found {
+        Some(Link {
+            kind: WIRED_OR_WIFI,
+            under: Under::Card,
+        }) => Place::Home(format!(
+            "rounds count toward the switch's silence: the routes reach {host} directly over \
+             {link}"
+        )),
+        Some(Link {
+            kind: WIRED_OR_WIFI,
+            under: Under::Over(card),
+        }) => Place::Home(format!(
+            "rounds count toward the switch's silence: the routes reach {host} directly over \
+             {link}, which stands on {card}"
+        )),
+        Some(Link {
+            kind: WIRED_OR_WIFI,
+            under: Under::Made,
+        }) => away_while(format!(
+            "the routes reach {host} over {link}, with no card among the links the kernel \
+             lists beneath it, as a container's bridge, a veth or a tap has"
+        )),
+        Some(Link {
+            kind: WIRED_OR_WIFI,
+            under:
+                Under::Tunnel {
+                    sort,
+                    link: beneath,
+                },
+        }) if beneath == link => away_while(format!(
+            "the routes reach {host} over {link}, which carries a {sort} tunnel's network \
+             rather than a card's"
+        )),
+        Some(Link {
+            kind: WIRED_OR_WIFI,
+            under:
+                Under::Tunnel {
+                    sort,
+                    link: beneath,
+                },
+        }) => away_while(format!(
+            "the routes reach {host} over {link}, which stands on no card but on {beneath}, \
+             a {sort} tunnel, so carries the tunnel's network"
+        )),
+        Some(Link {
+            kind: WIRED_OR_WIFI,
+            under: Under::Unread(what),
+        }) => Place::Untold(format!(
+            "what {link}, the link the routes reach {host} over, stands on can't be read \
+             ({what}), so every round counts toward the switch's silence as if made at home"
+        )),
+        None => Place::Untold(format!(
+            "the kind of {link}, the link the routes reach {host} over, can't be read, so \
+             every round counts toward the switch's silence as if made at home"
+        )),
+        Some(_) => away_while(format!(
+            "the routes reach {host} over {link}, which isn't a wired or Wi-Fi link"
+        )),
     }
 }
 
