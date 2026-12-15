@@ -216,9 +216,13 @@ ShellRoot {
         readonly property int heldFor: 30000
         property var unheardAt: ({})
 
+        // Whether each answer taken was said to be a key of his, in the order of
+        // `answered` (Agents' answerKept's `his`, which only true says).
+        property var answeredHis: []
+
         // As Agents' answerKept, which keeps the answer among the session's before it goes,
         // or refuses it, sending nothing.
-        function answerKept(address, fields, chose, then) {
+        function answerKept(address, fields, chose, then, his) {
             const went = unheardAt[address];
             if (refuses !== "" || (holds && went !== undefined && Date.now() - went < heldFor)) {
                 then(false, refuses !== "" ? refuses : "answered already", false, true);
@@ -228,6 +232,7 @@ ShellRoot {
                 label: chose.label, want: chose.answers.want },
             chose.answers.says === undefined ? {} : { says: chose.answers.says },
             chose.beside === undefined ? {} : { beside: chose.beside })]);
+            answeredHis = answeredHis.concat([his === true]);
             if (!puts && unheard)
                 unheardAt = Object.assign({}, unheardAt, { [address]: Date.now() });
             if (untakes !== "") {
@@ -2161,6 +2166,9 @@ ShellRoot {
             + " back", JSON.stringify(sends(fromStale)) === once
                 && JSON.stringify(now.looksSeenAway) === "{}",
             JSON.stringify([sends(fromStale), now.looksSeenAway]));
+        expect("an answer his own Return sends is said a key of his",
+            JSON.stringify(agents.answeredHis.slice(fromStale)) === "[true]",
+            JSON.stringify(agents.answeredHis.slice(fromStale)));
         fresh();
         Sessions.wanting = [room("ROOMC1", "Room C")];
         const staleHere = reads()[0];
@@ -2220,6 +2228,9 @@ ShellRoot {
             JSON.stringify(owed) === '[1,true,"untaken"]' && sends(fromQuiet).length === 2
                 && now.looksBackOwed === false,
             JSON.stringify([owed, sends(fromQuiet), now.looksBackOwed]));
+        expect("and neither send back, made at no Return of his, is said a key of his",
+            JSON.stringify(agents.answeredHis.slice(fromQuiet)) === "[false,false]",
+            JSON.stringify(agents.answeredHis.slice(fromQuiet)));
 
         // Sent with nothing heard of it, it may have arrived, so Agents takes no second
         // answer for a while (answerKept), as its stand-in here does: a try inside that sent
