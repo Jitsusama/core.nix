@@ -9,14 +9,14 @@ use std::{fs, io};
 use serde_json::Value;
 
 use super::{Folders, GONE, GONE_KEPT, GONE_TOLD, Gone, gone_told, now, read, safe, write_whole};
-use crate::store::Presence;
+use crate::store::{LetGo, Presence};
 
 impl Folders {
     /// Each session kept among those gone and let go in the last
-    /// [`GONE_KEPT`], by the file of each machine that ran one. A file
-    /// that can't be read, or whose entries aren't as [`Self::keep_gone`]
-    /// writes them, says none.
-    pub(super) fn let_go(&self) -> Vec<Presence> {
+    /// [`GONE_KEPT`], with the time its file keeps of that, by the file
+    /// of each machine that ran one. A file that can't be read, or whose
+    /// entries aren't as [`Self::keep_gone`] writes them, says none.
+    pub(super) fn let_go(&self) -> Vec<LetGo> {
         let Ok(entries) = fs::read_dir(&*self.claims) else {
             return Vec::new();
         };
@@ -29,12 +29,15 @@ impl Folders {
             })
             .flat_map(|(machine, gone)| {
                 gone.into_iter().filter(move |(_, one)| one.at > since).map(
-                    move |(session, one)| Presence {
-                        session,
-                        body: Arc::new(one.presence),
-                        elsewhere: Some(machine.clone()),
-                        lives: false,
-                        unreachable_since: None,
+                    move |(session, one)| LetGo {
+                        presence: Presence {
+                            session,
+                            body: Arc::new(one.presence),
+                            elsewhere: Some(machine.clone()),
+                            lives: false,
+                            unreachable_since: None,
+                        },
+                        at: one.at,
                     },
                 )
             })

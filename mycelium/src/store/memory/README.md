@@ -9,7 +9,8 @@ is a module of it, built for tests alone, as it is:
 - `gate.rs`: the gate a test shuts on the reads of one kind, so each
   waits as a slow disk's would until the test lets it go.
 - `gone.rs`: the sessions elsewhere the store let go, the latest of
-  each session a machine ran, as the folders keep it.
+  each session a machine ran with when it was let go, as the folders
+  keep it.
 - `reads.rs`: how a test holds the reads of its messages, every one or
   one message's alone, fails one, hears each begin and counts how many
   were under way at once.

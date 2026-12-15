@@ -16,8 +16,9 @@ use crate::store::{Presence, Store, memory};
 /// Each session `store` let go, with when it says it did, in
 /// milliseconds since the epoch.
 fn let_go(store: &impl Store) -> Vec<(Presence, i64)> {
-    // A stand-in until a store says when: no time is answered.
-    (store.gone().into_iter()).map(|one| (one, 0)).collect()
+    (store.gone_when().into_iter())
+        .map(|one| (one.presence, one.at))
+        .collect()
 }
 
 /// When `store` says it let go of the `session` that `machine` ran,

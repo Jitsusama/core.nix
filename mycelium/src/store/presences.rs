@@ -1,6 +1,6 @@
-//! A session's presence as a store holds it, and one reading of every
-//! presence a store holds: what a store hands whoever reads it, shared
-//! until presence changes.
+//! A session's presence as a store holds it, one a store let go, and
+//! one reading of every presence a store holds: what a store hands
+//! whoever reads it, shared until presence changes.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -27,6 +27,17 @@ pub struct Presence {
     /// the machine it runs on, so whether it lives is unknown; `None` while
     /// a link carries it, and always for this machine's own.
     pub unreachable_since: Option<i64>,
+}
+
+/// A session another machine ran whose presence a store let go, and
+/// when ([`super::Store::gone_when`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LetGo {
+    /// Its presence, as that machine last wrote it, living no more.
+    pub presence: Presence,
+    /// When it was let go here, in milliseconds since the epoch, as
+    /// the store kept it at the let-go.
+    pub at: i64,
 }
 
 /// Every presence a store held at one reading of it, shared by whoever

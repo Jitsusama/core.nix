@@ -41,7 +41,7 @@ use tokio::sync::mpsc;
 use super::ends::Ends;
 use super::folder::{Folder, Kind, Stamp, stamp_at};
 use super::reading::{Made, Shared};
-use super::{Carried, Change, Changes, Claim, Presence, Reading, Store};
+use super::{Carried, Change, Changes, Claim, LetGo, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
@@ -2841,7 +2841,7 @@ impl Store for Folders {
         left
     }
 
-    fn gone(&self) -> Vec<Presence> {
+    fn gone_when(&self) -> Vec<LetGo> {
         self.let_go()
     }
 
