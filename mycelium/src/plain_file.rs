@@ -9,7 +9,9 @@
 //! A reader takes the file into its own memory, so none longer than
 //! [`MOST`] is taken: none of one that says it is longer is read,
 //! and of one that holds more than it says no more than a byte past
-//! that. Nothing here bounds how long an open or a
+//! that. A reader that knows its file is far shorter gives a bound
+//! of its own and is held to that the same way ([`read_within`]).
+//! Nothing here bounds how long an open or a
 //! read takes that its kernel doesn't end: a plain file on a mount
 //! that never answers holds its reader for as long as that mount
 //! does, so a node asks what its machine declares on a thread it
@@ -35,6 +37,30 @@ const MOST: u64 = 16 * 1024 * 1024;
 /// than it says, as the kernel's own files do ([`taken`]). One that
 /// isn't there is [`io::ErrorKind::NotFound`].
 pub(crate) fn read(file: &Path) -> io::Result<Vec<u8>> {
+    let (opened, says) = plain(file)?;
+    if says > MOST {
+        return Err(past());
+    }
+    taken(opened)
+}
+
+/// What the plain file `file` holds where that is no more than `most`
+/// bytes, and none where it holds more: unread where it says so
+/// itself, and with no more of it taken than a byte past `most` where
+/// it holds more than it says. In all else it is read as [`read`]
+/// reads one.
+pub(crate) fn read_within(file: &Path, most: u64) -> io::Result<Option<Vec<u8>>> {
+    let (opened, says) = plain(file)?;
+    if says > most {
+        return Ok(None);
+    }
+    taken_within(opened, most)
+}
+
+/// The plain file `file`, opened past any links and never waiting on
+/// a pipe's writer, and how many bytes it says it holds. It is judged
+/// by what was opened. Anything but a plain file is refused.
+fn plain(file: &Path) -> io::Result<(fs::File, u64)> {
     let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
     let opened = fs::File::from(rustix::fs::open(file, flags, Mode::empty())?);
     let said = opened.metadata()?;
@@ -44,10 +70,7 @@ pub(crate) fn read(file: &Path) -> io::Result<Vec<u8>> {
             "it isn't a plain file",
         ));
     }
-    if said.len() > MOST {
-        return Err(past());
-    }
-    taken(opened)
+    Ok((opened, said.len()))
 }
 
 /// The refusal of what holds more than [`MOST`] bytes.
@@ -60,13 +83,18 @@ fn past() -> io::Error {
 /// more of it is taken than a byte past that, which tells it holds
 /// more, however much it would give.
 fn taken(from: impl io::Read) -> io::Result<Vec<u8>> {
+    taken_within(from, MOST)?.ok_or_else(past)
+}
+
+/// What `from` holds, where that is no more than `most` bytes, and
+/// none where it holds more: no more of it is taken than a byte past
+/// `most`, however much it would give.
+fn taken_within(from: impl io::Read, most: u64) -> io::Result<Option<Vec<u8>>> {
     let mut text = Vec::new();
-    from.take(MOST + 1).read_to_end(&mut text)?;
+    from.take(most.saturating_add(1)).read_to_end(&mut text)?;
     // A length that fits no count of bytes is past the bound too.
-    if !u64::try_from(text.len()).is_ok_and(|read| read <= MOST) {
-        return Err(past());
-    }
-    Ok(text)
+    let within = u64::try_from(text.len()).is_ok_and(|read| read <= most);
+    Ok(within.then_some(text))
 }
 
 #[cfg(test)]
@@ -82,18 +110,14 @@ mod tests {
     /// rather than hangs.
     const PATIENCE: Duration = Duration::from_secs(10);
 
-    /// What the plain file `file` holds within `most` bytes: read
-    /// with no bound but the one every reader is held to, until a
-    /// reader may give its own.
+    /// What the plain file `file` holds within `most` bytes.
     fn within(file: &Path, most: u64) -> io::Result<Option<Vec<u8>>> {
-        let _ = most;
-        read(file).map(Some)
+        read_within(file, most)
     }
 
-    /// What `from` holds within `most` bytes, as [`within`] reads.
+    /// What `from` holds within `most` bytes.
     fn taken_in(from: impl io::Read, most: u64) -> io::Result<Option<Vec<u8>>> {
-        let _ = most;
-        taken(from).map(Some)
+        taken_within(from, most)
     }
 
     #[test]
