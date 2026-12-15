@@ -177,6 +177,13 @@ PRIMED_BY_FRAMES = "in 2 frames"
 PRIMED_WHOLE = ", whole"
 PRIMED = timedelta(seconds=10)
 
+# What the shell says once it has drawn each chord's place, unseen, after home (Launcher.qml's
+# placesAheadEnd): how many of those kept with rows it drew and, cut short, at which and by
+# what, or that it drew none and why. Said once a start, after the pass has ended.
+PLACES_DRAWN_SAID = "launcher: places drawn ahead after home, "
+PLACES_DRAWN_LATE = "as its frames were slow or didn't come"
+PLACES_DRAWN_OPENED = "by an opening"
+
 # What the shell says once it has collected after a closing (Launcher.qml's collectClosed), and
 # how long past the drawing's end a case watches for one: the card's fall to clear swaps a frame,
 # which a closing's collection follows by a turn, well inside it.
@@ -566,6 +573,48 @@ def test_the_card_is_drawn_before_its_first_opening(shell: Shell) -> None:
     assert not collected, (
         f"the card's fall to clear collected as a closing: {collected}\n{shell.tail()}"
     )
+
+
+def places_drawn(shell: Shell, since: int) -> list[str]:
+    """Wait until the shell has said which places it drew ahead, and give what each line says."""
+    deadline = time.monotonic() + PRIMED.total_seconds()
+    while not (
+        said := [
+            line.split(PLACES_DRAWN_SAID)[1]
+            for line in shell.log.read_bytes()[since:].decode(errors="replace").splitlines()
+            if PLACES_DRAWN_SAID in line
+        ]
+    ):
+        assert time.monotonic() < deadline, (
+            f"the shell never said which places it drew ahead:\n{shell.tail()}"
+        )
+        time.sleep(launcher_on_niri.POLL)
+    return said
+
+
+def test_each_place_kept_as_the_shell_starts_is_drawn_after_home(shell: Shell) -> None:
+    """Each chord's place is drawn once, unseen, after home, so a first chord isn't its first.
+
+    Only home was drawn ahead, so a shell's first chord into a place was Qt Quick's first
+    drawing of its rows: FM's and FN's took 35 and 32 ms to their frames, 13 and 7 of it
+    rendering, where later ones took 12 to 14 (Joel's journal, 2026-12-15). Each place kept
+    with rows is drawn after home's own frames have come, and home is held again after the
+    last. One wait bounds them all, so a loaded builder's frames may leave some undrawn,
+    which the line then says. Before any opening here, since an opening ends the drawing.
+    """
+    assert openings(shell) == [], "the launcher was opened before the test read its drawing"
+    said = places_drawn(shell, 0)
+    drawn = re.fullmatch(r"(\d+) of (\d+)(.*)", said[0])
+    assert drawn, f"the shell drew no place ahead after home: {said}"
+    whole = drawn[1] == drawn[2] and drawn[3] == ""
+    late = int(drawn[1]) < int(drawn[2]) and drawn[3].endswith(PLACES_DRAWN_LATE)
+    assert whole or late, f"a place kept with rows was left undrawn: {said}"
+    log = shell.log.read_bytes().decode(errors="replace")
+    assert log.index(PRIMED_SAID) < log.index(PLACES_DRAWN_SAID), (
+        f"the places were drawn ahead before home was:\n{shell.tail()}"
+    )
+    assert len(said) == 1, f"the places' drawing was said more than once a start: {said}"
+    assert shell.showing()["kept"], f"home wasn't held again after the places:\n{shell.tail()}"
 
 
 def test_the_first_opening_after_a_start_is_drawn_from_home_kept_as_it_started(
@@ -1606,6 +1655,39 @@ def test_an_opening_as_the_shell_starts_puts_off_keeping_its_places(shell: Shell
 
     shell.launcher_until(timed_after)
     assert each[-1].get("kept"), f"the first chord into On was made whole: {each[-1]}"
+
+
+def test_a_chord_as_the_places_are_drawn_ahead_opens_from_what_was_kept(shell: Shell) -> None:
+    """A chord while the places are drawn ahead ends the drawing and is drawn from what's kept.
+
+    The card holds a place's kept rows then, not home, and a chord that found it so would be
+    made whole, hundreds of milliseconds to its frame. So home is held again before the chord
+    is judged. The chord is sent as soon as home's own drawing is said, which the places'
+    follows at once; whether it lands inside their drawing is the builder's to say, so the
+    case holds what's so either way: where places were to be drawn the chord draws from what
+    was kept, the drawing ended whole, by that opening or by its wait, and it's said once.
+    """
+    since = shell.mark()
+    shell.restart()
+    shell.unshared()
+    deadline = time.monotonic() + WARMED.total_seconds() + PRIMED.total_seconds()
+    while PRIMED_SAID not in shell.log.read_bytes()[since:].decode(errors="replace"):
+        assert time.monotonic() < deadline, f"home was never drawn ahead:\n{shell.tail()}"
+        time.sleep(launcher_on_niri.POLL)
+    into_on = opened_by(shell, "collection", "on")
+    said = places_drawn(shell, since)
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_closed()
+    assert len(said) == 1, f"the places' drawing was said more than once a start: {said}"
+    drawn = re.fullmatch(r"(\d+) of (\d+)(.*)", said[0])
+    if drawn is None:
+        assert said[0].startswith("none, as "), f"no place drawn says no reason: {said}"
+        return
+    assert into_on.get("kept"), f"a chord as the places were drawn was made whole: {into_on}"
+    ended = (PLACES_DRAWN_OPENED, PLACES_DRAWN_LATE)
+    assert drawn[3] == "" or drawn[3].endswith(ended), (
+        f"the places' drawing ended by none of its last place, the opening or its wait: {said}"
+    )
 
 
 def test_a_kept_place_opens_afresh_while_niri_hasnt_said_its_casts(shell: Shell) -> None:
