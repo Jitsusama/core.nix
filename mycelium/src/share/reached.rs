@@ -810,6 +810,8 @@ mod tests {
 
     use super::*;
 
+    mod cut_there;
+
     const QUEST: &str = "QEST-20261115-5XF89V";
 
     fn places(dir: &std::path::Path) -> Places {
