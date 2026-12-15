@@ -59,7 +59,7 @@ import { ownSettingsAside } from "../sandbox/own-settings.ts";
 import { within } from "../sandbox/tree-git.ts";
 import {
 	andLeft,
-	claimed,
+	claimedFor,
 	emptied,
 	letGoOf,
 	takenOutOf,
@@ -81,7 +81,7 @@ import {
 import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
 import { standSparse } from "./sparse.ts";
 import { standsAs } from "./stands-as.ts";
-import { cloneMadeAt, cloningAt } from "./twin.ts";
+import { cloneMadeAt } from "./twin.ts";
 
 /** A room's own folders, as an arrival on it reads them. */
 export interface Room {
@@ -220,9 +220,9 @@ export async function roomTree(
 	if ("refused" in store) return { did: "refused", why: store.refused };
 	const unheld = unmade(room.making);
 	if (unheld !== undefined) return { did: "refused", why: unheld };
-	const making = cloningAt(join(room.making, basename(path)), Date.now());
-	const unclaimed = claimed(making);
-	if (unclaimed !== undefined) return { did: "refused", why: unclaimed };
+	const claim = claimedFor(join(room.making, basename(path)), Date.now());
+	if ("refused" in claim) return { did: "refused", why: claim.refused };
+	const making = claim.at;
 	// From here the clone is this arrival's own, so it goes with a refusal.
 	const no = (
 		why: string,

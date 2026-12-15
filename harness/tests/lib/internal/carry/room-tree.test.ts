@@ -574,7 +574,7 @@ describe("a tree a room's shared trees don't take", () => {
 
 		// Two arrivals of one process in one millisecond, or a folder
 		// planted under that name: git never works in what it didn't make.
-		it("is refused where something stands at the name its clone would take, which is left as it was", async () => {
+		it("is made under the next name where something stands at the name its clone would take, which is left as it was", async () => {
 			const carried = await carriedToRoom();
 			const { room } = carried;
 			vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
@@ -582,16 +582,14 @@ describe("a tree a room's shared trees don't take", () => {
 			mkdirSync(theirs, { recursive: true });
 			writeFileSync(join(theirs, "theirs.txt"), "another's\n");
 
-			const unmade = await put(carried, () => undefined);
+			const came = await put(carried, () => undefined);
 
-			expect(unmade).toMatchObject({
-				did: "refused",
-				why: expect.stringContaining(
-					`Its clone couldn't be made at ${theirs}: `,
-				),
-			});
+			expect(came).toMatchObject({ did: "cloned" });
 			expect(readdirSync(theirs)).toEqual(["theirs.txt"]);
-			expect(visibleIn(room.trees), "in the shared trees").toEqual([]);
+			expect(
+				readdirSync(room.making).map((name) => join(room.making, name)),
+				"left where arrivals make their clones",
+			).toEqual([theirs]);
 		});
 
 		// Another arrival of the same carry won the rename.

@@ -138,6 +138,27 @@ export function secondsLeft(
 /** Why a call to origin isn't made: its tree's time ran out. */
 const OUT_OF_TIME = `the ${CATCHING_UP} seconds its tree had to reach origin all told ran out`;
 
+/**
+ * Whether `tree` arrives as a repository of its own in a worker
+ * machine's shared trees ([`room-tree.ts`](room-tree.ts)), so making
+ * it writes into no checkout another tree arriving with it may share.
+ */
+export function ownInRoom(
+	tree: Pick<HandedTree, "path">,
+	here: Pick<Here, "home" | "trees" | "room">,
+): boolean {
+	if (here.room === undefined) return false;
+	const path = underHome(tree.path, here.home);
+	const placed = placeJudged(
+		path,
+		here.home,
+		here.trees,
+		undefined,
+		here.room.trees,
+	);
+	return !("refused" in placed) && placed.lies === "room";
+}
+
 /** One tree put in place here, or refused with why. */
 export async function arriveTree(
 	exec: Exec,

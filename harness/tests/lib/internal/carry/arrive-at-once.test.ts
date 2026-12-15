@@ -10,18 +10,20 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as later } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
+import { ownInRoom } from "../../../../lib/internal/carry/arrive-tree.ts";
 import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
 import { git } from "../../../support/git-fixture.ts";
 import { QUEST, SESSION } from "./support/arriving.ts";
 import {
 	bareOrigin,
+	cloneAhead,
 	cloneAt,
 	commit,
 	exec,
 	folder,
 	removeAll,
 } from "./support/machines.ts";
-import { arriveOn, roomOf } from "./support/room.ts";
+import { arriveOn, roomOf, TREES } from "./support/room.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -40,23 +42,24 @@ function names(count: number): string[] {
 	return Array.from({ length: count }, (_, index) => `t${index}`);
 }
 
+/** Where the tree called `name` lies in the shared trees under `home`. */
+const inShared = (home: string, name: string) =>
+	join(home, "world", "trees", name, "src");
+
 /**
- * `count` trees of `origin` under one leaving home, as World lays
- * them, each on a branch of its own with a commit no remote has,
- * carried by one session; answers the handover folder.
+ * A tree of `origin` for each name of `called`, under one leaving
+ * home where `lying` says, in its shared trees unless told, each on a
+ * branch of its own with a commit no remote has, carried by one
+ * session; answers the handover folder.
  */
-async function carriedSeveral(origin: string, count: number): Promise<string> {
+async function carriedSeveral(
+	origin: string,
+	called: string[],
+	lying = inShared,
+): Promise<string> {
 	const leaving = folder(made, "leaving");
 	const trees = await Promise.all(
-		names(count).map(async (name) => {
-			const tree = await cloneAt(
-				origin,
-				join(leaving, "world", "trees", name, "src"),
-			);
-			await git(tree, "checkout", "-q", "-b", `topic-${name}`);
-			await commit(tree, "work.txt", `made in ${name}\n`);
-			return tree;
-		}),
+		called.map((name) => cloneAhead(origin, lying(leaving, name), name)),
 	);
 	const [first] = trees;
 	if (first === undefined) throw new Error("no tree was made");
@@ -73,11 +76,11 @@ async function carriedSeveral(origin: string, count: number): Promise<string> {
 }
 
 /**
- * Holds the first tree's `git init` until `enough` trees are at theirs
- * and a moment more has passed, or {@link HELD_MS} has; answers how
- * many were at it together by then.
+ * Holds the first tree's `git init`, or the git call `at` names, until
+ * `enough` trees are at theirs and a moment more has passed, or `held`
+ * milliseconds have; answers how many were at it together by then.
  */
-function heldTogether(enough: number) {
+function heldTogether(enough: number, at = "init", held = HELD_MS) {
 	let reached = 0;
 	let together = 0;
 	let open: () => void = () => {};
@@ -85,10 +88,10 @@ function heldTogether(enough: number) {
 		open = resolve;
 	});
 	const before = async (args: readonly string[]): Promise<void> => {
-		if (args[0] !== "init") return;
+		if (!args.includes(at)) return;
 		reached += 1;
 		if (reached === 1) {
-			const until = Date.now() + HELD_MS;
+			const until = Date.now() + held;
 			while (reached < enough && Date.now() < until) await later(5);
 			if (reached >= enough) await later(ONE_MORE_MS);
 			together = reached;
@@ -103,7 +106,7 @@ describe("a session's trees arriving in a worker machine's shared trees", () => 
 	it("are made eight at a time, and no more", async () => {
 		const origin = await bareOrigin(made);
 		const room = await roomOf(made, origin);
-		const from = await carriedSeveral(origin, AT_ONCE + 2);
+		const from = await carriedSeveral(origin, names(AT_ONCE + 2));
 		const held = heldTogether(AT_ONCE);
 
 		const arrived = await arriveOn(made, room, from, {
@@ -119,4 +122,116 @@ describe("a session's trees arriving in a worker machine's shared trees", () => 
 			"trees that didn't come",
 		).toEqual([]);
 	}, 60_000);
+
+	it("have their lines said in the order the done file names them", async () => {
+		const origin = await bareOrigin(made);
+		const room = await roomOf(made, origin);
+		const from = await carriedSeveral(origin, names(4));
+		const [first, ...rest] = names(4);
+		// The tree named first is made last: the first git call that names
+		// its branch waits until the other three stand at their places.
+		let held = false;
+		const before = async (args: readonly string[]): Promise<void> => {
+			if (held || !args.some((arg) => arg.includes(`topic-${first}`))) return;
+			held = true;
+			const until = Date.now() + HELD_MS;
+			const stand = () =>
+				rest.every((name) => existsSync(join(room.trees, name, "src")));
+			while (!stand() && Date.now() < until) await later(5);
+		};
+
+		const arrived = await arriveOn(made, room, from, { before });
+
+		expect(held, "the first tree was held").toBe(true);
+		expect(
+			arrived.said.flatMap((line) =>
+				line.kind === "tree" ? [`${line.did} ${line.path}`] : [],
+			),
+		).toEqual(
+			names(4).map(
+				(name) => `cloned ${join(room.home, "world", "trees", name, "src")}`,
+			),
+		);
+	}, 60_000);
+});
+
+describe("a session's trees that are no repositories of their own", () => {
+	it("are made one at a time outside its shared trees, as on any machine", async () => {
+		const origin = await bareOrigin(made);
+		const room = await roomOf(made, origin);
+		// Each on a branch of its own, so nothing but where they lie
+		// keeps the two from being made together.
+		const from = await carriedSeveral(origin, ["one", "two"], (home, name) =>
+			join(home, TREES, name),
+		);
+		const held = heldTogether(2, "clone", 300);
+
+		const arrived = await arriveOn(made, room, from, {
+			before: held.before,
+			reaches: "origin",
+		});
+
+		expect(arrived.whole, "everything came").toBe(true);
+		expect(held.together(), "trees being made together").toBe(1);
+	}, 60_000);
+});
+
+describe("two trees on one branch of one origin, arriving on a worker machine", () => {
+	it("have the machine's store fetch that branch once, the second waiting for the first", async () => {
+		const origin = await bareOrigin(made);
+		const room = await roomOf(made, origin);
+		const leaving = folder(made, "leaving");
+		const place = (name: string) =>
+			join(leaving, "world", "trees", name, "src");
+		const one = await cloneAt(origin, place("one"));
+		await git(one, "checkout", "-q", "-b", "topic");
+		await commit(one, "work.txt", "pushed\n");
+		await git(one, "push", "-q", "-u", "origin", "topic");
+		const two = await cloneAt(origin, place("two"));
+		await git(two, "checkout", "-q", "topic");
+		const from = join(folder(made, "scratch"), QUEST, "handover", "desk");
+		await carryAway({
+			exec,
+			into: from,
+			home: leaving,
+			quest: QUEST,
+			session: { id: SESSION, cwd: one },
+			trees: [one, two],
+		});
+		// The first fetch is held a moment, in which a second tree going
+		// beside it would ask for the branch too.
+		let fetches = 0;
+		const before = async (args: readonly string[]): Promise<void> => {
+			if (!args.includes("fetch") || !args.includes(`--git-dir=${room.store}`))
+				return;
+			fetches += 1;
+			if (fetches === 1) await later(ONE_MORE_MS);
+		};
+
+		const arrived = await arriveOn(made, room, from, {
+			before,
+			reaches: "origin",
+		});
+
+		expect(arrived.whole, "everything came").toBe(true);
+		expect(fetches, "fetches of the branch into the store").toBe(1);
+	}, 60_000);
+});
+
+describe("whether a tree arrives as a repository of its own", () => {
+	it("is so for one placed in a worker machine's shared trees, and for no other", async () => {
+		const room = await roomOf(made, await bareOrigin(made));
+		const here = { home: room.home, trees: join(room.home, TREES), room };
+		const shared = { path: join(room.home, "world", "trees", "app", "src") };
+		const cut = { path: join(room.home, TREES, "app") };
+
+		expect(
+			[
+				ownInRoom(shared, here),
+				ownInRoom(cut, here),
+				ownInRoom(shared, { ...here, room: undefined }),
+			],
+			"in the shared trees, in the work tool's, and on a machine with none",
+		).toEqual([true, false, false]);
+	});
 });

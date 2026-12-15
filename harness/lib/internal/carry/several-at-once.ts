@@ -1,0 +1,105 @@
+/**
+ * Pieces of work done several at a time where they may be, and one
+ * after another, in the order given, where they may not.
+ *
+ * An arrival brings a session's trees so. One made in a worker
+ * machine's shared trees is a repository of its own, so eight are made
+ * together, where one after another each waited out every tree before
+ * it. Any other
+ * tree may be cut from, or fetched into, a checkout that another of
+ * the session's trees shares, so it goes alone, as it always did.
+ */
+
+/** One piece of work, and how it may go beside the others. */
+export interface Piece<T> {
+	/**
+	 * Whether it may go while others do. One that may not starts only
+	 * once every piece before it has ended, and no piece after it
+	 * starts until it has.
+	 */
+	readonly together: boolean;
+	/**
+	 * What it shares with every other piece that names the same: two
+	 * such never go together, the later waiting for the earlier.
+	 */
+	readonly shares: string;
+	readonly work: () => Promise<T>;
+}
+
+/**
+ * Does each of `pieces`, at most `most` together, and hands `heard`
+ * each one's answer in the order the pieces were given, as soon as
+ * every piece before it has answered. Where one throws, or `heard`
+ * does, none is started after it, those going are waited for, and the
+ * first throw goes on.
+ */
+export function severalAtOnce<T>(
+	pieces: readonly Piece<T>[],
+	most: number,
+	heard: (answer: T, index: number) => void,
+): Promise<void> {
+	const answers: ({ readonly answer: T } | undefined)[] = [];
+	const waiting = [...pieces.entries()];
+	const shared = new Set<string>();
+	let going = 0;
+	let alone = false;
+	let told = 0;
+	let thrown: { readonly error: unknown } | undefined;
+	const tell = (): void => {
+		for (let got = answers[told]; got !== undefined; got = answers[told]) {
+			told += 1;
+			heard(got.answer, told - 1);
+		}
+	};
+	return new Promise((resolve, reject) => {
+		const go = async (index: number, piece: Piece<T>): Promise<void> => {
+			going += 1;
+			alone = !piece.together;
+			shared.add(piece.shares);
+			try {
+				answers[index] = { answer: await piece.work() };
+				tell();
+			} catch (error) {
+				thrown ??= { error };
+			}
+			going -= 1;
+			alone = false;
+			shared.delete(piece.shares);
+			start();
+		};
+		const start = (): void => {
+			if (thrown !== undefined) waiting.length = 0;
+			let at = 0;
+			while (!alone && going < most) {
+				const next = waiting[at];
+				if (next === undefined) break;
+				const [index, piece] = next;
+				if (!piece.together && going > 0) break;
+				if (shared.has(piece.shares)) {
+					at += 1;
+					continue;
+				}
+				waiting.splice(at, 1);
+				void go(index, piece);
+			}
+			if (going > 0) return;
+			if (thrown === undefined) resolve();
+			else reject(thrown.error);
+		};
+		start();
+	});
+}
+
+/**
+ * A way to do pieces of work one after another, however many ask at
+ * once: each starts once the one asked before it has ended, however
+ * that ended, and answers as it would alone.
+ */
+export function oneAfterAnother(): <T>(work: () => Promise<T>) => Promise<T> {
+	let last: Promise<unknown> = Promise.resolve();
+	return (work) => {
+		const mine = last.then(work, work);
+		last = mine;
+		return mine;
+	};
+}

@@ -32,6 +32,7 @@ import { layBeside } from "./arrival-lays.ts";
 import {
 	arriveTree,
 	CATCHING_UP,
+	ownInRoom,
 	secondsLeft,
 	type TreeLine,
 } from "./arrive-tree.ts";
@@ -57,6 +58,7 @@ import {
 import { isReadForm, type Placing, placeSession } from "./place-session.ts";
 import type { Room } from "./room-tree.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
+import { oneAfterAnother, severalAtOnce } from "./several-at-once.ts";
 import { type Stopwatch, type Timed, timedAct } from "./timings.ts";
 
 /**
@@ -70,6 +72,21 @@ export const WAITING_SAID_MS = 30_000;
 
 /** How often the handover folder is looked at while waiting. */
 const LOOK_MS = 1000;
+
+/**
+ * How many of a session's trees are made together in a worker
+ * machine's shared trees. Each is one git checkout, which keeps about
+ * one core busy: twelve made together on a machine of 48 cores each
+ * took the 19 seconds one takes alone, and eight leave the machine's
+ * other sessions theirs.
+ */
+const TREES_AT_ONCE = 8;
+
+/** A tree the done file names, and the line arriving says of it. */
+interface Brought {
+	readonly tree: HandedTree;
+	readonly line: TreeLine;
+}
 
 /** Time, as arriving reads and spends it; a test gives a fake one. */
 export interface Clock {
@@ -299,13 +316,15 @@ async function arriveTimed(
 					// only the records that changed since the last.
 					memory: arrivalMemory(records, handover.session),
 				};
-	for (const tree of handover.trees) {
+	const here = { home, trees, room: arriving.room };
+	// One record is written at a time, however many trees are made
+	// together: each writing opens the records the one before it wrote.
+	const written = oneAfterAnother();
+	const bring = (tree: HandedTree) => async (): Promise<Brought> => {
 		const line = await watch.step("tree", async () => {
 			const { stood, ...came } = await arriveTree(arriving.exec, tree, from, {
-				home,
-				trees,
+				...here,
 				left: secondsLeft(arriving.clock, CATCHING_UP),
-				room: arriving.room,
 				notOwn:
 					holding === undefined
 						? undefined
@@ -332,18 +351,29 @@ async function arriveTimed(
 						}
 					: came;
 			}
-			const unheld = await holdArrived(
-				holding,
-				came.path,
-				came.did !== "fetched",
-				stood,
+			const unheld = await written(() =>
+				holdArrived(holding, came.path, came.did !== "fetched", stood),
 			);
 			return unheld === undefined ? came : { ...came, unheld };
 		});
-		say(line);
-		if (line.did === "refused") watch.fail("tree");
-		else brought.push(tree);
-	}
+		return { tree, line };
+	};
+	await severalAtOnce(
+		handover.trees.map((tree) => ({
+			together: ownInRoom(tree, here),
+			// Two trees on one branch of one origin may each have the
+			// machine's store fetch that branch, and two fetches of one name
+			// refuse.
+			shares: `${tree.origin} ${tree.branch}`,
+			work: bring(tree),
+		})),
+		TREES_AT_ONCE,
+		({ tree, line }) => {
+			say(line);
+			if (line.did === "refused") watch.fail("tree");
+			else brought.push(tree);
+		},
+	);
 	if (stoppedWhile(arriving, watch, "tree")) return false;
 	const noted = await watch.step("notes", () => notesTaken(arriving, handover));
 	if (!noted) watch.fail("notes");
